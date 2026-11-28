@@ -77,6 +77,10 @@ export interface Settings {
   photos?: Partial<PhotoSettings>;
   /** U4.28: picture editing and short video through ComfyUI (src/media-studio.ts). */
   media?: import('./media-studio.ts').MediaPrefs;
+  /** 3.52 Alive look: bring her to life after a new look on her own (off / only on his PC / always), and where ComfyUI is. */
+  alive?: Partial<import('./alive.ts').AliveSettings>;
+  /** 3.52 P5, per companion: "After a new look, bring her to life automatically" (Look page; read by src/alive.ts aliveSettings). */
+  aliveAuto?: import('./alive.ts').AliveAuto;
   /** ALERTDEST: where her alerts and results go, per feed and per item (src/destinations.ts). */
   alerts?: import('./destinations.ts').AlertSettings;
   /** Phase 36: her closet (dress automatically, work hours, own scenarios, picked scenario). */

@@ -1,10 +1,13 @@
 // Her: persona, character files and cards, look, avatar, together, gallery, adult mode, companions, phone widgets.
 // Moved from src/server.ts unchanged (wave 3); shared state comes from the RouteCtx (src/routes/context.ts).
 import { policy } from '../policy-profile.ts';
+import { ALIVE_AUTOS, type AliveAuto, AliveError, aliveFor, aliveSettings, type EngineChoice } from '../alive.ts';
 import { continueHereOf } from '../continue-here.ts';
 import { randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { aliveAssets } from '../alive-serve.ts';
+import { appFaceOf } from '../app-face.ts';
 import { deviceLabel } from '../auth.ts';
 import { AWAY, CONFLICT, INTIMACY_LEVELS, intimacyLevel, OTHERS, RELATIONSHIP_INFO } from '../bond.ts';
 import { CardError, type CardImport, cardPng, cardToCharacter, isPng, MAX_CARD_JSON, MAX_CARD_PNG, parseCardFile, personaToCard, placeholderPicture, portraitPng } from '../character-cards.ts';
@@ -701,6 +704,9 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
           last: app.wardrobe?.last ?? null,
         };
       };
+      // 3.52 Alive look (frozen contract, design 3.3): her moving pictures for this companion, with
+      // /sara/alive/<file>?v=<version> addresses; an adults-only look's loops only with Adult mode on.
+      if (b === 'assets' && !c && method === 'GET') return send(res, 200, aliveAssets(look.dir, { custom: look.custom, adultOk: adultOk(), iconTag: appFaceOf(app).tag }));
       if (!b && method === 'GET') return send(res, 200, await view());
       if (!b && method === 'DELETE') {
         look.reset();
@@ -853,6 +859,49 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         res.writeHead(200, { 'content-type': img[0] === 0x89 ? 'image/png' : 'image/jpeg', 'cache-control': 'no-store', ...SECURITY_HEADERS });
         return void res.end(img);
       }
+      // 3.52 Alive look: "Bring her to life" (src/alive.ts). Owner only, never on the demo; adults-only looks
+      // need Adult mode (web); an uploaded-photo look needs the one-time confirmation. The body carries only
+      // choices, never pictures: the job reads her look's own files.
+      if (b === 'alive' && !parts[3]) {
+        if (opts.demo || app.demo) throw new HttpError(403, 'Not on the demo server.');
+        if (opts.member || app.member) throw new HttpError(403, 'Only the owner of this server can use this.', { ownerOnly: true });
+        const runner = aliveFor(app);
+        if (!runner) throw new HttpError(404, 'Not available');
+        const asHttp = (err: unknown) => (err instanceof AliveError ? new HttpError(err.status, err.message, err.extra) : err);
+        // P5: ?engines=1 adds which engines can make her videos now (the Look page asks when it opens).
+        if (!c && method === 'GET') {
+          const withEngines = new URL(req.url ?? '/', 'http://x').searchParams.get('engines') === '1';
+          return send(res, 200, { ...(await runner.view()), ...(withEngines ? { engines: await runner.engines() } : {}) });
+        }
+        // P5: "After a new look, bring her to life automatically" (this companion's; never paid on its own).
+        if (c === 'settings' && method === 'GET') return send(res, 200, { auto: aliveSettings(app.settings.get()).auto });
+        if (c === 'settings' && method === 'PUT') {
+          const body = await readJson(req);
+          for (const k of Object.keys(body)) if (k !== 'auto') throw new HttpError(400, 'Unknown field {key}.', { params: { key: k.slice(0, 40) } });
+          if (!ALIVE_AUTOS.includes(body.auto as AliveAuto)) throw new HttpError(400, 'Pick Off, Only on my PC or Always.');
+          app.settings.update({ aliveAuto: body.auto as AliveAuto });
+          return send(res, 200, { auto: aliveSettings(app.settings.get()).auto });
+        }
+        if (!c && method === 'POST') {
+          const body = await readJson(req);
+          for (const k of Object.keys(body)) if (!['engine', 'moods', 'confirm'].includes(k)) throw new HttpError(400, 'Unknown field {key}.', { params: { key: k.slice(0, 40) } });
+          if (look.custom && look.currentMeta().adult && !adultOk()) throw new HttpError(403, 'This look is adults-only: its videos need Adult mode (in a web browser).');
+          const engine = String(body.engine ?? 'auto');
+          try {
+            await runner.start({ engine: (engine === 'xai-lite' ? 'xai' : engine) as EngineChoice, moods: body.moods === true, confirm: body.confirm === true });
+          } catch (err) {
+            throw asHttp(err);
+          }
+          return send(res, 202, await runner.view());
+        }
+        if ((c === 'pause' || c === 'resume' || c === 'cancel') && method === 'POST') {
+          await readJson(req).catch(() => undefined);
+          if (c === 'resume' && look.custom && look.currentMeta().adult && !adultOk()) throw new HttpError(403, 'This look is adults-only: its videos need Adult mode (in a web browser).');
+          runner[c]();
+          return send(res, 200, await runner.view());
+        }
+        throw new HttpError(405, 'Method not allowed');
+      }
       if (b === 'build' && method === 'POST') {
         const body = await readJson(req);
         let base: Buffer | undefined;
@@ -865,7 +914,7 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         if (!base) throw new HttpError(400, 'Make a picture first.');
         const fromUpload = body.from === 'upload';
         look
-          .build(base, fromUpload ? { newFace: true, place: 'room' } : undefined)
+          .build(base, fromUpload ? { newFace: true, place: 'room', source: 'upload' } : undefined)
           .then(() => {
             // The new look replaces any single uploaded picture (which would otherwise keep showing
             // instead of it), and every open window shows it right away.

@@ -1,0 +1,159 @@
+{
+  "_sara_note": {
+    "status": "UNTESTED - NEEDS A FIRST REAL RUN on the owner's PC before 3.52 ships. Written from the ComfyUI Wan 2.2 14B first-last-frame (FLF2V) template with core nodes; not exported from a live ComfyUI.",
+    "what": "Sara's 'Alive look' loops: her portrait is the first AND the last frame, so the clip loops seamlessly. Sara fills the nodes by title: SARA_FIRST, SARA_LAST (LoadImage.image), SARA_PROMPT, SARA_NEG (CLIPTextEncode.text), SARA_SEED, SARA_FRAMES, SARA_SIZE (PrimitiveInt.value), SARA_OUT (VHS_VideoCombine.filename_prefix).",
+    "models": "Wan 2.2 I2V 14B high/low noise fp16 loaded as fp8_e4m3fn (fits 32 GB), umt5_xxl fp8 text encoder, wan_2.1_vae, lightx2v 4-step LoRAs for Wan 2.2 I2V (high and low; download if missing: lightx2v/Wan2.2-Lightning). Sara's pre-flight names any missing file.",
+    "check_on_first_run": "model file names, the LoRA names, shift 5.0, steps 4 split 2/2 at cfg 1, 640 px square, 16 fps output; optional GIMM-VFI 2x to 32 fps is not in this template.",
+    "replace": "The owner may replace this file with his own Export (API) as long as the eight SARA_* titles stay."
+  },
+  "1": {
+    "class_type": "UNETLoader",
+    "_meta": { "title": "Wan 2.2 high noise" },
+    "inputs": { "unet_name": "wan2.2_i2v_high_noise_14B_fp16.safetensors", "weight_dtype": "fp8_e4m3fn" }
+  },
+  "2": {
+    "class_type": "UNETLoader",
+    "_meta": { "title": "Wan 2.2 low noise" },
+    "inputs": { "unet_name": "wan2.2_i2v_low_noise_14B_fp16.safetensors", "weight_dtype": "fp8_e4m3fn" }
+  },
+  "3": {
+    "class_type": "LoraLoaderModelOnly",
+    "_meta": { "title": "lightx2v 4-step (high)" },
+    "inputs": { "model": ["1", 0], "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors", "strength_model": 1.0 }
+  },
+  "4": {
+    "class_type": "LoraLoaderModelOnly",
+    "_meta": { "title": "lightx2v 4-step (low)" },
+    "inputs": { "model": ["2", 0], "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors", "strength_model": 1.0 }
+  },
+  "5": {
+    "class_type": "ModelSamplingSD3",
+    "_meta": { "title": "Shift (high)" },
+    "inputs": { "model": ["3", 0], "shift": 5.0 }
+  },
+  "6": {
+    "class_type": "ModelSamplingSD3",
+    "_meta": { "title": "Shift (low)" },
+    "inputs": { "model": ["4", 0], "shift": 5.0 }
+  },
+  "7": {
+    "class_type": "CLIPLoader",
+    "_meta": { "title": "Text encoder" },
+    "inputs": { "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default" }
+  },
+  "8": {
+    "class_type": "VAELoader",
+    "_meta": { "title": "VAE" },
+    "inputs": { "vae_name": "wan_2.1_vae.safetensors" }
+  },
+  "9": {
+    "class_type": "CLIPTextEncode",
+    "_meta": { "title": "SARA_PROMPT" },
+    "inputs": { "clip": ["7", 0], "text": "subtle breathing, one blink, mouth closed, camera still" }
+  },
+  "10": {
+    "class_type": "CLIPTextEncode",
+    "_meta": { "title": "SARA_NEG" },
+    "inputs": { "clip": ["7", 0], "text": "camera movement, zoom, cut, text, watermark, extra people, deformed face, blurry, low quality" }
+  },
+  "11": {
+    "class_type": "LoadImage",
+    "_meta": { "title": "SARA_FIRST" },
+    "inputs": { "image": "sara-alive/portrait.jpg" }
+  },
+  "12": {
+    "class_type": "LoadImage",
+    "_meta": { "title": "SARA_LAST" },
+    "inputs": { "image": "sara-alive/portrait.jpg" }
+  },
+  "13": {
+    "class_type": "PrimitiveInt",
+    "_meta": { "title": "SARA_SIZE" },
+    "inputs": { "value": 640 }
+  },
+  "14": {
+    "class_type": "PrimitiveInt",
+    "_meta": { "title": "SARA_FRAMES" },
+    "inputs": { "value": 97 }
+  },
+  "15": {
+    "class_type": "PrimitiveInt",
+    "_meta": { "title": "SARA_SEED" },
+    "inputs": { "value": 1 }
+  },
+  "16": {
+    "class_type": "WanFirstLastFrameToVideo",
+    "_meta": { "title": "First and last frame" },
+    "inputs": {
+      "positive": ["9", 0],
+      "negative": ["10", 0],
+      "vae": ["8", 0],
+      "start_image": ["11", 0],
+      "end_image": ["12", 0],
+      "width": ["13", 0],
+      "height": ["13", 0],
+      "length": ["14", 0],
+      "batch_size": 1
+    }
+  },
+  "17": {
+    "class_type": "KSamplerAdvanced",
+    "_meta": { "title": "Sampler (high noise, steps 0-2)" },
+    "inputs": {
+      "model": ["5", 0],
+      "positive": ["16", 0],
+      "negative": ["16", 1],
+      "latent_image": ["16", 2],
+      "add_noise": "enable",
+      "noise_seed": ["15", 0],
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "start_at_step": 0,
+      "end_at_step": 2,
+      "return_with_leftover_noise": "enable"
+    }
+  },
+  "18": {
+    "class_type": "KSamplerAdvanced",
+    "_meta": { "title": "Sampler (low noise, steps 2-4)" },
+    "inputs": {
+      "model": ["6", 0],
+      "positive": ["16", 0],
+      "negative": ["16", 1],
+      "latent_image": ["17", 0],
+      "add_noise": "disable",
+      "noise_seed": 0,
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "start_at_step": 2,
+      "end_at_step": 10000,
+      "return_with_leftover_noise": "disable"
+    }
+  },
+  "19": {
+    "class_type": "VAEDecode",
+    "_meta": { "title": "Decode" },
+    "inputs": { "samples": ["18", 0], "vae": ["8", 0] }
+  },
+  "20": {
+    "class_type": "VHS_VideoCombine",
+    "_meta": { "title": "SARA_OUT" },
+    "inputs": {
+      "images": ["19", 0],
+      "frame_rate": 16,
+      "loop_count": 0,
+      "filename_prefix": "sara-alive/idle",
+      "format": "video/h264-mp4",
+      "pix_fmt": "yuv420p",
+      "crf": 19,
+      "save_metadata": false,
+      "trim_to_audio": false,
+      "pingpong": false,
+      "save_output": true
+    }
+  }
+}

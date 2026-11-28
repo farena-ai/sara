@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "version": 7,
+  "lookFp": "fixture-fp",
+  "style": "photo",
+  "adult": false,
+  "stills": { "count": 7 },
+  "frames": { "have": 35, "of": 35 },
+  "iconTag": "7",
+  "loops": {
+    "idle": { "src": "/sara/alive/idle.mp4?v=7", "small": "/sara/alive/idle-256.mp4?v=7", "poster": "/sara/alive/idle.jpg?v=7", "w": 64, "h": 64, "fps": 24, "dur": 2, "seam": 0.99, "engine": "fixture", "usd": 0, "madeAt": "2026-11-28T00:00:00.000Z" },
+    "listen": { "src": "/sara/alive/listen.mp4?v=7", "w": 64, "h": 64, "fps": 24, "dur": 2, "seam": 0.99, "engine": "fixture", "usd": 0, "madeAt": "2026-11-28T00:00:00.000Z" },
+    "greet": { "src": "/sara/alive/greet.mp4?v=7", "w": 64, "h": 64, "fps": 24, "dur": 2, "seam": 0.99, "engine": "fixture", "usd": 0, "madeAt": "2026-11-28T00:00:00.000Z" },
+    "laugh": { "src": "/sara/alive/laugh.mp4?v=7", "w": 64, "h": 64, "fps": 24, "dur": 2, "seam": 0.99, "engine": "fixture", "usd": 0, "madeAt": "2026-11-28T00:00:00.000Z" }
+  }
+}

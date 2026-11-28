@@ -195,7 +195,8 @@ test('the installed web app: manifest icons are hers while signed in, Sara\'s ar
   rename('Hank');
   const m = (await (await fetch(`${base}/manifest.webmanifest`, { headers: { authorization: `Bearer ${token}` } })).json()) as { name: string; icons: { src: string; purpose?: string }[] };
   assert.equal(m.name, 'Hank');
-  assert.deepEqual(m.icons.map((i) => i.src), ['/app-icon.png?s=192', '/app-icon.png?s=512', '/app-icon.png?s=512&shape=maskable']);
+  // 3.52: each carries her face tag (&v=), so a new picture or new loops give new addresses.
+  assert.deepEqual(m.icons.map((i) => i.src), ['/app-icon.png?s=192&v=iHank', '/app-icon.png?s=512&v=iHank', '/app-icon.png?s=512&shape=maskable&v=iHank']);
   const pub = (await (await fetch(`${base}/manifest.webmanifest`)).json()) as { icons: { src: string }[] };
   assert.ok(pub.icons.every((i) => !i.src.startsWith('/app-icon')));
   const mask = png((await get('/app-icon.png?s=512&shape=maskable')).body);

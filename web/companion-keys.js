@@ -11,7 +11,7 @@
   var MAIN = 'main';
   var COOKIE = 'sara_companion';
   /** The keys that follow the companion (everything else on the device stays shared). */
-  var KEYS = ['sara.herPicture', 'sara.palette', 'sara.vrm', 'sara.faceFit', 'sara.portrait', 'sara.decor', 'sara.theme', 'sara.accent', 'sara.accentPicked', 'sara.accentCustom', 'sara.density', 'sara.glass', 'sara.chatbg', 'sara.textSize', 'sara.runDetails'];
+  var KEYS = ['sara.herPicture', 'sara.palette', 'sara.vrm', 'sara.faceFit', 'sara.portrait', 'sara.decor', 'sara.theme', 'sara.accent', 'sara.accentPicked', 'sara.accentCustom', 'sara.density', 'sara.glass', 'sara.chatbg', 'sara.textSize', 'sara.runDetails', 'sara.alive'];
   var OWN = 'sara.lookOwn';
 
   /** The companion a cookie string names: 'main' when absent, empty or 'main'. */

@@ -10,6 +10,8 @@ import { herPictureMode, pictureMotion } from './v4-picture.js';
 import { adoptPresence, avatarConfig, configureAvatar, initAvatar, reloadVrm } from './avatar.js';
 import { currentTap, voiceTap } from './voice-tap.js';
 import { clearFaceFit, initAvatarSettings, readFaceFit } from './avatar-settings.js';
+import { faceBroker, setIconTag } from './her-face.js';
+import { aliveCard } from './alive-card.js';
 import './companion-keys.js';
 /** T62: her picture and the appearance set, kept per companion on this device (web/companion-keys.js). */
 const look = globalThis.saraKeys;
@@ -5630,6 +5632,8 @@ function openVideo() {
   $('#call-panel').hidden = true;
   voice.liveCall?.setVideo?.(true);
   void videoView.show({ conversationId: state.currentId, demo: document.body.classList.contains('demo'), name: currentIdentity().name || t('Sara'), status: $('#call-status').textContent });
+  // 3.52: a classic call is up already (its voice detection may not have said so yet): she greets.
+  if (voice.call?.active && !voice.liveCall && !videoView.phases.vad) videoView.phase('listening', 'vad');
   callApprovals.reshow();
 }
 new MutationObserver(() => ($('#sara-dialog')?.open ? sdPresence.start() : sdPresence.stop())).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
@@ -5640,6 +5644,8 @@ speaker.onState = ((prev) => (on) => {
   if (on) currentTap()?.ctx.resume?.().catch?.(() => {});
   if (voice.call?.active && !state.streaming) $('#call-status').textContent = on ? t('Speaking…') : t('Listening…');
   if (voice.call?.active && videoView.active) videoView.status(on ? t('Speaking…') : t('Listening…'));
+  // 3.52: her picture on the video call (her loops between words, the rig while she speaks).
+  if (voice.call?.active) videoView.phase(on ? 'speaking' : 'silent', 'voice');
 })(speaker.onState);
 function showCallPanel(on, video = false) {
   $('#call-panel').hidden = !on || video;
@@ -5691,12 +5697,14 @@ async function startLiveCall(ringId, { video = false } = {}) {
     if (state.currentId === convId) void openConversation(convId);
   };
   const onEvent = (ev) => {
+      // 3.52: her picture follows the call (kept while the video screen is closed, for when it opens).
+      if (ev.type === 'status') videoView.phase(ev.state, 'live');
       // Phase 69: the video call screen shows the same call: status, notices, captions.
       if (videoView.active) {
         if (ev.type === 'status') videoView.status(t(LIVE_STATUS[ev.state] ?? ''));
         else if (ev.type === 'notice') videoView.notice(ev.kind, ev.text);
         else if (ev.type === 'you') videoView.you(ev.text, ev.final);
-        else if (ev.type === 'caption') videoView.her(ev.text.replace(/\[(?:laugh|chuckle|sigh|breath|pause|long-pause|giggle|exhale|inhale|cough|gasp)\]|<\/?(?:whisper|soft|laugh-speak|emphasis|sing|slow|fast|loud|quiet)>/gi, ''));
+        else if (ev.type === 'caption') videoView.her(ev.text.replace(/\[(?:laugh|chuckle|sigh|breath|pause|long-pause|giggle|exhale|inhale|cough|gasp)\]|<\/?(?:whisper|soft|laugh-speak|emphasis|sing|slow|fast|loud|quiet)>/gi, ''), ev.text);
         else if (ev.type === 'said') videoView.herDone(ev.text + (ev.interrupted ? ' …' : ''));
       }
       // R2c: her tools on the live call: a card only a tap answers, what runs, and the fallback.
@@ -5845,6 +5853,7 @@ async function startClassicCall(video) {
       if (state.streaming) void fetch(`/api/conversations/${state.currentId}/stop`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     },
     onStatus: (s) => {
+      videoView.phase(s, 'vad');
       if (!state.streaming && s !== 'off') setActivity(s === 'hearing' ? 'hearing' : 'listening', CALL_LABEL[s]);
       if (!speaker.speaking || s === 'hearing') {
         $('#call-status').textContent = t(CALL_STATUS[s] ?? '');
@@ -7924,6 +7933,8 @@ function startEvents() {
     lookChanged();
     if (!$('[data-page="her-look"]')?.hidden) refreshLook();
   });
+  // 3.52 P5: "Bring her to life" moved on (one step of her pictures or videos): the Look page's list follows.
+  es.addEventListener('look-progress', (e) => herAlive.onProgress(JSON.parse(e.data)));
   // Phase 31: another companion sent a message or is calling.
   es.addEventListener('other', (e) => {
     const n = JSON.parse(e.data);
@@ -11083,7 +11094,7 @@ apSegSync = ['ap-theme', 'ap-motion', 'ap-decor', 'ap-density', 'ap-size', 'ap-p
 // V5.5: the Accessibility group; the switch also sets Text size in chat (redrawn here).
 initA11y({ after: () => { $('#ap-size').value = look.get('sara.textSize') ?? '15'; applyAppearance(); for (const f of apSegSync) f(); } });
 // Reset to defaults: forgets this device's look (the owner's defaults apply; docs/APPEARANCE.md).
-const AP_KEYS = ['sara.palette', 'sara.theme', 'sara.accent', 'sara.accentPicked', 'sara.herPicture', 'sara.runDetails', 'sara.accentCustom', 'sara.decor', 'sara.glass', 'sara.portrait', 'sara.density', 'sara.chatbg', 'sara.textSize', 'sara.typing', PAGE_KEY];
+const AP_KEYS = ['sara.palette', 'sara.alive', 'sara.theme', 'sara.accent', 'sara.accentPicked', 'sara.herPicture', 'sara.runDetails', 'sara.accentCustom', 'sara.decor', 'sara.glass', 'sara.portrait', 'sara.density', 'sara.chatbg', 'sara.textSize', 'sara.typing', PAGE_KEY];
 $('#ap-reset').addEventListener('click', () => {
   if (!confirm(t('Reset how Sara looks on this device to the defaults?'))) return;
   for (const k of AP_KEYS) look.del(k);
@@ -13192,7 +13203,7 @@ async function loadYours() {
   $('#st-check').value = defs.inCharacter ?? 'off';
   loadDrift();
   $('#my-face').src = `/sara-portrait.jpg?v=${Date.now()}`;
-  await refreshLook();
+  await refreshLook({ opening: true });
 }
 
 /** Her character: the studio's changes (if any) plus name, pronouns and age from the top. */
@@ -13964,7 +13975,7 @@ $('#wz-back').addEventListener('click', () => {
 });
 
 // Look
-async function refreshLook() {
+async function refreshLook(opts) {
   const l = await api('/look');
   $('#look-reset').hidden = !l.custom;
   // Looks made before newer animation frames existed: offer to add just those.
@@ -13984,6 +13995,8 @@ async function refreshLook() {
   else if (l.custom && l.missing && l.noFrames) $('#look-status').textContent = t("This look won't blink or talk: {engine} can't make the extra frames. Grok Imagine can.", { engine: l.noFrames });
   else $('#look-status').textContent = l.custom ? t('Using your custom look.') : t('Using the default look.');
   renderLookNow(l, busy);
+  // 3.52 P5: her moving pictures (the job's real state, read again every time the page opens or her look changes).
+  void herAlive.load({ open: opts?.opening === true });
   if (l.hasDraft && st.state !== 'building') {
     $('#look-draft-img').src = `/api/look/draft.jpg?v=${Date.now()}`;
     $('#look-draft-box').hidden = false;
@@ -14016,6 +14029,9 @@ function renderLookNow(l, busy) {
   $('#look-rebuild').hidden = !l.custom || busy;
   if (!l.custom || busy) $('#look-rebuild-ask').hidden = true;
 }
+// 3.52 P5: the card "Her moving pictures" under her look now (web/alive-card.js).
+const herAlive = aliveCard({ $, api, visible: () => !$('[data-page="her-look"]')?.hidden, deviceSetting: () => faceBroker.setting?.() ?? 'on' });
+herAlive.wire();
 $('#look-style').addEventListener('change', () => (yours.lookStyleTouched = true));
 $('#look-rebuild').addEventListener('click', () => {
   const l = yours.look;
@@ -14434,6 +14450,8 @@ function lookChanged() {
   $('#look-now-img').src = `/sara-portrait.jpg?v=${v}`;
   for (const img of document.querySelectorAll('img.avatar, img.login-portrait')) img.src = `/sara-avatar.jpg?v=${v}`;
   setLookVersion(v);
+  // 3.52 Alive look: her videos follow the new look (400 ms crossfade), and so do the tab and home-screen icons.
+  void faceBroker.refresh().then((m) => setIconTag(m?.iconTag ?? v), () => setIconTag(v));
   refreshSaraStatus();
   // T65: whether she has a look of her own (companions list) changes with it: reload it and draw her face
   // again everywhere, so a first look shows without a reload (not the orb).

@@ -9,6 +9,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { writeFileAtomic } from './fs-util.ts';
 import { dirname, join } from 'node:path';
+import { ALIVE_DIR, ALIVE_MANIFEST, aliveVersion, bumpAliveVersion } from './alive-manifest.ts';
 
 export const EXPRESSIONS = ['default', 'happy', 'caring', 'sleepy', 'hurt', 'playful'] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
@@ -19,6 +20,21 @@ export const EXPRESSION_FALLBACK: Partial<Record<Expression, Expression>> = { hu
 /** Mouth shapes besides the closed face: "ah" (talk), rounded "oo" and wide "ee" (Phase 11), half-open (Phase 27). */
 export const MOUTHS = ['talk', 'oo', 'ee', 'half'] as const;
 export const LOOK_PATHS = ['sara-portrait.jpg', 'sara-avatar.jpg', ...EXPRESSIONS.slice(1).map((x) => `sara/portrait-${x}.jpg`), ...EXPRESSIONS.flatMap((x) => [`sara/frames/${x}-blink.jpg`, ...MOUTHS.map((m) => `sara/frames/${x}-${m}.jpg`)])];
+/** 3.52: her still pictures (portrait, avatar, mood portraits) and the blink/talk frames, as the alive manifest counts them. */
+export const STILL_PATHS = LOOK_PATHS.filter((p) => !p.startsWith('sara/frames/'));
+export const FRAME_PATHS = LOOK_PATHS.filter((p) => p.startsWith('sara/frames/'));
+
+/**
+ * The closet's fingerprint of a look folder: the SHA-256 of its portrait only (frames, meta and the
+ * 3.52 alive/ loops never change it). undefined when the folder has no portrait.
+ */
+export function portraitFingerprint(dir: string): string | undefined {
+  try {
+    return createHash('sha256').update(readFileSync(join(dir, 'sara-portrait.jpg'))).digest('hex');
+  } catch {
+    return undefined;
+  }
+}
 
 export const LOOK_STYLES: Record<string, string> = {
   illustrated: 'warm painterly digital illustration, soft brush texture',
@@ -27,7 +43,7 @@ export const LOOK_STYLES: Record<string, string> = {
   '3d': 'stylized 3D animated film character, soft lighting',
 };
 
-const KEEP = 'Edit this exact picture. Keep everything identical: the same person, face, features, hair, clothes, pose, head position, framing, background, lighting, colors and art style.';
+export const KEEP = 'Edit this exact picture. Keep everything identical: the same person, face, features, hair, clothes, pose, head position, framing, background, lighting, colors and art style.';
 const EXPRESSION_EDIT: Record<Exclude<Expression, 'default'>, string> = {
   happy: `${KEEP} Only change the expression: a genuine happy smile, laughing a little, eyes bright.`,
   caring: `${KEEP} Only change the expression: gentle, warm and caring, a little concerned, soft eyes.`,
@@ -115,6 +131,10 @@ export interface LookMeta {
   adult?: boolean;
   /** The art style the look was made in (a LOOK_STYLES id or words), so her later pictures keep it. */
   style?: string;
+  /** 3.52 Alive look: the look was made from a photo the owner uploaded (src/alive.ts asks before animating it). */
+  source?: 'upload';
+  /** 3.52: when the owner confirmed an uploaded-photo look shows an adult who agreed to be animated, or an original character (ISO time). */
+  animateOk?: string;
 }
 
 export interface SavedLook extends LookMeta {
@@ -152,7 +172,7 @@ export interface LookDeps {
   textEngine?: () => { label: string; make: (prompt: string) => Promise<Buffer> } | undefined;
 }
 
-const ADULT_ONLY = /\b(child|children|kid|kids|minor|teen|teenager|underage|toddler|baby|school ?girl|school ?boy|loli|shota|1[0-7] ?(yo|years? old))\b/i;
+export const ADULT_ONLY = /\b(child|children|kid|kids|minor|teen|teenager|underage|toddler|baby|school ?girl|school ?boy|loli|shota|1[0-7] ?(yo|years? old))\b/i;
 
 export class LookBuilder {
   readonly #d: LookDeps;
@@ -329,7 +349,7 @@ export class LookBuilder {
    * Step 2: builds the whole set from the accepted draft or an uploaded picture (bytes), then swaps it
    * in. Runs in the background; follow `status`.
    */
-  async build(base: Buffer, meta?: LookMeta & { newFace?: boolean }): Promise<void> {
+  async build(base: Buffer, meta?: LookMeta & { newFace?: boolean }, opts: { keepOld?: boolean } = {}): Promise<void> {
     if (this.status.state === 'drafting' || this.status.state === 'building') throw new Error('A look is already being made.');
     const m = meta ?? this.draftMeta();
     const work = join(this.#d.dataDir, 'look-new');
@@ -371,13 +391,16 @@ export class LookBuilder {
       writeFileSync(join(work, 'meta.json'), JSON.stringify(keep), { mode: 0o600 });
       // A new person (not an outfit or a change of the same one): her face is locked from this picture.
       if (newFace || !existsSync(this.faceFile)) writeFileSync(this.faceFile, base, { mode: 0o600 });
-      // Swap in only now that every picture exists. The look it replaces is kept in Saved looks.
-      if (this.custom && !this.currentSavedId()) this.save(`Look from ${new Date().toISOString().slice(0, 10)}`);
+      // Swap in only now that every picture exists. The look it replaces is kept in Saved looks (3.52:
+      // with its moving pictures). The new folder has none: they are made for it later.
+      this.#keepCurrent(new Date());
       const old = join(this.#d.dataDir, 'look-old');
       rmSync(old, { recursive: true, force: true });
       if (existsSync(this.dir)) renameSync(this.dir, old);
       renameSync(work, this.dir);
-      rmSync(old, { recursive: true, force: true });
+      // 3.52: a whole rebuild keeps the folder it replaced (with its loops) in look-old/ for undo.
+      if (!opts.keepOld) rmSync(old, { recursive: true, force: true });
+      bumpAliveVersion(this.dir);
       rmSync(dirname(this.draftFile), { recursive: true, force: true });
       // T65: the new look is in the closet too (a first look was never listed); a rebuild of the same
       // portrait refreshes its closet copy's pictures instead of adding another.
@@ -418,7 +441,8 @@ export class LookBuilder {
     const noFrames = this.noFramesEngine();
     if (noFrames) throw new Error(noFramesMessage(noFrames));
     const { newFace: _n, ...meta } = this.currentMeta() as LookMeta & { newFace?: boolean };
-    await this.build(readFileSync(join(this.dir, 'sara-portrait.jpg')), meta);
+    // 3.52: the new set starts without moving pictures; the old folder (with them) stays in look-old/.
+    await this.build(readFileSync(join(this.dir, 'sara-portrait.jpg')), meta, { keepOld: true });
   }
 
   /**
@@ -477,6 +501,7 @@ export class LookBuilder {
         }),
       );
       this.status = { state: 'done', step: total, total };
+      bumpAliveVersion(this.dir);
     } catch (err) {
       this.status = { state: 'failed', step: this.status.step, total, error: (err as Error).message };
       throw err;
@@ -520,7 +545,7 @@ export class LookBuilder {
     await this.#editDraft(
       current,
       `${KEEP.replace('clothes, ', '').replace(where ? 'background, lighting' : '', where ? 'lighting' : '')} Only change the clothes${where ? ` and the background (${where})` : ' (and anything said below about the background)'}: ${wear}. The same person, same face and hair, same expression, same framing and art style.`,
-      { wear: OUTFITS[outfit]?.label ? `${OUTFITS[outfit].label.toLowerCase()} (${wear})` : wear, place: opts.place ?? this.currentMeta().place, ...(this.currentMeta().style ? { style: this.currentMeta().style } : {}), ...(adult ? { adult: true } : {}) },
+      { wear: OUTFITS[outfit]?.label ? `${OUTFITS[outfit].label.toLowerCase()} (${wear})` : wear, place: opts.place ?? this.currentMeta().place, ...(this.currentMeta().style ? { style: this.currentMeta().style } : {}), ...(this.currentMeta().source === 'upload' ? { source: 'upload' as const } : {}), ...(adult ? { adult: true } : {}) },
     );
   }
 
@@ -550,7 +575,9 @@ export class LookBuilder {
   }
 
   #fingerprint(dir: string): string {
-    return createHash('sha256').update(readFileSync(join(dir, 'sara-portrait.jpg'))).digest('hex');
+    const fp = portraitFingerprint(dir);
+    if (!fp) throw new Error('No such saved look.');
+    return fp;
   }
 
   /** The saved look that is the same as the current custom look, if any. */
@@ -581,8 +608,35 @@ export class LookBuilder {
   use(id: string, now = new Date()): void {
     if (this.status.state === 'drafting' || this.status.state === 'building') throw new Error('A look is being made: wait for it to finish.');
     const from = this.#savedPath(id);
-    if (this.custom && !this.currentSavedId()) this.save(`Look from ${now.toISOString().slice(0, 10)}`, now);
+    this.#keepCurrent(now);
     this.#swapIn(from, true);
+    bumpAliveVersion(this.dir);
+  }
+
+  /**
+   * Before the current look is replaced: saved in the closet if it isn't there yet; if it is, 3.52 —
+   * its moving pictures (alive/ and alive.json, made after it was saved) are carried to its closet copy,
+   * so switching away never loses them.
+   */
+  #keepCurrent(now: Date): void {
+    if (!this.custom) return;
+    const id = this.currentSavedId();
+    if (!id) {
+      this.save(`Look from ${now.toISOString().slice(0, 10)}`, now);
+      return;
+    }
+    const dst = join(this.savedDir, id);
+    const have = existsSync(join(this.dir, ALIVE_MANIFEST));
+    if (!have && !existsSync(join(this.dir, ALIVE_DIR))) return;
+    if (have && existsSync(join(dst, ALIVE_MANIFEST)) && aliveVersion(dst) === aliveVersion(this.dir)) return;
+    // A scratch copy first, so a crash midway leaves the closet copy's old loops, never half of them.
+    const fresh = join(this.#d.dataDir, 'look-alive-new');
+    rmSync(fresh, { recursive: true, force: true });
+    if (existsSync(join(this.dir, ALIVE_DIR))) cpSync(join(this.dir, ALIVE_DIR), fresh, { recursive: true });
+    rmSync(join(dst, ALIVE_DIR), { recursive: true, force: true });
+    if (existsSync(fresh)) renameSync(fresh, join(dst, ALIVE_DIR));
+    if (have) cpSync(join(this.dir, ALIVE_MANIFEST), join(dst, ALIVE_MANIFEST));
+    else rmSync(join(dst, ALIVE_MANIFEST), { force: true });
   }
 
   deleteSaved(id: string): void {
@@ -644,14 +698,15 @@ export class LookBuilder {
       writeFileSync(join(tmp, rel), b, { mode: 0o600 });
     }
     if (!files['sara-avatar.jpg']) writeFileSync(join(tmp, 'sara-avatar.jpg'), files['sara-portrait.jpg'], { mode: 0o600 });
-    if (this.custom && !this.currentSavedId()) this.save(`Look from ${now.toISOString().slice(0, 10)}`, now);
+    this.#keepCurrent(now);
     this.#swapIn(tmp, false);
+    bumpAliveVersion(this.dir);
     this.status = { state: 'idle', step: 0, total: 0 };
   }
 
   /** Back to the built-in art. */
   reset(): void {
-    if (this.custom && !this.currentSavedId()) this.save(`Look from ${new Date().toISOString().slice(0, 10)}`);
+    this.#keepCurrent(new Date());
     rmSync(this.dir, { recursive: true, force: true });
     rmSync(dirname(this.draftFile), { recursive: true, force: true });
     this.status = { state: 'idle', step: 0, total: 0 };
@@ -677,6 +732,9 @@ export function cleanMeta(m: LookMeta): LookMeta {
   if (m.adult === true) out.adult = true;
   // T65: the art style stays with the look (only a known style), so later pictures and outfits keep it.
   if (typeof m.style === 'string' && Object.hasOwn(LOOK_STYLES, m.style)) out.style = m.style;
+  // 3.52: an uploaded-photo look stays marked, and the owner's one-time OK to animate it stays with it.
+  if (m.source === 'upload') out.source = 'upload';
+  if (typeof m.animateOk === 'string' && !Number.isNaN(Date.parse(m.animateOk))) out.animateOk = new Date(m.animateOk).toISOString();
   return out;
 }
 

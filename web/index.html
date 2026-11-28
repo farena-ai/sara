@@ -3312,6 +3312,31 @@
           <p id="look-rebuild-ask" class="small" hidden><span id="look-rebuild-count"></span> <button id="look-rebuild-go" type="button" class="small">Rebuild</button> <button id="look-rebuild-cancel" type="button" class="ghost small">Cancel</button></p>
         </div>
       </div>
+      <!-- 3.52 Alive look P5: her moving pictures (web/alive-card.js; the server's GET /api/look/alive). -->
+      <div id="alive-card" class="alive-card" data-noauto hidden>
+        <h3>Her moving pictures <button type="button" class="tip" data-tip="Short silent videos of her (resting, listening, hello, a laugh) that start and end on her portrait, so she moves on her own on her page and in video calls. Made once per look, in the background. Only her portrait goes to the engine you pick.">?</button></h3>
+        <p id="alive-status" class="small"></p>
+        <fieldset id="alive-engines" class="alive-engines">
+          <legend class="small muted">Make her videos with</legend>
+          <label id="alive-eng-comfyui-row" class="row" hidden><input id="alive-eng-comfyui-input" type="radio" name="alive-engine" value="comfyui"> <span id="alive-eng-comfyui"></span></label>
+          <label id="alive-eng-xai-row" class="row" hidden><input id="alive-eng-xai-input" type="radio" name="alive-engine" value="xai"> <span id="alive-eng-xai"></span></label>
+          <label id="alive-eng-none-row" class="row"><input id="alive-eng-none-input" type="radio" name="alive-engine" value="none"> <span id="alive-eng-none">Skip videos (moving frames only)</span></label>
+        </fieldset>
+        <p id="alive-engine-why" class="small muted" hidden></p>
+        <label class="row"><input id="alive-moods" type="checkbox"> Add mood videos (+5)</label>
+        <p class="actions-left"><button id="alive-go" type="button">Bring her to life</button> <button id="alive-pause" type="button" class="ghost small" hidden>Pause</button> <button id="alive-resume" type="button" class="small" hidden>Resume</button> <button id="alive-cancel" type="button" class="ghost small" hidden>Cancel</button></p>
+        <div id="alive-confirm" class="alive-confirm" role="alertdialog" aria-labelledby="alive-confirm-text" hidden>
+          <p id="alive-confirm-text" class="small">This look was made from an uploaded photo. Before her first video, please confirm: This is a picture of an adult who agreed to be animated, or an original character.</p>
+          <p class="actions-left"><button id="alive-confirm-yes" type="button" class="small">I confirm</button> <button id="alive-confirm-no" type="button" class="ghost small">Cancel</button></p>
+        </div>
+        <p id="alive-msg" class="small" role="status"></p>
+        <p id="alive-open-usage-row" class="small"><button id="alive-open-usage" type="button" class="linkish" data-open-page="dh-usage" hidden>Open Usage and costs</button></p>
+        <ul id="alive-items" class="alive-items small" hidden></ul>
+        <label class="alive-auto-row">After a new look, bring her to life automatically <button type="button" class="tip" data-tip="Only on my PC: when your PC with ComfyUI answers right after a new look. Always: on your PC, waiting for it if it is off. Never paid on its own: Grok Imagine video is used only when you press Bring her to life.">?</button>
+          <select id="alive-auto"><option value="off">Off</option><option value="pc">Only on my PC</option><option value="always">Always</option></select>
+        </label>
+        <p class="small muted"><span id="alive-device"></span> <button type="button" class="linkish" data-open-page="you-appearance">Open Appearance</button></p>
+      </div>
       <p class="muted small page-lead">Describe a look and Grok Imagine paints it (on your Grok subscription, or an xAI key). Like it? Sara then gets matching happy, caring and sleepy pictures and blink/talk frames, so she animates like the default. About a minute.</p>
       <label>Describe the look <input id="look-desc" maxlength="600" placeholder="e.g. a man in his 30s with short dark curly hair, a beard and a denim jacket"></label>
       <div class="add-row">
@@ -3996,6 +4021,10 @@
         </label>
         <label>Her picture
           <select id="ap-herpic"><option value="orb">Presence orb</option><option value="portrait">Her portrait, animated</option><option value="portrait-still">Her portrait, still</option><option value="own">Your picture</option><option value="vrm">A 3D model (.vrm)</option></select>
+        </label>
+        <!-- 3.52 Alive look: her short videos over her moving portrait (web/her-face.js), per companion on this device. -->
+        <label id="ap-alive-row">Moving video <button type="button" class="tip" data-tip="Short videos of her (breathing, a smile, a nod) play over her portrait where it shows large, once her look has them. Wi-Fi only skips them on mobile data. Background motion Off or reduced motion stops them.">?</button>
+          <select id="ap-alive"><option value="on">On</option><option value="wifi">Wi-Fi only</option><option value="off">Off</option></select>
         </label>
         <p class="small muted ap-herpic-note">A picture shows round, with a thin ring that moves with her like the orb. <button id="ap-herpic-upload" type="button" class="linkish">Upload your picture of her</button></p>
         <!-- 3.3.0 (ezplain): everything about her picture starts here; Look and her page point back. -->

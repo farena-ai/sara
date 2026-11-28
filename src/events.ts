@@ -18,7 +18,9 @@ export type HubEvent = (
   /** Phase 26: she is calling (or the ring ended: answered, missed, declined, cancelled). */
   | { type: 'ring'; ring: import('./calls.ts').Ring }
   /** Phase 36: her look changed (closet, outfit for the scenario). */
-  | { type: 'look' }
+  | { type: 'look'; /** 3.52: the moving picture that was just finished (e.g. "idle"), when one was. */ asset?: string }
+  /** 3.52 Alive look: "Bring her to life" moved on (src/alive.ts). `item` is a clip id or "frames"; never a URL. */
+  | { type: 'look-progress'; done: number; total: number; item: string; state: string }
   /** Phase 44: a library document was added, read, learned from or removed. */
   | { type: 'library'; id: number }
   /** Phase 51: "Bring your history": an import or its learning made progress. */

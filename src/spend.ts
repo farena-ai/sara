@@ -37,6 +37,15 @@ export interface SpendSettings {
   prices: Record<string, number>;
 }
 export const DEFAULT_SPEND: SpendSettings = { dayUsd: 0, monthUsd: 0, perTool: {}, prices: {} };
+/** 3.52 Alive look: her videos (Grok Imagine video) on the ledger under this tool name. */
+export const HER_VIDEO_TOOL = 'her-video';
+/**
+ * Limits a tool has until the owner sets his own (owner, 2026-11-28: her videos $5 a month). An entry the
+ * owner saved without numbers ({}) means "no limit" for that tool.
+ */
+export const DEFAULT_TOOL_LIMITS: Record<string, { dayUsd?: number; monthUsd?: number }> = { [HER_VIDEO_TOOL]: { monthUsd: 5 } };
+/** A tool's own limits: the owner's, else the default above. */
+export const toolLimits = (sp: SpendSettings, tool: string): { dayUsd?: number; monthUsd?: number } | undefined => (Object.hasOwn(sp.perTool, tool) ? sp.perTool[tool] : DEFAULT_TOOL_LIMITS[tool]);
 const TOOL_NAME = /^[a-z][\w-]{0,99}$/i;
 const money = (v: unknown, max = 100_000): number => {
   const n = Number(v);
@@ -53,6 +62,7 @@ export function spendSettings(s: { spend?: unknown } | undefined): SpendSettings
     const d = money(r.dayUsd);
     const m = money(r.monthUsd);
     if (d || m) perTool[k] = { ...(d ? { dayUsd: d } : {}), ...(m ? { monthUsd: m } : {}) };
+    else if (Object.hasOwn(DEFAULT_TOOL_LIMITS, k)) perTool[k] = {};
   }
   const prices: Record<string, number> = {};
   for (const [k, raw] of Object.entries((v.prices ?? {}) as Record<string, unknown>).slice(0, 200)) {
@@ -77,6 +87,15 @@ export function priceTagFor(o: { settings: Settings; tool?: { cost?: number | nu
     return p === 0 ? undefined : { usd: p ?? null, source: 'built-in' };
   }
   return undefined;
+}
+
+/**
+ * 3.52: the price of one of her video clips. The owner's own price for her-video (dollars per clip) wins;
+ * else the built-in estimate for this clip (src/alive-estimate.ts). ComfyUI on his PC is free (no tag).
+ */
+export function herVideoPrice(settings: Settings, builtInUsd: number): PriceTag {
+  const own = spendSettings(settings).prices[HER_VIDEO_TOOL];
+  return own !== undefined ? { usd: own, source: 'owner' } : { usd: builtInUsd, source: 'built-in' };
 }
 
 /** "about $0.07" / "cost unknown" (English; the web and bridges translate). */
@@ -146,7 +165,7 @@ export function spendCheck(sp: SpendSettings, spent: SpentNow, tag: PriceTag, to
   const fmt = (n: number) => `$${n.toFixed(2)}`;
   const stop = (limit: SpendStop['limit'], usd: number, message: string, hard = false): SpendStop => ({ hard, limit, usd, message, params: { usd: fmt(usd), tool } });
   if (cap && over(spent.day, cap)) return stop('cap', cap, en("Your admin's daily spending cap ({usd}) is reached, so paid tools are stopped until tomorrow."), true);
-  const t = sp.perTool[tool];
+  const t = toolLimits(sp, tool);
   if (t?.dayUsd && over(spent.toolDay, t.dayUsd)) return stop('tool-day', t.dayUsd, en('The daily limit for {tool} ({usd}) is reached.'));
   if (t?.monthUsd && over(spent.toolMonth, t.monthUsd)) return stop('tool-month', t.monthUsd, en('The monthly limit for {tool} ({usd}) is reached.'));
   if (over(spent.day, sp.dayUsd)) return stop('day', sp.dayUsd, en("Today's spending limit ({usd}) is reached."));

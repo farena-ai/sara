@@ -10,6 +10,8 @@ import { LivingFace } from './avatar-gl.js';
 import { MouthShaper, soundFeatures } from './mouth.js';
 import { avatarMotion, easeRig, faceCrop, fitRegions, frameMix, jawOpen, lidAt, mountTier, nextBlinkMs, rigTargets, tierLimits } from './avatar-rig.js';
 import { currentTap } from './voice-tap.js';
+// 3.52 Alive look: her moving videos over the cards (her panel, Today, her page) and the call (web/her-face.js).
+import { faceBroker } from './her-face.js';
 
 export const FRAME_MS = 1000 / 30;
 const root = globalThis.document?.documentElement;
@@ -32,6 +34,7 @@ export function configureAvatar(next) {
   if (config.motion !== 'vrm' && vrm) closeVrm();
   for (const m of mounts) m.refresh();
   if (config.motion === 'vrm') void openVrm();
+  faceBroker.configure({ motion: config.motion, expression: config.expression });
   kick();
 }
 export const avatarConfig = () => config;
@@ -170,6 +173,7 @@ class Mount {
     this.fixedTier = tier;
     this.cover = cover;
     this.expression = null; // a cue overrides her mood here (the call screen)
+    this.covered = false; // 3.52: one of her videos covers this mount (web/her-face.js): no drawing under it
     this.visible = !io;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'living-canvas';
@@ -297,10 +301,13 @@ export function adoptPresence(presence) {
       if (!config.motion || !webglOk()) return false;
       mount = livingMount(presence.root, null, { cover: presence.root.id === 'call-presence' });
       mount.expression = presence.expression && presence.expression !== config.expression ? presence.expression : null;
+      // Her page: a card (her idle loop when allowed). The call screen's videos are the call's (faceBroker.callStage).
+      if (presence.root.id !== 'call-presence') faceBroker.register(presence.root, { role: 'card' });
       kick();
       return true;
     },
     stop: () => {
+      if (mount && presence.root.id !== 'call-presence') faceBroker.unregister(presence.root);
       mount?.destroy();
       mount = null;
       override = null;
@@ -351,6 +358,7 @@ async function tick(now) {
     const mode = motionNow();
     const p = think(now, dt);
     for (const m of active) {
+      if (m.covered) continue;
       if (!(await m.ensure())) continue;
       if (mode === 'still') {
         const k = `${m.key}|${m.box().w}`;
@@ -433,16 +441,34 @@ export function initAvatar() {
       kick();
     });
   }
+  // 3.52: the face broker (web/her-face.js) puts her videos over the cards; a video covering a mount stops its drawing.
+  faceBroker.connect({
+    cover: (host, on) => {
+      for (const m of mounts) {
+        if (m.host !== host) continue;
+        m.covered = on;
+        m.drawnStill = '';
+      }
+      kick();
+    },
+    webgl: () => webglOk(),
+  });
+  // role: tiny (30-38 px: the A1 tiny tier, never video) or card (her idle loop when allowed).
   const pairs = [
-    ['#her-face', '#her-face > img.avatar'],
-    ['#brand-today', '#brand-today > img.avatar'],
-    ['#td-face-btn', '#td-face'],
-    ['#hp-open-her', '#hp-portrait'],
+    ['#her-face', '#her-face > img.avatar', 'tiny'],
+    ['#brand-today', '#brand-today > img.avatar', 'tiny'],
+    ['#open-sara', '#open-sara > img.side-face', 'tiny'],
+    ['#td-face-btn', '#td-face', 'card'],
+    ['#hp-open-her', '#hp-portrait', 'card'],
   ];
-  for (const [h, o] of pairs) {
+  for (const [h, o, role] of pairs) {
     const host = document.querySelector(h);
-    if (host) livingMount(host, document.querySelector(o));
+    const over = document.querySelector(o);
+    if (!host) continue;
+    livingMount(host, over);
+    faceBroker.register(host, { role, over });
   }
+  faceBroker.init();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       lastThink = 0;

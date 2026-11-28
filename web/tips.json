@@ -269,6 +269,18 @@
       "Describe an outfit for her to try. Example: \"red sundress and sandals\". Her face stays the same.",
       "look"
     ],
+    "alive-eng-xai-input": [
+      "Grok Imagine video 1.5 lite at 720p, paid by your xAI key. It counts as her-video in Usage and costs ($5 a month unless you change it). The price shown is the estimate before you start.",
+      "look"
+    ],
+    "alive-eng-none-input": [
+      "No videos: only the pictures and blink and talk frames her look is still missing are made.",
+      "look"
+    ],
+    "alive-moods": [
+      "Five more 6-second videos, one per mood (happy, caring, sleepy, hurt, playful), made from her mood portraits. The time and price above include them when ticked.",
+      "look"
+    ],
     "wd-start": [
       "When her work day starts. She dresses for work between these hours, if her life includes a job.",
       "look"

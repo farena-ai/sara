@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## She comes alive, in 3.52
+
+Short video loops made from her own look (idle, listening, a greeting, a laugh) play on her page, Today
+and in video calls, where she greets you, listens and laughs. Made on your own computer for free, or
+with Grok Imagine video, from the Look page.
+
 ## Grok replies that use her tools no longer stall, in 3.51.1
 
 With Grok on your subscription, a reply that needed her memory or another of her tools no longer stops

@@ -7,7 +7,7 @@ import { assertNotHeld, isLegalHold, LegalHoldError } from './legal-hold.ts';
 import { needsYouMap, wireNeedsYou, type NeedsYou } from './needs-you.ts';
 import { countModels } from './model-names.ts';
 import { serveMyApp } from './my-apps.ts';
-import { usePathOf } from './settings.ts';
+import { adultModeOn, usePathOf } from './settings.ts';
 import { clearTodayCache } from './today.ts';
 import { mailAccountsForState } from './mail/accounts.ts';
 import { netFetch, privateLocalOn } from './net-guard.ts';
@@ -51,7 +51,8 @@ import { personalize } from './identity.ts';
 import { stripTypeScriptTypes } from 'node:module';
 import { identityOf } from './persona.ts';
 import { appFaceOf } from './app-face.ts';
-import { appIconInfo, MANIFEST_ICONS, serveAppIcon } from './app-icon.ts';
+import { appIconInfo, manifestIcons, serveAppIcon } from './app-icon.ts';
+import { serveAlive } from './alive-serve.ts';
 import { cleanTags, CONVERSATION_MODES, Store, type Conversation, type ConversationMode, type StoredMessage } from './store.ts';
 import { titleView } from './titles.ts';
 import { clampBanter, GROUP_CHANNEL, groupRooms, isGroupChannel, MAX_MEMBERS, MIN_MEMBERS, TURN_STYLES, type GroupRoom, type TurnStyle } from './group.ts';
@@ -587,7 +588,7 @@ export function createSaraServer(opts: ServerOptions): Server {
       const m = JSON.parse(readFileSync(join(webRoot, 'manifest.webmanifest'), 'utf8')) as Record<string, unknown>;
       if (isAuthed(req)) m.name = m.short_name = app.persona.name;
       // Ownicon: her own icons while signed in (src/app-icon.ts), Sara's art for the sign-in page.
-      if (isAuthed(req) && !opts.demo) m.icons = MANIFEST_ICONS;
+      if (isAuthed(req) && !opts.demo) m.icons = manifestIcons(appFaceOf(app).tag);
       res.writeHead(200, { 'content-type': 'application/manifest+json', 'cache-control': 'no-cache', ...SECURITY_HEADERS });
       return void res.end(req.method === 'HEAD' ? undefined : JSON.stringify(m));
     }
@@ -597,6 +598,14 @@ export function createSaraServer(opts: ServerOptions): Server {
       if (!helpMediaExists(file)) throw new HttpError(404, 'Not found');
       res.writeHead(200, { 'content-type': MEDIA_TYPES[file.split('.').pop()!], 'cache-control': 'public, max-age=86400', ...SECURITY_HEADERS });
       return void (req.method === 'HEAD' ? res.end() : createReadStream(file).pipe(res));
+    }
+    // 3.52 Alive look (src/alive-serve.ts): her loops from this companion's look/alive/, signed in only,
+    // with byte ranges; only files the manifest names; an adults-only look's loops need Adult mode.
+    if (pathname.startsWith('/sara/alive/')) {
+      const name = safeDecode(pathname.slice('/sara/alive/'.length));
+      const look = isAuthed(req) && !opts.demo ? app.look : undefined;
+      if (!look?.custom || !serveAlive(req, res, look.dir, name, { adultOk: adultModeOn(app.settings.get()) && !fromPhoneApp(req) })) throw new HttpError(404, 'Not found');
+      return;
     }
     const rel = pathname === '/' ? 'index.html' : pathname === '/pair' ? 'pair.html' : pathname === '/device' ? 'device.html' : pathname === '/privacy' ? 'privacy.html' : pathname === '/support' ? 'support.html' : pathname === '/help' ? 'help.html' : pathname === '/download' ? 'download.html' : pathname === '/family-screen' ? 'family-screen.html' : safeDecode(pathname).replace(/^\/+/, '');
     // Phase 31: a companion without a look of her own yet shows her initial, not Sara's face.

@@ -21,6 +21,39 @@ her **your camera**, if you want to. It is off until you turn it on.
 Her face follows her mood, and for a moment what she is saying (a laugh, a caring word, teasing).
 That last part reads English words and emoji; in other languages her mood alone sets it.
 
+## Her moving picture (3.52, "Alive look")
+
+When her look has its **moving loops** (made on the Look page with *Bring her to life*), the video
+call plays them between her words; while she talks, her proven lip-synced picture (the same one as
+before) takes over with a quick crossfade, so her lips always follow her voice.
+
+| On the call | What you see |
+|---|---|
+| Ringing / connecting | Her portrait at once (the first frame of every loop); her idle, listening and greeting loops load meanwhile |
+| The call connects | A short greeting, once per call, then her idle loop |
+| You talk | Her listening loop (attentive, a small nod) |
+| She thinks | The listening loop a little slower, with a soft ring around her picture |
+| She talks | Her lip-synced picture, within a quarter of a second |
+| She laughs (*haha*, a laugh in her live voice, 😂) | Her laugh once, then back to talking or idle (at most every 8 seconds) |
+| Her mood changes | Her mood's own idle loop if her look has one, else the idle loop and her mood on her face |
+
+- **Layout:** the square loop is centred and as large as fits; behind it the same picture fills the
+  screen, blurred and darker, so a phone held upright or a wide window has no empty bars. On a phone
+  held upright her picture is a little taller than square and cropped around her face (the loops and
+  her talking picture crop the same way, so a switch doesn't jump). Your camera's self-view,
+  captions and the buttons are where they were.
+- The **AI companion** label stays top left for the whole call; nothing on the page can hide or
+  remove it (it is put back at once).
+- **Phones:** during a call only the call screen plays video; her other moving pictures pause.
+- **Reduced motion** (your device setting, or *Background motion* off): no loops, her calm picture as
+  before. The same when her picture isn't her portrait (the orb, your own picture, a 3D model).
+- **No loops for this look** (none made yet, or the look changed): the call is exactly as described
+  above, nothing else changes.
+- Targets: her portrait within 0.3 s of the call screen opening, a loop playing within 1 s, each
+  switch within 0.25 s.
+- The loops are made once per look and only from her portrait; nothing from your camera or the call
+  goes into them, and your camera (below) works exactly as before.
+
 The **AI notice** is part of every call, as in the chat: at the start of a call when it's due and
 every 3 hours, on the video screen as well as in the chat, and the screen always shows an
 *AI companion* label. She answers honestly if you sincerely ask whether she is an AI, crisis help
@@ -115,4 +148,13 @@ The server refuses camera pictures (and the screen says why):
   (`/api/live/<conversation>?video=1`, or `{type:'video'}` to switch a voice call).
 - Web: `web/video-call.js` (the screen), `web/video-logic.js` (timer, picture size, pacing,
   expressions, captions; tested in Node), `web/presence.js` and `web/mouth.js` (her face).
-- Tests: `test/phase69.test.ts`.
+- 3.52 loops: `web/call-stage-logic.js` (the state machine: `CallStageMachine`, `applyPhase`,
+  `laughIn`, `facePosition`; pure, tested in Node) and `web/call-stage.js` (the adapter to the face
+  broker `faceBroker.callStage(el)` from `web/her-face.js`: `play(idle|listen|greet|laugh|speak,
+  { rate, mood, clip, poster })`, 250 ms crossfade, preloading; without the broker every state is the
+  rig). `web/video-call.js` gets the call's status through `phase(state, 'live' | 'vad' | 'voice')`
+  from `web/app.js` and her words (with the live voice's tags) through `her(text, raw)`. The loop
+  layer `.vc-alive` sits inside `#call-presence` over the rig; its videos use
+  `object-position: var(--vc-face-x) var(--vc-face-y)`; the blurred fill is a small canvas
+  (`.vc-fill`) drawn from the playing loop, so no second video decodes (`web/v4.css`).
+- Tests: `test/phase69.test.ts`, `test/phase69-alive.test.ts`.

@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "version": 7,
+  "lookFp": "fixture-fp",
+  "style": "photo",
+  "adult": false,
+  "stills": { "count": 7 },
+  "frames": { "have": 35, "of": 35 },
+  "loops": {
+    "idle": { "src": "idle.mp4", "small": "idle-256.mp4", "poster": "idle.jpg", "w": 64, "h": 64, "fps": 24, "dur": 2, "seam": 0.99, "engine": "fixture", "usd": 0, "madeAt": "2026-11-28T00:00:00.000Z" },
+    "listen": { "src": "listen.mp4", "w": 64, "h": 64, "fps": 24, "dur": 2, "seam": 0.99, "engine": "fixture", "usd": 0, "madeAt": "2026-11-28T00:00:00.000Z" },
+    "greet": { "src": "greet.mp4", "w": 64, "h": 64, "fps": 24, "dur": 2, "seam": 0.99, "engine": "fixture", "usd": 0, "madeAt": "2026-11-28T00:00:00.000Z" },
+    "laugh": { "src": "laugh.mp4", "w": 64, "h": 64, "fps": 24, "dur": 2, "seam": 0.99, "engine": "fixture", "usd": 0, "madeAt": "2026-11-28T00:00:00.000Z" }
+  }
+}

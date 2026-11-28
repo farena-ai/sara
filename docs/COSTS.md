@@ -131,12 +131,33 @@ reach them. The usage page shows these as "$0 (subscription)".
 | **Live calls with OpenAI** | An OpenAI API key, billed per use by OpenAI (realtime audio is priced per token of audio; check OpenAI's pricing page). A ChatGPT plan can't be used for calls |
 | **Live calls with Grok** | Your Grok sign-in (counts toward your SuperGrok / X Premium+ usage) or an xAI API key (billed to that key) |
 | **New pictures of her** (xAI Grok Imagine) | Your Grok sign-in (counts toward your subscription's usage) or an xAI API key (billed per picture). Sharing an existing portrait is free |
+| **Her moving pictures** (Look → *Bring her to life*) | Free on your own PC with ComfyUI. With Grok Imagine video: an xAI key, billed per second of video (prices below); counted as the paid tool *her-video*, $5 a month by default |
 | **Cloud voices** (Grok, OpenAI, ElevenLabs) | Your subscription or that service's API key. Local voice on a Linux server is free |
 | **Web search** | Brave and Tavily need an account and key (check their plans; they have offered free tiers); SearXNG on your own server is free |
 | **Weather and maps** | Open-Meteo and OpenStreetMap are free and need no account |
 | **Off-server backups** | Free to a folder or drive; S3-compatible storage (Backblaze B2, Cloudflare R2, AWS S3, Wasabi) charges per GB stored, usually little for Sara's size |
 | **Tailscale** | Has a free plan for personal use (check Tailscale's pricing page) |
 | **Your own web address** | A domain name from a registrar, usually paid yearly. The certificate (Let's Encrypt through Caddy) is free |
+
+### Her moving pictures: video prices (read on docs.x.ai on 2026-11-28)
+
+Sara uses **Grok Imagine video 1.5 lite at 720p** (`grok-imagine-video-1.5-lite`) and never switches to
+a pricier model by itself. Built-in prices per second of video, plus about $0.01 per picture sent (her
+portrait as the first and the last frame); your own price for *her-video* (dollars per clip, Usage and
+costs) wins:
+
+| Model | 480p | 720p | 1080p |
+|---|---|---|---|
+| grok-imagine-video-1.5-lite (used) | $0.02 | $0.03 | $0.14 |
+| grok-imagine-video-1.5 | $0.08 | $0.14 | $0.25 |
+| grok-imagine-video | $0.05 | $0.07 | — |
+
+Her base set is 16 seconds (resting 6, listening 4, hello 3, laugh 3): about **$0.56** on lite 720p
+(up to about $0.73 with retries); the five mood videos (6 seconds each) add about **$1.00**. The Look
+page shows the estimate from these same numbers before you start. A real test showed that lite refuses
+a last frame: the clips are then made on lite **without** it (the first frame is still her portrait, and
+the app's crossfade hides the seam), never on a pricier model. On your own PC (ComfyUI) it costs
+nothing but electricity: about 1-3 minutes per video, plus a minute or two to load the model.
 
 ## The server
 

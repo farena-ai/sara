@@ -194,6 +194,7 @@ import { policyResolver } from './tool-policy.ts';
 import { LookBuilder, PLACES } from './look.ts';
 import { appearanceFor, defaultLookFile, defaultLookFor } from './default-look.ts';
 import { createWardrobeTool, WardrobeWorker } from './wardrobe.ts';
+import { aliveFor, aliveRunnerOf } from './alive.ts';
 import { createSharedListTool, TogetherStore } from './together.ts';
 import { installCompanionSwitch } from './companion-switch.ts';
 import { ReadTogether } from './read-together.ts';
@@ -1963,6 +1964,8 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
       if (!isDemo) app.momentsWorker!.start();
       app.presence?.start();
       if (!isDemo) wardrobe.start();
+      // 3.52 Alive look: her videos that were being made when the server stopped carry on (never paid twice).
+      if (!isDemo && !isMember) startupTimers.push(setTimeout(() => aliveFor(app)?.resumeAfterRestart(), 15_000).unref());
       // Learning from imported history that was still going when the server stopped carries on.
       if (!isDemo) startupTimers.push(setTimeout(() => app.historyImport?.start(), 20_000).unref());
     },
@@ -1989,6 +1992,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
       app.leaveBy?.stop?.();
       app.review?.stop?.();
       wardrobe.stop();
+      aliveRunnerOf(app)?.stop();
       app.historyImport?.stop();
       app.companionImport?.stop();
       if (!isMember) await pluginManager?.detach(id).catch(() => undefined);

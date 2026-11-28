@@ -2,6 +2,41 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.52.0",
+   "date": "2026-11-28",
+   "title": "She comes alive: video loops from her look, everywhere and in calls",
+   "items": [
+    {
+     "id": "3-52-0-she-can-come-alive-in",
+     "kind": "new",
+     "text": "She can come alive in short video loops made from her own look: idle (breathing, a blink, a small sway), listening, a greeting and a laugh.",
+     "link": "#view=library",
+     "owner": true,
+     "try": [
+      "bring-alive"
+     ]
+    },
+    {
+     "id": "3-52-0-her-moving-picture-is-the",
+     "kind": "new",
+     "text": "Her moving picture is the same everywhere it fits: her page, her panel, Today and the companion lists play her loop; small places keep the lighter blinking picture.",
+     "try": [
+      "bring-alive"
+     ]
+    },
+    {
+     "id": "3-52-0-video-calls-feel-more-alive",
+     "kind": "new",
+     "text": "Video calls feel more alive: she greets you when the call connects, listens while you talk, her lips follow her voice while she speaks."
+    },
+    {
+     "id": "3-52-0-after-a-new-look-her",
+     "kind": "new",
+     "text": "After a new look, her moving pictures can be made by themselves on your own computer (Off, Only on my PC, Always; never a paid service by itself)."
+    }
+   ]
+  },
+  {
    "version": "3.51.1",
    "date": "2026-11-28",
    "title": "Grok replies that use her tools no longer stall",
@@ -168,31 +203,6 @@
      "id": "3-48-0-check-facts-before-she-answers",
      "kind": "fixed",
      "text": "\"Check facts before she answers\" (new in 3.47.0) did not save."
-    }
-   ]
-  },
-  {
-   "version": "3.47.0",
-   "date": "2026-11-27",
-   "title": "Look first, then answer",
-   "items": [
-    {
-     "id": "3-47-0-sara-looks-things-up-before",
-     "kind": "new",
-     "text": "Sara looks things up before she answers a question about the real world.",
-     "try": [
-      "look-first"
-     ]
-    },
-    {
-     "id": "3-47-0-she-says-when-she-could",
-     "kind": "new",
-     "text": "She says when she could not check a fact. When web search is not set up, the conversation is private or the search failed."
-    },
-    {
-     "id": "3-47-0-settings-models-usage-check-facts",
-     "kind": "new",
-     "text": "Settings → Models & usage → \"Check facts before she answers\": Look it up first (the default), Offer to look it up, or Off."
     }
    ]
   }

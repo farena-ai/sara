@@ -473,3 +473,13 @@ export const MANIFEST_ICONS = [
   { src: '/app-icon.png?s=512', sizes: '512x512', type: 'image/png' },
   { src: '/app-icon.png?s=512&shape=maskable', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
 ];
+
+/**
+ * 3.52: the manifest's icons carrying &v=<tag> (src/app-face.ts tag, which moves with her picture and
+ * her alive manifest version), so an installed app that rereads the manifest sees new addresses.
+ * (Android refreshes an installed icon late; iOS keeps the one from when it was added.)
+ */
+export function manifestIcons(version: string): typeof MANIFEST_ICONS {
+  const v = encodeURIComponent(version.slice(0, 80));
+  return v ? MANIFEST_ICONS.map((i) => ({ ...i, src: `${i.src}&v=${v}` })) : MANIFEST_ICONS;
+}

@@ -7,6 +7,14 @@
 // "Camera on" label and, only if the model on this call can look at pictures (the server says so),
 // a still picture (at most 512 px, JPEG) goes to the server every few seconds or on "Look at this".
 // Nothing is recorded or kept on this device; the server keeps no copy either (src/video.ts).
+//
+// 3.52 "Alive look": with loops made for her look, her picture plays them between her words (greet on
+// connect, listen while you talk, a slower listen while she thinks, a laugh, idle or her mood's idle)
+// and the A1 rig takes over while she speaks (web/call-stage.js, web/call-stage-logic.js). Without
+// loops it is the picture above, unchanged. The camera path below is not touched by any of it.
+import { avatarConfig, livingMounts } from './avatar.js';
+import { CallStage, ensureAiLabel } from './call-stage.js';
+import { laughIn } from './call-stage-logic.js';
 import { serverText, t } from './naming.js';
 import { CaptionLog, expressionFromText, fitWithin, formatCallTime, FramePacer } from './video-logic.js';
 
@@ -31,6 +39,21 @@ export class VideoCallView {
     this.timer = null;
     this.pacer = null;
     this.sending = false;
+    this.phases = {}; // the call's last status per source (live, vad, voice), also while this view is closed
+    const presence = this.o.presence;
+    const media = (q) => Boolean(globalThis.matchMedia?.(q)?.matches);
+    this.stage = new CallStage({
+      host: presence.root,
+      root: this.root,
+      // Loops only where her picture moves (her portrait); reduced motion: a calm rig, no loops.
+      allowed: () => avatarConfig().motion === 'rig',
+      reduced: () => media('(prefers-reduced-motion: reduce)') || document.documentElement.classList.contains('reduce-motion') || document.documentElement.dataset.motion === 'off',
+      phone: () => media('(max-width: 767px), (pointer: coarse)'),
+      regions: () => livingMounts().find((m) => m.host === presence.root)?.face?.regions ?? null,
+    });
+    // The AI companion label can't be taken off the call screen: put back if anything removes or hides it.
+    this.labelGuard = new MutationObserver(() => this.active && this.#label());
+    globalThis.addEventListener?.('resize', () => this.open && this.stage.place());
     $('vc-end').addEventListener('click', () => this.o.onEnd());
     $('vc-minimize').addEventListener('click', () => this.o.onMinimize());
     $('vc-mute').addEventListener('click', () => this.setMuted(!this.muted));
@@ -63,6 +86,11 @@ export class VideoCallView {
     document.body.classList.add('in-video-call');
     $('vc-stage').append(this.o.presence.root);
     this.o.presence.root.classList.add('vc-presence');
+    this.#label();
+    this.labelGuard.observe(this.root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+    // Ringing/connecting: her portrait at once (the loops' first frame), idle/listen/greet preloading.
+    this.stage.open({ again });
+    for (const src of ['live', 'vad', 'voice']) if (this.phases[src]) this.stage.phase(this.phases[src], src);
     this.backdrop();
     this.setMuted(false, true);
     this.setSound(true, true);
@@ -76,8 +104,11 @@ export class VideoCallView {
 
   /** Close it (the call ended or became voice-only). The camera stops; the server forgets the call's pictures. */
   hide({ keepCall = false } = {}) {
+    if (!keepCall) this.phases = {}; // the call is over (also when its video screen never opened)
     if (!this.active) return;
     this.active = keepCall;
+    this.labelGuard.disconnect();
+    this.stage.close({ keep: keepCall });
     this.stopCamera();
     clearInterval(this.timer);
     this.timer = null;
@@ -105,6 +136,25 @@ export class VideoCallView {
   backdrop() {
     const src = this.o.presence.base?.src;
     if (src && $('vc-backdrop').src !== src) $('vc-backdrop').src = src;
+    // Her mood (or a passing cue): her mood's idle loop if there is one, else idle and the rig's mood.
+    if (this.open) this.stage.mood(this.o.presence.expression);
+  }
+
+  /**
+   * 3.52: what the call is doing, for her picture. `src` 'live': the live call's status (connecting,
+   * listening, hearing, speaking); 'vad': a classic call's voice detection (listening, hearing,
+   * thinking); 'voice': her voice on a classic call (speaking, silent).
+   */
+  phase(p, src) {
+    if (p === 'off') return;
+    this.phases[src] = p;
+    if (this.open) this.stage.phase(p, src);
+  }
+
+  #label() {
+    const el = ensureAiLabel(this.root, document, t('AI companion'), t('Sara is an AI companion, not a person'));
+    if (el && getComputedStyle(el).display === 'none') el.style.display = 'inline-flex';
+    if (el && el.style.visibility === 'hidden') el.style.visibility = '';
   }
 
   /** R2b: an approval card on the call screen (the same card as in the chat; a tap answers it). */
@@ -132,9 +182,17 @@ export class VideoCallView {
     this.#renderCaptions();
   }
 
-  her(piece) {
+  /** A piece of what she says (`raw`: with the live voice's tags, like [laugh], still in). */
+  her(piece, raw) {
     this.captions.her(piece);
     this.#renderCaptions();
+    // A laugh in her words: the laugh loop once (each laugh counted once, however it was split up).
+    const line = this.captions.items.at(-1);
+    if (line !== this.laughLine) [this.laughLine, this.laughFrom] = [line, 0];
+    if (laughIn(raw) || laughIn(line?.text.slice(this.laughFrom))) {
+      this.laughFrom = line?.text.length ?? 0;
+      this.stage.laugh();
+    }
     // Her face follows what she is saying, for a moment.
     const cue = expressionFromText(this.captions.items.at(-1)?.text.slice(-120));
     if (cue && cue !== this.cue) {

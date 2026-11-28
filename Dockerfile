@@ -45,6 +45,7 @@ COPY src ./src
 COPY web ./web
 COPY persona ./persona
 COPY templates ./templates
+COPY assets ./assets
 COPY skills ./skills
 # Phase 117: the plugins that come with Sara (Signal); installed only through their review card.
 COPY plugins ./plugins

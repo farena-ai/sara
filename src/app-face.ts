@@ -6,6 +6,7 @@
 // (a monogram from /app-icon.png, src/app-icon.ts), never Sara's face.
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { aliveVersion } from './alive-manifest.ts';
 import { AVATAR_TYPES } from './http.ts';
 
 export type AppFaceKind = 'builtin' | 'look' | 'custom' | 'initial';
@@ -25,6 +26,13 @@ interface FaceSource {
   persona: { name: string };
   look?: { custom: boolean; fileOrDefault(rel: string): string | undefined };
 }
+
+/** 3.52: a custom look's alive manifest version (look/alive.json), so the tag moves with her loops too. */
+const aliveTag = (app: FaceSource): string => {
+  if (!app.look?.custom) return '';
+  const v = aliveVersion(join(app.dataDir, 'look'));
+  return v ? `-v${v.toString(36)}` : '';
+};
 
 const stamp = (f: string): string => {
   try {
@@ -50,7 +58,7 @@ export function appFaceOf(app: FaceSource): AppFace {
   if (uploaded) return { kind: 'custom', src: '/api/sara/avatar', tag: `c${stamp(uploaded)}` };
   // A custom look, or the he/they default look that matches the pronouns (or was picked).
   const look = app.look?.fileOrDefault('sara-avatar.jpg');
-  if (look) return { kind: 'look', src: '/sara-avatar.jpg', tag: `l${app.look?.custom ? 'c' : ''}${stamp(look)}` };
+  if (look) return { kind: 'look', src: '/sara-avatar.jpg', tag: `l${app.look?.custom ? 'c' : ''}${stamp(look)}${aliveTag(app)}` };
   // Another companion, or Sara renamed, without a look of her own: her initial (a monogram).
   if (!isSaraDefault(app)) return { kind: 'initial', src: '/app-icon.png?s=256', tag: `i${encodeURIComponent(app.persona.name).slice(0, 60)}` };
   return { kind: 'builtin', src: '/sara-avatar.jpg', tag: 'b' };

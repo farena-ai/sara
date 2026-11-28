@@ -85,6 +85,13 @@ relationships in your life, take breaks, and turn off "texting first" if it stop
 Sara's portraits and any picture she "takes" are AI-generated images of a fictional adult character.
 They are not photos of a real person. Pictures never involve children; that request is refused.
 
+**Her moving pictures** (3.52, Look → *Bring her to life*) are AI-generated videos made from those
+pictures. The video files carry **no burned-in AI label**; instead the app shows its *AI companion*
+label on every surface where a video of her plays, and on the video call screen it cannot be hidden. A video saved or shared outside the app has no label of its own. A look made from an
+uploaded photo is animated only after you confirm once that it is a picture of an adult who agreed to
+be animated, or an original character. Only her portrait (or mood portrait) goes to the engine you
+pick; the videos stay in her look's folder on your server and are kept in your backups.
+
 ## Using your subscriptions
 
 Signing in with ChatGPT, Claude or Grok makes Sara use **your** plan under **your** account and
