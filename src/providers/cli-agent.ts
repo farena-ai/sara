@@ -21,6 +21,8 @@ import { en } from '../i18n.ts';
 
 const BRIDGE = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'agent-bridge.ts');
 const IDLE_KILL_MS = 35 * 60_000;
+/** 3.51.1: calls that reached Sara run once no other call has come for this long (one step's calls arrive together). */
+export const CALL_SETTLE_MS = 400;
 const TRANSCRIPT_CHARS = 60_000;
 
 export type AgentKind = 'claude' | 'grok';
@@ -93,7 +95,14 @@ class Session {
     this.#wake?.();
   }
 
-  /** The CLI announced N tool calls in one assistant message; pause once all N reached Sara. */
+  #settle: NodeJS.Timeout | undefined;
+
+  /**
+   * The CLI announced N of Sara's tool calls in one assistant message; pause once all N reached Sara.
+   * 3.51.1: only Sara's own tools are counted (the caller filters). Grok also announces its own
+   * built-in tools in the same message (search, grep), which never come to Sara: counting them left
+   * Sara waiting for calls that never came while Grok waited for hers ("the reply stopped arriving").
+   */
   expectCalls(n: number): void {
     this.#expectCalls += n;
     this.#maybePause();
@@ -102,14 +111,28 @@ class Session {
   sawCall(): void {
     this.#seenCalls++;
     this.#maybePause();
+    // 3.51.1: whatever was announced, calls that reached Sara and then went quiet for a moment run
+    // (calls of one step arrive together; the CLI is waiting on them).
+    clearTimeout(this.#settle);
+    if (this.pending.size) {
+      this.#settle = setTimeout(() => this.#pauseNow(), CALL_SETTLE_MS);
+      this.#settle.unref?.();
+    }
   }
 
   #maybePause(): void {
-    if (this.#expectCalls > 0 && this.#seenCalls >= this.#expectCalls) {
-      this.#expectCalls = 0;
-      this.#seenCalls = 0;
-      this.push({ type: 'pause' });
-    }
+    if (this.#expectCalls > 0 && this.#seenCalls >= this.#expectCalls) this.#pauseNow();
+  }
+
+  #pauseNow(): void {
+    clearTimeout(this.#settle);
+    this.#settle = undefined;
+    if (this.ended || !this.pending.size) return;
+    // One pause per batch: the calls already handed over are the batch.
+    if (this.events.some((e) => e.type === 'pause')) return;
+    this.#expectCalls = 0;
+    this.#seenCalls = 0;
+    this.push({ type: 'pause' });
   }
 
   async next(signal?: AbortSignal): Promise<Session['events'][number]> {
@@ -127,6 +150,7 @@ class Session {
   close(): void {
     this.ended = true;
     clearTimeout(this.idle);
+    clearTimeout(this.#settle);
     for (const p of this.pending.values()) p.resolve({ text: 'The turn ended.', isError: true });
     this.pending.clear();
     if (this.proc && this.proc.exitCode === null) this.proc.kill();
@@ -457,7 +481,9 @@ export class CliAgentProvider implements Provider {
       // S2: private thinking is counted (an answer that was only thinking is then known as such), never shown.
       else if (inner?.type === 'content_block_delta' && inner.delta?.type === 'thinking_delta' && inner.delta.thinking) s.push({ type: 'reasoning', chars: inner.delta.thinking.length });
       else if (type === 'assistant') {
-        const content = ((e.message as { content?: { type: string }[] } | undefined)?.content ?? []).filter((b) => b.type === 'tool_use');
+        // 3.51.1: only Sara's own tools (Claude names them mcp__sara__…); Grok's announced built-ins and
+        // its use_tool wrapper are left to the settle window in Session.sawCall.
+        const content = ((e.message as { content?: { type: string; name?: string }[] } | undefined)?.content ?? []).filter((b) => b.type === 'tool_use' && String(b.name ?? '').startsWith('mcp__sara__'));
         if (content.length) s.expectCalls(content.length);
       } else if (type === 'result') {
         sawResult = true;

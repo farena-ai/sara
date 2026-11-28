@@ -23203,9 +23203,6 @@
   "Tap a score, or Why?, to see each task and why it passed or not.": "Toca una puntuación, o ¿Por qué?, para ver cada tarea y por qué la superó o no.",
   "thinking it through": "pensándolo bien",
   "How much the model thinks before it answers. Quick is faster; Thorough helps with hard questions. On Balanced, a model on your own computer answers an ordinary chat without thinking first. Works with Claude, ChatGPT and Ollama.": "Cuánto piensa el modelo antes de responder. Rápido es más veloz; A fondo ayuda con preguntas difíciles. En Equilibrado, un modelo en tu propio ordenador responde a un chat normal sin pensar antes. Funciona con Claude, ChatGPT y Ollama.",
-  "Models on your own computer answer sooner": "Los modelos de tu propio ordenador responden antes",
-  "A model on your own computer is no longer loaded again on every message.": "Un modelo de tu propio ordenador ya no se vuelve a cargar con cada mensaje.",
-  "The Quick thinking level now turns thinking off on Ollama models that can only think or not think.": "El nivel de pensamiento Rápido ahora desactiva el pensamiento en los modelos de Ollama que solo pueden pensar o no pensar.",
   "Check facts before she answers": "Comprobar los hechos antes de que responda",
   "When you ask about the real world, Sara first looks in her memory and then on the web, before the model writes anything, and answers from what she found with the source. A story or game you are playing is left alone.": "Cuando preguntas por el mundo real, Sara mira primero en su memoria y luego en la web, antes de que el modelo escriba nada, y responde con lo que encontró y su fuente. Una historia o un juego entre vosotros se deja como está.",
   "Factual questions": "Preguntas sobre hechos",
@@ -23320,5 +23317,7 @@
   "The Look page shows her look now: her current picture, its style and place, and whether she blinks, changes mood and talks.": "La página Aspecto muestra su aspecto actual: su imagen, su estilo y lugar, y si parpadea, cambia de ánimo y habla.",
   "The style of a look (for example photo-realistic) is kept when a look is saved or tagged, and the Look page shows it instead of \"illustrated\".": "El estilo de un aspecto (por ejemplo, fotorrealista) se conserva al guardarlo o etiquetarlo, y la página Aspecto lo muestra en lugar de «ilustrado».",
   "Her picture changes everywhere as soon as a new look is ready, without reloading the page.": "Su imagen cambia en todas partes en cuanto un aspecto nuevo está listo, sin recargar la página.",
-  "The big round picture of a companion with a close-up photo look showed her neck and hair instead of her face.": "La imagen redonda grande de una compañera con un aspecto de foto de cerca mostraba su cuello y su pelo en lugar de su cara."
+  "The big round picture of a companion with a close-up photo look showed her neck and hair instead of her face.": "La imagen redonda grande de una compañera con un aspecto de foto de cerca mostraba su cuello y su pelo en lugar de su cara.",
+  "Grok replies that use her tools no longer stall": "Las respuestas de Grok que usan sus herramientas ya no se atascan",
+  "With Grok on your subscription, a reply that needed her memory or another of her tools could stop for five minutes and fail.": "Con Grok en tu suscripción, una respuesta que necesitaba su memoria u otra de sus herramientas podía detenerse cinco minutos y fallar."
 }

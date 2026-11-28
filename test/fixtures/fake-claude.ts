@@ -57,7 +57,10 @@ process.stdin.on('end', async () => {
   await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fake', version: '1' } });
   const tools = (await rpc('tools/list', {})).result!.tools as { name: string }[];
   say('Let me check. ');
-  out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'toolu_1', name: `mcp__sara__${tools[0].name}`, input: { city: 'KC' } }] } });
+  // 3.51.1: "with builtins" = like Grok: the same message also announces the CLI's own tools (and a
+  // use_tool wrapper), which never reach Sara; only Sara's tool is called over MCP.
+  const builtins = prompt.includes('with builtins') ? [{ type: 'tool_use', id: 'toolu_2', name: 'search_tool', input: {} }, { type: 'tool_use', id: 'toolu_3', name: 'grep', input: {} }, { type: 'tool_use', id: 'toolu_4', name: 'use_tool', input: {} }] : [];
+  out({ type: 'assistant', message: { content: [...(prompt.includes('with builtins') ? [] : [{ type: 'tool_use', id: 'toolu_1', name: `mcp__sara__${tools[0].name}`, input: { city: 'KC' } }]), ...builtins] } });
   const r = await rpc('tools/call', { name: tools[0].name, arguments: { city: 'KC' } });
   const text = ((r.result!.content as { text: string }[])[0]).text;
   say(`Tool said: ${text}`);

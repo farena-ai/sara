@@ -172,6 +172,18 @@ Ordered by how much they would change a day with her, not by size.
     with a "This wasn't me" that signs everything out; passkeys and two-step stay as they were unless the owner turns them off;
     a household member resets only their own space; never on the demo. Measure: a locked-out test owner gets back in by each
     way in under two minutes, and each way refuses a wrong code, an old link and a reused code.
+12. **Grok's own tools, used where they help** (M; owner, 2026-11-28, after the 3.51.1 Grok tool hang; to come after 3.52
+    "Alive look"). Found on his server: through the Grok CLI (subscription), the model reaches Sara's tools with Grok's
+    `search_tool` → `use_tool` (one extra step per tool), and also ran its own `grep` (useless: each turn runs in an empty
+    scratch folder) although Sara starts it with `--tools ''`.
+    - **Built-ins that don't help stay off for real** (grep and file tools): find the flag or config this Grok CLI version
+      honours, and test it with the fake CLI.
+    - **Fewer steps to Sara's tools:** if the CLI can be told to list her most-used tools up front (memory, web search,
+      reminders), skip the search_tool step; measure turn time before and after.
+    - **"Let Grok search the web itself"** (Grok on the subscription only, off by default, never in private chats or
+      private local mode): Grok's own web and X search instead of Sara's. Conditions: the turn counts as holding outside
+      words (src/taint.ts), the reply names its sources, and "Look it up first" knows a search happened. Measure on a set
+      of current-events questions against Sara's own search (quality, speed, named sources) before any default changes.
 
 ## A suggested order
 

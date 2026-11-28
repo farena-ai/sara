@@ -108,6 +108,11 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Grok replies that use her tools no longer stall, in 3.51.1
+
+With Grok on your subscription, a reply that needed her memory or another of her tools no longer stops
+for five minutes.
+
 ## Personality tuning for companion mode, and her look at a glance, in 3.51
 
 A companion with Adult mode on has new personality tuning on her Relationship page. The Look page shows

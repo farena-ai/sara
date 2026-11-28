@@ -5,6 +5,10 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.51.1 (2026-11-28): Grok replies that use her tools no longer stall
+
+- Fixed: with Grok on your subscription, a reply that needed her memory or another of her tools could stop for five minutes and fail. Grok announces its own built-in tools in the same breath as hers, and Sara waited for those too; now she runs the calls that reach her.
+
 ## 3.51.0 (2026-11-28): Personality tuning for companion mode, her look at a glance
 
 - New: personality tuning for companion mode. A companion with Adult mode on has a new section on her Relationship page that sets how she keeps her closeness for you, and who else it may include (your other companions, people and bots you name). She stays warm and friendly with everyone else, in chat apps and group chats alike, and her home chat tells you once a day if someone keeps pushing.

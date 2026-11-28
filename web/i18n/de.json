@@ -23214,9 +23214,6 @@
   "Tap a score, or Why?, to see each task and why it passed or not.": "Tippe auf eine Punktzahl oder auf Warum?, um jede Aufgabe zu sehen und warum sie bestanden wurde oder nicht.",
   "thinking it through": "denkt gründlich nach",
   "How much the model thinks before it answers. Quick is faster; Thorough helps with hard questions. On Balanced, a model on your own computer answers an ordinary chat without thinking first. Works with Claude, ChatGPT and Ollama.": "Wie viel das Modell vor der Antwort nachdenkt. Schnell ist flotter; Gründlich hilft bei schwierigen Fragen. Bei Ausgewogen antwortet ein Modell auf deinem eigenen Computer im gewöhnlichen Chat ohne Nachdenken vorab. Mit Claude, ChatGPT und Ollama.",
-  "Models on your own computer answer sooner": "Modelle auf deinem eigenen Computer antworten früher",
-  "A model on your own computer is no longer loaded again on every message.": "Ein Modell auf deinem eigenen Computer wird nicht mehr bei jeder Nachricht neu geladen.",
-  "The Quick thinking level now turns thinking off on Ollama models that can only think or not think.": "Die Denkstufe Schnell schaltet das Nachdenken jetzt bei Ollama-Modellen aus, die nur nachdenken oder nicht nachdenken können.",
   "Check facts before she answers": "Fakten prüfen, bevor sie antwortet",
   "When you ask about the real world, Sara first looks in her memory and then on the web, before the model writes anything, and answers from what she found with the source. A story or game you are playing is left alone.": "Wenn du nach der wirklichen Welt fragst, schaut Sara zuerst in ihr Gedächtnis und dann ins Web, bevor das Modell etwas schreibt, und antwortet aus dem Gefundenen mit Quelle. Eine Geschichte oder ein Spiel zwischen euch bleibt unberührt.",
   "Factual questions": "Sachfragen",
@@ -23331,5 +23328,7 @@
   "The Look page shows her look now: her current picture, its style and place, and whether she blinks, changes mood and talks.": "Die Seite Aussehen zeigt ihr aktuelles Aussehen: ihr Bild, Stil und Ort, und ob sie blinzelt, die Stimmung wechselt und spricht.",
   "The style of a look (for example photo-realistic) is kept when a look is saved or tagged, and the Look page shows it instead of \"illustrated\".": "Der Stil eines Aussehens (zum Beispiel fotorealistisch) bleibt beim Speichern oder Markieren erhalten, und die Seite Aussehen zeigt ihn statt „illustriert“.",
   "Her picture changes everywhere as soon as a new look is ready, without reloading the page.": "Ihr Bild ändert sich überall, sobald ein neues Aussehen fertig ist, ohne die Seite neu zu laden.",
-  "The big round picture of a companion with a close-up photo look showed her neck and hair instead of her face.": "Das große runde Bild einer Begleiterin mit einem Nahaufnahme-Fotolook zeigte Hals und Haare statt ihres Gesichts."
+  "The big round picture of a companion with a close-up photo look showed her neck and hair instead of her face.": "Das große runde Bild einer Begleiterin mit einem Nahaufnahme-Fotolook zeigte Hals und Haare statt ihres Gesichts.",
+  "Grok replies that use her tools no longer stall": "Grok-Antworten, die ihre Werkzeuge nutzen, bleiben nicht mehr hängen",
+  "With Grok on your subscription, a reply that needed her memory or another of her tools could stop for five minutes and fail.": "Mit Grok über dein Abo konnte eine Antwort, die ihr Gedächtnis oder ein anderes ihrer Werkzeuge brauchte, fünf Minuten stehen bleiben und scheitern."
 }

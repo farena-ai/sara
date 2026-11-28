@@ -2,6 +2,18 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.51.1",
+   "date": "2026-11-28",
+   "title": "Grok replies that use her tools no longer stall",
+   "items": [
+    {
+     "id": "3-51-1-with-grok-on-your-subscription",
+     "kind": "fixed",
+     "text": "With Grok on your subscription, a reply that needed her memory or another of her tools could stop for five minutes and fail."
+    }
+   ]
+  },
+  {
    "version": "3.51.0",
    "date": "2026-11-28",
    "title": "Personality tuning for companion mode, her look at a glance",
@@ -181,23 +193,6 @@
      "id": "3-47-0-settings-models-usage-check-facts",
      "kind": "new",
      "text": "Settings → Models & usage → \"Check facts before she answers\": Look it up first (the default), Offer to look it up, or Off."
-    }
-   ]
-  },
-  {
-   "version": "3.46.1",
-   "date": "2026-11-26",
-   "title": "Models on your own computer answer sooner",
-   "items": [
-    {
-     "id": "3-46-1-a-model-on-your-own",
-     "kind": "fixed",
-     "text": "A model on your own computer is no longer loaded again on every message."
-    },
-    {
-     "id": "3-46-1-the-quick-thinking-level-now",
-     "kind": "fixed",
-     "text": "The Quick thinking level now turns thinking off on Ollama models that can only think or not think."
     }
    ]
   }

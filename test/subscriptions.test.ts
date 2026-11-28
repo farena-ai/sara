@@ -244,6 +244,19 @@ test('CLI agent provider (fake claude): prompt shape, token/home env, tool call 
   assert.equal(text(await run(msgs)), 'Tool said: rain, 54F');
   assert.equal(liveAgentSessions(), 0, 'process finished and cleaned up');
 
+  // 3.51.1: like Grok, the CLI also announces its own built-in tools (search, grep, a use_tool
+  // wrapper) in the same message; only Sara's tool comes over MCP. Sara must not wait for the others
+  // (on the owner's server this hung every memory search for 5 minutes).
+  const g: ChatMessage[] = [{ role: 'system', content: 'You are Sara.' }, { role: 'user', content: 'please use a tool with builtins' }];
+  const t0 = Date.now();
+  const gFirst = await Promise.race([run(g), new Promise<never>((_, no) => setTimeout(() => no(new Error('hung waiting for announced built-in tools')), 8000))]);
+  const gCall = gFirst.find((e) => e.type === 'tool_call') as { call: { id: string; name: string; arguments: Record<string, unknown> } };
+  assert.ok(gCall, 'Sara got her tool call');
+  assert.ok(Date.now() - t0 < 5000, `paused quickly (${Date.now() - t0} ms)`);
+  g.push({ role: 'assistant', content: 'Let me check. ', toolCalls: [gCall.call] }, { role: 'tool', toolCallId: gCall.call.id, name: gCall.call.name, content: 'sunny' });
+  assert.equal(text(await run(g)), 'Tool said: sunny');
+  assert.equal(liveAgentSessions(), 0);
+
   await assert.rejects(run([{ role: 'user', content: 'fail please' }], []), /isn't signed in/);
   const missing = new CliAgentProvider({ id: 'x', label: 'Grok', kind: 'grok-cli', baseUrl: '' }, { ...rt, kind: 'grok', bin: join(dir, 'no-such-grok'), binArgs: [] });
   await assert.rejects(async () => {
