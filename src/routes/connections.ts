@@ -2,7 +2,7 @@
 // Moved from src/server.ts unchanged (wave 3); shared state comes from the RouteCtx (src/routes/context.ts).
 import { CalLinkError } from '../calendar-links.ts';
 import { randomBytes } from 'node:crypto';
-import { createReadStream, existsSync } from 'node:fs';
+import { closeSync, createReadStream, existsSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { alexaModel } from '../alexa.ts';
@@ -13,6 +13,7 @@ import { telegramSettings } from '../bridges/telegram.ts';
 import { chatsSettings, COMMAND_WORDS, commandTable } from '../bridges/commands.ts';
 import { conversationFiles, expireShared, mediaCounts, mediaSettings, progressSettings, QUOTAS, roomFlags, setRoomFlag, sharedFile } from '../bridges/media.ts';
 import { TEST_PICTURE } from '../bridges/test-picture.ts';
+import { pdfHeaders, sendView, sniffMedia, textViewPage, viewAllowed, viewerNet, viewKind } from '../documents/viewer.ts';
 import { cheapRoute } from '../cheap.ts';
 import { CAP_MAX, CAP_MIN, titleSettings, titleUsage } from '../titles.ts';
 import type { TurnOptions } from '../chat.ts';
@@ -229,7 +230,35 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
       const [bridge, ...rest] = safeDecode(c).split(':');
       return send(res, 200, roomFlags(app, bridge, rest.join(':')));
     }
-    // Phase 115 (§4.12): a file she shared (download only, never shown inline), and removing its bytes now.
+    // T90: a file she shared, in the chat's viewer panel (src/documents/viewer.ts), and its internet switch.
+    if (a === 'files' && b && (c === 'view' || c === 'net')) {
+      if (opts.demo) throw new HttpError(404, 'Not here.');
+      const row = sharedFile(app, safeDecode(b));
+      if (!row || !app.store.getConversation(row.conversationId)) throw new HttpError(404, 'That file is not here.');
+      if (c === 'net' && method === 'GET') return send(res, 200, { net: viewerNet(app).get(`file:${row.id}`) });
+      if (c === 'net' && method === 'PUT') {
+        const body = await readJson(req);
+        return send(res, 200, { net: viewerNet(app).set(`file:${row.id}`, body.on === true, app.now().toISOString()) });
+      }
+      if (c === 'view' && method === 'GET') {
+        if (!viewAllowed(app, new URL(req.url ?? '/', 'http://x').searchParams.get('c'), row.conversationId)) throw new HttpError(404, 'That file is not here.');
+        if (row.status !== 'ok' || !row.path || !existsSync(row.path)) throw new HttpError(410, 'That file is no longer kept.');
+        const name = row.name ?? 'file';
+        const kind = viewKind(name);
+        const size = statSync(row.path).size;
+        if (kind === 'pdf') {
+          res.writeHead(200, pdfHeaders(name, size));
+          return void createReadStream(row.path).pipe(res);
+        }
+        if (size > 4 * 1024 * 1024) throw new HttpError(413, 'That file is too big to show here. Download it to open it.');
+        if (kind === 'html') return sendView(res, readFileSync(row.path).toString('utf8'), { run: true, net: viewerNet(app).get(`file:${row.id}`) });
+        if (kind === 'md' || kind === 'csv' || kind === 'text') return sendView(res, textViewPage(name, readFileSync(row.path).toString('utf8'), kind), { run: false });
+        throw new HttpError(415, 'This kind of file opens after you download it.');
+      }
+      throw new HttpError(405, 'Not allowed');
+    }
+    // Phase 115 (§4.12): a file she shared (a download), and removing its bytes now. T90: ?inline=1 shows a
+    // picture, video or audio file in the chat itself, by what its bytes are (never by its name), with byte ranges.
     if (a === 'files' && b && !c) {
       if (opts.demo) throw new HttpError(404, 'Not here.');
       const row = sharedFile(app, safeDecode(b));
@@ -242,6 +271,32 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
       if (method === 'GET') {
         if (row.status !== 'ok' || !row.path || !existsSync(row.path)) throw new HttpError(410, 'That file is no longer kept.');
         const name = (row.name ?? 'file').replace(/["\\\r\n]/g, '_');
+        if (new URL(req.url ?? '/', 'http://x').searchParams.get('inline') === '1') {
+          const head = Buffer.alloc(64);
+          const fd = openSync(row.path, 'r');
+          try {
+            readSync(fd, head, 0, 64, 0);
+          } finally {
+            closeSync(fd);
+          }
+          const mime = sniffMedia(head);
+          if (!mime) throw new HttpError(415, 'This kind of file opens after you download it.');
+          const size = statSync(row.path).size;
+          const headers = { ...SECURITY_HEADERS, 'content-type': mime, 'content-disposition': `inline; filename="${name.replace(/[^\x20-\x7e]/g, '_')}"`, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff' };
+          const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''));
+          if (range && (range[1] || range[2])) {
+            const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+            const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
+            if (start >= size || start > end) {
+              res.writeHead(416, { ...SECURITY_HEADERS, 'content-range': `bytes */${size}` });
+              return void res.end();
+            }
+            res.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) });
+            return void createReadStream(row.path, { start, end }).pipe(res);
+          }
+          res.writeHead(200, { ...headers, 'content-length': String(size) });
+          return void createReadStream(row.path).pipe(res);
+        }
         res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`, 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' });
         return void createReadStream(row.path).pipe(res);
       }

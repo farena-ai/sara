@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Pictures and videos in the chat, documents beside it, in 3.56
+
+Pictures and videos she makes now show in the chat itself, with a tap to see them large. Web pages, documents, PDFs
+and code open in a viewer beside the chat (a sheet on phones), and pages she builds run there safely, walled off
+from your account. The "Not checked" note no longer doubts things she really made.
+
 ## Every companion has her own connections, in 3.55
 
 Each companion now has her own Discord and Telegram bot, her own email, calendars and accounts, and can have her own

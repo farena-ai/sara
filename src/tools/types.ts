@@ -10,6 +10,8 @@ export interface MadeRef {
   title: string;
   /** S7: the person's own Word file kept exactly (filled, revised, made ready to sign): no remaking. */
   kept?: boolean;
+  /** T90: a whole web page she wrote (its scripts run in the chat's sandboxed viewer). */
+  live?: boolean;
 }
 export const PERMISSIONS: readonly Permission[] = ['auto', 'ask', 'never'];
 

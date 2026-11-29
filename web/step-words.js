@@ -134,6 +134,10 @@ export function stepWordsWith(t, name, args = {}, named = '') {
     // Phase 115: a file she shares into the chat.
     case 'send_file':
       return pair(t('Sharing a file…'), t('Shared a file'), 'file');
+    // T91: a document, page or spreadsheet she made (the step's details say which and how big).
+    case 'make_document':
+      if (a.basedOn !== undefined && a.content === undefined && a.sheets === undefined && a.slides === undefined) return pair(t('Reading a document she made…'), t('Read a document she made'), 'file');
+      return pair(t('Making a document…'), t('Made a document'), 'file');
     case 'preview_start':
       return pair(t('Starting a preview…'), t('Started a preview'), 'monitor');
     default:
@@ -149,4 +153,23 @@ export function stepWordsWith(t, name, args = {}, named = '') {
  */
 export function stoppedByPerson(x) {
   return Boolean(x && x.status === 'error' && (x.stopped === true || /^[^\n]{1,80} stopped this command before it finished\./.test(String(x.output ?? ''))));
+}
+
+/**
+ * T91: make_document's own words ("Made “T” as a web page (T.html, 14 KB), document #1.") as one line:
+ * title, kind, size and number; before the result (or without one): the title and format she asked for.
+ */
+export function madeLine(step) {
+  const out = String(step.output ?? '');
+  const m = /Made [“"](.+?)[”"] as an? ([^(]+?) \((?:[^()]*?, )?([\d.,]+\s?[KMG]?B)\), document #(\d+)/.exec(out);
+  if (m) return `${m[1]} · ${m[2]} · ${m[3]} · #${m[4]}`;
+  const a = step.args ?? {};
+  const title = String(a.title ?? '').trim();
+  const format = String(a.format ?? '').trim();
+  return title || format ? [title, format].filter(Boolean).join(' · ') : '';
+}
+/** T91: when a make_document step came back with nothing, the start of what she wrote into it. */
+export function madeExcerpt(step) {
+  const text = String(step.args?.content ?? '').replace(/<[^>]{0,200}>/g, ' ').replace(/\s+/g, ' ').trim();
+  return text ? `${text.slice(0, 200)}${text.length > 200 ? '…' : ''}` : '';
 }

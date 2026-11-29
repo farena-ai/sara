@@ -412,6 +412,15 @@
         </div>
         </div>
       </section>
+      <!-- T90: the viewer (web/doc-viewer.js): a document she made or one opened from the chat, beside it (a sheet on a phone). Her web pages run in a sandbox. -->
+      <section id="dv-panel" class="dv-panel" aria-label="Document viewer" hidden>
+        <div class="dv-bar"><strong id="dv-title" class="dv-title" data-raw></strong> <button id="dv-fold" type="button" class="ghost small" aria-expanded="true" aria-controls="dv-frame-box">Hide</button> <button id="dv-reload" type="button" class="ghost small">Start again</button> <button id="dv-full" type="button" class="ghost small">Full screen</button> <a id="dv-tab" class="button ghost small" target="_blank" rel="noopener">Open in a new tab</a> <a id="dv-download" class="button ghost small" download>Download</a> <button id="dv-close" type="button" class="ghost icon" aria-label="Close" title="Close"><i class="ic" data-icon="close"></i></button></div>
+        <div class="dv-body">
+          <div id="dv-net-row" class="dv-net small" hidden><label class="dv-net-label"><input id="dv-net" type="checkbox"> Let it load from the internet</label> <button type="button" class="tip" data-tip="Off by default: her page can only use what is inside it. Turn on for this page if it needs pictures, fonts or code from the web. It still can’t see your Sara, your files or your sign-in.">?</button></div>
+          <p id="dv-note" class="dv-note small muted" role="status" hidden></p>
+          <div id="dv-frame-box" class="dv-frame-box"></div>
+        </div>
+      </section>
       <div id="messages" aria-live="polite"></div>
       <div id="activity" hidden aria-live="polite">
         <span class="spinner" aria-hidden="true"></span>
@@ -4135,6 +4144,9 @@
       <div class="row-grid">
         <label>Her replies appear
           <select id="ap-typing"><option value="instant">As fast as they arrive</option><option value="human">Typed, like a person</option></select>
+        </label>
+        <label>Documents she makes
+          <select id="ap-docopen"><option value="open">Open beside the chat (default)</option><option value="off">Wait until I press Open</option></select>
         </label>
         <label>Enter sends the message
           <select id="ap-enter"><option value="on">Yes (default)</option><option value="off">No: Enter makes a new line</option></select>

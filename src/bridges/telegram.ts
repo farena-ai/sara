@@ -38,6 +38,9 @@ import { adultModeOn } from '../settings.ts';
 import { exclusivityOf, partnerAllowed } from '../exclusivity.ts';
 import { answerLinkedRoom, DOCS_OWNER_ONLY_LINE, linkedChatGone, linkedElsewhere, linkedPersonChanged, linkedRoom, roomCalled } from './group-room.ts';
 import { botVaultOf, TOKEN_TAKEN_START, tokenTakenBefore } from './own-bots.ts';
+import { firstDelivery } from './inbound-once.ts';
+import { turnTimer, type TurnTimer, type TurnTimings } from './turn-timing.ts';
+import { debugLine } from '../log.ts';
 import { decideAnyCompanion } from '../group-round.ts';
 import type { GroupRoom } from '../group.ts';
 
@@ -155,6 +158,12 @@ export class TelegramBridge {
   #bot: TgUser | undefined;
   #error: string | undefined;
   #link: { code: string; expires: number; misses: number } | undefined;
+  /** T92: bumped by every stop(): a restart that a later stop or restart overtook starts nothing. */
+  #run = 0;
+  /** T92: when each message came in (for the turn's timings). */
+  readonly #received = new WeakMap<object, number>();
+  /** T92: where the time of the last turn went (also a debug line per turn). */
+  lastTimings: TurnTimings | undefined;
   #unsubscribe: (() => void) | undefined;
   readonly #toldNo = new Set<number>();
   // Phase 116 (BR2 B5): one turn per conversation at a time, through the server's one queue
@@ -236,6 +245,8 @@ export class TelegramBridge {
   /** (Re)starts polling according to settings. */
   async restart(): Promise<void> {
     this.stop();
+    // T92: this restart's turn; a stop() or another restart while it waits for Telegram ends it.
+    const run = this.#run;
     const cfg = telegramSettings(this.#app);
     if (!cfg.enabled || !this.#token) return;
     // T87: two companions never run the same bot (the one before her in the list keeps it).
@@ -250,12 +261,17 @@ export class TelegramBridge {
       return;
     }
     try {
-      this.#bot = await this.#call<TgUser>('getMe');
+      const bot = await this.#call<TgUser>('getMe');
+      if (run !== this.#run) return;
+      this.#bot = bot;
       this.#error = undefined;
     } catch (err) {
-      this.#error = (err as Error).message.replace(this.#token ?? '', '***');
+      if (run === this.#run) this.#error = (err as Error).message.replace(this.#token ?? '', '***');
       return;
     }
+    // T92: two restarts at once each started a poll loop, and the first could never be stopped
+    // (two loops can be handed the same update). Only the latest restart starts one.
+    if (run !== this.#run) return;
     this.#abort = new AbortController();
     this.#unsubscribe = this.#app.events?.subscribe((ev) => void this.#mirror(ev));
     // Phase 115 (BR1 §4.8): progress messages a restart left open get their final line (once, best effort).
@@ -338,6 +354,7 @@ export class TelegramBridge {
   }
 
   stop(): void {
+    this.#run++;
     this.#abort?.abort();
     this.#abort = undefined;
     this.#unsubscribe?.();
@@ -357,8 +374,17 @@ export class TelegramBridge {
         const updates = await this.#call<TgUpdate[]>('getUpdates', { offset: this.#offset, timeout: 50, allowed_updates: ['message', 'callback_query', 'edited_message', 'my_chat_member'] }, AbortSignal.any([signal, AbortSignal.timeout(65_000)]));
         backoff = 1000;
         this.#error = undefined;
+        if (signal.aborted) return;
         for (const u of updates) {
           this.#offset = u.update_id + 1;
+          // T92: each update once per companion. Telegram hands out again what came just before a
+          // restart of Sara (the offset is only confirmed by the next poll): that starts no second turn.
+          if (!firstDelivery(this.#app, `telegram:${this.#bot?.id ?? 'bot'}`, `u:${u.update_id}`)) {
+            debugLine(this.#app.log, () => `telegram: update ${u.update_id} came in again; handled once`);
+            continue;
+          }
+          const m = u.message ?? u.edited_message;
+          if (m) this.#received.set(m, Date.now());
           // Phase 107: the loop doesn't wait for her reply (only until the turn is queued), so a
           // /stop or /reset sent while she answers is read at once.
           await this.handle(u, { queued: true }).catch((err: Error) => console.warn(`telegram: ${err.message}`));
@@ -645,7 +671,8 @@ export class TelegramBridge {
     const app = this.#app;
     // 2026-11-28: who wrote it, for her exclusivity (src/exclusivity.ts); decided per message author.
     if (!isOwner && msg.from) extra = { ...extra, partnerAuthor: { platform: 'telegram', id: String(msg.from.id), name: msg.from.first_name || msg.from.username || '', ...(fromOwner ? { owner: true } : {}) } };
-    const where = { place, lang: fromOwner ? ownerLanguage(app) : askerLanguage(msg.from?.language_code), ownerChat: msg.from!.id, msgId: String(msg.message_id), replyTo: msg.reply_to_message?.message_id !== undefined ? String(msg.reply_to_message.message_id) : null };
+    const where = { place, lang: fromOwner ? ownerLanguage(app) : askerLanguage(msg.from?.language_code), ownerChat: msg.from!.id, msgId: String(msg.message_id), replyTo: msg.reply_to_message?.message_id !== undefined ? String(msg.reply_to_message.message_id) : null, timer: turnTimer(this.#received.get(msg)) };
+    where.timer.queued();
     const pend = pendingFor(app);
     const runner = async (item?: PendingItem) => {
       // A note she got after her last step: answered now as its own turn.
@@ -956,8 +983,11 @@ export class TelegramBridge {
     }
   }
 
-  async #turn(conv: Conversation, chatId: number, content: string, isOwner: boolean, voice = false, docs: SharedDoc[] = [], where?: { place: Place; lang: string; ownerChat: number; msgId?: string; replyTo?: string | null }, extra: TurnExtra = {}): Promise<void> {
+  async #turn(conv: Conversation, chatId: number, content: string, isOwner: boolean, voice = false, docs: SharedDoc[] = [], where?: { place: Place; lang: string; ownerChat: number; msgId?: string; replyTo?: string | null; timer?: TurnTimer }, extra: TurnExtra = {}): Promise<void> {
     const app = this.#app;
+    // T92: where the time goes (queue, room, context, model, tools, posting).
+    const timer = where?.timer ?? turnTimer();
+    timer.started();
     let fill: { used: number; budget: number; dropped: number } | undefined;
     // Phase 116: a web turn in the same conversation shares the one queue (no more waiting here).
     const started = Date.now();
@@ -977,6 +1007,7 @@ export class TelegramBridge {
     };
     const sends: Promise<unknown>[] = [];
     const onEvent = (ev: ChatEvent) => {
+      timer.event(ev);
       progress?.event(ev);
       // Fixes 2.47: her pictures (a selfie asked for here) and screenshots were made and never arrived.
       if (isOwner) out.onEvent(ev);
@@ -1016,6 +1047,7 @@ export class TelegramBridge {
       // Phase 110 (CH4, §7.5): with keep-up on, "the room right now" (fed from the room log) instead of the raw lines.
       const now = chatId < 0 && where ? await roomTurn(app, 'telegram', String(chatId), { replyTo: where.replyTo ?? null, callerId: where.msgId ?? null, conversationId: conv.id }).catch(() => ({}) as Awaited<ReturnType<typeof roomTurn>>) : {};
       const note = now.roomNow ? undefined : roomNote(app, room);
+      timer.roomReady();
       const opts = { ...extra, ...(docs.length ? { docs } : {}), ...(note ? { roomNote: note } : {}), ...(now.roomNow ? { roomNow: now.roomNow } : {}), ...(now.roomId !== undefined ? { roomId: now.roomId } : {}), ...(now.roomCrisis ? { roomCrisis: true } : {}) };
       if (app.runTracked) await app.runTracked(conv.id, content, onEvent, opts);
       else {
@@ -1032,6 +1064,7 @@ export class TelegramBridge {
       copyOwnerTurnToRoom(app, room, content, outgoing.join('\n\n'));
     } finally {
       clearInterval(typing);
+      timer.modelDone();
     }
     // The progress message turns into its summary line (its edit waits behind her answer in the pacer).
     const closing = progress?.finish().catch(() => undefined);
@@ -1061,11 +1094,18 @@ export class TelegramBridge {
       }
       const human = paced && !errorLines.has(t) && !isSafetyText(t) && t !== extras?.before;
       for (const part of human ? typedParts(t) : [t]) {
-        if (human) await paceLikeTyping(app, part, since, () => void this.#call('sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => undefined));
+        if (human) {
+          const w0 = Date.now();
+          await paceLikeTyping(app, part, since, () => void this.#call('sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => undefined));
+          timer.paced(Date.now() - w0);
+        }
         await this.send(chatId, part);
         since = Date.now();
       }
     }
+    timer.posted();
+    this.lastTimings = timer.timings();
+    debugLine(app.log, () => timer.line('telegram', conv.id));
     await closing?.catch(() => undefined);
     for (const row of extras?.rows ?? []) await this.send(chatId, row.text, row.buttons.length ? { reply_markup: { inline_keyboard: row.buttons[0].data.startsWith('ch:') ? row.buttons.map((b) => [{ text: b.label.slice(0, 60), callback_data: b.data }]) : [row.buttons.map((b) => ({ text: b.label, callback_data: b.data }))] } } : {}).catch(() => undefined);
     // Phase 107 (§4.7): nearly full: she offers /new once (in a room he works in, privately to him).

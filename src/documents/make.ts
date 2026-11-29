@@ -30,7 +30,8 @@ export function renderDocument(spec: DocSpec, image: ImageLookup): Buffer {
     case 'csv':
       return makeCsv(spec);
     case 'html':
-      return Buffer.from(makeHtml(spec, image), 'utf8');
+      // T90: a whole page she wrote is kept exactly (it only ever runs in the sandboxed viewer).
+      return Buffer.from(spec.rawHtml ? spec.content : makeHtml(spec, image), 'utf8');
     case 'md':
       return Buffer.from(spec.content.endsWith('\n') ? spec.content : `${spec.content}\n`, 'utf8');
   }

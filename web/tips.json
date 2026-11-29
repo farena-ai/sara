@@ -553,6 +553,10 @@
       "On this device: Enter sends and Shift+Enter starts a new line. Pick No to write longer messages; then Ctrl+Enter (Cmd+Enter on a Mac) sends.",
       "start"
     ],
+    "ap-docopen": [
+      "When she makes a document, web page or file, the first one in a reply opens beside the chat by itself (a sheet at the top on a phone). Pick Wait to see only its card in the chat until you press Open. On this device only.",
+      "start"
+    ],
     "ap-typing": [
       "Show her replies as they arrive, or typed out like a person texting: a short pause first (longer for a long reply) and a break between paragraphs. Never in coding chats, calls or spoken replies.",
       "start"

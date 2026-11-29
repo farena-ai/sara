@@ -112,6 +112,8 @@ export function makeHtml(spec: DocSpec, image: ImageLookup): string {
 
 /** What the Open button shows: the page, the sheets as tables, or the slides. */
 export function previewHtml(spec: DocSpec, image: ImageLookup): string {
+  // T90: a whole page she wrote: as it is (this preview is served with a policy that runs no scripts).
+  if (spec.rawHtml) return spec.content;
   if (spec.format === 'xlsx' || spec.format === 'csv') {
     const sheets = sheetsOf(spec);
     return shell(spec, sheets.map((s) => `<section class="page sheet"><h2>${esc(s.name)}</h2><table>${s.rows.slice(0, 1000).map((r, i) => `<tr>${r.map((v) => (i === 0 && s.rows.length > 1 ? `<th>${esc(String(v ?? ''))}</th>` : `<td>${esc(String(v ?? ''))}</td>`)).join('')}</tr>`).join('')}</table></section>`).join(''));

@@ -15,6 +15,7 @@ import { cleanLibraryLimits, type LibraryDoc, libraryLimits, MAX_DOC_BYTES, sha2
 import { bodyToFile, CHUNK_BYTES, diskHasRoom, LibraryUploadError as LibUploadError, LibraryUploads } from '../library/uploads.ts';
 import { madeDocs, madeFile, madePreview } from '../documents/make.ts';
 import { MIME as DOC_MIME } from '../documents/spec.ts';
+import { passagesViewPage, pdfHeaders, sendView, textViewPage, viewAllowed, viewerNet, viewKind } from '../documents/viewer.ts';
 import { scanRoute } from '../scan.ts';
 import { journalRoute } from '../journal.ts';
 import { myAppsRoute } from '../my-apps.ts';
@@ -183,12 +184,21 @@ export function createLibraryRoutes(ctx: RouteCtx): RouteHandler {
       //   GET /api/library/made/:id            { id, title, format, version, versions: [...] }
       //   GET /api/library/made/:id/file       the file (?inline=1: a PDF opens in the browser)
       //   GET /api/library/made/:id/preview    a self-contained page (no scripts, nothing fetched)
+      // T90 (src/documents/viewer.ts): the chat's viewer panel.
+      //   GET /api/library/made/:id/view       the page for the viewer (a web page she wrote runs in a sandbox)
+      //   PUT /api/library/made/:id/net {on}   Let it load from the internet (this document, every version)
+      if (b === 'made' && c && d === 'net' && method === 'PUT') {
+        const m = madeDocs(app).get(Number(c));
+        if (!m) throw new HttpError(404, 'That document is not here.');
+        const body = await readJson(req);
+        return send(res, 200, { net: viewerNet(app).set(`made:${m.family}`, body.on === true, app.now().toISOString()) });
+      }
       if (b === 'made' && c && method === 'GET') {
         const m = madeDocs(app).get(Number(c));
         if (!m) throw new HttpError(404, 'That document is not here.');
         if (!d) {
           const versions = madeDocs(app).versions(m.family).map((v) => ({ id: v.id, version: v.version, name: v.name, bytes: v.bytes, format: v.format, createdAt: v.createdAt, libraryId: v.libraryId }));
-          return send(res, 200, { id: m.id, title: m.title, name: m.name, format: m.format, version: m.version, bytes: m.bytes, libraryId: m.libraryId, createdAt: m.createdAt, versions });
+          return send(res, 200, { id: m.id, title: m.title, name: m.name, format: m.format, version: m.version, bytes: m.bytes, libraryId: m.libraryId, createdAt: m.createdAt, versions, live: Boolean(m.spec.rawHtml), net: viewerNet(app).get(`made:${m.family}`) });
         }
         if (d === 'file') {
           const bytes = madeFile(app, m);
@@ -196,6 +206,17 @@ export function createLibraryRoutes(ctx: RouteCtx): RouteHandler {
           const name = m.name.replace(/["\\\r\n]/g, '_');
           res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': inline ? 'application/pdf' : DOC_MIME[m.format].startsWith('text/') ? 'application/octet-stream' : DOC_MIME[m.format], 'content-disposition': `${inline ? 'inline' : 'attachment'}; filename="${name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`, 'content-length': String(bytes.length), 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' });
           return void res.end(bytes);
+        }
+        if (d === 'net') return send(res, 200, { net: viewerNet(app).get(`made:${m.family}`) });
+        if (d === 'view') {
+          if (!viewAllowed(app, q.get('c'), m.conversationId)) throw new HttpError(404, 'That document is not here.');
+          if (m.format === 'pdf') {
+            const bytes = madeFile(app, m);
+            res.writeHead(200, pdfHeaders(m.name, bytes.length));
+            return void res.end(bytes);
+          }
+          if (m.spec.rawHtml) return sendView(res, madeFile(app, m).toString('utf8'), { run: true, net: viewerNet(app).get(`made:${m.family}`) });
+          return sendView(res, madePreview(app, m), { run: false });
         }
         if (d === 'preview') {
           const html = madePreview(app, m);
@@ -421,6 +442,27 @@ export function createLibraryRoutes(ctx: RouteCtx): RouteHandler {
         if (c === 'passages' && method === 'GET') {
           if (q.get('page')) return send(res, 200, { passages: lib.passagesAt(doc.id, Math.max(1, Number(q.get('page')) || 1), Math.min(200, Number(q.get('limit') ?? 40) || 40)) });
           return send(res, 200, { passages: lib.passages(doc.id, { from: Number(q.get('from') ?? 0) || 0, limit: Math.min(200, Number(q.get('limit') ?? 40) || 40) }) });
+        }
+        // T90: the chat's viewer panel (src/documents/viewer.ts): a web page runs in the sandbox, a PDF in the
+        // browser's viewer, text and code as they are, anything else she has read as its passages.
+        if (c === 'net' && method === 'GET') return send(res, 200, { net: viewerNet(app).get(`lib:${doc.id}`) });
+        if (c === 'net' && method === 'PUT') {
+          const body = await readJson(req);
+          return send(res, 200, { net: viewerNet(app).set(`lib:${doc.id}`, body.on === true, app.now().toISOString()) });
+        }
+        if (c === 'view' && method === 'GET') {
+          if (!viewAllowed(app, q.get('c'), doc.conversationId)) throw new HttpError(404, 'Not found');
+          const kind = viewKind(doc.name);
+          const path = lib.filePath(doc);
+          if (kind === 'pdf' && path) {
+            res.writeHead(200, pdfHeaders(doc.name, statSync(path).size));
+            return void createReadStream(path).pipe(res);
+          }
+          const small = path && statSync(path).size <= 4 * 1024 * 1024;
+          if (kind === 'html' && small) return sendView(res, readFileSync(path).toString('utf8'), { run: true, net: viewerNet(app).get(`lib:${doc.id}`) });
+          if ((kind === 'md' || kind === 'csv' || kind === 'text') && small) return sendView(res, textViewPage(doc.name, readFileSync(path).toString('utf8'), kind), { run: false });
+          if (kind === 'media') throw new HttpError(415, 'Pictures and videos show in the chat itself.');
+          return sendView(res, passagesViewPage(doc.name, lib.passages(doc.id, { limit: 3000 })), { run: false });
         }
         if (c === 'file' && method === 'GET') {
           // Streamed from disk (a 1 GB book isn't read into memory). ?inline=1 opens a PDF in the

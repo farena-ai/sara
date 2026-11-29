@@ -77,6 +77,14 @@ export interface DocSpec {
   sign?: { signers: { party: string; name?: string; title?: string }[] };
   /** W4.6: a line printed at the top of every PDF page (the public-records notice). */
   pageHeader?: string;
+  /** T90: a web page written as a whole HTML page (not Markdown); kept exactly and run only in the chat's sandboxed viewer. */
+  rawHtml?: boolean;
+}
+
+/** T90: content that is a whole web page of its own (a doctype, an <html> element, or a <body> or <script> at the top). */
+export function isHtmlPage(content: string): boolean {
+  const head = content.replace(/^\uFEFF/, '').trimStart().slice(0, 600).toLowerCase();
+  return head.startsWith('<!doctype html') || head.startsWith('<html') || ((head.startsWith('<head') || head.startsWith('<body') || head.startsWith('<canvas') || head.startsWith('<script') || head.startsWith('<style')) && /<\/(body|script|canvas|style)>/i.test(content));
 }
 
 /** A picture from her library or uploads, ready to place. */
@@ -207,6 +215,12 @@ export function cleanSpec(args: Record<string, unknown>): DocSpec {
   const title = cleanTitle(String(args.title ?? '').replace(/\.(docx?|pdf|xlsx?|pptx?|md|markdown|csv|html?|txt)$/i, ''), cleanTitle(/^#\s+(.+)$/m.exec(content)?.[1], 'Document'));
   const t = String(args.template ?? '').toLowerCase();
   const template = (TEMPLATES as readonly string[]).includes(t) ? (t as Template) : guessTemplate(title, content);
+  // T90: a whole HTML page for the html format is kept as written (its <title> names it when no title is given).
+  if (format === 'html' && isHtmlPage(content)) {
+    const named = /<title[^>]*>([^<]{1,150})<\/title>/i.exec(content)?.[1]?.trim();
+    const pageTitle = args.title ? title : cleanTitle(named, title);
+    return { format, title: pageTitle, template, content, rawHtml: true };
+  }
   if (content.includes('|')) checkTables(content);
   const images = (content.match(/!\[[^\]]*\]\((upload|library):/gi) ?? []).length + (slides?.filter((s) => s.image).length ?? 0);
   if (images > LIMITS.images) throw new DocError(`A document can have up to ${LIMITS.images} pictures.`);

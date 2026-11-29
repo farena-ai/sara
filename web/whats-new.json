@@ -2,6 +2,52 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.56.0",
+   "date": "2026-11-29",
+   "title": "Pictures and videos in the chat, documents beside it",
+   "items": [
+    {
+     "id": "3-56-0-pictures-and-videos-she-makes",
+     "kind": "new",
+     "text": "Pictures and videos she makes or shares show inside the chat: a picture sized to the column, a video that plays in place, tap to see it large, with Download.",
+     "link": "#view=msgs",
+     "owner": true,
+     "try": [
+      "see-it-inside"
+     ]
+    },
+    {
+     "id": "3-56-0-documents-open-inside-the-app",
+     "kind": "new",
+     "text": "Documents open inside the app, beside the chat (a sheet at the top on a phone): web pages, Markdown, PDF, text and code, Word and other files she has read.",
+     "link": "#view=library",
+     "try": [
+      "see-it-inside"
+     ]
+    },
+    {
+     "id": "3-56-0-a-web-page-she-writes",
+     "kind": "new",
+     "text": "A web page she writes with scripts (a game, an animation, WebGL) runs in the viewer in a closed box: it can't see your Sara, your files or your sign-in."
+    },
+    {
+     "id": "3-56-0-if-the-tests-pass-on",
+     "kind": "fixed",
+     "text": "\"If the tests pass on your machine…\" and work from \"last week\" are no longer flagged as things she claims to have just done."
+    },
+    {
+     "id": "3-56-0-work-she-did-in-another",
+     "kind": "fixed",
+     "text": "Work she did in another chat or earlier (\"in our other chat about an hour ago I built …\") is no longer flagged when the thing she names is really in her Library."
+    },
+    {
+     "id": "3-56-0-linking-a-companions-discord-or",
+     "kind": "fixed",
+     "text": "Linking a companion's Discord or Telegram bot with the code from her Settings page answered \"That code is wrong or expired\" (the second copy of the message)."
+    }
+   ]
+  },
+  {
    "version": "3.55.0",
    "date": "2026-11-29",
    "title": "Every companion has her own connections",
@@ -241,23 +287,6 @@
      "id": "3-50-0-with-more-than-one-companion",
      "kind": "new",
      "text": "With more than one companion, her face and name at the bottom left open the list of companions to switch between them."
-    }
-   ]
-  },
-  {
-   "version": "3.49.2",
-   "date": "2026-11-27",
-   "title": "Moving in from another agent no longer stops on a long relationship section",
-   "items": [
-    {
-     "id": "3-49-2-a-move-in-no-longer-stops",
-     "kind": "fixed",
-     "text": "A move-in no longer stops when her old personality files say a lot about your relationship."
-    },
-    {
-     "id": "3-49-2-when-an-import-stops-the",
-     "kind": "fixed",
-     "text": "When an import stops, the review now says so and why."
     }
    ]
   }

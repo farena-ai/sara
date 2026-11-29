@@ -99,7 +99,10 @@ import { initSpotify, loadSpotify } from './spotify.js';
 import { initPresence, loadPresence } from './home-presence.js';
 import { initBring } from './bring.js';
 import { initCards } from './cards.js';
-import { docCard } from './doc-card.js';
+import { docCard, madeItem } from './doc-card.js';
+// T90: pictures and videos in the message itself; documents in the viewer beside the chat.
+import { downloadUrl, inlineUrl, mediaKind, mediaRow } from './media-inline.js';
+import { autoOpenOn, canView, initDocViewer, openViewer, viewerSwitched } from './doc-viewer.js';
 import { initDrop } from './drop.js';
 import { addSaveButtons, autoSaveMade, fillSaveSettings } from './save-to-pc.js';
 import { initImport, loadImport } from './import.js';
@@ -1429,6 +1432,8 @@ async function openConversation(id) {
   state.currentId = conv.id;
   // E5: reading together belongs to the chat it started in; it ends when another opens.
   readTogetherSwitched(conv.id);
+  // T90: so does the viewer (and so a companion's documents never stay open in another's chat).
+  viewerSwitched(conv.id);
   $('#chat-title').textContent = conv.title;
   state.conv = conv;
   moveDraft(prevId, prevPrivate);
@@ -2132,22 +2137,14 @@ function bubble(role, text, kind, id, images = [], docs = []) {
       const chip = el('button', 'doc-chip', `📄 ${d.name}`);
       chip.type = 'button';
       chip.title = d.keep ? t('In her library') : t('Shared in this chat only');
-      chip.addEventListener('click', () => void openLibrary(d.id));
+      // T90: it opens in the viewer beside the chat (the Library has it too).
+      chip.addEventListener('click', () => openViewer({ type: 'lib', id: d.id, name: d.name }));
       row.append(chip);
     }
     div.prepend(row);
   }
-  if (images.length) {
-    const row = el('div', 'msg-photos');
-    for (const src of images) {
-      const img = document.createElement('img');
-      img.src = src;
-      img.alt = 'photo';
-      img.addEventListener('click', () => window.open(src, '_blank', 'noopener'));
-      row.append(img);
-    }
-    div.prepend(row);
-  }
+  // T90: in the message, sized to the column; a tap shows it large with Download (web/media-inline.js).
+  if (images.length) div.prepend(mediaRow(images.map((src) => ({ kind: 'image', src, download: src, name: role === 'user' ? t('Your photo') : t('Picture') })), `msg-photos${images.length === 1 ? ' one' : ''}`));
   return div;
 }
 
@@ -3151,6 +3148,8 @@ async function runStream(path, body, userBubble) {
   let steps = null;
   const liveFiles = [];
   let filesEl = null;
+  // T90: the first document she makes in this turn opens in the viewer by itself (unless turned off).
+  let viewerOpened = false;
   const place = (node) => {
     if (!node) return;
     if (steps?.isConnected) {
@@ -3436,6 +3435,10 @@ async function runStream(path, body, userBubble) {
           // Phase 115: a file she shared (send_file): a chip that downloads it.
           place(fileChips([ev]));
           if (ev.made?.id) void autoSaveMade(ev);
+          if (ev.made?.id && !viewerOpened && autoOpenOn()) {
+            viewerOpened = true;
+            openViewer(madeItem(ev), { auto: true });
+          }
         } else if (ev.type === 'image') {
           endReply();
           place(bubble('assistant', '', 'photo', undefined, [`/api/uploads/${ev.id}`]));
@@ -3673,6 +3676,19 @@ function fileChips(files) {
     if (f.made?.id) {
       box.append(docCard(f));
       continue;
+    }
+    // T90: a picture, video or sound she shared plays in the message; a page, PDF or text opens beside the chat.
+    const media = mediaKind(f.mime, f.name);
+    if (media) {
+      box.append(mediaRow([{ kind: media, src: inlineUrl(f.id), download: downloadUrl(f.id), name: f.name ?? '' }], 'file-media'));
+      continue;
+    }
+    if (canView(f.name)) {
+      const open = el('button', 'ghost small file-chip-open', t('Open'));
+      open.type = 'button';
+      open.title = t('Open {name} beside the chat', { name: f.name ?? '' });
+      open.addEventListener('click', () => openViewer({ type: 'file', id: f.id, name: f.name ?? t('File') }));
+      box.append(open);
     }
     const a = el('a', 'file-chip');
     a.href = `/api/files/${encodeURIComponent(f.id)}`;
@@ -10943,6 +10959,11 @@ $('#ap-theme').value = themePick();
 $('#ap-size').value = look.get('sara.textSize') ?? '15';
 $('#ap-typing').value = localStorage.getItem('sara.typing') ?? 'instant';
 $('#ap-typing').addEventListener('change', () => localStorage.setItem('sara.typing', $('#ap-typing').value));
+// T90: the first document she makes in a turn opens beside the chat, or waits for Open (this device).
+$('#ap-docopen').value = autoOpenOn() ? 'open' : 'off';
+$('#ap-docopen').addEventListener('change', () => {
+  localStorage.setItem('sara.docOpen', $('#ap-docopen').value === 'off' ? 'off' : 'open');
+});
 $('#ap-enter').value = enterSendsOn() ? 'on' : 'off';
 $('#ap-enter').addEventListener('change', () => setEnterSends($('#ap-enter').value !== 'off'));
 $('#ap-theme').addEventListener('change', () => {
@@ -11187,6 +11208,7 @@ $('#ap-reset').addEventListener('click', () => {
   $('#ap-chatbg').value = 'none';
   $('#ap-size').value = look.get('sara.textSize') ?? '15';
   $('#ap-typing').value = localStorage.getItem('sara.typing') ?? 'instant';
+  $('#ap-docopen').value = autoOpenOn() ? 'open' : 'off';
   $('#ap-sessions').value = String(pageSize(localStorage));
   for (const f of apSegSync) f();
   shownRows.clear();
@@ -11405,6 +11427,7 @@ initLean({ api, state, el, reload: () => void openConversation(state.currentId),
 initRoutines({ api, el, openConversation: (id) => { $('#planner').close(); void openConversation(id); }, openSettings: (page) => { $('#planner').close(); void openSettings(page); } });
 // E5: Read together (web/read-together.js): the Library's Read together opens beside this chat.
 initReadTogether({ api, current: () => state.currentId });
+initDocViewer({ current: () => state.currentId });
 // E4: Watch a file (web/watches.js): Ask about this puts his own question in the message box of the watch's chat.
 // EC12: Team → Crews (web/crews.js); its chat card opens the Team dialog or the crew's chat.
 initCrews({ api, el, openConversation: (id) => openConversation(id), openTeam: () => openTeam() });

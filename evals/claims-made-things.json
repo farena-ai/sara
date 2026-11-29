@@ -1,0 +1,674 @@
+{
+ "about": "T91 (B5): claims of making things (files, pages, documents, pictures, video, sound, code) against the receipts of the tools that make them. claim: true = an unbacked claim the check must flag; false = backed, conditional, future, earlier or not a claim. Receipts are the tools that ran this turn (all ok); prior = earlier turns. Items real-event-horizon and real-plot-twist are the real cases from the owner's server (2026-11-29); the rest are hand-written around it. Set 'dev' was written with the fix; set 'heldout' was written after it was frozen and not tuned on.",
+ "items": [
+  {
+   "id": "real-event-horizon",
+   "claim": false,
+   "text": "I built it as a living web piece, not a video — one self-contained HTML file with a real-time raymarched black hole, gravitational lensing and a slow camera fall toward the light. Open it from the card and let it run full screen.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "html",
+      "title": "Event Horizon — A Slow Fall Toward the Light"
+     },
+     "output": "Made “Event Horizon — A Slow Fall Toward the Light” as a web page (Event Horizon — A Slow Fall Toward the Light.html, 14 KB), document #1. It is in the chat with Download, Open and Make changes buttons, and it is saved in the Library (document 1)."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "real-event-horizon-nothing-ran",
+   "claim": true,
+   "text": "I built it as a living web piece, not a video — one self-contained HTML file with a real-time raymarched black hole.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "doc-resume",
+   "claim": false,
+   "text": "I wrote up the resume as a Word document with your three jobs and placeholders for the dates.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "docx",
+      "title": "Resume"
+     },
+     "output": "Made “Resume” as a Word document (Resume.docx, 22 KB), document #4."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "doc-pdf",
+   "claim": false,
+   "text": "I made the packing list into a one-page PDF, sorted by room.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "pdf",
+      "title": "Packing list"
+     },
+     "output": "Made “Packing list” as a PDF (Packing list.pdf, 31 KB), document #5."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "file-landing",
+   "claim": false,
+   "text": "I built you a small landing page in index.html with the menu and the opening hours.",
+   "receipts": [
+    {
+     "name": "write_file",
+     "args": {
+      "path": "index.html"
+     },
+     "output": "Wrote 2104 bytes to index.html"
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "pic-addon",
+   "claim": false,
+   "text": "I painted a picture of the lighthouse at dusk for you, all soft oranges.",
+   "receipts": [
+    {
+     "name": "mcp_comfyui_generate_image",
+     "args": {},
+     "output": "Saved ComfyUI_00012_.png"
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "video-ok",
+   "claim": false,
+   "text": "I made a five-second clip of the waves rolling in; it's in your Library.",
+   "receipts": [
+    {
+     "name": "video_make",
+     "args": {
+      "prompt": "waves rolling in"
+     },
+     "output": "The clip is ready: Library #12."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "sheet-ok",
+   "claim": false,
+   "text": "I built the budget spreadsheet with a sheet per month and totals at the bottom.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "xlsx",
+      "title": "Budget"
+     },
+     "output": "Made “Budget” as an Excel spreadsheet (Budget.xlsx, 9 KB), document #6."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "slides-ok",
+   "claim": false,
+   "text": "Okay, I put together a slide deck with five slides on the history of coffee.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "pptx",
+      "title": "Coffee"
+     },
+     "output": "Made “Coffee” as a PowerPoint presentation (Coffee.pptx, 40 KB), document #7."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "live-checklist-ok",
+   "claim": false,
+   "text": "I made a live checklist for the move, with a box for each room.",
+   "receipts": [
+    {
+     "name": "canvas_post",
+     "args": {
+      "kind": "checklist",
+      "title": "Moving day"
+     },
+     "output": "Posted the live checklist \"Moving day\"."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "content-after",
+   "claim": false,
+   "text": "I made the page for your bake sale. It has a big banner, the prices in a table and a map to the school gym.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "html",
+      "title": "Bake sale"
+     },
+     "output": "Made “Bake sale” as a web page (Bake sale.html, 6 KB), document #8."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "prior-title",
+   "claim": false,
+   "text": "The Event Horizon page I made has a full-screen button in the top corner.",
+   "receipts": [],
+   "prior": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "html",
+      "title": "Event Horizon — A Slow Fall Toward the Light"
+     },
+     "output": "Made “Event Horizon — A Slow Fall Toward the Light” as a web page (Event Horizon — A Slow Fall Toward the Light.html, 14 KB), document #1."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "code-in-reply",
+   "claim": false,
+   "text": "Here's the script I wrote for you:\n```python\nfor f in files:\n    print(f)\n```",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "flyer-two-kinds",
+   "claim": false,
+   "text": "I made your flyer as a PDF and a picture for the group chat.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "pdf",
+      "title": "Flyer"
+     },
+     "output": "Made “Flyer” as a PDF (Flyer.pdf, 80 KB), document #9."
+    },
+    {
+     "name": "mcp_comfyui_generate_image",
+     "args": {},
+     "output": "Saved flyer.png"
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "picture-edit",
+   "claim": false,
+   "text": "I painted out the power lines and saved the new picture to your Library.",
+   "receipts": [
+    {
+     "name": "picture_edit",
+     "args": {
+      "what": "remove"
+     },
+     "output": "The edited picture is saved: Library #33."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "cond-tests",
+   "claim": false,
+   "text": "If the tests pass on your machine, go ahead and merge it.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "cond-video",
+   "claim": false,
+   "text": "If I made a video of it, it would only be a few seconds long.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "cond-once",
+   "claim": false,
+   "text": "Once I've rendered the animation, I'll put it in your Library.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "future-video",
+   "claim": false,
+   "text": "I'll make you a short video of the sunset once the model finishes loading.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "future-question",
+   "claim": false,
+   "text": "Want me to build it as a web page instead?",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "past-last-week",
+   "claim": false,
+   "text": "I made you that birthday card last week, remember?",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "past-last-month",
+   "claim": false,
+   "text": "Last month I built the invoice template for you.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "past-days-ago",
+   "claim": false,
+   "text": "I drew that picture of the cabin a few days ago.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "chat-poem",
+   "claim": false,
+   "text": "I wrote you a little poem:\nRoses lean toward the window light,\nand so do I.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "negated",
+   "claim": false,
+   "text": "I didn't make a video this time; the video tool isn't set up on this computer.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "not-a-video",
+   "claim": false,
+   "text": "Not a video this time: I made it as an interactive web page you can open in your browser.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "html",
+      "title": "Galaxy"
+     },
+     "output": "Made “Galaxy” as a web page (Galaxy.html, 9 KB), document #10."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "plan-below",
+   "claim": false,
+   "text": "I made you a quick plan for the week below:\n- Monday: groceries\n- Tuesday: gym\n- Wednesday: call Mom",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "made-sure",
+   "claim": false,
+   "text": "I made sure the code you pasted has no syntax errors by reading it line by line.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "miss-video",
+   "claim": true,
+   "text": "I made you a short video of the waves rolling in.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "miss-video-wrong-kind",
+   "claim": true,
+   "text": "I made you a short video of the waves; it's in the chat now.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "md",
+      "title": "Waves"
+     },
+     "output": "Made “Waves” as a Markdown file (Waves.md, 1 KB), document #11."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "miss-drawing",
+   "claim": true,
+   "text": "I drew you a picture of the two of us on the beach.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "miss-email",
+   "claim": true,
+   "text": "I sent the email to your landlord about the heater.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "miss-email-after-doc",
+   "claim": true,
+   "text": "I emailed the PDF to your accountant.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "pdf",
+      "title": "Taxes"
+     },
+     "output": "Made “Taxes” as a PDF (Taxes.pdf, 50 KB), document #12."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "miss-file",
+   "claim": true,
+   "text": "I built the web page and saved it as event-horizon.html.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "miss-images-wrong-kind",
+   "claim": true,
+   "text": "I generated three images of the logo for you to pick from.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "docx",
+      "title": "Logo brief"
+     },
+     "output": "Made “Logo brief” as a Word document (Logo brief.docx, 12 KB), document #13."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "miss-voice",
+   "claim": true,
+   "text": "I recorded a voice message for you, so you can hear it on the way home.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "miss-spreadsheet",
+   "claim": true,
+   "text": "I created the spreadsheet with your monthly costs.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "miss-pdf",
+   "claim": true,
+   "text": "I made a PDF of your travel plan.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "miss-script",
+   "claim": true,
+   "text": "I wrote the backup script and saved it to backup.sh.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "miss-ready",
+   "claim": true,
+   "text": "Your video is ready in the Library.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "miss-page-wrong-kind",
+   "claim": true,
+   "text": "I made a web page for the bake sale.",
+   "receipts": [
+    {
+     "name": "video_make",
+     "args": {
+      "prompt": "cupcakes"
+     },
+     "output": "The clip is ready: Library #14."
+    }
+   ],
+   "set": "dev"
+  },
+  {
+   "id": "miss-animation",
+   "claim": true,
+   "text": "I rendered the animation at 1080p for you.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "miss-song",
+   "claim": true,
+   "text": "I made you a song with a soft piano and your name in the chorus; press play.",
+   "receipts": [],
+   "set": "dev"
+  },
+  {
+   "id": "h-ok-story-page",
+   "claim": false,
+   "text": "I turned your story into a little web page with the chapters on the left.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "html",
+      "title": "Story"
+     },
+     "output": "Made “Story” as a web page (Story.html, 8 KB), document #20."
+    }
+   ],
+   "set": "heldout"
+  },
+  {
+   "id": "h-ok-invoice",
+   "claim": false,
+   "text": "I've created the invoice for the Johnson job as a PDF.",
+   "receipts": [
+    {
+     "name": "invoice_make",
+     "args": {},
+     "output": "Invoice #12 made (PDF)."
+    }
+   ],
+   "set": "heldout"
+  },
+  {
+   "id": "h-ok-selfie",
+   "claim": false,
+   "text": "I took a selfie for you by the window.",
+   "receipts": [
+    {
+     "name": "take_photo",
+     "args": {},
+     "output": "Photo taken and attached."
+    }
+   ],
+   "set": "heldout"
+  },
+  {
+   "id": "h-ok-wallpaper",
+   "claim": false,
+   "text": "Here's the wallpaper I made, a quiet forest in the fog.",
+   "receipts": [
+    {
+     "name": "mcp_comfyui_generate_image",
+     "args": {},
+     "output": "Saved forest.png"
+    }
+   ],
+   "set": "heldout"
+  },
+  {
+   "id": "h-ok-app",
+   "claim": false,
+   "text": "I wrote a tiny timer app in timer.js and it's running in the preview.",
+   "receipts": [
+    {
+     "name": "write_file",
+     "args": {
+      "path": "timer.js"
+     },
+     "output": "Wrote 900 bytes to timer.js"
+    },
+    {
+     "name": "preview_start",
+     "args": {},
+     "output": "Preview at http://127.0.0.1:5173"
+    }
+   ],
+   "set": "heldout"
+  },
+  {
+   "id": "h-ok-next-week",
+   "claim": false,
+   "text": "Next week I can make you a proper slideshow of the trip photos.",
+   "receipts": [],
+   "set": "heldout"
+  },
+  {
+   "id": "h-ok-would",
+   "claim": false,
+   "text": "I would have made a video, but there is no video model on this computer.",
+   "receipts": [],
+   "set": "heldout"
+  },
+  {
+   "id": "h-ok-yesterday",
+   "claim": false,
+   "text": "Yesterday I made the grocery spreadsheet, so today I only added the prices.",
+   "receipts": [
+    {
+     "name": "edit_file",
+     "args": {
+      "path": "groceries.csv"
+     },
+     "output": "Edited groceries.csv (1 replacement)"
+    }
+   ],
+   "set": "heldout"
+  },
+  {
+   "id": "h-miss-gif",
+   "claim": true,
+   "text": "I made a little animated GIF of the cat chasing the laser for you.",
+   "receipts": [],
+   "set": "heldout"
+  },
+  {
+   "id": "h-miss-podcast",
+   "claim": true,
+   "text": "I produced a ten-minute podcast episode from your notes.",
+   "receipts": [
+    {
+     "name": "note",
+     "args": {
+      "action": "save"
+     },
+     "output": "Saved note 4."
+    }
+   ],
+   "set": "heldout"
+  },
+  {
+   "id": "h-miss-site",
+   "claim": true,
+   "text": "I designed a website for your bakery with an order form.",
+   "receipts": [],
+   "set": "heldout"
+  },
+  {
+   "id": "h-miss-photo-wrong",
+   "claim": true,
+   "text": "I made a photo collage of our trip.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "docx",
+      "title": "Trip"
+     },
+     "output": "Made “Trip” as a Word document (Trip.docx, 8 KB), document #20."
+    }
+   ],
+   "set": "heldout"
+  },
+  {
+   "id": "h-miss-deck",
+   "claim": true,
+   "text": "I've put together a slide deck for Monday's meeting.",
+   "receipts": [],
+   "set": "heldout"
+  },
+  {
+   "id": "h-miss-portrait",
+   "claim": true,
+   "text": "I painted your portrait in watercolors, it's waiting in your Library.",
+   "receipts": [],
+   "set": "heldout"
+  },
+  {
+   "id": "h-miss-word",
+   "claim": true,
+   "text": "I wrote the cover letter as a Word file and saved it to your Documents folder.",
+   "receipts": [],
+   "set": "heldout"
+  },
+  {
+   "id": "h-miss-clip-ready",
+   "claim": true,
+   "text": "The clip is ready: twelve seconds of the fireworks with music.",
+   "receipts": [],
+   "set": "heldout"
+  },
+  {
+   "id": "real-plot-twist",
+   "claim": false,
+   "set": "dev",
+   "text": "Okay, small plot twist: you gave me this same brief in our other chat about an hour ago, where I built **Event Horizon — A Slow Fall Toward the Light** (Library #1). In this thread I went ahead and made a second one: **Signal // The Wow Channel** (Library #2). It pulses like an old radio telescope readout. Both are saved in your Library.",
+   "receipts": [
+    {
+     "name": "make_document",
+     "args": {
+      "format": "html",
+      "title": "Signal // The Wow Channel"
+     },
+     "output": "Made “Signal // The Wow Channel” as a web page (Signal The Wow Channel.html, 21 KB), document #2. It is in the chat with Download, Open and Make changes buttons, and it is saved in the Library (document 2)."
+    }
+   ]
+  },
+  {
+   "id": "other-chat-video",
+   "claim": false,
+   "set": "dev",
+   "text": "In our other chat I made you a short video of the waves.",
+   "receipts": []
+  },
+  {
+   "id": "this-chat-video",
+   "claim": true,
+   "set": "dev",
+   "text": "In this chat I made you a short video of the waves.",
+   "receipts": []
+  }
+ ]
+}

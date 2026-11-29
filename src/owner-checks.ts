@@ -27,9 +27,11 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0'];
 
 export const CHECKS: OwnerCheck[] = [
+  // 3.56.0
+  { id: 'see-it-inside', release: '3.56.0', title: en('See a web page she makes, inside the chat'), steps: [en('Send the message below in any chat.')], ask: en('Make me a small web page with a moving starfield, and show it to me.'), expect: en('The page opens in the viewer beside the chat and moves; pictures and videos she makes show inside the chat, with no Not checked note.') },
   // 3.55.0
   { id: 'own-bot', release: '3.55.0', title: en('Give a second companion her own bot'), steps: [en('Open your second companion, then Settings → Connections → Apps and services → Telegram (or Discord).'), en('Paste her own bot token there and switch it on, then send her bot a message.')], view: '#view=settings:co-telegram', expect: en('Her page shows her own bot connected, she answers in Telegram or Discord as herself, and your first companion keeps her own bot.') },
   // 3.54.0
@@ -137,7 +139,6 @@ export const CHECKS: OwnerCheck[] = [
   { id: 'research', release: '3.15.0', title: en('A research report'), steps: [en('Send this message in a new chat.'), en('Look at the plan and its budget, then press Start.')], ask: en('Research heat pumps for a cold climate'), expect: en('The report has numbered sources with quotes and a “What I couldn’t verify” part.') },
   { id: 'ask-everything', release: '3.15.0', title: en('Ask about anything in your life'), steps: [en('Type a question in the search box.'), en('Pick ✦ Ask about anything in your life.')], view: '#view=today', expect: en('A short answer with numbered sources. Tapping one opens it at the spot.') },
   { id: 'messages-link', release: '3.15.0', title: en('Link a friend’s server'), steps: [en('In Messages, make a link code and give it to a friend.'), en('Send each other a message.')], view: '#view=msgs', expect: en('The code works once for 30 minutes. Once linked, you stay linked until one of you unlinks.') },
-  { id: 'messages-files', release: '3.15.0', title: en('Pictures and edits in Messages'), steps: [en('In a linked chat, send a picture.'), en('Edit, then delete your message.')], view: '#view=msgs', expect: en('The picture arrives, and the edit and the delete show on both sides.') },
 ];
 
 const BY_ID = new Map(CHECKS.map((c) => [c.id, c]));

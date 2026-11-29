@@ -6,6 +6,7 @@
 import { BROWSER_TOOLS } from './tools/browser.ts';
 import { toolChanges, effectOf } from './tools/effects.ts';
 import { verifyState } from './verify-action.ts';
+import { MAKE_VERB, madeBacked, madeClaim, namesMissingThing, namesRealThings, type ThingKind, type ThingLookup } from './receipts-made.ts';
 
 /** R3 (src/errands.ts): errand_status marks an errand email that was sent and verified with this. */
 export const ERRAND_SENT = 'Evidence (sent): ';
@@ -23,7 +24,7 @@ export interface Receipt {
  * "it isn't installed / running, set it up on your end" after a failed call and no successful one (B2);
  * 'attach': "I sent you the picture", "here it is" while nothing was attached to her reply (B2).
  */
-export type ClaimKind = 'write' | 'run' | 'tests_pass' | 'types_clean' | 'commit' | 'web' | 'remind' | 'planner' | 'browser' | 'send' | 'schedule' | 'action' | 'status' | 'attach' | 'see';
+export type ClaimKind = 'write' | 'run' | 'tests_pass' | 'types_clean' | 'commit' | 'web' | 'remind' | 'planner' | 'browser' | 'send' | 'schedule' | 'action' | 'status' | 'attach' | 'see' | 'make';
 
 export interface Claim {
   kind: ClaimKind;
@@ -33,6 +34,9 @@ export interface Claim {
    * "unverified" (N1): the tool ran, but its read-back said "Could not verify" (src/verify-action.ts).
    */
   problem: 'missing' | 'contradicted' | 'unverified';
+  /** T91 ('make'): the thing she said she made ("video") and the kinds it counts as. */
+  thing?: string;
+  things?: ThingKind[];
 }
 
 const ARTIFACT =
@@ -58,7 +62,7 @@ const SCREENSHOT = /\b(?:I(?:'ve| have)?|I just)\s+(?:also\s+)?(?:took|taken|gra
 const TYPES_CLEAN = /\b(?:it|everything|the code|this|that|the project)\s+(?:now\s+)?(?:compiles|type-?checks|builds without (?:type )?errors)\b|\bno (?:more )?type errors\b|\bthe types (?:now )?(?:check|pass)\b|\btypes? (?:are|is) (?:now )?clean\b|\b(?:ya )?compila\b|\bsin errores de tipos?\b|\bça compile\b|\bplus d'erreurs? de type\b|\bkompiliert (?:jetzt|wieder)?\b|\bkeine typfehler\b|\bsem erros de tipo\b|\bnessun errore di tipo\b|\bcompila (?:ora|adesso)\b/i;
 
 /** Past-turn references are allowed: those receipts live in earlier turns. */
-const EARLIER = /\b(earlier|before|previously|last time|yesterday|already|this morning|the other day|in our last)\b/i;
+const EARLIER = /\b(earlier|before|previously|last time|yesterday|already|this morning|the other day|in our last|last (?:week|weekend|month|year|night|spring|summer|fall|autumn|winter|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|(?:a|one|two|three|a few|a couple of|\d+) (?:days?|weeks?|months?|years?) ago|the other (?:week|night)|(?:a|an|one|two|a few|a couple of|\d+) (?:minutes?|hours?) ago|earlier today|(?:in|on|from) (?:our|the|my|your|an|another|a different) (?:other |earlier |last |previous |separate )?(?:chat|conversation|thread|session)s?(?<!(?:the|our|my|your) (?:chat|conversation|thread|session)s?))\b/i;
 const NEGATED = /\b(didn't|did not|haven't|have not|couldn't|could not|wasn't able|won't|can't|cannot|not yet|failed to|unable to)\b/i;
 
 // Phase 28: the same claims in Spanish, French, German, Portuguese and Italian. Unicode-aware word
@@ -118,7 +122,19 @@ const I18N = {
       '(?:ho aggiunto|ho segnato|ho annotato)[^.!?]{0,60}(?:lista|attività|compiti|note|fatto)',
   ),
   // Not "ya", "já" or "schon": too common as fillers ("ya quedó" = "done").
-  earlier: w('antes|ayer|esta mañana|la otra vez|avant|hier|déjà|ce matin|la dernière fois|vorhin|gestern|bereits|heute morgen|letztes mal|ontem|hoje de manhã|da última vez|prima|ieri|già|stamattina|l\'ultima volta'),
+  earlier: w(
+    "antes|ayer|esta mañana|la otra vez|avant|hier|déjà|ce matin|la dernière fois|vorhin|gestern|bereits|heute morgen|letztes mal|ontem|hoje de manhã|da última vez|prima|ieri|già|stamattina|l'ultima volta|" +
+      // T91 (B5): "last week / last month / a few days ago" is earlier work too.
+      'la semana pasada|el mes pasado|el año pasado|hace (?:unos |un par de |\\d+ )?(?:días|semanas|meses)|la semaine dernière|le mois dernier|l.année dernière|il y a (?:quelques |\\d+ )?(?:jours|semaines|mois)|' +
+      'letzte woche|letzten monat|letztes jahr|vor (?:ein paar |einigen |\\d+ )?(?:tagen|wochen|monaten)|semana passada|mês passado|ano passado|há (?:alguns |\\d+ )?(?:dias|semanas|meses)|' +
+      'la settimana scorsa|il mese scorso|l.anno scorso|(?:qualche|\\d+) (?:giorni|settimane|mesi) fa|' +
+      // T91b: "in our other chat", "an hour ago", "earlier today".
+      'en (?:el otro|nuestro otro|otro) (?:chat|hilo)|en (?:la otra|otra) conversación|hace (?:una|un par de|unas|\\d+) horas?|hace un rato|más temprano|' +
+      "dans (?:l'autre|notre autre|une autre) (?:discussion|conversation)|dans l'autre chat|il y a (?:une|\\d+) heures?|tout à l'heure|plus tôt|" +
+      'im anderen chat|in (?:unserem|einem) anderen chat|im anderen gespräch|vor (?:einer|\\d+) stunden?|heute früh|' +
+      'no outro chat|na outra conversa|em outra conversa|há (?:uma|\\d+) horas?|mais cedo|' +
+      "nell.altra chat|nell.altra conversazione|in un.altra chat|un.ora fa|\\d+ ore fa|poco fa",
+  ),
   negated: w("no he|no pude|no lo|todavía no|aún no|je n'ai pas|je n'ai rien|pas encore|je ne peux pas|nicht|kein(?:e|en)?|noch nicht|não|ainda não|non ho|non sono riuscit[oa]|non ancora|non posso"),
 };
 
@@ -366,8 +382,22 @@ function sentences(text: string): string[] {
 function claimed(s: string, res: RegExp | RegExp[]): boolean {
   const list = Array.isArray(res) ? res : [res];
   const neg = (x: string) => NEGATED.test(x) || I18N.negated.test(x);
-  if (list.some((r) => r.test(s)) && !neg(s)) return true;
-  return s.split(CLAUSE).some((c) => c && !neg(c) && list.some((r) => r.test(c)));
+  const hit = (x: string) => list.some((r) => plainMatch(x, r));
+  if (!neg(s) && hit(s)) return true;
+  return s.split(CLAUSE).some((c) => c && !neg(c) && hit(c));
+}
+
+/**
+ * T91 (B5): "If the tests pass on your machine, merge it", "Si las pruebas pasan…", "Wenn die Tests…":
+ * a match whose own clause starts with "if / once / when" (six languages) is a condition, not a claim.
+ */
+const CONDITIONAL = w('if|once|unless|as soon as|whenever|in case|si|cuando|en cuanto|une fois que|quand|lorsque|dès que|wenn|falls|sobald|caso|assim que|quando|appena|se (?:i|il|lo|la|gli|le|os|as|o|a|tudo|tutti|todos|todas|você|tu|voi)');
+function plainMatch(x: string, r: RegExp): boolean {
+  const m = r.exec(x);
+  if (!m) return false;
+  const lead = x.slice(0, m.index).split(/[,;:–—]/).at(-1)!.trim();
+  // "Se i test passano…": a lone Italian/Portuguese "se" right before the claim is "if" too.
+  return CONDITIONAL.exec(lead)?.index !== 0 && !/^se$/i.test(lead);
 }
 
 function exitCode(output: string): number | null {
@@ -494,6 +524,16 @@ export interface ClaimContext {
   attached?: boolean;
   /** 3.4.3: the owner's picture did not reach the model this turn (and nothing read it for her). */
   pictureMissed?: boolean;
+  /** T91b: her own stores (src/receipt-lookup.ts): a thing she names that really exists backs the claim. */
+  lookup?: ThingLookup;
+}
+
+/** T91: the made-thing claim in a sentence (not negated in its clause), and whether a receipt backs it. */
+function madeThing(s: string, cx: { receipts: Receipt[]; prior: Receipt[]; reply: string }): { thing: string; kinds: ThingKind[]; backed: boolean } | undefined {
+  const clause = s.split(CLAUSE).find((c) => madeClaim(c) && !NEGATED.test(c) && !I18N.negated.test(c));
+  if (!clause) return undefined;
+  const made = madeClaim(s) ?? madeClaim(clause)!;
+  return { ...made, backed: madeBacked(s, made, cx) };
 }
 
 export function checkClaims(reply: string, receipts: Receipt[], prior: Receipt[] = [], cx: ClaimContext = {}): Claim[] {
@@ -501,11 +541,11 @@ export function checkClaims(reply: string, receipts: Receipt[], prior: Receipt[]
   const b = backing(receipts);
   const claims: Claim[] = [];
   const seen = new Set<string>();
-  const add = (kind: ClaimKind, sentence: string, problem: Claim['problem']) => {
+  const add = (kind: ClaimKind, sentence: string, problem: Claim['problem'], made?: { thing: string; kinds: ThingKind[] }) => {
     const key = `${kind}:${sentence}`;
     if (seen.has(key)) return;
     seen.add(key);
-    claims.push({ kind, sentence, problem });
+    claims.push({ kind, sentence, problem, ...(made ? { thing: made.thing, things: made.kinds } : {}) });
   };
   const priorWrite = (s: string) => priorSupports(s, prior, (r) => changes(r) || r.name === 'shell') || priorThing(s, prior);
   const priorRun = (s: string) => priorSupports(s, prior, (r) => r.name === 'shell' || r.name.startsWith('mcp_'));
@@ -513,12 +553,24 @@ export function checkClaims(reply: string, receipts: Receipt[], prior: Receipt[]
   for (const s of sentences(reply)) {
     // Earlier work and questions are fine; a negation only clears the clause it is in (Phase 62).
     if (isEarlier(s) || isQuestion(s)) continue;
+    // T91 (B5): "I made / built / drew you a <thing>" goes by the tools that make that kind of thing (a
+    // web page from make_document backs "one self-contained HTML file"); the file and command checks
+    // below then leave that sentence alone.
+    // T91b: everything the sentence names really exists in her stores ("**Event Horizon** (Library #1)").
+    const real = Boolean(cx.lookup && namesRealThings(s, cx.lookup));
+    const made = madeThing(s, { receipts, prior, reply });
+    // Files, pages and code stay 'write' claims (as before); pictures, video and sound are 'make'.
+    if (made && !made.backed && !real) add(made.kinds.some((k) => k !== 'document' && k !== 'code') ? 'make' : 'write', s, 'missing', made);
+    // T91b: "I built **Pulsar** (Library #3)" while her Library has no #3 (or #3 is something else).
+    else if (cx.lookup && !real && namesMissingThing(s, cx.lookup) && claimed(s, [MAKE_VERB, WRITE_VERB, I18N.write, ...MORE.write!, ...KEEP])) add('write', s, 'missing');
     const artifact = ARTIFACT.test(s) || I18N.artifact.test(s) || ART2.test(s);
+    // "I built the page and ran the tests": the made thing is checked above; any other command still counts.
+    const runS = made ? s.replace(/\b(?:re)?built\b/gi, 'made') : s;
     // 3.4.2: keeping something for the owner ("I've saved your results to your note") is backed by the note tool too.
     const keep = claimed(s, KEEP);
-    const savedBefore = priorNote(s, prior) || priorDocument(s, prior) || priorThing(s, prior);
-    if (artifact && !b.hasWrite && !priorWrite(s) && !savedBefore && !(b.hasPlanner && (keep || claimed(s, [PLANNER, I18N.planner]))) && claimed(s, [WRITE_VERB, I18N.write, ...MORE.write!])) add('write', s, 'missing');
-    if (artifact && !b.hasRun && !priorRun(s) && claimed(s, [RUN_VERB, I18N.run, ...MORE.run!])) add('run', s, 'missing');
+    const savedBefore = real || priorNote(s, prior) || priorDocument(s, prior) || priorThing(s, prior);
+    if (!made && artifact && !b.hasWrite && !priorWrite(s) && !savedBefore && !(b.hasPlanner && (keep || claimed(s, [PLANNER, I18N.planner]))) && claimed(s, [WRITE_VERB, I18N.write, ...MORE.write!])) add('write', s, 'missing');
+    if (artifact && !real && !b.hasRun && !priorRun(s) && claimed(runS, [RUN_VERB, I18N.run, ...MORE.run!])) add('run', s, 'missing');
     if (claimed(s, [TESTS_PASS, I18N.tests, ...MORE.tests_pass!])) {
       if (!b.testRuns.length && !b.hasRun) add('tests_pass', s, 'missing');
       else if (b.testRuns.length && exitCode(b.testRuns.at(-1)!.output) !== 0) add('tests_pass', s, 'contradicted');
@@ -550,7 +602,7 @@ export function checkClaims(reply: string, receipts: Receipt[], prior: Receipt[]
     if (cx.attached === false && (claimed(s, ATTACHED) || (aboutMedia && claimed(s, HERE_IT_IS)))) add('attach', s, 'missing');
     // N1: "done / saved / sent / added / filled" needs a verified receipt: when the tools that would
     // back it all said "Could not verify", the claim gets the same gentle correction.
-    if (!claims.some((c) => c.sentence === s)) {
+    if (!real && !claims.some((c) => c.sentence === s)) {
       const kind = unverifiedKind(s, receipts);
       if (kind) add(kind, s, 'unverified');
     }
@@ -597,8 +649,11 @@ export const JUDGE_KINDS: Record<string, ClaimKind> = { FILE: 'write', RUN: 'run
  * Uses the same rules as `checkClaims` (earlier work, negations, questions are fine; a shell
  * command can back anything but a commit or passing tests).
  */
-export function judgedClaim(sentence: string, kind: ClaimKind, receipts: Receipt[], prior: Receipt[] = []): Claim | undefined {
+export function judgedClaim(sentence: string, kind: ClaimKind, receipts: Receipt[], prior: Receipt[] = [], lookup?: ThingLookup): Claim | undefined {
+  if (lookup && namesRealThings(sentence, lookup)) return undefined;
   if (EARLIER.test(sentence) || NEGATED.test(sentence) || I18N.earlier.test(sentence) || I18N.negated.test(sentence) || /\?\s*$/.test(sentence)) return undefined;
+  // T91: a thing a tool made this turn ("I built it as one HTML file" after make_document) is not a miss.
+  if (madeThing(sentence, { receipts, prior, reply: sentence })?.backed) return undefined;
   return isBacked(sentence, kind, receipts, prior) ? undefined : { kind, sentence, problem: 'missing' };
 }
 
@@ -625,6 +680,7 @@ function isBacked(sentence: string, kind: ClaimKind, receipts: Receipt[], prior:
     status: ok.length > 0,
     attach: false,
     see: false,
+    make: Boolean(madeThing(sentence, { receipts, prior, reply: sentence })?.backed),
   };
   return backed[kind];
 }
@@ -671,13 +727,14 @@ function sureKind(s: string): boolean {
   return (CAL_OBJ.test(s) && claimed(s, SCHEDULE_VERB)) || (SEND_OBJ.test(s) && claimed(s, SEND_VERB));
 }
 
-export function unsureClaims(reply: string, receipts: Receipt[], prior: Receipt[] = [], flagged: Claim[] = []): UnsureClaim[] {
+export function unsureClaims(reply: string, receipts: Receipt[], prior: Receipt[] = [], flagged: Claim[] = [], lookup?: ThingLookup): UnsureClaim[] {
   const b = backing(receipts);
   const done = new Set(flagged.map((c) => c.sentence));
   const out: UnsureClaim[] = [];
   for (const s of sentences(reply)) {
     // Negations are not filtered here: "the imports that weren't used" is not "I didn't"; the judge decides.
     if (done.has(s) || isEarlier(s) || isQuestion(s) || s.length < 6) continue;
+    if (lookup && namesRealThings(s, lookup)) continue;
     const any = (res: RegExp[]) => res.some((r) => r.test(s));
     // The patterns already know this kind of sentence (and flagged it, or a tool backs it).
     if (sureKind(s)) continue;
@@ -759,7 +816,7 @@ export const CLAIM_JUDGE_TIMEOUT_MS = 8_000;
 
 export function correctionNote(claims: Claim[]): string {
   const lines = claims.map((c) =>
-    c.problem === 'contradicted' ? `- "${c.sentence}": your own tool output says otherwise (the last test run did not exit 0).` : c.problem === 'unverified' ? `- "${c.sentence}": the tool ran, but its check says "Could not verify"; say plainly what was not confirmed (and why), or check it again, instead of saying it is done.` : c.kind === 'see' ? `- "${c.sentence}": the picture did not reach you, so you cannot see it; say so plainly and don't describe or guess what is in it.` : c.kind === 'attach' ? `- "${c.sentence}": nothing was attached to your reply in this turn; attach it with a tool, or say plainly that you couldn't send it.` : c.kind === 'status' ? `- "${c.sentence}": a tool failed and nothing you ran checked this; check with a read-only tool, or say only that the call failed.` : `- "${c.sentence}": no tool did this in this turn.`,
+    c.problem === 'contradicted' ? `- "${c.sentence}": your own tool output says otherwise (the last test run did not exit 0).` : c.problem === 'unverified' ? `- "${c.sentence}": the tool ran, but its check says "Could not verify"; say plainly what was not confirmed (and why), or check it again, instead of saying it is done.` : c.kind === 'see' ? `- "${c.sentence}": the picture did not reach you, so you cannot see it; say so plainly and don't describe or guess what is in it.` : c.kind === 'attach' ? `- "${c.sentence}": nothing was attached to your reply in this turn; attach it with a tool, or say plainly that you couldn't send it.` : c.kind === 'status' ? `- "${c.sentence}": a tool failed and nothing you ran checked this; check with a read-only tool, or say only that the call failed.` : c.thing ? `- "${c.sentence}": no tool made a ${c.thing} in this turn; make it with a tool, or say plainly that you didn't.` : `- "${c.sentence}": no tool did this in this turn.`,
   );
   return `Receipt check failed. Your last reply made claims that the tool log does not support:\n${lines.join('\n')}\nReceipts are the truth. Correct yourself now, briefly and in character: either actually do it with your tools, or say plainly that it didn't happen (or failed). Do not repeat an unsupported claim.`;
 }

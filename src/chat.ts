@@ -92,6 +92,7 @@ import { importedName, importedOther, messagesPrint, movedFrom, type Conversatio
 import { PluginTurn, pluginTurnAllowed, type PluginCard, type PluginEvent } from './hooks.ts';
 import type { ApprovalBroker, ToolRegistry } from './tools/registry.ts';
 import { checkClaims, confirmClaims, correctionNote, JUDGE_KINDS, judgedClaim, unsureClaims, type Claim, type Receipt } from './receipts.ts';
+import { thingLookup } from './receipt-lookup.ts';
 import type { Redactor } from './redact.ts';
 import { SNAPSHOT_TOOLS, type SnapshotStore } from './snapshots.ts';
 import { noteAction, timelineBefore } from './timeline.ts';
@@ -895,7 +896,7 @@ export async function judgeClaims(app: AppContext, reply: string, receipts: Rece
     const m = /^\s*(\d{1,2})\s*[.:)-]?\s*(FILE|RUN|COMMIT|WEB|REMINDER|LIST)\b/i.exec(out);
     const sentence = m ? lines[Number(m[1]) - 1] : undefined;
     if (!m || !sentence) return [];
-    const claim = judgedClaim(sentence, JUDGE_KINDS[m[2].toUpperCase()], receipts, prior);
+    const claim = judgedClaim(sentence, JUDGE_KINDS[m[2].toUpperCase()], receipts, prior, thingLookup(app));
     return claim ? [claim] : [];
   } catch {
     return [];
@@ -912,7 +913,7 @@ export async function judgeClaims(app: AppContext, reply: string, receipts: Rece
 export async function judgeUnsure(app: AppContext, reply: string, receipts: Receipt[], prior: Receipt[] = [], opts: { private?: boolean } = {}, rec?: RunRecorder): Promise<Claim[]> {
   const cfg = app.settings.get().claimJudge;
   if (!cfg) return [];
-  const unsure = unsureClaims(reply, receipts, prior);
+  const unsure = unsureClaims(reply, receipts, prior, [], thingLookup(app));
   if (!unsure.length) return [];
   try {
     const r = resolveProvider(app, cfg.providerId, cfg.model, { purpose: 'background' });
@@ -4149,7 +4150,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       if (checks) await checks.settle();
       const claimReceipts = checks ? [...receipts, ...checks.receipts()] : receipts;
       freshPrior();
-      let claims = checkClaims(reply, claimReceipts, priorReceipts, { attached: attachedThisTurn > 0, pictureMissed });
+      let claims = checkClaims(reply, claimReceipts, priorReceipts, { attached: attachedThisTurn > 0, pictureMissed, lookup: thingLookup(app, wsDir) });
       if (!claims.length) claims = await judgeUnsure(app, reply, receipts, priorReceipts, { private: Boolean(conv.private) }, rec);
       if (!claims.length) claims = await judgeClaims(app, reply, receipts, freshPrior(), rec);
       if (!claims.length) {

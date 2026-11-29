@@ -5,6 +5,19 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.56.0 (2026-11-29): Pictures and videos in the chat, documents beside it
+
+- New: pictures and videos she makes or shares show inside the chat: a picture sized to the column, a video that plays in place, tap to see it large, with Download (in group chats and older messages too).
+- New: documents open inside the app, beside the chat (a sheet at the top on a phone): web pages, Markdown, PDF, text and code, Word and other files she has read, with Open in a new tab, Download and Full screen. The first document she makes in a reply opens there by itself (Appearance → Documents she makes).
+- New: a web page she writes with scripts (a game, an animation, WebGL) runs in the viewer in a closed box: it can't see your Sara, your files or your sign-in, and loads nothing from the internet unless you switch on Let it load from the internet for that page.
+- Fixed: when she makes a web page, document, picture or video and then describes it, the chat no longer says "Not checked" under it; saying she made a video, picture or song when no tool made one is still caught.
+- Fixed: "If the tests pass on your machine…" and work from "last week" are no longer flagged as things she claims to have just done.
+- New: the step for a document she made says what it is: its title, kind and size.
+- Fixed: work she did in another chat or earlier ("in our other chat about an hour ago I built …") is no longer flagged when the thing she names is really in her Library, notes or files; naming a Library number that isn't there is still caught.
+- Fixed: a companion's own Discord bot (and sometimes her Telegram bot) answered some messages twice. Saving her chat settings restarted the bot, and the old connection could reconnect beside the new one; now there is only ever one, and each message is answered once, even after a restart.
+- Fixed: linking a companion's Discord or Telegram bot with the code from her Settings page answered "That code is wrong or expired" (the second copy of the message); the code now links her bot and says so once (and it is still single use).
+- Fixed: a doubled message no longer makes her answer again a few seconds after her first reply, so Discord and Telegram turns are not twice as long. With debug logging, each turn says where its time went (queue, context, model, tools, posting).
+
 ## 3.55.0 (2026-11-29): Every companion has her own connections
 
 - New: every companion has her own chat connections: her own Telegram and Discord bot (her own token, switch, link to you, rooms and settings) and her own accounts in the chat plugins (Signal, WhatsApp, Matrix, Slack, Teams, iMessage, email). Your first companion keeps the bots she has. Each Settings page, health line and Today shows only that companion's own.

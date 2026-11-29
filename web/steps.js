@@ -7,6 +7,7 @@
 import { locale, serverText, t } from './naming.js';
 import { icon } from './icons.js';
 import { stepWordsWith } from './step-words.js';
+import { madeExcerpt, madeLine } from './step-words.js';
 import { stoppedByPerson } from './step-words.js';
 
 const el = (tag, cls, text) => {
@@ -87,13 +88,16 @@ function fillRow(step) {
     head.append(what, raw);
     body.prepend(head);
   }
+  // T91: a document she made says what it is ("Event Horizon · web page · 14 KB · document #1").
+  const made = step.name === 'make_document' ? madeLine(step) : '';
+  if (made) body.querySelector('.step-what').textContent = made;
   let out = body.querySelector('.step-out');
   if (step.output !== undefined) {
     if (!out) {
       out = el('pre', 'step-out');
       body.append(out);
     }
-    out.textContent = String(step.output ?? '').slice(0, DETAIL_LIMIT) || t('(no output)');
+    out.textContent = String(step.output ?? '').slice(0, DETAIL_LIMIT) || (step.name === 'make_document' ? madeExcerpt(step) : '') || t('(no output)');
   }
   if (step.status === 'ok' && SKILL_SAVES.has(step.name)) skillActions(step);
 }

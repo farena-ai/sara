@@ -8,6 +8,7 @@ import { mediaFor, REGIONS, regionMask, type EditOp, type MediaJob, type Region 
 import { measure } from '../documents/images.ts';
 import type { Tool } from './types.ts';
 import { ToolError } from './types.ts';
+import { shareFileInChat } from './share-media.ts';
 
 const WHAT: Record<string, EditOp> = { remove: 'inpaint', replace: 'inpaint', extend: 'outpaint', upscale: 'upscale', remove_background: 'background', restyle: 'restyle' };
 
@@ -105,7 +106,12 @@ export function createMediaTools(getApp: () => AppContext): Tool[] {
         if (!s) throw new ToolError('Video is the owner’s.');
         const job = await s.startVideo({ prompt: String(args.prompt ?? ''), libraryId: args.picture === undefined || args.picture === null ? undefined : Number(args.picture), seconds: Number(args.seconds) || undefined, conversationId: ctx.conversationId });
         const j = await s.wait(job.id, 4 * 60_000, ctx.signal);
-        return ended(j, 'The clip');
+        // T90: the finished clip plays in the chat itself too.
+        const app = getApp();
+        const doc = j.status === 'done' && j.libraryId ? app.library?.get(j.libraryId) : undefined;
+        const path = doc ? app.library!.filePath(doc) : undefined;
+        const shown = path ? await shareFileInChat(app, ctx, { path, name: doc!.name, mime: /\.webm$/i.test(doc!.name) ? 'video/webm' : 'video/mp4' }) : false;
+        return `${ended(j, 'The clip')}${shown ? ' It plays in the chat too.' : ''}`;
       },
     },
   ];

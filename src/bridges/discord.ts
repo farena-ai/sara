@@ -18,6 +18,7 @@ import { copyOwnerTurnToRoom, roomConversation, roomNote } from './room.ts';
 import { netFetch, openWebSocket, privateLocalOn } from '../net-guard.ts';
 import { randomInt } from 'node:crypto';
 import { appLanguage, en, errorText, tr } from '../i18n.ts';
+import { debugLine } from '../log.ts';
 import type { AppContext, ChatEvent } from '../chat.ts';
 import type { HubEvent } from '../events.ts';
 import { disclosureText } from '../safety.ts';
@@ -43,6 +44,8 @@ import { deleteLine, editLine, keepRoomByKey, leftRoom, logLine, maybeSummarize,
 import { roomTurn } from './now.ts';
 import { answerLinkedRoom, DOCS_OWNER_ONLY_LINE, linkedChatGone, linkedElsewhere, linkedPersonChanged, linkedRoom, roomCalled, serverRooms, speakerLine } from './group-room.ts';
 import { botVaultKey, botVaultOf, TOKEN_TAKEN_START, tokenTakenBefore } from './own-bots.ts';
+import { firstDelivery } from './inbound-once.ts';
+import { turnTimer, type TurnTimer, type TurnTimings } from './turn-timing.ts';
 import { decideAnyCompanion } from '../group-round.ts';
 import type { GroupRoom } from '../group.ts';
 
@@ -233,6 +236,8 @@ export class DiscordBridge {
   #me: DUser | undefined;
   #error: string | undefined;
   #stopped = true;
+  /** T92: bumped by every stop(): a restart that a later stop or restart overtook opens nothing. */
+  #run = 0;
   #link: { code: string; expires: number; misses: number } | undefined;
   #unsubscribe: (() => void) | undefined;
   readonly #nsfw = new Map<string, boolean>();
@@ -248,6 +253,8 @@ export class DiscordBridge {
   readonly #picks = new Map<string, ModelPick[]>();
   /** Phase 107: the command menu registration that is running (tests await it). */
   menus: Promise<unknown> = Promise.resolve();
+  /** T92: where the time of the last turn went (also a debug line per turn). */
+  lastTimings: TurnTimings | undefined;
   /** T78: linked channels where no webhook could be made (and when it was last tried). */
   readonly #hookState = new Map<string, { kind: 'no-permission' | 'failed'; at: number }>();
   /** T78: the intents of the last IDENTIFY. */
@@ -259,12 +266,16 @@ export class DiscordBridge {
   readonly sendq: SendQueue;
   readonly #clock: Clock;
 
-  constructor(app: AppContext, opts: { api?: string; gateway?: string; connect?: GatewayConnect; clock?: Clock } = {}) {
+  /** T92: the wait before connecting again after the gateway closed (tests make it short). */
+  readonly #reconnectMs: number;
+
+  constructor(app: AppContext, opts: { api?: string; gateway?: string; connect?: GatewayConnect; clock?: Clock; reconnectMs?: number } = {}) {
     this.#app = app;
     this.#api = opts.api ?? 'https://discord.com/api/v10';
     this.#gateway = opts.gateway ?? 'wss://gateway.discord.gg/?v=10&encoding=json';
     this.#connect = opts.connect ?? nodeConnect;
     this.#clock = opts.clock ?? realClock;
+    this.#reconnectMs = opts.reconnectMs ?? 5000;
     this.sendq = new SendQueue({ clock: this.#clock });
   }
 
@@ -374,6 +385,8 @@ export class DiscordBridge {
 
   async restart(): Promise<void> {
     this.stop();
+    // T92: this restart's turn; a stop() or another restart while it waits for Discord ends it.
+    const run = this.#run;
     // T78: turned off and on: the Server Members intent and webhooks are tried again.
     this.#members = undefined;
     this.#hookState.clear();
@@ -390,12 +403,17 @@ export class DiscordBridge {
       return;
     }
     try {
-      this.#me = await this.#rest<DUser>('GET', '/users/@me');
+      const me = await this.#rest<DUser>('GET', '/users/@me');
+      if (run !== this.#run) return;
+      this.#me = me;
       this.#error = undefined;
     } catch (err) {
-      this.#error = (err as Error).message;
+      if (run === this.#run) this.#error = (err as Error).message;
       return;
     }
+    // T92: two saves at once (or a save and the start-up) each restarted the bot: both opened a
+    // gateway connection, and every message was answered twice. Only the latest restart opens one.
+    if (run !== this.#run) return;
     this.#stopped = false;
     this.#unsubscribe = this.#app.events?.subscribe((ev) => void this.#mirror(ev));
     this.#open();
@@ -427,6 +445,7 @@ export class DiscordBridge {
 
   stop(): void {
     this.#stopped = true;
+    this.#run++;
     clearInterval(this.#heartbeat);
     this.#sock?.close();
     this.#sock = undefined;
@@ -442,15 +461,24 @@ export class DiscordBridge {
 
   #open(): void {
     const sock = this.#connect(this.#gateway);
+    const run = this.#run;
     this.#sock = sock;
-    sock.onmessage = (data) => void this.#onGateway(data).catch((err: Error) => console.warn(`discord: ${err.message}`));
+    // T92: only the current connection counts. A closed one's close came late (after a restart had
+    // already opened the next): it cleared the new connection's heartbeat and opened yet another,
+    // so two connections ran side by side and each message came in twice. Now an old connection's
+    // messages and close are ignored, and a reconnect happens only from the connection that is current.
+    const mine = () => this.#sock === sock && run === this.#run && !this.#stopped;
+    const again = (ms: number) => void setTimeout(() => mine() && this.#open(), ms).unref();
+    sock.onmessage = (data) => {
+      if (mine()) void this.#onGateway(data).catch((err: Error) => console.warn(`discord: ${err.message}`));
+    };
     sock.onclose = (code) => {
+      if (!mine()) return;
       clearInterval(this.#heartbeat);
-      if (this.#stopped) return;
       // T78: 4014 while asking for the Server Members intent: it is off in the developer portal; on without it.
       if (code === 4014 && this.#intentsSent !== undefined && (this.#intentsSent & DISCORD_MEMBERS_INTENT) !== 0) {
         this.#members = 'refused';
-        setTimeout(() => !this.#stopped && this.#open(), 1000).unref();
+        again(Math.min(1000, this.#reconnectMs));
         return;
       }
       // 4004 = bad token, 4014 = privileged intent (Message Content) not enabled.
@@ -459,7 +487,7 @@ export class DiscordBridge {
         this.#stopped = true;
         return;
       }
-      setTimeout(() => !this.#stopped && this.#open(), 5000).unref();
+      again(this.#reconnectMs);
     };
   }
 
@@ -485,7 +513,12 @@ export class DiscordBridge {
       this.menus = this.registerMenus().catch((err: Error) => console.warn(`discord menus: ${err.message}`));
       // Phase 115 (BR1 §4.8): progress messages a restart left open get their final line (once).
       this.leftovers = this.#closeLeftovers();
-    } else if (p.op === 0 && p.t === 'MESSAGE_CREATE') await this.handleMessage(p.d as DMessage);
+    } else if (p.op === 0 && p.t === 'MESSAGE_CREATE') {
+      // T92: each message once (a copy from the gateway, or after a restart of Sara, starts nothing).
+      const m = p.d as DMessage;
+      if (m?.id && !firstDelivery(this.#app, 'discord', `m:${m.id}`)) return void debugLine(this.#app.log, () => `discord: message ${m.id} came in again; handled once`);
+      await this.handleMessage(m, { receivedAt: Date.now() });
+    }
     // Phase 110 (CH4, §7.3): edits and deletes in a room she keeps up with (covered by GUILD_MESSAGES).
     else if (p.op === 0 && p.t === 'MESSAGE_UPDATE') this.handleUpdate(p.d as Partial<DMessage> & { id: string; channel_id: string });
     else if (p.op === 0 && p.t === 'MESSAGE_DELETE') this.handleDelete(p.d as { id: string; channel_id: string });
@@ -493,7 +526,11 @@ export class DiscordBridge {
     // C24 / T78: someone joined or left a server with a channel linked to a group chat (sent with the Server Members intent, asked for while a channel is linked).
     else if (p.op === 0 && p.t === 'GUILD_MEMBER_REMOVE') await this.memberLeft(p.d as { guild_id: string; user: DUser });
     else if (p.op === 0 && p.t === 'GUILD_MEMBER_ADD') await this.memberJoined(p.d as { guild_id: string; user: DUser });
-    else if (p.op === 0 && p.t === 'INTERACTION_CREATE') await this.#onInteraction(p.d as DInteraction);
+    else if (p.op === 0 && p.t === 'INTERACTION_CREATE') {
+      const i = p.d as DInteraction;
+      if (i?.id && !firstDelivery(this.#app, 'discord', `i:${i.id}`)) return;
+      await this.#onInteraction(i);
+    }
   }
 
   /** Phase 107: interactions by type first: commands, autocomplete, then buttons and selects. */
@@ -1115,7 +1152,7 @@ export class DiscordBridge {
   }
 
   /** Handles one MESSAGE_CREATE (public for tests). */
-  async handleMessage(msg: DMessage): Promise<void> {
+  async handleMessage(msg: DMessage, o: { receivedAt?: number } = {}): Promise<void> {
     if (msg.author.id === this.#me?.id) return; // her own messages (and her own webhooks; send() logs them)
     // T78: the companions' own posts through a linked channel's webhook.
     if (msg.webhook_id && msg.webhook_id === this.#hookOf(msg.channel_id)?.id) return;
@@ -1143,6 +1180,7 @@ export class DiscordBridge {
     if (notMe) return void (await this.send(msg.channel_id, notMe));
     const link = text.match(/^[/!]link\s+(\d{6})$/);
     if (isDm && link) {
+      // T92: a copy of this message (a second gateway connection) used to find the code used up and say "wrong"; copies are now dropped before this (firstDelivery).
       if (this.#link && this.#link.code === link[1] && Date.now() < this.#link.expires) {
         this.#link = undefined;
         this.#app.settings.update({ discord: { ...cfg, ownerUserId: msg.author.id } });
@@ -1267,7 +1305,7 @@ export class DiscordBridge {
     const content = isDm ? said : `[${name}]: ${said.replace(new RegExp(`<@!?${this.#me?.id}>`, 'g'), `@${this.#app.persona.name}`)}`;
     const voice = speechOf(this.#app).replyWithVoice(Boolean(heard));
     if (isBot && !(await this.#takeBotTurn(msg.channel_id, cfg))) return;
-    const where = { place: (isOwnerDm ? 'owner-dm' : ownerWork ? 'work-room' : 'room') as Place, lang: isOwner ? ownerLanguage(this.#app) : 'en', userId: msg.author.id, name, msgId: msg.id, replyTo: msg.message_reference?.message_id ?? msg.referenced_message?.id ?? null };
+    const where = { place: (isOwnerDm ? 'owner-dm' : ownerWork ? 'work-room' : 'room') as Place, lang: isOwner ? ownerLanguage(this.#app) : 'en', userId: msg.author.id, name, msgId: msg.id, replyTo: msg.message_reference?.message_id ?? msg.referenced_message?.id ?? null, timer: turnTimer(o.receivedAt) };
     const line = await this.#enqueue(conv, msg.channel_id, content, isOwner, voice, docs, where, extra, isBot ? 'queue' : undefined);
     if (line) await this.send(msg.channel_id, line);
   }
@@ -1277,8 +1315,9 @@ export class DiscordBridge {
    * she works the owner's plain message is a steer or waits (`chats.whileBusy`, /steer, /queue);
    * everyone else's (and bots') always waits. Returns the line to say ('' = nothing).
    */
-  async #enqueue(conv: Conversation, channelId: string, content: string, isOwner: boolean, voice: boolean, docs: SharedDoc[], where: { place: Place; lang: string; userId: string; name?: string; msgId?: string; replyTo?: string | null }, extra: TurnExtra, explicit?: 'steer' | 'queue' | 'interrupt', wait = true): Promise<string> {
+  async #enqueue(conv: Conversation, channelId: string, content: string, isOwner: boolean, voice: boolean, docs: SharedDoc[], where: { place: Place; lang: string; userId: string; name?: string; msgId?: string; replyTo?: string | null; timer?: TurnTimer }, extra: TurnExtra, explicit?: 'steer' | 'queue' | 'interrupt', wait = true): Promise<string> {
     const app = this.#app;
+    where.timer?.queued();
     // 2026-11-28: who wrote it, for her exclusivity (src/exclusivity.ts); decided per message author.
     if (!isOwner && where.userId) extra = { ...extra, partnerAuthor: { platform: 'discord', id: where.userId, ...(where.name ? { name: where.name } : {}), ...(isDiscordOwner(discordSettings(app), where.userId) ? { owner: true } : {}) } };
     const pend = pendingFor(app);
@@ -1401,8 +1440,11 @@ export class DiscordBridge {
     }
   }
 
-  async #turn(conv: Conversation, channelId: string, content: string, isOwner: boolean, voice = false, docs: SharedDoc[] = [], where?: { place: Place; lang: string; userId: string; msgId?: string; replyTo?: string | null }, extra: TurnExtra = {}): Promise<void> {
+  async #turn(conv: Conversation, channelId: string, content: string, isOwner: boolean, voice = false, docs: SharedDoc[] = [], where?: { place: Place; lang: string; userId: string; msgId?: string; replyTo?: string | null; timer?: TurnTimer }, extra: TurnExtra = {}): Promise<void> {
     const app = this.#app;
+    // T92: where the time goes (queue, room, context, model, tools, posting).
+    const timer = where?.timer ?? turnTimer();
+    timer.started();
     let fill: { used: number; budget: number; dropped: number } | undefined;
     const started = Date.now();
     // Phase 115 (BR1): her pictures and files (sent after the turn) and the live progress message.
@@ -1421,6 +1463,7 @@ export class DiscordBridge {
       reply = '';
     };
     const onEvent = (ev: ChatEvent) => {
+      timer.event(ev);
       progress?.event(ev);
       // Fixes 2.47: her pictures and screenshots were made and never arrived.
       if (isOwner) out.onEvent(ev);
@@ -1456,6 +1499,7 @@ export class DiscordBridge {
       // Phase 110 (CH4, §7.5): with keep-up on, "the room right now" (fed from the room log) instead of the raw lines.
       const now = where && where.place !== 'owner-dm' ? await roomTurn(app, 'discord', channelId, { replyTo: where.replyTo ?? null, callerId: where.msgId ?? null, conversationId: conv.id }).catch(() => ({}) as Awaited<ReturnType<typeof roomTurn>>) : {};
       const note = now.roomNow ? undefined : roomNote(app, room);
+      timer.roomReady();
       const opts = { ...extra, ...(docs.length ? { docs } : {}), ...(note ? { roomNote: note } : {}), ...(now.roomNow ? { roomNow: now.roomNow } : {}), ...(now.roomId !== undefined ? { roomId: now.roomId } : {}), ...(now.roomCrisis ? { roomCrisis: true } : {}) };
       if (app.runTracked) await app.runTracked(conv.id, content, onEvent, opts);
       else {
@@ -1472,6 +1516,7 @@ export class DiscordBridge {
       copyOwnerTurnToRoom(app, room, content, outgoing.join('\n\n'));
     } finally {
       clearInterval(typing);
+      timer.modelDone();
     }
     const closing = progress?.finish().catch(() => undefined);
     await Promise.allSettled(sends);
@@ -1496,11 +1541,18 @@ export class DiscordBridge {
       if (voice && t.length <= 1200 && !t.includes('```') && (await this.sendVoice(channelId, t))) continue;
       const human = paced && !errorLines.has(t) && !isSafetyText(t) && t !== extras?.before;
       for (const part of human ? typedParts(t) : [t]) {
-        if (human) await paceLikeTyping(app, part, since, () => void this.#rest('POST', `/channels/${channelId}/typing`).catch(() => undefined));
+        if (human) {
+          const w0 = Date.now();
+          await paceLikeTyping(app, part, since, () => void this.#rest('POST', `/channels/${channelId}/typing`).catch(() => undefined));
+          timer.paced(Date.now() - w0);
+        }
         await this.send(channelId, part);
         since = Date.now();
       }
     }
+    timer.posted();
+    this.lastTimings = timer.timings();
+    debugLine(app.log, () => timer.line('discord', conv.id));
     await closing?.catch(() => undefined);
     for (const row of extras?.rows ?? []) await this.send(channelId, row.text, row.buttons.length ? { components: row.buttons[0].data.startsWith('ch:') ? choiceRows(row.buttons) : [{ type: 1, components: row.buttons.map((b, n) => ({ type: 2, style: n === 0 ? 1 : 2, label: b.label.slice(0, 80), custom_id: b.data })) }] } : {}).catch(() => undefined);
     // Phase 107 (§4.7): nearly full: she offers /new once (in a channel he works in, in his DMs).
