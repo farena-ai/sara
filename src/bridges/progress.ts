@@ -251,8 +251,10 @@ export class ProgressMessage {
     const text = finalLine(outcome, this.steps, elapsed, this.#o.lang, this.#o.owner, this.#notes);
     const wait = this.#lastEditAt + this.#o.intervalMs - this.#clock.now();
     if (wait > 0) await sleepOn(this.#clock, wait);
+    // A plain reply (no steps, nothing to note) leaves no "Done · 0:23" line behind: it only said she was writing.
+    const plain = outcome.kind === 'done' && this.steps === 0 && this.#notes === 0;
     try {
-      if (this.#o.final === 'delete' && this.#o.port.remove) await this.#o.queue.send(this.#o.key, PRIO_EDIT, () => this.#o.port.remove!(ref));
+      if ((this.#o.final === 'delete' || plain) && this.#o.port.remove) await this.#o.queue.send(this.#o.key, PRIO_EDIT, () => this.#o.port.remove!(ref));
       else {
         await this.#o.queue.send(this.#o.key, PRIO_EDIT, () => this.#o.port.edit(ref, text, false));
         this.texts.push(text);

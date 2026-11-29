@@ -250,7 +250,7 @@ test('no picture job: another model the owner set up that can see reads it (capa
 test('a model the owner never chose is never sent the picture; nothing can read it: she is told plainly, never pretends', async (t) => {
   resetOllamaContext();
   // The daemon has a seeing model, but the owner never set it up for anything.
-  const o = await fakeOllama({ 'glm-5.2:cloud': TEXT, 'gemma4:12b': VISION }, (s) => (s.text.includes('Receipt check failed') ? "I can't see pictures with this model. Could you type the numbers?" : '*my eyes scanning the image carefully* Oh, these numbers look good!'));
+  const o = await fakeOllama({ 'glm-5.2:cloud': TEXT, 'gemma4:12b': VISION }, (s) => (s.text.includes('Receipt check:') ? "I can't see pictures with this model. Could you type the numbers?" : '*my eyes scanning the image carefully* Oh, these numbers look good!'));
   t.after(o.close);
   noteOllamaDaemon(`${o.url}/v1`);
   const ol: ProviderConfig = { id: 'ol', label: 'Ollama', kind: 'openai-compatible', baseUrl: `${o.url}/v1`, local: true };

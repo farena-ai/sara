@@ -99,7 +99,9 @@
    specificity: each ties the rule it replaces and wins by coming later); decoration by
    html[data-decor="off"]. Kept at the end of this sheet on purpose. */
 /* [cascade] not in look.css: must come after hooks.css `.msg.notice.hk-msg` */
-:where(:root:not([data-palette="classic"])) .msg.assistant.her { max-width: 780px; margin-left: 44px; padding: 0; line-height: var(--lh-read); }
+:where(:root:not([data-palette="classic"])) .msg.assistant.her { max-width: calc(100% - 44px); margin-left: 44px; padding: 0; line-height: var(--lh-read); }
+/* T94: her words keep a reading width; code, tables, cards and pictures may use the whole column. */
+:where(:root:not([data-palette="classic"])) .msg.assistant.her .md > :is(p, ul, ol, dl, blockquote, h1, h2, h3, h4, h5, h6) { max-width: 780px; }
 @media (max-width: 720px) {
   /* [cascade] not in look.css: must come after `:where(:root:not([data-palette="classic"])) .msg.assistant.her` (moved here too) */
   :where(:root:not([data-palette="classic"])) .msg.assistant.her { margin-left: 34px; max-width: calc(100% - 34px); padding-left: 0; }

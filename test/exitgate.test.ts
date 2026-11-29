@@ -49,7 +49,7 @@ test('receipts: claimed write with no receipt is flagged; Sara must correct hers
   assert.equal(check.correcting, true);
   assert.deepEqual(check.claims.map((c) => [c.kind, c.problem]), [['write', 'missing']]);
   // The correction request carried the receipt note; the final reply is the correction.
-  assert.match(app.requests[1].messages.at(-1)!.content as string, /Receipt check failed[\s\S]*no tool did this/);
+  assert.match(app.requests[1].messages.at(-1)!.content as string, /Receipt check:[\s\S]*no tool did this/);
   assert.equal(evs.at(-1)?.type, 'done');
   const msgs = app.store.messages(conv.id).filter((m) => m.role === 'assistant');
   assert.ok(msgs[0].meta?.unverified, 'the false claim stays marked in the transcript');

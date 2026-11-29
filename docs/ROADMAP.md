@@ -108,6 +108,11 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Quieter checks, a wider chat, in 3.56.1
+
+The "did she do it" check now speaks up only for a clear miss, as one quiet line. The chat uses its full width beside
+the document viewer, with a divider you can drag. Plain replies in Discord and Telegram no longer carry a "Done" line.
+
 ## Pictures and videos in the chat, documents beside it, in 3.56
 
 Pictures and videos she makes now show in the chat itself, with a tap to see them large. Web pages, documents, PDFs

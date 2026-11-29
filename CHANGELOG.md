@@ -5,6 +5,18 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.56.1 (2026-11-29): Quieter checks and a wider chat
+
+- Fixed: in Discord and Telegram, a plain reply no longer leaves a "✅ Done · 0:23" line above it; the line stays only when she worked through steps (tools), as their summary.
+- Fixed: with a document open beside the chat, her messages were squeezed into a narrow strip in the middle of the chat with a sideways scrollbar under it; the chat now uses all the room the viewer leaves.
+- New: drag the edge of the viewer (or Read together) to give the chat or the document more room; arrow keys work too, and the width is kept on this device. When the chat would get too narrow, the viewer becomes the sheet at the top, as on a phone.
+- New: on a big screen the chat column is wider, so code, tables, pictures and document cards get more room, while her words keep a comfortable reading width.
+- Fixed: the "did she do what she said" check no longer flags almost every reply: recaps of earlier work ("I built these"), honesty notes ("I haven't watched it run"), story scenes, figures of speech and steps under another tool name are not misses any more (on the owner's real notices: 53 shown before, 1 now).
+- Fixed: she is no longer told to correct herself for something she really did, so she stops "confessing" to saves that happened.
+- New: an unmatched claim shows as one quiet, collapsed line, "Couldn't match this to a step", instead of a red "Not checked" note.
+- New: Settings → Check her edits → Show unmatched claims: Only clear misses (default), Every possible one, or Off.
+- Fixed: passing tests on a server (ssh) are no longer read as failed.
+
 ## 3.56.0 (2026-11-29): Pictures and videos in the chat, documents beside it
 
 - New: pictures and videos she makes or shares show inside the chat: a picture sized to the column, a video that plays in place, tap to see it large, with Download (in group chats and older messages too).

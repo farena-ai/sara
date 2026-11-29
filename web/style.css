@@ -349,7 +349,13 @@ a.button, label.button { display: inline-block; padding: 6px 14px; border-radius
 
 /* Receipts + undo */
 .msg.unverified { border: 1px solid var(--error); }
-.claim-flag { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--error); font-size: 12px; color: var(--error); white-space: normal; }
+.claim-flag { margin-top: 6px; font-size: 12px; color: var(--muted); white-space: normal; }
+/* T93: one quiet, collapsed line; opened, the sentence and the one thing to do. */
+.claim-flag > summary { cursor: pointer; color: inherit; font-weight: normal; list-style: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.claim-flag > summary::-webkit-details-marker { display: none; }
+.claim-flag > summary::before { content: "ⓘ "; }
+.claim-flag[open] > summary { white-space: normal; }
+.claim-flag-body p { margin: 4px 0; }
 .tool .undo { margin: 6px 10px 8px; font-size: 12px; padding: 4px 10px; }
 .msg.notice.restore { border-style: solid; }
 

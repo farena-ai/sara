@@ -412,6 +412,8 @@ async function boot() {
   if (session.role === 'owner') void loadPhoneHelper();
   void api('/settings').then((s) => {
     applyAdminHelp(s.admin);
+    // T93: which of her unmatched claims the chat shows (Settings → Check her edits).
+    state.claimNotices = s.precise?.checks?.claims ?? 'clear';
     // V1: a device that never chose starts from "Use on all my devices"; otherwise the one-time notice.
     if (!adoptAppearance(s.appearance)) offerV1Notice(state.conversations.length > 0 || look.get('sara.theme') !== null);
   }, () => {});
@@ -3718,15 +3720,41 @@ function proofStrip(ids, live = false) {
 }
 
 // ---------- receipts ----------
+/**
+ * T93: Settings → Check her edits → "Show unmatched claims": 'clear' (the default) shows only clear misses,
+ * 'all' every possible one, 'off' none. Flags saved before T93 have no level and count as possible.
+ */
+function claimsToShow(claims) {
+  const mode = state.claimNotices ?? 'clear';
+  return mode === 'off' ? [] : mode === 'all' ? claims : claims.filter((c) => c.sure === true);
+}
+const clipSaid = (s) => (s.length > 90 ? `${s.slice(0, 88).trimEnd()}…` : s);
+
 function flagClaims(el, claims) {
-  el.classList.add('unverified');
-  const note = document.createElement('div');
+  claims = claimsToShow(claims ?? []);
+  if (!claims.length) return;
+  el.querySelector(':scope > .claim-flag')?.remove();
+  // A quiet, collapsed line (not a failure): the sentence, and inside it what to do.
+  const note = document.createElement('details');
   note.className = 'claim-flag';
-  // 3.3.0 (ezplain): say it plainly, and offer the one thing to do about it.
-  const said = claims.map((c) => (c.problem === 'contradicted' ? t('She said "{sentence}", but what really happened says otherwise.', { sentence: c.sentence }) : t('She said "{sentence}", but nothing she did shows it really happened.', { sentence: c.sentence }))).join(' ');
-  const words = document.createElement('span');
-  words.textContent = `${t('Not checked:')} ${said}`;
-  note.append(words);
+  const head = document.createElement('summary');
+  const first = claims[0];
+  head.textContent = first.problem === 'contradicted' ? t('Her own step says otherwise: “{sentence}”', { sentence: clipSaid(first.sentence) }) : t('Couldn’t match this to a step: “{sentence}”', { sentence: clipSaid(first.sentence) });
+  if (claims.length > 1) head.textContent += ` ${t('(+{n} more)', { n: claims.length - 1 })}`;
+  note.append(head);
+  const body = document.createElement('div');
+  body.className = 'claim-flag-body';
+  for (const c of claims) {
+    const p = document.createElement('p');
+    p.textContent = c.problem === 'contradicted' ? t('“{sentence}”: her own step says otherwise.', { sentence: c.sentence }) : t('“{sentence}”: no step in this chat matches it.', { sentence: c.sentence });
+    if (c.sure !== true) {
+      const maybe = document.createElement('span');
+      maybe.className = 'muted';
+      maybe.textContent = t('Possible only: it may be a recap of earlier work or a step with another name.');
+      p.append(' ', maybe);
+    }
+    body.append(p);
+  }
   if (!state.conv?.readOnly) {
     const ask = document.createElement('button');
     ask.type = 'button';
@@ -3738,8 +3766,9 @@ function flagClaims(el, claims) {
       await askInChat(t('You said "{sentence}", but I don\'t see that it happened. Please really do it now, or tell me why you can\'t.', { sentence: claims[0].sentence }));
       $('#composer').requestSubmit();
     });
-    note.append(' ', ask);
+    body.append(ask);
   }
+  note.append(body);
   el.append(note);
 }
 

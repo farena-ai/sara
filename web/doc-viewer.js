@@ -9,6 +9,7 @@
 // The viewer belongs to the chat it was opened from: another chat (or companion) closes it, and
 // every address names that chat so the server opens only that chat's own documents.
 import { t } from './naming.js';
+import { canSit, initChatSide, layoutSide } from './chat-side.js';
 
 const $ = (sel) => document.querySelector(sel);
 let deps = null;
@@ -74,9 +75,10 @@ export const autoOpenOn = () => {
   }
 };
 
+/** T94: beside the chat (web/chat-side.js), not the sheet at the top. */
 const wideEnough = () => {
   const chat = $('#chat');
-  return Boolean(chat && chat.clientWidth >= 820);
+  return Boolean(chat && canSit(chat.getBoundingClientRect().width));
 };
 
 function setNote(text) {
@@ -124,6 +126,7 @@ export function openViewer(item, { auto = false } = {}) {
   panel.classList.remove('dv-folded');
   $('#dv-fold')?.setAttribute('aria-expanded', 'true');
   $('#chat')?.classList.add('dv-open');
+  layoutSide();
   showFrame();
   void loadNet(target);
   // Opened by itself on a phone: the sheet starts folded so the chat stays in view.
@@ -137,6 +140,7 @@ export function closeViewer() {
   panel.hidden = true;
   $('#dv-frame-box')?.replaceChildren();
   $('#chat')?.classList.remove('dv-open');
+  layoutSide();
 }
 
 /** Another chat opened (or the same one again): a viewer from another chat closes. */
@@ -186,6 +190,7 @@ export function docThumb(item, onOpen) {
 
 export function initDocViewer(d) {
   deps = d;
+  initChatSide();
   $('#dv-close')?.addEventListener('click', closeViewer);
   $('#dv-fold')?.addEventListener('click', () => fold(!$('#dv-panel').classList.contains('dv-folded')));
   $('#dv-reload')?.addEventListener('click', showFrame);

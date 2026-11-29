@@ -115,9 +115,11 @@ export function howSheDid(app: AppContext, from: string, to: string, opts: { roo
     const m = meta(r.meta);
     if (r.role === 'tool') {
       if (m.status === 'error') bump(toolFails, String(m.name ?? '?'));
-    } else if (Array.isArray(m.unverified) && m.unverified.length) {
-      claims += m.unverified.length;
-      replies++;
+    } else if (Array.isArray(m.unverified)) {
+      // T93: only clear misses count (possible ones carry sure: false; older flags have no level).
+      const clear = (m.unverified as { sure?: boolean }[]).filter((c) => c?.sure !== false).length;
+      claims += clear;
+      if (clear) replies++;
     }
   }
 

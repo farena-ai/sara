@@ -59,6 +59,8 @@ export function madeClaim(sentence: string): MadeClaim | undefined {
     rest = s.slice(verb.index + verb[0].length);
     // "I wrote you a poem" is chat writing (unless it went into a file or document).
     if (/^(?:wrote|written|composed)$/i.test(verb[1]) && CHAT_WRITING.test(rest) && !/\b(?:files?|documents?|docs?|pdfs?|pages?|saved)\b/i.test(rest)) return undefined;
+    // T93: "I've painted a picture of my night", "I drew a line": figures of speech.
+    if (/^(?:painted|drew|drawn|sketched)$/i.test(verb[1]) && /^\s+(?:(?:a|an|the|such a)\s+)?(?:[\w-]+\s+)?(?:picture|portrait|image)\s+of\s+(?:my|your|our|his|her|their|what|how|the way|us|me|you|him|them|it|life)\b|^\s+(?:a|the)\s+line\b/i.test(rest)) return undefined;
     // "saved" alone keeps the older checks (notes, records, documents by number).
     if (/^saved$/i.test(verb[1]) && !NOUNS.slice(0, 3).some(([, re]) => re.test(rest!))) return undefined;
   } else {
@@ -76,10 +78,10 @@ export function madeClaim(sentence: string): MadeClaim | undefined {
   }
   if (!found.length) return undefined;
   const specific = found.filter((f) => !(f.kind === 'document' && /^files?$/i.test(f.word)));
-  // "a video file" is a video; "an HTML file" is a document (and code).
-  const kinds = [...new Set((specific.length ? specific : found).map((f) => f.kind))];
-  const first = found.sort((a, b) => a.at - b.at)[0];
-  return { kinds, thing: first.word.toLowerCase() };
+  // "a video file" is a video; "an HTML file" is a document (and code). T93: the first thing she names is
+  // what she made; later words describe it ("one HTML file with … film grain" is a page, not a film).
+  const first = (specific.length ? specific : found).sort((a, b) => a.at - b.at)[0];
+  return { kinds: [first.kind], thing: first.word.toLowerCase() };
 }
 
 /** Name words (at a word start: "start_job" is not "art") of tools that make pictures, video or sound. */

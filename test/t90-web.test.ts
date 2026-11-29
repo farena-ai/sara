@@ -4,13 +4,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { ROOT } from './helpers.ts';
 
 /** A web module with its naming.js import swapped for a small t() (identity.js is made by the server). */
 async function load(name: string): Promise<Record<string, any>> {
   const stub = 'const t = (s, p = {}) => String(s).replace(/\\{(\\w+)\\}/g, (m, k) => (k in p ? String(p[k]) : m));';
-  const src = readFileSync(join(ROOT, 'web', name), 'utf8').replace(/^import \{[^}]*\} from '\.\/naming\.js';$/m, stub);
+  const src = readFileSync(join(ROOT, 'web', name), 'utf8').replace(/^import \{[^}]*\} from '\.\/naming\.js';$/m, stub)
+    // T94: doc-viewer.js uses chat-side.js (no DOM at import): imported from its file.
+    .replace("from './chat-side.js';", `from '${pathToFileURL(join(ROOT, 'web', 'chat-side.js')).href}';`);
   assert.ok(src.includes(stub), 'naming.js import replaced');
   return import(`data:text/javascript;base64,${Buffer.from(src).toString('base64')}`);
 }

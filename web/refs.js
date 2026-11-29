@@ -324,7 +324,7 @@ export function checksCard(card, conversationId) {
 
 // ------------------------------------------------------------------ Settings → Skills & tools → Check her edits
 
-const IDS = { 'pc-on': ['checks', 'on'], 'pc-wait': ['checks', 'waitS'], 'pc-timeout': ['checks', 'timeoutS'], 'pc-shown': ['checks', 'shown'], 'pc-warnings': ['checks', 'warnings'], 'pc-nudges': ['checks', 'nudges'], 'pc-strong': ['checks', 'strongReview'], 'pref-on': ['refs', 'on'], 'pref-chars': ['refs', 'perRefChars'], 'pref-urls': ['refs', 'urls'], 'pref-older': ['refs', 'olderAs'] };
+const IDS = { 'pc-on': ['checks', 'on'], 'pc-wait': ['checks', 'waitS'], 'pc-timeout': ['checks', 'timeoutS'], 'pc-shown': ['checks', 'shown'], 'pc-warnings': ['checks', 'warnings'], 'pc-nudges': ['checks', 'nudges'], 'pc-strong': ['checks', 'strongReview'], 'pc-claims': ['checks', 'claims'], 'pref-on': ['refs', 'on'], 'pref-chars': ['refs', 'perRefChars'], 'pref-urls': ['refs', 'urls'], 'pref-older': ['refs', 'olderAs'] };
 const CHOICE = { 'pc-wait': 'waitS', 'pc-timeout': 'timeoutS', 'pc-shown': 'shown', 'pc-nudges': 'nudges', 'pref-chars': 'perRefChars' };
 
 export async function loadPreciseSettings() {
@@ -362,9 +362,11 @@ export async function savePreciseSettings() {
   for (const [id, [part, key]] of Object.entries(IDS)) {
     const c = $(`#${id}`);
     if (!c) continue;
-    body[part][key] = c.type === 'checkbox' ? c.checked : /^(stub|full)$/.test(c.value) ? c.value : Number(c.value);
+    body[part][key] = c.type === 'checkbox' ? c.checked : /^(stub|full|off|clear|all)$/.test(c.value) ? c.value : Number(c.value);
   }
   await ctx.api('/precise', { method: 'PUT', body });
+  // T93: the chat shows her unmatched claims by this setting from now on (web/app.js claimsToShow).
+  if (ctx.state && body.checks.claims) ctx.state.claimNotices = body.checks.claims;
 }
 
 async function loadProjects() {

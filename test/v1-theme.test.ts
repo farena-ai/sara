@@ -319,7 +319,7 @@ test('V1 slice 5: chat is a transcript (no bubbles, no rails), flat composer; th
   // The ghost buttons whose own rule must keep winning are skipped (cascade-safe).
   assert.match(pro, /button\.ghost:where\(:not\(\.ag-src, \.td-ag-item, \.rt-setup-first, \.msg-more\)\) \{/);
   // Reading width and her line height for the transcript.
-  assert.match(s5, /\.msg\.assistant\.her \{ max-width: 780px; margin-left: 44px; padding: 0; line-height: var\(--lh-read\); \}/);
+  assert.match(s5, /\.msg\.assistant\.her \{ max-width: calc\(100% - 44px\); margin-left: 44px; padding: 0; line-height: var\(--lh-read\); \}/);
 });
 
 test('V1 slice 6: Settings legend uses status dots, Today and window titles use the UI face', () => {

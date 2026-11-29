@@ -14,6 +14,7 @@ import type { AppContext, ChatEvent } from './chat.ts';
 import { en } from './i18n.ts';
 import { fingerprint, fpChanges, runProjectCommand, type Fingerprint } from './persist.ts';
 import { findRepos } from './projectknow.ts';
+import { CLAIM_DISPLAYS, type ClaimDisplay } from './receipts-level.ts';
 import { workspaceRef, type WorkspaceRef } from './runs.ts';
 import type { Conversation } from './store.ts';
 import { windowsShell } from './tools/sandbox.ts';
@@ -22,9 +23,10 @@ import { inside, resolveInside } from './tools/workspace.ts';
 // ------------------------------------------------------------------ settings (§3.3)
 
 export interface PreciseSettings {
-  checks: { on: boolean; waitS: number; timeoutS: number; shown: number; warnings: boolean; nudges: number; doneGate: boolean; review: boolean; reviewFinish: boolean; reviewTools: boolean; strongReview: boolean };
+  checks: { on: boolean; waitS: number; timeoutS: number; shown: number; warnings: boolean; nudges: number; doneGate: boolean; review: boolean; reviewFinish: boolean; reviewTools: boolean; strongReview: boolean; claims: ClaimDisplay };
   refs: { on: boolean; perRefChars: number; softPct: number; hardPct: number; folderEntries: number; urls: boolean; olderAs: 'stub' | 'full' };
 }
+const claimDisplay = (v: unknown, d: ClaimDisplay): ClaimDisplay => (CLAIM_DISPLAYS.includes(v as ClaimDisplay) ? (v as ClaimDisplay) : d);
 export const PRECISE_CHOICES = {
   waitS: [5, 10, 20, 30],
   timeoutS: [30, 60, 120, 300],
@@ -33,7 +35,7 @@ export const PRECISE_CHOICES = {
   perRefChars: [20_000, 40_000, 80_000],
 } as const;
 export const DEFAULT_PRECISE: PreciseSettings = {
-  checks: { on: true, waitS: 20, timeoutS: 60, shown: 20, warnings: false, nudges: 2, doneGate: true, review: false, reviewFinish: false, reviewTools: false, strongReview: true },
+  checks: { on: true, waitS: 20, timeoutS: 60, shown: 20, warnings: false, nudges: 2, doneGate: true, review: false, reviewFinish: false, reviewTools: false, strongReview: true, claims: 'clear' },
   refs: { on: true, perRefChars: 40_000, softPct: 25, hardPct: 50, folderEntries: 200, urls: true, olderAs: 'stub' },
 };
 const pick = (v: unknown, list: readonly number[], dflt: number, testAny = false): number => {
@@ -69,6 +71,8 @@ export function preciseSettings(app: AppContext): PreciseSettings {
       // T60 (owner, 2026-11-27, after the benchmark: 14 of 24 against 6): on unless switched off. Acts only when
       // a Review model is set (Which model does what → Reviewing code) and is another model than the coder.
       strongReview: (c as { strongReview?: unknown }).strongReview !== false,
+      // T93: "Show unmatched claims": Off, only clear misses (the default) or every possible one.
+      claims: claimDisplay((c as { claims?: unknown }).claims, D.checks.claims),
     },
     refs: {
       on: r.on !== false,
@@ -101,6 +105,7 @@ export function mergePrecise(app: AppContext, body: Record<string, unknown>): Pr
       reviewFinish: b(c.reviewFinish, cur.checks.reviewFinish),
       reviewTools: b(c.reviewTools, cur.checks.reviewTools),
       strongReview: b(c.strongReview, cur.checks.strongReview),
+      claims: claimDisplay(c.claims, cur.checks.claims),
     },
     refs: {
       ...cur.refs,

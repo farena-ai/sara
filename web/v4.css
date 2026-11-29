@@ -92,10 +92,10 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 :where(:root:not([data-palette="classic"])) .group-empty { overflow: hidden; color: var(--text-3); text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- composer ---------- */
-:where(:root:not([data-palette="classic"])) #composer { max-width: 780px; margin: 0 auto 18px; width: calc(100% - 48px); padding: 8px 8px 8px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: none; transition: border-color var(--dur-3), box-shadow var(--dur-3); }
+:where(:root:not([data-palette="classic"])) #composer { max-width: calc(var(--chat-col, 824px) - 44px); margin: 0 auto 18px; width: calc(100% - 48px); padding: 8px 8px 8px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: none; transition: border-color var(--dur-3), box-shadow var(--dur-3); }
 /* Fresh pass: the bars above the composer (her activity line, editing, off the record, jobs, files) sit
    in the composer's column, not wider than it. */
-:where(:root:not([data-palette="classic"])) :is(#activity, .editing-bar, .offrecord-bar, .jobs-strip, #attachments) { max-width: 780px; width: calc(100% - 48px); }
+:where(:root:not([data-palette="classic"])) :is(#activity, .editing-bar, .offrecord-bar, .jobs-strip, #attachments) { max-width: calc(var(--chat-col, 824px) - 44px); width: calc(100% - 48px); }
 :where(:root:not([data-palette="classic"])) #composer:focus-within { border-color: var(--acc-line); box-shadow: 0 0 0 4px var(--accent-soft), 0 12px 40px -18px var(--acc-glow); }
 :where(:root:not([data-palette="classic"])) #composer #input { border: 0; background: none; box-shadow: none; font-size: 14px; }
 :where(:root:not([data-palette="classic"])) #composer #input:focus { box-shadow: none; outline: none; }

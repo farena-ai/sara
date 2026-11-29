@@ -91,7 +91,8 @@ import { docsNote, type SharedDoc } from './library/intake.ts';
 import { importedName, importedOther, messagesPrint, movedFrom, type Conversation, type StoredMessage, type Store } from './store.ts';
 import { PluginTurn, pluginTurnAllowed, type PluginCard, type PluginEvent } from './hooks.ts';
 import type { ApprovalBroker, ToolRegistry } from './tools/registry.ts';
-import { checkClaims, confirmClaims, correctionNote, JUDGE_KINDS, judgedClaim, unsureClaims, type Claim, type Receipt } from './receipts.ts';
+import { checkClaims, confirmClaims, correctionNote, JUDGE_KINDS, judgedClaim, unsureClaims, type Claim, type ClaimContext, type Receipt } from './receipts.ts';
+import { shownClaims } from './receipts-level.ts';
 import { thingLookup } from './receipt-lookup.ts';
 import type { Redactor } from './redact.ts';
 import { SNAPSHOT_TOOLS, type SnapshotStore } from './snapshots.ts';
@@ -910,7 +911,7 @@ export async function judgeClaims(app: AppContext, reply: string, receipts: Rece
  * timeout, an error or an unclear answer leaves the pattern result as it was. It uses only the
  * model the owner picked there (a cloud model only if the owner picks one).
  */
-export async function judgeUnsure(app: AppContext, reply: string, receipts: Receipt[], prior: Receipt[] = [], opts: { private?: boolean } = {}, rec?: RunRecorder): Promise<Claim[]> {
+export async function judgeUnsure(app: AppContext, reply: string, receipts: Receipt[], prior: Receipt[] = [], opts: { private?: boolean; userText?: string } = {}, rec?: RunRecorder): Promise<Claim[]> {
   const cfg = app.settings.get().claimJudge;
   if (!cfg) return [];
   const unsure = unsureClaims(reply, receipts, prior, [], thingLookup(app));
@@ -930,10 +931,29 @@ export async function judgeUnsure(app: AppContext, reply: string, receipts: Rece
       ];
       for await (const ev of provider.stream({ model, messages, temperature: 0, maxTokens: 160, reasoning: 'none', signal })) if (ev.type === 'text') out += ev.text;
       return out;
-    }, unsure);
+    }, unsure, undefined, { reply, receipts, prior, userText: opts.userText, lookup: thingLookup(app) });
   } catch {
     return [];
   }
+}
+
+/**
+ * T93: the claims of a finished reply, each with its level (src/receipts-level.ts): the patterns, then the optional
+ * judge (it sees the owner's message and the chat's steps, and adds a clear miss only when it is sure), then the
+ * label judge (Phase 28; at most possible ones, so it is asked only when the owner wants every possible one shown).
+ */
+export async function turnClaims(app: AppContext, reply: string, claimReceipts: Receipt[], prior: Receipt[], cx: ClaimContext, opts: { private?: boolean; receipts: Receipt[] }, rec?: RunRecorder): Promise<Claim[]> {
+  let claims = checkClaims(reply, claimReceipts, prior, cx);
+  if (!claims.length) claims = await judgeUnsure(app, reply, opts.receipts, prior, { private: opts.private, userText: cx.userText }, rec);
+  if (!claims.length && preciseSettings(app).checks.claims === 'all') claims = await judgeClaims(app, reply, opts.receipts, prior, rec);
+  return claims;
+}
+
+/** T93: possible misses only: kept on the message (shown with "Every possible one"), no correction, no safety event. */
+async function* quietClaims(app: AppContext, store: Store, messageId: number, claims: Claim[]): AsyncGenerator<ChatEvent> {
+  store.updateMessageMeta(messageId, { unverified: claims });
+  const shown = shownClaims(claims, preciseSettings(app).checks.claims);
+  if (shown.length) yield { type: 'claim_check', messageId, claims: shown, correcting: false };
 }
 
 /**
@@ -4150,10 +4170,10 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       if (checks) await checks.settle();
       const claimReceipts = checks ? [...receipts, ...checks.receipts()] : receipts;
       freshPrior();
-      let claims = checkClaims(reply, claimReceipts, priorReceipts, { attached: attachedThisTurn > 0, pictureMissed, lookup: thingLookup(app, wsDir) });
-      if (!claims.length) claims = await judgeUnsure(app, reply, receipts, priorReceipts, { private: Boolean(conv.private) }, rec);
-      if (!claims.length) claims = await judgeClaims(app, reply, receipts, freshPrior(), rec);
-      if (!claims.length) {
+      // T93: every claim keeps its level; only clear misses are corrected (and shown by default), possible ones are kept quietly.
+      const claims = await turnClaims(app, reply, claimReceipts, freshPrior(), { attached: attachedThisTurn > 0, pictureMissed, lookup: thingLookup(app, wsDir), userText: text }, { private: Boolean(conv.private), receipts }, rec);
+      if (!claims.some((c) => c.sure)) {
+        if (claims.length) yield* quietClaims(app, store, saved.id, claims);
         // Phase 120 (§4.7): her own new errors are left: one more step with the app's note (≤ nudges a turn).
         const stage = meter?.state().stage;
         const nudge = checks?.nudge({ ownerText: text, ownerName: ownerWord, canStep: step < maxSteps - 1 && !meter?.final && stage !== 'summarize-stop' && stage !== 'reached', goalOrLoop: Boolean(opts.persist), hasTools: tools.length > 0 });
@@ -4175,10 +4195,10 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       store.updateMessageMeta(saved.id, { unverified: claims });
       // Phase 79: after the budget's summary the claims are still checked and flagged (no new call).
       const correcting = !corrected && step < maxSteps - 1 && !meter?.final;
-      yield { type: 'claim_check', messageId: saved.id, claims, correcting };
+      yield { type: 'claim_check', messageId: saved.id, claims: shownClaims(claims, preciseSettings(app).checks.claims), correcting };
       if (!correcting) break;
       corrected = true;
-      correction = correctionNote(claims);
+      correction = correctionNote(claims.filter((c) => c.sure));
       continue;
     }
 

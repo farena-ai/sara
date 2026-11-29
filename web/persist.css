@@ -114,16 +114,12 @@
 .rt-cue-time { flex: none; font-variant-numeric: tabular-nums; color: var(--text-2); }
 .rt-cue.rt-cue-now { background: var(--surface-1); font-weight: 600; }
 .rt-cue.rt-cue-marked { background: var(--accent-soft); }
-/* Beside the chat when the chat itself is wide enough (a container query, so her side panel counts). */
-#chat.rt-open { container-type: inline-size; }
-@container (min-width: 820px) {
-  #chat.rt-open > :not(.rt-panel) { margin-inline-end: calc(min(440px, 42cqw) + 16px); max-width: calc(100cqw - min(440px, 42cqw) - 24px); box-sizing: border-box; }
-  #chat.rt-open > .rt-panel { position: absolute; top: 8px; bottom: 8px; inset-inline-end: 8px; width: min(440px, 42cqw); margin: 0; overflow: hidden; z-index: 4; }
-  #chat.rt-open > .rt-panel:not(.rt-folded) .rt-body, #chat.rt-open > .rt-panel .rt-pane:not([hidden]) { flex: 1 1 auto; }
-  #chat.rt-open > .rt-panel .rt-pane:not([hidden]) { display: flex; flex-direction: column; min-height: 0; }
-  #chat.rt-open > .rt-panel .rt-text, #chat.rt-open > .rt-panel .rt-feed-items, #chat.rt-open > .rt-panel .rt-captions { flex: 1 1 auto; max-height: none; min-height: 0; overflow: auto; }
-  #chat.rt-open > .rt-panel.rt-folded { bottom: auto; }
-}
+/* Beside the chat when the chat itself is wide enough (T94: web/chat-side.js decides from #chat's own
+   width, so her side panel counts, and sets the width; the shared rules are in doc-card.css). */
+#chat.side-beside.rt-open > .rt-panel:not(.rt-folded) .rt-body, #chat.side-beside.rt-open > .rt-panel .rt-pane:not([hidden]) { flex: 1 1 auto; }
+#chat.side-beside.rt-open > .rt-panel .rt-pane:not([hidden]) { display: flex; flex-direction: column; min-height: 0; }
+#chat.side-beside.rt-open > .rt-panel :is(.rt-text, .rt-feed-items, .rt-captions) { flex: 1 1 auto; max-height: none; min-height: 0; overflow: auto; }
+#chat.side-beside.rt-open > .rt-panel.rt-folded { bottom: auto; }
 @media (max-width: 700px) {
   .rt-panel { position: sticky; top: 0; z-index: 6; width: 100%; margin: 0 0 6px; border-width: 0 0 1px; border-radius: 0 0 var(--r-card) var(--r-card); box-shadow: var(--shadow-2); }
   .rt-panel .rt-bar { padding-top: 2px; }

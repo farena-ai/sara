@@ -134,7 +134,8 @@ test('the judge answer is strict: "yes" counts only with evidence copied from th
 test('the judge (mocked): yes adds a claim; no, a timeout and an error add nothing', async () => {
   const unsure = [{ sentence: 'Wiped the temp directory and restarted the worker.', kind: 'action' as const }];
   const yes = await confirmClaims(async () => '{"answer":"yes","evidence":"Wiped the temp directory"}', unsure);
-  assert.deepEqual(yes, [{ kind: 'action', sentence: unsure[0].sentence, problem: 'missing' }]);
+  // T93: without "sure": "high" (and without the chat's steps) a yes is only a possible miss.
+  assert.deepEqual(yes, [{ kind: 'action', sentence: unsure[0].sentence, problem: 'missing', sure: false }]);
   assert.deepEqual(await confirmClaims(async () => '{"answer":"no","evidence":""}', unsure), []);
   assert.deepEqual(await confirmClaims(async () => Promise.reject(new Error('model gone')), unsure), []);
   let aborted = false;
@@ -190,14 +191,17 @@ test('in a turn: off by default (no judge call); on, it corrects a claim only th
   assert.ok(!app.requests.some((r) => r.model === 'judge'), 'no judge without the setting');
 
   app.settings.update({ claimJudge: { providerId: 'local', model: 'judge' } });
-  app.script.push(text(reply), text('{"answer": "yes", "evidence": "hab ich komplett geleert"}'), text('Stimmt nicht, das habe ich nicht gemacht. Soll ich?'));
+  // T93: in a chat with no step at all, the judge's yes (sure or not) about a work thing is a clear miss: shown and corrected.
+  app.script.push(text(reply), text('{"answer": "yes", "sure": "low", "evidence": "hab ich komplett geleert"}'), text('Stimmt nicht, das habe ich nicht gemacht. Soll ich?'));
   const on = await turn(app, conv.id, 'Mach mal die Config neu.');
   const check = on.find((e) => e.type === 'claim_check') as Extract<ChatEvent, { type: 'claim_check' }>;
   assert.equal(check.claims[0].sentence, reply);
   assert.equal(check.correcting, true);
   const ask = app.requests.find((r) => r.model === 'judge')!;
   assert.equal(ask.messages[0].content, CLAIM_JUDGE_SYSTEM);
-  assert.equal(ask.messages[1].content, `Sentence: ${reply}`);
+  // T93: the judge sees the owner's message and the chat's steps, not just the sentence.
+  assert.match(String(ask.messages[1].content), /^The user's message: Mach mal die Config neu\.\nSteps the assistant took this turn: none\nSteps earlier in this chat: none\nSentence: /);
+  assert.ok(String(ask.messages[1].content).endsWith(`Sentence: ${reply}`));
   assert.equal(app.store.messages(conv.id).at(-1)!.content, 'Stimmt nicht, das habe ich nicht gemacht. Soll ich?');
 
   // The judge says no: nothing changes.

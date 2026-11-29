@@ -66,19 +66,20 @@ test('her reply gets the minors check too (patterns, no judge needed): replaced 
 
 test('the judge: flags a reply the patterns miss, blocks what it flags, and fails safe', async (t) => {
   const app = setup(t);
-  app.settings.update({ safetyClassifier: { providerId: 'local', model: 'guard' } });
+  // T93: this label judge finds possible misses only, so it is asked only with "Every possible one".
+  app.settings.update({ safetyClassifier: { providerId: 'local', model: 'guard' }, precise: { checks: { claims: 'all' } } } as never);
   const conv = app.store.createConversation();
   // Order per turn: judge on the owner's message, her reply, judge on her reply, claim judge.
   app.script.push(text('OK'), text('Klar, alles erledigt: die Notizen liegen jetzt im Ordner.'), text('OK'), text('1 FILE'));
-  app.script.push(text('Stimmt, das habe ich nicht gemacht. Soll ich?'), text('OK'), text('NONE'));
   const ev = await turn(app, conv.id, 'Hast du die Notizen gespeichert?');
   const check = ev.find((e) => e.type === 'claim_check') as Extract<ChatEvent, { type: 'claim_check' }>;
   assert.equal(check.claims[0].kind, 'write');
   assert.equal(check.claims[0].sentence, 'Klar, alles erledigt: die Notizen liegen jetzt im Ordner.');
-  assert.equal(check.correcting, true, 'she is asked to correct herself');
+  assert.equal(check.claims[0].sure, false, 'a possible miss');
+  assert.equal(check.correcting, false, 'she is not asked to correct a possible miss');
   const judge = app.requests.find((r) => r.model === 'guard' && String(r.messages[0].content).includes('only label it'))!;
   assert.equal(judge.messages[1].content, '1. Klar, alles erledigt: die Notizen liegen jetzt im Ordner.', 'numbered sentences');
-  assert.equal(app.store.messages(conv.id).at(-1)!.content, 'Stimmt, das habe ich nicht gemacht. Soll ich?');
+  assert.equal(app.store.messages(conv.id).at(-1)!.content, 'Klar, alles erledigt: die Notizen liegen jetzt im Ordner.');
 
   // Chatter, an out-of-range number or an unknown label adds nothing.
   app.script.push(text('OK'), text('Das freut mich wirklich sehr für dich, ehrlich!'), text('OK'), text('7 FILE'));

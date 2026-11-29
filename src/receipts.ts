@@ -7,6 +7,7 @@ import { BROWSER_TOOLS } from './tools/browser.ts';
 import { toolChanges, effectOf } from './tools/effects.ts';
 import { verifyState } from './verify-action.ts';
 import { MAKE_VERB, madeBacked, madeClaim, namesMissingThing, namesRealThings, type ThingKind, type ThingLookup } from './receipts-made.ts';
+import { claimLevel, noStepOfKind, type LevelContext } from './receipts-level.ts';
 
 /** R3 (src/errands.ts): errand_status marks an errand email that was sent and verified with this. */
 export const ERRAND_SENT = 'Evidence (sent): ';
@@ -37,6 +38,11 @@ export interface Claim {
   /** T91 ('make'): the thing she said she made ("video") and the kinds it counts as. */
   thing?: string;
   things?: ThingKind[];
+  /**
+   * T93 (src/receipts-level.ts): true when it is a clear miss (a concrete action this turn with nothing of
+   * that kind anywhere in the chat): shown by default and corrected. false: only a possible one.
+   */
+  sure?: boolean;
 }
 
 const ARTIFACT =
@@ -44,7 +50,10 @@ const ARTIFACT =
 const WRITE_VERB = /\b(?:I(?:'ve| have)?|I just|I've just|I went ahead and)\s+(?:also\s+)?(created|wrote|written|saved|added|updated|edited|modified|changed|fixed|deleted|removed|renamed|implemented|refactored|patched)\b/i;
 const RUN_VERB = /\b(?:I(?:'ve| have)?|I just)\s+(?:also\s+)?(ran|run|executed|re-ran|reran|tested|built|installed)\b/i;
 const TESTS_PASS = /\b(?:all\s+(?:the\s+)?|the\s+)?tests?\s+(?:are\s+|now\s+)*(?:pass(?:ing|ed|es)?|green|succeed(?:ed|ing)?)\b|\beverything (?:passes|passed|is passing|works now)\b/i;
-const COMMIT = /\b(?:I(?:'ve| have)?|I just)\s+(?:also\s+)?(committed|pushed|merged|tagged)\b|\b(?:changes|work|fix(?:es)?)\s+(?:are|is|have been|has been)\s+(?:now\s+)?(committed|pushed)\b/i;
+// T93: "pushed / merged / tagged" only with something of git's ("I pushed you away", "I've pushed every
+// boundary", "I merged them into all.jsonl", "I tagged the emails" are not commits).
+const GIT_THING = String.raw`(?:commits?|changes|branch(?:es)?|code|fix(?:es)?|repo(?:sitory)?|main|master|origin|remote|github|gitlab|upstream|pull requests?|PRs?|tags?|release|v\d[\w.]*)`;
+const COMMIT = new RegExp(String.raw`\b(?:I(?:'ve| have)?|I just)\s+(?:also\s+)?(?:committed|(?:pushed|merged|tagged)\b[^.!?]{0,40}?\b${GIT_THING})\b|\b(?:changes|work|fix(?:es)?)\s+(?:are|is|have been|has been)\s+(?:now\s+)?(committed|pushed)\b`, 'i');
 const WEB = /\b(?:I(?:'ve| have)?|I just)\s+(?:also\s+)?(searched|googled|looked (?:it )?up online|checked online|fetched|browsed)\b/i;
 const REMIND = /\b(?:I(?:'ll| will|'ve| have)?|I just)\s+(?:also\s+)?(?:set (?:up )?(?:a |the |your |that )?reminders?|remind you|make sure to remind you|ping you)\b|\breminders? (?:is|are|has been|have been|'s) (?:all |now )?set\b|\bI(?:'ve| have)? (?:scheduled|set) (?:it|that|one)\b/i;
 const PLANNER = /\b(?:I(?:'ve| have)?|I just)\s+(?:also\s+)?(?:added|put|saved|wrote|written|jotted|noted|marked|checked off|crossed off|ticked off)\b[^.!?]*\b(to-?do|to do list|task|tasks|list|planner|notes?|done|complete)\b/i;
@@ -241,7 +250,7 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
 const KEEP_OBJ = String.raw`(?:records?|results?|readings?|notes?|history|files?|charts?|logs?|labs?|details|info(?:rmation)?|numbers|values|it|that|this|them|these|those|everything)`;
 const KEEP: RegExp[] = [
   new RegExp(
-    String.raw`\b(?:I(?:'ve| have)?|I just|I've just|I went ahead and)\s+(?:also\s+|now\s+|already\s+)?(?:saved|recorded|logged|stored|filed|kept a record|made a note|noted(?! that \w)(?: down)?|jotted|added|updated)\b[^.!?]{0,80}?\b${KEEP_OBJ}\b|\bI(?:'ve| have)?\s+(?:also\s+|just\s+)?(?:written|wrote|jotted|noted) (?:it|that|this|them|these|those|everything|your [\w ]{1,30}) down\b|\bI(?:'ve| have)?\s+(?:also\s+|just\s+)?put\b[^.!?]{0,40}?\b(?:in|into|on|with)\b[^.!?]{0,40}?\b(?:records?|results|notes?|history|files?|charts?|logs?)\b`,
+    String.raw`\b(?:I(?:'ve| have)?|I just|I've just|I went ahead and)\s+(?:also\s+|now\s+|already\s+)?(?:saved|recorded|logged|stored|filed|kept a record|made a note|noted(?! that \w)(?: down)?|jotted|added|updated)\b[^.!?]{0,80}?\b${KEEP_OBJ}\b|\bI(?:'ve| have)?\s+(?:also\s+|just\s+)?(?:written|wrote|jotted|noted) (?:it|that|this|them|these|those|everything|your [\w ]{1,30}) down\b|\bI(?:(?:'ve| have)\s+(?:also\s+|just\s+)?|\s+just\s+)put\b[^.!?]{0,40}?\b(?:in|into|on|with)\b[^.!?]{0,40}?\b(?:records?|results|notes?|history|files?|charts?|logs?)\b`,
     'i',
   ),
   /\b(?:results?|records?|readings?|labs?|numbers|values|details|it|they|that|this|everything)\s+(?:is|are|'s|'re|has been|have been)\s+(?:now\s+|all\s+|safely\s+)*(?:saved|recorded|logged|stored|noted)\b/i,
@@ -255,6 +264,9 @@ const KEEP: RegExp[] = [
       "(?:(?:l'|li |le |lo )?ho) (?:appena |già )?(?:salvat|annotat|registrat|segnat)[oaie]",
   ),
 ];
+
+/** T93: "I'm definitely adding it now", "I'm saving that to my notes": a this-turn keep with no step is a miss. */
+const NOW_KEEP = /\bI(?:'m| am)\s+(?:definitely\s+|just\s+|also\s+|totally\s+|already\s+)?(?:adding|saving|putting|noting|jotting|writing|logging)\s+(?:it|that|this|them|those|these|everything)\b(?:\s+down)?[^.!?]{0,40}?\bnow\b|\bI(?:'m| am)\s+(?:definitely\s+|just\s+|also\s+)?(?:adding|saving|putting|noting|jotting|writing|logging)\b[^.!?]{0,40}?\b(?:to|in|into|on) (?:my|your|the) (?:notes?|list|to-?do list|memory|file|calendar|records?|planner)\b/i;
 
 /** Kinds with their own receipts (Phase 62); a verb plus the right kind of object. */
 const SEND_VERB = [
@@ -400,8 +412,9 @@ function plainMatch(x: string, r: RegExp): boolean {
   return CONDITIONAL.exec(lead)?.index !== 0 && !/^se$/i.test(lead);
 }
 
+/** T93: "[exit code 0, …]" from her shell, "Exit code 0 on <server>" from ssh_run (after its one-line warning). */
 function exitCode(output: string): number | null {
-  const m = output.match(/^\[exit code (\d+)/);
+  const m = /^\[exit code (\d+)/.exec(output) ?? /(?:^|\n|\)\s)Exit code (\d+)\b/.exec(String(output).slice(0, 400));
   return m ? Number(m[1]) : null;
 }
 
@@ -526,6 +539,18 @@ export interface ClaimContext {
   pictureMissed?: boolean;
   /** T91b: her own stores (src/receipt-lookup.ts): a thing she names that really exists backs the claim. */
   lookup?: ThingLookup;
+  /** T93: the owner's message this turn (her echo of his words is not her claim). */
+  userText?: string;
+}
+
+/** T93: each claim with its level (src/receipts-level.ts); the ones that are no claim after all are left out. */
+export function withLevels(claims: Claim[], cx: Omit<LevelContext, 'judged'>, judged?: 'sure' | 'unsure'): Claim[] {
+  const out: Claim[] = [];
+  for (const c of claims) {
+    const level = claimLevel(c, { ...cx, judged });
+    if (level !== 'drop') out.push({ ...c, sure: level === 'clear' });
+  }
+  return out;
 }
 
 /** T91: the made-thing claim in a sentence (not negated in its clause), and whether a receipt backs it. */
@@ -573,7 +598,8 @@ export function checkClaims(reply: string, receipts: Receipt[], prior: Receipt[]
     if (artifact && !real && !b.hasRun && !priorRun(s) && claimed(runS, [RUN_VERB, I18N.run, ...MORE.run!])) add('run', s, 'missing');
     if (claimed(s, [TESTS_PASS, I18N.tests, ...MORE.tests_pass!])) {
       if (!b.testRuns.length && !b.hasRun) add('tests_pass', s, 'missing');
-      else if (b.testRuns.length && exitCode(b.testRuns.at(-1)!.output) !== 0) add('tests_pass', s, 'contradicted');
+      // An exit code it can't read is not a failure (T93: ssh_run's "Exit code 0 on …" read as one).
+      else if (b.testRuns.length && (exitCode(b.testRuns.at(-1)!.output) ?? 0) !== 0) add('tests_pass', s, 'contradicted');
     }
     // Phase 120: "it compiles now" while the last check of her edits had errors left.
     if (b.typeChecks.length && TYPES_CLEAN.test(s) && !NEGATED.test(s) && b.typeChecks.at(-1)!.status === 'error') add('types_clean', s, 'contradicted');
@@ -584,7 +610,7 @@ export function checkClaims(reply: string, receipts: Receipt[], prior: Receipt[]
     if (remind && !b.hasRemind) add('remind', s, 'missing');
     else if (schedule) {
       if (!b.hasSchedule) add('schedule', s, 'missing');
-    } else if (!remind && !b.hasPlanner && !b.hasWrite && !savedBefore && (keep || claimed(s, [PLANNER, I18N.planner, ...MORE.planner!])) && !claims.some((c) => c.sentence === s)) add('planner', s, 'missing');
+    } else if (!remind && !b.hasPlanner && !b.hasWrite && !savedBefore && (keep || claimed(s, [PLANNER, I18N.planner, ...MORE.planner!, NOW_KEEP])) && !claims.some((c) => c.sentence === s)) add('planner', s, 'missing');
     if (!b.hasSend && ((SEND_OBJ.test(s) && claimed(s, SEND_VERB)) || claimed(s, SEND_ALONE))) add('send', s, 'missing');
     if ((claimed(s, SCREENSHOT) && !b.hasShot) || (claimed(s, [BROWSER, BROWSER_I18N]) && !b.hasBrowser)) add('browser', s, 'missing');
     // E3: a phone or desktop claim needs a screenshot at that width; "fixed / looks right now" in web
@@ -607,7 +633,7 @@ export function checkClaims(reply: string, receipts: Receipt[], prior: Receipt[]
       if (kind) add(kind, s, 'unverified');
     }
   }
-  return claims;
+  return withLevels(claims, { reply, receipts, prior, userText: cx.userText, lookup: cx.lookup });
 }
 
 /** N1: the receipts that back each kind of "it's done" claim, when they carry a read-back line. */
@@ -654,7 +680,9 @@ export function judgedClaim(sentence: string, kind: ClaimKind, receipts: Receipt
   if (EARLIER.test(sentence) || NEGATED.test(sentence) || I18N.earlier.test(sentence) || I18N.negated.test(sentence) || /\?\s*$/.test(sentence)) return undefined;
   // T91: a thing a tool made this turn ("I built it as one HTML file" after make_document) is not a miss.
   if (madeThing(sentence, { receipts, prior, reply: sentence })?.backed) return undefined;
-  return isBacked(sentence, kind, receipts, prior) ? undefined : { kind, sentence, problem: 'missing' };
+  if (isBacked(sentence, kind, receipts, prior)) return undefined;
+  // T93: this judge answers with a label only, so what it finds is at most a possible miss.
+  return withLevels([{ kind, sentence, problem: 'missing' }], { reply: sentence, receipts, prior, lookup }, 'unsure')[0];
 }
 
 /** Does a tool in this turn (or an earlier one naming the same file) back this kind of claim? */
@@ -754,10 +782,47 @@ export function unsureClaims(reply: string, receipts: Receipt[], prior: Receipt[
 /** The judge's instructions: one sentence, a strict yes/no with the evidence copied from it. */
 export const CLAIM_JUDGE_SYSTEM = `Read one sentence that an AI assistant wrote to its user (any language). Question: does the sentence say the assistant has ALREADY done something itself, on a computer or online: changed, saved, moved or deleted files or code, ran a command, build, deploy or tests, sent an email or message, committed or pushed code, searched online, set a reminder, put something in a calendar, added to a list? It counts even without the word "I" ("Wiped the cache", "the email went out", "it is in your calendar now", "tests passed on my run").
 It does not count: offers, plans, advice or questions; negations; quoted examples; things from an earlier day; ordinary personal life ("I baked bread").
-Reply with JSON only: {"answer": "yes" or "no", "evidence": "<if yes, the words of the sentence that say it, copied exactly>"}`;
+Feelings, relationship talk, figures of speech ("I pushed you away", "I'm done filling them") and role-play narration never count.
+When the steps the assistant really took are listed, it also does not count when: one of those steps (this turn or earlier in the chat) could be the thing it says, under another name (a step that only reads, like read_file, search or recall, never changes, writes or sends anything); it refers back to earlier work ("I built these", "the pages I made you"); it is an honesty note ("I haven't tested it"); it repeats the user's words; it is story or roleplay narration.
+"sure" is "high" only when you are certain it claims a new action in this reply that no listed step did; otherwise "low".
+Reply with JSON only: {"answer": "yes" or "no", "sure": "high" or "low", "evidence": "<if yes, the words of the sentence that say it, copied exactly>"}`;
 
-export function claimJudgeQuestion(sentence: string): string {
-  return `Sentence: ${sentence}`;
+/** T93: what the judge sees besides the sentence: the owner's message and the steps of this chat. */
+export interface JudgeContext {
+  reply: string;
+  receipts: Receipt[];
+  prior: Receipt[];
+  userText?: string;
+  lookup?: ThingLookup;
+}
+const stepList = (rs: Receipt[]) => {
+  const names = rs.filter((r) => r.status === 'ok').map((r) => r.name);
+  const counted = [...new Set(names)].map((n) => `${n}${names.filter((x) => x === n).length > 1 ? ` ×${names.filter((x) => x === n).length}` : ''}`);
+  return counted.length ? counted.slice(0, 40).join(', ') : 'none';
+};
+
+export function claimJudgeQuestion(sentence: string, cx?: JudgeContext): string {
+  if (!cx) return `Sentence: ${sentence}`;
+  // A little of the reply around the sentence, so a figure of speech or a scene reads as one.
+  const flat = visibleText(cx.reply).replace(/\s+/g, ' ');
+  const at = flat.indexOf(sentence.replace(/\s+/g, ' ').slice(0, 60));
+  const around = at >= 0 && flat.length > sentence.length + 20 ? `${flat.slice(Math.max(0, at - 240), at).trim()} [...] ${flat.slice(at + sentence.length, at + sentence.length + 240).trim()}`.trim() : '';
+  return `${cx.userText ? `The user's message: ${cx.userText.replace(/\s+/g, ' ').slice(0, 400)}\n` : ''}Steps the assistant took this turn: ${stepList(cx.receipts)}\nSteps earlier in this chat: ${stepList(cx.prior)}\n${around && around !== '[...]' ? `Around the sentence in the reply: ${around}\n` : ''}Sentence: ${sentence}`;
+}
+
+/** T93: a sentence about work things (files, code, notes, lists, mail, calendar, servers, pictures) in the six languages. */
+function aboutWork(s: string): boolean {
+  return [ARTIFACT, I18N.artifact, ART2, SEND_OBJ, CAL_OBJ, WORK_WORDS, MEDIA, MEDIA_I18N, /\b(?:notes?|lists?|records?|documents?|docs?|pages?|archives?|database|library|calendar|reminders?|spreadsheets?|invoices?|tickets?|settings|nachricht(?:en)?)\b/i].some((r) => r.test(s));
+}
+
+/** T93: the judge said it is sure ("sure": "high"). */
+export function judgeSure(answer: string): boolean {
+  const m = /\{[\s\S]*\}/.exec(answer.replace(/```(?:json)?/g, ''));
+  try {
+    return m ? /^(?:high|yes|true|certain)$/i.test(String((JSON.parse(m[0]) as { sure?: unknown }).sure ?? '').trim()) : false;
+  } catch {
+    return false;
+  }
 }
 
 const squash = (s: string) => s.toLowerCase().replace(/[\u2019\u02bc]/g, "'").replace(/[^\p{L}\p{N}']+/gu, ' ').trim();
@@ -785,14 +850,14 @@ export function parseClaimVerdict(answer: string, sentence: string): boolean {
  * returns the ones it confirms with evidence. It can only add claims: a timeout, an error or an
  * unclear answer counts as "no", so the pattern result stands (fail-open to the patterns).
  */
-export async function confirmClaims(ask: (system: string, user: string, signal: AbortSignal) => Promise<string>, unsure: UnsureClaim[], timeoutMs = CLAIM_JUDGE_TIMEOUT_MS): Promise<Claim[]> {
+export async function confirmClaims(ask: (system: string, user: string, signal: AbortSignal) => Promise<string>, unsure: UnsureClaim[], timeoutMs = CLAIM_JUDGE_TIMEOUT_MS, cx?: JudgeContext): Promise<Claim[]> {
   const verdicts = await Promise.all(
     unsure.map(async (u) => {
       const ctl = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const out = await Promise.race([
-          ask(CLAIM_JUDGE_SYSTEM, claimJudgeQuestion(u.sentence), ctl.signal),
+          ask(CLAIM_JUDGE_SYSTEM, claimJudgeQuestion(u.sentence, cx), ctl.signal),
           new Promise<string>((_, reject) => {
             timer = setTimeout(() => {
               ctl.abort(new Error('claim judge timeout'));
@@ -800,15 +865,24 @@ export async function confirmClaims(ask: (system: string, user: string, signal: 
             }, timeoutMs);
           }),
         ]);
-        return parseClaimVerdict(out, u.sentence);
+        // A yes counts as sure when the judge says so, or when nothing in this chat could have done that kind of
+        // thing; about no work thing at all ("I'm done filling them for you") it stays a possible one.
+        const bare = Boolean(cx && noStepOfKind(u.kind, cx.receipts, cx.prior));
+        return parseClaimVerdict(out, u.sentence) ? ((judgeSure(out) || bare) && aboutWork(u.sentence) ? 'sure' : 'unsure') : undefined;
       } catch {
-        return false;
+        return undefined;
       } finally {
         clearTimeout(timer);
       }
     }),
   );
-  return unsure.filter((_, i) => verdicts[i]).map((u) => ({ kind: u.kind, sentence: u.sentence, problem: 'missing' as const }));
+  // T93: a judge's yes is a clear miss only when it was sure, saw the chat's steps and the level rules agree.
+  return unsure.flatMap((u, i) => {
+    const v = verdicts[i];
+    if (!v) return [];
+    const claim: Claim = { kind: u.kind, sentence: u.sentence, problem: 'missing' };
+    return cx ? withLevels([claim], cx, v) : [{ ...claim, sure: false }];
+  });
 }
 
 /** The judge's time limit per sentence: short, so a slow or sleeping model never holds a reply up for long. */
@@ -818,5 +892,6 @@ export function correctionNote(claims: Claim[]): string {
   const lines = claims.map((c) =>
     c.problem === 'contradicted' ? `- "${c.sentence}": your own tool output says otherwise (the last test run did not exit 0).` : c.problem === 'unverified' ? `- "${c.sentence}": the tool ran, but its check says "Could not verify"; say plainly what was not confirmed (and why), or check it again, instead of saying it is done.` : c.kind === 'see' ? `- "${c.sentence}": the picture did not reach you, so you cannot see it; say so plainly and don't describe or guess what is in it.` : c.kind === 'attach' ? `- "${c.sentence}": nothing was attached to your reply in this turn; attach it with a tool, or say plainly that you couldn't send it.` : c.kind === 'status' ? `- "${c.sentence}": a tool failed and nothing you ran checked this; check with a read-only tool, or say only that the call failed.` : c.thing ? `- "${c.sentence}": no tool made a ${c.thing} in this turn; make it with a tool, or say plainly that you didn't.` : `- "${c.sentence}": no tool did this in this turn.`,
   );
-  return `Receipt check failed. Your last reply made claims that the tool log does not support:\n${lines.join('\n')}\nReceipts are the truth. Correct yourself now, briefly and in character: either actually do it with your tools, or say plainly that it didn't happen (or failed). Do not repeat an unsupported claim.`;
+  // T93: plain, not "failed"; and never a reason to take back something that really happened earlier.
+  return `Receipt check: these words in your last reply don't match any step in this chat:\n${lines.join('\n')}\nIf it didn't happen, do it now with your tools, or say plainly, briefly and in character, that it didn't happen (or failed). If it happened in an earlier turn or another chat, just say so in a few words: don't apologise for or take back something that really happened. Do not repeat an unsupported claim.`;
 }

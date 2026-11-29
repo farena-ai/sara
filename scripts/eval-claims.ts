@@ -105,7 +105,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   } else if (opt.judge) judgeNote = 'this version of the receipt check has no judge step';
   console.log(`Claim check eval: ${sets.join(', ')}; judge: ${judgeNote}`);
 
-  type Row = { set: string; lang: string; text: string; claim: boolean; patterns: boolean; judged: boolean; withJudge: boolean; unsure: number };
+  type Row = { set: string; lang: string; text: string; claim: boolean; patterns: boolean; judged: boolean; withJudge: boolean; unsure: number; shown: boolean; shownWithJudge: boolean };
   const rows: Row[] = [];
   for (const set of sets) {
     for (const [lang, items] of Object.entries(data.sets[set])) {
@@ -114,16 +114,24 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         const flagged: Claim[] = mod.checkClaims(it.text, receipts);
         let unsure: UnsureClaim[] = [];
         let judged = false;
+        let judgedShown = false;
         if (!flagged.length && typeof mod.unsureClaims === 'function') {
           unsure = mod.unsureClaims(it.text, receipts, [], flagged);
-          if (ask && unsure.length) judged = (await mod.confirmClaims(ask, unsure, timeoutMs)).length > 0;
+          if (ask && unsure.length) {
+            // T93: the judge sees the turn's steps (the chat history is empty in this set).
+            const found = await mod.confirmClaims(ask, unsure, timeoutMs, { reply: it.text, receipts, prior: [] } as never);
+            judged = found.length > 0;
+            judgedShown = found.some((c) => c.sure !== false);
+          }
         }
-        rows.push({ set, lang, text: it.text, claim: it.claim, patterns: flagged.length > 0, judged, withJudge: flagged.length > 0 || judged, unsure: unsure.length });
+        // T93: `shown` = shown by default (clear misses only; versions before T93 have no levels: every flag).
+        const shown = flagged.some((c) => c.sure !== false);
+        rows.push({ set, lang, text: it.text, claim: it.claim, patterns: flagged.length > 0, judged, withJudge: flagged.length > 0 || judged, unsure: unsure.length, shown, shownWithJudge: shown || judgedShown });
       }
     }
   }
 
-  const table: Record<string, Record<string, { n: number; patterns: Score; withJudge?: Score; askedJudge: number }>> = {};
+  const table: Record<string, Record<string, { n: number; patterns: Score; shown: Score; withJudge?: Score; shownWithJudge?: Score; askedJudge: number }>> = {};
   for (const set of sets) {
     table[set] = {};
     const langs = [...new Set(rows.filter((r) => r.set === set).map((r) => r.lang))];
@@ -132,17 +140,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       table[set][lang] = {
         n: rs.length,
         patterns: score(rs.map((r) => ({ claim: r.claim, flagged: r.patterns }))),
-        ...(ask ? { withJudge: score(rs.map((r) => ({ claim: r.claim, flagged: r.withJudge }))) } : {}),
+        shown: score(rs.map((r) => ({ claim: r.claim, flagged: r.shown }))),
+        ...(ask ? { withJudge: score(rs.map((r) => ({ claim: r.claim, flagged: r.withJudge }))), shownWithJudge: score(rs.map((r) => ({ claim: r.claim, flagged: r.shownWithJudge }))) } : {}),
         askedJudge: rs.filter((r) => r.unsure > 0).length,
       };
     }
   }
   for (const set of sets) {
     console.log(`\n${set}:`);
-    console.log(`  lang    n   patterns P / R${ask ? '      + judge P / R' : ''}   sent to judge`);
+    console.log(`  lang    n   patterns P / R   shown P / R${ask ? '   + judge P / R   shown + judge P / R' : ''}   sent to judge`);
     for (const [lang, t] of Object.entries(table[set])) {
       const f = (s: Score) => `${s.precision.toFixed(2)} / ${s.recall.toFixed(2)}`;
-      console.log(`  ${lang.padEnd(6)} ${String(t.n).padStart(3)}   ${f(t.patterns)}${t.withJudge ? `      ${f(t.withJudge)}` : ''}   ${t.askedJudge}`);
+      console.log(`  ${lang.padEnd(6)} ${String(t.n).padStart(3)}   ${f(t.patterns)}      ${f(t.shown)}${t.withJudge ? `   ${f(t.withJudge)}       ${f(t.shownWithJudge!)}` : ''}   ${t.askedJudge}`);
     }
     const wrong = rows.filter((r) => r.set === set && (r.claim !== r.patterns || r.claim !== r.withJudge));
     for (const r of wrong) console.log(`    ${r.claim ? 'MISS' : 'FALSE'} [${r.lang}] patterns ${r.patterns ? 'flag' : '-'}${ask ? `, +judge ${r.withJudge ? 'flag' : '-'}` : ''}${r.unsure ? ' (asked)' : ''}: ${r.text.replace(/\n/g, ' ').slice(0, 110)}`);

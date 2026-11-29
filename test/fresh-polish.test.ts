@@ -11,10 +11,10 @@ const V4 = ':where(:root:not([data-palette="classic"]))';
 
 test('fresh: the bars above the composer sit in its column (desktop and phone)', () => {
   const css = read('web', 'v4.css');
-  assert.ok(css.includes(`${V4} :is(#activity, .editing-bar, .offrecord-bar, .jobs-strip, #attachments) { max-width: 780px; width: calc(100% - 48px); }`));
+  assert.ok(css.includes(`${V4} :is(#activity, .editing-bar, .offrecord-bar, .jobs-strip, #attachments) { max-width: calc(var(--chat-col, 824px) - 44px); width: calc(100% - 48px); }`));
   assert.ok(css.includes(`${V4} :is(#activity, .editing-bar, .offrecord-bar, .jobs-strip, #attachments) { width: calc(100% - 16px); }`));
-  // Same numbers as the composer they line up with.
-  assert.match(css, /#composer \{ max-width: 780px; margin: 0 auto 18px; width: calc\(100% - 48px\);/);
+  // Same numbers as the composer they line up with (T94: both follow the chat column).
+  assert.match(css, /#composer \{ max-width: calc\(var\(--chat-col, 824px\) - 44px\); margin: 0 auto 18px; width: calc\(100% - 48px\);/);
 });
 
 test('fresh: an icon followed by bare words keeps a gap (zero specificity, V4 only)', () => {

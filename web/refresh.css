@@ -33,7 +33,7 @@
 :where(:root:not([data-palette="classic"])) .msg.her.run-start { margin-top: var(--p4-sp-4); }
 :where(:root:not([data-palette="classic"])) .msg-head-time { color: var(--text-3); font-size: var(--p4-fs-xs); font-variant-numeric: tabular-nums; }
 :where(:root:not([data-palette="classic"])) .msg .md { line-height: var(--p4-lh-body); }
-:where(:root:not([data-palette="classic"])) .msg .md .code-block { min-width: min(560px, calc(100vw - 96px)); max-width: 720px; margin: var(--p4-sp-2) 0 var(--p4-sp-3); border: 1px solid var(--p4-border); border-radius: var(--p4-r-md); background: var(--p4-code-fill); box-shadow: var(--p4-elev-1); }
+:where(:root:not([data-palette="classic"])) .msg .md .code-block { min-width: min(560px, 100%); max-width: 100%; margin: var(--p4-sp-2) 0 var(--p4-sp-3); border: 1px solid var(--p4-border); border-radius: var(--p4-r-md); background: var(--p4-code-fill); box-shadow: var(--p4-elev-1); }
 :where(:root:not([data-palette="classic"])) .msg .md .code-head { min-height: 34px; padding: 3px 6px 3px 14px; border-bottom: 1px solid var(--p4-border); background: var(--p4-code-head); color: var(--text-3); font: 500 var(--p4-fs-xs)/1.4 var(--font-mono); letter-spacing: .02em; }
 :where(:root:not([data-palette="classic"])) .msg .md .code-head button { min-height: 26px; padding: 2px 10px; border-radius: 6px; font-family: var(--font-ui); }
 :where(:root:not([data-palette="classic"])) .msg .md pre { padding: 12px 16px 14px; line-height: 1.6; }

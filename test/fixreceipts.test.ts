@@ -57,7 +57,7 @@ test('fixreceipts: the next turn recapping the checklist change is backed by the
 test('fixreceipts: real misses are still caught (reading is not changing)', () => {
   const research = TURN2.slice(0, 4);
   // The judge's FILE verdict on the same sentence with only research behind it: still a miss.
-  assert.deepEqual(judgedClaim('I went and read two guides, and the checklist is updated with them.', 'write', research), { kind: 'write', sentence: 'I went and read two guides, and the checklist is updated with them.', problem: 'missing' });
+  assert.deepEqual(judgedClaim('I went and read two guides, and the checklist is updated with them.', 'write', research), { kind: 'write', sentence: 'I went and read two guides, and the checklist is updated with them.', problem: 'missing', sure: false });
   assert.equal(writes('I updated the checklist with them.', research)[0]?.problem, 'missing');
   // A list tool or a read never backs a change.
   assert.equal(writes('I have updated the file plan.md.', [ok('canvas_list'), ok('read_file'), ok('purchases_list'), ok('upkeep_list')]).length, 1);

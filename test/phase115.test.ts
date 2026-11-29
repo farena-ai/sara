@@ -837,3 +837,21 @@ for (const fault of ['response-lost', 'ack-write'] as const) {
     assert.equal(deliveryFor(dc.app).list().filter(r=>r.state==='outcome_unknown' && deliveryFor(dc.app).review(r.id).attachments?.length).length,1);
   });
 }
+
+test('progress message: a plain reply (no steps) leaves no "Done" line; a turn with steps keeps its summary', async () => {
+  const clock = new ManualClock();
+  const removed: string[] = [];
+  const sent: string[] = [];
+  const port = { create: async (x: string) => (sent.push(x), 'r1'), edit: async (_r: string, x: string) => void sent.push(x), remove: async (r: string) => void removed.push(r) };
+  const plain = new ProgressMessage({ port, queue: new SendQueue({ clock }), key: 'p', clock, afterMs: 1000, intervalMs: 500, final: 'summary', lang: 'en', owner: true, scrub: (x) => x }).start();
+  await clock.advance(1200);
+  await drive(clock, plain.finish());
+  assert.deepEqual(removed, ['r1'], 'the waiting line is taken away');
+  assert.ok(!sent.some((x) => x.startsWith('✅')), 'no Done line');
+  const busy = new ProgressMessage({ port, queue: new SendQueue({ clock }), key: 'b', clock, afterMs: 1000, intervalMs: 500, final: 'summary', lang: 'en', owner: true, scrub: (x) => x }).start();
+  busy.event({ type: 'tool_call', id: 'c1', name: 'read_file', summary: '', args: {} });
+  busy.event({ type: 'tool_result', id: 'c1', name: 'read_file', status: 'ok', output: '', ms: 1 });
+  await clock.advance(1200);
+  await drive(clock, busy.finish());
+  assert.match(sent.at(-1)!, /^✅ Done · 1 step · /);
+});

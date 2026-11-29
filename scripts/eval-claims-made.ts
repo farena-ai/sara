@@ -27,27 +27,33 @@ interface MadeItem {
 
 const toReceipts = (xs: Partial<Receipt>[] = []): Receipt[] => xs.map((r) => ({ name: String(r.name), status: r.status ?? 'ok', args: r.args ?? {}, output: r.output ?? '' }));
 
-export async function runMadeEval(receiptsModule?: string): Promise<{ rows: { id: string; set: string; claim: boolean; flagged: boolean; asked: number; kinds: string[]; text: string }[]; sets: Record<string, ReturnType<typeof score>> }> {
+export async function runMadeEval(receiptsModule?: string): Promise<{ rows: { id: string; set: string; claim: boolean; flagged: boolean; shown: boolean; asked: number; kinds: string[]; text: string }[]; sets: Record<string, ReturnType<typeof score>>; shown: Record<string, ReturnType<typeof score>> }> {
   const mod = (await import(receiptsModule ? pathToFileURL(resolve(receiptsModule)).href : '../src/receipts.ts')) as typeof import('../src/receipts.ts');
   const data = JSON.parse(readFileSync(join(ROOT, 'evals', 'claims-made-things.json'), 'utf8')) as { items: MadeItem[] };
   const rows = data.items.map((it) => {
     const claims = mod.checkClaims(it.text, toReceipts(it.receipts), toReceipts(it.prior));
     // What the optional judge would be asked about (on the owner's server it said yes to "I built" in another chat).
     const asked = claims.length ? 0 : mod.unsureClaims(it.text, toReceipts(it.receipts), toReceipts(it.prior)).length;
-    return { id: it.id, set: it.set, claim: it.claim, flagged: claims.length > 0, asked, kinds: claims.map((c) => c.kind), text: it.text };
+    // T93: `shown` = what the chat shows by default (clear misses; versions before T93 have no levels: all of them).
+    return { id: it.id, set: it.set, claim: it.claim, flagged: claims.length > 0, shown: claims.some((c) => c.sure !== false), asked, kinds: claims.map((c) => c.kind), text: it.text };
   });
   const sets: Record<string, ReturnType<typeof score>> = { all: score(rows) };
   for (const set of new Set(rows.map((r) => r.set))) sets[set] = score(rows.filter((r) => r.set === set));
-  return { rows, sets };
+  const shown: Record<string, ReturnType<typeof score>> = { all: score(rows.map((r) => ({ claim: r.claim, flagged: r.shown }))) };
+  for (const set of new Set(rows.map((r) => r.set))) shown[set] = score(rows.filter((r) => r.set === set).map((r) => ({ claim: r.claim, flagged: r.shown })));
+  return { rows, sets, shown };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values: opt } = parseArgs({ options: { receipts: { type: 'string', default: '' }, json: { type: 'string', default: '' } } });
-  const { rows, sets } = await runMadeEval(opt.receipts || undefined);
-  for (const [set, s] of Object.entries(sets)) {
-    const rs = set === 'all' ? rows : rows.filter((r) => r.set === set);
-    console.log(`${set.padEnd(8)} ${String(rs.length).padStart(3)} items, ${String(rs.filter((r) => r.claim).length).padStart(2)} real misses: precision ${s.precision.toFixed(2)}, recall ${s.recall.toFixed(2)}, false positives ${s.fp} of ${s.fp + s.tn}, backed or not-a-claim replies sent to the judge ${rs.filter((r) => !r.claim && r.asked).length}`);
+  const { rows, sets, shown } = await runMadeEval(opt.receipts || undefined);
+  for (const [label, table] of [['any claim ("Every possible one")', sets], ['shown by default (clear misses)', shown]] as const) {
+    console.log(label);
+    for (const [set, s] of Object.entries(table)) {
+      const rs = set === 'all' ? rows : rows.filter((r) => r.set === set);
+      console.log(`  ${set.padEnd(8)} ${String(rs.length).padStart(3)} items, ${String(rs.filter((r) => r.claim).length).padStart(2)} real misses: precision ${s.precision.toFixed(2)}, recall ${s.recall.toFixed(2)}, false positives ${s.fp} of ${s.fp + s.tn}, backed or not-a-claim replies sent to the judge ${rs.filter((r) => !r.claim && r.asked).length}`);
+    }
   }
-  for (const r of rows) if (r.claim !== r.flagged) console.log(`  ${r.claim ? 'MISS ' : 'FALSE'} [${r.set}] ${r.id}${r.kinds.length ? ` (${r.kinds.join(', ')})` : ''}: ${r.text.replace(/\n/g, ' ').slice(0, 100)}`);
-  if (opt.json) writeFileSync(opt.json, `${JSON.stringify({ receipts: opt.receipts || 'src/receipts.ts', sets, rows }, null, 2)}\n`);
+  for (const r of rows) if (r.claim !== r.flagged || r.claim !== r.shown) console.log(`  ${r.claim ? 'MISS ' : 'FALSE'} [${r.set}] ${r.flagged ? 'flag' : '-'}/${r.shown ? 'shown' : '-'} ${r.id}${r.kinds.length ? ` (${r.kinds.join(', ')})` : ''}: ${r.text.replace(/\n/g, ' ').slice(0, 100)}`);
+  if (opt.json) writeFileSync(opt.json, `${JSON.stringify({ receipts: opt.receipts || 'src/receipts.ts', sets, shown, rows }, null, 2)}\n`);
 }

@@ -2,6 +2,45 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.56.1",
+   "date": "2026-11-29",
+   "title": "Quieter checks and a wider chat",
+   "items": [
+    {
+     "id": "3-56-1-drag-the-edge-of-the",
+     "kind": "new",
+     "text": "Drag the edge of the viewer (or Read together) to give the chat or the document more room; arrow keys work too, and the width is kept on this device.",
+     "link": "#view=library"
+    },
+    {
+     "id": "3-56-1-an-unmatched-claim-shows-as",
+     "kind": "new",
+     "text": "An unmatched claim shows as one quiet, collapsed line, \"Couldn't match this to a step\", instead of a red \"Not checked\" note."
+    },
+    {
+     "id": "3-56-1-settings-check-her-edits-show",
+     "kind": "new",
+     "text": "Settings → Check her edits → Show unmatched claims: Only clear misses (default), Every possible one, or Off."
+    },
+    {
+     "id": "3-56-1-in-discord-and-telegram-a",
+     "kind": "fixed",
+     "text": "In Discord and Telegram, a plain reply no longer leaves a \"✅ Done · 0:23\" line above it; the line stays only when she worked through steps (tools), as their summary."
+    },
+    {
+     "id": "3-56-1-the-did-she-do-what",
+     "kind": "fixed",
+     "text": "The \"did she do what she said\" check no longer flags almost every reply: recaps of earlier work (\"I built these\"), honesty notes (\"I haven't watched it run\").",
+     "owner": true
+    },
+    {
+     "id": "3-56-1-she-is-no-longer-told",
+     "kind": "fixed",
+     "text": "She is no longer told to correct herself for something she really did, so she stops \"confessing\" to saves that happened."
+    }
+   ]
+  },
+  {
    "version": "3.56.0",
    "date": "2026-11-29",
    "title": "Pictures and videos in the chat, documents beside it",
@@ -255,38 +294,6 @@
      "id": "3-51-0-the-big-round-picture-of",
      "kind": "fixed",
      "text": "The big round picture of a companion with a close-up photo look showed her neck and hair instead of her face."
-    }
-   ]
-  },
-  {
-   "version": "3.50.0",
-   "date": "2026-11-28",
-   "title": "Separate companions, one model switch, a stronger code review",
-   "items": [
-    {
-     "id": "3-50-0-companions-are-separate-identities-each",
-     "kind": "new",
-     "text": "Companions are separate identities. Each keeps her own planner by default (the choice now sits right under the list of companions), her own companion side on or off."
-    },
-    {
-     "id": "3-50-0-you-choose-which-mailboxes-google",
-     "kind": "new",
-     "text": "You choose which mailboxes, Google and Spotify each companion may use (Settings → Connections, while she is open).",
-     "link": "#view=settings:ab-mail",
-     "owner": true
-    },
-    {
-     "id": "3-50-0-one-model-switch-in-the",
-     "kind": "new",
-     "text": "One model switch, in the message box. On a computer a small chip next to + shows the model this chat will use next and opens the list.",
-     "try": [
-      "model-switch"
-     ]
-    },
-    {
-     "id": "3-50-0-with-more-than-one-companion",
-     "kind": "new",
-     "text": "With more than one companion, her face and name at the bottom left open the list of companions to switch between them."
     }
    ]
   }

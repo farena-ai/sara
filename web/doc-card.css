@@ -99,16 +99,29 @@
 .dv-note { margin: 0; }
 .dv-frame-box { position: relative; height: 60vh; border-radius: var(--r-card); overflow: hidden; background: var(--surface-0); }
 .dv-frame-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--surface-0); }
-#chat.dv-open { container-type: inline-size; }
-@container (min-width: 820px) {
-  #chat.dv-open > :not(.dv-panel) { margin-inline-end: calc(min(560px, 48cqw) + 16px); max-width: calc(100cqw - min(560px, 48cqw) - 24px); box-sizing: border-box; }
-  #chat.dv-open > .dv-panel { position: absolute; top: 8px; bottom: 8px; inset-inline-end: 8px; width: min(560px, 48cqw); margin: 0; overflow: hidden; z-index: 5; }
-  #chat.dv-open > .dv-panel:not(.dv-folded) .dv-body { flex: 1 1 auto; }
-  #chat.dv-open > .dv-panel .dv-frame-box { flex: 1 1 auto; height: auto; min-height: 0; }
-  #chat.dv-open > .dv-panel.dv-folded { bottom: auto; }
-}
+/* T94: beside the chat when #chat is wide enough (web/chat-side.js adds .side-beside and --side-w;
+   below the chat's minimum plus the panel's minimum the viewer is the sheet at the top, as on a phone).
+   The chat makes room with a padding, so the message column, the composer and every strip centre in
+   what is left and the column's padding is worked out from that width, not the whole chat's. */
+#chat.side-beside { padding-inline-end: calc(var(--side-w, 340px) + 16px); box-sizing: border-box; }
+#chat.side-beside > :is(.dv-panel, .rt-panel) { position: absolute; top: 8px; bottom: 8px; inset-inline-end: 8px; width: var(--side-w, 340px); margin: 0; padding-inline-start: 14px; overflow: hidden; z-index: 5; box-sizing: border-box; }
+#chat.side-beside.dv-open.rt-open > .dv-panel { bottom: calc(50% + 4px); }
+#chat.side-beside.dv-open.rt-open > .rt-panel { top: calc(50% + 4px); }
+#chat.side-beside.dv-open > .dv-panel:not(.dv-folded) .dv-body { flex: 1 1 auto; }
+#chat.side-beside.dv-open > .dv-panel .dv-frame-box { flex: 1 1 auto; height: auto; min-height: 0; }
+#chat.side-beside.dv-open > .dv-panel.dv-folded { bottom: auto; }
+/* The divider: the panel's left edge (right in a right-to-left language). */
+.side-divider { display: none; }
+#chat.side-beside > :is(.dv-panel, .rt-panel) > .side-divider { display: block; position: absolute; top: 0; bottom: 0; inset-inline-start: 0; width: 10px; padding: 0; cursor: col-resize; touch-action: none; z-index: 2; }
+#chat.side-beside > :is(.dv-panel, .rt-panel) > .side-divider::after { content: ""; position: absolute; top: 50%; inset-inline-start: 3px; width: 4px; height: 40px; margin-top: -20px; border-radius: 2px; background: var(--line); }
+.side-divider:hover::after, .side-divider:focus-visible::after, #chat.side-dragging .side-divider::after { background: var(--accent); }
+.side-divider:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#chat.side-dragging { cursor: col-resize; user-select: none; }
+#chat.side-dragging iframe { pointer-events: none; }
+/* The sheet: a chat too narrow for the panel beside it (a phone, a narrow window, her panel open). */
+#chat.dv-open:not(.side-beside) > .dv-panel { position: sticky; top: 0; z-index: 7; width: 100%; margin: 0 0 6px; border-width: 0 0 1px; border-radius: 0 0 var(--r-card) var(--r-card); box-shadow: var(--shadow-2); }
+#chat.dv-open:not(.side-beside) > .dv-panel .dv-frame-box { height: 46vh; }
 @media (max-width: 700px) {
-  .dv-panel { position: sticky; top: 0; z-index: 7; width: 100%; margin: 0 0 6px; border-width: 0 0 1px; border-radius: 0 0 var(--r-card) var(--r-card); box-shadow: var(--shadow-2); }
   .dv-title { flex-basis: 100%; }
   .dv-bar :is(button, a.button) { min-height: 44px; }
   .dv-frame-box { height: 46vh; }
