@@ -262,8 +262,13 @@ export class MoneyStore {
     const list = this.bills();
     return list.find((b) => b.name.toLowerCase() === q) ?? list.find((b) => b.name.toLowerCase().includes(q));
   }
-  setBill(id: number, patch: Partial<Pick<Bill, 'reminderId' | 'paidFor' | 'paidAt' | 'done' | 'dueDate'>>): Bill | undefined {
+  setBill(id: number, patch: Partial<Pick<Bill, 'reminderId' | 'paidFor' | 'paidAt' | 'done' | 'dueDate' | 'name' | 'amountCents' | 'dueDay' | 'autopay'>>): Bill | undefined {
     const cols: Record<string, string | number | null> = {};
+    // T95: the calendar's Edit (name, amount, autopay) and drag (due day / due date).
+    if (patch.name !== undefined) cols.name = patch.name;
+    if (patch.amountCents !== undefined) cols.amount = patch.amountCents;
+    if (patch.dueDay !== undefined) cols.due_day = patch.dueDay;
+    if (patch.autopay !== undefined) cols.autopay = patch.autopay ? 1 : 0;
     if (patch.reminderId !== undefined) cols.reminder_id = patch.reminderId;
     if (patch.paidFor !== undefined) cols.paid_for = patch.paidFor;
     if (patch.paidAt !== undefined) cols.paid_at = patch.paidAt;

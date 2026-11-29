@@ -120,6 +120,7 @@ import { STORY_RANGE_KEY, storyRange } from './story-range.js';
 import { initLane, loadLane } from './memory-lane.js';
 import { addToMomentsButton, initMoments, loadMoments, openMoments, renderTodayMoments, renderTodayPhotos } from './moments.js';
 import { closeToday, drawSkeleton, initToday, reloadParts, renderToday, showToday, todayData, todayOpen, todayPartChanged } from './today.js';
+import { calendarChanged, closeCalendar, initCalendar, openCalendar } from './calendar.js';
 import { editing as todayEditing, initTodayLayout, layoutPrefs, openSheet as openTodayCustomise, saveCollapsed as saveTodayCollapsed, savePrefs, setPrefs as setTodayPrefs, tileMenu, tileTitle } from './today-layout.js';
 import { initBottomBar } from './bottom-bar.js';
 import { startsOnToday } from './start-view.js';
@@ -1712,7 +1713,7 @@ const placeSub = (btn) => {
   const rest = sub.toLowerCase().startsWith(`${name.toLowerCase()}:`) ? sub.slice(name.length + 1).trim() : sub;
   return rest.toLowerCase() === name.toLowerCase() ? '' : rest.charAt(0).toLocaleUpperCase() + rest.slice(1);
 };
-const placeKey = { today: 'Alt+T', planner: 'Alt+P', memory: 'Alt+M', library: 'Alt+L', scrapbook: 'Alt+B', story: 'Alt+Y' };
+const placeKey = { today: 'Alt+T', planner: 'Alt+P', calendar: 'Alt+C', memory: 'Alt+M', library: 'Alt+L', scrapbook: 'Alt+B', story: 'Alt+Y' };
 // 2.8: icon names from web/icons.js (the command bar draws them as line icons).
 /** V4a: a setting's current value for the command bar's preview (a list, a box, a switch). */
 function settingPreview(n) {
@@ -1736,7 +1737,7 @@ async function placePreview(dest) {
   if (dest === 'memory' || dest === 'library') return { kv: [[t('Conversations'), state.conversations.filter((c) => !c.archivedAt).length], [t('Projects'), (state.projects ?? []).filter((p) => !p.builtin && !p.hidden).length]] };
   return null;
 }
-const PLACE_ICON = { today: 'today', planner: 'planner', memory: 'memory', library: 'library', scrapbook: 'scrapbook', moments: 'moments', story: 'story', team: 'team', addons: 'puzzle', findings: 'shield', evals: 'flask' };
+const PLACE_ICON = { today: 'today', planner: 'planner', calendar: 'calendar', memory: 'memory', library: 'library', scrapbook: 'scrapbook', moments: 'moments', story: 'story', team: 'team', addons: 'puzzle', findings: 'shield', evals: 'flask' };
 initCommandBar({
   api,
   places: () => [
@@ -2011,7 +2012,11 @@ initAgenda({
 });
 initBottomBar({
   openToday: () => openToday(),
-  closeToday,
+  // T95: the bar's Chat leaves the Calendar too.
+  closeToday: (o) => {
+    closeCalendar({ focus: false });
+    closeToday(o);
+  },
   todayOpen,
   openPlanner: () => $('#open-planner').click(),
   openMore: () => {
@@ -7942,6 +7947,8 @@ function startEvents() {
   es.addEventListener('today', (e) => {
     const part = JSON.parse(e.data).part;
     todayPartChanged(part);
+    // T95: the calendar's own parts (calendars, family, trips, her plans, inbox) moved: the open Calendar follows.
+    if (['day', 'coming', 'plans', 'trips', 'family', 'inbox', 'money'].includes(part)) calendarChanged();
     if (part === 'needs' || part === 'errands') void refreshBadge();
     // R3: an errand moved: its page refreshes while it is open.
     if (part === 'errands' && $('#errands')?.open) void loadErrands();
@@ -10600,6 +10607,8 @@ async function loadToday(fresh = false) {
 const TODAY_FMT = { fmtDue: (iso) => fmtDue(iso), inDaysWords: (n) => inDaysWords(n) };
 /** Today, the home screen: over the chat column (web/today.js); the tiles fill in as they load. */
 async function openToday() {
+  // T95: one view over the chat at a time.
+  closeCalendar({ focus: false });
   const first = !todayOpen();
   if (first) showToday();
   await Promise.all([loadToday(), loadChecklist(), paintTryCards(), paintGetStarted(), document.body.classList.contains('demo') ? null : paintTodayNudge()]);
@@ -10634,7 +10643,7 @@ $('#td-ask').addEventListener('click', async () => {
 });
 
 // ---------- keyboard shortcuts (Phase 15) ----------
-const SHORTCUTS = { KeyT: openToday, KeyP: () => $('#open-planner').click(), KeyM: () => $('#open-memory').click(), KeyL: () => $('#open-library').click(), KeyB: () => $('#open-scrapbook').click(), KeyY: () => $('#open-story').click(), KeyH: () => void openSara(), KeyN: () => $('#new-chat').click() };
+const SHORTCUTS = { KeyT: openToday, KeyP: () => $('#open-planner').click(), KeyC: () => void openCalendar(), KeyM: () => $('#open-memory').click(), KeyL: () => $('#open-library').click(), KeyB: () => $('#open-scrapbook').click(), KeyY: () => $('#open-story').click(), KeyH: () => void openSara(), KeyN: () => $('#new-chat').click() };
 document.addEventListener('keydown', (e) => {
   // Today is a view, not a window: the shortcuts work on it too.
   if (document.querySelector('dialog[open]:not(#today)')) return;
@@ -10664,7 +10673,7 @@ document.addEventListener('keydown', (e) => {
 
 // Links that open a view: /#view=today|planner|memory|scrapbook|her|settings[:page] (Phase 19).
 window.saraCompanionCount = () => state.companions?.companions.length ?? 1;
-const VIEWS = { today: openToday, planner: () => $('#open-planner').click(), memory: () => $('#open-memory').click(), library: () => $('#open-library').click(), scrapbook: () => $('#open-scrapbook').click(), moments: () => $('#open-moments').click(), errands: () => $('#open-errands').click(), goals: () => $('#open-goals').click(), study: () => void openStudy(), scan: () => void openScan(), journal: () => void openJournal(), apps: () => void openMyApps(), meetings: () => void openMeetingsView(), family: () => $('#open-family').click(), messages: () => $('#open-msgs').click(), msgs: () => $('#open-msgs').click(), story: () => $('#open-story').click(), her: () => void openSara(), team: () => $('#open-team').click(), evals: () => $('#open-evals').click(), help: () => $('#open-help').click(), trips: () => $('#open-trips').click(), money: () => $('#open-money').click(), business: () => $('#open-bizpack').click(), bizpack: () => $('#open-bizpack').click(), health: () => $('#open-health').click(), simple: () => void openSimpleHome(), addons: () => $('#open-addons').click(), try: () => void openTryThese(), 'whats-new': () => void openWhatsNew(), shared: () => void openSettings('co-phone'), waiting: () => void openWaiting(), records: () => void openRecords() };
+const VIEWS = { today: openToday, planner: () => $('#open-planner').click(), calendar: () => void openCalendar(), memory: () => $('#open-memory').click(), library: () => $('#open-library').click(), scrapbook: () => $('#open-scrapbook').click(), moments: () => $('#open-moments').click(), errands: () => $('#open-errands').click(), goals: () => $('#open-goals').click(), study: () => void openStudy(), scan: () => void openScan(), journal: () => void openJournal(), apps: () => void openMyApps(), meetings: () => void openMeetingsView(), family: () => $('#open-family').click(), messages: () => $('#open-msgs').click(), msgs: () => $('#open-msgs').click(), story: () => $('#open-story').click(), her: () => void openSara(), team: () => $('#open-team').click(), evals: () => $('#open-evals').click(), help: () => $('#open-help').click(), trips: () => $('#open-trips').click(), money: () => $('#open-money').click(), business: () => $('#open-bizpack').click(), bizpack: () => $('#open-bizpack').click(), health: () => $('#open-health').click(), simple: () => void openSimpleHome(), addons: () => $('#open-addons').click(), try: () => void openTryThese(), 'whats-new': () => void openWhatsNew(), shared: () => void openSettings('co-phone'), waiting: () => void openWaiting(), records: () => void openRecords() };
 function openViewFromHash() {
   const v = /#view=([\w:-]+)/.exec(location.hash)?.[1];
   if (!v || !$('#main') || $('#main').hidden) return false;
@@ -13231,6 +13240,12 @@ initHealth({ api, el, showSettingsTab });
 $('#open-health').addEventListener('click', () => {
   closeSidebar();
   void openHealth();
+});
+// T95: the Calendar, a view over the chat like Today (web/calendar.js).
+initCalendar({ api, ask: askInChat, closeToday: () => closeToday({ focus: false }), closeSidebar: () => closeSidebar(), openHerPlans: (id) => void openHerPlans(id), openPerson: (id) => void showPerson(id) });
+$('#open-calendar').addEventListener('click', () => {
+  closeSidebar();
+  void openCalendar();
 });
 // S6 (docs/TRAVEL.md): the Trips page.
 initTrips({ api, el });

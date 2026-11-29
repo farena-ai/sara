@@ -26,7 +26,7 @@ import { addMonths, cleanBudgetCategory, findSubscriptions } from '../money/budg
 import { billStatus, scheduleBill } from '../money/core.ts';
 import { addBalance, dismissMailSub, forgetMapping, importFile, moneyOverview, MoneyHubError, removeBalance, setPrefs, suggestCategories, updateBalance, budgetAlerts } from '../money/hub.ts';
 import { MoneyParseError } from '../money/parse.ts';
-import { moneyStore } from '../money/store.ts';
+import { moneyStore, type Bill } from '../money/store.ts';
 import { trimAction, trimList } from '../money/trim.ts';
 import { addPurchase, purchasesOverview, removePurchase, setPurchasePrefs, setPurchaseStatus, startReturn, updatePurchase } from '../money/purchases.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
@@ -140,6 +140,26 @@ export function createMoneyRoutes(ctx: RouteCtx): RouteHandler {
         }
         if (bill.repeat === 'yearly') next = s.setBill(bill.id, { dueDate: addMonths(due, 12) })!;
         return send(res, 200, { bill: scheduleBill(app, s, next, null, due) });
+      }
+      // T95: the calendar's Edit and drag: a new name, amount or due day (monthly) / due date (yearly, once).
+      if (!d && method === 'PATCH') {
+        const body = await readJson(req);
+        const patch: Partial<Bill> = {};
+        if (body.name !== undefined) {
+          const name = String(body.name ?? '').trim().slice(0, 120);
+          if (!name) throw new HttpError(400, T(en('Give the bill a name and a day of the month (1-31).')));
+          patch.name = name;
+        }
+        if (body.amount !== undefined) patch.amountCents = body.amount === '' || body.amount === null ? null : (toCents(body.amount) ?? null);
+        if (body.autopay !== undefined) patch.autopay = body.autopay === true;
+        if (body.due !== undefined) {
+          const due = String(body.due ?? '');
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || Number.isNaN(Date.parse(`${due}T12:00:00Z`))) throw new HttpError(400, T(en('Give the bill a name and a day of the month (1-31).')));
+          if (bill.repeat === 'monthly') patch.dueDay = Number(due.slice(8));
+          else patch.dueDate = due;
+        }
+        const next = s.setBill(bill.id, patch)!;
+        return send(res, 200, { bill: patch.dueDay !== undefined || patch.dueDate !== undefined || patch.name !== undefined || patch.amountCents !== undefined ? scheduleBill(app, s, next, null) : next });
       }
       if (!d && method === 'DELETE') {
         if (bill.reminderId) app.planner?.cancelReminder(bill.reminderId);

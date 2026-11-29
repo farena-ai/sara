@@ -35,7 +35,7 @@ test('V3 slice 1: the places lead the sidebar outside Sara Classic (DOM order = 
   for (const id of ['open-today', 'open-planner', 'open-library', 'open-memory', 'open-settings', 'open-help', 'open-sara', 'side-more', 'open-addons', 'side-cmd', 'side-go-h']) assert.ok(html.includes(`id="${id}"`), id);
   const nav = web('nav.js');
   assert.match(nav, /export const DESTS = \[[^\]]*'addons'\]/, 'Add-ons is a place');
-  assert.match(nav, /export const DEFAULT_PINS = \['today', 'planner', 'library', 'addons', 'moments'\]/);
+  assert.match(nav, /export const DEFAULT_PINS = \['today', 'planner', 'calendar', 'library', 'addons', 'moments'\]/);
   // placeRail moves the nodes (not CSS order) and puts everything back for Sara Classic.
   assert.match(nav, /export function placeRail\(on = document\.documentElement\.dataset\.palette !== 'classic'\)/);
   assert.match(nav, /if \(nav\.nextElementSibling !== convs\) convs\.before\(nav\);/);

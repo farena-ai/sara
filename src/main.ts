@@ -1670,7 +1670,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     // Phase 14: Gmail and Google Calendar (the owner's own Google app; off until they sign in).
     // M1: the calendar tools take `account` (Google as before, Outlook through Graph).
     const googleTools = createGoogleTools(cGoogle, () => settingsC.get().timeZone, (ids) => resolveAttachments(app, ids, 'google'));
-    const calendarNames = new Set(['calendar_events', 'calendar_add', 'calendar_remove']);
+    const calendarNames = new Set(['calendar_events', 'calendar_add', 'calendar_remove', 'calendar_update']);
     for (const t of googleTools) if (isDemo || !calendarNames.has(t.spec.name)) tools.add(t);
     // MULTIMAIL: the same Google tools for each later Google account (made when first used), with
     // its own organizer (undo ids 'g<n>_…', so Undo always goes back to the right account).
@@ -1713,7 +1713,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     // M1: a member's own mailboxes (Outlook / Microsoft 365 and IMAP; Gmail through an app password).
     // Google's sign-in stays the owner's: these Google tools only lend the calendar tools their
     // shape (a Google account read from the member's own vault is never signed in).
-    const calendarNames = new Set(['calendar_events', 'calendar_add', 'calendar_remove']);
+    const calendarNames = new Set(['calendar_events', 'calendar_add', 'calendar_remove', 'calendar_update']);
     const shapes = createGoogleTools(new GoogleAccount(space.mailVault), () => settingsC.get().timeZone).filter((x) => calendarNames.has(x.spec.name));
     for (const t of routeCalendarTools(shapes, cMail!, () => settingsC.get().timeZone)) tools.add(t);
     // R6: a member's own Word/Excel online (their own Microsoft sign-in, once they allowed files).

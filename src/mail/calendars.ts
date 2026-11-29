@@ -37,7 +37,7 @@ export function googleSource(g: GoogleAccount, chosen: string[] | undefined): Ca
         const r = (await g.api(`${GCAL}/${cal === 'primary' ? 'primary' : encodeURIComponent(cal)}/events?${q}`, { signal })) as { items?: GItem[] };
         for (const e of r.items ?? []) {
           if (e.status === 'cancelled') continue;
-          all.push({ id: e.id, title: e.summary ?? '(no title)', start: e.start?.dateTime ?? e.start?.date ?? '', ...(e.end?.dateTime || e.end?.date ? { end: e.end.dateTime ?? e.end.date } : {}), allDay: !e.start?.dateTime, ...(e.location ? { location: e.location } : {}), ...(e.attendees?.length ? { attendees: e.attendees.map((x) => x.email) } : {}) });
+          all.push({ id: e.id, title: e.summary ?? '(no title)', start: e.start?.dateTime ?? e.start?.date ?? '', ...(e.end?.dateTime || e.end?.date ? { end: e.end.dateTime ?? e.end.date } : {}), allDay: !e.start?.dateTime, ...(e.location ? { location: e.location } : {}), ...(e.attendees?.length ? { attendees: e.attendees.map((x) => x.email) } : {}), ...(cal !== 'primary' ? { calendarId: cal } : {}) });
         }
       }
       return all;

@@ -2246,6 +2246,45 @@
    ]
   }
  ],
+ "calendar": [
+  {
+   "id": "add",
+   "q": "How do I add something to the calendar?",
+   "steps": [
+    "Click a day, or press Add at the top.",
+    "Pick what it is: an event, a to-do, a reminder or a bill.",
+    "Give it a title and a time, then press Add."
+   ],
+   "show": "#cal-add"
+  },
+  {
+   "id": "move",
+   "q": "How do I move or change something on it?",
+   "steps": [
+    "Drag it to another day (in Week and Day, to another time too).",
+    "Or click it, then use Move, Edit or Delete.",
+    "Changed your mind about a move? Press Undo in the note at the bottom."
+   ]
+  },
+  {
+   "id": "filter",
+   "q": "How do I show only some kinds?",
+   "steps": [
+    "Click a colour in the legend at the bottom to hide or show that kind.",
+    "Your choice is kept on this device."
+   ],
+   "show": "#cal-legend"
+  },
+  {
+   "id": "accounts",
+   "q": "Why don't I see my Google or Outlook calendar?",
+   "steps": [
+    "Connect it in Settings → Email and calendar.",
+    "Calendars added by link show too, but they are read only.",
+    "Another companion shows her own calendars and the ones you share with her (Share with)."
+   ]
+  }
+ ],
  "planner": [
   {
    "id": "todo",

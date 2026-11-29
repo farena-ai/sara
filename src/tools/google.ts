@@ -217,6 +217,38 @@ export function createGoogleTools(google: GoogleAccount, timeZone: () => string 
     },
   };
 
+  // T95: change an event in place (the calendar view's drag and Edit; she can use it too). Only what is given
+  // changes; a date-only start makes it all day. Asks first, like adding and removing.
+  const updateEvent: Tool = {
+    defaultPermission: 'ask',
+    spec: {
+      name: 'calendar_update',
+      description: "Change an event on the owner's Google Calendar (id from calendar_events): title, start, end, location or notes. Only what is given changes.",
+      parameters: obj({ id: { type: 'string' }, title: { type: 'string' }, start: { type: 'string' }, end: { type: 'string' }, location: { type: 'string' }, notes: { type: 'string' } }, ['id']),
+    },
+    isAvailable: calOn,
+    summarize: (a) => `Change calendar event ${String(a.id ?? '')}: ${['title', 'start', 'end', 'location'].filter((k) => a[k]).map((k) => `${k} → ${String(a[k])}`).join(', ')}`,
+    async run(args, ctx) {
+      const id = str(args, 'id');
+      if (!/^[\w-]{5,1024}$/.test(id)) throw new ToolError('That is not an event id.');
+      const tz = timeZone() ?? 'UTC';
+      const start = str(args, 'start', false);
+      const end = str(args, 'end', false);
+      for (const v of [start, end]) if (v && !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/.test(v)) throw new ToolError('Give times like 2026-10-24T15:00 (or 2026-10-24 for all day).');
+      const at = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? { date: v, dateTime: null } : { dateTime: v.length === 16 ? `${v}:00` : v.slice(0, 19), timeZone: tz, date: null });
+      const body: Record<string, unknown> = {
+        ...(str(args, 'title', false) ? { summary: str(args, 'title') } : {}),
+        ...(start ? { start: at(start) } : {}),
+        ...(end ? { end: at(end) } : {}),
+        ...(args.location !== undefined ? { location: String(args.location ?? '') } : {}),
+        ...(args.notes !== undefined ? { description: String(args.notes ?? '') } : {}),
+      };
+      if (!Object.keys(body).length) throw new ToolError('Nothing to change.');
+      const e = (await google.api(`${CAL}/${id}`, { method: 'PATCH', body, signal: ctx.signal })) as CalEvent;
+      return `Changed “${e.summary ?? ''}” ${when(e, tz)} (event ${e.id}).`;
+    },
+  };
+
   // ---------- Phase 20: inbox help ----------
 
   const thread: Tool = {
@@ -288,5 +320,5 @@ export function createGoogleTools(google: GoogleAccount, timeZone: () => string 
     },
   };
 
-  return [search, read, thread, needsAnswer, compose(false), compose(true), events, addEvent, removeEvent];
+  return [search, read, thread, needsAnswer, compose(false), compose(true), events, addEvent, removeEvent, updateEvent];
 }

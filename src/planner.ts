@@ -801,6 +801,18 @@ CREATE INDEX IF NOT EXISTS reminder_fires_r ON reminder_fires(reminder_id, at);`
     return (this.db.prepare("SELECT * FROM reminders WHERE status = 'pending' AND place_id = ? AND COALESCE(place_event, 'arrive') = ? ORDER BY id").all(placeId, event) as Row[]).map((r) => this.#reminder(r));
   }
 
+  /** T95: a waiting time reminder gets new words, a new time or a new repeat (the calendar's Edit and drag). */
+  updateReminder(id: number, p: { text?: string; dueAt?: string; repeat?: Repeat }): Reminder | undefined {
+    const cur = this.reminder(id);
+    if (!cur || cur.status !== 'pending' || cur.trigger === 'mention' || cur.placeId !== null) return undefined;
+    const text = p.text === undefined ? cur.text : p.text.trim();
+    const moved = p.dueAt !== undefined && p.dueAt !== cur.dueAt;
+    this.db
+      .prepare('UPDATE reminders SET text = ?, due_at = ?, repeat = ?, anchor_day = CASE WHEN ? THEN NULL ELSE anchor_day END WHERE id = ?')
+      .run(text, p.dueAt ?? cur.dueAt, p.repeat ?? cur.repeat, moved ? 1 : 0, id);
+    return this.reminder(id);
+  }
+
   cancelReminder(id: number): boolean {
     return Number(this.db.prepare("UPDATE reminders SET status = 'cancelled', ended = CASE WHEN trigger = 'mention' THEN 'forgot' ELSE ended END WHERE id = ? AND status = 'pending'").run(id).changes) > 0;
   }

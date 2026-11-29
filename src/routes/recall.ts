@@ -85,6 +85,8 @@ export function createRecallRoutes(ctx: RouteCtx): RouteHandler {
         const id = Number(b);
         const r = pl.reminder(id);
         const d = r ? mentionOf(r) : undefined;
+        // T95: a time reminder changes in src/routes/planner.ts (the Calendar's Edit and drag).
+        if (r && !d) return NEXT;
         if (!r || !d) throw new HttpError(404, 'Not found');
         const body = await readJson(req);
         if (body.state === 'armed') pl.rearmMention(id, app.now());

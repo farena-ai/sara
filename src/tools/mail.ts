@@ -759,14 +759,18 @@ export function routeCalendarTools(googleTools: Tool[], accounts: MailAccounts, 
     defaultPermission: 'ask',
     spec: {
       name: 'calendar_update',
-      description: "Change an event on the owner's Outlook / Microsoft 365 calendar (id from calendar_events): title, start, end, location or notes. Only what is given changes. (Google: remove and add it again.)",
+      description: "Change an event on the owner's calendar (Google or Outlook / Microsoft 365; id from calendar_events): title, start, end, location or notes. Only what is given changes. (iCloud and other CalDAV calendars: remove and add it again.)",
       parameters: obj({ id: { type: 'string' }, title: { type: 'string' }, start: { type: 'string' }, end: { type: 'string' }, location: { type: 'string' }, notes: { type: 'string' }, account: { type: 'string' } }, ['id']),
     },
-    isAvailable: () => msCal().length > 0,
-    summarize: (a) => `Change calendar event ${String(a.id ?? '')}: ${['title', 'start', 'end', 'location'].filter((k) => a[k]).map((k) => `${k} → ${String(a[k])}`).join(', ')}`,
+    // T95: Google too, when its calendar_update is there (src/tools/google.ts).
+    isAvailable: () => msCal().length > 0 || anyOn('calendar_update')(),
+    summarize: (a) => `Change calendar event ${String(a.id ?? '')}: ${['title', 'start', 'end', 'location'].filter((k) => a[k]).map((k) => `${k} → ${String(a[k])}`).join(', ')}${a.account ? ` (${String(a.account)})` : ''}`,
     async run(args, ctx) {
       const t = target({ ...args, __name: 'calendar_update' });
-      if (!('ms' in t)) throw new ToolError('Changing an event works for Outlook calendars. For Google, remove it and add it again.');
+      if (!('ms' in t)) {
+        if (t.google && (!t.google.isAvailable || t.google.isAvailable())) return t.google.run(strip(args), ctx);
+        throw new ToolError('Changing an event works for Outlook calendars. For Google, remove it and add it again.');
+      }
       const e = eventIn(args, true);
       const r = await cal(t.ms).update(str(args, 'id'), e, ctx.signal);
       return `Changed “${r.title}” (event ${r.id}) on ${t.ms.address}'s calendar.`;

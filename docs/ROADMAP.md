@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## A calendar of everything, in 3.57
+
+Calendar, right under Planner: one month, week, day or list view of everything she knows for you (your calendars,
+to-dos, reminders, bills, birthdays, trips and more), colour-coded with a legend. Add, edit, move and tick things off
+right there.
+
 ## Quieter checks, a wider chat, in 3.56.1
 
 The "did she do it" check now speaks up only for a clear miss, as one quiet line. The chat uses its full width beside

@@ -421,6 +421,20 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
         app.events?.publish({ type: 'planner', what: 'reminders' });
         return send(res, 201, r);
       }
+      // T95: the calendar's Edit and drag: new words, a new time, a new repeat (time reminders only).
+      if (b && !c && method === 'PATCH') {
+        const body = await readJson(req);
+        const text = body.text === undefined ? undefined : String(body.text).trim();
+        if (text !== undefined && (!text || text.length > 500)) throw new HttpError(400, 'Reminder text must be 1-500 characters');
+        const repeat = body.repeat === undefined ? undefined : (String(body.repeat) as Repeat);
+        if (repeat !== undefined && !REPEATS.includes(repeat)) throw new HttpError(400, 'repeat must be one of {list}', { params: { list: REPEATS.join(', ') } });
+        const due = body.when === undefined ? undefined : whenOrNull(body.when);
+        if (body.when !== undefined && !due) throw new HttpError(400, 'When should the reminder go off?');
+        const r = pl.updateReminder(Number(b), { ...(text !== undefined ? { text } : {}), ...(due ? { dueAt: due } : {}), ...(repeat ? { repeat } : {}) });
+        if (!r) throw new HttpError(404, 'No upcoming reminder with that id');
+        app.events?.publish({ type: 'planner', what: 'reminders' });
+        return send(res, 200, r);
+      }
       if (b && method === 'DELETE') {
         if (!pl.cancelReminder(Number(b))) throw new HttpError(404, 'No upcoming reminder with that id');
         app.events?.publish({ type: 'planner', what: 'reminders' });

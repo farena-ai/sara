@@ -28,6 +28,7 @@ export const VIEW_TITLES: Record<string, string> = {
   chat: 'Chat',
   today: 'Today',
   planner: 'Planner',
+  calendar: 'Calendar',
   'planner-reminders': 'Planner → Reminders',
   'planner-repeats': 'Planner → Repeats',
   'planner-routines': 'Planner → Routines',

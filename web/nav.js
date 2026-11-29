@@ -8,11 +8,12 @@ import { icon } from './icons.js';
 /** Every place, in the order they are listed. */
 // V3 (docs/ops/V3_DESIGN.md §2): Add-ons is a place too (it opens Settings → Skills & tools → Get more). New
 // devices pin it; a device that saved its own pins finds it under More.
-export const DESTS = ['today', 'planner', 'errands', 'goals', 'trips', 'money', 'bizpack', 'health', 'family', 'msgs', 'memory', 'library', 'scrapbook', 'moments', 'story', 'team', 'findings', 'evals', 'addons'];
-export const DEFAULT_PINS = ['today', 'planner', 'library', 'addons', 'moments'];
+export const DESTS = ['today', 'planner', 'calendar', 'errands', 'goals', 'trips', 'money', 'bizpack', 'health', 'family', 'msgs', 'memory', 'library', 'scrapbook', 'moments', 'story', 'team', 'findings', 'evals', 'addons'];
+// T95: Calendar sits under Planner and is pinned by default (owner, 2026-11-29).
+export const DEFAULT_PINS = ['today', 'planner', 'calendar', 'library', 'addons', 'moments'];
 const KEY = 'sara.navPins';
 /** The window each place opens (to show which one is open). */
-const DIALOG = { today: 'today', planner: 'planner', errands: 'errands', goals: 'goals', trips: 'trips', money: 'money', bizpack: 'bizpack', health: 'health', family: 'family', msgs: 'msgs', memory: 'memory', library: 'library', scrapbook: 'scrapbook', moments: 'moments', story: 'story', team: 'team', findings: 'findings', evals: 'evals' };
+const DIALOG = { today: 'today', planner: 'planner', calendar: 'calendar', errands: 'errands', goals: 'goals', trips: 'trips', money: 'money', bizpack: 'bizpack', health: 'health', family: 'family', msgs: 'msgs', memory: 'memory', library: 'library', scrapbook: 'scrapbook', moments: 'moments', story: 'story', team: 'team', findings: 'findings', evals: 'evals' };
 
 const $ = (s) => document.querySelector(s);
 const PIN_PATH = 'M9 3h6l-1 6 4 4H6l4-4-1-6zM12 13v8';
@@ -27,7 +28,25 @@ export function pinsFrom(raw) {
     return [...DEFAULT_PINS];
   }
 }
-const readPins = () => pinsFrom(localStorage.getItem(KEY));
+/**
+ * T95: a device that saved its own pins before the Calendar existed gets it pinned once, under Planner
+ * (the owner wants it there by default); unpinning it afterwards sticks.
+ */
+export function withNewPins(raw, seen) {
+  const pins = pinsFrom(raw);
+  if (raw === null || raw === undefined || seen) return { pins, changed: false };
+  return pins.includes('calendar') ? { pins, changed: false } : { pins: DESTS.filter((d) => d === 'calendar' || pins.includes(d)), changed: true };
+}
+const SEEN_KEY = 'sara.navSeen.calendar';
+function readPins() {
+  const raw = localStorage.getItem(KEY);
+  const r = withNewPins(raw, localStorage.getItem(SEEN_KEY));
+  if (raw !== null && !localStorage.getItem(SEEN_KEY)) {
+    localStorage.setItem(SEEN_KEY, '1');
+    if (r.changed) localStorage.setItem(KEY, JSON.stringify(r.pins));
+  }
+  return r.pins;
+}
 
 function svg(path) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -78,6 +97,7 @@ function labelPins() {
 export function setPins(list) {
   const pins = DESTS.filter((d) => list.includes(d));
   localStorage.setItem(KEY, JSON.stringify(pins));
+  localStorage.setItem(SEEN_KEY, '1');
   layout();
 }
 

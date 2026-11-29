@@ -111,7 +111,8 @@ test('V4d places: Planner, Library, Evals, every place under More and Settings g
   const css = read('web', 'v4-pages.css');
   const nav = read('web', 'nav.js');
   const dests = JSON.parse(nav.match(/export const DESTS = (\[[^\]]*\])/)![1].replace(/'/g, '"')) as string[];
-  const pages = dests.filter((d) => d !== 'today' && d !== 'addons');
+  // T95: Calendar is a view over the chat like Today (web/calendar.css), not a window.
+  const pages = dests.filter((d) => d !== 'today' && d !== 'calendar' && d !== 'addons');
   assert.ok(pages.length >= 9);
   const html = read('web', 'index.html');
   for (const p of pages) {

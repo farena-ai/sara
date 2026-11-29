@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="/hooks.css">
   <link rel="stylesheet" href="/movein.css">
   <link rel="stylesheet" href="/agenda.css">
+  <link rel="stylesheet" href="/calendar.css">
   <link rel="stylesheet" href="/hub.css">
   <link rel="stylesheet" href="/first-run.css">
   <link rel="stylesheet" href="/kit.css">
@@ -247,6 +248,7 @@
           <div id="side-more-list" class="side-more-list">
           <div class="side-dest" data-dest="today"><button class="side-go" id="open-today" type="button" title="Today (Alt+T)"><i class="ic" data-icon="today"></i><span>Today</span></button></div>
           <div class="side-dest" data-dest="planner"><button class="side-go" id="open-planner" type="button" title="Planner: to-dos, reminders, notes (Alt+P)"><i class="ic" data-icon="planner"></i><span>Planner</span></button></div>
+          <div class="side-dest" data-dest="calendar"><button class="side-go" id="open-calendar" type="button" title="Calendar: everything coming up, by month, week and day (Alt+C)"><i class="ic" data-icon="calendar"></i><span>Calendar</span></button></div>
           <div class="side-dest" data-dest="errands"><button class="side-go" id="open-errands" type="button" title="Errands: goals she takes care of from start to finish, and what she needs from you"><i class="ic" data-icon="todo"></i><span>Errands</span></button></div>
           <div class="side-dest" data-dest="goals"><button class="side-go" id="open-goals" type="button" title="Goals: bigger things you want done over days or weeks, with milestones, progress and a weekly summary"><i class="ic" data-icon="flag"></i><span>Goals</span></button></div>
           <div class="side-dest" data-dest="trips"><button class="side-go" id="open-trips" type="button" title="Trips: bookings from your email as one timeline, flight alerts and packing lists"><i class="ic" data-icon="calendar"></i><span>Trips</span></button></div>
@@ -677,6 +679,52 @@
         </div>
         <div id="td-toast" class="td-toast" role="status" hidden><span id="td-toast-text"></span> <button id="td-toast-undo" type="button" class="ghost small">Undo</button></div>
       </dialog>
+      <!-- T95: the Calendar, a view over the chat column like Today (web/calendar.js, web/calendar.css): month,
+           week, day and agenda; everything she knows is coming up, coloured by kind, with the legend as filters.
+           A section, not a dialog: the windows' rules (Esc, the bottom bar, shortcuts) treat it as the page. -->
+      <section id="calendar" tabindex="-1" class="cal-view" aria-labelledby="cal-title" hidden>
+        <div class="cal-wrap">
+          <header class="cal-head">
+            <div class="cal-top">
+              <button id="cal-back" type="button" class="ghost small td-back" title="Back to the conversation (Esc)"><i class="ic" data-icon="back"></i>Chat</button>
+              <h2 id="cal-title" class="cal-title" tabindex="-1">Calendar</h2>
+              <span id="cal-status" class="muted small cal-status" role="status"></span>
+              <span class="cal-top-end">
+                <label class="cal-search-wrap"><i class="ic" data-icon="search"></i><input id="cal-search" type="search" placeholder="Search the calendar" aria-label="Search the calendar" autocomplete="off"></label>
+                <button id="cal-add" type="button" class="small cal-add" title="Add an event, a to-do, a reminder or a bill (N)"><i class="ic" data-icon="plus"></i><span>Add</span></button>
+                <button id="cal-more" type="button" class="ghost small cal-icon" aria-haspopup="true" aria-expanded="false" aria-controls="cal-more-menu" title="More: export, print, refresh" aria-label="More"><i class="ic" data-icon="dots"></i></button>
+                <span id="cal-more-menu" class="cal-menu" role="menu" hidden>
+                  <button id="cal-export" type="button" role="menuitem" class="cal-menu-item">Export as .ics</button>
+                  <button id="cal-print" type="button" role="menuitem" class="cal-menu-item">Print</button>
+                  <button id="cal-refresh" type="button" role="menuitem" class="cal-menu-item">Refresh</button>
+                </span>
+              </span>
+            </div>
+            <div class="cal-bar">
+              <span class="cal-nav">
+                <button id="cal-prev" type="button" class="ghost small cal-icon" title="Previous (Page Up)" aria-label="Previous"><i class="ic" data-icon="back"></i></button>
+                <button id="cal-today" type="button" class="ghost small" title="Back to today (T)">Today</button>
+                <button id="cal-next" type="button" class="ghost small cal-icon" title="Next (Page Down)" aria-label="Next"><i class="ic cal-flip" data-icon="back"></i></button>
+              </span>
+              <button id="cal-jump" type="button" class="ghost cal-jump" aria-haspopup="dialog" aria-expanded="false" aria-controls="cal-jump-pop" title="Go to a month or year"><span id="cal-label" class="cal-label" data-raw></span><i class="ic" data-icon="chevron-down"></i></button>
+              <span class="cal-seg" role="group" aria-label="View">
+                <button type="button" class="cal-seg-btn" data-cal-view="month" aria-pressed="true" title="Month (M)">Month</button><button type="button" class="cal-seg-btn" data-cal-view="week" aria-pressed="false" title="Week (W)">Week</button><button type="button" class="cal-seg-btn" data-cal-view="day" aria-pressed="false" title="Day (D)">Day</button><button type="button" class="cal-seg-btn" data-cal-view="agenda" aria-pressed="false" title="Agenda: a list of what is coming (A)">Agenda</button>
+              </span>
+            </div>
+            <div id="cal-jump-pop" class="cal-jump-pop" role="dialog" aria-label="Go to a month or year" hidden>
+              <div class="cal-jump-year"><button id="cal-year-prev" type="button" class="ghost small cal-icon" aria-label="Previous year"><i class="ic" data-icon="back"></i></button><strong id="cal-year" data-raw></strong><button id="cal-year-next" type="button" class="ghost small cal-icon" aria-label="Next year"><i class="ic cal-flip" data-icon="back"></i></button></div>
+              <div id="cal-months" class="cal-months"></div>
+            </div>
+          </header>
+          <div id="cal-trouble" class="muted small cal-trouble" role="note" hidden></div>
+          <div id="cal-body" class="cal-body" aria-live="off"></div>
+          <footer class="cal-foot">
+            <div id="cal-legend" class="cal-legend" role="group" aria-label="Show on the calendar"></div>
+            <p class="muted small cal-hint">Click a colour to show or hide that kind. Click a day to add; drag a to-do, a reminder or an event to move it.</p>
+          </footer>
+        </div>
+        <div id="cal-toast" class="td-toast cal-toast" role="status" hidden><span id="cal-toast-text"></span> <button id="cal-toast-undo" type="button" class="ghost small">Undo</button></div>
+      </section>
     </main>
     <!-- Phase 75 (stage 3): the phone's bottom bar (720 px and narrower; web/bottom-bar.js). The drawer (☰) stays for conversations. -->
     <nav id="bottom-bar" class="bottom-bar" aria-label="Places">
@@ -1432,6 +1480,14 @@
       <h2 id="file-view-title">File</h2>
       <p id="file-view-where" class="muted small"></p>
       <pre id="file-view-text" class="file-view-text"></pre>
+    </form>
+  </dialog>
+  <!-- T95: the Calendar's sheet: one item (details, Edit, Delete, Done), a day's list, or the Add form (web/calendar.js). -->
+  <dialog id="cal-sheet" class="cal-sheet" aria-labelledby="cal-sheet-h">
+    <form method="dialog" class="settings-body cal-sheet-body">
+      <h2 id="cal-sheet-h" class="cal-sheet-h" data-raw></h2>
+      <div id="cal-sheet-main"></div>
+      <p id="cal-sheet-error" class="error" role="alert"></p>
     </form>
   </dialog>
   <dialog id="planner">

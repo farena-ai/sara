@@ -110,6 +110,7 @@ import { createStudyRoutes } from './routes/study.ts';
 import { createMediaRoutes } from './routes/media.ts';
 import { createTravelRoutes } from './routes/travel.ts';
 import { createMoneyRoutes } from './routes/money.ts';
+import { createCalendarViewRoutes } from './routes/calendar-view.ts';
 import { createHealthLogRoutes } from './routes/health-log.ts';
 import { createDocStudioRoutes } from './routes/doc-studio.ts';
 import { createPhoneCallRoutes, phoneUpgrade, phoneWebhook } from './routes/phone-calls.ts';
@@ -1255,6 +1256,8 @@ export function createSaraServer(opts: ServerOptions): Server {
   const mediaRoutes = createMediaRoutes(ctx);
   const travelRoutes = createTravelRoutes(ctx);
   const moneyRoutes = createMoneyRoutes(ctx);
+  // T95: the Calendar view (src/routes/calendar-view.ts).
+  const calendarViewRoutes = createCalendarViewRoutes(ctx);
   const healthLogRoutes = createHealthLogRoutes(ctx);
   const docStudioRoutes = createDocStudioRoutes(ctx);
   const phoneCallRoutes = createPhoneCallRoutes(ctx);
@@ -1923,6 +1926,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if ((await mediaRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await travelRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await moneyRoutes(req, res, method, parts)) !== NEXT) return;
+    if ((await calendarViewRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await healthLogRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await docStudioRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await phoneCallRoutes(req, res, method, parts)) !== NEXT) return;

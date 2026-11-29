@@ -2,7 +2,7 @@
 
 <!-- Generated from web/howto.json by node scripts/gen-guide.ts. Edit howto.json, not this file. -->
 
-Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 259 of
+Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 263 of
 them in one place. In the app, open the box and press **Show me** to see the control it talks about. New here? Start with
 [Start here](START_HERE.md); writing code with her? [For coders](FOR_CODERS.md).
 
@@ -62,6 +62,31 @@ them in one place. In the app, open the box and press **Show me** to see the con
 **How do I review my week?**
 
 1. Press Review my week.
+
+### Calendar
+
+**How do I add something to the calendar?**
+
+1. Click a day, or press Add at the top.
+2. Pick what it is: an event, a to-do, a reminder or a bill.
+3. Give it a title and a time, then press Add.
+
+**How do I move or change something on it?**
+
+1. Drag it to another day (in Week and Day, to another time too).
+2. Or click it, then use Move, Edit or Delete.
+3. Changed your mind about a move? Press Undo in the note at the bottom.
+
+**How do I show only some kinds?**
+
+1. Click a colour in the legend at the bottom to hide or show that kind.
+2. Your choice is kept on this device.
+
+**Why don't I see my Google or Outlook calendar?**
+
+1. Connect it in Settings → Email and calendar.
+2. Calendars added by link show too, but they are read only.
+3. Another companion shows her own calendars and the ones you share with her (Share with).
 
 ### Planner → Reminders
 

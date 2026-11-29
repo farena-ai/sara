@@ -5,6 +5,13 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.57.0 (2026-11-29): A calendar of everything she knows for you
+
+- New: Calendar, right under Planner in the sidebar: one month, week, day or list view of everything she knows is coming up (your calendars, to-dos, reminders, bills, birthdays and dates, her plans, packages, trips and the family calendar), each kind in its own colour with a legend that shows or hides it.
+- New: on the Calendar, click a day to add an event, a to-do, a reminder or a bill; click anything to change it, mark it done or paid, or delete it; drag it to another day or time (with Undo). Today and Planner follow at once.
+- New: the Calendar can search a year ahead, mark overlapping events, export a range as a calendar file (ics), print a month, and open the chat with a day's plans ("Ask her about this day").
+- New: she can move and change events on a Google calendar too (before, only Outlook), still asking first.
+
 ## 3.56.1 (2026-11-29): Quieter checks and a wider chat
 
 - Fixed: in Discord and Telegram, a plain reply no longer leaves a "✅ Done · 0:23" line above it; the line stays only when she worked through steps (tools), as their summary.

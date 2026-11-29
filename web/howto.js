@@ -133,6 +133,8 @@ export function howtoBlock(id, { t = (s) => s, open = '', doc = document, about 
 export const VIEW_HOWTO = {
   today: '#today .td-hero',
   planner: '#planner',
+  // T95: the Calendar's block sits under its legend.
+  calendar: '#calendar .cal-foot',
   // PL2c (N21): a How do I…? per Planner tab that had none.
   'planner-reminders': '#planner .tab-panel[data-panel="reminders"]',
   'planner-repeats': '#planner .tab-panel[data-panel="repeats"]',
@@ -156,6 +158,11 @@ export function mountViewHowtos(t = (s) => s, doc = document) {
     if (id === 'today') {
       block.classList.add('td-howto');
       host.after(block);
+      continue;
+    }
+    if (id === 'calendar') {
+      block.classList.add('cal-howto');
+      host.append(block);
       continue;
     }
     const h2 = host.querySelector('h2');

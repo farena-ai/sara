@@ -114,6 +114,8 @@ export interface CalendarEventOut {
   allDay: boolean;
   location?: string;
   attendees?: string[];
+  /** T95: a Google event from a calendar other than the account's main one (the calendar tools change only the main one). */
+  calendarId?: string;
 }
 
 export interface MailProvider {
