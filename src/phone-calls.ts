@@ -72,11 +72,30 @@ export const PHONE_LINES = {
 
 export class PhoneCallError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  readonly params: Record<string, string> | undefined;
+  constructor(status: number, message: string, params?: Record<string, string>) {
     super(message);
     this.status = status;
+    this.params = params;
   }
 }
+
+/**
+ * T88: each companion has her own phone line. The provider's addresses name a non-main companion
+ * (`?c=<id>`, src/server.ts pickCompanion) so her calls reach her; the main companion's stay as they were.
+ */
+export const phoneHookQuery = (app: Pick<AppContext, 'companionId'>): string => (app.companionId && app.companionId !== 'main' ? `?c=${encodeURIComponent(app.companionId)}` : '');
+
+/** T88: two companions never share one phone number: the other companion using it, if any. */
+export function numberTakenBy(app: AppContext, number: string): string | undefined {
+  if (!number) return undefined;
+  for (const c of app.companions?.all() ?? []) {
+    if (c.app === app || (c.id === (app.companionId ?? 'main'))) continue;
+    if (sameNumber(number, phoneCallSettings(c.app).number)) return c.app.persona.name;
+  }
+  return undefined;
+}
+export const NUMBER_TAKEN = en('{name} already uses this phone number. Each companion needs her own number.');
 
 const clip = (s: unknown, n: number) => {
   const t = String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -405,6 +424,8 @@ export class PhoneCalls {
   }
   save(input: Record<string, unknown>): PhoneCallSettings {
     const next = cleanPhoneSettings(input, this.settings());
+    const taken = numberTakenBy(this.#app, next.number);
+    if (taken) throw new PhoneCallError(409, NUMBER_TAKEN, { name: taken });
     this.#app.settings.update({ phoneCalls: next } as never);
     return next;
   }
@@ -558,7 +579,8 @@ export class PhoneCalls {
 
   #urls(): { voice: string; status: string; stream: string } {
     const base = this.settings().publicUrl;
-    return { voice: `${base}/tel/twilio/voice`, status: `${base}/tel/twilio/status`, stream: `${base.replace(/^http/i, 'ws')}/tel/twilio/stream` };
+    const q = phoneHookQuery(this.#app);
+    return { voice: `${base}/tel/twilio/voice${q}`, status: `${base}/tel/twilio/status${q}`, stream: `${base.replace(/^http/i, 'ws')}/tel/twilio/stream${q}` };
   }
 
   // ---------------------------------------------------------- inbound: screening

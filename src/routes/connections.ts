@@ -6,9 +6,10 @@ import { createReadStream, existsSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { alexaModel } from '../alexa.ts';
-import { botHourlyCapOf, botTurnLimitOf, cleanBotList, DISCORD_VAULT, discordSettings } from '../bridges/discord.ts';
+import { botHourlyCapOf, botTurnLimitOf, cleanBotList, discordSettings } from '../bridges/discord.ts';
+import { APP_NAMES, botVaultOf, TOKEN_TAKEN, tokenUsedBy } from '../bridges/own-bots.ts';
 import { cleanDiscordIds, cleanTelegramIds } from '../bridges/rules.ts';
-import { TELEGRAM_VAULT, telegramSettings } from '../bridges/telegram.ts';
+import { telegramSettings } from '../bridges/telegram.ts';
 import { chatsSettings, COMMAND_WORDS, commandTable } from '../bridges/commands.ts';
 import { conversationFiles, expireShared, mediaCounts, mediaSettings, progressSettings, QUOTAS, roomFlags, setRoomFlag, sharedFile } from '../bridges/media.ts';
 import { TEST_PICTURE } from '../bridges/test-picture.ts';
@@ -294,7 +295,9 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
           botHourlyCap: botHourlyCapOf(s),
           // Adult channels are part of Adult mode: only while it's on, and never in the phone and desktop apps.
           ...(fromPhoneApp(req) || !adultModeOn(app.settings.get()) ? {} : { nsfwChannelIds: s.nsfwChannelIds ?? [] }),
-          hasToken: Boolean(app.vault.get(DISCORD_VAULT)),
+          hasToken: Boolean(app.vault.get(botVaultOf(app, 'discord'))),
+          // T87: whose bot this is (each companion has her own).
+          companion: app.persona.name,
         };
       };
       if (!c && method === 'GET') return send(res, 200, await view());
@@ -306,8 +309,12 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
         if (typeof body.token === 'string') {
           const t = body.token.trim();
           if (t && !/^[\w-]{20,}\.[\w-]{4,}\.[\w-]{20,}$/.test(t)) throw new HttpError(400, 'That does not look like a Discord bot token.');
-          if (t !== (app.vault.get(DISCORD_VAULT) ?? '')) tokenChanged = true;
-          t ? app.vault.set(DISCORD_VAULT, t) : app.vault.delete(DISCORD_VAULT);
+          // T87: her own bot: a token another companion already has is refused, naming her.
+          const other = t ? tokenUsedBy(app, 'discord', t) : undefined;
+          if (other) throw new HttpError(409, TOKEN_TAKEN, { params: { name: other.persona.name, app: APP_NAMES.discord } });
+          const key = botVaultOf(app, 'discord');
+          if (t !== (app.vault.get(key) ?? '')) tokenChanged = true;
+          t ? app.vault.set(key, t) : app.vault.delete(key);
         }
         const cur = discordSettings(app);
         const before = JSON.stringify(app.settings.get().discord ?? null);
@@ -357,7 +364,9 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
           answerName: s.answerName === true,
           answerEveryone: s.answerEveryone === true,
           ...(fromPhoneApp(req) || !adultModeOn(app.settings.get()) ? {} : { nsfwChatIds: s.nsfwChatIds ?? [] }),
-          hasToken: Boolean(app.vault.get(TELEGRAM_VAULT)),
+          hasToken: Boolean(app.vault.get(botVaultOf(app, 'telegram'))),
+          // T87: whose bot this is (each companion has her own).
+          companion: app.persona.name,
         };
       };
       if (!c && method === 'GET') return send(res, 200, await view());
@@ -369,8 +378,12 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
         if (typeof body.token === 'string') {
           const t = body.token.trim();
           if (t && !/^\d{5,}:[\w-]{30,}$/.test(t)) throw new HttpError(400, 'That does not look like a bot token from @BotFather.');
-          if (t !== (app.vault.get(TELEGRAM_VAULT) ?? '')) tokenChanged = true;
-          t ? app.vault.set(TELEGRAM_VAULT, t) : app.vault.delete(TELEGRAM_VAULT);
+          // T87: her own bot: a token another companion already has is refused, naming her.
+          const other = t ? tokenUsedBy(app, 'telegram', t) : undefined;
+          if (other) throw new HttpError(409, TOKEN_TAKEN, { params: { name: other.persona.name, app: APP_NAMES.telegram } });
+          const key = botVaultOf(app, 'telegram');
+          if (t !== (app.vault.get(key) ?? '')) tokenChanged = true;
+          t ? app.vault.set(key, t) : app.vault.delete(key);
         }
         const cur = telegramSettings(app);
         const before = JSON.stringify(app.settings.get().telegram ?? null);
@@ -645,7 +658,8 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
       if (b === 'undo' && c && method === 'POST' && c.startsWith('m_')) return mailUndo(c);
       if (b === 'undo' && c && method === 'POST') {
         // MULTIMAIL: a later Google account's change ('g2_…') goes back through its own organizer.
-        const pre = /^g\d{1,2}_/.exec(c)?.[0];
+        // T88: a Gmail shared with her ('gs1_…', 'gs2_…') the same way.
+        const pre = /^gs?\d{1,2}_/.exec(c)?.[0];
         const gm = pre ? app.gmailExtra?.get(pre) : app.gmail;
         if (!gm) throw new HttpError(404, 'Not available');
         if (!gm.canOrganize()) throw new HttpError(409, RECONNECT_TEXT);

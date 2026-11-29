@@ -2,6 +2,46 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.55.0",
+   "date": "2026-11-29",
+   "title": "Every companion has her own connections",
+   "items": [
+    {
+     "id": "3-55-0-every-companion-has-her-own",
+     "kind": "new",
+     "text": "Every companion has her own chat connections: her own Telegram and Discord bot.",
+     "try": [
+      "own-bot"
+     ]
+    },
+    {
+     "id": "3-55-0-each-companion-has-her-own",
+     "kind": "new",
+     "text": "Each companion has her own email, calendars, Google and Spotify accounts."
+    },
+    {
+     "id": "3-55-0-each-companion-has-her-own-x",
+     "kind": "new",
+     "text": "Each companion has her own GitHub token, Home Assistant and phone line too."
+    },
+    {
+     "id": "3-55-0-tailscale-has-its-own-tile",
+     "kind": "new",
+     "text": "Tailscale has its own tile in Settings → Connections → Apps and services (Use Sara away from home moved there; Devices and sign-in links to it, and old links land on it)."
+    },
+    {
+     "id": "3-55-0-each-companion-can-have-her",
+     "kind": "new",
+     "text": "Each companion can have her own Tailscale device, with her own name on your tailnet (like \"stacy-sara\"), her own sign-in and her own private https address."
+    },
+    {
+     "id": "3-55-0-install-tailscale-from-the-tailscale",
+     "kind": "new",
+     "text": "Install Tailscale from the Tailscale page: the official installer from Tailscale's website with its size, checked to be signed by Tailscale on Windows and macOS."
+    }
+   ]
+  },
+  {
    "version": "3.54.0",
    "date": "2026-11-29",
    "title": "Watch videos together, and companions with their own names in Discord",
@@ -218,23 +258,6 @@
      "id": "3-49-2-when-an-import-stops-the",
      "kind": "fixed",
      "text": "When an import stops, the review now says so and why."
-    }
-   ]
-  },
-  {
-   "version": "3.49.1",
-   "date": "2026-11-27",
-   "title": "You stay signed in on the devices you use",
-   "items": [
-    {
-     "id": "3-49-1-when-a-device-was-signed",
-     "kind": "new",
-     "text": "When a device was signed out, its sign-in page says why: it was not used for 30 days, or it was signed out under Devices and sign-in (or when the owner token was reset)."
-    },
-    {
-     "id": "3-49-1-a-phone-browser-or-sara",
-     "kind": "fixed",
-     "text": "A phone, browser or Sara app you use is no longer signed out 30 days after you signed it in."
     }
    ]
   }

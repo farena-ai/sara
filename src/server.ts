@@ -60,7 +60,7 @@ import { titleView } from './titles.ts';
 import { clampBanter, GROUP_CHANNEL, groupRooms, isGroupChannel, MAX_MEMBERS, MIN_MEMBERS, TURN_STYLES, type GroupRoom, type TurnStyle } from './group.ts';
 import { runGroupRound, type RoundMember } from './group-round.ts';
 import { changeMembers, MembersError } from './group-members.ts';
-import { linkablePlaces, linkNotes } from './bridges/group-room.ts';
+import { linkablePlacesAll, linkApp, linkNotes } from './bridges/group-room.ts';
 import { ToolRegistry } from './tools/registry.ts';
 import { clip } from './tools/types.ts';
 import { exportAll } from './export.ts';
@@ -91,6 +91,8 @@ import { createSecondOpinionRoutes } from './routes/second-opinion.ts';
 import { createLeanRoutes } from './routes/lean.ts';
 import { createGetStartedRoutes } from './routes/get-started.ts';
 import { createEasyStartRoutes } from './routes/easy-start.ts';
+import { createTailscaleRoutes } from './routes/tailscale.ts';
+import { DOOR_COMPANION, tailnodes } from './tailscale-nodes.ts';
 import { sharedReleases } from './download.ts';
 import { createWorkProfileRoutes } from './routes/work-profile.ts';
 import { compactNow, foldView, listFolds } from './compact.ts';
@@ -343,6 +345,12 @@ export const COMPANION_COOKIE = 'sara_companion';
  * the x-sara-companion header or the sara_companion cookie; otherwise the first companion.
  */
 export function pickCompanion(companions: import('./companions.ts').CompanionManager, req: IncomingMessage): import('./companions.ts').Companion {
+  // T89: a request through a companion's own Tailscale door is hers, whatever it asks for.
+  const door = (req as unknown as Record<symbol, string | undefined>)[DOOR_COMPANION];
+  if (door) {
+    const own = companions.get(door);
+    if (own) return own;
+  }
   const path = (req.url ?? '/').split('?')[0];
   const conv = /^\/api\/(?:conversations|live)\/([0-9a-f-]{36})(?:\/|$)/.exec(path)?.[1];
   if (conv) {
@@ -352,6 +360,12 @@ export function pickCompanion(companions: import('./companions.ts').CompanionMan
   const ring = /^\/api\/calls\/([\w-]{6,64})\/(?:decline|cancel)$/.exec(path)?.[1];
   if (ring) {
     const owner = companions.byRing(ring);
+    if (owner) return owner;
+  }
+  // T88: the phone provider's webhooks and media stream name a non-main companion's own line (?c=<id>).
+  if (path.startsWith('/tel/twilio/')) {
+    const c = new URL(req.url ?? '/', 'http://x').searchParams.get('c');
+    const owner = c ? companions.get(c) : undefined;
     if (owner) return owner;
   }
   const h = req.headers['x-sara-companion'];
@@ -914,7 +928,7 @@ export function createSaraServer(opts: ServerOptions): Server {
       return { id, name: a?.persona.name ?? '?', color: i, ...(a ? {} : { gone: true }) };
     }),
     // C24: the Telegram groups and Discord channels linked to it (T78: with plain notes for the room settings).
-    links: (room.links ?? []).map((l) => ({ bridge: l.bridge, key: l.key, title: l.title, notes: linkNotes(opts.companions?.main.app ?? app, l) })),
+    links: (room.links ?? []).map((l) => ({ bridge: l.bridge, key: l.key, title: l.title, notes: linkNotes(opts.companions?.main.app ?? app, l), via: { id: l.via ?? 'main', name: linkApp(opts.companions?.main.app ?? app, l)?.persona.name ?? null } })),
   });
   /** The room a group conversation belongs to, with each member's own copy of it. */
   function roomOf(conv: Conversation): { room: GroupRoom; members: RoundMember[] } | undefined {
@@ -1223,6 +1237,8 @@ export function createSaraServer(opts: ServerOptions): Server {
   const getStartedRoutes = createGetStartedRoutes(ctx);
   // F5: Easy start, Ollama and the right models for this computer from the first-run guide (src/routes/easy-start.ts).
   const easyStartRoutes = createEasyStartRoutes(ctx);
+  // T89: Apps and services → Tailscale, and each companion's own Tailscale device (src/routes/tailscale.ts).
+  const tailscaleRoutes = createTailscaleRoutes(ctx);
   const workProfileRoutes = createWorkProfileRoutes(ctx);
   // Phase 121: the safety check-up and the routines gallery (src/routes/safety-check.ts, src/routes/routines.ts).
   const safetyCheckRoutes = createSafetyCheckRoutes(ctx);
@@ -1674,7 +1690,10 @@ export function createSaraServer(opts: ServerOptions): Server {
       else {
         try {
           // MULTIMAIL: whichever Google account started this sign-in (the first one, or one added later).
-          const done = await (app.googleAccounts ?? app.google).finish(url.searchParams.get('code') ?? '', url.searchParams.get('state') ?? '');
+          // T88: and whichever companion's own sign-in it is (the session cookies don't come back on this return).
+          const state = url.searchParams.get('state') ?? '';
+          const whose = (opts.companions?.all() ?? []).map((cx) => realOf(cx.app.googleAccounts)).find((gl) => gl?.hasPending(state));
+          const done = await (whose ?? realOf(app.googleAccounts) ?? realOf(app.google)!).finish(url.searchParams.get('code') ?? '', state);
           // MAILMULTI: a different address was added next to the others (never in place of one).
           if ('added' in done && done.added) result = 'added';
           // Phase 111: every companion's Today reads Google again.
@@ -1718,7 +1737,10 @@ export function createSaraServer(opts: ServerOptions): Server {
       if (error) result = error === 'access_denied' ? 'refused' : 'failed';
       else {
         try {
-          await app.spotify.finish(url.searchParams.get('code') ?? '', url.searchParams.get('state') ?? '');
+          // T88: the companion whose own Spotify sign-in this is.
+          const state = url.searchParams.get('state') ?? '';
+          const whose = (opts.companions?.all() ?? []).map((cx) => realOf(cx.app.spotify)).find((sp) => sp?.hasPending(state));
+          await (whose ?? realOf(app.spotify)).finish(url.searchParams.get('code') ?? '', state);
         } catch (err) {
           result = 'failed';
           console.warn(`spotify sign-in: ${(err as Error).message}`);
@@ -1888,6 +1910,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if ((await leanRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await getStartedRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await easyStartRoutes(req, res, method, parts)) !== NEXT) return;
+    if ((await tailscaleRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await workProfileRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await safetyCheckRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await routineRoutes(req, res, method, parts)) !== NEXT) return;
@@ -1988,7 +2011,8 @@ export function createSaraServer(opts: ServerOptions): Server {
       // the phone's opens the Sara app paired (https://backstagecoding.com/sara/pair#s=…&c=…), the
       // computer's opens /pair there. Without such an address there is no QR, and the app says why.
       const { browserOrigin, computerPairLink, listenPort, phonePairLink, resolveReach } = await import('./reach.ts');
-      const reach = await resolveReach({ origin: browserOrigin(req), dataDir: app.dataDir, port: listenPort(req) });
+      // T89: a companion with her own Tailscale device pairs the phone with her own address.
+      const reach = await resolveReach({ origin: browserOrigin(req), dataDir: app.dataDir, port: listenPort(req), ownUrl: tailnodes.addressOf(app.dataDir) });
       const svg = (s: string) => `data:image/svg+xml;base64,${Buffer.from(qrSvg(s)).toString('base64')}`;
       const phoneAt = reach.awayAddress ?? reach.address;
       const phone = phoneAt ? { address: phoneAt, link: phonePairLink(phoneAt, code), away: Boolean(reach.awayAddress) } : null;
@@ -2426,8 +2450,8 @@ export function createSaraServer(opts: ServerOptions): Server {
       const cm = opts.companions;
       if (!cm || opts.demo) throw new HttpError(403, 'Not available in the demo.');
       if (!b && method === 'GET') return send(res, 200, { rooms: rooms().list().map(roomView), styles: TURN_STYLES });
-      // C24: the Telegram groups and Discord channels she has been in (the main companion's bridges), for linking.
-      if (b === 'places' && !c && method === 'GET') return send(res, 200, { places: linkablePlaces(cm.main.app, rooms()) });
+      // C24: the Telegram groups and Discord channels she has been in, for linking (T87: every companion's own bots).
+      if (b === 'places' && !c && method === 'GET') return send(res, 200, { places: linkablePlacesAll(cm.all().map((x) => x.app), rooms()) });
       if (!b && method === 'POST') {
         const body = await readJson(req);
         const ids = Array.isArray(body.members) ? [...new Set(body.members.map((x) => String(x)))] : [];
@@ -2472,17 +2496,20 @@ export function createSaraServer(opts: ServerOptions): Server {
         const bridge = String(body.bridge ?? '');
         const key = String(body.key ?? '');
         if (method === 'DELETE') {
-          if (!(room.links ?? []).some((l) => l.bridge === bridge && l.key === key)) throw new HttpError(404, 'That chat is not linked to this group chat.');
+          const had = (room.links ?? []).find((l) => l.bridge === bridge && l.key === key);
+          if (!had) throw new HttpError(404, 'That chat is not linked to this group chat.');
           rooms().unlink(bridge, key);
-          // T78: the channel's webhook goes with the link; the Server Members intent follows the links.
-          if (bridge === 'discord') await cm.main.app.bridges?.discord?.roomUnlinked(key).catch(() => undefined);
+          // T78: the channel's webhook goes with the link; the Server Members intent follows the links (T87: on the bot that carried it).
+          if (bridge === 'discord') await linkApp(cm.main.app, had)?.bridges?.discord?.roomUnlinked(key).catch(() => undefined);
           return send(res, 200, { room: roomView(rooms().get(b)!) });
         }
-        const place = linkablePlaces(cm.main.app, rooms()).find((x) => x.bridge === bridge && x.key === key);
+        // T87: linked through the bot of the companion that has been there (the one asked for, or the first that has).
+        const places = linkablePlacesAll(body.via ? [cm.get(String(body.via))?.app].filter((x): x is NonNullable<typeof x> => Boolean(x)) : cm.all().map((x) => x.app), rooms());
+        const place = places.find((x) => x.bridge === bridge && x.key === key);
         if (!place) throw new HttpError(400, 'She has not been in that group or channel yet. Write to her there once, then link it.');
-        const linked = rooms().link(b, { bridge: place.bridge, key: place.key, title: place.title }, app.now())!;
+        const linked = rooms().link(b, { bridge: place.bridge, key: place.key, title: place.title, via: place.via }, app.now())!;
         // T78: a Discord channel's webhook is made (or found) now, so the settings say how each companion will post.
-        if (place.bridge === 'discord') await cm.main.app.bridges?.discord?.prepareRoom(place.key).catch(() => undefined);
+        if (place.bridge === 'discord') await cm.get(place.via)?.app.bridges?.discord?.prepareRoom(place.key).catch(() => undefined);
         return send(res, 200, { room: roomView(rooms().get(b) ?? linked) });
       }
     }

@@ -2,6 +2,7 @@
 // server: the sign-in step (a remote sign-in waits for approval), "ask first" for sensitive actions
 // from a remote device, the approval routes, the DNS rebinding host check, the new-address notice,
 // and cutting a signed-out device's open connections. The rules live in src/device-approval.ts.
+import { serverBotsApp } from './bridges/own-bots.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AppContext } from './chat.ts';
 import { deviceLabel, DEVICE_TOKEN_PREFIX, SESSION_COOKIE, type OwnerAuth } from './auth.ts';
@@ -64,8 +65,8 @@ export function createDeviceGate(o: { app: AppContext; auth: OwnerAuth; demo: bo
 
   async function tell(title: string, text: string, tag: string): Promise<void> {
     await app.push?.notifyOwner(title, text, '', tag).catch(() => undefined);
-    await app.bridges?.telegram?.toOwner(text).catch(() => false);
-    await app.bridges?.discord?.toOwner(text).catch(() => false);
+    await serverBotsApp(app).bridges?.telegram?.toOwner(text).catch(() => false);
+    await serverBotsApp(app).bridges?.discord?.toOwner(text).catch(() => false);
   }
   const newAddress = (label: string, ip: string) => void tell(tr('New sign-in'), tr('{label} signed in from a new address: {ip}. If that was not you, sign it out under Settings → Devices and sign-in.', { label, ip }), 'device-new-address');
 

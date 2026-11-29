@@ -15,6 +15,7 @@ import { type CharacterChoices, quickCharacter, RELATIONSHIPS, TALK, VIBES, writ
 import { exportCharacter, parseCharacter, withCharacterVoice } from '../characterfile.ts';
 import { bondContext } from '../chat.ts';
 import { applyBring, BRING_SOURCE_NAME, BringError, type BringPlan, type BringRead, MAX_BRING_BYTES, MAX_BRING_FILES, MAX_PASTE, planBring, readBring } from '../companion-import/bring.ts';
+import { forgetOwnBots } from '../bridges/own-bots.ts';
 import { CompanionSettings, createCompanionDir, isInheritKey, MAIN_ID, newCompanionPersona, ownKeysOf, retireCompanionDir } from '../companions.ts';
 import { galleryEntry, galleryLine, galleryList, NoBrainError } from '../gallery.ts';
 import { as400, AVATAR_TYPES, fromPhoneApp, HttpError, MAX_AVATAR, MAX_CHARACTER, readJson, readRaw, SECURITY_HEADERS, send } from '../http.ts';
@@ -205,10 +206,15 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         return send(res, 200, { main: isMain, name: app.persona.name, mainName: cm.main.app.persona.name, own: ownKeysOf(st), owner: !opts.demo && !opts.member && !app.member });
       }
       if (b && !c && method === 'DELETE') {
-        if (!cm.get(b)) throw new HttpError(404, 'No such companion.');
+        const gone = cm.get(b);
+        if (!gone) throw new HttpError(404, 'No such companion.');
+        // T89: her own Tailscale device stops with her (its folder is put aside with hers).
+        if (b !== MAIN_ID) await (await import('../tailscale-nodes.ts')).tailnodes.stop({ id: b, name: gone.app.persona.name, dir: gone.app.dataDir, main: false });
         await cm.remove(b).catch((err: Error) => {
           throw new HttpError(400, err.message);
         });
+        // T87: her own bot tokens go with her (her folder is kept aside; the bots are free for another companion).
+        forgetOwnBots(gone.app);
         return send(res, 200, await view());
       }
     }

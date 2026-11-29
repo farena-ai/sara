@@ -14,6 +14,7 @@
 // re-checked, 1 MB, private local mode refuses), tool (only callTools, and every call asks the
 // owner: it is an outside request), notify, card, model (capped per day, billed to the owner's
 // background route), kv.get/kv.set, memory.notes (shared-notes only) and bridge.inbound.
+import { pluginSecretKey, tokenHash } from '../bridges/own-bots.ts';
 import { ownChat } from '../home-chat.ts';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -876,7 +877,8 @@ export class PluginManager {
         rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
       }
       rmSync(join(this.opts.dataDir, 'plugin-data', id), { recursive: true, force: true, maxRetries: 3 });
-      for (const s of this.manifestOf(row).settings) if (s.type === 'secret') this.opts.vault.delete(`plugin:${id}:${s.key}`);
+      // T87: every companion's own secrets go with it.
+      for (const s of this.manifestOf(row).settings) if (s.type === 'secret') for (const cid of new Set(['main', ...this.#attached.keys()])) this.opts.vault.delete(pluginSecretKey(id, s.key, cid));
       // Phase 117: its bridges' identities, threads and skip counts go with it (every companion).
       const { forgetBridge } = bridgeDbModule;
       for (const a of this.#attached.values()) for (const b of this.manifestOf(row).permissions.bridges) forgetBridge(a.app.store.db, `plugin-${b}`);
@@ -985,9 +987,12 @@ export class PluginManager {
     if (on && row.status === 'disabled' && row.status_note === 'changed') throw new ManifestError('Its files changed on disk since you approved them. Add it again to review the change.');
     // Phase 117 (§7.4): a bridge plugin that opens sockets (one signal-cli account, one mailbox) runs
     // for one companion at a time, or both would answer and fight over the position.
+    // T87: each companion may run it with an account of her own; the same account (the same secrets and
+    // addresses) stays with one companion.
     if (on && this.manifestOf(row).permissions.connect.length) {
-      const other = [...this.#attached.values()].find((x) => x.id !== companionId && this.enabledFor(id, x.id));
-      if (other) throw new ManifestError(`${this.manifestOf(row).name} is already on for ${other.app.persona.name}. Switch it off there first.`);
+      const mine = this.#accountPrint(id, companionId, this.manifestOf(row));
+      const other = [...this.#attached.values()].find((x) => x.id !== companionId && this.enabledFor(id, x.id) && this.#accountPrint(id, x.id, this.manifestOf(row)) === mine);
+      if (other) throw new ManifestError(`${this.manifestOf(row).name} is already on for ${other.app.persona.name} with the same account. Give this companion an account of her own in its settings, or switch it off there first.`);
     }
     // Off revokes synchronously even while a package mutation is awaiting process exit.
     const owns = !this.#mutating.has(id); if (owns) this.#mutating.add(id);
@@ -1005,13 +1010,20 @@ export class PluginManager {
     } finally { if (owns) this.#mutating.delete(id); }
   }
 
+  /** T87: one companion's account on a plugin (a hash of her secrets and text settings; never shown). */
+  #accountPrint(id: string, companionId: string, m: PluginManifest): string {
+    const vals = this.companionSettings(companionId)[id]?.settings ?? {};
+    const parts = m.settings.filter((s) => s.type === 'secret' || s.type === 'text').map((s) => (s.type === 'secret' ? this.opts.vault.get(pluginSecretKey(id, s.key, companionId)) ?? '' : String(vals[s.key] ?? s.default ?? '')));
+    return tokenHash(JSON.stringify(parts));
+  }
+
   /** The settings page of one plugin for one companion (secrets: only whether one is set). */
   settingsView(id: string, companionId: string): { settings: (PluginSetting & { value?: string | number | boolean; set?: boolean })[]; bridge?: { ownerChats: string[]; others: boolean; ownerIds?: string[]; allow?: string[]; workInGroups?: boolean; nameCalls?: boolean; link?: boolean; places?: boolean; groups?: { key: string; title: string; on: boolean }[]; threads?: boolean; authserv?: string | null } } {
     const row = this.store.get(id);
     if (!row) throw new ManifestError('No such plugin.');
     const m = this.manifestOf(row);
     const vals = this.companionSettings(companionId)[id]?.settings ?? {};
-    const out = m.settings.map((s) => (s.type === 'secret' ? { ...s, set: Boolean(this.opts.vault.get(`plugin:${id}:${s.key}`)) } : { ...s, value: vals[s.key] ?? s.default }));
+    const out = m.settings.map((s) => (s.type === 'secret' ? { ...s, set: Boolean(this.opts.vault.get(pluginSecretKey(id, s.key, companionId))) } : { ...s, value: vals[s.key] ?? s.default }));
     const b = this.companionSettings(companionId)[id]?.bridge;
     // Phase 117: a v1.2 plugin (it said link or places in ready) gets the linking and group fields too.
     const feats = this.#attached.get(companionId)?.procs.get(id)?.bridge;
@@ -1037,8 +1049,9 @@ export class PluginManager {
           // Write-only: a value sets it, "" removes it; it is never sent back.
           const t = String(v ?? '');
           if (t.length > 4000) throw new ManifestError(`${s.label} is too long.`);
-          if (t) this.opts.vault.set(`plugin:${id}:${s.key}`, t);
-          else this.opts.vault.delete(`plugin:${id}:${s.key}`);
+          // T87: her own secret (the main companion keeps the old vault name).
+          if (t) this.opts.vault.set(pluginSecretKey(id, s.key, companionId), t);
+          else this.opts.vault.delete(pluginSecretKey(id, s.key, companionId));
           continue;
         }
         if (s.type === 'switch') next[s.key] = v === true;
@@ -1189,7 +1202,7 @@ export class PluginManager {
     const secrets: Record<string, string> = {};
     for (const s of m.settings) {
       if (s.type === 'secret') {
-        const v = this.opts.vault.get(`plugin:${row.id}:${s.key}`);
+        const v = this.opts.vault.get(pluginSecretKey(row.id, s.key, a.id));
         if (v) secrets[s.key] = v;
       } else {
         const v = vals[s.key] ?? s.default;

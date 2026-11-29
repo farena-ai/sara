@@ -2579,5 +2579,36 @@
    ],
    "show": "#tl-kind"
   }
+ ],
+ "co-tailscale": [
+  {
+   "id": "setup",
+   "q": "How do I reach her from my phone away from home?",
+   "steps": [
+    "Press Install Tailscale if it is missing, and say yes.",
+    "Sign in with the link or scan the code on your phone.",
+    "Install Tailscale on the phone and sign in with the same account.",
+    "Open her address from the phone; the checklist ticks each step."
+   ],
+   "show": "#ts-box"
+  },
+  {
+   "id": "own",
+   "q": "How do I give a companion her own Tailscale device?",
+   "steps": [
+    "Open her, then this page.",
+    "Press Give her her own Tailscale device and sign it in."
+   ],
+   "show": "#ts-box"
+  },
+  {
+   "id": "update",
+   "q": "How do I update Tailscale?",
+   "steps": [
+    "Press Update Tailscale when it says a newer version is out.",
+    "Or turn on Let Tailscale update itself."
+   ],
+   "show": "#ts-box"
+  }
  ]
 }

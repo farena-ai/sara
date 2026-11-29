@@ -99,6 +99,12 @@ export class GoogleAccounts {
     return n;
   }
 
+  /** T88: one of these accounts started the `state` (the callback finds whose sign-in it is). */
+  hasPending(state: string): boolean {
+    for (const s of this.#slots.values()) if (s.g.hasPending(state)) return true;
+    return [this.primary, ...this.#nums().map((n) => this.#of(n))].some((x) => x.hasPending(state));
+  }
+
   /**
    * Google came back with a code: the account that started it finishes. MAILMULTI: an address
    * never replaces another one. If it is already listed, that account's sign-in is renewed in

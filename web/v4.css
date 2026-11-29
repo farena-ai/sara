@@ -262,6 +262,8 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 /* T62: "What {name} may use" on the mail and Google pages, while another companion is open. */
 .cacc-block { margin: 12px 0; padding: 4px 12px 8px; border: 1px solid var(--line); border-radius: 10px; }
 .cacc-block .cacc-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.cacc-block .cacc-share { margin: 6px 0 10px; }
+.cacc-block .cacc-what { margin: 4px 0 2px; font-weight: 600; }
 
 /* T63 (owner, 2026-11-28): the one model control, in the message box (web/chat-model.js). Wide screens:
    the text gets the whole first row and a quiet chip sits next to + in the row under it (so it never

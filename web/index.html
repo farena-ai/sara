@@ -4559,8 +4559,8 @@
         <section class="settings-page" data-page="ab-mail" data-group="Connections" data-title="Email and calendar" data-tile="accounts" hidden>
       <p class="muted small page-lead">Your own mailboxes: Gmail, Outlook.com and Microsoft 365, Yahoo, iCloud, Fastmail and more. She reads and searches them; drafting, sending, organizing and calendar changes always ask you first, and nothing is ever deleted for good.</p>
       <p id="ma-status" class="muted small" role="status"></p>
-      <div id="ma-page"></div>
       <div id="cacc-mail" class="cacc-block" data-nodirty data-noauto hidden></div>
+      <div id="ma-page"></div>
       <h3>Combined inbox and Today <button type="button" class="tip" data-tip="Which mailboxes she reads together for Today's Mail, searches and “waiting for my answer”. Each email says which mailbox it is in.">?</button></h3>
       <div id="ma-combined" data-nodirty data-noauto></div>
       <h3>Calendars <button type="button" class="tip" data-tip="Pick which calendars of each account show on Today, in the briefing and for your booking page, and where new events go.">?</button></h3>
@@ -4605,6 +4605,7 @@
         </section>
         <section class="settings-page" data-page="ab-github" data-group="Connections" data-title="GitHub" data-tile="accounts" data-owner-only hidden>
       <p class="muted small page-lead">Only needed if you want her to push to GitHub. Make a <strong>fine-grained token</strong> at github.com → Settings → Developer settings → Personal access tokens, for just the repositories you choose, with <em>Contents: Read and write</em>. Pushing still asks you first. Delegating to Claude Code or Grok Build needs those subscriptions signed in (Models & usage → Providers and plans → Subscriptions).</p>
+      <div id="cacc-github" class="cacc-block" data-nodirty data-noauto hidden></div>
       <div class="add-row"><label>GitHub token <input id="gh-token" type="password" autocomplete="off" placeholder="not set"></label><button id="gh-save" type="button">Save</button><button id="gh-clear" type="button" class="ghost" hidden>Remove</button></div>
       <p id="gh-status" class="muted small" role="status"></p>
       <h3>Issues become tasks <button type="button" class="tip" data-tip="She looks for new open issues in these repositories, puts each on your planner and tells you. Any open issue can go to her team (Team → From a GitHub issue), which works it through to a reviewed pull request. The check runs on your server and costs nothing.">?</button></h3>
@@ -4910,6 +4911,7 @@
         </section>
         <section class="settings-page" data-page="ab-home" data-group="Connections" data-title="Home Assistant" data-tile="accounts" data-owner-only hidden>
       <p class="muted small page-lead">Let her see and control your home through <strong>Home Assistant</strong>: lights, switches, thermostats, locks, blinds, scenes. She can look on her own; every change asks you first. Your Home Assistant must be reachable from this server (for example your Nabu Casa address, or over Tailscale).</p>
+      <div id="cacc-home" class="cacc-block" data-nodirty data-noauto hidden></div>
       <label>Home Assistant address <input id="ha-url" placeholder="https://homeassistant.local:8123" autocomplete="off"></label>
       <!-- V2.3 (docs/design/V2HOME.md): find it on the home network, test the token before saving. -->
       <div class="add-row ha-find-row"><span><button type="button" class="tip" data-tip="Sara asks your home network once where Home Assistant is and fills in the address. Only that question is sent: no token, nothing saved.">?</button></span><button id="ha-find" type="button" class="ghost">Find it for me</button><select id="ha-found" aria-label="Home Assistant servers found" hidden></select></div>
@@ -5217,6 +5219,7 @@
       <div class="kit-card tel-card" id="tel-card" data-owner-only>
         <div class="card-head"><h3>Phone calls <button type="button" class="tip" data-tip="She answers and places real phone calls in her own voice through your own phone provider account. Nothing is bought for you; it stays off until you set it up.">?</button></h3><span id="tel-chip" class="status-chip" role="status">Switched off</span></div>
         <p class="muted small">Bring your own provider account and number (Twilio or one with the same API). Strangers are screened: she takes a message. Every call she places asks you first.</p>
+        <div id="cacc-phone" class="cacc-block" data-nodirty data-noauto hidden></div>
         <div id="tel-host" class="tel-form" data-nodirty data-noauto>
           <label class="row"><input id="tel-on" type="checkbox"> Switched on</label>
           <label>Provider <select id="tel-provider"><option value="twilio">Twilio (or a Twilio-compatible provider)</option><option value="sip">SIP or WebRTC (not built in yet)</option></select></label>
@@ -5316,6 +5319,7 @@
       <!-- Phase 114 (PL1c, S11): a status chip in the head, the settings in titled cards. -->
       <div class="kit-card">
       <div class="card-head"><h3>Connection</h3><span id="tg-chip" class="status-chip" role="status">Not set up</span></div>
+      <p id="tg-whose" class="muted small" hidden></p>
       <label>Bot token <input id="tg-token" type="password" autocomplete="off" placeholder="not set"></label>
       <label class="row"><input id="tg-enabled" type="checkbox"> Switched on</label>
       <label class="row"><input id="tg-mirror" type="checkbox"> Send reminders and messages she starts to my Telegram too</label>
@@ -5368,6 +5372,7 @@
       <!-- Phase 114 (PL1c, S11): a status chip in the head, the settings in titled cards. -->
       <div class="kit-card">
       <div class="card-head"><h3>Connection</h3><span id="dc-chip" class="status-chip" role="status">Not set up</span></div>
+      <p id="dc-whose" class="muted small" hidden></p>
       <label>Bot token <input id="dc-token" type="password" autocomplete="off" placeholder="not set"></label>
       <label class="row"><input id="dc-enabled" type="checkbox"> Switched on</label>
       <label class="row"><input id="dc-mirror" type="checkbox"> Send reminders and messages she starts to my Discord DMs too</label>
@@ -5553,6 +5558,12 @@
       <p id="spo-reconnect" class="small warn" hidden>You allowed more than your last sign-in. Press Connect Spotify again so Spotify asks you.</p>
       <div class="add-row"><button id="spo-connect" type="button" disabled>Connect Spotify</button><button id="spo-forget" type="button" class="ghost small" hidden>Remove the Spotify app</button></div>
       <p class="muted small">Disconnecting makes Sara forget the sign-in. To take her access away on Spotify's side too, open spotify.com/account/apps and remove it there.</p>
+        </section>
+        <section class="settings-page" data-page="co-tailscale" data-group="Connections" data-title="Tailscale" data-tile="accounts" data-owner-only hidden>
+      <p class="muted small page-lead">Reach her from your phone anywhere, privately, with Tailscale. Each companion can have her own Tailscale device, with her own address and her own sign-in.</p>
+      <div id="ts-box" class="rch-host" data-nodirty data-noauto></div>
+      <h3 id="reach-away-h" hidden>Use Sara away from home <button type="button" class="tip" data-tip="Reach Sara from your phone when you are out, with Tailscale: a free app that links your own devices privately. Three steps; Sara checks each one.">?</button></h3>
+      <div id="reach-away" class="rch-host" data-nodirty data-noauto hidden></div>
         </section>
         <section class="settings-page" data-page="co-apps" data-group="Connections" data-title="Other apps" data-tile="dev" hidden>
       <p class="muted small page-lead">Talk to her from other apps, with her own memory and personality: chat apps like SillyTavern and Open WebUI (they speak the OpenAI way), and MCP apps like Claude Code, Cursor and Claude Desktop (they can use her memory, planner, library and notes). Give each app its own API key. Her safety rules and the AI notice always apply.</p>
@@ -5951,8 +5962,7 @@
         </div>
         <p id="pair-done" class="small" role="status"></p>
       </div>
-      <h3 id="reach-away-h">Use Sara away from home <button type="button" class="tip" data-tip="Reach Sara from your phone when you are out, with Tailscale: a free app that links your own devices privately. Three steps; Sara checks each one.">?</button></h3>
-      <div id="reach-away" class="rch-host" data-nodirty data-noauto></div>
+      <p id="reach-away-moved" class="small">Use Sara away from home (Tailscale) is under Apps and services now. <button id="reach-away-open" type="button" class="ghost small">Open Tailscale</button></p>
       <div id="offline-box" class="offline-box" data-nodirty data-noauto>
         <h3>Offline on this device <button type="button" class="tip" data-tip="When her server can't be reached, this device shows the chats and notes it kept, read-only, and keeps what you write to send when the connection is back.">?</button></h3>
         <label class="row"><input id="offline-keep" type="checkbox" data-nodirty> Keep a copy on this device for offline</label>

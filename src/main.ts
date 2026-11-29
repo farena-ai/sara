@@ -269,14 +269,17 @@ import { codingModel, createSelfCodeTools } from './tools/self-code.ts';
 import { HookManager } from './webhooks.ts';
 import { createSkillTools } from './skill-tools.ts';
 import { workspaceDir, workspacesBase } from './tools/workspace.ts';
-import { accessFor, gateGoogle, gateGoogles, gateMail, gateSpotify } from './companion-access.ts';
+import { accessFor, mergeAccess, sharedWithAll } from './companion-access.ts';
+import { companionAccounts, ownAccounts, secretsView, type OwnAccounts } from './companion-accounts.ts';
 import { createTuneTool } from './studio.ts';
 import { DriftStore } from './drift.ts';
 import { TitleKeeper } from './titles.ts';
 import { RoomKeeper } from './bridges/keepup.ts';
+import { setChatPeers } from './bridges/own-bots.ts';
 import { paceFactor, tensionHalfLife } from './bond.ts';
 import { CompanionManager, CompanionSettings, companionDirs, LinkedToolRegistry, MAIN_ID, type Companion } from './companions.ts';
 import { pickCompanion, type HouseholdHooks, type MemberHooks } from './server.ts';
+import { tailnodes } from './tailscale-nodes.ts';
 import { actTokenSpace } from './phone-actions.ts';
 import { createServer, type IncomingMessage } from 'node:http';
 import { DeviceFlow } from './device-flow.ts';
@@ -602,6 +605,18 @@ if (process.argv[2] === 'submit') {
   db.close();
   process.exit(code);
 }
+// T87: `sara companion connect <name> <discord|telegram|…> --token-stdin` and `sara companion connections <name>`:
+// a companion's own chat connections, set without the web page; the token comes on stdin and is never printed.
+if (process.argv[2] === 'companion') {
+  const { runCompanionCli } = await import('./companion-cli.ts');
+  const readStdin = async () => {
+    const parts: Buffer[] = [];
+    for await (const chunk of process.stdin) parts.push(Buffer.from(chunk));
+    return Buffer.concat(parts).toString('utf8');
+  };
+  const code = await runCompanionCli(process.argv.slice(3), { dataDir, root, settings, vault, defaultName: (JSON.parse(readFileSync(defaultPersonaPath, 'utf8')) as { name?: string }).name ?? 'Sara', readStdin, out: (l) => console.log(l), err: (l) => console.error(l) });
+  process.exit(code);
+}
 // Phase 67: "Nothing leaves this computer" is applied before anything can reach out (the saved
 // switch, or SARA_PRIVATE_LOCAL=1 / start). The guard itself is src/net-guard.ts.
 const privateLocal = new PrivateLocalStore(dataDir);
@@ -860,12 +875,29 @@ googles.onChange = () => mailAccounts.onChange?.();
  * (members/<id>/mail, sealed with the server's key so their folder alone holds no key); the
  * Microsoft app is the owner's (read only). The admin's `memberMail: false` pin switches it off.
  */
+/** The key a space's own vaults are sealed with: the server's, or a hosted friend's own (W2.3). */
+function spaceKey(space: Space): string {
+  return space.id !== 'owner' && household.get(space.id)?.hosted ? hostedKey(space.dir) : (process.env.SARA_MASTER_KEY ?? readFileSync(join(dataDir, 'master.key'), 'utf8').trim());
+}
+/**
+ * T88: a non-main companion's own accounts (src/companion-accounts.ts), in her own folder and vault.
+ * In a household member's space: her own mailboxes only (Google and Spotify stay the owner's).
+ */
+function ownAccountsFor(space: Space, dir: string): OwnAccounts {
+  const member = space.id !== 'owner';
+  const o = ownAccounts({ dir, key: spaceKey(space), server: vault, member, ...(member ? {} : { ...(googleBase ? { googleBase } : {}), ...(spotifyApiBase() ? { spotifyBase: spotifyApiBase() } : {}) }), ms: msOpts, imap: { timeZone: () => space.settings.get().timeZone }, ...(member ? { off: () => !policyStore.memberMailOn } : {}) });
+  memberMailVaults.add(o.vault);
+  o.mail.onChange = () => {
+    for (const c of space.companions.all()) if (c.app.dataDir === dir) clearTodayCache(c.app);
+  };
+  return o;
+}
 function memberMailFor(space: Space): void {
   if (isDemo) return;
   const mdir = join(space.dir, 'mail');
   mkdirSync(mdir, { recursive: true, mode: 0o700 });
   // W2.3: a hosted friend's mailboxes are sealed with their own key (members/<id>/keys), not the server's.
-  const serverKey = household.get(space.id)?.hosted ? hostedKey(space.dir) : (process.env.SARA_MASTER_KEY ?? readFileSync(join(dataDir, 'master.key'), 'utf8').trim());
+  const serverKey = spaceKey(space);
   const mv = new Vault(mdir, serverKey);
   space.mailVault = mv;
   memberMailVaults.add(mv);
@@ -1033,7 +1065,6 @@ setTimeout(() => {
   }
 }, 2000).unref();
 let healthHistory: HealthHistory | undefined;
-let bridges: AppContext['bridges'];
 // Phase 59: a new server nobody has signed in to can be set up in the browser for a while after
 // each start (src/claim.ts): with the setup code printed below, or with no code behind a platform
 // login (SARA_SETUP=browser, Umbrel). SARA_SETUP=off keeps the owner token as the only way in.
@@ -1107,8 +1138,9 @@ function hubFacts(): HubFacts {
     }
   };
   const bridgesOn = [
-    ...on(safe(() => bridges?.telegram?.status().running === true), 'telegram'),
-    ...on(safe(() => bridges?.discord?.status().running === true), 'discord'),
+    // T87: any companion's own bot.
+    ...on(safe(() => companions.all().some((c) => c.app.bridges?.telegram?.status().running === true)), 'telegram'),
+    ...on(safe(() => companions.all().some((c) => c.app.bridges?.discord?.status().running === true)), 'discord'),
     ...on(Boolean(s.alexa?.skillId), 'alexa'),
     ...on(safe(() => auth.devices().some((d) => d.kind === 'home-assistant')), 'home_assistant'),
   ];
@@ -1169,6 +1201,19 @@ function hubFor(space: Space, db: DatabaseSync): HubSpace {
   return h;
 }
 
+/** T87: starts a companion's own bots, with the start-up line ("Discord (Mia): …" for a companion that isn't the first). */
+function startOwnBots(app: AppContext, main: boolean): void {
+  const who = main ? '' : ` (${app.persona.name})`;
+  void app.bridges?.discord?.restart().then(() => {
+    const st = app.bridges!.discord!.status();
+    if (st.running || st.error) console.log(`Discord${who}: ${st.running ? `${st.bot} ${st.linked ? '(linked)' : '(not linked yet)'}` : `not running (${st.error})`}`);
+  });
+  void app.bridges?.telegram?.restart().then(() => {
+    const st = app.bridges!.telegram!.status();
+    if (st.running || st.error) console.log(`Telegram${who}: ${st.running ? `@${st.bot} ${st.linked ? '(linked)' : '(not linked yet)'}` : `not running (${st.error})`}`);
+  });
+}
+
 /** Builds one companion: the first lives in the data folder itself, the others in companions/<id>/. */
 // Phase 56: every provider's model list, kept current (one for the server; never on the demo).
 const modelCatalog = isDemo
@@ -1192,15 +1237,20 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   const wsBase = workspacesBase({ dataDir: dir, rootDir: space.dir, companionId: id });
   // T62: another companion uses only the mailboxes, Google and Spotify the owner allowed her (none
   // until then): she gets gated views of the server's accounts (src/companion-access.ts).
-  const accessOf = main ? undefined : () => accessFor(dir).get();
-  const cGoogle = accessOf ? gateGoogle(google, accessOf) : google;
-  const cGoogles = accessOf ? gateGoogles(googles, accessOf) : googles;
-  const cSpotify = accessOf ? gateSpotify(spotify, accessOf) : spotify;
-  const cMail = accessOf && space.mail ? gateMail(space.mail, accessOf) : space.mail;
+  // T88: and every other companion has her own accounts (her own folder and vault, src/companion-accounts.ts);
+  // the person's accounts he shares with her ("Share with", default none) come after her own.
+  const accessOf = main ? undefined : () => mergeAccess(accessFor(dir).get(), sharedWithAll(space.dir).get());
+  const own = main || isDemo || !space.mail ? undefined : ownAccountsFor(space, dir);
+  const seen = companionAccounts({ google, googles, spotify, ...(space.mail ? { mail: space.mail } : {}) }, own, accessOf);
+  const { google: cGoogle, googles: cGoogles, spotify: cSpotify, mail: cMail } = seen;
   // Phase 71: in a household member's space only the safe tools are added (docs/HOUSEHOLD.md).
   const isMember = Boolean(space.member);
+  // T88: her GitHub token, Home Assistant and phone line are her own (her vault); the person's Home
+  // Assistant only while he shares it with her. Every other key is the space's.
   const spaceVault = space.vault;
+  const appVault = own && accessOf ? secretsView(spaceVault, own.vault, (k) => k === 'home:token' && accessOf().home === true) : spaceVault;
   const settingsC = main ? space.settings : new CompanionSettings(dir, space.settings);
+  if (settingsC instanceof CompanionSettings && accessOf) settingsC.sharedFrom = (k) => k === 'home' && accessOf().home === true;
   const tools = isMember ? new ToolRegistry([]) : main ? mainTools : new LinkedToolRegistry(mainTools);
   if (!isMember) tools.add(createWebSearchTool(() => searchConfig(settingsC, vault)));
   // E7 (A2): a tool server's remembered choice covers its tools that have no setting of their own.
@@ -1326,7 +1376,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     log,
     uploads,
     settings: settingsC,
-    vault: spaceVault,
+    vault: appVault,
     // Her edited character (Settings → Character) overrides the default sheet.
     persona: loadPersona(existsSync(join(dir, 'persona.json')) ? join(dir, 'persona.json') : defaultPersonaPath),
     defaultPersonaPath,
@@ -1626,8 +1676,10 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     // its own organizer (undo ids 'g<n>_…', so Undo always goes back to the right account).
     const extraGoogle = new Map<string, Map<string, import('./tools/types.ts').Tool>>();
     const googleFor = (id: string): Map<string, import('./tools/types.ts').Tool> | undefined => {
-      const n = /^google:(\d{1,2})$/.exec(id)?.[1];
-      const g = n && !isDemo ? cGoogles.get(id) : undefined;
+      // T88: a Gmail shared with her ('shared:google', 'shared:google:<n>') gets its own tools and organizer too.
+      const sm = /^shared:google(?::(\d{1,2}))?$/.exec(id);
+      const n = sm ? `s${sm[1] ?? '1'}` : /^google:(\d{1,2})$/.exec(id)?.[1];
+      const g = n && !isDemo ? (sm ? cMail?.googleOf(id) : cGoogles.get(id)) : undefined;
       if (!g || !n) return undefined;
       let m = extraGoogle.get(id);
       if (!m) {
@@ -1700,9 +1752,9 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   app.memoryNudge = () => memoryWorker.nudge();
   // Phase 109 (CH3): titles that grow with the session (each space's own conversations and ledger; never the demo).
   if (!isDemo) app.titles = new TitleKeeper(app);
-  // Phase 110 (CH4): keeping up with rooms (the owner's main companion only: bridges, rooms and
-  // archives exist only there; never members, other companions or the demo).
-  if (!isDemo && !isMember && main) app.roomKeeper = new RoomKeeper(app);
+  // Phase 110 (CH4): keeping up with rooms (each of the owner's companions, T87: her own bots, rooms
+  // and archives; never members or the demo).
+  if (!isDemo && !isMember) app.roomKeeper = new RoomKeeper(app);
   // Phase 44: a shared library is read (and learned into memory) by the first companion's worker.
   const ownsLibrary = main || space.settings.get().companionLibrary !== 'shared';
   const libraryWorker = ownsLibrary ? new LibraryWorker(app, () => app.library) : undefined;
@@ -1852,15 +1904,15 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   // Phase 51: bring your history (ChatGPT / Claude exports), learned from a few a minute (owner only in 2.0).
   if (!isMember) app.historyImport = new HistoryImporter(() => app);
   tools.add(createWardrobeTool(() => app));
-  // Telegram and Discord: one bot each, for the first companion (shared with the others' settings).
+  // T87: Telegram and Discord: each of the owner's companions has her own bots (her own token, settings,
+  // owner link and rooms; the main companion keeps the server's), started and stopped with her.
   // Phase 107: SARA_TELEGRAM_API / SARA_DISCORD_API / SARA_DISCORD_GATEWAY point the bridges at stand-in
   // servers for live checks without a real bot (unset in normal use: the real Telegram and Discord).
-  if (main && !isMember)
-    bridges = {
+  if (!isMember)
+    app.bridges = {
       telegram: new TelegramBridge(app, process.env.SARA_TELEGRAM_API ? { apiBase: process.env.SARA_TELEGRAM_API } : {}),
       discord: new DiscordBridge(app, { ...(process.env.SARA_DISCORD_API ? { api: process.env.SARA_DISCORD_API } : {}), ...(process.env.SARA_DISCORD_GATEWAY ? { gateway: process.env.SARA_DISCORD_GATEWAY } : {}) }),
     };
-  if (!isMember) app.bridges = bridges;
   // Phase 98: the owner's companions get the plugins switched on for them (members and the demo never).
   if (!isMember && pluginManager) {
     app.pluginManager = pluginManager;
@@ -1996,6 +2048,8 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
       if (!isDemo && !isMember) startupTimers.push(setTimeout(() => aliveFor(app)?.resumeAfterRestart(), 15_000).unref());
       // Learning from imported history that was still going when the server stopped carries on.
       if (!isDemo) startupTimers.push(setTimeout(() => app.historyImport?.start(), 20_000).unref());
+      // T87: her own Telegram and Discord bots (the log line names her when she isn't the first companion).
+      startOwnBots(app, main);
     },
     async stop() {
       // MNT2: wait (bounded) until stopped jobs have saved, so nothing writes after the store closes.
@@ -2021,6 +2075,8 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
       app.review?.stop?.();
       wardrobe.stop();
       aliveRunnerOf(app)?.stop();
+      app.bridges?.telegram?.stop();
+      app.bridges?.discord?.stop();
       app.historyImport?.stop();
       app.companionImport?.stop();
       if (!isMember) await pluginManager?.detach(id).catch(() => undefined);
@@ -2120,6 +2176,8 @@ const householdHooks: HouseholdHooks = {
 };
 
 companions.build = (id, dir) => buildCompanion(ownerSpace, id, dir);
+// T87: bot tokens are compared across every companion on this server (the owner's first, in order).
+setChatPeers(() => [...companions.all(), ...[...memberSpaces.values()].flatMap((sp) => sp.companions.all())].map((c) => c.app));
 companions.add(buildCompanion(ownerSpace, MAIN_ID, dataDir));
 // The other companions (not on the demo server).
 if (!isDemo) for (const c of companionDirs(dataDir)) companions.add(buildCompanion(ownerSpace, c.id, c.dir));
@@ -2338,6 +2396,12 @@ server.listen(port, host, () => {
   }
   for (const c of companions.all()) c.start();
   for (const sp of memberSpaces.values()) for (const c of sp.companions.all()) c.start();
+  // T89: each companion's own Tailscale device starts again with Sara (src/tailscale-nodes.ts); their
+  // doors hand requests to this front server, marked as hers.
+  if (!isDemo) {
+    tailnodes.attach({ request: (req, res) => server.emit('request', req, res), upgrade: (req, socket, head) => server.emit('upgrade', req, socket, head) });
+    void tailnodes.startAll(companions.all().map((c) => ({ id: c.id, name: c.app.persona.name, dir: c.app.dataDir, main: c.id === MAIN_ID }))).catch(() => {});
+  }
   codemaps.start();
   modelCatalog?.start(guard);
   if (!isDemo) healthHistory?.start();
@@ -2350,14 +2414,6 @@ server.listen(port, host, () => {
     const first = Number(process.env.SARA_STORE_FIRST_MS);
     storeClient.startDaily(Number.isFinite(first) && first > 0 && localStore(storeUrl) ? { firstMs: first } : {});
   }
-  void bridges?.discord?.restart().then(() => {
-    const st = bridges!.discord!.status();
-    if (st.running || st.error) console.log(`Discord: ${st.running ? `${st.bot} ${st.linked ? '(linked)' : '(not linked yet)'}` : `not running (${st.error})`}`);
-  });
-  void bridges?.telegram?.restart().then(() => {
-    const st = bridges!.telegram!.status();
-    if (st.running || st.error) console.log(`Telegram: ${st.running ? `@${st.bot} ${st.linked ? '(linked)' : '(not linked yet)'}` : `not running (${st.error})`}`);
-  });
   void mcp.startAll(settings.get().mcpServers ?? []).then(() => {
     for (const c of settings.get().mcpServers ?? []) {
       const conn = mcp.get(c.name);
@@ -2376,6 +2432,7 @@ async function shutdown(): Promise<void> {
   shuttingDown = true;
   privacyLedger()?.flush();
   setTimeout(() => process.exit(0), STOP_WATCHDOG_MS).unref();
+  await tailnodes.stopAll().catch(() => {});
   for (const c of companions.all()) await c.stop();
   for (const sp of memberSpaces.values()) for (const c of sp.companions.all()) await c.stop().catch(() => {});
   // Phase 87: the computers' connections close (their apps reconnect when Sara is back).
@@ -2391,8 +2448,6 @@ async function shutdown(): Promise<void> {
   backupTimer.stop();
   // A running tick's snapshot is drained by beginBackupShutdown below; its maintenance stops at shuttingDown.
   await Promise.race([backupTickRunning, new Promise((r) => setTimeout(r, 5000).unref())]);
-  bridges?.telegram?.stop();
-  bridges?.discord?.stop();
   mcp.stopAll();
   storeClient?.stop();
   await pluginManager?.stopAll().catch(() => {});

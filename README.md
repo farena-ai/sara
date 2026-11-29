@@ -24,7 +24,7 @@
 
 **Update:** on a Linux server `sudo sara update` (backs up first, rolls back if she doesn't answer) · Docker: `sudo git pull && sudo docker compose up -d --build` · Windows and Mac apps: Settings → Privacy & system → Updates · Android: Google Play. [Upgrading](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.54.0, [Watch videos together, and companions with their own names in Discord](https://github.com/farena-ai/sara/releases/tag/v3.54.0). Watch a YouTube video together beside the chat: she follows the captions, or a transcript you paste, around where the video is. In a linked Discord channel each companion posts under her own name, and documents and voice notes work in linked rooms. Easy start finds AMD and Intel graphics. [See what changed](#whats-new)
+> **Status:** 3.55.0, [Every companion has her own connections](https://github.com/farena-ai/sara/releases/tag/v3.55.0). Each companion now has her own Discord and Telegram bot, her own email, calendars and accounts, and can have her own Tailscale device, so a second companion acts on her own. Tailscale moved to Apps and services, with an easy install, a checklist that checks itself and Update Tailscale. [See what changed](#whats-new)
 >
 > Windows installer: unsigned ([SmartScreen guidance](docs/INSTALL.md)). The macOS release process requires signed and notarized downloads; each build is qualified separately. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [home-screen web app](docs/PHONE.md).
 
@@ -164,20 +164,21 @@ Recent releases · 6 November 2026. [Full changelog](CHANGELOG.md) · [All downl
 
 | Release | What changed for you |
 |---|---|
+| **[3.55.0](https://github.com/farena-ai/sara/releases/tag/v3.55.0)** | **Every companion has her own connections** — Her own Discord and Telegram bots and chat plugins; her own email, calendars, Google, Spotify, GitHub, Home Assistant and phone line (Share with for yours); moved-in models stay hers; Tailscale in Apps and services with her own device, an easy install, a self-checking checklist and Update Tailscale. |
 | **[3.54.0](https://github.com/farena-ai/sara/releases/tag/v3.54.0)** | **Watch videos together, and companions with their own names in Discord** — Watch a YouTube video together (captions or a pasted transcript, her place by the time); each companion under her own name in Discord; documents and voice notes in linked rooms; Easy start finds AMD, Intel and Apple graphics; Your day learned in six languages; the Mac command sandbox checked on a real Mac; surer next-message guesses. |
 | **[3.53.0](https://github.com/farena-ai/sara/releases/tag/v3.53.0)** | **Back in without the server, and her day follows yours** — Lost your token? (recovery codes, passkey, email link, chat code); Your day for night and evening workers; Suggest my next message (Tab); group chats in Telegram groups and Discord channels; reading together beside the chat; easy start with no terminal; her look with OpenAI images or ComfyUI; commands on Windows can't read her data; Grok skips its own useless tools. |
 | **[3.52.0](https://github.com/farena-ai/sara/releases/tag/v3.52.0)** | **She comes alive: video loops from her look, everywhere and in calls** — Video loops made from her look (idle, listening, greeting, laugh; moods optional) on your computer with ComfyUI or with Grok Imagine video; her moving picture everywhere it fits; livelier video calls; a monthly limit for her videos; Moving video On / Wi-Fi only / Off per companion. |
-| **[3.51.1](https://github.com/farena-ai/sara/releases/tag/v3.51.1)** | **Grok replies that use her tools no longer stall** — A patch: with Grok on your subscription, a reply that needed her memory or another of her tools no longer stops for five minutes (Sara waited for Grok's own built-in tools too). |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara knows who you're linked with, and names follow renames](docs/MESSAGES.md)** — Linked friends awareness (names, unread counts, times, request kinds; never message text; switch in Messages settings); one friend-name lookup for all friend tools; signed rename events with "formerly" names for 30 days; Rename in a chat's Options. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Settings and the new windows open again](docs/MONEY.md)** — Settings, Health, Family and every window after Money open again; a test now checks every window in the page is closed. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Earlier 2.6x releases</b>: 3.51.0 back to 2.61.5</summary>
+<summary><b>Earlier 2.6x releases</b>: 3.51.1 back to 2.61.5</summary>
 
 | Release | What changed for you |
 |---|---|
+| **[3.51.1](https://github.com/farena-ai/sara/releases/tag/v3.51.1)** | **Grok replies that use her tools no longer stall** — A patch: with Grok on your subscription, a reply that needed her memory or another of her tools no longer stops for five minutes (Sara waited for Grok's own built-in tools too). |
 | **[3.51.0](https://github.com/farena-ai/sara/releases/tag/v3.51.0)** | **Personality tuning for companion mode, her look at a glance** — Personality tuning for companion mode (Relationship page, with Adult mode on); her look now on the Look page, the style kept, a whole-set rebuild, her picture updated everywhere at once, the round picture framed on her face for close photo looks. |
 | **[3.50.0](https://github.com/farena-ai/sara/releases/tag/v3.50.0)** | **Separate companions, one model switch, a stronger code review** — Companions as separate identities (planner, companion side, My details, projects, look, which mail and Google accounts each may use; models and tool rules follow your main companion until changed); one model switch in the message box; switch companions from her face at the bottom left; a stronger review of coding work with a separate Review model. |
 | **[3.49.2](https://github.com/farena-ai/sara/releases/tag/v3.49.2)** | **Moving in from another agent no longer stops on a long relationship section** — A patch: a long relationship section in an old agent's personality files no longer stops the move-in (the rest becomes her notes); a stopped import is reported on the review instead of the review quietly showing again. |

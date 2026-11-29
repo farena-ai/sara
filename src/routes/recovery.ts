@@ -15,6 +15,7 @@
 //   POST   /api/recovery/not-me        → every other device signed out, a new token for this one
 //   POST   /api/recovery/notice-ok     → "It was me"
 // Email and chat are the owner's (a household member gets codes and passkeys, in their own space only).
+import { serverBotsApp } from '../bridges/own-bots.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AppContext } from '../chat.ts';
 import { cookies, clientIp, HttpError, readJson, send } from '../http.ts';
@@ -74,8 +75,10 @@ export function createRecoveryRoutes(d: RecoveryDeps): {
   const chats = (): ('telegram' | 'discord')[] => {
     if (member) return [];
     const out: ('telegram' | 'discord')[] = [];
-    if (app.bridges?.telegram && telegramSettings(app).ownerChatId) out.push('telegram');
-    if (app.bridges?.discord && discordSettings(app).ownerUserId) out.push('discord');
+    // T87: sign-in codes and security notices go through the main companion's own bots.
+    const sb = serverBotsApp(app);
+    if (sb.bridges?.telegram && telegramSettings(sb).ownerChatId) out.push('telegram');
+    if (sb.bridges?.discord && discordSettings(sb).ownerUserId) out.push('discord');
     return out;
   };
   const when = (iso: string): string => {
@@ -94,8 +97,8 @@ export function createRecoveryRoutes(d: RecoveryDeps): {
     app.events?.publish({ type: 'token-recovered' } as never);
     await app.push?.notifyOwner(tr('Owner token reset'), `${line} ${tr('If this wasn’t you, open Sara and press “This wasn’t me”: every device is signed out.')}`, '', 'token-recovered').catch(() => undefined);
     const chat = `${line} ${tr('If this wasn’t you, reply “not me” here: every device is signed out and that token stops working.')}`;
-    await app.bridges?.telegram?.toOwner(chat).catch(() => false);
-    await app.bridges?.discord?.toOwner(chat).catch(() => false);
+    await serverBotsApp(app).bridges?.telegram?.toOwner(chat).catch(() => false);
+    await serverBotsApp(app).bridges?.discord?.toOwner(chat).catch(() => false);
   }
 
   /** The same steps for every way after the proof: this device signs in and gets the token once. */
@@ -170,7 +173,7 @@ export function createRecoveryRoutes(d: RecoveryDeps): {
       const code = recovery.issue('chat');
       const text = tr('Your code to get back in to Sara: {code}. It works once, for {n} minutes. Not you? Ignore this: nobody gets in without it.', { code, n: minutes });
       let ok = false;
-      for (const ch of chats()) ok = (await app.bridges?.[ch]?.toOwner(text).catch(() => false)) === true || ok;
+      for (const ch of chats()) ok = (await serverBotsApp(app).bridges?.[ch]?.toOwner(text).catch(() => false)) === true || ok;
       if (!ok) throw new HttpError(502, 'The chat could not be reached. Try another way.');
       return void send(res, 200, { sent: true, minutes }), true;
     }
@@ -228,8 +231,8 @@ export function createRecoveryRoutes(d: RecoveryDeps): {
       auth.signOut('others', id);
       d.prunePush();
       console.log('Sara: "This wasn\'t me": every other device was signed out.');
-      void app.bridges?.telegram?.toOwner(tr('You pressed “This wasn’t me”: every other device is signed out and there is a new owner token.')).catch(() => false);
-      void app.bridges?.discord?.toOwner(tr('You pressed “This wasn’t me”: every other device is signed out and there is a new owner token.')).catch(() => false);
+      void serverBotsApp(app).bridges?.telegram?.toOwner(tr('You pressed “This wasn’t me”: every other device is signed out and there is a new owner token.')).catch(() => false);
+      void serverBotsApp(app).bridges?.discord?.toOwner(tr('You pressed “This wasn’t me”: every other device is signed out and there is a new owner token.')).catch(() => false);
       return void send(res, 200, { token: out.token, ...view(req) }), true;
     }
     if (b === 'email' && member) throw new HttpError(403, 'Only the owner of this server can use this.', { ownerOnly: true });

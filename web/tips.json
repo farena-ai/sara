@@ -2155,6 +2155,10 @@
       "Spotify: she can search, see what is playing and your playlists, and if you allow it make playlists or control playback.",
       "spotify"
     ],
+    "co-tailscale": [
+      "Tailscale: reach her from your phone anywhere, privately. Install and update Tailscale here, and give each companion her own Tailscale device with her own address and sign-in.",
+      "phone"
+    ],
     "ab-home": [
       "Home Assistant: she can see your lights, sensors and thermostat, and change things after you approve.",
       "home"

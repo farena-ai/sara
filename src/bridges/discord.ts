@@ -41,7 +41,8 @@ import { afterTurnExtras, askerLanguage, BUSY_COMMANDS, chatButton, chatsSetting
 import { channelProjectId, discordRoomName, noteRoom, roomOf, roomStale } from './rooms.ts';
 import { deleteLine, editLine, keepRoomByKey, leftRoom, logLine, maybeSummarize, noteHerLine, reading, setSeesAll, type KeepRoom, type Who } from './keepup.ts';
 import { roomTurn } from './now.ts';
-import { answerLinkedRoom, DOCS_OWNER_ONLY_LINE, linkedChatGone, linkedPersonChanged, linkedRoom, roomCalled, serverRooms, speakerLine } from './group-room.ts';
+import { answerLinkedRoom, DOCS_OWNER_ONLY_LINE, linkedChatGone, linkedElsewhere, linkedPersonChanged, linkedRoom, roomCalled, serverRooms, speakerLine } from './group-room.ts';
+import { botVaultKey, botVaultOf, TOKEN_TAKEN_START, tokenTakenBefore } from './own-bots.ts';
 import { decideAnyCompanion } from '../group-round.ts';
 import type { GroupRoom } from '../group.ts';
 
@@ -109,7 +110,7 @@ export const DISCORD_INTENTS = (1 << 9) | (1 << 12) | (1 << 15);
 /** T78: GUILD_MEMBERS (privileged: "Server Members Intent"), asked for only while a channel is linked to a group chat. */
 export const DISCORD_MEMBERS_INTENT = 1 << 1;
 /** T78: a linked channel's webhook (its id and token: a secret, like the bot token), in the vault. */
-export const discordHookVault = (channelId: string): string => `bridge:discord:hook:${channelId}`;
+export const discordHookVault = (channelId: string, companionId?: string): string => `${botVaultKey('discord', companionId)}:hook:${channelId}`;
 /** T78: after a webhook could not be made, the next try waits this long (or until the chat is linked again). */
 const HOOK_RETRY_MS = 10 * 60_000;
 /** T78: what the room settings say about a linked channel (English; the app shows them in its language). */
@@ -268,7 +269,8 @@ export class DiscordBridge {
   }
 
   get #token(): string | undefined {
-    return this.#app.vault.get(DISCORD_VAULT);
+    // T87: her own bot (the main companion keeps the server's old vault name).
+    return this.#app.vault.get(botVaultOf(this.#app, 'discord'));
   }
 
   status(): { running: boolean; bot: string | null; linked: boolean; error: string | null; menu: { at: string | null; error: string | null } | null } {
@@ -376,6 +378,12 @@ export class DiscordBridge {
     this.#members = undefined;
     this.#hookState.clear();
     if (!discordSettings(this.#app).enabled || !this.#token) return;
+    // T87: two companions never run the same bot (the one before her in the list keeps it).
+    const taken = tokenTakenBefore(this.#app, 'discord', this.#token);
+    if (taken) {
+      this.#error = TOKEN_TAKEN_START.replace('{name}', taken.persona.name);
+      return;
+    }
     // Phase 67: Discord is on the internet: paused while nothing may leave this computer.
     if (privateLocalOn()) {
       this.#error = 'Paused in private local mode.';
@@ -926,7 +934,7 @@ export class DiscordBridge {
   #hookOf(channelId: string): { id: string; token: string } | undefined {
     let raw: string | undefined;
     try {
-      raw = this.#app.vault.get(discordHookVault(channelId));
+      raw = this.#app.vault.get(discordHookVault(channelId, this.#app.companionId));
     } catch {
       return undefined;
     }
@@ -944,7 +952,7 @@ export class DiscordBridge {
     this.#hookState.delete(channelId);
     if (!h) return;
     try {
-      this.#app.vault.delete(discordHookVault(channelId));
+      this.#app.vault.delete(discordHookVault(channelId, this.#app.companionId));
     } catch {
       /* a vault that can't be written keeps it; it is still never logged */
     }
@@ -968,7 +976,7 @@ export class DiscordBridge {
       const mine = (Array.isArray(list) ? list : []).find((w) => w.type === 1 && w.id && w.token && ((this.#appId && w.application_id === this.#appId) || w.user?.id === this.#me?.id));
       const made = mine ?? (await this.#rest<DWebhook>('POST', `/channels/${channelId}/webhooks`, { name: hookName(`${this.#app.persona.name} group chat`) }));
       if (!made?.id || !made.token) throw new Error('no webhook');
-      this.#app.vault.set(discordHookVault(channelId), JSON.stringify({ id: made.id, token: made.token }));
+      this.#app.vault.set(discordHookVault(channelId, this.#app.companionId), JSON.stringify({ id: made.id, token: made.token }));
       this.#hookState.delete(channelId);
       return { id: made.id, token: made.token };
     } catch (err) {
@@ -993,7 +1001,7 @@ export class DiscordBridge {
       if (res.status === 404 || res.status === 401) {
         // Deleted in Discord: forgotten here; the next reply makes a new one.
         try {
-          this.#app.vault.delete(discordHookVault(channelId));
+          this.#app.vault.delete(discordHookVault(channelId, this.#app.companionId));
         } catch {
           /* kept, never logged */
         }
@@ -1111,6 +1119,8 @@ export class DiscordBridge {
     if (msg.author.id === this.#me?.id) return; // her own messages (and her own webhooks; send() logs them)
     // T78: the companions' own posts through a linked channel's webhook.
     if (msg.webhook_id && msg.webhook_id === this.#hookOf(msg.channel_id)?.id) return;
+    // T87: a channel linked to a group chat through another companion's bot is that bot's: hers stays quiet there.
+    if (msg.guild_id && linkedElsewhere(this.#app, 'discord', msg.channel_id)) return;
     // Phase 110 (CH4): in a room she keeps up with, every line is logged first (before the bot guard and the called check).
     this.#passive(msg);
     const cfg = discordSettings(this.#app);

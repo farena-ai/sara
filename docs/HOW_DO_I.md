@@ -2,7 +2,7 @@
 
 <!-- Generated from web/howto.json by node scripts/gen-guide.ts. Edit howto.json, not this file. -->
 
-Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 256 of
+Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 259 of
 them in one place. In the app, open the box and press **Show me** to see the control it talks about. New here? Start with
 [Start here](START_HERE.md); writing code with her? [For coders](FOR_CODERS.md).
 
@@ -1101,6 +1101,25 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Press Sign out all other devices.
 2. Or make a new token with Make a new token.
+
+### Tailscale
+
+**How do I reach her from my phone away from home?**
+
+1. Press Install Tailscale if it is missing, and say yes.
+2. Sign in with the link or scan the code on your phone.
+3. Install Tailscale on the phone and sign in with the same account.
+4. Open her address from the phone; the checklist ticks each step.
+
+**How do I give a companion her own Tailscale device?**
+
+1. Open her, then this page.
+2. Press Give her her own Tailscale device and sign it in.
+
+**How do I update Tailscale?**
+
+1. Press Update Tailscale when it says a newer version is out.
+2. Or turn on Let Tailscale update itself.
 
 ## Settings → Skills & tools
 

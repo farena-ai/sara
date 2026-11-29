@@ -39,6 +39,8 @@ export const usePathOf = (v: unknown): UsePath => (USE_PATHS.includes(v as UsePa
 
 export interface Settings {
   providers: ProviderConfig[];
+  /** T88: a non-main companion's own providers (the ones she brought when she moved in), listed for her only. */
+  ownProviders?: ProviderConfig[];
   defaultProviderId?: string;
   defaultModel?: string;
   /** What Sara should call the owner. */
@@ -271,6 +273,8 @@ export interface Settings {
   calls?: Partial<import('./calls.ts').CallRules>;
   /** Phase 29: the owner's Home Assistant address (the access token is in the vault). */
   home?: { url: string; voice?: { id: string; say: string }[] };
+  /** R5: phone calls (src/phone-calls.ts); T88: each companion's own line. */
+  phoneCalls?: Partial<import('./phone-calls.ts').PhoneCallSettings>;
   /** Phase 31: each companion keeps her own planner (T62: the default) or all share the first one's. */
   companionPlanner?: 'shared' | 'separate';
   /** Phase 44: one library per companion (default) or one shared by all. */

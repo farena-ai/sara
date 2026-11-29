@@ -2,9 +2,11 @@
 // can be linked to one of the app's group chats (src/group.ts): a message there that calls on the
 // room (her bot named or replied to, a member named, @all) gets a normal group round
 // (src/group-round.ts) and each companion's reply is posted by the one bot with her name in front
-// ("Mia: …"; Telegram has one bot per server). T78: on Discord each companion speaks with her own
+// ("Mia: …"; on Telegram one bot carries the room). T78: on Discord each companion speaks with her own
 // name (and, when it is public, her picture) through one webhook per linked channel, when her bot
 // may make one; the name prefix is the fallback.
+// T87: every companion has her own bots; a linked chat is carried by the bot of the companion that
+// linked it (`GroupLink.via`), and the other companions' bots stay quiet there.
 //
 // T78 also: documents and voice notes in rooms. The owner's documents go to each member's own
 // library (her own copy, as photos do) and count as outside words in every copy (src/taint.ts);
@@ -50,22 +52,70 @@ export interface LinkPlace {
   adult: boolean;
   /** The group chat it is linked to now, if any. */
   linkedTo: string | null;
+  /** T87: the companion whose bot has been there (and carries the chat once it is linked). */
+  via: string;
 }
 
-/** The Telegram groups and Discord channels the main companion's bot has seen (the B3 rooms table). */
+const viaOf = (app: Pick<AppContext, 'companionId'>): string => app.companionId ?? 'main';
+
+/** The Telegram groups and Discord channels a companion's own bot has seen (the B3 rooms table). */
 export function linkablePlaces(main: AppContext, rs: GroupRooms = serverRooms(main)): LinkPlace[] {
   const rows = roomsDb(main).prepare("SELECT bridge, key, title, parent_title, adult FROM rooms WHERE kind = 'room' AND bridge IN ('telegram', 'discord') ORDER BY updated_at DESC LIMIT 200").all() as { bridge: RoomBridge; key: string; title: string; parent_title: string | null; adult: number }[];
-  return rows.map((r) => ({ bridge: r.bridge, key: r.key, title: r.bridge === 'discord' ? `#${r.title}${r.parent_title ? ` · ${r.parent_title}` : ''}` : r.title, adult: Number(r.adult) === 1, linkedTo: rs.byLink(r.bridge, r.key)?.id ?? null }));
+  return rows.map((r) => ({ bridge: r.bridge, key: r.key, title: r.bridge === 'discord' ? `#${r.title}${r.parent_title ? ` · ${r.parent_title}` : ''}` : r.title, adult: Number(r.adult) === 1, linkedTo: rs.byLink(r.bridge, r.key)?.id ?? null, via: viaOf(main) }));
 }
 
-/** The group chat a bridge chat is linked to (only the main companion's bridges carry rooms). */
-export function linkedRoom(app: AppContext, bridge: RoomBridge, key: string): GroupRoom | undefined {
+/**
+ * T87: the places every companion's bot has seen (the first companion first; a chat two bots share
+ * is listed once, for the first of them). Each is linked through that companion's own bot.
+ */
+export function linkablePlacesAll(apps: AppContext[], rs: GroupRooms): LinkPlace[] {
+  const seen = new Set<string>();
+  const out: LinkPlace[] = [];
+  for (const a of apps) {
+    let list: LinkPlace[] = [];
+    try {
+      list = linkablePlaces(a, rs);
+    } catch {
+      continue;
+    }
+    for (const p of list) {
+      const k = `${p.bridge}|${p.key}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+/** The link of a bridge chat, in whichever room has it. */
+function linkOf(app: AppContext, bridge: RoomBridge, key: string): { room: GroupRoom; via: string } | undefined {
   if (app.member || app.demo) return undefined;
   try {
-    return serverRooms(app).byLink(bridge, key);
+    const room = serverRooms(app).byLink(bridge, key);
+    const l = room?.links?.find((x) => x.bridge === bridge && x.key === key);
+    return room && l ? { room, via: l.via ?? 'main' } : undefined;
   } catch {
     return undefined;
   }
+}
+
+/** The group chat a bridge chat is linked to, when it is linked through this companion's own bot. */
+export function linkedRoom(app: AppContext, bridge: RoomBridge, key: string): GroupRoom | undefined {
+  const l = linkOf(app, bridge, key);
+  return l && l.via === viaOf(app) ? l.room : undefined;
+}
+
+/** T87: the chat is linked to a group chat through another companion's bot (her own bot stays out of it). */
+export function linkedElsewhere(app: AppContext, bridge: RoomBridge, key: string): boolean {
+  const l = linkOf(app, bridge, key);
+  return Boolean(l && l.via !== viaOf(app));
+}
+
+/** T87: the app of the companion whose bot carries a link (the main companion's for old links). */
+export function linkApp(main: AppContext, link: { via?: string }): AppContext | undefined {
+  const id = link.via ?? 'main';
+  return main.companions?.get(id)?.app ?? (id === viaOf(main) ? main : undefined);
 }
 
 /** Each member's app by id (the main companion's own app included). */
@@ -112,8 +162,9 @@ export function publicAvatar(app: AppContext): string | undefined {
 }
 
 /** T78: what the room settings say about a linked chat (English; the app shows them in its language). */
-export function linkNotes(main: AppContext, link: { bridge: string; key: string }): string[] {
-  const b = main.bridges;
+export function linkNotes(main: AppContext, link: { bridge: string; key: string; via?: string }): string[] {
+  // T87: the notes of the bot that carries it (the companion that linked it).
+  const b = linkApp(main, link)?.bridges;
   if (link.bridge === 'telegram') return b?.telegram?.privacyOff() === true ? [] : [TG_PRIVACY_NOTE];
   if (link.bridge === 'discord') return b?.discord?.roomNotes(link.key) ?? [];
   return [];

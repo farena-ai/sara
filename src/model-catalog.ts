@@ -443,8 +443,14 @@ export class ModelCatalog {
   #save() {
     atomicWrite(this.#file, `${JSON.stringify(this.#data, null, 1)}\n`);
   }
+  /** T88: the server's providers and each companion's own (moved in with her), each id once. */
+  #providers(): ProviderConfig[] {
+    const out = [...this.#o.settings.get().providers];
+    for (const c of this.#o.companions?.() ?? []) for (const p of c.settings.get().ownProviders ?? []) if (!out.some((x) => x.id === p.id)) out.push(p);
+    return out;
+  }
   #config(id: string) {
-    return this.#o.settings.get().providers.find((p) => p.id === id);
+    return this.#providers().find((p) => p.id === id);
   }
   /** Hardening L1: an Ollama daemon by its own answer to /api/version (probed at a check), never by its name. */
   isDaemon(config: ProviderConfig): boolean {
@@ -764,7 +770,7 @@ export class ModelCatalog {
     let changed = false;
     for (const use of modelUses(this.#o.settings, this.#o.companions?.() ?? [])) {
       if (!this.isRetired(use.providerId, use.model)) continue;
-      const config = s.providers.find((p) => p.id === use.providerId);
+      const config = this.#config(use.providerId);
       const by = this.#byWhom(config, use.model);
       const replacement = auto ? pickReplacement(use.model, this.view(use.providerId).models, use.job, { local: config?.local }) : undefined;
       if (replacement) {
@@ -793,12 +799,12 @@ export class ModelCatalog {
     const auto = s.modelAutoSwitch !== false;
     return modelUses(this.#o.settings, this.#o.companions?.() ?? [])
       .filter((u) => this.isRetired(u.providerId, u.model))
-      .map((u) => this.#stuck(u, this.#byWhom(s.providers.find((p) => p.id === u.providerId), u.model), auto));
+      .map((u) => this.#stuck(u, this.#byWhom(this.#config(u.providerId), u.model), auto));
   }
 
   /** Hardening L1: providers whose last check looked like a glitch (a much shorter list). */
   warnings(): ModelListWarning[] {
-    const ids = new Set(this.#o.settings.get().providers.map((p) => p.id));
+    const ids = new Set(this.#providers().map((p) => p.id));
     return Object.entries(this.#data.providers).filter(([id, p]) => ids.has(id) && p.warning).map(([, p]) => p.warning!);
   }
 
@@ -825,9 +831,8 @@ export class ModelCatalog {
     this.#ticking = true;
     try {
       const now = this.#now().getTime();
-      const due = this.#o.settings
-        .get()
-        .providers.filter((p) => this.options(p.id).keepCurrent)
+      const due = this.#providers()
+        .filter((p) => this.options(p.id).keepCurrent)
         // Phase 67: in private local mode only lists on this computer are checked (the rest would be blocked anyway).
         .filter((p) => !privateLocalOn() || (outboundAllowed(p.baseUrl) && !SUBSCRIPTION_KINDS.includes(p.kind)))
         .map((p) => ({ id: p.id, d: this.#data.providers[p.id] }))

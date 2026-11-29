@@ -5,6 +5,22 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.55.0 (2026-11-29): Every companion has her own connections
+
+- New: every companion has her own chat connections: her own Telegram and Discord bot (her own token, switch, link to you, rooms and settings) and her own accounts in the chat plugins (Signal, WhatsApp, Matrix, Slack, Teams, iMessage, email). Your first companion keeps the bots she has. Each Settings page, health line and Today shows only that companion's own.
+- New: each companion has her own email, calendars, Google and Spotify accounts. While another companion is open, Settings → Email and calendar connects her own; her tools, Today, briefing and inbox helper use only hers. Your first companion keeps the accounts she has now.
+- New: each companion has her own GitHub token, Home Assistant and phone line too. Your Home Assistant can be shared with another companion in one tick; two companions never share one phone number.
+- New: Tailscale has its own tile in Settings → Connections → Apps and services (Use Sara away from home moved there; Devices and sign-in links to it, and old links land on it).
+- New: each companion can have her own Tailscale device, with her own name on your tailnet (like "stacy-sara"), her own sign-in and her own private https address; the first companion keeps using this computer's Tailscale.
+- New: Install Tailscale from the Tailscale page: the official installer from Tailscale's website with its size, checked to be signed by Tailscale on Windows and macOS; on Linux the official install command.
+- New: a bot token another companion already uses is refused, with her name, so two companions never run the same bot.
+- New: `sara companion connect <name> <discord|telegram|…> --token-stdin` sets a companion's own bot on a server without the web page (the token comes on stdin and is never printed); `sara companion connections <name>` lists what is set.
+- Fixed: a second companion's Telegram and Discord pages showed the first companion's bot as hers ("connected" while her own bot was offline).
+- New: "Share with" on your own accounts (your mailbox, your calendar): pick which companions may also use one, or all of them. Nothing is shared unless you tick it.
+- Fixed: the model providers a companion brought when she moved in no longer show up in every companion's model list; they are hers.
+- New: the Tailscale page shows its version and when a newer one is out, with Update Tailscale (Tailscale's own updater) and Let Tailscale update itself.
+- New: a three-step checklist that checks itself (this computer on your tailnet, your phone on your tailnet, her address opens), with plain words and Fix it for a signed-out device, an expiring or expired key, MagicDNS or HTTPS certificates off, and a firewall.
+
 ## 3.54.0 (2026-11-29): Watch videos together, and companions with their own names in Discord
 
 - New: watch a YouTube video together (Library → Watch a video together, or the Video tab of Read together). The video plays beside the chat; Sara reads its public captions once (no account, nothing paid) and her reply comes with what was just said around where the video is. She can jump the video to a line or a time, Where were we keeps the video and the time, and a video without captions says so plainly. When YouTube does not hand out the captions, you can paste the video's transcript (on YouTube: … → Show transcript) and she follows that instead.

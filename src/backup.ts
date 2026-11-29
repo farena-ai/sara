@@ -157,6 +157,8 @@ function walk(root: string, dir: string, out: FileRef[], sideDbs?: Set<string>):
     if (dir !== root && /^companions\/[^/]+\/sara\.db(-wal|-shm)?$/.test(rel)) continue;
     // T62: another companion's code snapshots (her own projects' undo copies) stay out, like the first's.
     if (/^(members\/[^/]+\/)?companions\/[^/]+\/snapshots$/.test(rel)) continue;
+    // T89: a companion's own Tailscale device (its keys): a restored copy signs in again, never a cloned device.
+    if (/^(companions\/[^/]+\/)?tailscale-node$/.test(rel)) continue;
     // Phase 71: household members' databases (members/<id>/sara.db and their companions') too.
     if (/^members\/[^/]+\/(companions\/[^/]+\/)?sara\.db(-wal|-shm)?$/.test(rel)) continue;
     const st = statSync(full, { throwIfNoEntry: false });

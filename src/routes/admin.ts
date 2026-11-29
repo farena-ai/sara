@@ -328,7 +328,7 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
         // Model tests: turning "test new models" on looks at the models on your own hardware now.
         if (!autoNewBefore && patch.modelTests?.autoNew === true) for (const p of app.settings.get().providers) void app.modelTests?.afterListRefresh(p.id).catch(() => undefined);
         // Phase 107: the owner's command menus follow his app language.
-        if (appLanguage(app.settings.get()) !== langBefore) for (const b of [app.bridges?.telegram, app.bridges?.discord]) void b?.registerMenus().catch(() => undefined);
+        if (appLanguage(app.settings.get()) !== langBefore) for (const a of app.companions?.all().map((x) => x.app) ?? [app]) for (const b of [a.bridges?.telegram, a.bridges?.discord]) void b?.registerMenus().catch(() => undefined); // T87: every companion's own bots
         return send(res, 200, { ok: true });
       }
     }

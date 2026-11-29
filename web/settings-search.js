@@ -73,9 +73,11 @@ export const SETTINGS_KEYWORDS = {
   // 3.0.3: where a new phone or computer gets its sign-in code. Words in all six app languages (the
   // titles and labels are matched in the app's language already; these are what people type instead).
   'dh-devices': ['code', 'sign-in code', 'pairing', 'pair', 'pair a device', 'add device', 'add a device', 'add computer', 'add phone', 'add a phone or computer', 'new device', 'sign in another device', 'another device', 'desktop apps', 'qr', 'qr code', 'passkey', 'two-step',
-    // 3.3.0: adding a computer, and reaching her away from home (Tailscale) are on this page too.
-    'add a computer', 'add desktop', 'add a desktop', 'pairing code', 'away from home', 'tailscale', 'use on my phone outside', 'outside the house', 'from anywhere',
+    // 3.3.0: adding a computer is on this page too (T89: reaching her away from home moved to co-tailscale).
+    'add a computer', 'add desktop', 'add a desktop', 'pairing code',
     'codigo', 'emparejar', 'vincular', 'anadir dispositivo', 'otro dispositivo', 'jumeler', 'appairer', 'ajouter un appareil', 'autre appareil', 'koppeln', 'gerat hinzufugen', 'anderes gerat', 'codice', 'associa', 'abbina', 'aggiungi dispositivo', 'altro dispositivo', 'parear', 'emparelhar', 'adicionar dispositivo', 'outro dispositivo'],
+  // T89: Apps and services → Tailscale (each companion's own device; Use Sara away from home).
+  'co-tailscale': ['tailscale', 'tailnet', 'away from home', 'use on my phone outside', 'outside the house', 'from anywhere', 'remote access', 'magicdns', 'vpn', 'her own address'],
   'co-phone': ['notifications', 'push', 'phone app', 'android', 'iphone', 'talk tile', 'connect the phone app', 'get the app', 'android app', 'put her on my phone'],
   'desktop-app': ['windows app', 'desktop app', 'mac app', 'tray', 'shortcut', 'screen companion', 'error help'],
 };
@@ -138,7 +140,8 @@ export function rankPages(q, pages) {
     const at = plain.indexOf(p.id);
     return { p, i, exact, tier: exact ? tierOf(p) || 1 : at >= 0 ? 0.5 + at / 100 : tierOf(p) };
   });
-  const rank = (x) => (x.exact ? 0 : x.tier);
+  // T89: a page named exactly what was typed comes before pages that only list it as a keyword.
+  const rank = (x) => (x.exact ? (foldText(x.p.title) === phrase ? -1 : 0) : x.tier);
   const strong = scored.filter((x) => x.tier).sort((a, b) => rank(a) - rank(b) || a.tier - b.tier || a.i - b.i);
   if (strong.length) return strong.map((x) => x.p);
   for (const ok of [(p) => any(p.head ?? ''), (p) => all(p.body ?? ''), (p) => any(p.body ?? '')]) {

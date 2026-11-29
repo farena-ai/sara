@@ -21,8 +21,11 @@ test('reach UI: Connect the Sara phone app sits on Phone and notifications (wher
   assert.match(app, /if \(pick === 'co-phone' && !inPhoneApp\(navigator\.userAgent\)\) void renderPhoneConnect\(\$\('#reach-phone'\)\)/);
   const dev = page('dh-devices');
   assert.match(dev, /id="pair-noreach"/);
-  assert.match(dev, /id="reach-away-h">Use Sara away from home/);
-  assert.match(dev, /<div id="reach-away" class="rch-host"/);
+  // T89: Use Sara away from home is on Apps and services → Tailscale; Devices and sign-in links to it.
+  assert.match(dev, /id="reach-away-open"/);
+  const ts = page('co-tailscale');
+  assert.match(ts, /id="reach-away-h" hidden>Use Sara away from home/);
+  assert.match(ts, /<div id="reach-away" class="rch-host"/);
   // Where to get the app: Google Play. GitHub releases carry no Android app, so no dead download link.
   for (const s of [dev, reach]) {
     assert.match(s, /https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.backstagecoding\.sara/);
@@ -64,7 +67,7 @@ test('reach UI: findable by Ctrl K and the settings search; turning access on as
 });
 
 test('reach UI: the new tip is short enough in every language', () => {
-  const tip = /id="reach-away-h">Use Sara away from home <button type="button" class="tip" data-tip="([^"]+)"/.exec(html)![1];
+  const tip = /id="reach-away-h" hidden>Use Sara away from home <button type="button" class="tip" data-tip="([^"]+)"/.exec(html)![1];
   assert.ok(tip.length <= 260);
   for (const l of ['es', 'fr', 'de', 'pt-BR', 'it']) {
     const m = new RegExp(`^${JSON.stringify(tip).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: (".*")`, 'm').exec(read('web', 'i18n', `${l}.json`));

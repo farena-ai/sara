@@ -31,6 +31,11 @@
 #   sara selfcode off | on   turn her code changes off entirely (the helper refuses) or on again
 #   sara selfcode lock | unlock   lock: the owner can't turn them on from Settings (off always works)
 #   sara selfcode reapply    put the changes back after running install.sh by hand
+#   sara companion list      the companions here (name and id)
+#   sara companion connections <name>   a companion's own chat connections (never a secret)
+#   sara companion connect <name> <discord|telegram|signal|…> --token-stdin
+#                            her own bot: the token comes on stdin (printf %s "$TOKEN" | sudo sara …),
+#                            is stored in her vault and never printed; restart Sara so it starts
 #   sara version
 #
 # Several Saras on one server: each has her own copy of this command, named after her
@@ -370,6 +375,8 @@ case "${1:-help}" in
     cp -R --no-dereference "$1" "$d/$name" && chown -R "$NAME":"$NAME" "$d" && chmod 700 "$d"
     shift; as_sara submit "$d/$name" "$@" || true
     rm -rf "$d" ;;
+  # T87: a companion's own chat connections (the token comes on stdin, never as an argument).
+  companion) need_root companion; shift; as_sara companion "$@" ;;
   version) echo "Sara $(app_version)$([[ $NAME == sara ]] || echo " ($NAME)")" ;;
   instances) instances ;;
   backup)

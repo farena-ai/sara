@@ -12,7 +12,7 @@ export const TILE_GROUPS = [
   { id: 'dev', label: t('For developers') },
 ];
 /** Two letters on a tile (brands keep their usual short form). */
-const MARK = Object.fromEntries('co-telegram=Tg co-discord=Dc co-whatsapp=Wa co-signal=Si co-imessage=iM co-matrix=Mx co-slack=Sl co-teams=Te co-email=@ co-pickup=Pu ab-mail=Ma ab-google=G ab-home=HA ab-github=Gh co-spotify=Sp ab-search=Ws ab-data=Ds co-apps=Ap co-agents=Ag co-hooks=Wh'.split(' ').map((x) => x.split('=')));
+const MARK = Object.fromEntries('co-telegram=Tg co-discord=Dc co-whatsapp=Wa co-signal=Si co-imessage=iM co-matrix=Mx co-slack=Sl co-teams=Te co-email=@ co-pickup=Pu ab-mail=Ma ab-google=G ab-home=HA ab-github=Gh co-spotify=Sp co-tailscale=Ts ab-search=Ws ab-data=Ds co-apps=Ap co-agents=Ag co-hooks=Wh'.split(' ').map((x) => x.split('=')));
 export const tileMark = (id, title = '') => MARK[id] ?? title.slice(0, 2);
 /** A tile's caption: her own mailbox reads "Her own email" on the hub (its page keeps its title). */
 const CAPTION = { 'co-email': t('Her own email') };

@@ -29,6 +29,11 @@ ready, so nothing was called" with the number and a script), the errand step (th
 the number and what to say), and the webhooks (404 without credentials; calls are rejected while
 switched off).
 
+**Each companion her own line (T88).** The main companion keeps today's line. Another companion sets
+up her own (her own provider sign-in in her own vault, her own number; a number another companion
+uses is refused). Her provider addresses end in `?c=<her id>` (her Phone calls card shows them), so
+calls to her number reach her.
+
 ## Calls in
 
 - The provider's webhook is checked with its signature (HMAC-SHA1 over the public URL and the form,

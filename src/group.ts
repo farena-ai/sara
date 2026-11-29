@@ -58,6 +58,8 @@ export interface GroupLink {
   bridge: 'telegram' | 'discord';
   /** The chat id (Telegram) or channel id (Discord), as the bridges' rooms table keeps it. */
   key: string;
+  /** T87: the companion whose bot carries this chat (the one that linked it; none = the main companion). */
+  via?: string;
   /** The chat's name when it was linked ("Book club", "#general · My Server"). */
   title: string;
   at: string;
@@ -114,7 +116,7 @@ export class GroupRooms {
     const r = this.#rooms.find((x) => x.id === id);
     if (!r) return undefined;
     for (const x of this.#rooms) x.links = (x.links ?? []).filter((l) => !(l.bridge === link.bridge && l.key === link.key));
-    r.links = [...(r.links ?? []), { bridge: link.bridge, key: link.key, title: link.title.replace(/\s+/g, ' ').trim().slice(0, 100) || link.key, at: now.toISOString() }];
+    r.links = [...(r.links ?? []), { bridge: link.bridge, key: link.key, title: link.title.replace(/\s+/g, ' ').trim().slice(0, 100) || link.key, ...(link.via && link.via !== 'main' ? { via: link.via } : {}), at: now.toISOString() }];
     this.#save();
     return this.get(id);
   }

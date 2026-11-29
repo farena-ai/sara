@@ -36,7 +36,8 @@ import { PRIO_FILE, PRIO_REPLY, RateLimited, realClock, SendQueue, type Clock } 
 import { readFileSync } from 'node:fs';
 import { adultModeOn } from '../settings.ts';
 import { exclusivityOf, partnerAllowed } from '../exclusivity.ts';
-import { answerLinkedRoom, DOCS_OWNER_ONLY_LINE, linkedChatGone, linkedPersonChanged, linkedRoom, roomCalled } from './group-room.ts';
+import { answerLinkedRoom, DOCS_OWNER_ONLY_LINE, linkedChatGone, linkedElsewhere, linkedPersonChanged, linkedRoom, roomCalled } from './group-room.ts';
+import { botVaultOf, TOKEN_TAKEN_START, tokenTakenBefore } from './own-bots.ts';
 import { decideAnyCompanion } from '../group-round.ts';
 import type { GroupRoom } from '../group.ts';
 
@@ -182,7 +183,8 @@ export class TelegramBridge {
   }
 
   get #token(): string | undefined {
-    return this.#app.vault.get(TELEGRAM_VAULT);
+    // T87: her own bot (the main companion keeps the server's old vault name).
+    return this.#app.vault.get(botVaultOf(this.#app, 'telegram'));
   }
 
   status(): { running: boolean; bot: string | null; linked: boolean; error: string | null; menu: { at: string | null; error: string | null } | null } {
@@ -236,6 +238,12 @@ export class TelegramBridge {
     this.stop();
     const cfg = telegramSettings(this.#app);
     if (!cfg.enabled || !this.#token) return;
+    // T87: two companions never run the same bot (the one before her in the list keeps it).
+    const taken = tokenTakenBefore(this.#app, 'telegram', this.#token);
+    if (taken) {
+      this.#error = TOKEN_TAKEN_START.replace('{name}', taken.persona.name);
+      return;
+    }
     // Phase 67: Telegram is on the internet: paused while nothing may leave this computer.
     if (privateLocalOn()) {
       this.#error = 'Paused in private local mode.';
@@ -505,6 +513,8 @@ export class TelegramBridge {
       return;
     }
     const msg = u.message;
+    // T87: a group linked to a group chat through another companion's bot is that bot's: hers stays quiet there.
+    if (msg && msg.chat.type !== 'private' && linkedElsewhere(this.#app, 'telegram', String(msg.chat.id))) return;
     // Phase 110: in a group she keeps up with, every line is logged first (bots too, marked).
     if (msg) this.#passive(msg);
     // C24: people joining or leaving a group linked to a group chat (every member's copy gets a line).

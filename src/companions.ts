@@ -12,6 +12,7 @@ import type { Persona } from './persona.ts';
 import { SettingsStore, type Settings } from './settings.ts';
 import { ToolRegistry } from './tools/registry.ts';
 import type { Permission, Tool } from './tools/types.ts';
+import type { ProviderConfig } from './providers/types.ts';
 
 export const COMPANIONS_DIR = 'companions';
 export const MAIN_ID = 'main';
@@ -22,7 +23,7 @@ export const MAIN_ID = 'main';
  * 18+ confirmation). T62: so are the companion side (on/off), her work profile and the synced app
  * look; a companion with no value of her own has the default (companion side on, no work profile).
  */
-export const COMPANION_KEYS = ['persona', 'voice', 'adultMode', 'memory', 'proactive', 'calls', 'briefing', 'weeklyReview', 'leaveBy', 'disclosureAcceptedAt', 'photos', 'wardrobe', 'faceLock', 'companionModel', 'story', 'moments', 'presence', 'skillLearning', 'plugins', 'agenda', 'usePath', 'companion', 'workProfile', 'appearance', 'exclusivity', 'aliveAuto'] as const satisfies readonly (keyof Settings)[];
+export const COMPANION_KEYS = ['persona', 'voice', 'adultMode', 'memory', 'proactive', 'calls', 'briefing', 'weeklyReview', 'leaveBy', 'disclosureAcceptedAt', 'photos', 'wardrobe', 'faceLock', 'companionModel', 'story', 'moments', 'presence', 'skillLearning', 'plugins', 'agenda', 'usePath', 'companion', 'workProfile', 'appearance', 'exclusivity', 'aliveAuto', 'discord', 'telegram', 'chats', 'ownProviders', 'home', 'phoneCalls'] as const satisfies readonly (keyof Settings)[];
 type CompanionKey = (typeof COMPANION_KEYS)[number];
 const isCompanionKey = (k: string): k is CompanionKey => (COMPANION_KEYS as readonly string[]).includes(k);
 
@@ -45,6 +46,8 @@ const INHERIT_DEFAULTS: Partial<Record<InheritKey, unknown>> = { routes: {}, def
 /** A companion's settings: her own keys from her folder, the rest from the server's settings. */
 export class CompanionSettings extends SettingsStore {
   readonly #base: SettingsStore;
+  /** T88: her own keys she follows the person's on while he shares them with her ('home': his Home Assistant). */
+  sharedFrom?: (key: string) => boolean;
 
   constructor(dir: string, base: SettingsStore) {
     super(dir);
@@ -55,11 +58,24 @@ export class CompanionSettings extends SettingsStore {
     const own = super.get() as unknown as Record<string, unknown>;
     const out = this.#base.get() as unknown as Record<string, unknown>;
     for (const k of COMPANION_KEYS) {
-      if (own[k] === undefined) delete out[k];
-      else out[k] = own[k];
+      if (own[k] !== undefined) out[k] = own[k];
+      else if (!this.sharedFrom?.(k)) delete out[k];
     }
     for (const k of INHERIT_KEYS) if (own[k] !== undefined) out[k] = own[k];
+    // T88: her own providers (moved in with her) are listed for her only, after the server's.
+    const mineP = (own.ownProviders as ProviderConfig[] | undefined) ?? [];
+    if (mineP.length) {
+      const ids = new Set(mineP.map((p) => p.id));
+      out.providers = [...((out.providers as ProviderConfig[] | undefined) ?? []).filter((p) => !ids.has(p.id)), ...mineP];
+    }
     return out as unknown as Settings;
+  }
+
+  /** T88: these providers are hers (a move-in into this companion): never added to the server's list. */
+  claimProviders(list: readonly ProviderConfig[]): void {
+    if (!list.length) return;
+    const cur = (super.get().ownProviders ?? []).filter((p) => !list.some((x) => x.id === p.id));
+    super.update({ ownProviders: [...cur, ...list] });
   }
 
   override update(patch: Partial<Settings>): Settings {
@@ -68,6 +84,15 @@ export class CompanionSettings extends SettingsStore {
     const own = super.get() as unknown as Record<string, unknown>;
     const base = this.#base.get() as unknown as Record<string, unknown>;
     for (const [k, v] of Object.entries(patch)) {
+      if (k === 'providers' && Array.isArray(v)) {
+        // T88: a page saves the whole list: her own entries stay hers, the rest is the server's.
+        const ownIds = new Set(((own.ownProviders as ProviderConfig[] | undefined) ?? []).map((p) => p.id));
+        const list = v as ProviderConfig[];
+        if (ownIds.size) mine.ownProviders = list.filter((p) => ownIds.has(p.id));
+        const theirs = list.filter((p) => !ownIds.has(p.id));
+        if (!sameValue(theirs, base.providers ?? [])) shared.providers = theirs;
+        continue;
+      }
       if (isInheritKey(k)) {
         // A page saves every field it shows: a value equal to the one she follows is not a choice of her own.
         if (own[k] === undefined && sameValue(v ?? INHERIT_DEFAULTS[k], base[k] ?? INHERIT_DEFAULTS[k])) continue;
@@ -259,4 +284,9 @@ export class CompanionManager {
     c.app.store.close();
     retireCompanionDir(this.dataDir, id);
   }
+}
+
+/** T88: providers a move-in brought into a non-main companion are hers (the main companion's go to the server, as before). */
+export function claimProviders(s: SettingsStore, list: readonly ProviderConfig[]): void {
+  if (s instanceof CompanionSettings) s.claimProviders(list);
 }

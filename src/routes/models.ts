@@ -205,8 +205,11 @@ export function createModelsRoutes(ctx: RouteCtx): RouteHandler {
         }
         pl.set(want);
         // Bridges pause or come back; add-on programs restart with (or without) network.
-        void app.bridges?.telegram?.restart().catch(() => {});
-        void app.bridges?.discord?.restart().catch(() => {});
+        // T87: every companion's own bots.
+        for (const a of app.companions?.all().map((x) => x.app) ?? [app]) {
+          void a.bridges?.telegram?.restart().catch(() => {});
+          void a.bridges?.discord?.restart().catch(() => {});
+        }
         if (app.mcp) {
           app.mcp.stopAll();
           void app.mcp.startAll(app.settings.get().mcpServers ?? []).catch(() => {});

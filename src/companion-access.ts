@@ -27,6 +27,8 @@ export interface CompanionAccess {
   /** Google Calendar, Docs and Sheets, and the calendars added by link. */
   google: boolean;
   spotify: boolean;
+  /** T88: the person's Home Assistant (the household's home); absent: not shared. */
+  home?: boolean;
 }
 
 export const NO_ACCESS: CompanionAccess = Object.freeze({ mail: [], google: false, spotify: false }) as CompanionAccess;
@@ -37,8 +39,8 @@ export const NOT_ALLOWED = 'The owner has not allowed this companion to use that
 export class CompanionAccessFile {
   readonly #file: string;
   #cur: CompanionAccess | undefined;
-  constructor(dir: string) {
-    this.#file = join(dir, ACCESS_FILE);
+  constructor(dir: string, file = ACCESS_FILE) {
+    this.#file = join(dir, file);
   }
   get(): CompanionAccess {
     if (this.#cur) return this.#cur;
@@ -68,9 +70,26 @@ export function accessFor(dir: string): CompanionAccessFile {
   return f;
 }
 
+/**
+ * T88: the main companion's (the person's) accounts shared with every companion, now and later
+ * ("Share with: all"), in the person's own folder. Default: nothing shared.
+ */
+export const SHARED_ALL_FILE = 'shared-with-all.json';
+const allFiles = new Map<string, CompanionAccessFile>();
+export function sharedWithAll(spaceDir: string): CompanionAccessFile {
+  let f = allFiles.get(spaceDir);
+  if (!f) allFiles.set(spaceDir, (f = new CompanionAccessFile(spaceDir, SHARED_ALL_FILE)));
+  return f;
+}
+
+/** T88: what a companion may use of the person's accounts: her own list plus what is shared with all. */
+export function mergeAccess(a: CompanionAccess, b: CompanionAccess): CompanionAccess {
+  return { mail: [...new Set([...a.mail, ...b.mail])], google: a.google || b.google, spotify: a.spotify || b.spotify, ...(a.home || b.home ? { home: true } : {}) };
+}
+
 function clean(j: Partial<CompanionAccess> | undefined): CompanionAccess {
   const mail = Array.isArray(j?.mail) ? [...new Set(j.mail.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 200))].slice(0, 100) : [];
-  return { mail, google: j?.google === true, spotify: j?.spotify === true };
+  return { mail, google: j?.google === true, spotify: j?.spotify === true, ...(j?.home === true ? { home: true } : {}) };
 }
 
 const allow = (a: () => CompanionAccess) => ({
@@ -87,8 +106,14 @@ export function realOf<T>(x: T): T {
   return (x && typeof x === 'object' ? (REAL.get(x as object) as T | undefined) : undefined) ?? x;
 }
 
+/** T88: a view made elsewhere (src/companion-accounts.ts) names the real account its pages manage. */
+export function markReal<T extends object>(v: T, real: object): T {
+  REAL.set(v, real);
+  return v;
+}
+
 /** A view of `target` with `own` in front; everything else goes to the real object (its private fields stay its own). */
-function view<T extends object>(target: T, own: Record<string | symbol, unknown>): T {
+export function view<T extends object>(target: T, own: Record<string | symbol, unknown>): T {
   const p = new Proxy(target, {
     get(t, prop) {
       if (Object.prototype.hasOwnProperty.call(own, prop)) return own[prop];

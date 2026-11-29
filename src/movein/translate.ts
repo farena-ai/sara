@@ -15,6 +15,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { resolveChain, type AppContext } from '../chat.ts';
+import { claimProviders } from '../companions.ts';
 import { isCloudModelName } from '../model-names.ts';
 import { writeFileAtomic } from '../fs-util.ts';
 import { netFetch } from '../net-guard.ts';
@@ -390,7 +391,11 @@ export function applyTranslations(app: AppContext, config: Proposal[], code: Cod
     r.needsYou.push(line('code-flag', `${label}: ${c.summary}`, { examples: [c.folder] }));
   }
   if (permsChanged) patch.toolPermissions = perms;
-  if (providers.length !== s.providers.length) patch.providers = providers;
+  if (providers.length !== s.providers.length) {
+    // T88: moved into another companion, her providers are hers (never the server-wide model list).
+    claimProviders(app.settings, providers.filter((p) => !s.providers.some((x) => x.id === p.id)));
+    patch.providers = providers;
+  }
   if (Object.keys(patch).length) app.settings.update(patch);
   return r;
 }

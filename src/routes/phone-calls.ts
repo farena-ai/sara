@@ -13,13 +13,14 @@
 //   POST   /tel/twilio/voice · /tel/twilio/status · WebSocket /tel/twilio/stream
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { DISCORD_VAULT, discordSettings } from '../bridges/discord.ts';
+import { discordSettings } from '../bridges/discord.ts';
+import { botVaultOf } from '../bridges/own-bots.ts';
 import { voiceAnswer } from '../car-errands.ts';
 import type { AppContext } from '../chat.ts';
 import { discordVoiceStatus, saveDiscordVoice, DISCORD_VOICE_LINES } from '../discord-voice.ts';
 import { HttpError, readJson, readRaw, send } from '../http.ts';
 import { en, trOwner } from '../i18n.ts';
-import { PhoneCallError, phoneCallsFor } from '../phone-calls.ts';
+import { PhoneCallError, phoneCallsFor, phoneHookQuery } from '../phone-calls.ts';
 import { cleanTalk } from '../talk.ts';
 import { interpreterRoute } from './interpreter.ts';
 import { acceptWebSocket, refuseUpgrade } from '../ws.ts';
@@ -32,11 +33,11 @@ export function createPhoneCallRoutes(ctx: RouteCtx): RouteHandler {
     try {
       return await f();
     } catch (err) {
-      if (err instanceof PhoneCallError) throw new HttpError(err.status, T(err.message));
+      if (err instanceof PhoneCallError) throw new HttpError(err.status, trOwner(err.message, app.settings.get(), err.params));
       throw err;
     }
   };
-  const discordBridge = () => Boolean(app.vault.get(DISCORD_VAULT)) && discordSettings(app).enabled;
+  const discordBridge = () => Boolean(app.vault.get(botVaultOf(app, 'discord'))) && discordSettings(app).enabled;
   const view = () => {
     const calls = phoneCallsFor(app);
     const st = calls.status();
@@ -47,7 +48,7 @@ export function createPhoneCallRoutes(ctx: RouteCtx): RouteHandler {
       status: { ...st, missing: st.missing.map(T) },
       estimate: calls.estimate().line,
       calls: calls.list(20).map((c) => ({ id: c.id, direction: c.direction, number: c.number, name: c.name, mode: c.mode, status: c.status, summary: c.summary, seconds: c.seconds, createdAt: c.createdAt })),
-      urls: s.publicUrl ? { voice: `${s.publicUrl}/tel/twilio/voice`, status: `${s.publicUrl}/tel/twilio/status` } : null,
+      urls: s.publicUrl ? { voice: `${s.publicUrl}/tel/twilio/voice${phoneHookQuery(app)}`, status: `${s.publicUrl}/tel/twilio/status${phoneHookQuery(app)}` } : null,
       discord: { ...dv, missing: dv.missing.map(T) },
     };
   };

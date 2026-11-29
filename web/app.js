@@ -111,7 +111,8 @@ import { turnReuse } from './turn-reuse.js';
 import { byActivity, homeOf, recentOf, showRecent } from './conv-order.js';
 import { DEVICES_PAGE, devicesPath } from './devices-path.js';
 import { checkRecoveryNotice, initRecovery, loadRecoverySettings, paintLoginWhy, paintTodayNudge, recoverFromLink } from './token-recovery.js';
-import { initReach, reachLine, renderAway, renderPhoneConnect } from './reach.js';
+import { initReach, reachLine, renderPhoneConnect } from './reach.js';
+import { renderTailscale, tailscaleFact, tsPageFor } from './tailscale.js';
 import { STORY_RANGE_KEY, storyRange } from './story-range.js';
 import { initLane, loadLane } from './memory-lane.js';
 import { addToMomentsButton, initMoments, loadMoments, openMoments, renderTodayMoments, renderTodayPhotos } from './moments.js';
@@ -1845,7 +1846,7 @@ initCommandBar({
     if (!isMember() && !document.body.classList.contains('demo')) add('pair', 'phone', t('Add a phone or computer'), () => startPairing(), '', t('pair pairing code sign in another device add device add phone add computer desktop app QR'), () => ({ lines: [t('Makes a one-time code and QR that sign in your phone or another computer, without the owner token.')], kv: [[t('Where'), devicesPath(t)]] }));
     // 3.3.0: the phone app and away from home, from anywhere.
     if (!isMember() && !document.body.classList.contains('demo')) {
-      add('away', 'phone', t('Use Sara away from home'), () => openAway(), '', t('away from home tailscale use on my phone outside anywhere remote reach her from my phone when I am out'), () => ({ lines: [t('Three steps with Tailscale, a free app that links your own devices, so your phone reaches Sara from anywhere.')], kv: [[t('Where'), devicesPath(t)]] }));
+      add('away', 'phone', t('Use Sara away from home'), () => openAway(), '', t('away from home tailscale use on my phone outside anywhere remote reach her from my phone when I am out'), () => ({ lines: [t('Three steps with Tailscale, a free app that links your own devices, so your phone reaches Sara from anywhere.')], kv: [[t('Where'), t('Settings → Connections → Apps and services → Tailscale')]] }));
       add('phone-app', 'phone', t('Connect the Sara phone app'), async () => {
         await openSettings('co-phone');
         $('#reach-phone')?.scrollIntoView({ block: 'start' });
@@ -6174,7 +6175,16 @@ function botChip(chip, b, name) {
   if (why) chip.setAttribute('aria-label', `${text}: ${why}`);
   else chip.removeAttribute('aria-label');
 }
+/** T87: "This is Mia's own bot…" on the Telegram and Discord pages, when there is more than one companion. */
+function ownBotLine(el, view) {
+  if (!el) return;
+  const many = (state.companions?.companions.length ?? 0) > 1;
+  el.hidden = !many || !view.companion;
+  el.textContent = many && view.companion ? t("This is {name}'s own bot. Each companion has her own bot, token and link.", { name: view.companion }) : '';
+}
 function renderTelegram(tg) {
+  // T87: with more than one companion, the page says whose bot this is (each has her own).
+  ownBotLine($('#tg-whose'), tg);
   $('#tg-enabled').checked = tg.enabled;
   $('#tg-mirror').checked = tg.mirror;
   $('#tg-others').checked = tg.allowOthers;
@@ -6233,6 +6243,8 @@ $('#tg-unlink').addEventListener('click', async () => {
 
 // ---------- Discord ----------
 function renderDiscord(dc) {
+  // T87: with more than one companion, the page says whose bot this is (each has her own).
+  ownBotLine($('#dc-whose'), dc);
   $('#dc-enabled').checked = dc.enabled;
   $('#dc-mirror').checked = dc.mirror;
   $('#dc-servers').checked = dc.allowServers;
@@ -9554,7 +9566,8 @@ function showSettingsTab(page, opts = {}) {
   openGroupOf(pick);
   if (pick === 'dh-updates') void loadUpdates();
   // 3.3.0: reach Sara from the phone and away from home (web/reach.js).
-  if (pick === 'dh-devices') void renderAway($('#reach-away'));
+  // T89: Tailscale (and Use Sara away from home) is a tile of Apps and services now (web/tailscale.js).
+  if (pick === 'co-tailscale') void renderTailscale($('#ts-box'), { away: $('#reach-away'), awayHead: $('#reach-away-h') });
   if (pick === 'dh-devices') showOfflineSettings();
   // U4.25: the browser extension's switches (web/browser-ext.js).
   if (pick === 'dh-devices' && typeof loadBrowserExt === 'function') void loadBrowserExt();
@@ -9618,7 +9631,7 @@ function showSettingsTab(page, opts = {}) {
   // R6 (docs/WORK_APPS.md): booking page, accounting export, Docs/Sheets and Word/Excel permissions.
   if (pick === 'you-business' || pick === 'ab-google' || pick === 'ab-mail') void loadWorkApps(pick);
   // T62: while another companion is open, what she may use of these accounts.
-  if (pick === 'ab-google' || pick === 'ab-mail') void loadCompanionAccess(pick);
+  if (['ab-google', 'ab-mail', 'ab-home', 'ab-github', 'co-phone'].includes(pick)) void loadCompanionAccess(pick);
   // 2026-11-28: her romantic and sexual exclusivity (only with Adult mode on).
   if (pick === 'her-relationship') void loadExclusivity();
   if (pick === 'co-whatsapp') void loadWhatsAppPage();
@@ -9771,7 +9784,7 @@ function showServices(opts = {}) {
 async function refreshServiceFacts() {
   if (isMember()) return false;
   const get = (p) => api(p).catch(() => null);
-  const [tg, dc, gh, gg, ha, sp, ws, ds, ml, ag, hk, oa, wh] = await Promise.all(['/bridges/telegram', '/bridges/discord', '/github', '/google', '/home', '/spotify', '/search', '/data-sources', '/mail/accounts', '/agents', '/hooks', '/other-apps', '/plugins/where'].map(get));
+  const [tg, dc, gh, gg, ha, sp, ws, ds, ml, ag, hk, oa, wh, ts] = await Promise.all(['/bridges/telegram', '/bridges/discord', '/github', '/google', '/home', '/spotify', '/search', '/data-sources', '/mail/accounts', '/agents', '/hooks', '/other-apps', '/plugins/where', '/tailscale?quick=1'].map(get));
   const on = (line = t('Connected')) => ({ state: 'on', line });
   const warn = (line) => ({ state: 'warn', line });
   const bridge = (b) => (!b ? null : b.error && b.hasToken ? warn(t('Can’t connect')) : b.running || (b.enabled && b.hasToken) ? on(b.bot?.username ? `${t('Connected')} · @${b.bot.username}` : t('Connected')) : null);
@@ -9788,6 +9801,7 @@ async function refreshServiceFacts() {
     'co-agents': ag?.settings?.enabled ? on(t('On')) : null,
     'co-hooks': hk?.hooks?.length ? on(`${t('On')} · ${hk.hooks.length}`) : null,
     'co-apps': oa?.keys?.length ? on(`${t('On')} · ${oa.keys.length}`) : null,
+    'co-tailscale': tailscaleFact(ts, t),
   };
   // V1.3: the plugin chat apps (Matrix, iMessage, …) from the picker's state.
   for (const a of wh?.apps ?? []) if (a.plugin && a.installed) next[a.page] = a.linked && a.running ? on() : warn(t('Started'));
@@ -10398,12 +10412,12 @@ $('#pair-new').addEventListener('click', async () => {
   }, 1000);
 });
 $('#pair-setup-access').addEventListener('click', () => void openAway());
-/** 3.3.0: Settings → Devices and sign-in → Use Sara away from home (Ctrl K, pairing, move-in, Health). */
+/** 3.3.0: Use Sara away from home (Ctrl K, pairing, move-in, Health). T89: under Apps and services → Tailscale. */
 async function openAway() {
-  await openSettings(DEVICES_PAGE);
-  await renderAway($('#reach-away'), { fresh: true });
-  $('#reach-away-h')?.scrollIntoView({ block: 'start' });
+  await openSettings('co-tailscale');
+  $('#ts-box')?.scrollIntoView({ block: 'start' });
 }
+$('#reach-away-open')?.addEventListener('click', () => void openAway());
 initReach({ openAway: () => void openAway(), member: () => isMember() });
 $('#pair-cancel').addEventListener('click', async () => {
   await api('/pair', { method: 'DELETE' });
@@ -10616,7 +10630,8 @@ function openViewFromHash() {
   const showId = /[#&]show=([\w-]+)/.exec(location.hash)?.[1];
   history.replaceState(null, '', '/');
   if (v === 'settings:ab-ssh' && sshServer) void openSettings('ab-ssh').then(() => focusSshServer(sshServer));
-  else if (v.startsWith('settings')) void openSettings(v.split(':')[1], { howto: howtoQ }).then(() => showId && setTimeout(() => showMe(`#${showId}`), 350));
+  // T89: old links to Use Sara away from home (Devices and sign-in) open the Tailscale page.
+  else if (v.startsWith('settings')) void openSettings(tsPageFor(v.split(':')[1], showId), { howto: howtoQ }).then(() => showId && setTimeout(() => showMe(`#${showId}`), 350));
   // Phase 74: her citations open a document at a page (/#view=library:<id>:<page>).
   else if (/^library:\d+/.test(v)) {
     const [, id, page] = v.split(':');

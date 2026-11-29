@@ -152,6 +152,11 @@ export class SpotifyAccount {
     return `${AUTH_URL}?${q}`;
   }
 
+  /** T88: this account started the `state` (the callback finds whose sign-in it is). */
+  hasPending(state: string): boolean {
+    return this.#pending.has(state);
+  }
+
   /** Spotify sent the owner back with a code: trade it (and the PKCE verifier) for tokens. */
   async finish(code: string, state: string): Promise<SpotifyStatus> {
     const p = this.#pending.get(state);

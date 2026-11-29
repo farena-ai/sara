@@ -77,8 +77,46 @@ uses none until you allow them: open her, then Settings → Connections → Emai
 mailbox, Gmail ones included) or Gmail and Calendar (Google Calendar, Docs and Sheets and the calendars
 added by link; Spotify). Saved at once, in `companions/<id>/access.json`. Her tools, Today, briefing
 and inbox helper see only what is ticked (`src/companion-access.ts` hands her gated views of the
-accounts; `GET`/`PUT /api/companion-access`, owner only, never the demo). Adding or removing accounts
-on these pages is still the server's, from whichever companion is open.
+accounts; `GET`/`PUT /api/companion-access`, owner only, never the demo).
+
+**Each companion's own accounts (T88, owner rule 2026-11-29).** Every companion has her own account
+connections, so a second companion can act on her own:
+
+- The main companion keeps the server's accounts as hers (nothing moves on update).
+- Any other companion starts with none ("Stacy has no mailbox of her own yet. Connect her own mail…").
+  While she is open, Settings → Connections → Email and calendar, Gmail and Calendar and Spotify connect
+  and remove *her* accounts: her Gmail and other Google sign-ins, Outlook / Microsoft 365, app-password
+  mailboxes with CalDAV, calendars added by link, Spotify. They live in her own folder,
+  `companions/<id>/accounts/` (her own vault, sealed with the server's key; `mail-view.json` and
+  `calendar-links.json` beside it). The owner's Google, Microsoft and Spotify app registrations are the
+  server's and shared (read from the server's vault; her "remove" never deletes them). Her tokens never
+  reach another vault and are hidden in logs like every vault value.
+- Her tools (mail, calendar, Gmail, Docs and Sheets, Spotify), Today, the briefing, leave-by, the inbox
+  helper, live watches and calendar reminders use only her own accounts plus what is shared with her.
+  Sign-ins come back to the companion who started them (the one-time `state`).
+- **What is truly the person's** (decision): the main companion's accounts are the person's own (his
+  mailbox, his calendar). He can share one explicitly: on the main companion's pages, "Share with" per
+  account (each other companion, or All companions, now and later; `shared-with-all.json` in his data
+  folder); on another companion's page, "Sara's accounts shared with Stacy". Default: not shared. A shared
+  account shows after her own with the id `shared:<id>`, never in place of hers; her default mailbox
+  stays her own, and she uses a shared one when it is named (or when she has none of her own).
+- Household members' spaces work the same way: a member's second companion has her own mailboxes in
+  her folder (sealed with the member's key); Google and Spotify stay the owner's apps, as for members.
+- **The keys she acts with are hers too** (lead decision, same day): her GitHub token, her Home
+  Assistant and her phone line (the provider sign-in and her number). The main companion keeps today's;
+  another starts with none and adds her own on Settings → GitHub, Home Assistant and Phone and
+  notifications → Phone calls. The secrets go to her own vault (`src/companion-accounts.ts`
+  `OWN_SECRET_KEYS`, `secretsView`); the Home Assistant address and the phone settings are her own
+  settings (`home`, `phoneCalls`). Every other server key (models, voices, pictures, backups) stays
+  the server's.
+- **Home Assistant is the household's**: the main companion's Home Assistant page has the same "Share
+  with" (a companion, or all; default not shared), so one tick gives Stacy his house (his address and
+  token, read from his settings and vault, never copied). Once she connects her own, hers is used.
+- **One number, one companion**: saving a phone number another companion already uses is refused
+  ("Sara already uses this phone number. Each companion needs her own number."). A non-main
+  companion's provider addresses end in `?c=<her id>` (shown on her Phone calls card), so calls to her
+  number reach her (`src/server.ts` `pickCompanion`). Phone calls are not a chat bridge
+  (`src/phone-calls.ts`); the chat bridges in `src/bridges/` are T87's.
 
 ## For developers
 

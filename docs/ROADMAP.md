@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Every companion has her own connections, in 3.55
+
+Each companion now has her own Discord and Telegram bot, her own email, calendars and accounts, and can have her own
+Tailscale device, so a second companion acts on her own. Tailscale moved to Apps and services, with an easy install,
+a checklist that checks itself and Update Tailscale.
+
 ## Watch videos together, and companions with their own names in Discord, in 3.54
 
 Watch a YouTube video together beside the chat: she follows the captions (or a transcript you paste) around where

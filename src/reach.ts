@@ -251,10 +251,10 @@ let cache: { at: number; key: string; info: ReachInfo } | undefined;
  * How other devices can reach this Sara. `origin` is the address the asking browser used (only
  * counted when it isn't this computer's own). Cached for 10 s (`fresh` skips it).
  */
-export async function resolveReach(o: { origin?: string | null; dataDir?: string; fresh?: boolean; port?: number } = {}): Promise<ReachInfo> {
+export async function resolveReach(o: { origin?: string | null; dataDir?: string; fresh?: boolean; port?: number; ownUrl?: string | null } = {}): Promise<ReachInfo> {
   const e = env();
   const now = (deps.now ?? Date.now)();
-  const key = `${o.origin ?? ''}|${o.dataDir ?? ''}|${o.port ?? ''}`;
+  const key = `${o.origin ?? ''}|${o.dataDir ?? ''}|${o.port ?? ''}|${o.ownUrl ?? ''}`;
   if (!o.fresh && cache && cache.key === key && now - cache.at < 10_000) return cache.info;
   const host = String(e.SARA_HOST ?? '127.0.0.1').trim();
   // The port this server really listens on (the request's), else SARA_PORT.
@@ -271,6 +271,9 @@ export async function resolveReach(o: { origin?: string | null; dataDir?: string
     if (isLoopbackHost(new URL(c.url).hostname)) return;
     if (!cands.some((x) => x.url === c.url)) cands.push(c);
   };
+  // 0. T89: the companion's own Tailscale device (src/tailscale-nodes.ts), when she has one serving her.
+  const own = cleanOrigin(o.ownUrl);
+  if (own) push({ url: own, kind: 'tailscale-https', away: true, https: true, from: 'serve' });
   // 1. tailscale serve → https on the tailnet.
   const sp = ts.running && ts.dnsName ? servePortFor(ts.serveJson, ts.dnsName, port) : 0;
   const serveUrl = sp && ts.dnsName ? `https://${ts.dnsName}${sp === 443 ? '' : `:${sp}`}` : null;
