@@ -8,7 +8,10 @@
 // F7: the Web page tab opens one article the same way (its passages drawn as text). When she points
 // at a passage (reading_point) the view scrolls there and marks it. Where a chat stopped is kept on
 // the server: opening that chat later offers Resume.
+// T80: the Video tab (web/watch-together.js) plays one YouTube video and sends where it is; the
+// server read its captions once and gives her the lines around that time.
 import { t } from './naming.js';
+import { clock, dropVideo, initWatchTogether, isVideoLink, loadVideo, reportTime, videoMarks } from './watch-together.js';
 
 const $ = (sel) => document.querySelector(sel);
 const MAX_PASSAGES = 3;
@@ -69,6 +72,7 @@ function where(p) {
 }
 
 function showBar(place) {
+  if (open?.video && open.watching) return void ($('#rt-now').textContent = place ? t('Watching together: {video} · {time}', { video: open.video.title, time: place }) : t('Watching together: {video}', { video: open.video.title }));
   if (!open?.doc) return void ($('#rt-now').textContent = t('Read together'));
   $('#rt-now').textContent = place ? t('Reading together: {doc} · {place}', { doc: open.doc.name, place }) : t('Reading together: {doc}', { doc: open.doc.name });
 }
@@ -88,6 +92,7 @@ function source() {
 async function send(body, label) {
   try {
     const r = await deps.api(`/read-together/${encodeURIComponent(open.conv)}`, { method: 'PUT', body });
+    open.watching = body.source === 'video'; // one share per chat: a passage replaces the video's place and back
     showBar(label);
     $('#rt-private').hidden = !r.privateLocal;
     if (open.shared) {
@@ -97,7 +102,7 @@ async function send(body, label) {
     return true;
   } catch (err) {
     const reason = err.data?.reason;
-    if (reason === 'passage' || reason === 'revision') note(t('This passage changed. Share it again.'), { error: true });
+    if (body.source !== 'video' && (reason === 'passage' || reason === 'revision')) note(t('This passage changed. Share it again.'), { error: true });
     else note(err.message, { error: true });
     return false;
   }
@@ -217,11 +222,12 @@ function drawText(passages, { later = false } = {}) {
 
 /** F7: her marks from the server; the newest one is scrolled into view when asked. */
 async function refreshMarks({ scroll = false } = {}) {
-  if (!open?.doc) return;
+  if (!open?.doc && !open?.video) return;
   const conv = open.conv;
   const state = await deps.api(`/read-together/${encodeURIComponent(conv)}`).catch(() => null);
   if (!state || open?.conv !== conv) return;
   open.marks = state.highlights ?? [];
+  if (state.share?.source === 'video' || (open.video && open.watching)) return void videoMarks(open.marks, scroll);
   for (const para of document.querySelectorAll('#rt-text .rt-passage')) {
     const p = open.passages.get(Number(para.dataset.ord));
     if (p) drawPassage(para, p);
@@ -237,6 +243,7 @@ async function refreshMarks({ scroll = false } = {}) {
 function close() {
   open = null;
   clearTimeout(followTimer);
+  dropVideo();
   shown(false);
   $('#rt-text').replaceChildren();
   $('#rt-follow').checked = false;
@@ -250,10 +257,13 @@ function close() {
 function tab(which) {
   const feed = which === 'feed';
   const page = which === 'page';
-  $('#rt-tab-doc').setAttribute('aria-selected', String(!feed && !page));
+  const video = which === 'video';
+  $('#rt-tab-doc').setAttribute('aria-selected', String(!feed && !page && !video));
   $('#rt-tab-page').setAttribute('aria-selected', String(page));
   $('#rt-tab-feed').setAttribute('aria-selected', String(feed));
-  $('#rt-doc-pane').hidden = feed;
+  $('#rt-tab-video').setAttribute('aria-selected', String(video));
+  $('#rt-doc-pane').hidden = feed || video;
+  $('#rt-video-pane').hidden = !video;
   $('#rt-feed-pane').hidden = !feed;
   $('#rt-page-open').hidden = !page;
   $('#rt-tab-doc').hidden = !(open?.doc && open.doc.kind !== 'page'); // a library document opens from the Library
@@ -358,6 +368,11 @@ async function shareItem(item) {
 async function loadPage(url) {
   if (!open) return false;
   if (!url?.trim()) return void note(t('Paste the address of a web page first.'), { error: true });
+  if (isVideoLink(url)) {
+    $('#rt-page-url').value = '';
+    tab('video');
+    return loadVideo(url);
+  }
   const conv = open.conv;
   note(t('Opening the page…'));
   $('#rt-page-go').disabled = true;
@@ -365,6 +380,12 @@ async function loadPage(url) {
     const r = await deps.api(`/read-together/${encodeURIComponent(conv)}/page`, { method: 'POST', body: { url: url.trim() } });
     if (open?.conv !== conv) return false;
     open.doc = { kind: 'page', name: r.page.title, url: r.page.url, revision: r.page.rev };
+    if (open.video) {
+      // T80: the server ended the video's share for the page; the player goes too.
+      dropVideo();
+      open.video = null;
+      open.watching = false;
+    }
     open.passages = new Map(r.page.passages.map((p) => [p.ord, p]));
     open.sent = null;
     open.marks = [];
@@ -435,6 +456,7 @@ export async function openReadTogether(doc, { at = null } = {}) {
   }
   const state = await deps.api(`/read-together/${encodeURIComponent(conv)}`).catch(() => ({ share: null }));
   const kept = open?.conv === conv ? { feed: open.feed, shared: open.shared } : { feed: state.feed ?? null, shared: null };
+  dropVideo(); // T80: a document instead of the video
   open = { conv, doc, passages: new Map(r.passages.map((p) => [p.ord, p])), sent: null, marks: state.share?.docId === doc.id ? (state.highlights ?? []) : [], ...kept };
   drawText(r.passages, { later });
   showBar(state.share?.docId === doc.id && !state.share.mismatch ? state.share.place || state.share.heading : '');
@@ -448,6 +470,22 @@ export async function openReadTogether(doc, { at = null } = {}) {
   return true;
 }
 
+/** T80: opens the Video tab beside the current chat (from the Library's Watch a video together). */
+export async function openWatchVideo() {
+  const conv = deps?.current();
+  if (!conv) return false;
+  const state = await begin(conv);
+  if (state) {
+    $('#rt-text').replaceChildren();
+    showBar('');
+    note(t('Paste a YouTube link and press Open.'));
+  }
+  tab('video');
+  shown(true);
+  $('#rt-video-url').focus();
+  return true;
+}
+
 /** F7: where the chat on screen stopped last time, as a line above the chat with Resume and Forget. */
 async function offerResume(conv) {
   resume = null;
@@ -457,7 +495,8 @@ async function offerResume(conv) {
   if (!p || p.gone || open || deps.current() !== conv) return;
   resume = { conv, ...p };
   const when = new Date(p.at);
-  $('#rt-resume-text').textContent = t('Where were we: {doc} · {place} ({when})', { doc: p.name, place: p.place || t('passage {n}', { n: p.ord + 1 }), when: Number.isNaN(when.getTime()) ? '' : when.toLocaleDateString() });
+  if (p.source === 'video') $('#rt-resume-text').textContent = t('Where were we: {video} at {time} ({when})', { video: p.name, time: p.place || clock(p.ord), when: Number.isNaN(when.getTime()) ? '' : when.toLocaleDateString() });
+  else $('#rt-resume-text').textContent = t('Where were we: {doc} · {place} ({when})', { doc: p.name, place: p.place || t('passage {n}', { n: p.ord + 1 }), when: Number.isNaN(when.getTime()) ? '' : when.toLocaleDateString() });
   $('#rt-resume').hidden = false;
 }
 
@@ -467,6 +506,15 @@ async function resumeReading() {
   if (!p || deps.current() !== p.conv) return;
   $('#rt-resume').hidden = true;
   try {
+    if (p.source === 'video') {
+      await begin(p.conv);
+      shown(true);
+      tab('video');
+      if (!(await loadVideo(p.url, { start: p.ord }))) return;
+      await reportTime({ resumed: true, at: p.ord });
+      if (open.video?.cues.length) note(t('Back where you left off at {time}. Press play when you are ready.', { time: clock(p.ord) })); // else: the no-captions note stays
+      return void (await refreshMarks());
+    }
     if (p.source === 'page') {
       await begin(p.conv);
       shown(true);
@@ -523,6 +571,11 @@ export function initReadTogether(d) {
     $('#rt-page-url').focus();
   });
   $('#rt-tab-feed').addEventListener('click', () => tab('feed'));
+  $('#rt-tab-video').addEventListener('click', () => {
+    tab('video');
+    if (!open?.video) $('#rt-video-url').focus();
+  });
+  initWatchTogether({ open: () => open, note, send, tab, api: (...a) => deps.api(...a) });
   $('#rt-feed-go').addEventListener('click', () => void loadFeed($('#rt-feed-url').value));
   $('#rt-feed-reload').addEventListener('click', () => void loadFeed(open?.feed?.url));
   $('#rt-feed-url').addEventListener('keydown', (e) => {

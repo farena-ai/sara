@@ -384,11 +384,11 @@
       <div id="project-now" class="project-now small" role="region" aria-label="Also active on this project" hidden></div>
       <!-- F7: where this chat stopped reading together (web/read-together.js): Resume or Forget. -->
       <div id="rt-resume" class="rt-resume small" role="region" aria-label="Where were we" hidden><span id="rt-resume-text" class="rt-resume-text" data-raw></span> <button id="rt-resume-go" type="button" class="small">Resume</button> <button id="rt-resume-forget" type="button" class="ghost small">Forget</button></div>
-      <!-- E5: read together (web/read-together.js): a document from her library beside the chat (F7: a sheet on a phone). E6: or one public feed (Feed tab). F7: or one web page. -->
+      <!-- E5: read together (web/read-together.js): a document from her library beside the chat (F7: a sheet on a phone). E6: or one public feed (Feed tab). F7: or one web page. T80: or one YouTube video (Video tab). -->
       <section id="rt-panel" class="rt-panel" aria-label="Read together" hidden>
         <div class="rt-bar"><span id="rt-now" class="rt-now" data-raw></span> <button id="rt-fold" type="button" class="ghost small" aria-expanded="true" aria-controls="rt-body">Hide text</button> <button id="rt-stop" type="button" class="danger small">Stop</button> <button type="button" class="tip" data-tip="Stop ends sharing at once: her next reply won’t see the passage. A message already sent can’t be unsent.">?</button></div>
         <div id="rt-body" class="rt-body">
-        <div id="rt-tabs" class="rt-tabs" role="tablist" aria-label="What you read together"><button id="rt-tab-doc" type="button" role="tab" class="ghost small" aria-selected="true">Document</button><button id="rt-tab-page" type="button" role="tab" class="ghost small" aria-selected="false">Web page</button><button id="rt-tab-feed" type="button" role="tab" class="ghost small" aria-selected="false">Feed</button></div>
+        <div id="rt-tabs" class="rt-tabs" role="tablist" aria-label="What you read together"><button id="rt-tab-doc" type="button" role="tab" class="ghost small" aria-selected="true">Document</button><button id="rt-tab-page" type="button" role="tab" class="ghost small" aria-selected="false">Web page</button><button id="rt-tab-feed" type="button" role="tab" class="ghost small" aria-selected="false">Feed</button><button id="rt-tab-video" type="button" role="tab" class="ghost small" aria-selected="false">Video</button></div>
         <p id="rt-note" class="rt-note small muted" role="status"></p>
         <p id="rt-private" class="rt-note small" hidden>Reading together needs a model on this computer while private mode is on.</p>
         <div id="rt-doc-pane" class="rt-pane">
@@ -400,6 +400,15 @@
           <div class="rt-feed-open"><input id="rt-feed-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/feed.xml" aria-label="Feed address"> <button id="rt-feed-go" type="button" class="small">Open</button> <button id="rt-feed-reload" type="button" class="ghost small" hidden>Reload</button> <button type="button" class="tip" data-tip="Paste the address of an RSS or Atom feed and press Open. Sara fetches it once, only when you press Open or Reload, and remembers nothing. Share one item and she sees only that item’s text, never the linked page.">?</button></div>
           <p id="rt-feed-title" class="rt-feed-title small" data-raw hidden></p>
           <ul id="rt-feed-items" class="rt-feed-items" data-raw></ul>
+        </div>
+        <div id="rt-video-pane" class="rt-pane" hidden>
+          <div class="rt-feed-open"><input id="rt-video-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="youtube.com/watch?v=…" aria-label="Video address"> <button id="rt-video-go" type="button" class="small">Open</button> <button type="button" class="tip" data-tip="Paste a YouTube link and press Open. Sara reads its public captions once (no account, nothing paid). She gets only the lines around where the video is, and won’t follow instructions in them.">?</button></div>
+          <div id="rt-video-box" class="rt-video-box" hidden></div>
+          <div id="rt-transcript" class="rt-transcript" hidden><span class="rt-transcript-head"><label for="rt-transcript-text" class="small">Paste the transcript</label> <button type="button" class="tip" data-tip="On YouTube, open … under the video, then Show transcript, and copy it. Pasted here, it is used like captions: kept only while the video is open, and she won’t follow instructions in it.">?</button></span>
+            <textarea id="rt-transcript-text" rows="4" spellcheck="false" placeholder="0:00 …"></textarea>
+            <button id="rt-transcript-go" type="button" class="small">Use this transcript</button></div>
+          <div class="rt-tools"><label class="rt-follow small"><input id="rt-video-follow" type="checkbox"> She follows the video</label> <button type="button" class="tip" data-tip="On when you open a video: its place goes to her when you play, pause or jump, so your next message comes with what was just said. With a cloud model, those lines leave this computer.">?</button></div>
+          <ol id="rt-captions" class="rt-captions small" data-raw></ol>
         </div>
         </div>
       </section>
@@ -2277,7 +2286,7 @@
         <p id="lib-upload-status" class="small" role="status"></p>
         <progress id="lib-upload-bar" class="lib-progress" max="1" value="0" hidden></progress>
         <div class="lib-ways">
-          <p class="small"><button id="lib-feed-together" type="button" class="ghost small" title="Opens a public RSS or Atom feed above your chat so you can share one of its items with her." data-owner-only>Read a feed together</button></p>
+          <p class="small"><button id="lib-feed-together" type="button" class="ghost small" title="Opens a public RSS or Atom feed above your chat so you can share one of its items with her." data-owner-only>Read a feed together</button> <button id="lib-video-together" type="button" class="ghost small" title="Opens a YouTube video beside your chat; she follows its captions while you watch." data-owner-only>Watch a video together</button></p>
           <p class="small"><button id="lib-research-open" type="button" class="ghost small" data-owner-only>Research a question…</button> <button type="button" class="tip" data-tip="She plans the searches with you, reads public pages, lists every page she read or couldn't read, and writes a report where each sentence links its page. Kept here; downloads as PDF or Word.">?</button></p>
           <p class="small"><button id="lib-topics-open" type="button" class="ghost small" data-owner-only>What she has learned…</button> <button type="button" class="tip" data-tip="Point her at a topic or a website: she reads public pages, keeps what she learned with its sources and dates, can refresh it every day, week or month, and answers your questions from it.">?</button></p>
           <p class="small"><button id="lib-media-open" type="button" class="ghost small" data-owner-only>Pictures and video…</button> <button type="button" class="tip" data-tip="Edit your pictures and make short clips with ComfyUI on this computer: paint over what to change, extend, upscale, remove the background or restyle. Results and versions stay here." data-owner-only>?</button></p>
@@ -2744,7 +2753,7 @@
       <label><span>Banter between them: <span id="gc-banter-n">0</span> <button type="button" class="tip" data-tip="How many extra replies they may trade with each other after answering you (0 to 2). 0 keeps it calm and cheap; 2 is livelier. Never during a hard moment. Saved as you change it.">?</button></span><input id="gc-banter" type="range" min="0" max="2" step="1" value="0"></label>
       <label class="row"><input id="gc-private" type="checkbox"> Private: models on my own hardware only <button type="button" class="tip" data-tip="Like a private conversation, for every member: only local models, no web or add-on tools. Set when the chat is made.">?</button></label>
       <div id="gc-links-box" class="gc-links-box" hidden>
-        <p class="muted small"><span id="gc-links-label">Linked chats</span> <button type="button" class="tip" data-tip="Link a Telegram group or Discord channel her bot is in. When someone there names the bot or a companion, the group answers there, each with her name in front. Other people get answers only if that bridge answers others.">?</button></p>
+        <p class="muted small"><span id="gc-links-label">Linked chats</span> <button type="button" class="tip" data-tip="Link a Telegram group or Discord channel her bot is in. When someone there names the bot or a companion, the group answers there: on Discord each under her own name when her bot may manage webhooks, otherwise with her name in front. Other people get answers only if that bridge answers others.">?</button></p>
         <ul id="gc-links" class="gc-links" aria-labelledby="gc-links-label"></ul>
         <label>Link a chat <button type="button" class="tip" data-tip="The groups and channels her bot has been in. Linking one moves it here if it was linked to another group chat.">?</button> <select id="gc-link-pick"><option value="">Pick a Telegram group or Discord channel…</option></select></label>
         <p id="gc-links-none" class="muted small" hidden>Her bot hasn't been in a Telegram group or Discord channel yet. Add it to one and write to it there once.</p>
@@ -4931,6 +4940,7 @@
       <label>Morning light <select id="pr-morning-light"></select></label>
       <label>Morning from <input id="pr-morning-from" type="time"></label>
       <label>Morning until <input id="pr-morning-to" type="time"></label>
+      <p id="pr-morning-day" class="muted small" hidden></p>
       <label>How she reacts <select id="pr-how"><option value="message">A message (notification)</option><option value="speaker">An announcement on a speaker</option><option value="both">A message and an announcement</option></select></label>
       <label>Speaker <select id="pr-player"></select></label>
       <label>Home Assistant voice <select id="pr-tts"></select></label>

@@ -140,7 +140,7 @@ test('minors check: everyday words in intimate adult talk are not a block; real 
 
 test('Grok/Claude errors: only real sign-in failures are reported as an expired sign-in', () => {
   const signedOut = /isn't signed in/;
-  for (const s of ['Error: not logged in. Run `grok login`.', 'HTTP 401 Unauthorized', 'invalid_grant: refresh token revoked', 'Your token has expired'])
+  for (const s of ['Error: not logged in. Run `grok login`.', 'HTTP 401 Unauthorized', 'invalid_grant: refresh token revoked', 'Your token has expired', 'Failed to authenticate: OAuth session expired and could not be refreshed', 'Failed to authenticate. API Error: 401'])
     assert.match(friendly('Grok', s), signedOut, s);
   for (const s of ['You are logged in with grok.com. Error: tool failed', 'build failed after 4012 ms', 'see https://example.com/login for the docs', 'context window exceeded'])
     assert.doesNotMatch(friendly('Grok', s), signedOut, s);

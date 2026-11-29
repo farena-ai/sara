@@ -1,10 +1,11 @@
 // Phase 67: a model on this computer. Finds Ollama (http://127.0.0.1:11434: /api/version and
-// /api/tags), looks at the hardware (an NVIDIA GPU's name and memory through nvidia-smi, a Mac's
+// /api/tags), looks at the hardware (an NVIDIA GPU through nvidia-smi, T79: AMD and Intel graphics through the Windows registry or /sys/class/drm, a Mac's
 // unified memory through sysctl, the RAM through os.totalmem), recommends a model from a small
 // table (docs/CHOOSING_A_MODEL.md), and downloads it with Ollama's /api/pull, with progress and
 // Cancel. Nothing is installed without the owner pressing a button; on Windows the optional
 // "Install Ollama with winget" runs only after an explicit click.
 import { execFile, spawn } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 import { arch, cpus, platform, totalmem } from 'node:os';
 import { assertOnline, netFetch } from './net-guard.ts';
 import type { ProviderConfig } from './providers/types.ts';
@@ -22,14 +23,35 @@ export interface Hardware {
   ramGb: number;
   /** W2.2: the processor (name of the first core and the number of logical cores). */
   cpu?: { name: string; cores: number };
-  /** The biggest NVIDIA GPU, if nvidia-smi found one. */
-  gpu?: { name: string; vramGb: number };
+  /** T79: the graphics card Ollama will run models on (NVIDIA, AMD or Intel), sized by its own memory. */
+  gpu?: { name: string; vramGb: number; vendor?: GpuVendor; runs?: GpuRuns };
+  /**
+   * T79: the best graphics found, also when Ollama can't use it (it shares the main memory, its memory
+   * could not be read, an Intel Mac): the guide says in plain words why the model is sized for the processor.
+   */
+  graphics?: Graphics;
   /** Apple silicon: the GPU shares the main memory. */
   appleSilicon?: boolean;
   /** The memory the recommendation is based on (VRAM, part of unified memory, or RAM). */
   budgetGb: number;
   /** What the budget is: 'gpu' (VRAM), 'unified' (Apple silicon) or 'cpu' (no GPU found). */
   basis: 'gpu' | 'unified' | 'cpu';
+}
+
+export type GpuVendor = 'nvidia' | 'amd' | 'intel' | 'apple' | 'other';
+/** How Ollama runs models on it: CUDA (NVIDIA), ROCm (AMD's own), Vulkan (most other AMD and Intel cards), Metal (Apple silicon), or not at all. */
+export type GpuRuns = 'cuda' | 'rocm' | 'vulkan' | 'metal' | 'none';
+
+export interface Graphics {
+  name: string;
+  /** Its own memory in GB (0: could not be read). Apple silicon: the share of the main memory a model may use. */
+  vramGb: number;
+  vendor: GpuVendor;
+  /** Built into the processor: it shares the main memory. */
+  shared: boolean;
+  runs: GpuRuns;
+  /** Ollama runs models on it here (else the model is sized for the processor). */
+  used: boolean;
 }
 
 /** One row of the table: from `minGb` of model memory up, this model. Sizes are the download. */
@@ -78,10 +100,10 @@ export function recommendModel(hw: Pick<Hardware, 'budgetGb' | 'basis'>): ModelT
   return pick;
 }
 
-type Exec = (file: string, args: string[]) => Promise<string>;
-const execText: Exec = (file, args) =>
+type Exec = (file: string, args: string[], timeoutMs?: number) => Promise<string>;
+const execText: Exec = (file, args, timeoutMs = 5000) =>
   new Promise((resolve, reject) => {
-    execFile(file, args, { timeout: 5000, windowsHide: true, maxBuffer: 256 * 1024 }, (err, stdout) => (err ? reject(err) : resolve(String(stdout))));
+    execFile(file, args, { timeout: timeoutMs, windowsHide: true, maxBuffer: 256 * 1024 }, (err, stdout) => (err ? reject(err) : resolve(String(stdout))));
   });
 
 /** "NVIDIA GeForce RTX 4070, 12282" lines (MiB) → the biggest GPU. */
@@ -96,22 +118,170 @@ export function parseNvidiaSmi(out: string): { name: string; vramGb: number } | 
   return best;
 }
 
+// ---------------------------------------------------------------- T79: AMD, Intel and Apple graphics
+// Ollama's own support (docs.ollama.com/gpu, checked 2026-11): NVIDIA through CUDA; AMD through ROCm
+// v7 for the cards listed below (fewer on Windows than on Linux); other AMD and Intel cards through
+// Vulkan, which Ollama turns on by itself on Windows and Linux when the driver has it (on Linux the
+// Vulkan driver may need installing); Apple silicon through Metal. An Intel Mac runs models on the
+// processor. Graphics built into the processor share the main memory: the model is sized for the
+// processor unless the computer set aside at least 4 GB for them.
+
+const GB_ROUND = (bytes: number) => Math.round((bytes / GB) * 10) / 10;
+const PCI_VENDORS: Record<string, GpuVendor> = { '10de': 'nvidia', '1002': 'amd', '1022': 'amd', '8086': 'intel', '106b': 'apple' };
+
+/** The maker, from the PCI vendor id ("PCI\VEN_1002&…", "0x1002") or the name. */
+export function vendorOf(name: string, pciId = ''): GpuVendor {
+  const id = /(?:ven_|^0x)([0-9a-f]{4})/i.exec(pciId.replace(/^pci\\/i, ''))?.[1]?.toLowerCase();
+  if (id && PCI_VENDORS[id]) return PCI_VENDORS[id];
+  if (/nvidia|geforce|quadro|tesla/i.test(name)) return 'nvidia';
+  if (/\b(amd|ati|radeon|instinct)\b/i.test(name)) return 'amd';
+  if (/\bintel\b|\barc\b|iris|uhd graphics/i.test(name)) return 'intel';
+  return 'other';
+}
+
+/** Built into the processor (it shares the main memory): Intel UHD/Iris/Arc in a laptop chip, AMD's "Radeon Graphics" / 780M / 8060S. */
+export function sharedGraphics(name: string, vendor: GpuVendor, vramGb: number): boolean {
+  if (vendor === 'intel') return !/\bArc(?:\(TM\))?\s+(?:Pro\s+)?[AB]\d{2,3}[A-Z]?\b/i.test(name) || (vramGb > 0 && vramGb < 2);
+  if (vendor === 'amd') return !/\b(RX|PRO|Pro|Instinct|VII|FirePro|WX|MI\d{3}[A-Z]?)\b/.test(name) || (vramGb > 0 && vramGb < 2);
+  return vendor === 'apple';
+}
+
+/** AMD cards Ollama runs through ROCm (docs.ollama.com/gpu). */
+const ROCM_LINUX = /\bRX\s*(9070|9060|7900|7800|7700|7600|6950|6900|6800)|AI PRO R9[67]00|\bPRO\s+(W7[5-9]00|W6900X|W6800X?|V620)\b|Instinct|\bMI(350|300|250|210|100)/i;
+const ROCM_WINDOWS = /\bRX\s*(7900|7800 XT|7700 XT|7600)|\bPRO\s+W7[5-9]00\b/i;
+/** Ryzen AI processors whose built-in Radeon Ollama runs through ROCm on Linux (by the processor's name). */
+const ROCM_RYZEN_AI = /Ryzen AI (Max\+? 3(95|90|85)|9 (HX )?(475|470|465|375|370|365))\b/i;
+
+/** How Ollama runs models on this graphics on this system. */
+export function ollamaRuns(g: { name: string; vendor: GpuVendor; shared: boolean }, plat: string, cpuName = ''): GpuRuns {
+  if (g.vendor === 'apple') return plat === 'darwin' ? 'metal' : 'none';
+  if (plat === 'darwin') return 'none';
+  if (plat !== 'win32' && plat !== 'linux') return 'none';
+  if (g.vendor === 'nvidia') return 'cuda';
+  if (g.vendor === 'amd') {
+    if (plat === 'linux' && (ROCM_LINUX.test(g.name) || (g.shared && ROCM_RYZEN_AI.test(cpuName)))) return 'rocm';
+    if (plat === 'win32' && ROCM_WINDOWS.test(g.name)) return 'rocm';
+    return 'vulkan';
+  }
+  if (g.vendor === 'intel') return 'vulkan';
+  return 'none';
+}
+
+/** One graphics adapter as found, with how Ollama would use it. */
+export function graphicsOf(name: string, vramGb: number, vendor: GpuVendor, plat: string, cpuName = ''): Graphics {
+  const clean = name.replace(/\s+/g, ' ').trim().slice(0, 80);
+  const shared = sharedGraphics(clean, vendor, vramGb);
+  const runs = ollamaRuns({ name: clean, vendor, shared }, plat, cpuName);
+  // Too little (or unknown) memory of its own: the processor is the honest size.
+  return { name: clean, vramGb, vendor, shared, runs, used: runs !== 'none' && vramGb >= 4 };
+}
+
+/** The one to size for: one Ollama uses first, then the most memory, a card before built-in graphics. */
+export function bestGraphics(list: Graphics[]): Graphics | undefined {
+  return [...list].sort((a, b) => Number(b.used) - Number(a.used) || b.vramGb - a.vramGb || Number(a.shared) - Number(b.shared))[0];
+}
+
+/**
+ * Windows: the display adapters' own memory from the registry (`HardwareInformation.qwMemorySize`;
+ * WMI's AdapterRAM stops at 4 GB), only adapters that are there now (Win32_VideoController).
+ * One line each: "name|PCI\VEN_…|qwMemorySize|MemorySize".
+ */
+export const WINDOWS_GRAPHICS_PS = String.raw`$live = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }); $k = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'; Get-ChildItem -LiteralPath $k -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' } | ForEach-Object { $p = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue; $m = $p.'HardwareInformation.MemorySize'; if ($m -is [byte[]]) { $m = [BitConverter]::ToUInt32($m, 0) }; if ($p.DriverDesc -and ($live.Count -eq 0 -or $live -contains $p.DriverDesc)) { '{0}|{1}|{2}|{3}' -f $p.DriverDesc, $p.MatchingDeviceId, $p.'HardwareInformation.qwMemorySize', $m } }; exit 0`;
+
+/** The lines of WINDOWS_GRAPHICS_PS → the adapters (virtual and basic display adapters are 'other' and never used). */
+export function parseWindowsGraphics(out: string, cpuName = ''): Graphics[] {
+  const list: Graphics[] = [];
+  for (const line of out.split(/\r?\n/)) {
+    const [name, id = '', q = '', m = ''] = line.split('|');
+    if (!name?.trim()) continue;
+    const bytes = Number(q) > 0 ? Number(q) : Number(m) > 0 ? Number(m) : 0;
+    list.push(graphicsOf(name, GB_ROUND(bytes), vendorOf(name, id), 'win32', cpuName));
+  }
+  return list;
+}
+
+/** What Linux tells about the graphics: /sys/class/drm (tests pass a fake). */
+export interface SysFs {
+  list: (dir: string) => string[];
+  read: (path: string) => string | null;
+}
+const realSysFs: SysFs = {
+  list: (dir) => {
+    try {
+      return readdirSync(dir);
+    } catch {
+      return [];
+    }
+  },
+  read: (path) => {
+    try {
+      return readFileSync(path, 'utf8').trim();
+    } catch {
+      return null;
+    }
+  },
+};
+
+/** `lspci -mm` lines (slot "class" "vendor" "device" …) → slot → the maker and the name in brackets ("Navi 21 [Radeon RX 6800/6800 XT / 6900 XT]"). */
+export function parseLspci(out: string): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const line of out.split(/\r?\n/)) {
+    const f = [...line.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+    if (f.length < 3 || !/VGA|3D|Display/i.test(f[0])) continue;
+    const vendor = /\[(AMD|ATI|AMD\/ATI)\]/.test(f[1]) ? 'AMD' : /intel/i.test(f[1]) ? 'Intel' : /nvidia/i.test(f[1]) ? 'NVIDIA' : '';
+    const inner = /\[([^\]]+)\]\s*$/.exec(f[2])?.[1] ?? f[2];
+    names.set(line.slice(0, line.indexOf(' ')).trim(), `${vendor} ${inner}`.trim());
+  }
+  return names;
+}
+
+/** `rocm-smi --showproductname --json` → the cards' names in order. */
+export function parseRocmSmi(out: string): string[] {
+  try {
+    const j = JSON.parse(out) as Record<string, Record<string, string>>;
+    return Object.keys(j)
+      .filter((k) => /^card\d+$/.test(k))
+      .map((k) => j[k]['Card Series'] || j[k]['Card series'] || j[k]['Card Model'] || '')
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** Linux: every /sys/class/drm/cardN with its PCI vendor, AMD's own memory (mem_info_vram_total), the name from rocm-smi or lspci. */
+export async function linuxGraphics(run: Exec, fs: SysFs = realSysFs, cpuName = ''): Promise<Graphics[]> {
+  const cards = fs.list('/sys/class/drm').filter((c) => /^card\d+$/.test(c)).sort();
+  if (!cards.length) return [];
+  const rocm = parseRocmSmi(await run('rocm-smi', ['--showproductname', '--json']).catch(() => ''));
+  const pci = parseLspci(await run('lspci', ['-mm']).catch(() => ''));
+  const list: Graphics[] = [];
+  let amdSeen = 0;
+  for (const c of cards) {
+    const dev = `/sys/class/drm/${c}/device`;
+    const vendorId = fs.read(`${dev}/vendor`) ?? '';
+    const vendor = vendorOf('', vendorId);
+    if (vendor === 'nvidia' || vendor === 'other') continue; // NVIDIA: nvidia-smi already looked
+    const slot = (fs.read(`${dev}/uevent`) ?? '').match(/PCI_SLOT_NAME=(?:[0-9a-f]{4}:)?(\S+)/i)?.[1] ?? '';
+    const vram = Number(fs.read(`${dev}/mem_info_vram_total`) ?? 0);
+    const own = fs.read(`${dev}/product_name`) || '';
+    const name = own || (vendor === 'amd' ? rocm[amdSeen] : '') || pci.get(slot) || (vendor === 'amd' ? 'AMD graphics' : 'Intel graphics');
+    if (vendor === 'amd') amdSeen++;
+    list.push(graphicsOf(name, vram > 0 ? GB_ROUND(vram) : 0, vendor, 'linux', cpuName));
+  }
+  return list;
+}
+
+let graphicsCache: { at: number; key: string; list: Graphics[] } | undefined;
+
 /** Looks at this computer. Never fails: what it can't find is left out. */
-export async function detectHardware(opts: { exec?: Exec; platform?: string; arch?: string; totalmem?: number; cpus?: { model: string }[] } = {}): Promise<Hardware> {
+export async function detectHardware(opts: { exec?: Exec; platform?: string; arch?: string; totalmem?: number; cpus?: { model: string }[]; sysfs?: SysFs } = {}): Promise<Hardware> {
   const run = opts.exec ?? execText;
   const plat = opts.platform ?? platform();
   const cpu = opts.arch ?? arch();
   let ram = opts.totalmem ?? totalmem();
   let gpu: Hardware['gpu'];
+  let graphics: Graphics | undefined;
   let appleSilicon = false;
-  if (plat === 'darwin') {
-    appleSilicon = cpu === 'arm64';
-    const mem = await run('sysctl', ['-n', 'hw.memsize']).catch(() => '');
-    if (Number(mem.trim()) > 0) ram = Number(mem.trim());
-  } else {
-    const out = await run('nvidia-smi', ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits']).catch(() => '');
-    gpu = parseNvidiaSmi(out);
-  }
   const cores = (() => {
     try {
       return opts.cpus ?? cpus();
@@ -119,9 +289,40 @@ export async function detectHardware(opts: { exec?: Exec; platform?: string; arc
       return [];
     }
   })();
-  const proc = cores.length ? { cpu: { name: String(cores[0]?.model ?? '').replace(/\s+/g, ' ').trim().slice(0, 80), cores: cores.length } } : {};
+  const cpuName = String(cores[0]?.model ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (plat === 'darwin') {
+    appleSilicon = cpu === 'arm64';
+    const mem = await run('sysctl', ['-n', 'hw.memsize']).catch(() => '');
+    if (Number(mem.trim()) > 0) ram = Number(mem.trim());
+  } else {
+    const out = await run('nvidia-smi', ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits']).catch(() => '');
+    const nv = parseNvidiaSmi(out);
+    if (nv) {
+      gpu = { ...nv, vendor: 'nvidia', runs: 'cuda' };
+      graphics = { ...nv, vendor: 'nvidia', shared: false, runs: 'cuda', used: true };
+    } else if (plat === 'win32' || plat === 'linux') {
+      // No NVIDIA card: AMD or Intel (read once every ten minutes; it costs a PowerShell start on Windows).
+      const key = `${plat}|${cpuName}`;
+      const cached = !opts.exec && graphicsCache && graphicsCache.key === key && Date.now() - graphicsCache.at < 600_000 ? graphicsCache.list : undefined;
+      const list =
+        cached ??
+        (plat === 'win32'
+          ? parseWindowsGraphics(await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_GRAPHICS_PS], 20_000).catch(() => ''), cpuName)
+          : await linuxGraphics(run, opts.sysfs, cpuName).catch(() => []));
+      if (!opts.exec) graphicsCache = { at: Date.now(), key, list };
+      graphics = bestGraphics(list);
+      if (graphics?.used) gpu = { name: graphics.name, vramGb: graphics.vramGb, vendor: graphics.vendor, runs: graphics.runs };
+    }
+  }
+  const proc = cores.length ? { cpu: { name: cpuName, cores: cores.length } } : {};
   const base = { platform: plat, arch: cpu, ramGb: Math.round((ram / GB) * 10) / 10, ...proc, ...(gpu ? { gpu } : {}), ...(appleSilicon ? { appleSilicon } : {}) };
-  return { ...base, ...memoryBudget(base) };
+  const budget = memoryBudget(base);
+  // Apple silicon: the graphics share the main memory; the share a model may use counts as its graphics memory.
+  if (appleSilicon) {
+    const brand = (await run('sysctl', ['-n', 'machdep.cpu.brand_string']).catch(() => '')).trim();
+    graphics = { name: (brand || cpuName || 'Apple silicon').slice(0, 80), vramGb: budget.budgetGb, vendor: 'apple', shared: true, runs: 'metal', used: true };
+  }
+  return { ...base, ...(graphics ? { graphics } : {}), ...budget };
 }
 
 export interface OllamaModel {

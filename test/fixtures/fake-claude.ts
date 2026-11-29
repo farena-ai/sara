@@ -25,9 +25,25 @@ process.stdin.on('data', (d) => (prompt += d));
 process.stdin.on('end', async () => {
   const system = readFileSync(opt('--system-prompt-file')!, 'utf8');
   if (process.env.FAKE_CLAUDE_LOG) writeFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ args, prompt, system, token: process.env.CLAUDE_CODE_OAUTH_TOKEN ?? null, home: process.env.HOME }));
+  // A2: replay what the real CLI printed (test/fixtures/claude-cli/*.jsonl), line for line.
+  if (process.env.FAKE_CLAUDE_REPLAY) {
+    process.stdout.write(readFileSync(process.env.FAKE_CLAUDE_REPLAY, 'utf8'));
+    return;
+  }
   out({ type: 'system', subtype: 'init', tools: [], mcp_servers: [] });
   if (process.env.FAKE_CLAUDE_NO_EFFORT && args.includes('--effort')) {
     out({ type: 'result', subtype: 'error', is_error: true, result: 'This model does not support the effort parameter.' });
+    return;
+  }
+  // A3: --json-schema: some words, then the answer whole in the result line (FAKE_CLAUDE_NO_STRUCTURED:
+  // a CLI that gives only the words).
+  const schema = opt('--json-schema');
+  if (schema) {
+    JSON.parse(schema);
+    say('Here is the review.');
+    const structured = process.env.FAKE_CLAUDE_NO_STRUCTURED ? {} : { structured_output: { findings: [{ title: 'fake finding', schemaKeys: Object.keys(JSON.parse(schema).properties ?? {}) }] } };
+    out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'toolu_1', name: 'StructuredOutput', input: {} }] } });
+    out({ type: 'result', subtype: 'success', is_error: false, result: '', ...structured });
     return;
   }
   if (/fail/.test(prompt)) {

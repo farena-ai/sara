@@ -15,7 +15,7 @@ import { accessSync, closeSync, constants as fsc, existsSync, mkdirSync, openSyn
 import { homedir, platform as osPlatform } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { modelPlan, tiersFor, type ModelPath } from './first-ten.ts';
-import { chatModels, detectHardware, detectOllama, PullProgress, type Hardware, type ModelTier, type OllamaStatus } from './local-models.ts';
+import { chatModels, detectHardware, detectOllama, PullProgress, type Graphics, type Hardware, type ModelTier, type OllamaStatus } from './local-models.ts';
 import { EMBED_MODEL_NAME, isCloudModelName } from './model-names.ts';
 import { isPrivateLocalError, netFetch } from './net-guard.ts';
 
@@ -83,7 +83,9 @@ export interface Machine {
   arch: string;
   ramGb: number;
   cpu?: { name: string; cores: number };
-  gpu?: { name: string; vramGb: number };
+  gpu?: Hardware['gpu'];
+  /** T79: the graphics found, also when Ollama can't use them (the web says why in plain words). */
+  graphics?: Graphics;
   appleSilicon?: boolean;
   /** Free space where Ollama keeps its models, in GB (null: could not be read). */
   diskFreeGb: number | null;
@@ -153,6 +155,8 @@ export interface PlanInput {
   privateLocal?: boolean;
   /** A talking model the person picked from `smaller` (must be one of the table's). */
   chat?: string;
+  /** T79: Getting started's model step picked "On the processor": size from the processor's table. */
+  path?: 'gpu' | 'cpu';
 }
 
 /** Room left over on the disk after everything (GB). */
@@ -178,7 +182,7 @@ export function easyPlan(i: PlanInput): EasyPlan {
   const src = canInstall ? OLLAMA_SOURCES[plat as 'win32' | 'darwin'] : null;
   const ollamaGb = round1(i.ollamaSizeGb ?? src?.approxGb ?? 0);
   const mp = modelPlan(i.hw, i.ollama, { privateLocal: i.privateLocal });
-  const localPath: ModelPath = mp.options.gpu ? 'gpu' : 'cpu';
+  const localPath: ModelPath = mp.options.gpu && i.path !== 'cpu' ? 'gpu' : 'cpu';
   const table = tiersFor(localPath);
   const here = chatModels(i.ollama.models).map((m) => m.name);
   const has = (name: string) => here.includes(name) || here.includes(`${name}:latest`);
@@ -383,13 +387,13 @@ export class EasyStart {
   }
 
   /** The machine and the plan, read fresh (no downloads). */
-  async view(o: { privateLocal?: boolean; chat?: string } = {}): Promise<{ machine: Machine; plan: EasyPlan; job: EasyJob }> {
+  async view(o: { privateLocal?: boolean; chat?: string; path?: 'gpu' | 'cpu' } = {}): Promise<{ machine: Machine; plan: EasyPlan; job: EasyJob }> {
     const [hw, ollama] = await Promise.all([this.deps.hardware(), this.deps.ollama(this.deps.root())]);
     const installed = Boolean(this.deps.installedAt());
     const disk = this.deps.disk();
     const ollamaSizeGb = !ollama.found && !installed && !o.privateLocal ? await this.ollamaSize() : undefined;
-    const plan = easyPlan({ hw, ollama, installed, diskFreeGb: disk, ...(ollamaSizeGb !== undefined ? { ollamaSizeGb } : {}), privateLocal: o.privateLocal, ...(o.chat || this.#job.chat ? { chat: o.chat || this.#job.chat } : {}) });
-    const machine: Machine = { platform: hw.platform, arch: hw.arch, ramGb: hw.ramGb, ...(hw.cpu ? { cpu: hw.cpu } : {}), ...(hw.gpu ? { gpu: hw.gpu } : {}), ...(hw.appleSilicon ? { appleSilicon: true } : {}), diskFreeGb: disk };
+    const plan = easyPlan({ hw, ollama, installed, diskFreeGb: disk, ...(ollamaSizeGb !== undefined ? { ollamaSizeGb } : {}), privateLocal: o.privateLocal, ...(o.chat || this.#job.chat ? { chat: o.chat || this.#job.chat } : {}), ...(o.path ? { path: o.path } : {}) });
+    const machine: Machine = { platform: hw.platform, arch: hw.arch, ramGb: hw.ramGb, ...(hw.cpu ? { cpu: hw.cpu } : {}), ...(hw.gpu ? { gpu: hw.gpu } : {}), ...(hw.graphics ? { graphics: hw.graphics } : {}), ...(hw.appleSilicon ? { appleSilicon: true } : {}), diskFreeGb: disk };
     return { machine, plan, job: this.job() };
   }
 
@@ -403,7 +407,10 @@ export class EasyStart {
     const j = this.#job;
     const same = (j.state === 'paused' || j.state === 'failed') && j.chat === plan.chat.model;
     const steps = same ? j.steps : plan.steps;
-    const done = same ? j.done.filter((s) => steps.includes(s)) : [];
+    let done = same ? j.done.filter((s) => steps.includes(s)) : [];
+    // T79: the installer was thrown away (a wrong signature, Gatekeeper said no) or is gone: Continue downloads it again.
+    const src = OLLAMA_SOURCES[this.deps.platform as 'win32' | 'darwin'];
+    if (done.includes('download-ollama') && !done.includes('install-ollama') && (!src || !existsSync(join(this.#dir, src.file)))) done = done.filter((s) => s !== 'download-ollama');
     const sizes: EasyJob['sizes'] = { 'download-ollama': plan.ollama.sizeGb, embed: plan.embed.sizeGb, chat: plan.chat.sizeGb };
     this.#job = { ...IDLE, state: 'running', steps, done, step: null, chat: plan.chat.model, embed: plan.embed.model, sizes: same ? { ...sizes, ...j.sizes } : sizes, percent: null, overall: 0, startedAt: new Date().toISOString() };
     this.#job.overall = this.#overall(null);

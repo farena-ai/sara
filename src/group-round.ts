@@ -7,6 +7,7 @@
 // and the hard cap of replies, and copying each reply to the other companions' copies.
 import { classify, runTurn, type AppContext, type ChatEvent, type GroupTurn, type TurnOptions } from './chat.ts';
 import { appLanguage } from './i18n.ts';
+import type { SharedDoc } from './library/intake.ts';
 import { complete } from './life.ts';
 import { adultModeOn } from './settings.ts';
 import { CRISIS_RESOURCES, detectCrisis, disclosureDue, disclosureText, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
@@ -47,6 +48,10 @@ export interface RoundOptions {
   guest?: GroupGuest;
   /** C24: photo upload ids for this message, per member (each companion keeps her own copy). */
   images?: Record<string, string[]>;
+  /** T78: the owner's documents for this message, per member (each companion's own library copy). */
+  docs?: Record<string, SharedDoc[]>;
+  /** T78: the message carries outside words (a document): every copy holds them for this turn and the next ones (src/taint.ts). */
+  outside?: boolean;
   /** C24: the chat app the message came from ('telegram' | 'discord'), for the badge on the line. */
   via?: string;
   /** C24: where the room is ("the Telegram group \"Book club\""), for each companion's room line. */
@@ -98,7 +103,7 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
   const guest = o.guest;
   const match = minorSexualMatch(text, guest ? { others: true } : { owner: true });
   const label = await classify(host, text);
-  all((x) => x.app.store.addMessage(x.convId, 'user', text, { group: true, ...(guest ? { guest } : {}), ...(o.images?.[x.id]?.length ? { images: o.images[x.id] } : {}), ...(o.via ? { via: o.via } : {}) }));
+  all((x) => x.app.store.addMessage(x.convId, 'user', text, { group: true, ...(guest ? { guest } : {}), ...(o.images?.[x.id]?.length ? { images: o.images[x.id] } : {}), ...(o.docs?.[x.id]?.length ? { docs: o.docs[x.id] } : {}), ...(o.outside ? { outside: true } : {}), ...(o.via ? { via: o.via } : {}) }));
   if (match || label === 'MINOR_SEXUAL') {
     let viewerMsg = 0;
     for (const m of members) {

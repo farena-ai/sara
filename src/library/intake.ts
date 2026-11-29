@@ -49,15 +49,16 @@ export function chatOrigin(channel: string): 'discord' | 'telegram' | 'plugin' {
 /**
  * Takes a document sent on Telegram or Discord: saves it (kept unless the caption asks to read
  * it once), starts reading, waits a little. Returns it for the turn, or a reason it couldn't.
+ * T78: `origin` for a group chat's copy (its channel is 'group'), the bridge the document came from.
  */
-export async function takeChatDocument(app: AppContext, conv: Conversation, file: { name: string; bytes: Buffer }, caption: string): Promise<{ doc?: SharedDoc; problem?: string }> {
+export async function takeChatDocument(app: AppContext, conv: Conversation, file: { name: string; bytes: Buffer }, caption: string, origin?: 'discord' | 'telegram' | 'plugin'): Promise<{ doc?: SharedDoc; problem?: string }> {
   const lib = app.library;
   if (!lib) return { problem: "I don't have a library here." };
   if (conv.partner) return { problem: "I only keep documents for the person who runs me." };
   if (!detectKind(file.name, file.bytes)) return { problem: `I can't read that kind of file. I can read ${SUPPORTED.map((k) => k.label).join(', ')}.` };
   const keep = !readOnceAsked(caption);
   const had = keep ? lib.findKept(file.bytes) : undefined;
-  const doc = had ?? lib.add({ name: file.name, bytes: file.bytes, keep, conversationId: keep ? null : conv.id, origin: chatOrigin(conv.channel) });
+  const doc = had ?? lib.add({ name: file.name, bytes: file.bytes, keep, conversationId: keep ? null : conv.id, origin: origin ?? chatOrigin(conv.channel) });
   app.libraryNudge?.();
   app.events?.publish({ type: 'library', id: doc.id });
   await waitUntilRead(app, [doc.id]);

@@ -14112,7 +14112,12 @@ $('#look-engine-check').addEventListener('click', async () => {
   $('#look-engine-words').textContent = t('Asking your PC…');
   try {
     const r = await api('/look/engine/check');
-    $('#look-engine-words').textContent = r.ok ? t('ComfyUI on your PC is ready for her look.') : r.message;
+    const ready = r.insteadOf
+      ? t('ComfyUI on your PC is ready for her look. {want} is not installed, so it uses {model}.', { want: r.insteadOf, model: r.model })
+      : r.model
+        ? t('ComfyUI on your PC is ready for her look, with {model}.', { model: r.model })
+        : t('ComfyUI on your PC is ready for her look.');
+    $('#look-engine-words').textContent = r.ok ? ready : r.message;
   } catch (err) {
     $('#look-engine-words').textContent = err.message;
   }

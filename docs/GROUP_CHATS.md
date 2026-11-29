@@ -74,7 +74,8 @@ coding agent stay in one-to-one chats.
 
 C24: photos can be sent in a group chat (the app's Photo button; up to 4). Each member keeps her
 own copy in her own uploads and sees it like a photo in a one-to-one chat. Documents are still
-refused in group chats.
+refused in the app's own group chats; in a linked Telegram group or Discord channel they work (T78,
+below).
 
 ## Memory: what each companion remembers
 
@@ -107,8 +108,8 @@ use each companion's Private route.
   `meta.groupFrom`, someone else's line from a linked chat `meta.guest`. Sending: `POST /api/conversations/:id/messages` (`images` allowed) streams the round (`speaker`,
   `token`, `notice`, `done`, `retract`, `group_done` events). The web app works at phone width; the
   **native Android and iPhone apps have no room screen yet** (later).
-- **Not in group chats yet**: documents, regenerate / edit / continue, calls, background replies from
-  a notification, voice notes from a linked chat.
+- **Not in group chats yet**: documents from the app itself, regenerate / edit / continue, calls,
+  background replies from a notification.
 
 ## Telegram groups and Discord channels (C24)
 
@@ -122,9 +123,21 @@ code is `src/bridges/group-room.ts`; the bridges hand it a message, it runs a no
   (`Mia, …`, `@Mia`) or says @all / @everyone. Other lines are left alone. Bots never start a round. On Telegram the bot sees lines that don't name it only with its privacy mode off (BotFather → /setprivacy), as for *Answer to her name*.
 - **Who it answers**: you always (your Telegram / Discord owner ids, never a name). Anyone else only
   when *Answer other people* (Telegram) or *Answer in servers* (Discord) is on.
-- **How each companion speaks**: there is one bot per server and the Discord bridge has no webhooks,
-  so each reply is posted with her name in front (`Mia: …` on Telegram, `**Mia:** …` on Discord). The
-  AI notices and crisis help are posted there too.
+- **How each companion speaks**: Telegram has one bot per server, so each reply is posted with her
+  name in front (`Mia: …`). On Discord (T78) each companion posts under her own name through one
+  webhook per linked channel: her bot makes it (or finds the one it made before) when the channel is
+  linked or on the first reply, which needs the **Manage Webhooks** permission there. Without it, or
+  when Discord refuses, the bot posts `**Mia:** …` and the room settings say why in plain words (a
+  failed try is repeated after 10 minutes, or at once when the channel is linked again). Her
+  picture: only where the app already shows it to anyone, i.e. the built-in look at the server's
+  public https address (`SARA_ACCESS=domain`); a custom look or an uploaded picture is for the
+  signed-in owner only, so those companions get Discord's plain picture. The webhook's id and token
+  are a secret like the bot token: kept in the vault (`bridge:discord:hook:<channel id>`), never
+  logged or put in settings; unlinking the channel (or her bot leaving the server) deletes the
+  webhook in Discord and forgets it. Its posts come back through the gateway and are ignored; a
+  reply to one of them calls on the room. Posts go through the same pacer and delivery ledger as the
+  bot's; a refused webhook post falls back to the bot's line, an unknown outcome is not repeated.
+  The AI notices and crisis help are posted by the bot.
 - **Someone else's line** is stored in each copy as theirs (`meta.guest`: name, app, id) and reaches
   her model as `[Priya, another person in this group, not Alex]: …`. It is checked as someone else's
   words (the minors check for others), answered with **no tools**, **never adult**, with the
@@ -135,18 +148,40 @@ code is `src/bridges/group-room.ts`; the bridges hand it a message, it runs a no
 - **Your OK**: a card is never posted in the group. It goes to your private chat with the bot
   (Allow / Deny buttons); with no private chat linked, the request is denied.
 - **Photos**: yours reach every member (her own copy each). Someone else's only where *Photos from
-  others* is on for that chat, described first and never shown to the talking model.
+  others* is on for that chat, described first and never shown to the talking model. A picture sent
+  "as a file" on Telegram counts as a photo.
+- **Documents (T78)**: yours go to each member's own library through the same path as a document in
+  her one-to-one chat (kept, or read once when the caption says so; companions sharing one library
+  share it), and the line names them for each. A document is **outside words** (`src/taint.ts`): the
+  message is stored with `meta.outside`, so in every copy that turn and your next two messages are
+  held (no "Always allow" shortcut, an unseen address asks first). Someone else's document is refused
+  with *I only keep documents for the person who runs me.* (their words still reach the room).
+- **Voice notes (T78)**: heard by the same transcription as one-to-one voice notes (Settings → Voice)
+  and stored as `🎤 …`, a line of whoever sent it (yours as yours, someone else's as theirs, with the
+  same checks). Yours are always heard and answered when the words call on the room; someone else's
+  only when it replies to her bot (or a companion's webhook post), so nobody can make the room spend
+  on transcription. Replies in rooms are text.
 - **People joining and leaving**: Telegram's join / leave lines put *Sam joined the group on
-  Telegram.* / *… left …* in every member's copy. Discord: a join shows when the server's welcome line
-  is in the linked channel; leaves would need the Server Members intent, which the bridge does not ask
-  for. Her bot removed from the group (or the server) unlinks it; the group chat stays.
+  Telegram.* / *… left …* in every member's copy. Discord (T78): while at least one channel is linked
+  the bridge also asks for the **Server Members** intent (it connects again when that changes), and
+  `GUILD_MEMBER_ADD` / `GUILD_MEMBER_REMOVE` of that channel's server put the same lines (bots left
+  out). The intent is privileged: if it is off in the Discord Developer Portal, Discord closes with
+  4014; the bridge connects again without it, Discord keeps working, and the room settings say how to
+  turn it on (then turn Discord off and on). Without the intent a join shows from the server's
+  welcome line in the linked channel, and leaves are not seen. Her bot removed from the group (or the
+  server) unlinks it; the group chat stays.
+- **Room settings**: each linked chat shows plain notes under it: on Discord how the companions post
+  there (own names, or the name in front and why) and the Server Members hint when it is refused; on
+  Telegram, while her bot's privacy mode is on (`getMe` says so), that naming a companion ("Mia, …" or
+  "@Mia") needs privacy mode off, with the BotFather steps (/setprivacy → Disable, then remove the bot
+  from the group and add it back). `GET /api/groups` returns them as `links[].notes`.
 - **Commands** (`/new`, `/status`…) keep working on that chat's own session as before; `/new` never
   unlinks the room (the link lives on the group chat, not on a session).
 - A linked chat takes over the room for her: owner work in that group (*Owner work in groups*) and
   keep-up turns are not used there while it is linked (keep-up logging still runs).
 
-Not tried against the real Telegram or Discord services: tested with fake Bot API and Discord REST
-clients only (`test/t71-group-rooms.test.ts`).
+Not tried against the real Telegram or Discord services: tested with fake Bot API, Discord REST and
+gateway clients only (`test/t71-group-rooms.test.ts`, `test/t78-rooms-more.test.ts`).
 
 ## The demo
 

@@ -5,10 +5,11 @@
 //   POST /prompt           the workflow (assets/comfy/look-edit-img2img.json, filled by node title)
 //   GET  /history/{id}     done? the SaveImage output file
 //   GET  /view?...         the picture
-// The shipped workflow is UNTESTED (written from ComfyUI's core nodes, not exported from a live run).
+// The shipped workflow was checked against a live ComfyUI 0.46 /object_info (T84) but not yet run. Before each
+// picture the pre-flight matches its checkpoint to what ComfyUI lists (any subfolder, else an installed stand-in).
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { cleanBase, comfyError, comfyPreflight, UNREACHABLE_MESSAGE } from './alive-comfy.ts';
+import { cleanBase, comfyError, comfyPreflight, type ComfyPreflight, UNREACHABLE_MESSAGE } from './alive-comfy.ts';
 import type { ComfyWorkflow } from './image-engines.ts';
 import { netFetch } from './net-guard.ts';
 
@@ -160,9 +161,36 @@ export function readLookHistory(all: Record<string, HistoryEntry>, id: string): 
   return { state: 'pending' };
 }
 
+/** The checkpoint (or diffusion model) file a workflow loads, without its folder. */
+export function workflowModel(wf: ComfyWorkflow): string | undefined {
+  for (const n of Object.values(wf)) {
+    const v = n?.inputs?.ckpt_name ?? n?.inputs?.unet_name;
+    if (typeof v === 'string') return v.split(/[\\/]/).pop();
+  }
+  return undefined;
+}
+
+/** The pre-flight for the look workflow: ComfyUI's address, nodes and models. */
+async function lookPreflight(d: Pick<ComfyLookDeps, 'base' | 'fetch'>, template: ComfyWorkflow): Promise<ComfyPreflight & { badAddress?: boolean }> {
+  let base: string;
+  try {
+    base = cleanBase(d.base());
+  } catch (err) {
+    return { ok: false, reachable: false, badAddress: true, message: (err as Error).message, missingNodes: [], missingModels: [] };
+  }
+  return comfyPreflight({ base, ...(d.fetch ? { fetch: d.fetch } : {}) }, template);
+}
+
 /** One edited picture of her from ComfyUI on the owner's PC. */
 export async function comfyLookEdit(d: ComfyLookDeps, from: Buffer, prompt: string, o: { face?: Buffer; change: 'small' | 'large'; adult?: boolean; signal?: AbortSignal }): Promise<Buffer> {
-  const template = (d.template ?? loadLookEditTemplate)();
+  // Its model names as ComfyUI lists them (a checkpoint in a subfolder, or an installed stand-in); nothing is
+  // uploaded or queued when a node or model is missing.
+  const pre = await lookPreflight(d, (d.template ?? loadLookEditTemplate)());
+  if (!pre.ok || !pre.workflow) {
+    if (pre.reachable) throw new LookEngineError('setup', `ComfyUI on your PC isn't ready for her look: ${pre.message ?? 'its check failed'}`);
+    throw pre.badAddress ? new LookEngineError('setup', pre.message ?? UNREACHABLE_MESSAGE) : new LookEngineError('unreachable', UNREACHABLE_MESSAGE);
+  }
+  const template = pre.workflow;
   const ext = (b: Buffer) => (b[0] === 0x89 ? 'png' : b[0] === 0x52 ? 'webp' : 'jpg');
   const image = await upload(d, from, `portrait.${ext(from)}`, o.signal);
   const hasFace = Object.values(template).some((n) => n?._meta?.title === 'SARA_FACE');
@@ -206,14 +234,16 @@ export async function comfyLookEdit(d: ComfyLookDeps, from: Buffer, prompt: stri
   throw new LookEngineError('failed', 'ComfyUI took too long for one picture; nothing was changed.');
 }
 
-/** Is ComfyUI there with the nodes and model the look workflow needs? Plain words when not. */
-export async function comfyLookCheck(d: Pick<ComfyLookDeps, 'base' | 'fetch' | 'template'>): Promise<{ ok: boolean; message?: string }> {
-  let base: string;
-  try {
-    base = cleanBase(d.base());
-  } catch (err) {
-    return { ok: false, message: (err as Error).message };
-  }
-  const p = await comfyPreflight({ base, ...(d.fetch ? { fetch: d.fetch } : {}) }, (d.template ?? loadLookEditTemplate)());
-  return p.ok ? { ok: true } : { ok: false, message: p.message ?? UNREACHABLE_MESSAGE };
+/**
+ * "Check my PC": is ComfyUI there with the nodes and model the look workflow needs? Plain words when not;
+ * when it is, which model file makes her pictures (and the one it stands in for, when the named one is missing).
+ */
+export async function comfyLookCheck(d: Pick<ComfyLookDeps, 'base' | 'fetch' | 'template'>): Promise<{ ok: boolean; message?: string; model?: string; insteadOf?: string }> {
+  const template = (d.template ?? loadLookEditTemplate)();
+  const p = await lookPreflight(d, template);
+  if (!p.ok || !p.workflow) return { ok: false, message: p.message ?? UNREACHABLE_MESSAGE };
+  const model = workflowModel(p.workflow);
+  const named = workflowModel(template);
+  const standIn = (p.swaps ?? []).some((x) => x.standIn && (x.input === 'ckpt_name' || x.input === 'unet_name'));
+  return { ok: true, ...(model ? { model } : {}), ...(standIn && named ? { insteadOf: named } : {}) };
 }

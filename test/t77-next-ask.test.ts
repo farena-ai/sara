@@ -40,7 +40,7 @@ const guess = (next: string | null, confidence = 0.9) => text(JSON.stringify(nex
 
 test('T77: the answer is read strictly: a confident, short, single-line guess or nothing', () => {
   assert.equal(parseNextAsk('{"next": "Yes, run the whole test suite", "confidence": 0.9}'), 'Yes, run the whole test suite');
-  assert.equal(parseNextAsk('Sure! {"next":"\\"Yes, run them\\"","confidence":0.8} hope that helps'), 'Yes, run them');
+  assert.equal(parseNextAsk('Sure! {"next":"\\"Yes, run them\\"","confidence":0.9} hope that helps'), 'Yes, run them');
   assert.equal(parseNextAsk('{"next": "Yes, run them", "confidence": 0.6}'), null, 'not confident enough');
   assert.equal(parseNextAsk('{"next": "Yes, run them"}'), null, 'no confidence given');
   assert.equal(parseNextAsk('{"next": null}'), null);

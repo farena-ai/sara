@@ -484,6 +484,7 @@ function panel(answers: (url: string, opts?: any) => any) {
     append(...n: any[]) { this.children.push(...n.filter((x) => x !== '')); },
     prepend(...n: any[]) { this.children.unshift(...n); },
     replaceChildren(...n: any[]) { this.children = n; },
+    remove() { this.textContent = ''; this.children = []; },
     setAttribute(k: string, v: string) { this.attrs[k] = v; },
     addEventListener(e: string, fn: Function) { (this.listeners[e] ??= []).push(fn); },
   });
@@ -513,7 +514,7 @@ async function loadPanel() {
   const t = (s: string, p?: Record<string, unknown>) => s.replace(/\{(\w+)\}/g, (_m, k: string) => String(p?.[k]));
   const env: any = { ...words, t, setTimeout: () => 0, clearTimeout: () => undefined, Option: function (this: any, label: string, value: string) { this.label = label; this.value = value; }, encodeURIComponent, Promise };
   runInNewContext(`${src}\nglobalThis.out = { paintEasyStart, stopEasyStart };`, env);
-  return env.out as { paintEasyStart: (box: unknown, h: unknown) => Promise<boolean> };
+  return env.out as { paintEasyStart: (box: unknown, h: unknown) => Promise<boolean>; stopEasyStart: () => void };
 }
 
 test('T72 the panel: sizes and the button first, nothing posted before the click; failures in plain words; the cloud way', async () => {
@@ -560,4 +561,134 @@ test('T72 the panel: sizes and the button first, nothing posted before the click
   assert.equal(ui3.h.cloud, true);
   await ui3.button(ui3.box, /^Set it up here anyway$/).listeners.click[0]();
   assert.ok(ui3.button(ui3.box, /^Download and set up/), 'still possible here');
+});
+
+// ---------------------------------------------------------------- T79: one flow for Getting started too
+
+test('T79 "On the processor": sized from the processor table; over HTTP with ?path=cpu and in the start body', async (t) => {
+  assert.equal(plan({ path: 'cpu' }).chat.model, 'qwen3.5:4b', 'a 12 GB card, but the person picked the processor');
+  assert.equal(plan({ path: 'cpu' }).path, 'cpu');
+  assert.equal(plan({ path: 'gpu' }).chat.model, 'gemma4:12b');
+  const f = await fakes(t);
+  f.found = true;
+  const { api } = await server(t, f);
+  let r = await api('/api/easy-start?path=cpu');
+  assert.equal(r.body.plan.chat.model, 'qwen3.5:4b');
+  r = await api('/api/easy-start?path=anything');
+  assert.equal(r.body.plan.chat.model, 'gemma4:12b', 'only cpu changes it');
+  r = await api('/api/easy-start/start', 'POST', { confirm: true, chat: 'qwen3.5:4b', path: 'cpu' });
+  assert.equal(r.status, 202);
+  assert.equal(r.body.job.chat, 'qwen3.5:4b');
+  for (let i = 0; i < 100 && (await api('/api/easy-start')).body.job.state === 'running'; i++) await new Promise((res) => setTimeout(res, 20));
+  assert.deepEqual(f.pulls, ['nomic-embed-text', 'qwen3.5:4b']);
+});
+
+test('T79 Continue after a wrong signature downloads the installer again (it was thrown away)', async (t) => {
+  const f = await fakes(t);
+  const calls: Calls = { run: [], launched: [] };
+  const o: { sig?: string } = { sig: 'NotSigned|' };
+  const es = new EasyStart(rig(t), deps(f, calls, o));
+  es.start((await es.view()).plan);
+  await es.settled();
+  assert.equal(es.job().failure?.code, 'source');
+  assert.equal(f.installerHits.filter((h) => h.range === undefined).length, 2, 'HEAD for the size, then the download');
+  // The real one this time: Continue fetches it again instead of stopping on "the installer is missing".
+  o.sig = undefined;
+  es.start((await es.view()).plan);
+  await es.settled();
+  assert.equal(es.job().state, 'done', JSON.stringify(es.job().failure));
+  assert.equal(f.installerHits.filter((h) => h.range === undefined).length, 3, 'downloaded again (the size is remembered)');
+});
+
+/** web/first-ten.js's model step with web/easy-start.js inside it (the same tiny DOM as the panel test). */
+async function loadModelStep() {
+  const { runInNewContext } = await import('node:vm');
+  const words = await import('../web/easy-start-words.js');
+  const gs = await import('../web/get-started-words.js');
+  const { paintEasyStart, stopEasyStart } = await loadPanel();
+  const src = readFileSync(join(ROOT, 'web/first-ten.js'), 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
+  const t = (s: string, p?: Record<string, unknown>) => s.replace(/\{(\w+)\}/g, (_m, k: string) => String(p?.[k]));
+  const opened: string[] = [];
+  const env: any = { ...words, ...gs, t, paintEasyStart, stopEasyStart, setTimeout: () => 0, clearTimeout: () => undefined, sessionStorage: {}, window: { open: (u: string) => void opened.push(u) }, Promise, JSON };
+  runInNewContext(`${src}\nglobalThis.out = { paintModel };`, env);
+  return { paintModel: env.out.paintModel as (body: unknown, h: unknown) => Promise<any>, opened };
+}
+
+test("T79 Getting started's model step: no Ollama means Easy start's Set it up for me, not a link; done means she uses it", async () => {
+  const { paintModel, opened } = await loadModelStep();
+  const hardware = { platform: 'win32', ramGb: 32, cpu: { name: 'Test CPU', cores: 8 }, gpu: { name: 'AMD Radeon RX 7900 XTX', vramGb: 24, vendor: 'amd', runs: 'rocm' }, budgetGb: 24, basis: 'gpu' };
+  const opts = { model: { model: 'qwen3.8:27b', sizeGb: 18 }, action: 'get-ollama' };
+  const gsPlan = { path: 'gpu', paths: ['gpu', 'cpu', 'cloud'], model: opts.model, action: 'get-ollama', options: { gpu: opts, cpu: { model: { model: 'qwen3.5:4b', sizeGb: 3.4 }, action: 'get-ollama' }, cloud: { action: 'cloud' } } };
+  const esPlan = (cpu: boolean) => plan({ hw: hw({ gpu: { name: 'AMD Radeon RX 7900 XTX', vramGb: 24 }, budgetGb: 24, basis: 'gpu' }), ...(cpu ? { path: 'cpu' } : {}) });
+  let job: any = { state: 'idle', steps: [], done: [], step: null, chat: '', embed: '', sizes: {}, percent: null, overall: 0 };
+  let after = 0;
+  const ui = panel((url, o) => {
+    if (url === '/get-started/model') return { hardware, plan: gsPlan, download: 'https://ollama.com/download' };
+    if (url.startsWith('/easy-start/start')) {
+      job = { ...job, state: 'done', chat: o.body.chat };
+      return { job, plan: esPlan(o.body.path === 'cpu') };
+    }
+    if (url.startsWith('/easy-start')) return { machine: { platform: 'win32', ramGb: 32 }, plan: esPlan(url.includes('path=cpu')), job, download: 'https://ollama.com/download' };
+    if (url === '/local-models/use') return { ok: true };
+    throw new Error(`unexpected ${url}`);
+  });
+  const h = { ...ui.h, button: (label: string, cls: string, fn: Function) => { const b = ui.make('button', cls, label); b.listeners.click = [fn]; return b; }, openPage: async () => undefined, after: async () => void after++, repaint: () => undefined };
+  const body = ui.make('div');
+  const main = await paintModel(body, h);
+  await new Promise((r) => setImmediate(r));
+  const shown = ui.text(body);
+  assert.match(shown, /AMD Radeon RX 7900 XTX, 24 GB of graphics memory/);
+  assert.match(shown, /Ollama runs models on it through AMD ROCm/, 'how Ollama uses an AMD card, in plain words');
+  assert.match(shown, /Set it up for me/);
+  assert.match(shown, /Talking model qwen3\.8:27b: 18 GB/, 'the sizes before the button');
+  assert.doesNotMatch(shown, /This computer: Windows/, 'the computer is shown once, by the step');
+  assert.equal(main.hidden, true, 'no separate Get Ollama button');
+  assert.ok(ui.calls.every((c) => !c.url.startsWith('/easy-start/start')), 'nothing started by looking');
+  // The processor way: Easy start is asked for the processor's size.
+  const cpuBtn = (function find(n: any): any { return n.dataset?.path === 'cpu' ? n : (n.children ?? []).map(find).find(Boolean); })(body);
+  cpuBtn.listeners.click[0]();
+  await new Promise((r) => setImmediate(r));
+  assert.ok(ui.calls.some((c) => c.url === '/easy-start?path=cpu'));
+  assert.match(ui.text(body), /Talking model qwen3\.5:4b: 3\.4 GB/);
+  await ui.button(body, /^Download and set up/).listeners.click[0]();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(ui.calls.find((c) => c.url === '/easy-start/start')?.body, { confirm: true, chat: 'qwen3.5:4b', path: 'cpu' });
+  // Done: she uses the model (the Models page's own Use) and the guide goes on.
+  assert.deepEqual(ui.calls.find((c) => c.url === '/local-models/use')?.body, { model: 'qwen3.5:4b' });
+  assert.equal(after, 1);
+  assert.deepEqual(opened, [], 'ollama.com was never opened');
+});
+
+test('T79 Getting started with Ollama there but no model: also Easy start, both models, same sizes and button', async () => {
+  const { paintModel } = await loadModelStep();
+  const hardware = { platform: 'win32', ramGb: 32, cpu: { name: 'Test CPU', cores: 8 }, gpu: { name: 'NVIDIA RTX 4070', vramGb: 12, vendor: 'nvidia', runs: 'cuda' }, budgetGb: 12, basis: 'gpu' };
+  const opt = { model: { model: 'gemma4:12b', sizeGb: 7.7 }, action: 'download' };
+  const gsPlan = { path: 'gpu', paths: ['gpu', 'cpu', 'cloud'], model: opt.model, action: 'download', options: { gpu: opt, cpu: { model: { model: 'qwen3.5:4b', sizeGb: 3.4 }, action: 'download' }, cloud: { action: 'cloud' } } };
+  const esPlan = plan({ installed: true, ollama: { ...none, found: true } });
+  let job: any = { state: 'idle', steps: [], done: [], step: null, chat: '', embed: '', sizes: {}, percent: null, overall: 0 };
+  const ui = panel((url, o) => {
+    if (url === '/get-started/model') return { hardware, plan: gsPlan, download: 'https://ollama.com/download' };
+    if (url === '/easy-start/start') return { job: (job = { ...job, state: 'done', chat: o.body.chat }), plan: esPlan };
+    if (url.startsWith('/easy-start')) return { machine: { platform: 'win32', ramGb: 32 }, plan: esPlan, job, download: 'https://ollama.com/download' };
+    if (url === '/local-models/use') return { ok: true };
+    throw new Error(`unexpected ${url}`);
+  });
+  let after = 0;
+  const h = { ...ui.h, button: (label: string, cls: string, fn: Function) => { const b = ui.make('button', cls, label); b.listeners.click = [fn]; return b; }, openPage: async () => undefined, after: async () => void after++, repaint: () => undefined };
+  const body = ui.make('div');
+  const main = await paintModel(body, h);
+  await new Promise((r) => setImmediate(r));
+  const shown = ui.text(body);
+  assert.deepEqual(esPlan.steps, ['embed', 'chat']);
+  assert.match(shown, /Memory search model nomic-embed-text: 0\.3 GB/);
+  assert.match(shown, /Talking model gemma4:12b: 7\.7 GB/);
+  assert.match(shown, /About 8 GB in all/);
+  assert.equal(main.hidden, true, 'no second Download button of its own');
+  assert.ok(ui.calls.every((c) => c.url !== '/easy-start/start'), 'nothing started by looking');
+  await ui.button(body, /^Download and set up \(8 GB\)$/).listeners.click[0]();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(ui.calls.find((c) => c.url === '/easy-start/start')?.body, { confirm: true, chat: 'gemma4:12b' });
+  assert.deepEqual(ui.calls.find((c) => c.url === '/local-models/use')?.body, { model: 'gemma4:12b' });
+  assert.ok(ui.calls.every((c) => !c.url.startsWith('/local-models/pull')), 'not the old single-model download');
+  assert.equal(after, 1);
 });

@@ -82,7 +82,7 @@
 @media (max-width: 600px) { .rt-text { max-height: 28vh; } }
 /* E6: the Feed tab (address, Open/Reload, the item list as text). */
 .rt-tabs, .rt-feed-open { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.rt-tabs [aria-selected="true"] { font-weight: 600; border-color: var(--accent-solid); }
+.rt-tabs [aria-selected="true"], .rt-panel .rt-tabs button.ghost[aria-selected="true"] { font-weight: 600; border-color: var(--accent-solid); }
 .rt-pane[hidden], .rt-tabs[hidden] { display: none; }
 .rt-feed-open input { flex: 1 1 14rem; min-width: 0; }
 .rt-feed-title { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -98,6 +98,22 @@
 .rt-body { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
 .rt-panel.rt-folded .rt-body { display: none; }
 .rt-mark { background: var(--accent-soft); color: inherit; border-radius: 3px; box-shadow: 0 0 0 2px var(--accent-soft); }
+/* T80: the Video tab: the player (16:9), the caption lines under it, the line playing now and her marks. */
+.rt-video-box { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-card); overflow: hidden; background: var(--surface-0); flex: none; }
+.rt-video-box[hidden] { display: none; }
+.rt-video-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.rt-transcript { display: flex; flex-direction: column; gap: 4px; }
+.rt-transcript[hidden] { display: none; }
+.rt-transcript-head { display: flex; align-items: center; gap: 6px; }
+.rt-transcript-head label { margin: 0; }
+.rt-transcript textarea { width: 100%; box-sizing: border-box; min-height: 5em; resize: vertical; }
+.rt-transcript button { align-self: flex-start; }
+.rt-captions { list-style: none; margin: 0; padding: 0; max-height: 26vh; overflow: auto; }
+.rt-cue { display: flex; gap: 8px; align-items: baseline; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
+.rt-cue:hover { background: var(--surface-1); }
+.rt-cue-time { flex: none; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.rt-cue.rt-cue-now { background: var(--surface-1); font-weight: 600; }
+.rt-cue.rt-cue-marked { background: var(--accent-soft); }
 /* Beside the chat when the chat itself is wide enough (a container query, so her side panel counts). */
 #chat.rt-open { container-type: inline-size; }
 @container (min-width: 820px) {
@@ -105,7 +121,7 @@
   #chat.rt-open > .rt-panel { position: absolute; top: 8px; bottom: 8px; inset-inline-end: 8px; width: min(440px, 42cqw); margin: 0; overflow: hidden; z-index: 4; }
   #chat.rt-open > .rt-panel:not(.rt-folded) .rt-body, #chat.rt-open > .rt-panel .rt-pane:not([hidden]) { flex: 1 1 auto; }
   #chat.rt-open > .rt-panel .rt-pane:not([hidden]) { display: flex; flex-direction: column; min-height: 0; }
-  #chat.rt-open > .rt-panel .rt-text, #chat.rt-open > .rt-panel .rt-feed-items { flex: 1 1 auto; max-height: none; min-height: 0; overflow: auto; }
+  #chat.rt-open > .rt-panel .rt-text, #chat.rt-open > .rt-panel .rt-feed-items, #chat.rt-open > .rt-panel .rt-captions { flex: 1 1 auto; max-height: none; min-height: 0; overflow: auto; }
   #chat.rt-open > .rt-panel.rt-folded { bottom: auto; }
 }
 @media (max-width: 700px) {
@@ -113,6 +129,9 @@
   .rt-panel .rt-bar { padding-top: 2px; }
   .rt-panel .rt-bar button { min-height: 44px; }
   .rt-resume { width: calc(100% - 16px); }
+  /* The player stays small enough to leave the chat its room; the captions get a few lines. */
+  .rt-video-box { width: min(100%, calc(30vh * 16 / 9)); margin-inline: auto; }
+  .rt-captions { max-height: 16vh; }
 }
 
 /* ---------- V1 new look (docs/ops/V1_DESIGN.md §5), folded from the former pro.css ----------

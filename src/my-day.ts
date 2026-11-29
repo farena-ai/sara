@@ -3,7 +3,8 @@
 // nights) are a fact about the person, so they live in the space's settings outside the companion keys
 // (src/companions.ts): every companion of the same person goes by the same day, and a household member's
 // space has its own. Set in Settings → You → About you → Your day, or learned from what the person says
-// in their own chats ("I work nights", "I sleep during the day", "my shift is 10pm to 6am"), with the
+// in their own chats ("I work nights", "I sleep during the day", "my shift is 10pm to 6am", and the same
+// in Spanish, French, German, Brazilian Portuguese and Italian since T81), with the
 // same gates as "How she works with you" (src/working-style.ts): only their own direct messages, never
 // private, partner, imported, group or off-record chats.
 //
@@ -159,9 +160,12 @@ export function dayView(s: SettingsLike, now: Date): DayView | null {
   const d = myDayOf(s);
   if (!d) return null;
   const p = zonedParts(now, s.timeZone);
-  const t = p.h * 60 + p.mi;
-  const sleeps = windows(d.week, 'sleep', p.wd);
-  const works = windows(d.week, 'work', p.wd);
+  return viewAt(d, p.wd, p.h * 60 + p.mi);
+}
+/** The same for weekday `wd` at minute `t` of that day. */
+function viewAt(d: MyDay, wd: number, t: number): DayView {
+  const sleeps = windows(d.week, 'sleep', wd);
+  const works = windows(d.week, 'work', wd);
   const inSleep = sleeps.find((w) => w.start <= t && t < w.end);
   const woke = sleeps.filter((w) => w.end <= t).sort((a, b) => b.end - a.end)[0];
   const next = sleeps.filter((w) => w.start > t).sort((a, b) => a.start - b.start)[0];
@@ -248,6 +252,60 @@ export function sleepQuietHours(s: SettingsLike, now: Date): { start: number; en
   return { start: Math.floor(mins(w.from) / 60), end: Math.ceil(mins(w.to) / 60) % 24 };
 }
 
+/** When they get up today ("16:00"): the end of the sleep that ends today (null without a day). */
+export function wakeToday(s: SettingsLike, now: Date): string | null {
+  const d = myDayOf(s);
+  if (!d) return null;
+  const wd = zonedParts(now, s.timeZone).wd;
+  const w = windows(d.week, 'sleep', wd).filter((x) => x.end > 0 && x.end <= 1440).sort((a, b) => b.end - a.end)[0];
+  return w ? w.span.to : d.week[wd]?.sleep?.to ?? d.week.find((x) => x.sleep)?.sleep?.to ?? null;
+}
+
+/**
+ * T81: the Home Assistant "lights on in the morning" window. Left at its default (05:00 to 11:00, made
+ * for someone up around 7), it moves with their wake time: from two hours before to four hours after.
+ */
+export function morningWindowFor(s: SettingsLike, saved: Span, dflt: Span, now: Date): Span {
+  if (saved.from !== dflt.from || saved.to !== dflt.to) return saved;
+  const w = wakeToday(s, now);
+  return w ? { from: hm(mins(w) - 120), to: hm(mins(w) + 240) } : saved;
+}
+
+/** Awake (outside their sleep hours) right now; undefined when no day is set (the caller's clock rule applies). */
+export function awakeNow(s: SettingsLike, now: Date): boolean | undefined {
+  const v = dayView(s, now);
+  return v ? !v.asleepHours : undefined;
+}
+
+/** "Every morning" / "every evening" in their day: an hour after they get up, five hours before bed (null without a day). */
+export function dayClockWords(s: SettingsLike, now: Date): { morning: string; evening: string } | null {
+  const d = myDayOf(s);
+  if (!d) return null;
+  const sleep = d.week[zonedParts(now, s.timeZone).wd]?.sleep ?? d.week.find((x) => x.sleep)?.sleep;
+  if (!sleep) return null;
+  return { morning: hm(mins(sleep.to) + 60), evening: hm(mins(sleep.from) - 300) };
+}
+
+export type HoursPart = 'work' | 'sleep' | 'morning' | 'afternoon' | 'evening';
+const BAND_MID: Record<string, number> = { morning: 8 * 60 + 30, afternoon: 14 * 60 + 30, evening: 20 * 60, night: 2 * 60 };
+/**
+ * T81: where a clock band of "her usual hours" (src/working-style.ts: morning 5–12, afternoon 12–17,
+ * evening 17–23, night 23–5) falls in their own day, the most common answer over the week (null without
+ * a day). A night worker's "night" is their work time, not a late hour.
+ */
+export function hoursPart(s: SettingsLike, band: string): HoursPart | null {
+  const d = myDayOf(s);
+  const t = BAND_MID[band];
+  if (!d || t === undefined) return null;
+  const count = new Map<HoursPart, number>();
+  for (let wd = 0; wd < 7; wd++) {
+    const v = viewAt(d, wd, t);
+    const part: HoursPart | null = v.atWork ? 'work' : v.asleepHours ? 'sleep' : v.awakeMin === undefined ? null : v.awakeMin < 5 * 60 ? 'morning' : v.awakeMin < 10 * 60 ? 'afternoon' : 'evening';
+    if (part) count.set(part, (count.get(part) ?? 0) + 1);
+  }
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
 // ------------------------------------------------------------------ words for the model
 
 const share = (x: number) => (x < 0.25 ? 'the start' : x < 0.75 ? 'the middle' : 'near the end');
@@ -301,8 +359,10 @@ function timeOf(h: string | undefined, m: string | undefined, ap: string | undef
 }
 /** A range like "10pm to 6am" or "22:00-06:00"; an unsaid am/pm is picked so the span is 4 to 14 hours. */
 function rangeOf(g: (string | undefined)[], maxH = 14): Span | null {
-  const a = timeOf(g[0], g[1], g[2]);
-  const b = timeOf(g[3], g[4], g[5]);
+  return rangeFrom(timeOf(g[0], g[1], g[2]), timeOf(g[3], g[4], g[5]), maxH);
+}
+type T12 = { min: number; sure: boolean } | null;
+function rangeFrom(a: T12, b: T12, maxH: number): Span | null {
   if (!a || !b || (!a.sure && !b.sure)) return null;
   const len = (x: number, y: number) => (y - x + 1440) % 1440;
   const opts = (t: { min: number; sure: boolean }) => (t.sure ? [t.min] : [t.min, (t.min + 720) % 1440]);
@@ -321,6 +381,155 @@ function daysOf(c: string): number[] | undefined {
   for (let i = a; ; i = (i + 1) % 7) {
     out.push(i);
     if (i === b || out.length > 7) break;
+  }
+  return out;
+}
+
+// ---- T81: the same in Spanish, French, German, Brazilian Portuguese and Italian.
+// Only first-person verbs count ("trabajo de noche", not "mi hermano trabaja de noche"); "trabajo",
+// "trabalho" and "lavoro" after a determiner are the noun ("mi trabajo de noche"), not the verb. The same
+// exclusions as in English: questions, negations, past, future, maybes, one-offs and reported speech.
+const W = (src: string) => new RegExp(String.raw`(?<![\p{L}\p{N}_])(?:${src})(?![\p{L}\p{N}_])`, 'u');
+const NOT_OTHER = W([
+  // negations
+  String.raw`no (?:trabajo|curro|hago|tengo|estoy|soy|duermo|me|entro)|ya no|nunca|jamás|ne|jamais|nicht|nie|niemals|kein(?:e|en)?|não|já não|non`,
+  // past
+  String.raw`solía|solia|antes|trabajaba|trabajé|curraba|hacía|hice|dormía|tenía|estaba|estuve|ayer|anoche|la semana pasada|el mes pasado|travaillais|travaillé|autrefois|faisais|dormais|étais|hier|la semaine dernière|le mois dernier|arbeitete|gearbeitet|früher|damals|gestern|letzte woche|letzten monat|war|hatte|trabalhava|trabalhei|costumava|fazia|dormia|estava|ontem|semana passada|mês passado|lavoravo|lavorato|facevo|dormivo|ero|ieri|la settimana scorsa|il mese scorso`,
+  // future, wishes, maybes and one-offs ("tomorrow", "tonight", "this week")
+  String.raw`voy a(?! (?:dormir|la cama))|vas a|va a|trabajaré|haré|tendré|empezaré|quizás|quizá|tal vez|a lo mejor|puede que|podría|debería|me gustaría|esta noche|esta semana|hoy|la semana que viene|la próxima semana|el próximo mes|(?<!(?:la|las|de|por) )mañana|je vais(?! (?:me coucher|dormir|au lit))|travaillerai|ferai|peut-être|ce soir|cette nuit|cette semaine|la semaine prochaine|demain|aujourd'hui|pourrais|devrais|aimerais|werde|vielleicht|heute|diese woche|nächste woche|morgen|könnte|sollte|möchte|würde|vou(?! (?:dormir|deitar|para a cama))|trabalharei|farei|talvez|hoje|esta noite|essa semana|semana que vem|próxima semana|amanhã|poderia|deveria|gostaria|lavorerò|farò|andrò|forse|magari|stasera|stanotte|oggi|questa settimana|la prossima settimana|settimana prossima|domani|potrei|dovrei|vorrei|se`,
+  // someone else's words
+  String.raw`dice|dijo|dicen|cree|piensa|según|dit|disent|pense|croit|selon|sagt|sagte|meint|glaubt|denkt|laut|diz|disse|dizem|acha|dicono|detto|crede|secondo`,
+].join('|'));
+/** "Je n'ai pas…", "je ne travaille plus…": the elided French negation. */
+const NOT_ELIDED = /(?:^|\s)n'/u;
+const ADV = String.raw`(?: (?:siempre|normalmente|habitualmente|ahora|toujours|normalement|d'habitude|actuellement|immer|meistens|normalerweise|zurzeit|gerade|momentan|nur|sempre|agora|atualmente|di solito|solitamente|ora|adesso))?`;
+/** The verb, not the noun: "trabajo de noche" but not "mi trabajo de noche". */
+const VERB = String.raw`(?<!(?:mi|tu|su|el|un|este|ese|del|al|meu|teu|seu|o|um|do|no|ao|nosso|mio|tuo|suo|il|nel|questo|quel)\s)`;
+const ES_W = String.raw`${VERB}(?:yo )?(?:trabajo|curro)${ADV}`;
+const FR_W = String.raw`je (?:travaille|bosse)${ADV}`;
+// German puts more before the time word ("ich arbeite am Wochenende nachts").
+const DE_W = String.raw`(?:ich arbeite|arbeite ich)(?: [\p{L}]+){0,2}?`;
+const PT_W = String.raw`${VERB}(?:eu )?trabalho${ADV}`;
+const IT_W = String.raw`${VERB}(?:io )?lavoro${ADV}`;
+const NIGHT_OTHER = W([
+  String.raw`${ES_W} (?:de noche|por las? noches?|en (?:el )?turno (?:de noche|nocturno)|en horario nocturno|de madrugada)|(?:hago|tengo) (?:el )?(?:turno de noche|turno nocturno|noches)|estoy en el turno de noche|soy (?:enfermer[oa]|vigilante|guardia|camarer[oa]|conductora?) (?:de noche|nocturn[oa]|del turno de noche)`,
+  String.raw`${FR_W} (?:de nuit|la nuit|en nuit|en horaires? de nuit|en équipe de nuit|en poste de nuit)|je fais (?:les|des) nuits|je suis (?:de nuit|en poste de nuit|en équipe de nuit|veilleur de nuit|veilleuse de nuit|infirmière de nuit|infirmier de nuit)`,
+  String.raw`${DE_W} (?:nachts|in der nacht|in der nachtschicht|nachtschicht|im nachtdienst)|ich (?:habe|mache|schiebe)${ADV} (?:nachtschicht(?:en)?|nachtdienst(?:e)?)|ich bin${ADV} (?:im nachtdienst|in der nachtschicht|nachtschwester|nachtwächter(?:in)?|nachtarbeiter(?:in)?)|nachts arbeite ich`,
+  String.raw`${PT_W} (?:à noite|a noite|de noite|durante a noite|de madrugada|no turno da noite|no turno noturno|no período noturno)|faço (?:o )?(?:turno da noite|turno noturno|plantão noturno|plantões noturnos|noites)|estou no turno da noite|sou (?:enfermeir[oa]|vigia|segurança|porteir[oa]) (?:da noite|noturn[oa]|do turno da noite)`,
+  String.raw`${IT_W} (?:di notte|la notte|nel turno di notte|nei turni di notte|sul turno di notte|a turni di notte|nel turno notturno)|faccio (?:il turno di notte|i turni di notte|le notti|il notturno)|sono (?:di turno di notte|nel turno di notte|infermier[ae] (?:di notte|notturn[oa])|guardia notturna|guardiano notturno)`,
+].join('|'));
+const EVENING_OTHER = W([
+  String.raw`${ES_W} (?:de tarde|por las tardes|por la tarde|en (?:el )?turno (?:de tarde|vespertino))|(?:hago|tengo) (?:el )?turno de tarde|estoy en el turno de tarde`,
+  String.raw`${FR_W} (?:le soir|en soirée|de soirée|l'après-midi|d'après-midi|en équipe d'après-midi)|je fais les soirs|je suis (?:d'après-midi|du soir)`,
+  String.raw`${DE_W} (?:abends|in der spätschicht|spätschicht|im spätdienst)|ich (?:habe|mache)${ADV} (?:spätschicht(?:en)?|spätdienst(?:e)?)|ich bin${ADV} in der spätschicht`,
+  String.raw`${PT_W} (?:à tarde|de tarde|no turno da tarde|no período da tarde|no turno vespertino)|faço (?:o )?turno da tarde|estou no turno da tarde`,
+  String.raw`${IT_W} (?:di sera|la sera|il pomeriggio|di pomeriggio|nel turno (?:del pomeriggio|serale|di sera))|faccio (?:il )?turno (?:del pomeriggio|serale|di sera)`,
+].join('|'));
+const DAY_OTHER = W([
+  String.raw`${ES_W} (?:de día|por el día|durante el día|por las mañanas|por la mañana|de mañana|en (?:el )?turno de (?:mañana|día)|en horario de oficina)|(?:hago|tengo) (?:el )?turno de mañana`,
+  String.raw`${FR_W} (?:de jour|la journée|en journée|le matin|en horaires de bureau)|je suis du matin`,
+  String.raw`${DE_W} (?:tagsüber|am tag|in der frühschicht|frühschicht|in der tagschicht|im frühdienst)|ich (?:habe|mache)${ADV} (?:frühschicht(?:en)?|frühdienst(?:e)?|tagschicht(?:en)?)`,
+  String.raw`${PT_W} (?:de dia|durante o dia|de manhã|pela manhã|no turno da manhã|no turno do dia|em horário comercial)|faço (?:o )?turno da manhã`,
+  String.raw`${IT_W} (?:di giorno|di mattina|la mattina|il mattino|nel turno (?:di giorno|del mattino|di mattina))|faccio (?:il )?turno (?:del mattino|di mattina|di giorno)`,
+].join('|'));
+const SLEEP_DAY_OTHER = W(String.raw`duermo${ADV} (?:de día|durante el día|por el día|por las mañanas)|je dors${ADV} (?:le jour|la journée|pendant la journée|de jour|en journée)|ich schlafe${ADV} (?:tagsüber|am tag|am tage)|(?:eu )?durmo${ADV} (?:de dia|durante o dia)|(?:io )?dormo${ADV} (?:di giorno|durante il giorno)`);
+
+// A time: "23", "23:30", "23h30", "23 h", "7 Uhr", "11 pm", "11 de la noche", "7h du matin", "10 Uhr abends".
+const AP_OTHER = String.raw`a\.?m\.?|p\.?m\.?|de la (?:mañana|madrugada|tarde|noche)|du (?:matin|soir)|de l'après-midi|de la nuit|(?:in der )?(?:früh|morgens|vormittags|nachmittags|abends|nachts)|da (?:manhã|madrugada|tarde|noite)|di (?:mattina|sera|notte|pomeriggio)|del (?:mattino|pomeriggio)|della (?:mattina|sera|notte)`;
+const TO = String.raw`(\d{1,2})(?:[:.h]\s?(\d{2}))?\s*(?:(h|hs|uhr)(?![\p{L}]))?\.?\s*(${AP_OTHER})?`;
+const ART = String.raw`(?:(?:las?|les|le|um|as|os)\s+)?`;
+const RANGE_OTHER = String.raw`(?:(?:from|de|desde|von|das|dalle|dès|entre|zwischen|tra|fra)\s+${ART})?${TO}\s*(?:a|à|á|às|ás|as|al|alle|ao|hasta|bis|y|e|et|und|-|–)\s*${ART}${TO}`;
+function timeOther(h: string | undefined, m: string | undefined, suf: string | undefined, word: string | undefined): T12 {
+  if (h === undefined) return null;
+  let hh = Number(h);
+  const mm = m ? Number(m) : 0;
+  if (hh > 23 || mm > 59) return null;
+  if (word) {
+    const w = word.replace(/^in der /, '');
+    if (/^[ap]\.?m/.test(w)) return timeOf(h, m, w);
+    const night = /noche|nuit|nachts|noite|notte/.test(w);
+    const early = /mañana|madrugada|matin|früh|morgens|vormittags|manhã|mattin/.test(w);
+    if (night) hh = hh === 12 ? 0 : hh >= 6 && hh < 12 ? hh + 12 : hh;
+    else if (!early && hh < 12) hh += 12;
+    else if (early && hh === 12) hh = 0;
+    return { min: hh * 60 + mm, sure: true };
+  }
+  // "23h" / "7h" is how French and Portuguese write the 24-hour clock.
+  return { min: hh * 60 + mm, sure: hh > 12 || hh === 0 || suf === 'h' || suf === 'hs' };
+}
+const rangeOther = (g: (string | undefined)[], maxH = 14): Span | null => rangeFrom(timeOther(g[0], g[1], g[2], g[3]), timeOther(g[4], g[5], g[6], g[7]), maxH);
+const FILL = String.raw`(?:\s+[\p{L}']+){0,3}?\s+`;
+const WORK_LEAD = [
+  String.raw`${VERB}(?:yo )?(?:trabajo|curro)|mi (?:turno|horario|jornada) (?:es|va)|(?:tengo|hago) (?:turno|guardia)`,
+  String.raw`je (?:travaille|bosse)|mon (?:service|poste|horaire|équipe) (?:est|va)|mes horaires sont|je suis (?:de service|au travail|en poste)`,
+  String.raw`ich arbeite|arbeite ich|meine schicht (?:ist|geht|dauert|läuft)|mein dienst (?:ist|geht)|ich habe (?:schicht|dienst)`,
+  String.raw`${VERB}(?:eu )?trabalho|(?:o )?meu (?:turno|horário|plantão|expediente) (?:é|vai)|faço (?:turno|plantão)|estou de plantão`,
+  String.raw`${VERB}(?:io )?lavoro|il mio (?:turno|orario) (?:è|va)|faccio (?:il )?turno|sono di turno`,
+].join('|');
+const WORK_RANGE_OTHER = W(String.raw`(?:${WORK_LEAD})${FILL}${RANGE_OTHER}`);
+const AT = String.raw`(?:a las?|sobre las?|hacia las?|como a las?|à|vers|aux alentours de|um|gegen|às|as|lá pelas|por volta das|alle|verso le|intorno alle)`;
+const START_END_OTHER = W(String.raw`(?:entro|empiezo|comienzo|je commence|ich fange|ich beginne|começo|inizio|attacco)(?:\s+(?:a trabajar|à trabalhar|a trabalhar|a lavorare|le travail|mon service|mon poste|meine schicht))?\s+${AT}\s+${TO}(?:\s*an)?\s*(?:,|y|e|et|und)\s*(?:je\s+|ich\s+)?(?:salgo|termino|acabo|finis|termine|sors|höre|bin|saio|esco|finisco|stacco)\s+${AT}\s+${TO}`);
+const SLEEP_RANGE_OTHER = W(String.raw`(?:duermo|je dors|ich schlafe|(?:eu )?durmo|(?:io )?dormo)${ADV}\s+${RANGE_OTHER}`);
+const BED_OTHER = W(String.raw`(?:me (?:acuesto|voy a (?:la cama|dormir))|(?:suelo|normalmente) acostarme|je (?:me couche|vais (?:me coucher|dormir|au lit))|(?:eu )?(?:vou (?:dormir|deitar|para a cama)|me deito|deito)|vado (?:a letto|a dormire)|mi corico|mi addormento)${ADV}\s+${AT}\s+${TO}|ich gehe(?: \S+){0,2}? (?:um|gegen)\s+${TO}\s*(?:ins bett|schlafen)`);
+const UP_OTHER = W(String.raw`(?:me (?:levanto|despierto)|je (?:me lève|me réveille)|(?:eu )?(?:acordo|levanto|me levanto)|mi (?:sveglio|alzo))${ADV}\s+${AT}\s+${TO}|(?:ich stehe|ich wache)(?: \S+){0,2}? (?:um|gegen)\s+${TO}\s*auf`);
+const DAYS_OTHER = [
+  ['domingo', 'dimanche', 'sonntag', 'domenica'],
+  ['lunes', 'lundi', 'montag', 'segunda', 'lunedì'],
+  ['martes', 'mardi', 'dienstag', 'terça', 'martedì'],
+  ['miércoles', 'mercredi', 'mittwoch', 'quarta', 'mercoledì'],
+  ['jueves', 'jeudi', 'donnerstag', 'quinta', 'giovedì'],
+  ['viernes', 'vendredi', 'freitag', 'sexta', 'venerdì'],
+  ['sábado', 'samedi', 'samstag', 'sonnabend', 'sabato'],
+];
+const DNAME = `(${DAYS_OTHER.flat().join('|')})(?:-feira|s)?`;
+const DAY_RANGE_OTHER = W(String.raw`(?:(?:de|du|von|dalla|dal|da|desde)\s+)?${DNAME}\s+(?:a|al|au|bis|à|até|alla|al)\s+(?:la\s+)?${DNAME}`);
+const WEEKEND_OTHER = W(String.raw`fines? de semana|(?:le|les) week-?ends?|am wochenende|an wochenenden|wochenends|(?:nos )?fins? de semana|(?:nel|il|i) fine settimana`);
+function daysOther(c: string): number[] | undefined {
+  if (WEEKEND_OTHER.test(c)) return [0, 6];
+  const r = DAY_RANGE_OTHER.exec(c);
+  if (!r) return undefined;
+  const a = DAYS_OTHER.findIndex((d) => d.includes(r[1]));
+  const b = DAYS_OTHER.findIndex((d) => d.includes(r[2]));
+  if (a < 0 || b < 0 || (a === 1 && b === 5)) return undefined; // Monday to Friday: the preset's usual days
+  const out: number[] = [];
+  for (let i = a; ; i = (i + 1) % 7) {
+    out.push(i);
+    if (i === b || out.length > 7) break;
+  }
+  return out;
+}
+
+/** One clause in another language: what it says about their hours (empty when nothing or excluded). */
+function hearOther(c: string, prev: DayHeard | null): (Partial<DayHeard> & { what: string })[] {
+  if (c.includes('¿') || NOT_OTHER.test(c) || NOT_ELIDED.test(c)) return [];
+  const out: (Partial<DayHeard> & { what: string })[] = [];
+  const days = daysOther(c);
+  const dd = days ? { days } : {};
+  if (NIGHT_OTHER.test(c)) out.push({ preset: 'night', ...dd, what: 'works nights' });
+  else if (EVENING_OTHER.test(c)) out.push({ preset: 'evening', ...dd, what: 'works evenings' });
+  else if (DAY_OTHER.test(c)) out.push({ preset: 'day', ...dd, what: 'works days' });
+  const w = WORK_RANGE_OTHER.exec(c) ?? START_END_OTHER.exec(c);
+  const r = w && rangeOther(w.slice(1, 9));
+  if (r) out.push({ work: r, ...dd, what: `works ${clock12(r.from)} to ${clock12(r.to)}` });
+  if (SLEEP_DAY_OTHER.test(c) && !prev?.preset && !out.some((x) => x.preset)) out.push({ preset: 'night', what: 'sleeps during the day' });
+  const s = SLEEP_RANGE_OTHER.exec(c);
+  const sr = s && rangeOther(s.slice(1, 9), 12);
+  if (sr) out.push({ sleep: sr, what: `sleeps ${clock12(sr.from)} to ${clock12(sr.to)}` });
+  let sleep: Partial<Span> | undefined = prev?.sleep;
+  const one = (m: RegExpExecArray | null): T12 => {
+    if (!m) return null;
+    const i = m.findIndex((x, k) => k > 0 && x !== undefined);
+    return i < 0 ? null : timeOther(m[i], m[i + 1], m[i + 2], m[i + 3]);
+  };
+  const bt = one(BED_OTHER.exec(c));
+  if (bt?.sure) {
+    sleep = { ...sleep, from: hm(bt.min) };
+    out.push({ sleep, what: `goes to bed around ${clock12(hm(bt.min))}` });
+  }
+  const ut = one(UP_OTHER.exec(c));
+  if (ut?.sure) {
+    sleep = { ...sleep, to: hm(ut.min) };
+    out.push({ sleep, what: `gets up around ${clock12(hm(ut.min))}` });
   }
   return out;
 }
@@ -357,6 +566,7 @@ export function hearDay(text: string): DayHeard | null {
     const up = new RegExp(`\\bi (?:usually |normally )?(?:wake up|get up|wake) (?:at|around|about) ${T}`).exec(c);
     const ut = up && timeOf(up[1], up[2], up[3]);
     if (ut?.sure) add({ sleep: { ...(out as DayHeard | null)?.sleep, to: hm(ut.min) }, what: `gets up around ${clock12(hm(ut.min))}` });
+    for (const x of hearOther(c, out)) add(x);
   }
   return out;
 }

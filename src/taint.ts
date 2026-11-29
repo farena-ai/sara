@@ -31,7 +31,7 @@ export const TAINT_CARRY_TURNS = 2;
 interface StoredLike {
   role: string;
   content?: string;
-  meta?: { name?: unknown; status?: unknown; selfSearch?: unknown } | null;
+  meta?: { name?: unknown; status?: unknown; selfSearch?: unknown; outside?: unknown } | null;
 }
 
 /**
@@ -43,6 +43,8 @@ export function carriedTaint(messages: readonly StoredLike[], turns: number = TA
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]!;
     if (m.role === 'user') {
+      // T78: a message that brought outside words itself (a document in a group chat linked to a bridge).
+      if (m.meta?.outside === true) return true;
       if (++users >= turns) return false;
       continue;
     }

@@ -1,16 +1,16 @@
 {
   "_sara_note": {
-    "status": "UNTESTED - NEEDS A FIRST REAL RUN on the owner's PC. Written by hand from ComfyUI's core image-to-image nodes (as of ComfyUI 0.3.x); not exported from a live ComfyUI.",
+    "status": "CHECKED, NOT YET RUN. Written by hand from ComfyUI's core image-to-image nodes. Every node class, input name, input type and option was checked against a live ComfyUI 0.46 /object_info (T84, 2026-11-29; no generation queued). It still needs a first real run on the owner's PC.",
     "what": "C15: her outfit, expression and one-part changes on ComfyUI on the owner's PC (free, private). Image to image from her current portrait: a low denoise keeps her face, pose and framing. Sara fills the nodes by title: SARA_IMAGE (LoadImage.image), SARA_PROMPT and SARA_NEG (CLIPTextEncode.text), SARA_SAMPLER (KSampler.seed and .denoise: about 0.35 for expressions, blinks and mouths, about 0.6 for outfits, places and other changes), SARA_OUT (SaveImage.filename_prefix). Optional: a LoadImage titled SARA_FACE gets her locked face picture.",
-    "models": "Any SDXL checkpoint. The template names sd_xl_base_1.0.safetensors; Sara's pre-flight names it if it is missing. A realistic or illustrated SDXL fine-tune that matches her art style keeps her look better.",
+    "models": "Any regular SDXL checkpoint (not a DMD, LCM, Turbo or Lightning one: those need about 6 steps at cfg 1, not 28 at cfg 6). The template names RealVisXL_V4.0.safetensors (a realistic all-round SDXL fine-tune); when it is not installed Sara uses the first installed name in the node's _meta.sara_alternatives, matched in any models/checkpoints subfolder, and says which. Pre-flight names the file when none is there. A fine-tune that matches her art style keeps her look better: put its file name first.",
     "face": "Only core nodes, so the face is kept by the low denoise alone; outfits (higher denoise) may drift. For a stronger face lock replace the sampler path with an IP-Adapter FaceID or InstantID chain and add a LoadImage titled SARA_FACE: Sara then uploads her locked face to it.",
-    "check_on_first_run": "the checkpoint name, 1024 px square, 28 steps at cfg 6 (dpmpp_2m karras), that the face stays at 0.35 and the clothes change at 0.6, and that SaveImage lists a png in /history.",
+    "check_on_first_run": "the checkpoint Check my PC names, 1024 px square, 28 steps at cfg 6 (dpmpp_2m karras), that the face stays at 0.35 and the clothes change at 0.6, and that SaveImage lists a png in /history.",
     "replace": "The owner may replace this file with his own Export (API) as long as the five SARA_* titles stay."
   },
   "1": {
     "class_type": "CheckpointLoaderSimple",
-    "_meta": { "title": "SDXL checkpoint" },
-    "inputs": { "ckpt_name": "sd_xl_base_1.0.safetensors" }
+    "_meta": { "title": "SDXL checkpoint", "sara_alternatives": { "ckpt_name": ["RealVisXL_V5.0.safetensors", "juggernautXL_ragnarok.safetensors", "sd_xl_base_1.0.safetensors"] } },
+    "inputs": { "ckpt_name": "RealVisXL_V4.0.safetensors" }
   },
   "2": {
     "class_type": "LoadImage",

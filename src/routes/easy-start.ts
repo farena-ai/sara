@@ -2,7 +2,8 @@
 // The owner's only (a member's models are set up by the owner); the demo answers none of it
 // (not in DEMO_READS / DEMO_WRITES of src/server.ts).
 //   GET  /api/easy-start           {machine, plan, job, download}: what this computer is and what would be downloaded (nothing is)
-//   POST /api/easy-start/start     {confirm: true, chat?}: the person pressed the button; starts or continues the job
+//                                  ?chat=<model> another offered size; ?path=cpu sized for the processor (Getting started's choice)
+//   POST /api/easy-start/start     {confirm: true, chat?, path?}: the person pressed the button; starts or continues the job
 //   POST /api/easy-start/cancel    stops it (Continue picks it up again)
 //   POST /api/easy-start/reset     forgets a stopped or finished job
 import { HttpError, readJson, send } from '../http.ts';
@@ -13,6 +14,9 @@ import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 
 /** Tests replace parts of the seams (a fake Ollama, a fake download) before the server starts. */
 export const easyStartDeps: { override?: Partial<EasyDeps> } = {};
+
+/** T79: only "cpu" changes the sizing (Getting started's "On the processor"); anything else is the computer's own pick. */
+const pathOf = (v: unknown): { path?: 'cpu' } => (v === 'cpu' ? { path: 'cpu' } : {});
 
 export function createEasyStartRoutes(ctx: RouteCtx): RouteHandler {
   const { app, opts } = ctx;
@@ -28,15 +32,16 @@ export function createEasyStartRoutes(ctx: RouteCtx): RouteHandler {
     const es = get();
     if (!b && method === 'GET') {
       // ?chat=<model>: the plan with another size the guide offered (still only the table's models).
-      const chat = new URL(req.url ?? '/', 'http://x').searchParams.get('chat')?.slice(0, 200) || undefined;
-      return send(res, 200, { ...(await es.view({ privateLocal: offline(), ...(chat ? { chat } : {}) })), download: OLLAMA_DOWNLOAD });
+      const q = new URL(req.url ?? '/', 'http://x').searchParams;
+      const chat = q.get('chat')?.slice(0, 200) || undefined;
+      return send(res, 200, { ...(await es.view({ privateLocal: offline(), ...(chat ? { chat } : {}), ...pathOf(q.get('path')) })), download: OLLAMA_DOWNLOAD });
     }
     if (b === 'start' && method === 'POST') {
       const body = await readJson(req);
       // Never a download without the person pressing the button that showed the sizes.
       if (body.confirm !== true) throw new HttpError(400, 'Press the button to start the download.');
       if (offline()) throw new HttpError(409, 'Downloading needs the internet. Turn "Nothing leaves this computer" off for the download, then on again.', { code: 'private' });
-      const { plan } = await es.view({ privateLocal: offline(), ...(typeof body.chat === 'string' ? { chat: body.chat } : {}) });
+      const { plan } = await es.view({ privateLocal: offline(), ...(typeof body.chat === 'string' ? { chat: body.chat } : {}), ...pathOf(body.path) });
       if (body.chat !== undefined && !offeredChat(plan, body.chat)) throw new HttpError(400, 'Pick one of the models offered for this computer.');
       try {
         return send(res, 202, { job: es.start(plan), plan });

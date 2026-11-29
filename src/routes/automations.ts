@@ -24,6 +24,7 @@ import { exportTemplate, fillTemplate, GALLERY, parseTemplate, TemplateError } f
 import { AutomationError, automationsFor, draftFromWords, STARTERS, type Draft } from '../automations.ts';
 import { appReady, checkDest, cleanDest, describeDest, destFor, feedItems, feedOfItem, FEEDS, feedTitle, isFeed, originLabel, ownerProjects, ownerWebChats, setFeedDest, setItemDest } from '../destinations.ts';
 import { HttpError, readJson, send } from '../http.ts';
+import { dayClockWords } from '../my-day.ts';
 import { en, trOwner } from '../i18n.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 
@@ -52,7 +53,7 @@ export function createAutomationRoutes(ctx: RouteCtx): RouteHandler {
     const starter = STARTERS.find((s) => s.id === body.starter);
     if (starter) return { ...starter.draft, name: T(starter.name), ...(body.draft && typeof body.draft === 'object' ? (body.draft as object) : {}) };
     if (body.draft && typeof body.draft === 'object') return body.draft as Record<string, unknown>;
-    if (typeof body.words === 'string' && body.words.trim()) return draftFromWords(body.words.slice(0, 1000));
+    if (typeof body.words === 'string' && body.words.trim()) return draftFromWords(body.words.slice(0, 1000), dayClockWords(app.settings.get(), app.now()));
     throw new HttpError(400, T('Pick when it runs.'));
   };
   return async (req, res, method, parts) => {

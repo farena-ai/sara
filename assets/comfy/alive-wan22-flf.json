@@ -1,9 +1,9 @@
 {
   "_sara_note": {
-    "status": "UNTESTED - NEEDS A FIRST REAL RUN on the owner's PC before 3.52 ships. Written from the ComfyUI Wan 2.2 14B first-last-frame (FLF2V) template with core nodes; not exported from a live ComfyUI.",
+    "status": "CHECKED, NOT YET RUN. Written from the ComfyUI Wan 2.2 14B first-last-frame (FLF2V) template with core nodes. Every node class, input name, input type and option was checked against a live ComfyUI 0.46 /object_info with VideoHelperSuite (T84, 2026-11-29; no generation queued). It still needs a first real run on the owner's PC.",
     "what": "Sara's 'Alive look' loops: her portrait is the first AND the last frame, so the clip loops seamlessly. Sara fills the nodes by title: SARA_FIRST, SARA_LAST (LoadImage.image), SARA_PROMPT, SARA_NEG (CLIPTextEncode.text), SARA_SEED, SARA_FRAMES, SARA_SIZE (PrimitiveInt.value), SARA_OUT (VHS_VideoCombine.filename_prefix).",
-    "models": "Wan 2.2 I2V 14B high/low noise fp16 loaded as fp8_e4m3fn (fits 32 GB), umt5_xxl fp8 text encoder, wan_2.1_vae, lightx2v 4-step LoRAs for Wan 2.2 I2V (high and low; download if missing: lightx2v/Wan2.2-Lightning). Sara's pre-flight names any missing file.",
-    "check_on_first_run": "model file names, the LoRA names, shift 5.0, steps 4 split 2/2 at cfg 1, 640 px square, 16 fps output; optional GIMM-VFI 2x to 32 fps is not in this template.",
+    "models": "Wan 2.2 I2V 14B high/low noise fp16 loaded as fp8_e4m3fn (fits 32 GB), umt5_xxl fp8 text encoder, wan_2.1_vae, lightx2v 4-step LoRAs for Wan 2.2 I2V (high and low, from lightx2v/Wan2.2-Lightning). Model names are matched in any models subfolder. When a file is not installed, Sara uses the first installed name in that node's _meta.sara_alternatives (for the LoRAs: the Wan 2.1 lightx2v I2V step-distill LoRA, which also works on Wan 2.2). Sara's pre-flight names any file still missing and the folder it goes in.",
+    "check_on_first_run": "that the clip loops and moves gently with the stand-in LoRA at strength 1.0 (too still: try 2.0 to 3.0 on the high-noise one), enough RAM to load two 14B fp16 models as fp8, shift 5.0, steps 4 split 2/2 at cfg 1, 640 px square, 16 fps output; optional GIMM-VFI 2x to 32 fps is not in this template.",
     "replace": "The owner may replace this file with his own Export (API) as long as the eight SARA_* titles stay."
   },
   "1": {
@@ -18,12 +18,12 @@
   },
   "3": {
     "class_type": "LoraLoaderModelOnly",
-    "_meta": { "title": "lightx2v 4-step (high)" },
+    "_meta": { "title": "lightx2v 4-step (high)", "sara_alternatives": { "lora_name": ["lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors", "lightx2v_I2V_14B_480p_cfg_step_distill_rank128_bf16.safetensors"] } },
     "inputs": { "model": ["1", 0], "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors", "strength_model": 1.0 }
   },
   "4": {
     "class_type": "LoraLoaderModelOnly",
-    "_meta": { "title": "lightx2v 4-step (low)" },
+    "_meta": { "title": "lightx2v 4-step (low)", "sara_alternatives": { "lora_name": ["lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors", "lightx2v_I2V_14B_480p_cfg_step_distill_rank128_bf16.safetensors"] } },
     "inputs": { "model": ["2", 0], "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors", "strength_model": 1.0 }
   },
   "5": {
@@ -38,12 +38,12 @@
   },
   "7": {
     "class_type": "CLIPLoader",
-    "_meta": { "title": "Text encoder" },
+    "_meta": { "title": "Text encoder", "sara_alternatives": { "clip_name": ["umt5-xxl-enc-fp8_e4m3fn.safetensors", "umt5_xxl_fp16.safetensors"] } },
     "inputs": { "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default" }
   },
   "8": {
     "class_type": "VAELoader",
-    "_meta": { "title": "VAE" },
+    "_meta": { "title": "VAE", "sara_alternatives": { "vae_name": ["Wan2_1_VAE_bf16.safetensors"] } },
     "inputs": { "vae_name": "wan_2.1_vae.safetensors" }
   },
   "9": {

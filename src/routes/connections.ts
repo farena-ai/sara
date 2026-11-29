@@ -21,7 +21,7 @@ import { appLanguage, en, trOwner } from '../i18n.ts';
 import { policy } from '../policy-profile.ts';
 import { netFetch, privateLocalOn } from '../net-guard.ts';
 import { cleanOrigins, otherAppsSettings } from '../other-apps.ts';
-import { cleanPresence, PRESENCE_KINDS, presenceSettings } from '../presence.ts';
+import { cleanPresence, morningTodayView, PRESENCE_KINDS, presenceSettings } from '../presence.ts';
 import { DEFAULT_REPORT_INBOX, REASON_LABELS, validReason } from '../reports.ts';
 import { disclosureText } from '../safety.ts';
 import { adultModeOn } from '../settings.ts';
@@ -795,7 +795,7 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
         todayChanged(app, 'home');
         return send(res, 200, { id, name, state: String(now.state ?? '').slice(0, 40), was: String(before.data.state ?? '').slice(0, 40), asked: plan.to });
       }
-      const view = () => ({ ...presenceSettings(app), connected: Boolean(base && token), log: app.presence?.log ?? [] });
+      const view = () => ({ ...presenceSettings(app), ...morningTodayView(app), connected: Boolean(base && token), log: app.presence?.log ?? [] });
       if (b === 'presence' && !c && method === 'GET') return send(res, 200, view());
       if (b === 'presence' && !c && method === 'PUT') {
         const body = await readJson(req);

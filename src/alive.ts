@@ -298,6 +298,8 @@ export class AliveRunner {
   #abort: AbortController | undefined;
   #want: 'pause' | 'cancel' | 'halt' | undefined;
   #comfyUsed = false;
+  /** This batch's workflow with its model names as ComfyUI lists them (set by the batch's first pre-flight). */
+  #comfyWf: ComfyWorkflow | undefined;
 
   constructor(d: AliveDeps) {
     this.#d = d;
@@ -551,6 +553,7 @@ export class AliveRunner {
   async #run(): Promise<void> {
     const job = this.#job!;
     this.#comfyUsed = false;
+    this.#comfyWf = undefined;
     for (;;) {
       if (this.#want || job.state !== 'running') return;
       const changed = lookFingerprint(this.#d.look.dir) !== job.lookFp;
@@ -773,6 +776,7 @@ export class AliveRunner {
           return 'halt';
         }
         this.#comfyUsed = true;
+        this.#comfyWf = pre.workflow;
       }
       // A prompt from before a restart: still there? (free to queue again when ComfyUI forgot it)
       if (item.promptId) {
@@ -791,7 +795,7 @@ export class AliveRunner {
         }
         this.#item(item, 'running');
         const name = await comfyUpload(d, readFileSync(src), `${this.#job!.lookFp.slice(0, 12)}-${sourceOf(item.id).replace(/^.*\//, '')}`, signal);
-        const wf = fillAliveWorkflow(this.#template(), { first: name, last: name, prompt: motionPrompt(item.id), negative: NEGATIVE, seed: Math.floor((this.#d.random ?? Math.random)() * 2 ** 31), frames: wanFrames(seconds), size, prefix: `sara-alive/${item.id}` });
+        const wf = fillAliveWorkflow(this.#comfyWf ?? this.#template(), { first: name, last: name, prompt: motionPrompt(item.id), negative: NEGATIVE, seed: Math.floor((this.#d.random ?? Math.random)() * 2 ** 31), frames: wanFrames(seconds), size, prefix: `sara-alive/${item.id}` });
         item.promptId = await comfyQueue(d, wf, `sara-alive-${this.#job!.lookFp.slice(0, 8)}`, signal);
         item.tries = (item.tries ?? 0) + 1;
         this.#item(item, 'running');

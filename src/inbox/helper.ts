@@ -22,6 +22,7 @@ import { postAlert } from '../destinations.ts';
 import { en, trOwner } from '../i18n.ts';
 import { findAddress, leaveBySettings, travelMinutes } from '../leaveby.ts';
 import { quietNow } from '../life.ts';
+import { awakeNow } from '../my-day.ts';
 import { detectKind } from '../library/read.ts';
 import { moneyStore } from '../money/store.ts';
 import { privateLocalOn } from '../net-guard.ts';
@@ -730,7 +731,9 @@ CREATE TABLE IF NOT EXISTS inbox_rules (
   #packageAlerts(now: Date): void {
     const p = zonedParts(now, this.#tz());
     const today = `${p.y}-${String(p.mo).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
-    if (p.h < 7) return;
+    // T81: with Your day set, once they are up (not in their sleep hours); else from 7 am.
+    const up = awakeNow(this.#app.settings.get(), now);
+    if (up === false || (up === undefined && p.h < 7)) return;
     for (const r of this.#db.prepare("SELECT * FROM inbox_packages WHERE eta = ? AND status NOT IN ('delivered', 'out_for_delivery') AND coalesce(alerted, '') != ?").all(today, today) as Row[]) {
       this.#db.prepare('UPDATE inbox_packages SET alerted = ? WHERE id = ?').run(today, r.id as number);
       const pk = this.#pkg(r);

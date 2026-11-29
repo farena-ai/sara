@@ -7,7 +7,7 @@ import { serverText, t } from './naming.js';
 import { addSaveButtons } from './save-to-pc.js';
 import { emptyState } from './tidy.js';
 import { choices } from './kit.js';
-import { openReadFeed, openReadTogether } from './read-together.js';
+import { openReadFeed, openReadTogether, openWatchVideo } from './read-together.js';
 import { closeResearch, openResearch } from './research.js';
 import { closeLearned, openLearned } from './learn.js';
 import { closeMeetings, openMeetings } from './meetings.js';
@@ -629,6 +629,19 @@ $('#lib-feed-together').addEventListener('click', async () => {
   let note = '';
   try {
     if (!(await openReadFeed())) note = t('Open a chat with her first.');
+  } catch (err) {
+    note = err.message;
+  }
+  if (!note) return;
+  $('#library').showModal();
+  $('#lib-upload-status').textContent = note;
+});
+// T80: a YouTube video instead (the Video tab of Read together).
+$('#lib-video-together').addEventListener('click', async () => {
+  $('#library').close();
+  let note = '';
+  try {
+    if (!(await openWatchVideo())) note = t('Open a chat with her first.');
   } catch (err) {
     note = err.message;
   }

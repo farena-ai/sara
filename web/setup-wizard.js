@@ -350,7 +350,7 @@ function suShowLocal(found) {
   suWay('local');
   // Phase 114 (F4): the models on that computer, counted as Models → On this computer counts them.
   const cloudToo = found.cloud ? ` ${t('It can use Ollama Cloud models too.')}` : '';
-  box.replaceChildren(el('span', 'su-found-text', found.models ? `${found.models === 1 ? t('Found Ollama on this computer with 1 model.') : t('Found Ollama on this computer with {n} models.', { n: found.models })}${cloudToo}` : found.cloud ? t('Found Ollama on this computer with Ollama Cloud models only.') : t('Found Ollama on this computer, but it has no models yet: run ollama pull gemma3 there, then Look again.')));
+  box.replaceChildren(el('span', 'su-found-text', found.models ? `${found.models === 1 ? t('Found Ollama on this computer with 1 model.') : t('Found Ollama on this computer with {n} models.', { n: found.models })}${cloudToo}` : found.cloud ? t('Found Ollama on this computer with Ollama Cloud models only.') : su.easy && $('#su-easy') ? t('Found Ollama on this computer, but it has no models yet. Set it up for me, below, gets one that fits this computer.') : t('Found Ollama on this computer, but it has no models yet: run ollama pull gemma3 there, then Look again.')));
   if (!found.models && !found.cloud) return;
   const go = el('button', '', t('Use it'));
   go.type = 'button';
@@ -398,6 +398,9 @@ function suEasyPaint() {
     },
   }).then((ok) => {
     if (!ok) box.hidden = true;
+    // T79: Easy start says what to get and gets it: the terminal how-to under it is only for when it can't answer.
+    const how = $('#su-local-none p');
+    if (how) how.hidden = Boolean(ok);
   });
 }
 

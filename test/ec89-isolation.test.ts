@@ -140,6 +140,11 @@ test('household members and the demo cannot see or change the sandbox choice', a
 test('engines are found in their install folders (PATH is stale after an install), and the sandbox gate uses the container', () => {
   assert.equal(engineExe('docker', { ProgramFiles: 'C:\\PF' }, (p) => p === 'C:\\PF\\Docker\\Docker\\resources\\bin\\docker.exe', 'win32'), 'C:\\PF\\Docker\\Docker\\resources\\bin\\docker.exe');
   assert.equal(engineExe('podman', { ProgramFiles: 'C:\\PF' }, () => false, 'win32'), 'podman');
+  // T82: a Mac app's PATH has no Homebrew; Homebrew's docker and podman are found by folder.
+  assert.equal(engineExe('docker', {}, (p) => p === '/opt/homebrew/bin/docker', 'darwin'), '/opt/homebrew/bin/docker');
+  assert.equal(engineExe('podman', {}, (p) => p === '/opt/homebrew/bin/podman', 'darwin'), '/opt/homebrew/bin/podman');
+  assert.equal(engineExe('docker', {}, (p) => p === '/Applications/Docker.app/Contents/Resources/bin/docker' || p === '/opt/homebrew/bin/docker', 'darwin'), '/Applications/Docker.app/Contents/Resources/bin/docker', "Docker Desktop's own first");
+  assert.equal(engineExe('docker', {}, () => false, 'darwin'), 'docker');
   const iso = detectIsolation({ mode: 'container', network: false, detail: '', container: { engine: 'podman', exe: 'podman', rootless: true, image: 'node:24-slim' } }, undefined, { platform: 'linux', probe: () => null });
   assert.deepEqual([iso.driver, iso.isolated], ['container', true]);
 });

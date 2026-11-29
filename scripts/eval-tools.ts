@@ -20,6 +20,11 @@
 //   node scripts/eval-tools.ts --embed nomic-embed-text   with tools also picked by meaning (src/tool-meaning.ts)
 //   node scripts/eval-tools.ts --embed bge-m3 --adopt      the same, but she has to turn Meaning search on herself (src/meaning-auto.ts)
 //   A key for a hosted model is read from the EVAL_API_KEY environment variable (never written out).
+//   node scripts/eval-tools.ts --via claude --model sonnet [--only id,id]   A2: through the Claude subscription
+//        (the signed-in `claude` program, the same provider code as Sara's; --via grok: the Grok CLI).
+//        The program runs in a private home folder (--cli-home, default a temporary one): sign it in with
+//        EVAL_CLAUDE_TOKEN (a `claude setup-token` token, never written out), or point --cli-home at a
+//        home folder where it is already signed in. --cli-bin picks the program (default: `claude` / `grok`).
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
@@ -29,6 +34,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CASES, type EvalCase } from './eval-tools-cases.ts';
+import { CliAgentProvider, closeAgentSessions, type AgentKind } from '../src/providers/cli-agent.ts';
+import type { ChatMessage, ToolSpec } from '../src/providers/types.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -103,6 +110,54 @@ export function readMove(body: string): Move {
     }
   }
   return { calls: [...names.entries()].sort((a, b) => a[0] - b[0]).map(([, n]) => n), text: text.trim() };
+}
+
+/** An OpenAI-style request (what Sara sent the stand-in) as Sara's own message and tool lists. */
+export function fromOpenAi(body: { messages?: { role: string; content: unknown; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[]; tool_call_id?: string; name?: string }[]; tools?: { function?: { name?: string; description?: string; parameters?: Record<string, unknown> } }[] }): { messages: ChatMessage[]; tools: ToolSpec[] } {
+  const words = (c: unknown): string => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text : '')).join('') : '');
+  const messages: ChatMessage[] = [];
+  for (const m of body.messages ?? []) {
+    if (m.role === 'system' || m.role === 'user') messages.push({ role: m.role, content: words(m.content) });
+    else if (m.role === 'assistant') {
+      const calls = (m.tool_calls ?? []).map((c, i) => {
+        let args: Record<string, unknown> = {};
+        try {
+          args = JSON.parse(c.function?.arguments ?? '{}') as Record<string, unknown>;
+        } catch {
+          /* kept empty */
+        }
+        return { id: c.id ?? `call_${i}`, name: c.function?.name ?? '', arguments: args };
+      });
+      messages.push({ role: 'assistant', content: words(m.content), ...(calls.length ? { toolCalls: calls } : {}) });
+    } else if (m.role === 'tool') messages.push({ role: 'tool', toolCallId: m.tool_call_id ?? '', name: m.name ?? '', content: words(m.content) });
+  }
+  const tools = (body.tools ?? []).filter((t) => t.function?.name).map((t) => ({ name: t.function!.name!, description: t.function!.description ?? '', parameters: t.function!.parameters ?? { type: 'object', properties: {} } }));
+  return { messages, tools };
+}
+
+/**
+ * A2: a first move through a subscription CLI (Claude Code / Grok CLI), with the provider code Sara
+ * uses. The tools are offered over the MCP bridge; the first batch of calls is the move and the
+ * program is stopped there (no tool runs).
+ */
+export async function moveViaCli(p: CliAgentProvider, model: string, body: Parameters<typeof fromOpenAi>[0], timeoutMs: number): Promise<Move> {
+  const { messages, tools } = fromOpenAi(body);
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), timeoutMs);
+  const calls: string[] = [];
+  let text = '';
+  try {
+    for await (const ev of p.stream({ model, messages, tools, signal: stop.signal })) {
+      if (ev.type === 'text') text += ev.text;
+      else if (ev.type === 'tool_call') calls.push(ev.call.name);
+    }
+  } finally {
+    clearTimeout(timer);
+    // A paused program (waiting on its calls' results) is ended here: no tool runs.
+    stop.abort();
+    closeAgentSessions();
+  }
+  return { calls, text: text.trim() };
 }
 
 /**
@@ -241,8 +296,24 @@ interface Waiting {
 
 async function main(): Promise<void> {
   const { values: opt } = parseArgs({
-    options: { model: { type: 'string' }, upstream: { type: 'string', default: 'http://127.0.0.1:11434/v1' }, only: { type: 'string' }, out: { type: 'string' }, 'list-tools': { type: 'boolean' }, 'turn-seconds': { type: 'string', default: '180' }, ctx: { type: 'string', default: '32768' }, embed: { type: 'string' }, adopt: { type: 'boolean' }, 'embed-upstream': { type: 'string', default: 'http://127.0.0.1:11434/v1' } },
+    options: { model: { type: 'string' }, upstream: { type: 'string', default: 'http://127.0.0.1:11434/v1' }, only: { type: 'string' }, out: { type: 'string' }, 'list-tools': { type: 'boolean' }, 'turn-seconds': { type: 'string', default: '180' }, ctx: { type: 'string', default: '32768' }, embed: { type: 'string' }, adopt: { type: 'boolean' }, 'embed-upstream': { type: 'string', default: 'http://127.0.0.1:11434/v1' }, via: { type: 'string' }, 'cli-home': { type: 'string' }, 'cli-bin': { type: 'string' } },
   });
+  if (opt.via && opt.via !== 'claude' && opt.via !== 'grok') throw new Error('--via takes claude or grok');
+  if (opt.via && !opt.model) throw new Error('--via needs --model (e.g. sonnet, opus, grok-4.6)');
+  const cliTmp = opt.via ? mkdtempSync(join(process.env.TMPDIR || tmpdir(), 'sara-tool-eval-cli-')) : undefined;
+  const cli = opt.via
+    ? new CliAgentProvider(
+        { id: `${opt.via}-sub`, label: opt.via === 'claude' ? 'Claude' : 'Grok', kind: opt.via === 'claude' ? 'claude-code' : 'grok-cli', baseUrl: '' },
+        {
+          kind: opt.via as AgentKind,
+          bin: opt['cli-bin'] ?? opt.via,
+          home: resolve(opt['cli-home'] ?? join(cliTmp!, 'home')),
+          tmpDir: join(cliTmp!, 'tmp'),
+          env: (): Record<string, string> => (opt.via === 'claude' && process.env.EVAL_CLAUDE_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN: process.env.EVAL_CLAUDE_TOKEN } : {}),
+          tools: true,
+        },
+      )
+    : undefined;
   const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version as string;
   const at = new Date().toISOString();
   const outDir = resolve(opt.out ?? join(ROOT, 'outputs', 'tool-evals', at.slice(0, 10)));
@@ -296,19 +367,22 @@ async function main(): Promise<void> {
           try {
             // Ollama: its own endpoint, because only there can the context size be set (its OpenAI-style
             // endpoint would cut her instructions off at the daemon's default).
-            const up = ollama
-              ? await fetch(`${ollama}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: opt.model, messages: body.messages, tools: body.tools, stream: false, options: { num_ctx: Number(opt.ctx) } }), signal: AbortSignal.timeout(TURN_MS) })
-              : await fetch(`${opt.upstream!.replace(/\/+$/, '')}/chat/completions`, {
-                  method: 'POST',
-                  headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
-                  body: JSON.stringify({ ...body, model: opt.model, stream: true }),
-                  signal: AbortSignal.timeout(TURN_MS),
-                });
-            const text = ollama && up.ok ? JSON.stringify({ choices: [{ message: ((await up.json()) as { message?: unknown }).message }] }) : await up.text();
-            if (!up.ok) error = `model server answered ${up.status}: ${text.slice(0, 200)}`;
-            else move = readMove(text);
+            if (cli) move = await moveViaCli(cli, opt.model, body as Parameters<typeof fromOpenAi>[0], TURN_MS);
+            else {
+              const up = ollama
+                ? await fetch(`${ollama}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: opt.model, messages: body.messages, tools: body.tools, stream: false, options: { num_ctx: Number(opt.ctx) } }), signal: AbortSignal.timeout(TURN_MS) })
+                : await fetch(`${opt.upstream!.replace(/\/+$/, '')}/chat/completions`, {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
+                    body: JSON.stringify({ ...body, model: opt.model, stream: true }),
+                    signal: AbortSignal.timeout(TURN_MS),
+                  });
+              const text = ollama && up.ok ? JSON.stringify({ choices: [{ message: ((await up.json()) as { message?: unknown }).message }] }) : await up.text();
+              if (!up.ok) error = `model server answered ${up.status}: ${text.slice(0, 200)}`;
+              else move = readMove(text);
+            }
           } catch (e) {
-            error = `model server: ${(e as Error).message}`;
+            error = `${cli ? `the ${opt.via} program` : 'model server'}: ${(e as Error).message}`;
           }
         }
         w!.done({ seen, ...(move ? { move } : {}), ...(error ? { error } : {}) });
@@ -366,6 +440,7 @@ async function main(): Promise<void> {
     provider.close();
     try {
       rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+      if (cliTmp) rmSync(cliTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
     } catch {
       console.warn(`could not delete ${data}`);
     }
@@ -440,7 +515,7 @@ async function main(): Promise<void> {
       }
     }
     mkdirSync(outDir, { recursive: true });
-    const name = (opt.model ? `results-${opt.model.replace(/[^\w.-]+/g, '_')}` : 'results-offer') + (opt.embed ? '-meaning' : '');
+    const name = (opt.model ? `results-${opt.via ? `${opt.via}-` : ''}${opt.model.replace(/[^\w.-]+/g, '_')}` : 'results-offer') + (opt.embed ? '-meaning' : '');
     writeFileSync(join(outDir, `${name}.json`), JSON.stringify({ version, at, model: opt.model ?? null, embed: opt.embed ?? null, summary: summarize(results), results }, null, 1));
     const md = report(results, { version, at, ...(opt.model ? { model: opt.model } : {}), ...(opt.embed ? { embed: opt.embed } : {}) });
     writeFileSync(join(outDir, `${name.replace('results', 'report')}.md`), md);

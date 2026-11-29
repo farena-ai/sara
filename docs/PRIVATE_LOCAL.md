@@ -16,9 +16,11 @@ computer.
   If it isn't there, the page explains what it is and links to the official download. Sara never
   downloads or installs programs by herself. On Windows there is also **Install Ollama with
   winget**, which runs `winget install Ollama.Ollama` only after you press it and confirm.
-- **Looking at the computer.** An NVIDIA graphics card's name and memory (through `nvidia-smi`), a
-  Mac's memory (through `sysctl`; Apple silicon shares it with the graphics), or the computer's
-  memory when no graphics card is found. Nothing about it is sent anywhere.
+- **Looking at the computer.** An NVIDIA graphics card's name and memory (through `nvidia-smi`), an
+  AMD or Intel one's (Windows: the display adapters in the registry; Linux: `/sys/class/drm`,
+  `rocm-smi` or `lspci` when there), a Mac's memory (through `sysctl`; Apple silicon shares it with
+  the graphics), or the computer's memory when no graphics card Ollama can use is found. Nothing
+  about it is sent anywhere.
 - **A suggested model.** From the table in [CHOOSING_A_MODEL.md](CHOOSING_A_MODEL.md) (kept in code
   in `src/local-models.ts` and checked by a test):
 

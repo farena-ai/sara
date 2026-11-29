@@ -190,7 +190,7 @@ test('C15 ComfyUI: the shipped workflow has the titles Sara fills, only core nod
   const core = new Set(['CheckpointLoaderSimple', 'LoadImage', 'ImageScale', 'VAEEncode', 'CLIPTextEncode', 'KSampler', 'VAEDecode', 'SaveImage']);
   for (const n of Object.values(wf)) assert.ok(core.has(String(n.class_type)), String(n.class_type));
   const raw = readFileSync(join(ROOT, 'assets', 'comfy', 'look-edit-img2img.json'), 'utf8');
-  assert.match(raw, /UNTESTED/);
+  assert.match(raw, /NOT YET RUN/, "says plainly it has not had a real run");
   assert.doesNotMatch(raw, /[A-Z]:\\\\/, 'no local paths');
   const filled = fillLookEditWorkflow(wf, { image: 'sara-look/p.png', prompt: 'P', negative: 'N', seed: 7, denoise: 0.35, prefix: 'sara-look' });
   const by = (t: string) => Object.values(filled).find((n) => n._meta?.title === t)!.inputs!;
@@ -279,7 +279,7 @@ test('C15 ComfyUI: off, failed or empty runs and a missing node are said plainly
   await assert.rejects(comfyLookEdit(d(fakeComfy({ down: true })), jpeg('p'), 'x', { change: 'small' }), /Your PC didn't answer: is it on, with ComfyUI running\?/);
   await assert.rejects(comfyLookEdit(d(fakeComfy({ history: 'error' })), jpeg('p'), 'x', { change: 'small' }), /ComfyUI couldn't finish the picture: out of memory \(KSampler\)/);
   await assert.rejects(comfyLookEdit(d(fakeComfy({ history: 'empty' })), jpeg('p'), 'x', { change: 'small' }), /saved no picture/);
-  assert.deepEqual(await comfyLookCheck(d(fakeComfy())), { ok: true });
+  assert.deepEqual(await comfyLookCheck(d(fakeComfy())), { ok: true, model: 'sd_xl_base_1.0.safetensors', insteadOf: 'RealVisXL_V4.0.safetensors' });
   const miss = await comfyLookCheck(d(fakeComfy({ missingNode: true })));
   assert.equal(miss.ok, false);
   assert.match(miss.message!, /missing these nodes: ImageScale/);

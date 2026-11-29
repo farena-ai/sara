@@ -60,7 +60,7 @@ import { titleView } from './titles.ts';
 import { clampBanter, GROUP_CHANNEL, groupRooms, isGroupChannel, MAX_MEMBERS, MIN_MEMBERS, TURN_STYLES, type GroupRoom, type TurnStyle } from './group.ts';
 import { runGroupRound, type RoundMember } from './group-round.ts';
 import { changeMembers, MembersError } from './group-members.ts';
-import { linkablePlaces } from './bridges/group-room.ts';
+import { linkablePlaces, linkNotes } from './bridges/group-room.ts';
 import { ToolRegistry } from './tools/registry.ts';
 import { clip } from './tools/types.ts';
 import { exportAll } from './export.ts';
@@ -913,8 +913,8 @@ export function createSaraServer(opts: ServerOptions): Server {
       const a = companionApp(id);
       return { id, name: a?.persona.name ?? '?', color: i, ...(a ? {} : { gone: true }) };
     }),
-    // C24: the Telegram groups and Discord channels linked to it.
-    links: (room.links ?? []).map((l) => ({ bridge: l.bridge, key: l.key, title: l.title })),
+    // C24: the Telegram groups and Discord channels linked to it (T78: with plain notes for the room settings).
+    links: (room.links ?? []).map((l) => ({ bridge: l.bridge, key: l.key, title: l.title, notes: linkNotes(opts.companions?.main.app ?? app, l) })),
   });
   /** The room a group conversation belongs to, with each member's own copy of it. */
   function roomOf(conv: Conversation): { room: GroupRoom; members: RoundMember[] } | undefined {
@@ -2474,11 +2474,16 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (method === 'DELETE') {
           if (!(room.links ?? []).some((l) => l.bridge === bridge && l.key === key)) throw new HttpError(404, 'That chat is not linked to this group chat.');
           rooms().unlink(bridge, key);
+          // T78: the channel's webhook goes with the link; the Server Members intent follows the links.
+          if (bridge === 'discord') await cm.main.app.bridges?.discord?.roomUnlinked(key).catch(() => undefined);
           return send(res, 200, { room: roomView(rooms().get(b)!) });
         }
         const place = linkablePlaces(cm.main.app, rooms()).find((x) => x.bridge === bridge && x.key === key);
         if (!place) throw new HttpError(400, 'She has not been in that group or channel yet. Write to her there once, then link it.');
-        return send(res, 200, { room: roomView(rooms().link(b, { bridge: place.bridge, key: place.key, title: place.title }, app.now())!) });
+        const linked = rooms().link(b, { bridge: place.bridge, key: place.key, title: place.title }, app.now())!;
+        // T78: a Discord channel's webhook is made (or found) now, so the settings say how each companion will post.
+        if (place.bridge === 'discord') await cm.main.app.bridges?.discord?.prepareRoom(place.key).catch(() => undefined);
+        return send(res, 200, { room: roomView(rooms().get(b) ?? linked) });
       }
     }
     if (a === 'conversations') {

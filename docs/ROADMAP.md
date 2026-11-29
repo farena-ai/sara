@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Watch videos together, and companions with their own names in Discord, in 3.54
+
+Watch a YouTube video together beside the chat: she follows the captions (or a transcript you paste) around where
+the video is. In a linked Discord channel each companion posts under her own name; documents and voice notes work in
+linked rooms. Easy start finds AMD and Intel graphics; she learns your hours in six languages.
+
 ## Back in without the server, and her day follows yours, in 3.53
 
 Lost your owner token? Recovery codes, a passkey, an email link or a code in your Telegram or Discord chat get you

@@ -12,21 +12,32 @@
 import type { ToolSpec } from './providers/types.ts';
 
 /**
- * Grok CLI built-in tools that never help a Sara turn (read from Grok CLI 1.0.25's own tool list and
- * docs/user-guide). `search_tool` and `use_tool` are not here: they are how Sara's tools are reached.
+ * Grok CLI built-in tools that never help a Sara turn. `search_tool` and `use_tool` (and, on the
+ * CLI's newer "daemon route", `CallMcpTool`, `GetMcpTools`, `FetchMcpResource`, `ListMcpResources`)
+ * are never here: they are how Sara's tools are reached.
+ * T86: checked against Grok CLI 1.0.25 (this PC) and 1.0.70 (the owner's server). 1.0.70 checks the
+ * list itself and warns on stderr about a name that is no tool there (it removes nothing, never
+ * fatal); the names it does not know are kept for 1.0.25. 1.0.70 added the hashline file tools,
+ * apply_patch, view_image, workflow, wait_tasks, send_feedback, reference_to_video, the sandbox
+ * access tools and the daemon route's names (Shell, StrReplace, Delete, ...).
  */
 export const GROK_USELESS_BUILTINS = [
   'read_file', 'write', 'write_file', 'search_replace', 'edit_notebook', 'delete_file',
+  'hashline_read', 'hashline_edit', 'hashline_grep', 'apply_patch', 'view_image',
   'grep', 'glob', 'list_dir', 'run_terminal_cmd', 'run_terminal_command',
-  'get_task_output', 'get_command_or_subagent_output', 'get_terminal_command_output', 'kill_task', 'kill_command_or_subagent', 'kill_terminal_command', 'wait_commands_or_subagents',
-  'todo_write', 'task', 'spawn_subagent', 'send_subagent_message', 'enter_plan_mode', 'exit_plan_mode', 'ask_user_question', 'skill',
-  'lsp', 'image_gen', 'image_edit', 'video_gen', 'image_to_video', 'monitor', 'scheduler_create', 'scheduler_delete', 'scheduler_list',
-  'memory_search', 'memory_get', 'session_search', 'update_goal',
+  'get_task_output', 'get_command_or_subagent_output', 'get_terminal_command_output', 'kill_task', 'kill_command_or_subagent', 'kill_terminal_command', 'wait_tasks', 'wait_commands_or_subagents',
+  'todo_write', 'task', 'spawn_subagent', 'send_subagent_message', 'enter_plan_mode', 'exit_plan_mode', 'ask_user_question', 'skill', 'workflow', 'send_feedback',
+  'lsp', 'image_gen', 'image_edit', 'video_gen', 'image_to_video', 'reference_to_video', 'monitor', 'scheduler_create', 'scheduler_delete', 'scheduler_list',
+  'memory_search', 'memory_get', 'session_search', 'update_goal', 'get_access', 'request_access',
+  // 1.0.70's daemon route shows some tools under these names.
+  'Shell', 'StrReplace', 'EditNotebook', 'Delete', 'Write', 'Read', 'Grep', 'Glob', 'TodoWrite', 'ReadLints', 'SwitchMode', 'AskQuestion', 'CreatePlan', 'GenerateImage', 'Task',
 ] as const;
 /** Grok's own search tools: off unless "Let Grok search the web itself" applies to the turn. */
-export const GROK_SEARCH_BUILTINS = ['web_search', 'x_search'] as const;
+export const GROK_SEARCH_BUILTINS = ['web_search', 'x_search', 'WebSearch'] as const;
 /** web_fetch stays off either way: a fetch Sara cannot see could carry private text to any address. */
-const ALWAYS_OFF_TOO = ['web_fetch'] as const;
+const ALWAYS_OFF_TOO = ['web_fetch', 'WebFetch'] as const;
+/** Never in the deny list: Sara's own tools go through these. */
+export const GROK_MCP_WAY = ['search_tool', 'use_tool', 'CallMcpTool', 'GetMcpTools', 'FetchMcpResource', 'ListMcpResources'] as const;
 /** Permission deny rules (tool classes the Grok CLI knows; an unknown one is skipped with a warning, never fatal). */
 const DENY_RULES = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'WebFetch'] as const;
 
@@ -40,15 +51,56 @@ export function grokToolArgs(o: { selfSearch: boolean; knowsDisallowed: boolean;
     // Kept: with an empty allow list some CLI versions add their default tools back (grep was seen
     // running on the owner's server); the deny list below is what really removes them.
     '--tools', '',
-    ...(o.knowsDisallowed ? ['--disallowed-tools', off.join(',')] : []),
+    ...(o.knowsDisallowed ? ['--disallowed-tools', off.filter((t) => !(GROK_MCP_WAY as readonly string[]).includes(t)).join(',')] : []),
     ...(o.knowsDeny ? [...DENY_RULES, ...(o.selfSearch ? [] : ['WebSearch'])].flatMap((r) => ['--deny', r]) : []),
     ...(o.selfSearch ? [] : ['--disable-web-search']),
     '--no-subagents', '--no-plan',
   ];
 }
 
-/** Environment for the CLI: the backend search tools (web and X search on xAI's side) only when searching is allowed. */
-export const grokSearchEnv = (selfSearch: boolean): Record<string, string> => (selfSearch ? {} : { GROK_BACKEND_SEARCH: '0' });
+/**
+ * Environment for the CLI: the backend search tools (web and X search on xAI's side) only when
+ * searching is allowed. T86: Grok's own cross-session memory and background workflows stay off too
+ * (both are switches of Grok CLI 1.0.70; memory would keep notes of her chats outside Sara).
+ */
+export const grokSearchEnv = (selfSearch: boolean): Record<string, string> => ({ GROK_MEMORY: '0', GROK_WORKFLOWS: '0', ...(selfSearch ? {} : { GROK_BACKEND_SEARCH: '0' }) });
+
+/**
+ * Did the CLI refuse the deny list itself (an old CLI that does not know the flag or a name)? T86:
+ * Grok CLI 1.0.70 prints a warning on stderr for every run whose list names something that is no
+ * tool there ('--disallowed-tools "x" name no tool, so they remove nothing'): that is not a refusal,
+ * and it used to switch the deny list off for good once such a run failed for another reason.
+ */
+export const refusedDenyList = (said: string): boolean =>
+  /unexpected argument '--disallowed-tools'|unknown (tool|built-in)\b|invalid value[^\n]{0,80}--disallowed-tools/i.test(said);
+
+/**
+ * T86: the longest system prompt one command-line argument may carry. Windows allows about 32,000
+ * characters for the whole command line (spawn fails with ENAMETOOLONG past it); Linux about 128 KB
+ * for one argument. Sara keeps a margin for the other arguments.
+ */
+export const grokArgMax = (platform: string = process.platform): number => (platform === 'win32' ? 24_000 : 110_000);
+const argLen = (s: string, platform: string): number => (platform === 'win32' ? s.length + (s.match(/["\\]/g)?.length ?? 0) : Buffer.byteLength(s));
+
+/**
+ * T86: Sara hands Grok its instructions as one argument (`--system-prompt-override`, the CLI has no
+ * file for it). When they are too long for this computer, the conversation so far goes into the
+ * prompt file first, then the rest of her instructions, so the turn still starts (it failed before
+ * with "spawn ENAMETOOLONG" on Windows once a chat grew long).
+ */
+export function fitGrokPrompt(o: { head: string; transcript: string; tail: string; extra: string; prompt: string; platform?: string }): { system: string; prompt: string } {
+  const platform = o.platform ?? process.platform;
+  const max = grokArgMax(platform);
+  const join = (...parts: string[]) => parts.filter(Boolean).join('\n\n');
+  const whole = join(o.head, o.transcript, o.tail, o.extra);
+  if (argLen(whole, platform) <= max) return { system: whole, prompt: o.prompt };
+  const withoutTranscript = join(o.head, o.tail, o.extra);
+  if (argLen(withoutTranscript, platform) <= max) return { system: withoutTranscript, prompt: join(o.transcript, `# The new message\n\n${o.prompt}`) };
+  return {
+    system: join('Your instructions and the conversation so far are at the start of the message, under "# Your instructions". Follow them as your instructions.', o.extra),
+    prompt: join(`# Your instructions\n\n${join(o.head, o.tail)}`, o.transcript, `# The new message\n\n${o.prompt}`),
+  };
+}
 
 /** Sara's most-used tools: Grok gets their schemas up front, so it calls them without a search_tool step. */
 export const GROK_PINNED_TOOLS = ['recall', 'note', 'remind', 'web_search', 'web_fetch', 'calendar', 'todo', 'find_tools'] as const;

@@ -6,6 +6,8 @@
 // wins tailored to what is connected. Words: web/get-started-words.js.
 import { t } from './naming.js';
 import { chatWords, modelWords, pathWords, winsWords, winWords } from './get-started-words.js';
+import { graphicsWords } from './easy-start-words.js';
+import { paintEasyStart, stopEasyStart } from './easy-start.js';
 
 const WHERE_KEY = 'sara.where.defaults';
 /** The picker's apps when /plugins/where can't answer (no plugin manager): same order and pages as src/plugins/where-text.ts. */
@@ -26,6 +28,7 @@ let pollTimer = 0;
 export function stopFirstTen() {
   clearTimeout(pollTimer);
   pollTimer = 0;
+  stopEasyStart();
 }
 
 // ---------------------------------------------------------------- the model step
@@ -49,10 +52,13 @@ export async function paintModel(body, h) {
   const machine = h.el('div', 'ft-machine');
   machine.append(h.el('strong', '', mw.machine));
   const lines = h.el('ul', 'ft-hw small');
-  lines.append(h.el('li', '', hw.gpu ? mw.gpu(hw.gpu.name, hw.gpu.vramGb) : hw.appleSilicon ? mw.gpu('Apple silicon', hw.budgetGb) : mw.noGpu));
+  // T79: AMD and Intel graphics too, with how Ollama uses them (or why the processor is used).
+  const gw = graphicsWords(hw, t);
+  lines.append(h.el('li', '', gw.line));
   lines.append(h.el('li', '', mw.ram(hw.ramGb)));
   if (hw.cpu?.name) lines.append(h.el('li', '', mw.cores(hw.cpu.name, hw.cpu.cores)));
   machine.append(lines);
+  if (gw.note) machine.append(h.el('p', 'muted small ft-gpu-note', gw.note));
   const plan = data.plan;
   let chosen = plan.path;
   const group = h.el('div', 'ft-paths');
@@ -67,6 +73,7 @@ export async function paintModel(body, h) {
   bar.append(fill);
   const main = h.button('', 'gs-main', () => run());
   const extra = h.el('div', 'ft-extra');
+  let easyRun = 0;
 
   function paintPaths() {
     group.replaceChildren();
@@ -93,21 +100,60 @@ export async function paintModel(body, h) {
   }
   function paintMain() {
     const opt = plan.options?.[chosen] ?? { action: 'cloud' };
+    stopEasyStart();
+    easyRun++;
     extra.replaceChildren();
     main.disabled = false;
+    main.hidden = false;
     if (opt.action === 'cloud') {
       main.textContent = mw.cloud;
       note.textContent = '';
     } else if (opt.action === 'use') {
       main.textContent = mw.use(opt.use);
       note.textContent = '';
-    } else if (opt.action === 'download') {
-      main.textContent = mw.download(opt.model.model, opt.model.sizeGb);
-      note.textContent = mw.downloadNote;
     } else {
-      main.textContent = mw.getOllama;
-      note.textContent = mw.getOllamaNote;
-      extra.append(h.button(mw.check, 'ghost small', () => h.repaint()));
+      // T79: no Ollama yet, or Ollama with no model that fits: Easy start's "Set it up for me"
+      // (web/easy-start.js), the same flow as the first-run guide: sizes first, its own button gets
+      // what is missing (Ollama, the memory-search model, the talking model), then she uses it.
+      main.hidden = true;
+      note.textContent = '';
+      const easy = h.el('div', 'ft-easy');
+      const mine = ++easyRun;
+      extra.append(easy);
+      void paintEasyStart(easy, {
+        api: h.api,
+        el: h.el,
+        machine: false,
+        ...(chosen === 'cpu' ? { path: 'cpu' } : {}),
+        onReady: async (model) => {
+          try {
+            await h.api('/local-models/use', { method: 'POST', body: { model } });
+            status.textContent = mw.ready(model);
+            await h.after();
+          } catch (err) {
+            status.textContent = err.message;
+          }
+        },
+        onCloud: () => {
+          if (!plan.paths.includes('cloud')) return void h.openPage('models-default');
+          chosen = 'cloud';
+          paintPaths();
+          paintMain();
+        },
+      }).then((ok) => {
+        if (ok || mine !== easyRun) return;
+        // The server can't answer Easy start: the old way (the one model's download, or ollama.com and Check again).
+        easy.remove();
+        main.hidden = false;
+        if (opt.action === 'download') {
+          main.textContent = mw.download(opt.model.model, opt.model.sizeGb);
+          note.textContent = mw.downloadNote;
+          return;
+        }
+        main.textContent = mw.getOllama;
+        note.textContent = mw.getOllamaNote;
+        extra.append(h.button(mw.check, 'ghost small', () => h.repaint()));
+      });
     }
   }
   async function run() {

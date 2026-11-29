@@ -17,6 +17,7 @@ import type { AppContext } from './chat.ts';
 import type { SharedBoardStore } from './shared-boards.ts';
 import type { Tool } from './tools/types.ts';
 import type { ActItem } from './phone-actions.ts';
+import { awakeNow } from './my-day.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Kid-safe member mode: the profile and its checks
@@ -713,11 +714,11 @@ export class FamilyStore {
       return { kid: k.id, name: k.name, done: Number(m.done), approved: Number(m.approved ?? 0), waiting: Number(m.waiting ?? 0), earnedCents: Number(l.earned), points: Number(l.points), paidCents: Number(l.paid), balanceCents: this.balance('owner', k.id).balanceCents };
     });
   }
-  /** Once a week (Sunday from 6 pm, the household's time): the summary text, or undefined. */
-  weeklyDue(kids: { id: string; name: string }[], at: Date, tz?: string): string | undefined {
+  /** Once a week (Sunday from 6 pm, the household's time; `up`: and the parent is up, by Your day): the summary text, or undefined. */
+  weeklyDue(kids: { id: string; name: string }[], at: Date, tz?: string, up?: (d: Date) => boolean): string | undefined {
     if (!kids.length) return undefined;
     const z = zonedParts(at, tz);
-    if (z.wd !== 0 || z.h < 18) return undefined;
+    if (z.wd !== 0 || z.h < 18 || (up && !up(at))) return undefined;
     const week = localDay(at, tz);
     if (this.#meta('weekly') === week) return undefined;
     this.#setMeta('weekly', week);
@@ -853,7 +854,7 @@ export function familyTick(app: AppContext, now: Date): void {
   const f = app.family;
   if (!f || f.person !== 'owner' || app.companionId && app.companionId !== 'main') return;
   try {
-    const text = f.store.weeklyDue(kidsOf(f), now, f.tz());
+    const text = f.store.weeklyDue(kidsOf(f), now, f.tz(), (d) => awakeNow(app.settings.get(), d) !== false);
     if (text) f.notifyParents?.(en('This week in chores'), text);
   } catch (err) {
     console.warn(`family: weekly summary failed: ${(err as Error).message}`);

@@ -2,6 +2,50 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.54.0",
+   "date": "2026-11-29",
+   "title": "Watch videos together, and companions with their own names in Discord",
+   "items": [
+    {
+     "id": "3-54-0-watch-a-youtube-video-together",
+     "kind": "new",
+     "text": "Watch a YouTube video together (Library → Watch a video together, or the Video tab of Read together).",
+     "try": [
+      "watch-together"
+     ]
+    },
+    {
+     "id": "3-54-0-in-a-discord-channel-linked",
+     "kind": "new",
+     "text": "In a Discord channel linked to a group chat, each companion posts under her own name."
+    },
+    {
+     "id": "3-54-0-documents-and-voice-notes-in",
+     "kind": "new",
+     "text": "Documents and voice notes in linked Telegram groups and Discord channels: your documents go to each companion's own library.",
+     "link": "#view=library",
+     "try": [
+      "watch-together"
+     ]
+    },
+    {
+     "id": "3-54-0-she-learns-your-work-and",
+     "kind": "new",
+     "text": "She learns your work and sleep hours when you tell her in Spanish, French, German, Portuguese or Italian too, like \"trabajo de noche\"."
+    },
+    {
+     "id": "3-54-0-easy-start-and-getting-started",
+     "kind": "new",
+     "text": "Easy start and Getting started now find AMD and Intel graphics cards too and pick the model for their memory, and say in plain words how Ollama uses them."
+    },
+    {
+     "id": "3-54-0-getting-starteds-model-step-sets",
+     "kind": "new",
+     "text": "Getting started's model step sets up Ollama and the right models for you with the same \"Set it up for me\" as the first-run guide, instead of sending you to ollama.com."
+    }
+   ]
+  },
+  {
    "version": "3.53.0",
    "date": "2026-11-29",
    "title": "Back in without the server, and her day follows yours",
@@ -191,33 +235,6 @@
      "id": "3-49-1-a-phone-browser-or-sara",
      "kind": "fixed",
      "text": "A phone, browser or Sara app you use is no longer signed out 30 days after you signed it in."
-    }
-   ]
-  },
-  {
-   "version": "3.49.0",
-   "date": "2026-11-27",
-   "title": "Safer coding: checked edits and tests before done",
-   "items": [
-    {
-     "id": "3-49-0-in-a-coding-chat-she",
-     "kind": "new",
-     "text": "In a coding chat she no longer finishes on files changed after her last test run."
-    },
-    {
-     "id": "3-49-0-a-file-she-writes-or",
-     "kind": "new",
-     "text": "A file she writes or edits is parsed at once (JSON, JavaScript, TypeScript, Python)."
-    },
-    {
-     "id": "3-49-0-she-no-longer-writes-into",
-     "kind": "new",
-     "text": "She no longer writes into a file that changed since she last read it."
-    },
-    {
-     "id": "3-49-0-look-first-no-longer-skips",
-     "kind": "fixed",
-     "text": "\"Look first\" no longer skips a lookup when the quick model thinks before it answers."
     }
    ]
   }

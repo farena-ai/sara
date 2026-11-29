@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { claudeTraits } from './claude-traits.ts';
-import { GROK_SEARCH_RULE, grokSearchEnv, grokToolArgs, grokToolHint, urlsIn } from '../grok-search.ts';
+import { fitGrokPrompt, GROK_SEARCH_RULE, grokSearchEnv, grokToolArgs, grokToolHint, refusedDenyList, urlsIn } from '../grok-search.ts';
 import { ProviderError, type ChatMessage, type ChatRequest, type Provider, type ProviderConfig, type StreamEvent, type ToolSpec } from './types.ts';
 import { en } from '../i18n.ts';
 
@@ -45,7 +45,7 @@ export interface AgentRuntime {
 }
 
 /** Turns Sara's message list into (system prompt, prompt) for a one-shot CLI call. */
-export function toCliPrompt(messages: ChatMessage[], owner = 'Owner'): { system: string; prompt: string } {
+export function toCliPrompt(messages: ChatMessage[], owner = 'Owner'): { system: string; prompt: string; parts: { head: string; transcript: string; tail: string } } {
   const sys = messages.filter((m) => m.role === 'system').map((m) => m.content);
   const rest = messages.filter((m) => m.role !== 'system');
   let lastUser = -1;
@@ -63,11 +63,13 @@ export function toCliPrompt(messages: ChatMessage[], owner = 'Owner'): { system:
   const before = rest.slice(0, Math.max(0, lastUser)).map(fmt).join('\n\n');
   const after = lastUser >= 0 ? rest.slice(lastUser + 1).map(fmt).join('\n\n') : '';
   const transcript = before.length > TRANSCRIPT_CHARS ? `…${before.slice(-TRANSCRIPT_CHARS)}` : before;
-  const system = [sys[0] ?? '', transcript ? `# The conversation so far (most recent last)\n\n${transcript}` : '', ...sys.slice(1)].filter(Boolean).join('\n\n');
+  // T86: the parts too, for a Grok CLI whose argument would be too long (src/grok-search.ts fitGrokPrompt).
+  const parts = { head: sys[0] ?? '', transcript: transcript ? `# The conversation so far (most recent last)\n\n${transcript}` : '', tail: sys.slice(1).filter(Boolean).join('\n\n') };
+  const system = [parts.head, parts.transcript, parts.tail].filter(Boolean).join('\n\n');
   const lastMsg = lastUser >= 0 ? (rest[lastUser] as { content: string; images?: unknown[] }) : undefined;
   const last = lastMsg ? `${lastMsg.content}${lastMsg.images?.length ? `\n\n[${lastMsg.images.length} photo(s) attached; you can't see photos in this setup, so tell ${owner} and ask them to describe it or switch to a model that can see photos.]` : ''}` : 'Continue.';
   const prompt = after ? `${last}\n\n(Earlier in this turn:)\n${after}\n\nContinue from there.` : last;
-  return { system, prompt };
+  return { system, prompt, parts };
 }
 
 interface Pending {
@@ -343,6 +345,8 @@ export class CliAgentProvider implements Provider {
 
   /** Models the CLI refused an effort level for: asked without it from then on (this process). */
   readonly #noEffort = new Set<string>();
+  /** A3: a Claude CLI that refused --json-schema: asked without it from then on (this process). */
+  #noJsonSchema = false;
   /** F12: a Grok CLI that refused the deny list of built-in tools: asked without it from then on (the --deny rules stay). */
   #noDisallow = false;
   #help: Promise<string> | undefined;
@@ -424,8 +428,10 @@ export class CliAgentProvider implements Provider {
     const cli = toCliPrompt(req.messages);
     // F12: Grok reaches Sara's tools through its use_tool dispatcher; the most-used ones are named with
     // their schemas so no search_tool step comes first. Its own web search only where the turn allows it.
-    const system = grok ? [cli.system, grokToolHint(tools), selfSearch ? GROK_SEARCH_RULE : ''].filter(Boolean).join('\n\n') : cli.system;
-    const prompt = cli.prompt;
+    // T86: Grok takes its instructions as one argument; too long for this computer, part of them go in the prompt file.
+    const fitted = grok ? fitGrokPrompt({ ...cli.parts, extra: [grokToolHint(tools), selfSearch ? GROK_SEARCH_RULE : ''].filter(Boolean).join('\n\n'), prompt: cli.prompt }) : cli;
+    const system = fitted.system;
+    const prompt = fitted.prompt;
     mkdirSync(this.#rt.tmpDir, { recursive: true });
     const sysFile = join(this.#rt.tmpDir, `agent-${s.id}-system.txt`);
     writeFileSync(sysFile, system, { mode: 0o600 });
@@ -460,6 +466,10 @@ export class CliAgentProvider implements Provider {
       this.#rt.kind === 'claude' && req.reasoning && (/^(opus|sonnet)$/i.test(req.model) || claudeTraits(req.model).effort) && !this.#noEffort.has(req.model) && (await this.#knows('--effort'))
         ? req.reasoning === 'none' ? 'low' : req.reasoning
         : undefined;
+    // A3: an answer that must fit a JSON schema (the security review) is held to it by the CLI where
+    // it knows --json-schema; the answer then comes whole in the result line (structured_output).
+    // Otherwise nothing is sent and the caller reads JSON out of the words, as before.
+    const schema = this.#rt.kind === 'claude' && req.json && !this.#noJsonSchema && (await this.#knows('--json-schema')) ? JSON.stringify(req.json.schema) : undefined;
     const args =
       this.#rt.kind === 'claude'
         ? [
@@ -471,6 +481,7 @@ export class CliAgentProvider implements Provider {
             ...(mcpFile ? ['--mcp-config', mcpFile, '--allowedTools', 'mcp__sara'] : []),
             '--model', req.model,
             ...(effort ? ['--effort', effort] : []),
+            ...(schema ? ['--json-schema', schema] : []),
           ]
         : [
             '--prompt-file', join(this.#rt.tmpDir, `agent-${s.id}-prompt.txt`),
@@ -493,6 +504,9 @@ export class CliAgentProvider implements Provider {
     let stderr = '';
     proc.stderr.on('data', (d) => (stderr = (stderr + d).slice(-4000)));
     let sawResult = false;
+    // A3: with a schema the words are held back until the result: its structured_output is the answer
+    // when there is one, the words are when there is not.
+    let held = '';
     proc.on('error', (e) => s.push({ type: 'fail', message: `${this.config.label} isn't installed on this server (${e.message}). ${agentInstallHint()}` }));
     createInterface({ input: proc.stdout }).on('line', (line) => {
       let e: Record<string, unknown>;
@@ -503,7 +517,10 @@ export class CliAgentProvider implements Provider {
       }
       const type = e.type;
       const inner = (type === 'stream_event' ? e.event : type === 'content_block_delta' ? e : undefined) as { type?: string; delta?: { type?: string; text?: string; thinking?: string } } | undefined;
-      if (inner?.type === 'content_block_delta' && inner.delta?.type === 'text_delta' && inner.delta.text) s.push({ type: 'text', text: inner.delta.text });
+      if (inner?.type === 'content_block_delta' && inner.delta?.type === 'text_delta' && inner.delta.text) {
+        if (schema) held += inner.delta.text;
+        else s.push({ type: 'text', text: inner.delta.text });
+      }
       // S2: private thinking is counted (an answer that was only thinking is then known as such), never shown.
       else if (inner?.type === 'content_block_delta' && inner.delta?.type === 'thinking_delta' && inner.delta.thinking) s.push({ type: 'reasoning', chars: inner.delta.thinking.length });
       else if (type === 'assistant') {
@@ -529,8 +546,15 @@ export class CliAgentProvider implements Provider {
         const said = [String(e.result ?? ''), ...((e.errors as string[]) ?? [])].join(' ');
         // A model that will not take an effort level: this call fails with the CLI's words, the next ones go without.
         if (e.is_error && effort && /effort/i.test(said)) this.#noEffort.add(req.model);
+        // A3: a CLI or model that refuses the schema: this call fails with its words, the next ones go without.
+        if (e.is_error && schema && /json.?schema|structured output/i.test(said)) this.#noJsonSchema = true;
+        if (schema && !e.is_error) {
+          const out = e.structured_output;
+          const answer = out !== undefined && out !== null ? (typeof out === 'string' ? out : JSON.stringify(out)) : held;
+          if (answer) s.push({ type: 'text', text: answer });
+        }
         // F12: a Grok CLI that does not know one of the built-in names: the next calls go without the deny list.
-        if (e.is_error && grok && /disallowed|unknown tool/i.test(said)) this.#noDisallow = true;
+        if (e.is_error && grok && refusedDenyList(said)) this.#noDisallow = true;
         const st = s.stats;
         s.push({ type: 'agent_steps', steps: Number(e.num_turns) || st.steps, searchTool: st.searchTool, useTool: st.useTool, saraCalls: st.saraCalls, selfSearches: st.selfSearches, builtins: [...st.builtins], ms: Number(e.duration_ms) || Date.now() - st.t0 });
         if (e.is_error) s.push({ type: 'fail', message: friendly(this.config.label, [String(e.result ?? ''), ...((e.errors as string[]) ?? [])].join(' ').trim() || stderr) });
@@ -538,7 +562,7 @@ export class CliAgentProvider implements Provider {
       }
     });
     proc.on('close', (code) => {
-      if (!sawResult && grok && /disallowed|unknown tool/i.test(stderr)) this.#noDisallow = true;
+      if (!sawResult && grok && refusedDenyList(stderr)) this.#noDisallow = true;
       if (!sawResult && !s.ended) s.push({ type: 'fail', message: friendly(this.config.label, stderr || `exited with code ${code}`) });
     });
     return s;
@@ -634,7 +658,8 @@ function noteBlocks(s: Session, blocks: AgentBlock[]): void {
       if (name === 'search_tool') s.stats.searchTool++;
       else if (name === 'use_tool') s.stats.useTool++;
       else if (name === 'x_search' || name === 'web_search') s.searching.set(String(b.id), typeof b.input?.query === 'string' ? b.input.query : undefined);
-      else if (!name.startsWith('mcp__sara__') && s.stats.builtins.length < 50) s.stats.builtins.push(name);
+      // A3: StructuredOutput is how the CLI hands back a --json-schema answer, not a built-in tool.
+      else if (!name.startsWith('mcp__sara__') && name !== 'StructuredOutput' && s.stats.builtins.length < 50) s.stats.builtins.push(name);
     }
   }
 }
@@ -653,8 +678,9 @@ function trailingToolResults(messages: ChatMessage[]): Map<string, string> {
 export function friendly(label: string, raw: string): string {
   const t = raw.replace(/\s+/g, ' ').trim();
   // Only real sign-in errors (an output that merely mentions "login" or contains "401" somewhere is
-  // not one: that used to report a working sign-in as expired).
-  if (/\b(not signed in|not logged in|not authenticated|unauthenticated|please (log|sign) ?in|run [`'"]?[\w-]+ login|invalid api key|invalid_grant|(access |oauth |auth )?token (has )?expired|session expired|401 unauthorized|unauthorized \(401\)|(http|status|code)[ :]*401)\b/i.test(t))
+  // not one: that used to report a working sign-in as expired). A2: Claude Code 2.1.282 says
+  // "Failed to authenticate: OAuth session expired and could not be refreshed".
+  if (/\b(not signed in|not logged in|not authenticated|failed to authenticate|unauthenticated|please (log|sign) ?in|run [`'"]?[\w-]+ login|invalid api key|invalid_grant|(access |oauth |auth )?token (has )?expired|session expired|401 unauthorized|unauthorized \(401\)|(http|status|code)[ :]*401)\b/i.test(t))
     return `${label} isn't signed in (or the sign-in expired). Settings → Subscriptions.`;
   if (/usage limit|rate limit|429|limit reached/i.test(t)) return `${label}: your subscription's usage limit is reached for now. ${t.slice(0, 200)}`;
   return `${label}: ${t.slice(0, 400) || 'the program stopped unexpectedly'}`;
@@ -663,4 +689,10 @@ export function friendly(label: string, raw: string): string {
 /** Test hook: number of live sessions. */
 export function liveAgentSessions(): number {
   return [...sessions.values()].filter((s) => !s.ended).length;
+}
+
+/** A2 (scripts/eval-tools.ts): ends every running CLI session, paused ones too (nothing waits on them). */
+export function closeAgentSessions(): void {
+  for (const s of sessions.values()) s.close();
+  sessions.clear();
 }

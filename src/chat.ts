@@ -159,7 +159,7 @@ import { cardOf, checkPlan, contradictionNote, contradictSettings, declinedOutpu
 import { filesNamed, inputsHash, RunRecorder, toolSetHash, workspaceRef, WORKSPACE_TOOLS, type WorkspaceRef } from './runs.ts';
 import { join } from 'node:path';
 import { PROJECT_NOW_MARK, projectNowPath, projectNowSection } from './project-now.ts';
-import { READ_TOGETHER_MARK, readTogetherOutside, readTogetherSection, readTogetherTools } from './read-together.ts';
+import { READ_TOGETHER_MARK, readTogetherOutside, readTogetherPins, readTogetherSection, readTogetherTools } from './read-together.ts';
 import { learnTalkNote } from './lang-learn-note.ts';
 import { budgetSummaryFallback, LADDER, quickIsCheaper, turnBudgetFor, turnBudgetSettings, TurnMeter, type Budget, type BudgetState, type ModelCallPlan } from './budget.ts';
 import { billingOf, findPrice, priceTable } from './usage.ts';
@@ -3341,7 +3341,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     const recentMsgs = store.messages(conv.id).slice(-SKILL_KEEP_MESSAGES);
     const skillText = [String((userMsg.meta?.autoSkill as { text?: string } | undefined)?.text ?? ''), ...recentMsgs.filter((m) => m.role === 'tool' && typeof m.meta?.skill === 'string').map((m) => m.content)].join('\n');
     const ownerTurnIds = store.messages(conv.id).filter((m) => m.role === 'user' && !m.meta?.steer).map((m) => m.id).reverse();
-    turnTools = leanFor(leanSet, leanPlace ? tools : tools.filter((t) => t.spec.name !== FIND_TOOLS), { text, mode: conv.mode === 'coding' || isWorkChannel(conv.channel) ? 'coding' : 'chat', local: provider.config.local === true && !isCloudModelName(model), turnId: userMsg.id, ownerTurnIds, skillText, goal: Boolean(opts.persist), permission: (n: string) => app.tools.permission(n, app.settings.get().toolPermissions), ...(!leanPlace || chatOff || opts.replay ? { force: 'off' as const } : {}) }, loads, loads.filter((r) => r.pinned).map((r) => r.tool));
+    turnTools = leanFor(leanSet, leanPlace ? tools : tools.filter((t) => t.spec.name !== FIND_TOOLS), { text, mode: conv.mode === 'coding' || isWorkChannel(conv.channel) ? 'coding' : 'chat', local: provider.config.local === true && !isCloudModelName(model), turnId: userMsg.id, ownerTurnIds, skillText, goal: Boolean(opts.persist), permission: (n: string) => app.tools.permission(n, app.settings.get().toolPermissions), ...(!leanPlace || chatOff || opts.replay ? { force: 'off' as const } : {}) }, loads, [...loads.filter((r) => r.pinned).map((r) => r.tool), ...readTogetherPins(app, conv)]);
     if (!turnTools.lean) tools = tools.filter((t) => t.spec.name !== FIND_TOOLS);
     // Z7: on top of the words, the few tools nearest to what the message means (the embedding model of
     // memory's meaning search; none, slow or failing = the words alone). A private chat only with an

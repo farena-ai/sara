@@ -20,7 +20,7 @@ test('read together web: the view sits in the chat with Follow (off), Share, Sto
   assert.doesNotMatch(panel, /rt-follow"[^>]*checked/);
   for (const id of ['rt-share', 'rt-stop', 'rt-now', 'rt-note', 'rt-private', 'rt-text']) assert.match(panel, new RegExp(`id="${id}"`));
   const tips = [...panel.matchAll(/class="tip" data-tip="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(tips.length, 4, 'Stop, (F7) Web page, Follow and (E6) Feed');
+  assert.equal(tips.length, 7, 'Stop, (F7) Web page, Follow, (E6) Feed and (T80) the video address, Paste the transcript and She follows the video');
   for (const tip of tips) assert.ok(tip.length <= 260, tip);
   assert.match(tips[0], /can.t be unsent/);
   assert.match(tips[1], /only when you press Open/);
@@ -52,7 +52,9 @@ test('read together web: no inline styles, strings through t(), and only positio
 });
 
 test('read together web: the browser hash is the server hash (NFC, UTF-8) and excerpts join the same way', async () => {
-  const src = web('read-together.js').replace("import { t } from './naming.js';", 'const t = (s) => s;');
+  const src = web('read-together.js')
+    .replace("import { t } from './naming.js';", 'const t = (s) => s;')
+    .replace(/import \{([^}]*)\} from '\.\/watch-together\.js';/, (_m, names: string) => `const { ${names} } = new Proxy({}, { get: () => () => undefined });`); // T80: the Video tab is not needed here
   const m = (await import(`data:text/javascript,${encodeURIComponent(src)}`)) as { sha256Hex: (s: string) => string; excerptOf: (t: string[], a: number, b: number) => string };
   for (const s of ['', 'Plug the heater in.', 'Café ✓ 😀 e\u0301', 'x'.repeat(55), 'y'.repeat(64), 'long '.repeat(900)]) assert.equal(m.sha256Hex(s), textHash(s));
   assert.equal(m.excerptOf(['abcdef'], 1, 4), 'bcd');
@@ -87,4 +89,30 @@ test('read together web (E6b): items are drawn as text, links open only on a cli
   assert.match(js, /\$\('#rt-feed-go'\)\.addEventListener\('click', \(\) => void loadFeed\(\$\('#rt-feed-url'\)\.value\)\)/);
   assert.match(js, /\$\('#rt-feed-reload'\)\.addEventListener\('click', \(\) => void loadFeed\(open\?\.feed\?\.url\)\)/);
   assert.match(web('library.js'), /openReadFeed\(\)/);
+});
+
+test('read together web (T80): the Video tab plays only the privacy-enhanced YouTube player, trusts only its messages, sends only the time; strings translated', () => {
+  const html = web('index.html');
+  const pane = /<div id="rt-video-pane"[\s\S]*?<ol id="rt-captions"[^>]*><\/ol>/.exec(html)?.[0] ?? '';
+  for (const id of ['rt-video-url', 'rt-video-go', 'rt-video-box', 'rt-video-follow', 'rt-captions', 'rt-transcript', 'rt-transcript-text', 'rt-transcript-go']) assert.match(pane, new RegExp(`id="${id}"`), id);
+  assert.doesNotMatch(pane, /<iframe|style=/, 'the frame is made only once a video is opened');
+  for (const tip of [...pane.matchAll(/class="tip" data-tip="([^"]+)"/g)].map((m) => m[1])) {
+    for (const lang of LANGS) assert.ok((JSON.parse(web(`i18n/${lang}.json`))[tip] ?? tip).length <= 260, `${lang}: ${tip}`);
+  }
+  const js = web('watch-together.js');
+  assert.equal([...js.matchAll(/createElement\('iframe'\)/g)].length, 1);
+  assert.match(js, /const YT_ORIGIN = 'https:\/\/www\.youtube-nocookie\.com';/);
+  assert.match(js, /frame\.src = `\$\{YT_ORIGIN\}\/embed\/\$\{encodeURIComponent\(id\)\}/);
+  assert.match(js, /e\.origin !== YT_ORIGIN \|\| e\.source !== player\.frame\.contentWindow/, 'only the player’s own messages count');
+  assert.doesNotMatch(js, /postMessage\([^)]*'\*'\)/, 'messages go to the player’s origin only');
+  assert.doesNotMatch(js, /<script|createElement\('script'\)|iframe_api|innerHTML/, 'no outside script');
+  assert.match(js, /\{ source: 'video', rev: open\.video\.rev, time, playing/, 'the time and the revision only');
+  assert.doesNotMatch(js, /setInterval\([^)]*report/, 'no timer sends the time');
+  assert.doesNotMatch(js, /(textContent = |note\()['"`]/);
+  const keys = [...js.matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'"));
+  for (const lang of LANGS) {
+    const dict = JSON.parse(web(`i18n/${lang}.json`)) as Record<string, string>;
+    for (const k of keys) assert.ok(dict[k], `${lang}: ${k}`);
+  }
+  assert.match(web('library.js'), /openWatchVideo\(\)/);
 });

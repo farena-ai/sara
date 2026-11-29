@@ -16,7 +16,7 @@ import { writeFileAtomic } from './fs-util.ts';
 import { join } from 'node:path';
 import { FOR_SPEAKER, spokenText } from './spoken.ts';
 import { callRules, inQuietHours } from './calls.ts';
-import { dayNote } from './my-day.ts';
+import { dayNote, morningWindowFor, myDayOf } from './my-day.ts';
 import { bondContext, type AppContext } from './chat.ts';
 import { appLanguage, en, trOwner } from './i18n.ts';
 import { complete } from './life.ts';
@@ -68,6 +68,17 @@ const TIME = /^([01]?\d|2[0-3]):[0-5]\d$/;
 export function presenceSettings(app: AppContext): PresenceSettings {
   const s = (app.settings.get().presence ?? {}) as Partial<PresenceSettings>;
   return { ...DEFAULT_PRESENCE, ...s, bedtime: { ...DEFAULT_PRESENCE.bedtime, ...s.bedtime }, morning: { ...DEFAULT_PRESENCE.morning, ...s.morning } };
+}
+
+/** T81: the morning window in use now: the saved one, or (left at its default) one that follows Your day. */
+export function morningWindow(app: AppContext, p: PresenceSettings = presenceSettings(app), now: Date = app.now()): { from: string; to: string } {
+  return morningWindowFor(app.settings.get(), { from: p.morning.from, to: p.morning.to }, DEFAULT_PRESENCE.morning, now);
+}
+/** For Settings: today's window when it follows Your day ({} when it does not). */
+export function morningTodayView(app: AppContext): { morningToday?: { from: string; to: string } } {
+  const p = presenceSettings(app);
+  const w = morningWindow(app, p);
+  return w.from !== p.morning.from || w.to !== p.morning.to ? { morningToday: w } : {};
 }
 
 /** Checks the owner's choices (Settings → Connections → Apps and services → Home Assistant → Presence). Throws plain words. */
@@ -269,7 +280,7 @@ export class PresenceWorker {
       }
       if (p.morning.on && p.morning.light) {
         const l = p.morning.light;
-        if (was(l) === 'off' && states.get(l) === 'on' && within(minute, mins(p.morning.from), mins(p.morning.to))) events.push('morning');
+        if (was(l) === 'off' && states.get(l) === 'on' && within(minute, mins(morningWindow(this.#app, p, now).from), mins(morningWindow(this.#app, p, now).to))) events.push('morning');
       }
       for (const [k, v] of states) this.#seen.set(k, v);
       this.#lastMinute = minute;
@@ -340,7 +351,7 @@ export class PresenceWorker {
     const s = app.settings.get();
     const owner = s.ownerName?.trim() || 'the owner';
     const system = buildSystemPrompt(app.persona, { now: app.now(), timeZone: s.timeZone, ownerName: s.ownerName, theirDay: dayNote(s, app.now()), ...bondContext(app) });
-    const what = { arrive: `${owner} just got home`, leave: `${owner} just left home`, bedtime: `it's ${owner}'s bedtime`, morning: `${owner} just switched the lights on this morning` }[kind];
+    const what = { arrive: `${owner} just got home`, leave: `${owner} just left home`, bedtime: `it's ${owner}'s bedtime`, morning: myDayOf(s) ? `${owner} just switched the lights on at the start of ${owner}'s day` : `${owner} just switched the lights on this morning` }[kind];
     const room = forSpeaker ? ' It will be read aloud by a speaker in their home, where others may hear: keep it non-sexual, leave private details out, no emoji.' : '';
     const note = `[Note from the app, not from ${owner}: Home Assistant says ${what}. Write the one short line you'd say right now (one sentence, at most 20 words), warm and natural, in your own voice. Don't mention Home Assistant, sensors or this note.${room} Write only the line.]`;
     return complete(app, conv, [{ role: 'system', content: system }, { role: 'user', content: note }], 80, 'quick');

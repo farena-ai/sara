@@ -289,7 +289,9 @@ export class LifeWorker {
     const today = localDate(now.toISOString(), tz);
     const existing = this.#life.get(today);
     if (existing) return existing;
-    if (zonedParts(now, tz).h < 6) return undefined;
+    // T81: she keeps the person's hours (Your day): her day starts at 6 of her own shifted clock.
+    const shift = dayShiftMin(app.settings.get(), now);
+    if (zonedParts(shift ? new Date(now.getTime() - shift * 60_000) : now, tz).h < 6) return undefined;
     const conv = targetConversation(app) ?? app.store.listConversations()[0];
     if (!conv || !app.store.firstOwnerMessageAt()) return undefined;
     const recentDays = this.#life.recent(3).reverse();

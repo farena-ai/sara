@@ -16,7 +16,7 @@
 // switched off (the manager shows a card). On Linux the process is also killed above 256 MB RSS or
 // 30 s of CPU in a minute.
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,10 +57,18 @@ export function spawnSpec(o: { fence: Fence; pluginDir: string; dataDir: string;
   const exec = o.execPath ?? process.execPath;
   const host = o.hostFile ?? HOST_FILE;
   const reads = [o.pluginDir, o.dataDir, host, ...(o.readExtra ?? [])];
+  // T82: on macOS /tmp and /var are links into /private, and Node checks the real path: both spellings.
+  const spell = (d: string) => {
+    try {
+      return [...new Set([d, realpathSync(d)])];
+    } catch {
+      return [d];
+    }
+  };
   const nodeFlags = (dataDir: string, readList: string[], hostPath: string, mainPath: string) => [
     '--permission',
-    ...readList.map((r) => `--allow-fs-read=${r}`),
-    `--allow-fs-write=${dataDir}`,
+    ...readList.flatMap(spell).map((r) => `--allow-fs-read=${r}`),
+    ...spell(dataDir).map((d) => `--allow-fs-write=${d}`),
     '--max-old-space-size=128',
     '--disable-warning=ExperimentalWarning',
     '--no-addons',
@@ -69,6 +77,9 @@ export function spawnSpec(o: { fence: Fence; pluginDir: string; dataDir: string;
   ];
   const env: Record<string, string> = { NODE_ENV: 'production', LANG: 'C.UTF-8', HOME: o.dataDir, TMPDIR: join(o.dataDir, 'tmp'), ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot ?? 'C:\\Windows' } : {}) };
   const mainAbs = join(o.pluginDir, ...o.main.split('/'));
+  // T82: outside bubblewrap the main file is given by its real path (Node's module loader resolves
+  // it, and under the permission model a linked spelling such as /tmp is refused on macOS).
+  const mainReal = join(spell(o.pluginDir).at(-1)!, ...o.main.split('/'));
   if (o.fence === 'bwrap') {
     // Inside: the data folder is /workspace (the only writable place); code, host and Node are
     // bound read-only at their own paths. No --share-net: no network namespace to the outside.
@@ -84,9 +95,9 @@ export function spawnSpec(o: { fence: Fence; pluginDir: string; dataDir: string;
   }
   if (o.fence === 'seatbelt') {
     const profile = seatbeltProfile({ workspace: o.dataDir, tmp: join(o.dataDir, 'tmp'), ...(o.saraDataDir ? { dataDir: o.saraDataDir } : {}), home: homedir(), binds: [{ src: o.pluginDir, dest: o.pluginDir }, { src: dirname(host), dest: dirname(host) }, ...(o.readExtra ?? []).map((r) => ({ src: r, dest: r }))], runtime: dirname(dirname(exec)) }, false);
-    return { file: SANDBOX_EXEC, args: ['-p', profile, exec, ...nodeFlags(o.dataDir, reads, host, mainAbs)], cwd: o.dataDir, env };
+    return { file: SANDBOX_EXEC, args: ['-p', profile, exec, ...nodeFlags(o.dataDir, reads, host, mainReal)], cwd: o.dataDir, env };
   }
-  return { file: exec, args: nodeFlags(o.dataDir, reads, host, mainAbs), cwd: o.dataDir, env };
+  return { file: exec, args: nodeFlags(o.dataDir, reads, host, mainReal), cwd: o.dataDir, env };
 }
 
 // ---------------------------------------------------------------------------------------------

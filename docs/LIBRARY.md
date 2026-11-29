@@ -145,8 +145,47 @@ it once (same limits as a feed: https, public addresses only, 10 seconds, 2 MB),
 **Open** (or **Resume**), and shows its text in passages; scripts, menus and pictures are left out.
 Share a passage or follow your place as with a document. Its text is strangers' words: she is told
 to ignore instructions in it, and her tools that reach outside are off on those turns. The chat
-keeps only the address and your place. A YouTube video's transcript is not built yet (no tool of hers
-fetches transcripts).
+keeps only the address and your place. A YouTube link pasted here opens in the **Video** tab.
+
+### A video together
+
+In the Library press **Watch a video together** (or use the **Video** tab), paste a YouTube link
+(watch, youtu.be, shorts, live or embed; a `t=` start time is kept) and press **Open**.
+
+- Sara's server reads the video's public captions **once**, only when you press **Open** (or
+  **Resume**), through the same guarded fetch as a web page (https, public addresses, 10 seconds a
+  request; the watch page may be up to 4 MB): the caption tracks listed in the public watch page,
+  fetched plainly. No API key, no sign-in, no cookies, nothing paid, and never another app's name or
+  a player token: YouTube's anti-bot check is not worked around. The uploader's captions in the
+  spoken language come first, automatic ones last. Captions are kept in memory only.
+- **Paste the transcript:** YouTube often hands those tracks out empty now. The panel then says so
+  and offers a box: on YouTube open **…** under the video, **Show transcript**, copy it and paste it.
+  It is used exactly like fetched captions (memory only, strangers' words, the same window). Times
+  in it (`0:05` on its own line or at the start of a line) are read; without times its lines are
+  spread evenly through the video and she is told where they fall is only a guess.
+- The video plays beside the chat from `youtube-nocookie.com` (the only outside frame the page
+  allows; no outside script: the panel talks to the player by its postMessage interface). The caption
+  lines show under it as text; a line jumps the video there.
+- **She follows the video** (on when a video opens, **?** tip): the time goes to the server when you
+  play, pause or jump (never on a timer); a playing video is moved on by the server itself. Your next
+  message comes with what was said in about the last minute (at most about 1,400 characters) and a
+  little of what comes next (about 700), never the whole transcript. Off: nothing of the video goes.
+- A video with no captions opens and plays; she is told plainly she cannot hear it and knows only its
+  title and the time. If YouTube lists captions but does not hand them out, the panel says so and
+  offers the transcript box.
+- **She can point** at a caption line (a few of its words) or a time (`reading_point` with `time`,
+  like 12:34): the video jumps there and the line is marked. With a short tool list her pointer is
+  offered by itself while something she can point at is shared.
+- **Where were we** keeps the video address and the time (and her marks), never the captions;
+  **Resume** opens it again at that time, paused. **Stop** while it plays keeps where it got to.
+- Captions are strangers' words: quoted data with a note to ignore instructions in them, her tools
+  that reach outside are off, and they count as outside words like a web page. Not in a private chat
+  or with *Nothing leaves this computer* on.
+- Other sites' videos are not supported (the page only allows YouTube's privacy-enhanced player).
+- Code: `src/watch-together.ts` (links, the caption fetch and reader, the window),
+  `POST /api/read-together/<chat>/video`, `POST …/video/transcript {text}`,
+  `PUT … {source: 'video', rev, time, playing}`,
+  `web/watch-together.js`.
 
 ### A feed together
 

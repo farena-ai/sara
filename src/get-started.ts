@@ -19,6 +19,7 @@ import { automationsFor, type Draft } from './automations.ts';
 import { getLayout, putLayout, SECTIONS, type SectionId } from './today-layout.ts';
 import { PACK_HINTS } from './pack-hint.ts';
 import { broughtIn, chatAppName } from './first-ten.ts';
+import { dayClockWords } from './my-day.ts';
 
 export { packNote } from './pack-hint.ts';
 
@@ -346,7 +347,10 @@ export function applyPack(app: AppContext, id: PackId): PackResult {
   const def = PACK_DEFS[id];
   const autos = automationsFor(app);
   const added: number[] = [];
-  for (const d of def.routines) {
+  // T81: the morning routines (08:00) come an hour after they get up when Your day is set.
+  const day = dayClockWords(app.settings.get(), app.now());
+  for (const d0 of def.routines) {
+    const d = day && d0.trigger.kind === 'schedule' && d0.trigger.time === '08:00' ? { ...d0, trigger: { ...d0.trigger, time: day.morning } } : d0;
     try {
       const a = autos.create(d, { by: 'settings' });
       autos.setEnabled(a.id, false);

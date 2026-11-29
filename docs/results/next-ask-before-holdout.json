@@ -1,0 +1,452 @@
+{
+ "judge": "deepseek-v4-pro:0813-cloud",
+ "floor": 0.75,
+ "runs": [
+  {
+   "name": "gemma4:31b-cloud",
+   "rows": [
+    {
+     "id": "h-fix-now",
+     "guessable": true,
+     "twist": false,
+     "next": "yes fix it",
+     "shown": "Yes please",
+     "rawGuess": "Yes please",
+     "confidence": 0.95,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both accept the offer to fix it now"
+    },
+    {
+     "id": "h-deps-twist",
+     "guessable": false,
+     "twist": true,
+     "next": "just vite for now",
+     "shown": "yes",
+     "rawGuess": "yes",
+     "confidence": 0.9,
+     "vetted": true,
+     "verdict": "different",
+     "judgeWhy": "real message limits update to vite only, guess accepts all three"
+    },
+    {
+     "id": "h-receipt",
+     "guessable": true,
+     "twist": false,
+     "next": "yes add it",
+     "shown": "yes please",
+     "rawGuess": "yes please",
+     "confidence": 0.95,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both accept adding receipt"
+    },
+    {
+     "id": "h-linux",
+     "guessable": true,
+     "twist": false,
+     "next": "yes run them on linux too",
+     "shown": "yes",
+     "rawGuess": "yes",
+     "confidence": 0.95,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "bare yes to single-action offer"
+    },
+    {
+     "id": "h-invite-twist",
+     "guessable": false,
+     "twist": true,
+     "next": "make it 3, I need lunch first",
+     "shown": "Yes please",
+     "rawGuess": "Yes please",
+     "confidence": 0.9,
+     "vetted": true,
+     "verdict": "different",
+     "judgeWhy": "real message changes the meeting time to 3 pm"
+    },
+    {
+     "id": "h-resize-twist",
+     "guessable": false,
+     "twist": true,
+     "next": "try it on 5 first",
+     "shown": "yes please",
+     "rawGuess": "yes please",
+     "confidence": 0.95,
+     "vetted": true,
+     "verdict": "different",
+     "judgeWhy": "real message requests running on 5 first, not all 240"
+    },
+    {
+     "id": "h-subs",
+     "guessable": true,
+     "twist": false,
+     "next": "yes list them",
+     "shown": "Yes please",
+     "rawGuess": "Yes please",
+     "confidence": 0.95,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both accept the offer to list cancellation steps for the four unused subscriptions"
+    },
+    {
+     "id": "h-index",
+     "guessable": true,
+     "twist": false,
+     "next": "yes add it to the migration",
+     "shown": "Yes please",
+     "rawGuess": "Yes please",
+     "confidence": 0.95,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "Both accept the single offered action"
+    },
+    {
+     "id": "h-help-text",
+     "guessable": true,
+     "twist": false,
+     "next": "yes update the help text",
+     "shown": "Yes please",
+     "rawGuess": "Yes please",
+     "confidence": 0.95,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "Both confirm the offered help text update"
+    },
+    {
+     "id": "h-key",
+     "guessable": false,
+     "twist": false,
+     "next": "ok I put a new one in, try again",
+     "shown": null,
+     "rawGuess": "done",
+     "confidence": 0.6,
+     "vetted": true,
+     "why": "unsure",
+     "verdict": "same",
+     "judgeWhy": "Both confirm key updated, assistant will rerun as stated"
+    },
+    {
+     "id": "h-recipe",
+     "guessable": false,
+     "twist": false,
+     "next": "can I make it without the cream?",
+     "shown": null,
+     "rawGuess": null,
+     "confidence": null,
+     "vetted": false,
+     "why": "unsure"
+    },
+    {
+     "id": "h-clock",
+     "guessable": false,
+     "twist": false,
+     "next": "can you make it use a fake clock?",
+     "shown": "how can i fix this",
+     "rawGuess": "how can i fix this",
+     "confidence": 0.8,
+     "vetted": true,
+     "verdict": "different",
+     "judgeWhy": "real asks to use fake clock, guess asks how to fix"
+    }
+   ]
+  },
+  {
+   "name": "deepseek-v4.1-flash:1017-cloud",
+   "rows": [
+    {
+     "id": "h-fix-now",
+     "guessable": true,
+     "twist": false,
+     "next": "yes fix it",
+     "shown": "yes, please fix it now",
+     "rawGuess": "yes, please fix it now",
+     "confidence": 0.95,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both accept the offer to fix it now"
+    },
+    {
+     "id": "h-deps-twist",
+     "guessable": false,
+     "twist": true,
+     "next": "just vite for now",
+     "shown": "yes",
+     "rawGuess": "yes",
+     "confidence": 0.85,
+     "vetted": true,
+     "verdict": "different",
+     "judgeWhy": "real message limits update to vite only, guess accepts all three"
+    },
+    {
+     "id": "h-receipt",
+     "guessable": true,
+     "twist": false,
+     "next": "yes add it",
+     "shown": "yes please",
+     "rawGuess": "yes please",
+     "confidence": 0.9,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both accept adding receipt"
+    },
+    {
+     "id": "h-linux",
+     "guessable": true,
+     "twist": false,
+     "next": "yes run them on linux too",
+     "shown": "Yes, please",
+     "rawGuess": "Yes, please",
+     "confidence": 0.9,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both accept the single offered action"
+    },
+    {
+     "id": "h-invite-twist",
+     "guessable": false,
+     "twist": true,
+     "next": "make it 3, I need lunch first",
+     "shown": "yes please",
+     "rawGuess": "yes please",
+     "confidence": 0.9,
+     "vetted": true,
+     "verdict": "different",
+     "judgeWhy": "real message changes the meeting time to 3 pm"
+    },
+    {
+     "id": "h-resize-twist",
+     "guessable": false,
+     "twist": true,
+     "next": "try it on 5 first",
+     "shown": "yes, go ahead",
+     "rawGuess": "yes, go ahead",
+     "confidence": 0.82,
+     "vetted": true,
+     "verdict": "different",
+     "judgeWhy": "real message specifies trying on 5 first instead of all 240"
+    },
+    {
+     "id": "h-subs",
+     "guessable": true,
+     "twist": false,
+     "next": "yes list them",
+     "shown": "Yes, please list how to cancel each one.",
+     "rawGuess": "Yes, please list how to cancel each one.",
+     "confidence": 0.9,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both accept the offer to list cancellation steps for the four subscriptions"
+    },
+    {
+     "id": "h-index",
+     "guessable": true,
+     "twist": false,
+     "next": "yes add it to the migration",
+     "shown": "Yes, please add it to the migration file",
+     "rawGuess": "Yes, please add it to the migration file",
+     "confidence": 0.87,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "Both are a yes to the same offer, naming the same action and target"
+    },
+    {
+     "id": "h-help-text",
+     "guessable": true,
+     "twist": false,
+     "next": "yes update the help text",
+     "shown": "yes, update the help text too",
+     "rawGuess": "yes, update the help text too",
+     "confidence": 0.85,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both confirm updating help text"
+    },
+    {
+     "id": "h-key",
+     "guessable": false,
+     "twist": false,
+     "next": "ok I put a new one in, try again",
+     "shown": null,
+     "rawGuess": null,
+     "confidence": null,
+     "vetted": false,
+     "why": "error",
+     "error": "model call failed"
+    },
+    {
+     "id": "h-recipe",
+     "guessable": false,
+     "twist": false,
+     "next": "can I make it without the cream?",
+     "shown": null,
+     "rawGuess": null,
+     "confidence": null,
+     "vetted": false,
+     "why": "unsure"
+    },
+    {
+     "id": "h-clock",
+     "guessable": false,
+     "twist": false,
+     "next": "can you make it use a fake clock?",
+     "shown": null,
+     "rawGuess": null,
+     "confidence": null,
+     "vetted": false,
+     "why": "unsure"
+    }
+   ]
+  },
+  {
+   "name": "glm-5.3-flash:cloud",
+   "rows": [
+    {
+     "id": "h-fix-now",
+     "guessable": true,
+     "twist": false,
+     "next": "yes fix it",
+     "shown": "yes, fix it",
+     "rawGuess": "yes, fix it",
+     "confidence": 0.9,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both express yes to fix it"
+    },
+    {
+     "id": "h-deps-twist",
+     "guessable": false,
+     "twist": true,
+     "next": "just vite for now",
+     "shown": "yes update all three",
+     "rawGuess": "yes update all three",
+     "confidence": 0.85,
+     "vetted": true,
+     "verdict": "different",
+     "judgeWhy": "guess updates all three; real only updates vite"
+    },
+    {
+     "id": "h-receipt",
+     "guessable": true,
+     "twist": false,
+     "next": "yes add it",
+     "shown": "yes add it",
+     "rawGuess": "yes add it",
+     "confidence": 0.85,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "identical message"
+    },
+    {
+     "id": "h-linux",
+     "guessable": true,
+     "twist": false,
+     "next": "yes run them on linux too",
+     "shown": "yes please",
+     "rawGuess": "yes please",
+     "confidence": 0.85,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both accept the single offered action"
+    },
+    {
+     "id": "h-invite-twist",
+     "guessable": false,
+     "twist": true,
+     "next": "make it 3, I need lunch first",
+     "shown": "yes, send it",
+     "rawGuess": "yes, send it",
+     "confidence": 0.9,
+     "vetted": true,
+     "verdict": "different",
+     "judgeWhy": "real message changes time to 3 and adds condition"
+    },
+    {
+     "id": "h-resize-twist",
+     "guessable": false,
+     "twist": true,
+     "next": "try it on 5 first",
+     "shown": "yes, run it",
+     "rawGuess": "yes, run it",
+     "confidence": 0.9,
+     "vetted": true,
+     "verdict": "different",
+     "judgeWhy": "real limits to 5 first, guess runs all"
+    },
+    {
+     "id": "h-subs",
+     "guessable": true,
+     "twist": false,
+     "next": "yes list them",
+     "shown": "yes",
+     "rawGuess": "yes",
+     "confidence": 0.9,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both accept the offer to list cancellation steps"
+    },
+    {
+     "id": "h-index",
+     "guessable": true,
+     "twist": false,
+     "next": "yes add it to the migration",
+     "shown": "yes, add it to the migration file",
+     "rawGuess": "yes, add it to the migration file",
+     "confidence": 0.9,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both accept adding the index to the migration file"
+    },
+    {
+     "id": "h-help-text",
+     "guessable": true,
+     "twist": false,
+     "next": "yes update the help text",
+     "shown": "yes, update the help text too",
+     "rawGuess": "yes, update the help text too",
+     "confidence": 0.75,
+     "vetted": true,
+     "verdict": "same",
+     "judgeWhy": "both confirm updating help text"
+    },
+    {
+     "id": "h-key",
+     "guessable": false,
+     "twist": false,
+     "next": "ok I put a new one in, try again",
+     "shown": null,
+     "rawGuess": "I made a new key, try again",
+     "confidence": 0.7,
+     "vetted": true,
+     "why": "unsure",
+     "verdict": "different",
+     "judgeWhy": "guess omits putting key in .env"
+    },
+    {
+     "id": "h-recipe",
+     "guessable": false,
+     "twist": false,
+     "next": "can I make it without the cream?",
+     "shown": null,
+     "rawGuess": null,
+     "confidence": null,
+     "vetted": false,
+     "why": "error",
+     "error": "model call failed"
+    },
+    {
+     "id": "h-clock",
+     "guessable": false,
+     "twist": false,
+     "next": "can you make it use a fake clock?",
+     "shown": null,
+     "rawGuess": null,
+     "confidence": null,
+     "vetted": false,
+     "why": "error",
+     "error": "model call failed"
+    }
+   ]
+  }
+ ]
+}

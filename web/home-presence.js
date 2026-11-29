@@ -55,6 +55,12 @@ function show(v) {
   $('#pr-morning-on').checked = v.morning.on;
   $('#pr-morning-from').value = v.morning.from;
   $('#pr-morning-to').value = v.morning.to;
+  // T81: left at 05:00 to 11:00, the morning window moves with the wake time in Your day.
+  const md = $('#pr-morning-day');
+  if (md) {
+    md.hidden = !v.morningToday;
+    md.textContent = v.morningToday ? t('Goes by Your day: today from {from} to {to}.', { from: v.morningToday.from, to: v.morningToday.to }) : '';
+  }
   $('#pr-how').value = v.how;
   $('#pr-gap').value = String(v.gapHours);
   const last = v.log?.[0];

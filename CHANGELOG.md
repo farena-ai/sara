@@ -5,6 +5,35 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.54.0 (2026-11-29): Watch videos together, and companions with their own names in Discord
+
+- New: watch a YouTube video together (Library → Watch a video together, or the Video tab of Read together). The video plays beside the chat; Sara reads its public captions once (no account, nothing paid) and her reply comes with what was just said around where the video is. She can jump the video to a line or a time, Where were we keeps the video and the time, and a video without captions says so plainly. When YouTube does not hand out the captions, you can paste the video's transcript (on YouTube: … → Show transcript) and she follows that instead.
+- New: in a Discord channel linked to a group chat, each companion posts under her own name (through a webhook her bot makes, when it may manage webhooks there; otherwise her name goes in front and the group chat settings say why).
+- New: documents and voice notes in linked Telegram groups and Discord channels: your documents go to each companion's own library, your voice notes are heard like in her private chat.
+- New: she learns your work and sleep hours when you tell her in Spanish, French, German, Portuguese or Italian too, like "trabajo de noche", "je travaille de nuit" or "ich arbeite von 23 bis 7 Uhr".
+- New: Easy start and Getting started now find AMD and Intel graphics cards too and pick the model for their memory, and say in plain words how Ollama uses them (ROCm or Vulkan) or why a small model runs on the processor instead (graphics built into the processor, an Intel Mac).
+- New: Getting started's model step sets up Ollama and the right models for you with the same "Set it up for me" as the first-run guide, instead of sending you to ollama.com; with Ollama already there it gets the memory-search model too, with the sizes shown first.
+- Fixed: Suggest my next message is more careful: it only guesses after she asks or offers something, waits for a surer guess, and names what you would say yes to. Checked on real models, a shown guess is now wrong about 1 time in 20 instead of 1 in 5.
+- Fixed: Claude on your subscription says "isn't signed in" when Claude Code answers "Failed to authenticate", instead of showing its raw words.
+- New: Claude on your subscription is held to the answer's shape where Claude Code can do it, so the security review reads its answer cleanly.
+- Fixed: her ComfyUI workflows (Alive look videos and look edits) now find models in any ComfyUI models subfolder and use an installed stand-in when the named one is missing, so a run on your PC can start; anything still missing is named with the folder it goes in.
+- New: Check my PC for her look on ComfyUI now says which checkpoint makes her pictures.
+- Fixed: the Home Assistant "lights on in the morning" window follows the time you get up in Your day (when left at 5 to 11 am).
+- Fixed: in How she works with you, the hours you usually write are told in your own day ("during your work hours"), not "late at night".
+- Fixed: package and money notes wait until you are up, and "every morning" automations and the morning routines of Get started come an hour after you get up, when Your day is set.
+- Fixed: after Sara refused an Ollama installer that was not signed by Ollama, Continue downloads it again instead of stopping with "the installer is missing".
+- Fixed: the first-run guide no longer tells you to run `ollama pull` in a terminal next to "Set it up for me", and "Ollama did not install" now says to press Continue (the button that is there).
+- New: people leaving a Discord server with a linked channel now show in the group chat (her bot asks Discord for the Server Members intent while a channel is linked; the settings say how to turn it on if Discord refuses).
+- New: the group chat settings explain Telegram's privacy mode (naming a companion without @ needs it off) with the BotFather steps.
+- Fixed: with a Grok subscription on Windows, a long chat no longer fails to start ("spawn ENAMETOOLONG"); her instructions that do not fit on one command line go with the message.
+- Fixed: Grok CLI 1.0.70's own tools (its new file, patch, image and workflow tools) stay off too, and its warning about tool names no longer switches the deny list off.
+- Fixed: Grok's own memory and background workflows stay off in her chats, so it keeps no notes of them outside Sara.
+- Fixed: Suggest my next message works with models that think before they answer (some never got a guess before).
+- Fixed: with a short tool list, her pointer for a passage you read together is now offered while something is shared.
+- Fixed: on a Mac, Docker or Podman installed with Homebrew is now found for the container sandbox.
+- Fixed: on a Mac, plugins and their test jobs no longer fail to start when Sara's data folder is reached through a linked folder such as /tmp.
+- Fixed: with the sandbox switched off (SARA_SANDBOX=none) on Windows or a Mac, commands that name Sara's data folder or vault key are still turned away, as "How safe are commands here" says.
+
 ## 3.53.0 (2026-11-29): Back in without the server, and her day follows yours
 
 - New: "Lost your token?" on the sign-in page gets you back in without the server, with a recovery code, an email link or a code in her Telegram or Discord chat. The recovery codes are ten one-time codes made in Setup, Today or Settings → Devices and sign-in; the link comes from your own mailbox to a recovery address you confirmed; the new owner token is shown once.

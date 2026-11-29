@@ -4,6 +4,7 @@
 // model, Download with progress and Cancel, and the models already here with Use.
 import { serverText, t } from './naming.js';
 import { EMBED_TAG } from './model-count.js';
+import { graphicsWords } from './easy-start-words.js';
 
 const $ = (sel) => document.querySelector(sel);
 function el(tag, cls, text) {
@@ -137,12 +138,16 @@ function renderModels(m) {
     return;
   }
   const hw = m.hardware;
+  // T79: AMD and Intel graphics too; the note says how Ollama uses them, or why the processor is used.
+  const gw = graphicsWords(hw, t);
   $('#lm-hw').textContent =
     hw.basis === 'gpu'
-      ? t('Graphics card: {name}, {vram} GB.', { name: hw.gpu.name, vram: hw.gpu.vramGb })
+      ? `${t('Graphics card: {name}, {vram} GB.', { name: hw.gpu.name, vram: hw.gpu.vramGb })}${gw.note ? ` ${gw.note}` : ''}`
       : hw.basis === 'unified'
         ? t('Mac with Apple silicon: {ram} GB of memory, about {budget} GB for a model.', { ram: hw.ramGb, budget: hw.budgetGb })
-        : t('No graphics card found: {ram} GB of memory. Models run on the processor (slower).', { ram: hw.ramGb });
+        : hw.graphics || hw.platform === 'darwin'
+          ? `${gw.line}. ${gw.note} ${t('{gb} GB of memory', { gb: hw.ramGb })}.`
+          : t('No graphics card found: {ram} GB of memory. Models run on the processor (slower).', { ram: hw.ramGb });
   const have = new Set(m.ollama.models.map((x) => x.name));
   const sel = $('#lm-model');
   const keep = sel.value;

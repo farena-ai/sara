@@ -12,7 +12,7 @@
 // before and after for the changed-file list, and deleted at the end. Cancellable at any point.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { containerRunArgv, containerUser } from '../container.ts';
@@ -448,7 +448,10 @@ export async function runJob(plan: JobPlan, o: RunJobOptions): Promise<JobResult
     const guard = !network || Boolean(eg);
     const proxy = eg?.env.HTTP_PROXY ? new URL(eg.env.HTTP_PROXY).host : '';
     file = execPath;
-    args = ['--permission', `--allow-fs-read=${ws}`, `--allow-fs-read=${tmp}`, `--allow-fs-write=${ws}`, `--allow-fs-write=${tmp}`, ...(guard ? [`--allow-fs-read=${JOB_NET_GUARD}`, `--import=${pathToFileURL(JOB_NET_GUARD).href}`] : []), '--max-old-space-size=512', '--disable-warning=ExperimentalWarning', '--disable-warning=SecurityWarning', ...nodeArgs];
+    // T82: on macOS /tmp and /var are links into /private, and Node checks the real path: both spellings.
+    const spell = (d: string) => [...new Set([d, ((x) => { try { return realpathSync(x); } catch { return x; } })(d)])];
+    const roots = [...spell(ws), ...spell(tmp)];
+    args = ['--permission', ...roots.map((d) => `--allow-fs-read=${d}`), ...roots.map((d) => `--allow-fs-write=${d}`), ...(guard ? [`--allow-fs-read=${JOB_NET_GUARD}`, `--import=${pathToFileURL(JOB_NET_GUARD).href}`] : []), '--max-old-space-size=512', '--disable-warning=ExperimentalWarning', '--disable-warning=SecurityWarning', ...nodeArgs];
     env = { PATH: dirname(execPath), HOME: tmp, USERPROFILE: tmp, TMPDIR: tmp, TEMP: tmp, TMP: tmp, LANG: 'C.UTF-8', TERM: 'dumb', NO_COLOR: '1', ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot ?? 'C:\\Windows' } : {}), ...(network ? {} : PRIVATE_LOCAL_ENV), ...(eg?.env ?? {}), ...(guard ? { SARA_NET_ALLOW: proxy } : {}) };
   }
   const cap = plan.maxOutputKB * 1024;

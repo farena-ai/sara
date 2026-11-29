@@ -167,7 +167,9 @@ export function noSandboxNote(platform: NodeJS.Platform = process.platform): str
 export type SandboxPreference = 'auto' | 'bwrap' | 'seatbelt' | 'none';
 
 export function detectSandbox(preference: SandboxPreference = 'auto', network = true, opts: { dataDir?: string } = {}): SandboxInfo {
-  if (preference === 'none') return { mode: 'none', network, detail: `Sandbox switched off by configuration (SARA_SANDBOX=none). ${noSandboxNote()}` };
+  // T82: the data folder stays known, so on Windows and macOS the C30 guard and the environment
+  // scrub still apply (the words in "How safe are commands here" promise them).
+  if (preference === 'none') return { mode: 'none', network, ...(opts.dataDir ? { dataDir: opts.dataDir } : {}), detail: `Sandbox switched off by configuration (SARA_SANDBOX=none). ${noSandboxNote()}` };
   if (process.platform === 'darwin') {
     const probe = existsSync(SANDBOX_EXEC) ? spawnSync(SANDBOX_EXEC, ['-p', '(version 1)(allow default)', '/usr/bin/true'], { timeout: 5000 }) : undefined;
     if (probe?.status === 0) return { mode: 'seatbelt', network, ...(opts.dataDir ? { dataDir: opts.dataDir } : {}), detail: "macOS sandbox: only the workspace writable; your home folder (documents, keys, mail) and Sara's data hidden." };

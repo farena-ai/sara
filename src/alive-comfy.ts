@@ -8,7 +8,8 @@
 //   GET  /view?filename&subfolder&type  the mp4
 //   POST /free                        unload models after the batch
 // VERIFIED against ComfyUI's server.py routes (names and shapes as of ComfyUI 0.3.x, from knowledge, not a
-// live run): the endpoints above. ASSUMED: VHS_VideoCombine lists its file under outputs[node].gifs.
+// live run): the endpoints above. T84: the workflow's nodes, inputs and options checked against a live ComfyUI
+// 0.46 /object_info (no run). ASSUMED: VHS_VideoCombine lists its file under outputs[node].gifs.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ComfyWorkflow } from './image-engines.ts';
@@ -172,6 +173,10 @@ export interface ComfyPreflight {
   missingModels: string[];
   gpu?: string;
   vramFreeGb?: number;
+  /** The workflow with each model file name as ComfyUI lists it (its own folder and spelling, or an installed stand-in). */
+  workflow?: ComfyWorkflow;
+  /** Model files the workflow names that are installed under another name or folder, or replaced by a stand-in. */
+  swaps?: ModelSwap[];
 }
 
 const GB = 1024 ** 3;
@@ -186,8 +191,62 @@ function comboOptions(info: Record<string, unknown>, cls: string, input: string)
   return spec[0] === 'COMBO' && Array.isArray(opts) ? opts.map(String) : undefined;
 }
 
-/** Inputs that name a model file (checked against what ComfyUI lists). */
-const MODEL_INPUTS = ['unet_name', 'ckpt_name', 'clip_name', 'vae_name', 'lora_name', 'model_name', 'clip_vision_name'];
+/** Inputs that name a model file (checked against what ComfyUI lists), and where such a file goes, in plain words. */
+const MODEL_INPUTS: Record<string, string> = {
+  unet_name: "a video or picture model: it goes in ComfyUI's models/diffusion_models folder",
+  ckpt_name: "a checkpoint: it goes in ComfyUI's models/checkpoints folder",
+  clip_name: "a text encoder: it goes in ComfyUI's models/text_encoders folder",
+  vae_name: "a VAE: it goes in ComfyUI's models/vae folder",
+  lora_name: "a LoRA: it goes in ComfyUI's models/loras folder",
+  clip_vision_name: "a CLIP vision model: it goes in ComfyUI's models/clip_vision folder",
+  model_name: "a model file for ComfyUI's models folder",
+};
+
+export interface ModelSwap {
+  node: string;
+  input: string;
+  from: string;
+  to: string;
+  /** true: a different file (a stand-in from the node's sara_alternatives); false: the same file in another folder. */
+  standIn: boolean;
+}
+
+const fold = (name: string) => name.replace(/\\/g, '/').toLowerCase();
+const fileOf = (name: string) => fold(name).split('/').pop() ?? '';
+
+/**
+ * Each model file the workflow names, matched to what ComfyUI lists: the exact name, else the same file in a
+ * subfolder (ComfyUI on Windows lists "SDXL\\sd_xl_base_1.0.safetensors" for a file in models/checkpoints/SDXL), else the
+ * first installed stand-in from the node's `_meta.sara_alternatives[input]` (in order). What none of these
+ * finds is missing. Inputs fed by another node, and inputs ComfyUI has no list for, are left alone.
+ */
+export function resolveModels(info: Record<string, unknown>, template: ComfyWorkflow): { workflow: ComfyWorkflow; swaps: ModelSwap[]; missing: { file: string; input: string }[] } {
+  const wf = structuredClone(template);
+  const swaps: ModelSwap[] = [];
+  const missing: { file: string; input: string }[] = [];
+  for (const [id, n] of Object.entries(wf)) {
+    const cls = String(n?.class_type);
+    if (!(cls in info)) continue;
+    for (const input of Object.keys(MODEL_INPUTS)) {
+      const v = n.inputs?.[input];
+      if (typeof v !== 'string') continue;
+      const opts = comboOptions(info, cls, input);
+      if (!opts || opts.includes(v)) continue;
+      const alts = (n._meta as { sara_alternatives?: Record<string, unknown> } | undefined)?.sara_alternatives?.[input];
+      const wanted = [v, ...(Array.isArray(alts) ? alts.filter((x): x is string => typeof x === 'string') : [])];
+      let hit: string | undefined;
+      for (const w of wanted) {
+        hit = opts.find((o) => fold(o) === fold(w)) ?? opts.find((o) => fileOf(o) === fileOf(w));
+        if (hit) break;
+      }
+      if (hit) {
+        n.inputs![input] = hit;
+        swaps.push({ node: id, input, from: v, to: hit, standIn: fileOf(hit) !== fileOf(v) });
+      } else missing.push({ file: v, input });
+    }
+  }
+  return { workflow: wf, swaps, missing };
+}
 
 /** Is ComfyUI there, with every node class and model file the workflow uses? Plain words when not. */
 export async function comfyPreflight(d: ComfyHttpDeps, wf: ComfyWorkflow): Promise<ComfyPreflight> {
@@ -200,23 +259,27 @@ export async function comfyPreflight(d: ComfyHttpDeps, wf: ComfyWorkflow): Promi
     const e = err as ComfyVideoError;
     return { ok: false, reachable: e.code !== 'unreachable', message: e.message, missingNodes: [], missingModels: [] };
   }
-  const nodes = Object.values(wf);
-  const missingNodes = [...new Set(nodes.map((n) => String(n.class_type)).filter((c) => !(c in info)))];
-  const missingModels: string[] = [];
-  for (const n of nodes) {
-    for (const k of MODEL_INPUTS) {
-      const v = n.inputs?.[k];
-      if (typeof v !== 'string' || !(String(n.class_type) in info)) continue;
-      const opts = comboOptions(info, String(n.class_type), k);
-      if (opts && !opts.includes(v)) missingModels.push(v);
-    }
-  }
+  const missingNodes = [...new Set(Object.values(wf).map((n) => String(n.class_type)).filter((c) => !(c in info)))];
+  const r = resolveModels(info, wf);
+  const missingModels = [...new Set(r.missing.map((m) => m.file))];
+  const said = [...new Map(r.missing.map((m) => [m.file, `${m.file} (${MODEL_INPUTS[m.input]})`])).values()];
   const dev = stats.devices?.[0];
   const vramFreeGb = typeof dev?.vram_free === 'number' ? Math.round((dev.vram_free / GB) * 10) / 10 : undefined;
   const parts: string[] = [];
   if (missingNodes.length) parts.push(`ComfyUI is missing these nodes: ${missingNodes.join(', ')} (install them with ComfyUI Manager)`);
-  if (missingModels.length) parts.push(`ComfyUI is missing these models: ${[...new Set(missingModels)].join(', ')}`);
-  return { ok: !parts.length, reachable: true, ...(parts.length ? { message: `${parts.join('. ')}.` } : {}), missingNodes, missingModels: [...new Set(missingModels)], ...(dev?.name ? { gpu: dev.name } : {}), ...(vramFreeGb !== undefined ? { vramFreeGb } : {}) };
+  if (missingModels.length) parts.push(`ComfyUI is missing these models: ${said.join('; ')}`);
+  const ok = !parts.length;
+  return {
+    ok,
+    reachable: true,
+    ...(parts.length ? { message: `${parts.join('. ')}.` } : {}),
+    missingNodes,
+    missingModels,
+    ...(dev?.name ? { gpu: dev.name } : {}),
+    ...(vramFreeGb !== undefined ? { vramFreeGb } : {}),
+    ...(ok ? { workflow: r.workflow } : {}),
+    swaps: r.swaps,
+  };
 }
 
 /** Busy = something is queued or running, or less than 20 GB of VRAM is free (his own work comes first). */

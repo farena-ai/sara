@@ -41,7 +41,7 @@ import { afterTurnExtras, askerLanguage, BUSY_COMMANDS, chatButton, chatsSetting
 import { channelProjectId, discordRoomName, noteRoom, roomOf, roomStale } from './rooms.ts';
 import { deleteLine, editLine, keepRoomByKey, leftRoom, logLine, maybeSummarize, noteHerLine, reading, setSeesAll, type KeepRoom, type Who } from './keepup.ts';
 import { roomTurn } from './now.ts';
-import { answerLinkedRoom, linkedChatGone, linkedPersonChanged, linkedRoom, roomCalled } from './group-room.ts';
+import { answerLinkedRoom, DOCS_OWNER_ONLY_LINE, linkedChatGone, linkedPersonChanged, linkedRoom, roomCalled, serverRooms, speakerLine } from './group-room.ts';
 import { decideAnyCompanion } from '../group-round.ts';
 import type { GroupRoom } from '../group.ts';
 
@@ -106,6 +106,32 @@ export const DISCORD_VAULT = 'bridge:discord';
 const MAX_LEN = 1900;
 // GUILD_MESSAGES | DIRECT_MESSAGES | MESSAGE_CONTENT (privileged: enable it in the developer portal)
 export const DISCORD_INTENTS = (1 << 9) | (1 << 12) | (1 << 15);
+/** T78: GUILD_MEMBERS (privileged: "Server Members Intent"), asked for only while a channel is linked to a group chat. */
+export const DISCORD_MEMBERS_INTENT = 1 << 1;
+/** T78: a linked channel's webhook (its id and token: a secret, like the bot token), in the vault. */
+export const discordHookVault = (channelId: string): string => `bridge:discord:hook:${channelId}`;
+/** T78: after a webhook could not be made, the next try waits this long (or until the chat is linked again). */
+const HOOK_RETRY_MS = 10 * 60_000;
+/** T78: what the room settings say about a linked channel (English; the app shows them in its language). */
+export const HOOK_ON_NOTE = en('Each companion posts here under her own name, through a webhook her bot made for this channel.');
+export const HOOK_NO_PERMISSION_NOTE = en("Each companion posts with her name in front, because her bot may not manage webhooks in this channel. To let each post under her own name, give the bot the Manage Webhooks permission (Server Settings → Roles, or the channel's Permissions), then link the channel again.");
+export const HOOK_FAILED_NOTE = en("Each companion posts with her name in front: Discord didn't let her bot make a webhook here just now. It tries again in a few minutes.");
+export const HOOK_UNKNOWN_NOTE = en('Each companion posts under her own name once her bot is connected and may manage webhooks in this channel; until then her name goes in front.');
+export const MEMBERS_OFF_NOTE = en('People leaving this server are not shown: the Server Members Intent is off for her bot. Turn it on in the Discord Developer Portal (your app → Bot → Privileged Gateway Intents → Server Members Intent), then turn Discord off and on in Settings.');
+
+/** T78: a name Discord takes for a webhook post (1 to 80 characters, never "discord" or "clyde"). */
+export function hookName(name: string): string {
+  const t = name.replace(/discord|clyde/gi, '').replace(/[@#:`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return t || '?';
+}
+
+interface DWebhook {
+  id?: string;
+  token?: string;
+  type?: number;
+  application_id?: string | null;
+  user?: { id?: string };
+}
 
 export function discordSettings(app: AppContext): DiscordSettings {
   return { ...DEFAULT_DISCORD, ...app.settings.get().discord };
@@ -221,6 +247,12 @@ export class DiscordBridge {
   readonly #picks = new Map<string, ModelPick[]>();
   /** Phase 107: the command menu registration that is running (tests await it). */
   menus: Promise<unknown> = Promise.resolve();
+  /** T78: linked channels where no webhook could be made (and when it was last tried). */
+  readonly #hookState = new Map<string, { kind: 'no-permission' | 'failed'; at: number }>();
+  /** T78: the intents of the last IDENTIFY. */
+  #intentsSent: number | undefined;
+  /** T78: the Server Members intent: granted (READY came with it) or refused by Discord (close code 4014). */
+  #members: 'on' | 'refused' | undefined;
 
   /** Phase 115 (BR1 B2): the send pacer (her reply first, then files, then progress edits; 429 and buckets). */
   readonly sendq: SendQueue;
@@ -340,6 +372,9 @@ export class DiscordBridge {
 
   async restart(): Promise<void> {
     this.stop();
+    // T78: turned off and on: the Server Members intent and webhooks are tried again.
+    this.#members = undefined;
+    this.#hookState.clear();
     if (!discordSettings(this.#app).enabled || !this.#token) return;
     // Phase 67: Discord is on the internet: paused while nothing may leave this computer.
     if (privateLocalOn()) {
@@ -404,6 +439,12 @@ export class DiscordBridge {
     sock.onclose = (code) => {
       clearInterval(this.#heartbeat);
       if (this.#stopped) return;
+      // T78: 4014 while asking for the Server Members intent: it is off in the developer portal; on without it.
+      if (code === 4014 && this.#intentsSent !== undefined && (this.#intentsSent & DISCORD_MEMBERS_INTENT) !== 0) {
+        this.#members = 'refused';
+        setTimeout(() => !this.#stopped && this.#open(), 1000).unref();
+        return;
+      }
       // 4004 = bad token, 4014 = privileged intent (Message Content) not enabled.
       if (code === 4004 || code === 4014) {
         this.#error = code === 4014 ? 'Turn on "Message Content Intent" for the bot in the Discord developer portal.' : 'The bot token was rejected.';
@@ -422,12 +463,15 @@ export class DiscordBridge {
       clearInterval(this.#heartbeat);
       this.#heartbeat = setInterval(() => this.#sock?.send(JSON.stringify({ op: 1, d: this.#seq })), interval);
       this.#heartbeat.unref();
-      this.#sock?.send(JSON.stringify({ op: 2, d: { token: this.#token, intents: DISCORD_INTENTS, properties: { os: 'linux', browser: 'sara', device: 'sara' } } }));
+      const intents = this.#intents();
+      this.#intentsSent = intents;
+      this.#sock?.send(JSON.stringify({ op: 2, d: { token: this.#token, intents, properties: { os: 'linux', browser: 'sara', device: 'sara' } } }));
     } else if (p.op === 1) this.#sock?.send(JSON.stringify({ op: 1, d: this.#seq }));
     else if (p.op === 7 || p.op === 9) this.#sock?.close();
     else if (p.op === 0 && p.t === 'READY') {
       const d = p.d as { user: DUser; application?: { id?: string } };
       this.#me = d.user;
+      if (this.#intentsSent !== undefined && (this.#intentsSent & DISCORD_MEMBERS_INTENT) !== 0) this.#members = 'on';
       // Phase 107: keep the application id and set the / menu (skipped when unchanged).
       if (d.application?.id) this.#appId = d.application.id;
       this.menus = this.registerMenus().catch((err: Error) => console.warn(`discord menus: ${err.message}`));
@@ -438,8 +482,9 @@ export class DiscordBridge {
     else if (p.op === 0 && p.t === 'MESSAGE_UPDATE') this.handleUpdate(p.d as Partial<DMessage> & { id: string; channel_id: string });
     else if (p.op === 0 && p.t === 'MESSAGE_DELETE') this.handleDelete(p.d as { id: string; channel_id: string });
     else if (p.op === 0 && p.t === 'GUILD_DELETE') this.#leftGuild((p.d as { id: string; unavailable?: boolean }));
-    // C24: someone left a server with a channel linked to a group chat (only sent with the Server Members intent, which the bridge doesn't ask for).
-    else if (p.op === 0 && p.t === 'GUILD_MEMBER_REMOVE') this.memberLeft(p.d as { guild_id: string; user: DUser });
+    // C24 / T78: someone joined or left a server with a channel linked to a group chat (sent with the Server Members intent, asked for while a channel is linked).
+    else if (p.op === 0 && p.t === 'GUILD_MEMBER_REMOVE') await this.memberLeft(p.d as { guild_id: string; user: DUser });
+    else if (p.op === 0 && p.t === 'GUILD_MEMBER_ADD') await this.memberJoined(p.d as { guild_id: string; user: DUser });
     else if (p.op === 0 && p.t === 'INTERACTION_CREATE') await this.#onInteraction(p.d as DInteraction);
   }
 
@@ -707,8 +752,11 @@ export class DiscordBridge {
       if (info.guildId !== d.id) continue;
       const r = keepRoomByKey(this.#app, 'discord', ch);
       if (r) leftRoom(this.#app, r.id);
-      // C24: off the server: a channel linked to a group chat is unlinked.
-      linkedChatGone(this.#app, 'discord', ch);
+      // C24: off the server: a channel linked to a group chat is unlinked (T78: its webhook is forgotten).
+      if (linkedChatGone(this.#app, 'discord', ch)) {
+        void this.#forgetHook(ch);
+        this.linksChanged();
+      }
     }
   }
 
@@ -808,25 +856,207 @@ export class DiscordBridge {
     }
   }
 
-/** C24: someone left a server (public for tests): a line in each group chat a channel of that server is linked to. */
-  memberLeft(d: { guild_id: string; user: DUser }): void {
-    if (!d?.user || d.user.bot) return;
-    for (const [ch, info] of this.#chanInfo) if (info.guildId === d.guild_id) linkedPersonChanged(this.#app, 'discord', ch, d.user.global_name || d.user.username, false);
+  /** C24: someone left a server (public for tests): a line in each group chat a channel of that server is linked to. */
+  memberLeft(d: { guild_id: string; user: DUser }): Promise<void> {
+    return this.#memberChanged(d, false);
+  }
+
+  /** T78: someone joined a server (GUILD_MEMBER_ADD; public for tests). */
+  memberJoined(d: { guild_id: string; user: DUser }): Promise<void> {
+    return this.#memberChanged(d, true);
+  }
+
+  async #memberChanged(d: { guild_id: string; user: DUser }, joined: boolean): Promise<void> {
+    if (!d?.user || d.user.bot || !d.guild_id) return;
+    const name = d.user.global_name || d.user.username;
+    for (const ch of this.#linkedChannels()) {
+      let gid = this.#chanInfo.get(ch)?.guildId;
+      if (!gid) {
+        // After a restart the channel's server isn't known yet: ask once.
+        const c = await this.#rest<{ name?: string; guild_id?: string }>('GET', `/channels/${ch}`).catch(() => ({}) as { name?: string; guild_id?: string });
+        if (typeof c.guild_id === 'string') this.#chanInfo.set(ch, { ...this.#chanInfo.get(ch), ...(typeof c.name === 'string' ? { name: c.name } : {}), guildId: c.guild_id });
+        gid = c.guild_id;
+      }
+      if (gid === d.guild_id) linkedPersonChanged(this.#app, 'discord', ch, name, joined);
+    }
+  }
+
+  /** T78: the Discord channels linked to a group chat. */
+  #linkedChannels(): string[] {
+    try {
+      return serverRooms(this.#app).list().flatMap((r) => (r.links ?? []).filter((l) => l.bridge === 'discord').map((l) => l.key));
+    } catch {
+      return [];
+    }
+  }
+
+  /** T78: the intents to ask for: the Server Members intent only while a channel is linked (and Discord hasn't refused it). */
+  #intents(): number {
+    return DISCORD_INTENTS | (this.#members !== 'refused' && !this.#app.member && this.#linkedChannels().length ? DISCORD_MEMBERS_INTENT : 0);
+  }
+
+  /** T78: a channel was linked or unlinked: when the intents change, the gateway connects again with the new ones. */
+  linksChanged(): void {
+    if (this.#stopped || !this.#sock || this.#intentsSent === undefined) return;
+    if (this.#intents() !== this.#intentsSent) this.#sock.close();
+  }
+
+  /** T78: what the room settings say about a linked channel (how her companions post there, joins and leaves). */
+  roomNotes(channelId: string): string[] {
+    const st = this.#hookState.get(channelId);
+    const out: string[] = [this.#hookOf(channelId) ? HOOK_ON_NOTE : st?.kind === 'no-permission' ? HOOK_NO_PERMISSION_NOTE : st?.kind === 'failed' ? HOOK_FAILED_NOTE : HOOK_UNKNOWN_NOTE];
+    if (this.#members === 'refused') out.push(MEMBERS_OFF_NOTE);
+    return out;
+  }
+
+  /** T78: a channel was just linked: its webhook is made (or found) now, so the settings can say how it went. */
+  async prepareRoom(channelId: string): Promise<string[]> {
+    await this.#roomHook(channelId, true);
+    this.linksChanged();
+    return this.roomNotes(channelId);
+  }
+
+  /** T78: a channel was unlinked: its webhook is removed (in Discord and the vault). */
+  async roomUnlinked(channelId: string): Promise<void> {
+    await this.#forgetHook(channelId);
+    this.linksChanged();
+  }
+
+  /** The channel's saved webhook (never logged). */
+  #hookOf(channelId: string): { id: string; token: string } | undefined {
+    let raw: string | undefined;
+    try {
+      raw = this.#app.vault.get(discordHookVault(channelId));
+    } catch {
+      return undefined;
+    }
+    if (!raw) return undefined;
+    try {
+      const h = JSON.parse(raw) as { id?: unknown; token?: unknown };
+      return typeof h.id === 'string' && typeof h.token === 'string' ? { id: h.id, token: h.token } : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  async #forgetHook(channelId: string): Promise<void> {
+    const h = this.#hookOf(channelId);
+    this.#hookState.delete(channelId);
+    if (!h) return;
+    try {
+      this.#app.vault.delete(discordHookVault(channelId));
+    } catch {
+      /* a vault that can't be written keeps it; it is still never logged */
+    }
+    // Deleting a webhook with its token needs no bot permission.
+    await netFetch(`${this.#api}/webhooks/${h.id}/${h.token}`, { method: 'DELETE', signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
+  }
+
+  /**
+   * T78: the linked channel's webhook: the saved one, one her bot made before, or a new one. Needs
+   * the Manage Webhooks permission; without it (or when Discord refuses) undefined, and the next try
+   * waits HOOK_RETRY_MS unless `force`.
+   */
+  async #roomHook(channelId: string, force = false): Promise<{ id: string; token: string } | undefined> {
+    const saved = this.#hookOf(channelId);
+    if (saved) return saved;
+    if (!this.#me || this.#stopped) return undefined;
+    const st = this.#hookState.get(channelId);
+    if (st && !force && Date.now() - st.at < HOOK_RETRY_MS) return undefined;
+    try {
+      const list = await this.#rest<DWebhook[]>('GET', `/channels/${channelId}/webhooks`);
+      const mine = (Array.isArray(list) ? list : []).find((w) => w.type === 1 && w.id && w.token && ((this.#appId && w.application_id === this.#appId) || w.user?.id === this.#me?.id));
+      const made = mine ?? (await this.#rest<DWebhook>('POST', `/channels/${channelId}/webhooks`, { name: hookName(`${this.#app.persona.name} group chat`) }));
+      if (!made?.id || !made.token) throw new Error('no webhook');
+      this.#app.vault.set(discordHookVault(channelId), JSON.stringify({ id: made.id, token: made.token }));
+      this.#hookState.delete(channelId);
+      return { id: made.id, token: made.token };
+    } catch (err) {
+      const noPermission = /Missing (Permissions|Access)|: 40[13]$/.test((err as Error).message);
+      this.#hookState.set(channelId, { kind: noPermission ? 'no-permission' : 'failed', at: Date.now() });
+      return undefined;
+    }
+  }
+
+  /** T78: one post through the channel's webhook, under her name (through the pacer and the delivery ledger). */
+  async #hookPost(channelId: string, hook: { id: string; token: string }, name: string, content: string, avatar?: string): Promise<void> {
+    await sendDelivery(this.#app, this.sendq, `dc:${channelId}`, PRIO_REPLY, { bridge: 'discord', operation: 'webhook', destination: channelId, review: { text: content } }, async () => {
+      let res: Response;
+      try {
+        res = await netFetch(`${this.#api}/webhooks/${hook.id}/${hook.token}?wait=true`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content, username: hookName(name), allowed_mentions: { parse: [] }, ...(avatar ? { avatar_url: avatar } : {}) }), signal: AbortSignal.timeout(30_000) });
+      } catch {
+        // Never the error itself: it could carry the webhook's address.
+        throw new Error('Discord webhook: no answer');
+      }
+      const j = (await res.json().catch(() => ({}))) as { id?: string; retry_after?: number };
+      if (res.status === 429) throw new RateLimited(Math.ceil(Number(j.retry_after ?? 1) * 1000), 'Discord webhook: too many requests');
+      if (res.status === 404 || res.status === 401) {
+        // Deleted in Discord: forgotten here; the next reply makes a new one.
+        try {
+          this.#app.vault.delete(discordHookVault(channelId));
+        } catch {
+          /* kept, never logged */
+        }
+      }
+      if (res.status >= 400 && res.status < 500) throw new DeliveryRejected();
+      if (!res.ok) throw new DeliveryUncertain();
+      return j;
+    });
+  }
+
+  /**
+   * T78: one companion's reply in a linked channel: through the channel's webhook under her own
+   * name (and public picture), else by the bot with her name in front. A refused webhook post falls
+   * back to the bot; an unknown outcome does not (no reply twice).
+   */
+  async #postAs(channelId: string, line: string, as: { name: string; said: string; avatar?: string }): Promise<void> {
+    const hook = await this.#roomHook(channelId);
+    const parts = splitDiscord(as.said);
+    let i = 0;
+    if (hook) {
+      try {
+        for (; i < parts.length; i++) await this.#hookPost(channelId, hook, as.name, parts[i], as.avatar);
+        return;
+      } catch (err) {
+        if (!(err instanceof DeliveryRejected)) throw err;
+      }
+    }
+    if (i === 0) return this.send(channelId, line);
+    for (; i < parts.length; i++) await this.send(channelId, speakerLine('discord', as.name, parts[i]));
   }
 
   /**
    * C24: a message in a channel linked to a group chat. Answered when it calls on the room (her bot
    * mentioned or replied to, a member named, @all); other people only with "Answer in servers" on.
-   * Each companion's reply is posted with her name in front (the bridge has no webhooks); a card
-   * for the owner's OK goes to his DM with the bot.
+   * Each companion's reply is posted through the channel's webhook under her own name (T78), or
+   * with her name in front when there is none; a card for the owner's OK goes to his DM with the bot.
    */
   async #linkedRoom(msg: DMessage, room: GroupRoom, text: string, fromOwner: boolean, cfg: DiscordSettings): Promise<void> {
     const app = this.#app;
     if (!fromOwner && !cfg.allowServers) return;
-    if (!this.#called(msg, cfg) && !roomCalled(app, room, text)) return;
+    const lang = fromOwner ? ownerLanguage(app) : 'en';
+    // T78: a reply to one of the companions' webhook posts calls on the room too.
+    const ref = msg.referenced_message as { webhook_id?: string } | null | undefined;
+    const calledHere = this.#called(msg, cfg) || Boolean(ref?.webhook_id && ref.webhook_id === this.#hookOf(msg.channel_id)?.id);
+    // T78: a voice message is heard like one in her DMs (the owner's always; someone else's only when it replies to her).
+    let heard = '';
+    const note = (msg.attachments ?? []).find((a) => (a.content_type ?? '').startsWith('audio/'));
+    if (note && !text && (fromOwner || calledHere)) {
+      try {
+        if ((note.size ?? 0) > MAX_NOTE_BYTES) throw new Error('that voice message is too long for me.');
+        heard = await speechOf(app).hearNote(note.url, {}, MAX_NOTE_BYTES);
+      } catch (err) {
+        if (calledHere) await this.send(msg.channel_id, fromOwner ? this.#tr("I couldn't listen to that: {error}", { error: (err as Error).message }) : "Sorry, I can't listen to voice messages right now.");
+        return;
+      }
+      if (!heard) {
+        if (calledHere) await this.send(msg.channel_id, say(app, lang, en("I couldn't make out any words in that one. Try again?")));
+        return;
+      }
+    }
+    if (!calledHere && !roomCalled(app, room, heard || text)) return;
     const nsfw = await this.#isNsfw(msg.channel_id);
     await this.#noteRoom(msg, nsfw).catch((err: Error) => console.warn(`discord room name: ${err.message}`));
-    const lang = fromOwner ? ownerLanguage(app) : 'en';
     const pictures = (msg.attachments ?? []).filter((a) => /^image\/(jpeg|png|webp|gif)$/i.test(a.content_type ?? ''));
     const photos: IncomingFile[] = [];
     if (pictures.length) {
@@ -846,12 +1076,27 @@ export class DiscordBridge {
       }
       if (!photos.length && !text) return;
     }
-    const said = (this.#me?.id ? text.replace(new RegExp(`<@!?${this.#me.id}>`, 'g'), '') : text).trim();
-    if (!said && !photos.length) return;
+    // T78: documents: the owner's go to each member's own library; someone else's are refused (as in a DM).
+    const files = (msg.attachments ?? []).filter((a) => a !== note && !/^(audio|image|video)\//.test(a.content_type ?? ''));
+    const docs: { name: string; bytes: Buffer }[] = [];
+    if (files.length && !fromOwner) await this.send(msg.channel_id, say(app, lang, DOCS_OWNER_ONLY_LINE));
+    else for (const f of files.slice(0, 5)) {
+      try {
+        if ((f.size ?? 0) > MAX_DOC_BYTES) throw new Error(`it's over ${MAX_DOC_BYTES / 1024 / 1024} MB`);
+        const res = await netFetch(f.url, { signal: AbortSignal.timeout(120_000) });
+        if (!res.ok) throw new Error(`download failed (${res.status})`);
+        docs.push({ name: f.filename ?? decodeURIComponent(new URL(f.url).pathname.split('/').pop() ?? 'document'), bytes: Buffer.from(await res.arrayBuffer()) });
+      } catch (err) {
+        await this.send(msg.channel_id, this.#tr("I couldn't get that file: {error}", { error: (err as Error).message }));
+      }
+    }
+    const said = heard ? `🎤 ${heard}` : (this.#me?.id ? text.replace(new RegExp(`<@!?${this.#me.id}>`, 'g'), '') : text).trim();
+    if (!said && !photos.length && !docs.length) return;
     const name = (msg.author.global_name || msg.author.username).replace(/[[\]]/g, '') || msg.author.username;
     const place = discordRoomName(roomOf(app, 'discord', msg.channel_id)) ?? 'a channel';
-    await answerLinkedRoom(app, room, { bridge: 'discord', key: msg.channel_id, where: `the Discord channel ${place}`, adult: nsfw, author: { id: msg.author.id, name, owner: fromOwner }, text: said, photos }, {
-      post: (line, speaker) => this.send(msg.channel_id, speaker ? line : say(app, lang, line)),
+    await answerLinkedRoom(app, room, { bridge: 'discord', key: msg.channel_id, where: `the Discord channel ${place}`, adult: nsfw, author: { id: msg.author.id, name, owner: fromOwner }, text: said, photos, ...(docs.length ? { docs } : {}) }, {
+      // T78: a companion's reply goes through the channel's webhook under her own name when it can.
+      post: (line, speaker, as) => (speaker && as ? this.#postAs(msg.channel_id, line, { name: speaker.name, ...as }) : this.send(msg.channel_id, speaker ? line : say(app, lang, line))),
       approval: async (ev) => {
         // Never in the channel: the owner's DM with the bot, or no.
         const dm = cfg.ownerUserId ? await this.#rest<{ id: string }>('POST', '/users/@me/channels', { recipient_id: cfg.ownerUserId }).catch(() => undefined) : undefined;
@@ -864,6 +1109,8 @@ export class DiscordBridge {
   /** Handles one MESSAGE_CREATE (public for tests). */
   async handleMessage(msg: DMessage): Promise<void> {
     if (msg.author.id === this.#me?.id) return; // her own messages (and her own webhooks; send() logs them)
+    // T78: the companions' own posts through a linked channel's webhook.
+    if (msg.webhook_id && msg.webhook_id === this.#hookOf(msg.channel_id)?.id) return;
     // Phase 110 (CH4): in a room she keeps up with, every line is logged first (before the bot guard and the called check).
     this.#passive(msg);
     const cfg = discordSettings(this.#app);
@@ -874,7 +1121,8 @@ export class DiscordBridge {
     } else if (!isDm) this.#personSpoke(msg.channel_id);
     const text = msg.content.trim();
     // C24: a channel linked to a group chat: someone joined the server (its welcome line), and bots never start a round there.
-    if (!isDm && msg.type === 7) return void linkedPersonChanged(this.#app, 'discord', msg.channel_id, msg.author.global_name || msg.author.username, true);
+    // T78: with the Server Members intent the join comes as GUILD_MEMBER_ADD (the welcome line would say it twice).
+    if (!isDm && msg.type === 7) return void (this.#members !== 'on' && linkedPersonChanged(this.#app, 'discord', msg.channel_id, msg.author.global_name || msg.author.username, true));
     if (!isDm && isBot && linkedRoom(this.#app, 'discord', msg.channel_id)) return;
     // C15: "approve K7Q2M" / "deny K7Q2M" from the verified owner, in a DM only.
     const guildId = msg.guild_id;

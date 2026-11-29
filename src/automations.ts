@@ -310,8 +310,11 @@ export function withoutWhen(s: string): string {
     .replace(/^[\s,.:;-]+|[\s,]+$/g, '')
     .trim();
 }
-/** "every Friday at 3, fill my time sheet …" → a draft (the model may give the structure itself). */
-export function draftFromWords(words: string): Draft {
+/**
+ * "every Friday at 3, fill my time sheet …" → a draft (the model may give the structure itself).
+ * `day` (T81, src/my-day.ts dayClockWords): "morning" and "evening" in the person's own day.
+ */
+export function draftFromWords(words: string, day?: { morning: string; evening: string } | null): Draft {
   const s = words.toLowerCase();
   let time = '09:00';
   const tm = /\bat\s+(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?/.exec(s) ?? /\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)/.exec(s);
@@ -323,8 +326,8 @@ export function draftFromWords(words: string): Draft {
     if (ap === 'a' && h === 12) h = 0;
     if (!ap && h >= 1 && h <= 6) h += 12;
     time = `${pad(Math.min(23, h))}:${tm[2] ?? '00'}`;
-  } else if (/\bmorning\b/.test(s)) time = '08:00';
-  else if (/\bevening\b/.test(s)) time = '18:00';
+  } else if (/\bmorning\b/.test(s)) time = day?.morning ?? '08:00';
+  else if (/\bevening\b/.test(s)) time = day?.evening ?? '18:00';
   const days = [...s.matchAll(/\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/g)].map((m) => WD[m[1]!]!).filter((v, i, a) => a.indexOf(v) === i);
   const monthDay = /\b(?:on the\s+)?(\d{1,2})(?:st|nd|rd|th)\b/.exec(s);
   let trigger: Draft['trigger'];

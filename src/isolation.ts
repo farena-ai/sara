@@ -71,8 +71,13 @@ export function engineExe(engine: Engine, env: NodeJS.ProcessEnv = process.env, 
     const known = engine === 'docker' ? win32.join(pf, 'Docker', 'Docker', 'resources', 'bin', 'docker.exe') : win32.join(pf, 'RedHat', 'Podman', 'podman.exe');
     if (exists(known)) return known;
   }
-  if (platform === 'darwin' && engine === 'docker' && exists('/usr/local/bin/docker')) return '/usr/local/bin/docker';
-  if (platform === 'darwin' && engine === 'podman' && exists('/opt/podman/bin/podman')) return '/opt/podman/bin/podman';
+  // T82: a Mac app gets launchd's short PATH (no Homebrew), so Homebrew's engines are looked up by
+  // folder too (Apple silicon and Intel), after Docker Desktop's and the Podman installer's own.
+  if (platform === 'darwin') {
+    const known = engine === 'docker' ? ['/usr/local/bin/docker', '/Applications/Docker.app/Contents/Resources/bin/docker', '/opt/homebrew/bin/docker'] : ['/opt/podman/bin/podman', '/opt/homebrew/bin/podman', '/usr/local/bin/podman'];
+    const found = known.find((p) => exists(p));
+    if (found) return found;
+  }
   return engine;
 }
 

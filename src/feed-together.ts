@@ -16,6 +16,8 @@ const CUT = ' (cut)';
 export interface FeedItem { key: string; title: string; published: string | null; link: string | null; text: string; textSha: string }
 export interface Snapshot { url: string; host: string; title: string; rev: string; items: FeedItem[]; at: string }
 export interface OpenFeedOptions { lookup?: (host: string) => Promise<string[]>; timeoutMs?: number; now?: () => Date }
+/** T80: what a caller of the guarded fetch may add (a larger cap for a video's watch page). */
+export interface FetchExtra { maxBytes?: number }
 
 export class FeedError extends Error {
   readonly status: number;
@@ -50,10 +52,10 @@ async function guard(url: string, lookup: OpenFeedOptions['lookup'], what: 'feed
 }
 
 /** The body, at most FEED.maxBytes (the declared length is checked first; the stream is cut past it). */
-async function readCapped(res: Response, signal: AbortSignal, words: FetchWords): Promise<Uint8Array> {
+async function readCapped(res: Response, signal: AbortSignal, words: FetchWords, max: number = FEED.maxBytes): Promise<Uint8Array> {
   const tooLarge = () => fail(413, 'too-large', words.tooLarge);
   const declared = Number(res.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > FEED.maxBytes) {
+  if (Number.isFinite(declared) && declared > max) {
     await res.body?.cancel().catch(() => {});
     tooLarge();
   }
@@ -69,7 +71,7 @@ async function readCapped(res: Response, signal: AbortSignal, words: FetchWords)
       if (signal.aborted) fail(504, 'timeout', words.timeout);
       if (done) break;
       size += value.byteLength;
-      if (size > FEED.maxBytes) {
+      if (size > max) {
         await reader.cancel().catch(() => {});
         tooLarge();
       }
@@ -158,7 +160,7 @@ const FEED_WORDS: FetchWords = {
  * checked again (at most 3), 10 s in all, 2 MB, no cookies or credentials. Private local mode:
  * PrivateLocalError, no request.
  */
-export async function fetchPublic(url: string, o: { what: 'feed' | 'page'; accept: string; words: FetchWords } & OpenFeedOptions): Promise<{ first: URL; target: URL; bytes: Uint8Array; contentType: string }> {
+export async function fetchPublic(url: string, o: { what: 'feed' | 'page'; accept: string; words: FetchWords } & OpenFeedOptions & FetchExtra): Promise<{ first: URL; target: URL; bytes: Uint8Array; contentType: string }> {
   if (privateLocalOn()) checkOutbound(url, o.what);
   const signal = AbortSignal.timeout(o.timeoutMs ?? FEED.timeoutMs);
   const first = await guard(url, o.lookup, o.what, o.words);
@@ -190,7 +192,7 @@ export async function fetchPublic(url: string, o: { what: 'feed' | 'page'; accep
       return fail(502, 'status', o.words.status);
     }
     const contentType = res.headers.get('content-type') ?? '';
-    return { first, target, bytes: await readCapped(res, signal, o.words), contentType };
+    return { first, target, bytes: await readCapped(res, signal, o.words, o.maxBytes), contentType };
   }
 }
 

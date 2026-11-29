@@ -27,9 +27,11 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0'];
 
 export const CHECKS: OwnerCheck[] = [
+  // 3.54.0
+  { id: 'watch-together', release: '3.54.0', title: en('Watch a YouTube video together'), steps: [en('In Library, press Watch a video together and paste a YouTube link.'), en('Play it for a minute, then ask her about what was just said.')], view: '#view=library', expect: en('The video plays beside the chat and her answer is about that minute of the video. Without captions, Paste the transcript lets her follow it.') },
   // 3.53.0
   { id: 'recovery-codes', release: '3.53.0', title: en('Make your recovery codes, then use one'), steps: [en('In Settings → Devices and sign-in, make your recovery codes and save them somewhere safe.'), en('In a private browser window, open Sara, press Lost your token? and enter one of the codes.')], view: '#view=settings:dh-devices', expect: en('A new owner token is shown once and you are signed in; your other devices and her chat say the owner token was reset from the sign-in page, and that code no longer works.') },
   { id: 'your-day', release: '3.53.0', title: en('Tell her your hours'), steps: [en('In Your day (Settings → You → About you), pick Night shift or set your work and sleep hours, then save.'), en('Send the message below in the middle of your own workday.')], ask: en('Hey, how is your night going?'), expect: en('She talks to you as someone in the middle of a workday, never "you are up late"; Today says good morning when you get up.') },

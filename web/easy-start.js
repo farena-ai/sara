@@ -3,7 +3,7 @@
 // the button starts anything. Then progress per step, Cancel, Continue after a stop (or after the app
 // closed), and plain words with a cloud way out when something fails. Words: web/easy-start-words.js.
 import { t } from './naming.js';
-import { easyWords, failWords, itemWords, machineWords, stepNow } from './easy-start-words.js';
+import { easyWords, failWords, graphicsWords, itemWords, machineWords, stepNow } from './easy-start-words.js';
 
 let timer = 0;
 
@@ -14,14 +14,18 @@ export function stopEasyStart() {
 }
 
 /**
- * Draws Easy start into `box`. h: { api, el, onReady(model), onCloud() }. Returns false when there is
- * nothing to offer here (the server can't answer), so the guide keeps its old words.
+ * Draws Easy start into `box`. h: { api, el, onReady(model), onCloud(), path?, machine? }. Returns false when there is
+ * nothing to offer here (the server can't answer), so the guide keeps its old words. T79: `path: 'cpu'`
+ * (Getting started's "On the processor") sizes the model for the processor; the first-run guide and
+ * Getting started's model step share this one flow.
  */
 export async function paintEasyStart(box, h) {
   const w = easyWords(t);
+  const cpu = h.path === 'cpu';
+  const look = (chat) => `/easy-start${chat || cpu ? '?' : ''}${chat ? `chat=${encodeURIComponent(chat)}` : ''}${chat && cpu ? '&' : ''}${cpu ? 'path=cpu' : ''}`;
   stopEasyStart();
   box.replaceChildren(h.el('p', 'muted small', w.looking));
-  let data = await h.api('/easy-start').catch(() => null);
+  let data = await h.api(look('')).catch(() => null);
   if (!data?.plan) {
     box.replaceChildren();
     return false;
@@ -41,9 +45,15 @@ export async function paintEasyStart(box, h) {
     const { machine, plan, job } = data;
     box.replaceChildren();
     box.append(h.el('strong', 'es-title', w.title));
-    const hw = h.el('p', 'muted small es-machine');
-    hw.textContent = `${w.machine}: ${machineWords(machine, t).join(' · ')}`;
-    box.append(hw);
+    // Getting started's model step shows the computer itself (h.machine === false).
+    if (h.machine !== false) {
+      const hw = h.el('p', 'muted small es-machine');
+      hw.textContent = `${w.machine}: ${machineWords(machine, t).join(' · ')}`;
+      box.append(hw);
+      // T79: how Ollama uses these graphics (ROCm, Vulkan), or why the model is sized for the processor.
+      const gnote = graphicsWords(machine, t).note;
+      if (gnote && job.state !== 'running') box.append(h.el('p', 'muted small es-gpu-note', gnote));
+    }
     const status = h.el('p', 'small es-status');
     status.setAttribute('role', 'status');
     const actions = h.el('div', 'es-actions');
@@ -127,7 +137,7 @@ export async function paintEasyStart(box, h) {
     const go = btn(stoppedJob ? w.cont : plan.totalGb > 0 ? w.go(plan.totalGb) : w.goNothing, 'es-go', async () => {
       go.disabled = true;
       try {
-        const r = await h.api('/easy-start/start', { method: 'POST', body: { confirm: true, chat: chosen } });
+        const r = await h.api('/easy-start/start', { method: 'POST', body: { confirm: true, chat: chosen, ...(cpu ? { path: 'cpu' } : {}) } });
         data.job = r.job;
         if (r.plan) data.plan = r.plan;
         ran = true;
@@ -145,7 +155,7 @@ export async function paintEasyStart(box, h) {
 
   async function refresh() {
     // The size picked here: the server works out its plan (what is downloaded, does it fit).
-    const r = await h.api(`/easy-start?chat=${encodeURIComponent(chosen)}`).catch(() => null);
+    const r = await h.api(look(chosen)).catch(() => null);
     if (r?.plan) {
       data = r;
       chosen = r.plan.chat.model;
@@ -155,7 +165,7 @@ export async function paintEasyStart(box, h) {
 
   async function poll() {
     if (!box.isConnected) return stopEasyStart();
-    const r = await h.api('/easy-start').catch(() => null);
+    const r = await h.api(look('')).catch(() => null);
     if (r?.job) data = r;
     paint();
   }

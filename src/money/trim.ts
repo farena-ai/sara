@@ -16,6 +16,7 @@ import { en, trOwner } from '../i18n.ts';
 import type { InboxMail } from '../inbox/classify.ts';
 import { cancelLink, mailSubs, MoneyHubError, subscriptionsOf } from './hub.ts';
 import { moneyStore, type MoneyStore } from './store.ts';
+import { awakeNow } from '../my-day.ts';
 
 export type TrimGroup = 'video' | 'music' | 'storage' | 'news' | 'fitness' | 'books';
 export type TrimReason =
@@ -338,7 +339,9 @@ export function trimTick(app: AppContext, now: Date): boolean {
   const month = day.slice(0, 7);
   if (s.state<string>('trim_month') === month) return false;
   const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tz(app) }).format(now));
-  if (hour < 9) return false;
+  // T81: with Your day set, once they are up (not in their sleep hours); else from 9 am.
+  const up = awakeNow(app.settings.get(), now);
+  if (up === false || (up === undefined && hour < 9)) return false;
   s.setState('trim_month', month);
   if (!trimPrefs(app).monthly) return false;
   const l = trimList(app);

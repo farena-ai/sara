@@ -22,6 +22,7 @@ import { isSafetyText, paceLikeTyping, typedParts, typingPaced } from './pace.ts
 import { identityOf } from '../persona.ts';
 import type { Conversation } from '../store.ts';
 import { takeChatDocument, type SharedDoc } from '../library/intake.ts';
+import { MAX_DOC_BYTES } from '../library/store.ts';
 import { everyoneCalled, nameCalled } from './rules.ts';
 import { choiceButton } from '../choices.ts';
 import { afterTurnExtras, askerLanguage, chatButton, chatsSettings, menuHash, OWNER_ONLY_COMMANDS, menuList, nearlyFullOffer, nextSession, OTHER_LANGS, ownerLanguage, parseCommand, runCommand, say, setSessionModel, TELEGRAM_LANGS, type Asker, type BridgeAdapter, type CommandName, type CommandReply, type ModelPick, type ParsedCommand, type Place } from './commands.ts';
@@ -35,7 +36,7 @@ import { PRIO_FILE, PRIO_REPLY, RateLimited, realClock, SendQueue, type Clock } 
 import { readFileSync } from 'node:fs';
 import { adultModeOn } from '../settings.ts';
 import { exclusivityOf, partnerAllowed } from '../exclusivity.ts';
-import { answerLinkedRoom, linkedChatGone, linkedPersonChanged, linkedRoom, roomCalled } from './group-room.ts';
+import { answerLinkedRoom, DOCS_OWNER_ONLY_LINE, linkedChatGone, linkedPersonChanged, linkedRoom, roomCalled } from './group-room.ts';
 import { decideAnyCompanion } from '../group-round.ts';
 import type { GroupRoom } from '../group.ts';
 
@@ -88,6 +89,8 @@ interface TgUser {
   username?: string;
   /** Phase 107: the user's app language (IETF tag), for command replies. */
   language_code?: string;
+  /** getMe: true when the bot's privacy mode is off (it sees every group message). */
+  can_read_all_group_messages?: boolean;
 }
 interface TgMessage {
   message_id: number;
@@ -710,14 +713,32 @@ export class TelegramBridge {
   async #linkedRoom(msg: TgMessage, room: GroupRoom, text: string, fromOwner: boolean, cfg: TelegramSettings, queued: boolean): Promise<void> {
     const app = this.#app;
     if (!fromOwner && !cfg.allowOthers) return;
-    if (!this.#called(msg, text, cfg) && !roomCalled(app, room, text)) return;
     const chatId = msg.chat.id;
+    const lang = fromOwner ? ownerLanguage(app) : askerLanguage(msg.from?.language_code);
+    const calledHere = this.#called(msg, text, cfg);
+    // T78: a voice note is heard as in her private chat (the owner's always; someone else's only when it replies to her).
+    let heard = '';
+    const note = msg.voice ?? msg.audio;
+    if (note && !text && (fromOwner || calledHere)) {
+      try {
+        heard = await this.#hear(note);
+      } catch (err) {
+        if (calledHere) await this.send(chatId, fromOwner ? this.#tr("I couldn't listen to that: {error}", { error: (err as Error).message }) : "Sorry, I can't listen to voice notes right now. Could you type it?");
+        return;
+      }
+      if (!heard) {
+        if (calledHere) await this.send(chatId, say(app, lang, en("I couldn't make out any words in that one. Try again?")));
+        return;
+      }
+    }
+    if (!calledHere && !roomCalled(app, room, heard || text)) return;
     const key = String(chatId);
     const adult = (cfg.nsfwChatIds ?? []).includes(chatId);
     noteRoom(app, { bridge: 'telegram', key, kind: 'room', title: msg.chat.title ?? 'group', adult });
-    const lang = fromOwner ? ownerLanguage(app) : askerLanguage(msg.from?.language_code);
     const photos: IncomingFile[] = [];
-    const pic = msg.photo?.length ? [...msg.photo].filter((p) => (p.file_size ?? 0) <= MAX_PHOTO_IN_BYTES).sort((a, b) => (b.file_size ?? 0) - (a.file_size ?? 0))[0] : undefined;
+    // A picture sent "as a file" is a photo too.
+    const imageDoc = msg.document && /^image\/(jpeg|png|webp|gif)$/i.test(msg.document.mime_type ?? '') && (msg.document.file_size ?? 0) <= MAX_PHOTO_IN_BYTES ? msg.document : undefined;
+    const pic = msg.photo?.length ? [...msg.photo].filter((p) => (p.file_size ?? 0) <= MAX_PHOTO_IN_BYTES).sort((a, b) => (b.file_size ?? 0) - (a.file_size ?? 0))[0] : imageDoc;
     if (msg.photo?.length && !pic) return void (await this.send(chatId, say(app, lang, PHOTO_SIZE_LINE)));
     if (pic) {
       if (photoQuotaHit(app, 'telegram', key, fromOwner ? 'owner' : 'person', 'room')) return void (await this.send(chatId, say(app, lang, QUOTA_LINE)));
@@ -729,10 +750,23 @@ export class TelegramBridge {
     }
     // Her bot's @name is how the room was called, not part of the message (Telegram usernames are letters, digits and _).
     const bot = this.#bot?.username && /^\w+$/.test(this.#bot.username) ? this.#bot.username : '';
-    const said = (bot ? text.replace(new RegExp(`@${bot}(?!\\w)`, 'gi'), '') : text).trim();
-    if (!said && !photos.length) return;
+    // T78: documents: the owner's go to each member's own library; someone else's are refused (as in a private chat).
+    const docs: { name: string; bytes: Buffer }[] = [];
+    if (msg.document && !imageDoc) {
+      if (!fromOwner) await this.send(chatId, say(app, lang, DOCS_OWNER_ONLY_LINE));
+      else {
+        try {
+          if ((msg.document.file_size ?? 0) > MAX_DOC_BYTES) throw new Error(`it's over ${MAX_DOC_BYTES / 1024 / 1024} MB`);
+          docs.push({ name: msg.document.file_name ?? 'document', bytes: await this.#download(msg.document) });
+        } catch (err) {
+          await this.send(chatId, this.#tr("I couldn't get that file: {error}", { error: (err as Error).message }));
+        }
+      }
+    }
+    const said = heard ? `🎤 ${heard}` : (bot ? text.replace(new RegExp(`@${bot}(?!\\w)`, 'gi'), '') : text).trim();
+    if (!said && !photos.length && !docs.length) return;
     const from = msg.from?.first_name || msg.from?.username || 'someone';
-    const round = answerLinkedRoom(app, room, { bridge: 'telegram', key, where: `the Telegram group "${msg.chat.title ?? 'group'}"`, adult, author: { id: String(msg.from?.id ?? ''), name: from, owner: fromOwner }, text: said, photos }, {
+    const round = answerLinkedRoom(app, room, { bridge: 'telegram', key, where: `the Telegram group "${msg.chat.title ?? 'group'}"`, adult, author: { id: String(msg.from?.id ?? ''), name: from, owner: fromOwner }, text: said, photos, ...(docs.length ? { docs } : {}) }, {
       post: (line, speaker) => this.send(chatId, speaker ? line : say(app, lang, line)),
       approval: async (ev) => {
         // Never in the room: the owner's private chat with the bot, or no.
@@ -743,6 +777,11 @@ export class TelegramBridge {
     // From the polling loop the round runs on its own, so an Allow button can still arrive meanwhile.
     if (queued) void round;
     else await round;
+  }
+
+  /** T78: her bot's privacy mode is off (it sees lines that name a companion without @); undefined before getMe. */
+  privacyOff(): boolean | undefined {
+    return this.#bot ? this.#bot.can_read_all_group_messages === true : undefined;
   }
 
   #called(msg: TgMessage, text: string, cfg: TelegramSettings): boolean {

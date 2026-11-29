@@ -19,9 +19,9 @@ import { toPassages } from './library/store.ts';
 export interface Psg { ord: number; place: string; heading: string | null; text: string }
 export interface PageSnapshot { url: string; host: string; title: string; rev: string; passages: Psg[]; at: string }
 /** A passage she pointed at: offsets in that passage's text. */
-export interface Highlight { ord: number; start: number; end: number; place: string; note: string; at: string }
-/** Where a chat stopped reading together (never the text). */
-export interface SavedPlace { source: 'doc' | 'page'; docId: number | null; url: string | null; name: string; ord: number; place: string; mode: 'passage' | 'follow'; highlights: Highlight[]; at: string }
+export interface Highlight { ord: number; start: number; end: number; place: string; note: string; at: string; /** T80: in a video, the time (seconds) she points at. */ time?: number }
+/** Where a chat stopped reading together (never the text). T80: a video keeps its address and the time (whole seconds) in `ord`. */
+export interface SavedPlace { source: 'doc' | 'page' | 'video'; docId: number | null; url: string | null; name: string; ord: number; place: string; mode: 'passage' | 'follow'; highlights: Highlight[]; at: string }
 
 export const PLACE = {
   /** Characters of the text just before and just after his place that go with it. */
@@ -134,7 +134,7 @@ export class ReadingPlaces {
     } catch {
       highlights = [];
     }
-    return { source: r.source === 'page' ? 'page' : 'doc', docId: r.doc_id === null ? null : Number(r.doc_id), url: (r.url as string | null) ?? null, name: String(r.name), ord: Number(r.ord), place: String(r.place ?? ''), mode: r.mode === 'follow' ? 'follow' : 'passage', highlights, at: String(r.at) };
+    return { source: r.source === 'page' || r.source === 'video' ? r.source : 'doc', docId: r.doc_id === null ? null : Number(r.doc_id), url: (r.url as string | null) ?? null, name: String(r.name), ord: Number(r.ord), place: String(r.place ?? ''), mode: r.mode === 'follow' ? 'follow' : 'passage', highlights, at: String(r.at) };
   }
 
   /** A new place; her marks stay when it is the same document or article, otherwise they go. */

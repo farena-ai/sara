@@ -152,6 +152,13 @@ async function renderLinks() {
       off.textContent = t('Unlink');
       off.addEventListener('click', () => void setLink('DELETE', l.bridge, l.key));
       li.append(name, off);
+      // T78: plain notes from the server (how each companion posts there, what her bot needs).
+      for (const note of l.notes ?? []) {
+        const p = document.createElement('p');
+        p.className = 'muted small gc-link-note';
+        p.textContent = t(note);
+        li.append(p);
+      }
       return li;
     }),
   );

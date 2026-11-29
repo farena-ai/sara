@@ -14,6 +14,12 @@
 // one named "tool:<name>"); "search the web" → its own web search (", no sources" = reply names none);
 // "x search" → its own X search; otherwise echoes.
 // FAKE_GROK_LOG = a file to write what it was given and what it ran.
+// T86, shapes taken from the real Grok CLI 1.0.25 and 1.0.70 on this project's test PC (anonymised):
+//   the `system`/`init` line carries session_id, apiKeySource, model, cwd, permissionMode, tools,
+//   slash_commands, mcp_servers, skills, uuid; FAKE_GROK_SIGNED_OUT=1 answers like a CLI that is not
+//   signed in (an init line with no tools, an error result with `errors`, the same words on stderr,
+//   exit code 1); FAKE_GROK_VERSION=1.0.70 checks the --disallowed-tools names the way 1.0.70 does
+//   (a name that is no tool there removes nothing and is named in a warning on stderr, never fatal).
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -48,10 +54,25 @@ tools = tools.filter((t) => !removed.has(t));
 /** A built-in runs only when it is offered and no deny rule covers it. */
 const runs = (t: string) => tools.includes(t) && !denied.has(RULE_OF[t] ?? '') && !denied.has('*');
 
+/** Names Grok CLI 1.0.70 accepts in --disallowed-tools (checked offline with `grok -p`; Sara's MCP way included). */
+const KNOWN_1070 = new Set(['read_file', 'search_replace', 'grep', 'glob', 'list_dir', 'run_terminal_cmd', 'todo_write', 'spawn_subagent', 'web_search', 'web_fetch', 'x_search', 'write', 'hashline_read', 'hashline_edit', 'hashline_grep', 'apply_patch', 'view_image', 'run_terminal_command', 'get_task_output', 'get_command_or_subagent_output', 'get_terminal_command_output', 'kill_task', 'kill_command_or_subagent', 'kill_terminal_command', 'wait_tasks', 'wait_commands_or_subagents', 'task', 'send_subagent_message', 'enter_plan_mode', 'exit_plan_mode', 'ask_user_question', 'skill', 'workflow', 'send_feedback', 'lsp', 'image_gen', 'image_edit', 'image_to_video', 'reference_to_video', 'monitor', 'scheduler_create', 'scheduler_delete', 'scheduler_list', 'update_goal', 'get_access', 'request_access', 'Shell', 'StrReplace', 'EditNotebook', 'Delete', 'Write', 'Read', 'Grep', 'Glob', 'TodoWrite', 'ReadLints', 'SwitchMode', 'AskQuestion', 'CreatePlan', 'GenerateImage', 'Task', 'Agent', 'WebSearch', 'WebFetch', 'search_tool', 'use_tool', 'CallMcpTool', 'FetchMcpResource', 'ListMcpResources']);
+if (process.env.FAKE_GROK_VERSION === '1.0.70') {
+  const none = list(opt('--disallowed-tools')).filter((t) => !KNOWN_1070.has(t));
+  if (none.length) process.stderr.write(`warning: --disallowed-tools ${none.map((t) => JSON.stringify(t)).join(', ')} name${none.length === 1 ? 's' : ''} no tool, so ${none.length === 1 ? 'it removes' : 'they remove'} nothing\n`);
+}
+const init = (t: string[], o: { model?: string; mcp?: unknown[] } = {}) =>
+  out({ type: 'system', subtype: 'init', session_id: o.model ? '00000000-0000-4000-8000-000000000001' : '', apiKeySource: 'user', model: o.model ?? 'unknown', cwd: o.model ? process.cwd() : '', permissionMode: 'default', tools: t, slash_commands: [], mcp_servers: o.mcp ?? [], skills: [], uuid: '00000000-0000-4000-8000-000000000002' });
+if (process.env.FAKE_GROK_SIGNED_OUT === '1') {
+  const words = 'Not signed in. To authenticate without a browser, run:\n  grok login --device-code\n\nAlternatively, set the XAI_API_KEY environment variable or run `grok login` on a machine with a browser.';
+  init([]);
+  out({ type: 'result', subtype: 'error_during_execution', is_error: true, duration_ms: 0, duration_api_ms: 0, num_turns: 0, stop_reason: null, total_cost_usd: 0, usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, server_tool_use: { web_search_requests: 0 } }, modelUsage: {}, errors: [words], session_id: '', uuid: '00000000-0000-4000-8000-000000000003' });
+  process.stderr.write(`Error: ${words}\n`);
+  process.exit(1);
+}
 const ran: string[] = [];
 const system = opt('--system-prompt-override') ?? '';
 const prompt = readFileSync(opt('--prompt-file')!, 'utf8');
-const log = () => process.env.FAKE_GROK_LOG && writeFileSync(process.env.FAKE_GROK_LOG, JSON.stringify({ args, prompt, system, tools, ran, home: process.env.HOME, backendSearch: process.env.GROK_BACKEND_SEARCH ?? null }));
+const log = () => process.env.FAKE_GROK_LOG && writeFileSync(process.env.FAKE_GROK_LOG, JSON.stringify({ args, prompt, system, tools, ran, home: process.env.HOME, backendSearch: process.env.GROK_BACKEND_SEARCH ?? null, memory: process.env.GROK_MEMORY ?? null, workflows: process.env.GROK_WORKFLOWS ?? null }));
 let turns = 0;
 const assistant = (content: unknown[]) => {
   turns++;
@@ -62,7 +83,7 @@ const finish = () => {
   out({ type: 'result', subtype: 'success', is_error: false, result: 'ok', num_turns: turns, duration_ms: 1234 });
 };
 
-out({ type: 'system', subtype: 'init', tools: [...tools, 'search_tool', 'use_tool'], mcp_servers: [{ name: 'sara', status: 'connected' }] });
+init([...tools, 'search_tool', 'use_tool'], { model: opt('-m') ?? 'grok-4.6', mcp: [{ name: 'sara', status: 'connected' }] });
 
 async function main(): Promise<void> {
   if (/use grep/.test(prompt)) {

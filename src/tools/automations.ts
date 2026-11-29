@@ -4,6 +4,7 @@
 // Turning one on, deleting one and running one now ask; turning one off doesn't.
 import { type AppContext } from '../chat.ts';
 import { AutomationError, automationsFor, draftFromWords, localWhen, STARTERS, type Draft } from '../automations.ts';
+import { dayClockWords } from '../my-day.ts';
 import { ToolError, type Tool } from './types.ts';
 
 const TRIGGER_DOC =
@@ -11,14 +12,15 @@ const TRIGGER_DOC =
 const ACTION_DOC =
   'actions (in order): {kind:"notify", text, how:"phone"|"chat"|"desktop"} | {kind:"task", prompt (what Sara should do; a normal turn with the usual approvals)} | {kind:"draft_email", to, subject, body, sendWithoutAsking?} | {kind:"fill", document (their template in the Library), values?:{label:value}, timesheet?:{week:"this"|"last", start:"2200", end:"0700", lunchMinutes, regularHours, words (work event words), days:[0-6] (fixed work days without a calendar), source:\"calendar\"|\"tracked\"|\"both\" (tracked = hours logged with time_start/time_add)}} | {kind:"recipe", prompt (recipe name)} | {kind:"expense"|"bill", prompt}. In notify text, {week} and {files} are filled in.';
 
-function draftOf(args: Record<string, unknown>): Draft | Record<string, unknown> {
+function draftOf(args: Record<string, unknown>, app?: AppContext): Draft | Record<string, unknown> {
+  const day = app ? dayClockWords(app.settings.get(), app.now()) : null;
   const words = String(args.description ?? '').trim();
   const starter = STARTERS.find((s) => s.id === args.starter);
-  const base: Record<string, unknown> = starter ? { ...starter.draft } : words ? { ...draftFromWords(words) } : {};
+  const base: Record<string, unknown> = starter ? { ...starter.draft } : words ? { ...draftFromWords(words, day) } : {};
   for (const k of ['name', 'trigger', 'condition', 'actions'] as const) if (args[k] !== undefined && args[k] !== null && args[k] !== '') base[k] = args[k];
   // A starter's time-sheet rules can be adjusted in words ("shifts are 2200-0700, no lunch").
   if (starter && words) {
-    const w = draftFromWords(words);
+    const w = draftFromWords(words, day);
     const ts = w.actions.find((a) => a.timesheet)?.timesheet;
     if (ts && Array.isArray(base.actions)) base.actions = (base.actions as Record<string, unknown>[]).map((a) => (a.kind === 'fill' ? { ...a, timesheet: { ...(a.timesheet as object), ...ts } } : a));
     if (args.trigger === undefined && /\b(every|each|on)\b/i.test(words)) base.trigger = w.trigger;
@@ -60,7 +62,7 @@ export function createAutomationTools(getApp: () => AppContext): Tool[] {
   const store = () => automationsFor(getApp());
   const preview = (args: Record<string, unknown>) => {
     try {
-      return store().previewText(draftOf(args));
+      return store().previewText(draftOf(args, getApp()));
     } catch (err) {
       return `Can't make that yet: ${(err as Error).message}`;
     }
@@ -77,7 +79,7 @@ export function createAutomationTools(getApp: () => AppContext): Tool[] {
       async run(args, ctx) {
         const app = getApp();
         if (privateChat(app, ctx.conversationId)) throw new ToolError('Automations can’t be set up from a private chat. Ask in a normal chat.');
-        const a = guard(() => store().create(draftOf(args), { by: 'chat', conversationId: ctx.conversationId ?? null }));
+        const a = guard(() => store().create(draftOf(args, app), { by: 'chat', conversationId: ctx.conversationId ?? null }));
         const next = a.nextAt ? ` Next run: ${localWhen(new Date(a.nextAt), app.settings.get().timeZone)}.` : '';
         return `Made automation #${a.id} “${a.name}” (on).${next} It's on Settings → You → Automations with its history. Offer a dry run (automation_dry_run) to see what it would do.`;
       },
@@ -113,7 +115,7 @@ export function createAutomationTools(getApp: () => AppContext): Tool[] {
         const app = getApp();
         if (privateChat(app, ctx.conversationId)) throw new ToolError('Automations can’t be set up from a private chat.');
         const s = store();
-        const steps = args.id ? (await s.fire(idOf(args), 'Test run', { dry: true })).steps : await guardAsync(() => s.dryDraft(draftOf(args), ctx.conversationId));
+        const steps = args.id ? (await s.fire(idOf(args), 'Test run', { dry: true })).steps : await guardAsync(() => s.dryDraft(draftOf(args, app), ctx.conversationId));
         return `Dry run (nothing was done):\n${steps.map((x, i) => `${i + 1}. ${x.text}`).join('\n')}`;
       },
     },

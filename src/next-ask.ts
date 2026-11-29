@@ -26,9 +26,14 @@ export interface NextAskSettings {
 }
 
 export const NEXT_ASK = {
-  /** Below this the guess is not shown. */
-  minConfidence: 0.75,
-  maxTokens: 120,
+  /** Below this the guess is not shown (T83: set from real runs, scripts/eval-next-ask.ts). */
+  minConfidence: 0.85,
+  /**
+   * T83: room for the answer. Some hosted models think first whatever is asked (glm-5.3-flash spent
+   * all of 120 tokens thinking on 15 of 50 real cases and wrote nothing, deepseek-v4.1-flash sometimes
+   * all of 700); the answer itself stays short.
+   */
+  maxTokens: 1_200,
   timeoutMs: 20_000,
   /** The guess itself, in characters. */
   maxChars: 140,
@@ -37,11 +42,13 @@ export const NEXT_ASK = {
   userChars: 500,
   herChars: 1500,
   cap: { runs: 300, tokens: 300_000 },
-  estTokens: 900,
+  estTokens: 1_900,
+  /** How much of the end of her reply is looked at for a question or an offer. */
+  askTail: 300,
 } as const;
 
 /** Why nothing was suggested (for tests and the web; never shown as an error). */
-export type NextAskSkip = 'off' | 'private' | 'partner' | 'not-a-project' | 'not-her-turn' | 'safety' | 'paid' | 'no-model' | 'cap' | 'unsure' | 'error';
+export type NextAskSkip = 'off' | 'private' | 'partner' | 'not-a-project' | 'not-her-turn' | 'safety' | 'paid' | 'no-model' | 'cap' | 'no-offer' | 'unsure' | 'error';
 
 export function nextAskSettings(s: Pick<Settings, 'nextAsk'>): NextAskSettings {
   const n = s.nextAsk ?? {};
@@ -87,7 +94,18 @@ export function nextAskBlocked(s: NextAskSettings, conv: Conversation, msgs: Sto
   const lastUser = msgs.findLast((m) => m.role === 'user');
   const pf = preflight(lastUser?.content ?? '', { owner: true });
   if (pf.crisis || pf.minor || preflight(last.content, { fromHer: true }).crisis) return 'safety';
+  if (!endsWithAsk(last.content)) return 'no-offer';
   return undefined;
+}
+
+/**
+ * T83: her reply ends with a question or an offer. When she simply answered or finished, his next
+ * message goes somewhere new and no guess is good enough to show (the real runs: every guess made
+ * there was wrong), so no call is made at all.
+ */
+export function endsWithAsk(text: string): boolean {
+  const tail = text.replace(/\s+/g, ' ').trim().slice(-NEXT_ASK.askTail);
+  return /[?？¿]/.test(tail) || /\b(want me to|shall i|should i|would you like|let me know if|if you want(?: me)?|i can [^.]{0,80} if you)\b/i.test(tail);
 }
 
 /** The models the guess may use: the quick route, without paid ones unless he allowed them. */
@@ -96,12 +114,25 @@ export function nextAskRoute(app: AppContext, conv: Conversation, s: NextAskSett
   return s.paid ? route : route.filter((c) => billingOf(c.provider.config, c.model) !== 'api');
 }
 
+// T83: tuned on real models (scripts/eval-next-ask.ts, docs/results/2026-11-29-next-ask-*.md). A wrong
+// guess costs more than none, so the prompt lists the endings where people often say something else.
 export const NEXT_ASK_SYSTEM = [
-  "You predict the person's next message in a chat with their assistant, right after the assistant's last reply.",
-  'Answer with one line of JSON only: {"next": "<their next message>", "confidence": <0 to 1>} or {"next": null}.',
-  'Predict only when the last reply makes the next step obvious: she asked a yes-or-no question, offered to do something, or named the clear next step.',
-  'Write it as the person would type it, in their language, at most 12 words, no quotes, no emoji.',
-  'Never add facts, names, files or numbers that are not in the chat. If you are not sure, answer {"next": null}.',
+  "You guess the person's next message in a chat with their assistant, right after the assistant's last reply.",
+  'A wrong guess is worse than no guess: guess only when almost anyone in their place would send the same thing.',
+  'Answer with one line of JSON only: {"other": "<the most likely thing they would say instead>", "next": "<their next message>", "confidence": <0 to 1>} or {"next": null}.',
+  'Think of "other" first: a careful person might decline, ask a question, want only part of it, want to see it first, or change a detail.',
+  'Guess only when her reply ends with one clear offer or yes-or-no question about the next step of what the person asked for (or a choice where she recommends one), and yes is the natural answer.',
+  'Answer {"next": null} when any of these is true:',
+  '- her reply ends without a question or an offer;',
+  '- she asks the person to do, check, paste or decide something themselves, or to judge a draft;',
+  "- the person's own request is not finished yet and her offer is about something else;",
+  '- the offer would publish, send, deploy, delete, or run on everything at once, before the person has seen or tried it;',
+  '- the offer would commit or ship work that was only partly checked;',
+  '- her fix or plan may not be what the person needs, or they may want only part of it or a change to it;',
+  '- a careful person would first ask a question (how much it helps, what it costs, whether it is safe).',
+  'Write the guess as the person would type it, naming what she offered (for example "yes, run the whole suite"), in their language, at most 12 words, no quotes, no emoji.',
+  'Never add facts, names, files or numbers that are not in the chat.',
+  'confidence: the share of people in their place who would send "next" rather than "other" or anything else, from 0 to 1; 0.9 or more only when almost anyone would.',
 ].join('\n');
 
 const cut = (s: string, n: number, keepEnd = false) => {
@@ -197,9 +228,15 @@ async function guess(app: AppContext, conv: Conversation, s: NextAskSettings, ms
   if (!r.ok) return { text: null, after, why: r.skipped === 'cap' ? 'cap' : r.skipped === 'no-model' ? 'no-model' : 'error' };
   const text = parseNextAsk(r.text);
   if (!text) return { text: null, after, why: 'unsure' };
+  const why = vetNextAsk(app, msgs, text);
+  return why ? { text: null, after, why } : { text, after };
+}
+
+/** The checks on a parsed guess (also used by scripts/eval-next-ask.ts). Undefined = it may be shown. */
+export function vetNextAsk(app: Pick<AppContext, 'redactor'>, msgs: StoredMessage[], text: string): NextAskSkip | undefined {
   // Words he would never want put in his mouth, or a secret from the chat: nothing.
-  if (minorSexualMatch(text, { owner: true }) || detectExplicit(text) || preflight(text, { owner: true }).crisis || app.redactor.redact(text) !== text) return { text: null, after, why: 'safety' };
+  if (minorSexualMatch(text, { owner: true }) || detectExplicit(text) || preflight(text, { owner: true }).crisis || app.redactor.redact(text) !== text) return 'safety';
   const lastUser = msgs.findLast((m) => m.role === 'user')?.content.trim().toLowerCase();
-  if (lastUser && lastUser === text.toLowerCase()) return { text: null, after, why: 'unsure' };
-  return { text, after };
+  if (lastUser && lastUser === text.toLowerCase()) return 'unsure';
+  return undefined;
 }

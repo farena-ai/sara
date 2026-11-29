@@ -36,8 +36,8 @@ export function tempDir(): { dir: string; cleanup: () => void } {
           rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
         } catch (err) {
           // Read-only folders inside (installed plugins are 0555): a non-root user must make them
-          // writable before they can be removed.
-          if ((err as NodeJS.ErrnoException).code !== 'EACCES') throw err;
+          // writable before they can be removed. macOS reports such a tree as ENOTEMPTY.
+          if (!['EACCES', 'ENOTEMPTY'].includes(String((err as NodeJS.ErrnoException).code))) throw err;
           makeTreeWritable(dir);
           rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
         }

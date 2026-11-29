@@ -2,8 +2,14 @@
 // can be linked to one of the app's group chats (src/group.ts): a message there that calls on the
 // room (her bot named or replied to, a member named, @all) gets a normal group round
 // (src/group-round.ts) and each companion's reply is posted by the one bot with her name in front
-// ("Mia: …"; Telegram has one bot per server and the Discord bridge has no webhooks, so a name
-// prefix is how each speaks as herself).
+// ("Mia: …"; Telegram has one bot per server). T78: on Discord each companion speaks with her own
+// name (and, when it is public, her picture) through one webhook per linked channel, when her bot
+// may make one; the name prefix is the fallback.
+//
+// T78 also: documents and voice notes in rooms. The owner's documents go to each member's own
+// library (her own copy, as photos do) and count as outside words in every copy (src/taint.ts);
+// someone else's are refused as in a one-to-one chat. Voice notes are heard by the bridge (the
+// same transcription as one-to-one voice notes) and become an ordinary line of whoever sent it.
 //
 // What stays as it is:
 // - each companion is her own identity with her own copy of the room (her own memory of it);
@@ -19,12 +25,19 @@ import { GROUP_CHANNEL, groupRooms, namesIn, type GroupGuest, type GroupRoom, ty
 import { personChanged } from '../group-members.ts';
 import { runGroupRound, type RoundMember } from '../group-round.ts';
 import { en } from '../i18n.ts';
+import { appFaceOf } from '../app-face.ts';
+import { accessInfo } from '../platform.ts';
+import { takeChatDocument, type SharedDoc } from '../library/intake.ts';
 import { othersPhotosOn, PHOTOS_OFF_LINE, takeIncoming, type IncomingFile } from './media.ts';
 import { rooms as roomsDb } from './rooms.ts';
 
 export type RoomBridge = 'telegram' | 'discord';
 export const BUSY_LINE = en('One moment: the group is still answering.');
 export const SMALL_LINE = en('This group chat needs at least two of its companions.');
+/** T78: someone else's document in a linked chat (as in a one-to-one chat: only the owner's are kept). */
+export const DOCS_OWNER_ONLY_LINE = en('I only keep documents for the person who runs me.');
+/** T78: room settings, a Telegram group (her bot's privacy mode is on, or not known yet). */
+export const TG_PRIVACY_NOTE = en('Naming a companion ("Mia, …" or "@Mia") only reaches the group chat when her bot\'s privacy mode is off; naming the bot itself or replying to it always works. To turn it off: in Telegram open @BotFather, send /setprivacy, pick her bot, choose Disable, then remove the bot from the group and add it back.');
 
 /** The rooms of this server (shared by every companion). */
 export const serverRooms = (app: AppContext): GroupRooms => groupRooms(app.rootDir ?? app.dataDir);
@@ -82,6 +95,30 @@ export function roomCalled(main: AppContext, room: GroupRoom, text: string): boo
   return namesIn(text, members).length > 0;
 }
 
+/**
+ * T78: her picture for a Discord webhook, only where the app already shows it to anyone: the
+ * built-in look at the server's public https address (the sign-in page's art). A custom look or an
+ * uploaded picture is only for the signed-in owner, so those companions get none.
+ */
+export function publicAvatar(app: AppContext): string | undefined {
+  try {
+    if (appFaceOf(app).kind !== 'builtin') return undefined;
+    const a = accessInfo();
+    if (a.mode !== 'domain' || !a.url?.startsWith('https:')) return undefined;
+    return `${new URL(a.url).origin}/app-icon.png?s=256`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** T78: what the room settings say about a linked chat (English; the app shows them in its language). */
+export function linkNotes(main: AppContext, link: { bridge: string; key: string }): string[] {
+  const b = main.bridges;
+  if (link.bridge === 'telegram') return b?.telegram?.privacyOff() === true ? [] : [TG_PRIVACY_NOTE];
+  if (link.bridge === 'discord') return b?.discord?.roomNotes(link.key) ?? [];
+  return [];
+}
+
 /** How a companion's reply is posted by the one bot: her name in front. */
 export function speakerLine(bridge: RoomBridge, name: string, text: string): string {
   const who = name.replace(/[*_`~|[\]]/g, '').trim() || '?';
@@ -90,8 +127,12 @@ export function speakerLine(bridge: RoomBridge, name: string, text: string): str
 
 /** What the bridge does with the round's output. */
 export interface RoomOut {
-  /** Posts one line in the linked chat (a companion's reply with her name in front, or the app's own line). */
-  post(text: string, speaker: Speaker | null): Promise<void>;
+  /**
+   * Posts one line in the linked chat (a companion's reply with her name in front, or the app's own
+   * line). For a companion's reply `as` carries the bare reply and her public picture (T78: a
+   * Discord webhook posts it under her own name; the prefixed line is the fallback).
+   */
+  post(text: string, speaker: Speaker | null, as?: { said: string; avatar?: string }): Promise<void>;
   /** A tool that needs the owner's OK: the bridge sends the Allow / Deny buttons to his private chat. */
   approval(ev: { approvalId: string; summary: string; speaker: Speaker | null }): Promise<void>;
 }
@@ -108,6 +149,33 @@ export interface RoomMessage {
   text: string;
   /** Pictures in the message (already downloaded, size-checked by the bridge). */
   photos?: IncomingFile[];
+  /** T78: documents in the message (already downloaded, size-checked by the bridge). */
+  docs?: { name: string; bytes: Buffer }[];
+}
+
+/**
+ * T78: the owner's documents in a linked chat: each member keeps her own copy in her own library
+ * (kept, or read once when the caption asks), as in a one-to-one chat. Members that share one
+ * library share the document. Returns each member's documents and the lines to say.
+ */
+async function takeRoomDocuments(members: RoundMember[], files: { name: string; bytes: Buffer }[], caption: string, bridge: RoomBridge): Promise<{ docs: Record<string, SharedDoc[]>; problems: string[] }> {
+  const docs: Record<string, SharedDoc[]> = {};
+  const problems = new Set<string>();
+  const byLibrary = new Map<unknown, RoundMember[]>();
+  for (const m of members) byLibrary.set(m.app.library ?? m, [...(byLibrary.get(m.app.library ?? m) ?? []), m]);
+  // One member at a time per shared library (a kept document is then found again, not added twice).
+  await Promise.all([...byLibrary.values()].map(async (ms) => {
+    for (const m of ms) {
+      const conv = m.app.store.getConversation(m.convId);
+      if (!conv) continue;
+      for (const f of files) {
+        const r: { doc?: SharedDoc; problem?: string } = await takeChatDocument(m.app, conv, f, caption, bridge).catch((err: Error) => ({ problem: err.message }));
+        if (r.doc) (docs[m.id] ??= []).push(r.doc);
+        else if (r.problem) problems.add(r.problem);
+      }
+    }
+  }));
+  return { docs, problems: [...problems] };
 }
 
 /**
@@ -148,18 +216,37 @@ export async function answerLinkedRoom(main: AppContext, room: GroupRoom, msg: R
         text = `${text || '(photo)'}${taken.described}`;
       }
     }
+    let docs: Record<string, SharedDoc[]> | undefined;
+    if (msg.docs?.length) {
+      if (guest) {
+        await out.post(DOCS_OWNER_ONLY_LINE, null);
+        if (!text && !msg.photos?.length) return 0;
+      } else {
+        const taken = await takeRoomDocuments(members, msg.docs, text, msg.bridge);
+        for (const p of taken.problems) await out.post(p, null);
+        const names = [...new Set(Object.values(taken.docs).flat().map((d) => d.name))];
+        if (names.length) docs = taken.docs;
+        else if (!text && !msg.photos?.length) return 0;
+        if (!text && names.length) text = `📄 ${names.join(', ')}`;
+      }
+    }
     if (!text) text = '(photo)';
     let replies = 0;
     let speaker: Speaker | null = null;
     const viewer = members[0];
-    for await (const ev of runGroupRound({ room, rooms: rs, members, viewerId: viewer.id, text, signal: ctl.signal, via: msg.bridge, where: msg.where, adultRoom: msg.adult, ...(guest ? { guest } : {}), ...(images ? { images } : {}) })) {
+    for await (const ev of runGroupRound({ room, rooms: rs, members, viewerId: viewer.id, text, signal: ctl.signal, via: msg.bridge, where: msg.where, adultRoom: msg.adult, ...(guest ? { guest } : {}), ...(images ? { images } : {}), ...(docs ? { docs, outside: true } : {}) })) {
       if (ev.type === 'speaker') speaker = ev.speaker;
       else if (ev.type === 'approval') await out.approval({ approvalId: ev.approvalId, summary: ev.summary, speaker });
       // The AI notices and crisis help show in the chat too.
       else if (ev.type === 'notice' && (ev.kind === 'crisis' || ev.kind === 'disclosure')) await out.post(`ℹ️ ${ev.text}`, null);
       else if (ev.type === 'done') {
         const said = viewer.app.store.messageById(ev.messageId)?.content.trim();
-        if (said) await out.post(speaker ? speakerLine(msg.bridge, speaker.name, said) : said, speaker);
+        if (said && speaker) {
+          const id = speaker.id;
+          const who = members.find((m) => m.id === id);
+          const avatar = msg.bridge === 'discord' && who ? publicAvatar(who.app) : undefined;
+          await out.post(speakerLine(msg.bridge, speaker.name, said), speaker, { said, ...(avatar ? { avatar } : {}) });
+        } else if (said) await out.post(said, null);
       } else if (ev.type === 'group_done') replies = ev.replies;
     }
     return replies;

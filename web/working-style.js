@@ -31,6 +31,15 @@ async function save(on) {
 /** The claim in his language (the server sends only the trait, the value and the domain). */
 function claim(b) {
   const d = b.domain;
+  // T81: with Your day set, the hours she noticed are told in their own day, not the clock.
+  const inDay = b.trait === 'hours' && b.dayPart ? {
+    work: () => t('You usually write during your work hours'),
+    sleep: () => t('You usually write in what are your usual sleep hours'),
+    morning: () => t('You usually write early in your day'),
+    afternoon: () => t('You usually write in the middle of your day'),
+    evening: () => t('You usually write late in your day'),
+  }[b.dayPart] : undefined;
+  if (inDay) return inDay();
   const say = {
     'reply-length:short': () => t('You prefer short answers'),
     'reply-length:long': () => t('You like fuller, detailed answers'),

@@ -355,7 +355,7 @@ test('discord: a channel linked to a room: bold name in front, bots never start 
     assert.equal(posted().length, n);
     // Someone joins the server (its welcome line in this channel) and leaves it.
     await bridge.handleMessage({ id: 'm4', channel_id: '400', guild_id: '55', author: { id: '300', username: 'sam', global_name: 'Sam' }, content: '', type: 7 } as never);
-    bridge.memberLeft({ guild_id: '55', user: { id: '300', username: 'sam', global_name: 'Sam' } as never });
+    await bridge.memberLeft({ guild_id: '55', user: { id: '300', username: 'sam', global_name: 'Sam' } as never });
     for (const c of [sara, zoe]) assert.deepEqual(notices(c, r.room.id), ['Sam joined the group on Discord.', 'Sam left the group on Discord.']);
   } finally {
     bridge.stop();

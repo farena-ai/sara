@@ -7,13 +7,39 @@ export const FAIL_CODES = ['offline', 'disk', 'source', 'install', 'start', 'pul
 
 const OS = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
 
+/**
+ * T79: the graphics in plain words (src/local-models.ts Hardware.gpu / .graphics): `line` for the
+ * machine line, `note` (may be '') for how Ollama uses it, or why the model is sized for the
+ * processor. Shared by Easy start, Getting started's model step and Models → On this computer.
+ */
+export function graphicsWords(m, t) {
+  const g = m.graphics;
+  if (m.gpu) {
+    const line = t('{name}, {gb} GB of graphics memory', { name: m.gpu.name, gb: m.gpu.vramGb });
+    const runs = m.gpu.runs ?? g?.runs;
+    if (runs === 'rocm') return { line, note: t('Ollama runs models on it through AMD ROCm. Keep the AMD graphics driver up to date.') };
+    if (runs === 'vulkan' && m.platform === 'linux') return { line, note: t('Ollama runs models on it through Vulkan. If it does not, install the Vulkan driver for your system (Mesa); until then models run on the processor.') };
+    if (runs === 'vulkan') return { line, note: t('Ollama runs models on it through Vulkan, which comes with the graphics driver.') };
+    return { line, note: '' };
+  }
+  if (m.appleSilicon) {
+    if (g?.vramGb) return { line: t('{name} (shares its memory with the graphics: about {gb} GB for a model)', { name: g.name, gb: g.vramGb }), note: '' };
+    return { line: t('Apple silicon (shares its memory with the graphics)'), note: '' };
+  }
+  if (m.platform === 'darwin') return { line: t('Intel Mac'), note: t('On an Intel Mac, Ollama runs models on the processor, so a small model is picked.') };
+  if (g) {
+    if (g.shared) return { line: t('{name} (built into the processor)', { name: g.name }), note: t('It shares the main memory, so Ollama runs models on the processor here and a small model is picked.') };
+    if (!g.vramGb) return { line: g.name, note: t('Its graphics memory could not be read, so the model is sized for the processor.') };
+    return { line: t('{name}, {gb} GB of graphics memory', { name: g.name, gb: g.vramGb }), note: g.runs === 'none' ? t('Ollama cannot run models on it, so they run on the processor.') : t('That is too little for a model, so it runs on the processor.') };
+  }
+  return { line: t('No graphics card found'), note: '' };
+}
+
 /** The machine line: system, memory, graphics card, free disk. */
 export function machineWords(m, t) {
   const out = [OS[m.platform] ?? m.platform];
   out.push(t('{gb} GB of memory', { gb: m.ramGb }));
-  if (m.gpu) out.push(t('{name}, {gb} GB of graphics memory', { name: m.gpu.name, gb: m.gpu.vramGb }));
-  else if (m.appleSilicon) out.push(t('Apple silicon (shares its memory with the graphics)'));
-  else out.push(t('No graphics card found'));
+  out.push(graphicsWords(m, t).line);
   if (typeof m.diskFreeGb === 'number') out.push(t('{gb} GB free on the disk', { gb: m.diskFreeGb }));
   return out;
 }
@@ -45,7 +71,7 @@ export function failWords(code, t) {
     offline: { text: t('The download stopped: the internet connection dropped or is too slow. What was downloaded is kept.'), retry: true },
     disk: { text: t('There is not enough free space on this computer. Free some space or pick a smaller model, then press Continue.'), retry: true },
     source: { text: t('The download did not look like the official Ollama, so Sara did not open it. You can install Ollama yourself from ollama.com.'), retry: false, link: true },
-    install: { text: t('Ollama did not install. You can try again, or install it yourself from ollama.com and press Check again.'), retry: true, link: true },
+    install: { text: t('Ollama did not install. Press Continue to try again, or install it yourself from ollama.com and then press Continue.'), retry: true, link: true },
     start: { text: t('Ollama is installed but did not start. Open the Ollama app yourself (or restart the computer), then press Continue.'), retry: true },
     pull: { text: t('Ollama could not download the model. Press Continue to try again; what was downloaded is kept.'), retry: true },
     busy: { text: t('Another model download is running. Wait until it is finished, then press Continue.'), retry: true },
