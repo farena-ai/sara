@@ -27,9 +27,15 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0'];
 
 export const CHECKS: OwnerCheck[] = [
+  // 3.53.0
+  { id: 'recovery-codes', release: '3.53.0', title: en('Make your recovery codes, then use one'), steps: [en('In Settings → Devices and sign-in, make your recovery codes and save them somewhere safe.'), en('In a private browser window, open Sara, press Lost your token? and enter one of the codes.')], view: '#view=settings:dh-devices', expect: en('A new owner token is shown once and you are signed in; your other devices and her chat say the owner token was reset from the sign-in page, and that code no longer works.') },
+  { id: 'your-day', release: '3.53.0', title: en('Tell her your hours'), steps: [en('In Your day (Settings → You → About you), pick Night shift or set your work and sleep hours, then save.'), en('Send the message below in the middle of your own workday.')], ask: en('Hey, how is your night going?'), expect: en('She talks to you as someone in the middle of a workday, never "you are up late"; Today says good morning when you get up.') },
+  // 3.53.0 (F5 Easy start: only a fresh real computer shows it end to end)
+  { id: 'easy-start-windows', release: '3.53.0', title: en('Easy start on a Windows PC without Ollama'), steps: [en('On a Windows PC that never had Ollama, install Sara from Sara-Setup.exe and open it.'), en('In Connect a brain, open On this computer, read the sizes, press Download and set up, and close Sara once in the middle.')], view: '#view=today', expect: en('After Continue it goes on where it stopped; Ollama installs without a terminal, both models download, and the first chat answers with the model it picked for that PC.') },
+  { id: 'easy-start-mac', release: '3.53.0', title: en('Easy start on a Mac without Ollama'), steps: [en('On a Mac that never had Ollama, install Sara from the dmg and open it.'), en('In Connect a brain, open On this computer and press Download and set up.')], view: '#view=today', expect: en('Ollama appears in Applications and starts by itself, both models download with progress, and the first chat answers. On a small Mac the guide recommends a cloud model first.') },
   // 3.52.0
   { id: 'bring-alive', release: '3.52.0', title: en('Bring her to life'), steps: [en('On the Look page, open Her moving pictures, pick My PC or Grok, and press Bring her to life.')], view: '#view=settings:her-look', expect: en('When it is done, her picture on Today and her page plays her video loops: a blink, a small sway, and the loop never jumps.') },
   // 3.50.0

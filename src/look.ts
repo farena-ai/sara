@@ -10,6 +10,8 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, r
 import { writeFileAtomic } from './fs-util.ts';
 import { dirname, join } from 'node:path';
 import { ALIVE_DIR, ALIVE_MANIFEST, aliveVersion, bumpAliveVersion } from './alive-manifest.ts';
+import type { LookChange, LookEditEngine, LookEngineId, LookSpend } from './look-engines.ts';
+import { grokError } from './look-refusals.ts';
 
 export const EXPRESSIONS = ['default', 'happy', 'caring', 'sleepy', 'hurt', 'playful'] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
@@ -135,6 +137,8 @@ export interface LookMeta {
   source?: 'upload';
   /** 3.52: when the owner confirmed an uploaded-photo look shows an adult who agreed to be animated, or an original character (ISO time). */
   animateOk?: string;
+  /** C15: when the owner confirmed an uploaded-photo look may be sent to a picture engine other than Grok (ISO time). */
+  editOk?: string;
 }
 
 export interface SavedLook extends LookMeta {
@@ -170,6 +174,15 @@ export interface LookDeps {
    * is that one portrait (no expression frames) and single changes (outfit, place) are not offered.
    */
   textEngine?: () => { label: string; make: (prompt: string) => Promise<Buffer> } | undefined;
+  /**
+   * C15: the engine picked on the Look page for edits that keep her face, when it is not Grok Imagine
+   * (OpenAI image edits, ComfyUI image to image; src/look-engines.ts). It wins over textEngine.
+   */
+  editEngine?: () => LookEditEngine | undefined;
+  /** C15: which engines can be used now (a key, ComfyUI set up), for the picker. No network. */
+  engineReady?: () => Partial<Record<LookEngineId, boolean>>;
+  /** C15: the spend limits for a paid engine's pictures (checked before each, recorded after). */
+  spend?: LookSpend;
 }
 
 export const ADULT_ONLY = /\b(child|children|kid|kids|minor|teen|teenager|underage|toddler|baby|school ?girl|school ?boy|loli|shota|1[0-7] ?(yo|years? old))\b/i;
@@ -264,22 +277,72 @@ export class LookBuilder {
       signal: AbortSignal.timeout(180_000),
     });
     const text = await res.text();
-    if (!res.ok) {
-      let msg = text.slice(0, 300);
-      try {
-        const j = JSON.parse(text) as { error?: string | { message?: string } };
-        msg = typeof j.error === 'string' ? j.error : (j.error?.message ?? msg);
-      } catch {
-        /* raw */
-      }
-      throw new Error(`The picture service said ${res.status}: ${msg}`);
-    }
+    // C15: Grok's safety check refusing a picture is said in plain words.
+    if (!res.ok) throw new Error(grokError(res.status, text));
     const b64 = (JSON.parse(text) as { data?: { b64_json?: string }[] }).data?.[0]?.b64_json;
     if (!b64) throw new Error('The picture service returned no image.');
     return Buffer.from(b64, 'base64');
   }
 
-  #edit(from: Buffer, prompt: string, face?: Buffer): Promise<Buffer> {
+  // ---------- C15: the engine for her look ----------
+
+  #engine(): LookEditEngine | undefined {
+    return this.#d.editEngine?.();
+  }
+  /** The engine her look's edits use (grok unless another is picked). */
+  engineId(): LookEngineId {
+    return this.#engine()?.id ?? 'grok';
+  }
+  /** Dollars one picture costs on the picked engine when Sara pays it per picture (OpenAI); 0 for Grok (its own plan) and ComfyUI (free). */
+  editUsd(): number {
+    return this.#engine()?.usd ?? 0;
+  }
+  /** A paid engine: never runs on its own, and a whole set is confirmed first. */
+  paidEdits(): boolean {
+    return this.editUsd() > 0;
+  }
+  engineReady(): Partial<Record<LookEngineId, boolean>> {
+    return this.#d.engineReady?.() ?? {};
+  }
+  /** A stop (plain words) before `n` paid pictures would pass a spend limit. */
+  #spendStop(n: number): void {
+    const usd = this.editUsd() * n;
+    if (usd <= 0) return;
+    const stop = this.#d.spend?.check(usd);
+    if (stop) throw new Error(stop);
+  }
+  /** One paid picture: checked against the limits first, recorded once it is made. */
+  async #paid(eng: LookEditEngine, run: () => Promise<Buffer>): Promise<Buffer> {
+    if (eng.usd > 0) {
+      const stop = this.#d.spend?.check(eng.usd);
+      if (stop) throw new Error(stop);
+    }
+    const out = await run();
+    if (eng.usd > 0) this.#d.spend?.record(eng.usd);
+    return out;
+  }
+  /**
+   * An uploaded-photo look (made before C15, or never confirmed) asks once before it is sent to an engine
+   * other than Grok Imagine. The 3.52 animate confirmation covers it too.
+   */
+  needsUploadOk(): boolean {
+    if (!this.custom || this.engineId() === 'grok') return false;
+    const m = this.currentMeta();
+    return m.source === 'upload' && !m.editOk && !m.animateOk;
+  }
+  /** The owner's one-time confirmation for an uploaded-photo look (the look and its closet copy). */
+  confirmUpload(now = new Date()): void {
+    if (!this.custom) return;
+    const id = this.currentSavedId();
+    const next = cleanMeta({ ...this.currentMeta(), editOk: now.toISOString() });
+    writeFileAtomic(join(this.dir, 'meta.json'), JSON.stringify(next), 0o600);
+    if (id) writeFileAtomic(join(this.savedDir, id, 'meta.json'), JSON.stringify(next), 0o600);
+  }
+
+  #edit(from: Buffer, prompt: string, face: Buffer | undefined, change: LookChange, adult = false): Promise<Buffer> {
+    // C15: the engine picked on the Look page (OpenAI image edits, ComfyUI image to image).
+    const eng = this.#engine();
+    if (eng) return this.#paid(eng, () => eng.edit(from, prompt, { ...(face ? { face } : {}), change, adult }));
     // Z1: changing one thing and keeping her face needs an engine that edits a picture.
     const other = this.#d.textEngine?.();
     if (other) return Promise.reject(new Error(`${other.label} makes a picture from words only, so it can't change one part of her look and keep her face. Describe the whole look again to make a new one, or pick Grok Imagine in Settings → Pictures from her → Picture engine for outfits, places and expressions.`));
@@ -294,7 +357,7 @@ export class LookBuilder {
     if (this.status.state === 'drafting' || this.status.state === 'building') throw new Error('A picture is already being made.');
     this.status = { state: 'drafting', step: 0, total: 1 };
     try {
-      const img = await this.#edit(current, prompt, this.faceRef());
+      const img = await this.#edit(current, prompt, this.faceRef(), 'large', meta.adult === true);
       mkdirSync(dirname(this.draftFile), { recursive: true, mode: 0o700 });
       writeFileSync(this.draftFile, img, { mode: 0o600 });
       this.#writeDraftMeta(meta);
@@ -333,8 +396,11 @@ export class LookBuilder {
     try {
       const prompt = `Head-and-shoulders portrait of ${look}. An adult. Facing the viewer with a friendly, relaxed expression, eyes open, mouth closed. Cozy, softly lit room in the background. ${LOOK_STYLES[style] ?? LOOK_STYLES.illustrated}. Square format. No text, no watermark.`;
       // Z1: the picture engine the person chose makes it (Grok Imagine when none other is picked).
-      const other = this.#d.textEngine?.();
-      const img = other ? await other.make(prompt) : await this.#call('/images/generations', { prompt });
+      // C15: the engine picked for her look when it can draw from words (OpenAI); ComfyUI image to image can't.
+      const eng = this.#engine();
+      const make = eng?.make?.bind(eng);
+      const other = make ? undefined : this.#d.textEngine?.();
+      const img = eng && make ? await this.#paid(eng, () => make(prompt)) : other ? await other.make(prompt) : await this.#call('/images/generations', { prompt });
       mkdirSync(dirname(this.draftFile), { recursive: true, mode: 0o700 });
       writeFileSync(this.draftFile, img, { mode: 0o600 });
       this.#writeDraftMeta({ newFace: true, place: 'room', style: LOOK_STYLES[style] ? style : 'illustrated' });
@@ -358,8 +424,18 @@ export class LookBuilder {
     // Z1: an engine that draws from words only can't make her other expressions from this face: the look
     // is the one portrait (the app shows a single picture that breathes; switch to Grok Imagine later and
     // *Finish the look* adds the expressions).
-    const plain = Boolean(this.#d.textEngine?.());
+    const plain = !this.#engine() && Boolean(this.#d.textEngine?.());
     const total = plain ? 1 : EXPRESSIONS.length - 1 + EXPRESSIONS.length * (1 + MOUTHS.length);
+    // C15: a paid engine checks the whole set against the spend limits before the first picture.
+    if (!plain) {
+      try {
+        this.#spendStop(total);
+      } catch (err) {
+        rmSync(work, { recursive: true, force: true });
+        this.status = { state: 'failed', step: 0, total, error: (err as Error).message };
+        throw err;
+      }
+    }
     this.status = { state: 'building', step: 0, total };
     const done = () => (this.status = { ...this.status, step: this.status.step + 1 });
     const save = (rel: string, b: Buffer) => writeFileSync(join(work, rel), b, { mode: 0o600 });
@@ -370,7 +446,7 @@ export class LookBuilder {
       if (plain) done();
       await this.#pool(
         (plain ? [] : EXPRESSIONS.filter((x) => x !== 'default')).map((x) => async () => {
-          faces[x] = await this.#edit(base, EXPRESSION_EDIT[x]);
+          faces[x] = await this.#edit(base, EXPRESSION_EDIT[x], undefined, 'small');
           save(`sara/portrait-${x}.jpg`, faces[x]);
           done();
         }),
@@ -378,11 +454,11 @@ export class LookBuilder {
       await this.#pool(
         (plain ? [] : EXPRESSIONS).flatMap((x) => [
           async () => {
-            save(`sara/frames/${x}-blink.jpg`, await this.#edit(faces[x], BLINK));
+            save(`sara/frames/${x}-blink.jpg`, await this.#edit(faces[x], BLINK, undefined, 'small'));
             done();
           },
           ...MOUTHS.map((m) => async () => {
-            save(`sara/frames/${x}-${m}.jpg`, await this.#edit(faces[x], MOUTH_EDIT[m]));
+            save(`sara/frames/${x}-${m}.jpg`, await this.#edit(faces[x], MOUTH_EDIT[m], undefined, 'small'));
             done();
           }),
         ]),
@@ -424,6 +500,7 @@ export class LookBuilder {
 
   /** T65: the picture engine's name when it can't edit pictures (so no expressions or blink/talk frames). */
   noFramesEngine(): string | undefined {
+    if (this.#engine()) return undefined;
     return this.#d.textEngine?.()?.label;
   }
 
@@ -469,14 +546,19 @@ export class LookBuilder {
     rmSync(stale, { recursive: true, force: true });
   }
 
-  /** Makes only the missing frames for the current custom look, from its own expressions. */
-  async complete(): Promise<void> {
+  /**
+   * Makes only the missing frames for the current custom look, from its own expressions. `auto`: nobody
+   * pressed a button (a closet switch, dressing automatically): a paid engine never runs then.
+   */
+  async complete(o: { auto?: boolean } = {}): Promise<void> {
     if (this.status.state === 'drafting' || this.status.state === 'building') throw new Error('A look is already being made.');
     const todo = this.missingFrames();
     if (!todo.length) return;
     const noFrames = this.noFramesEngine();
     if (noFrames) throw new Error(noFramesMessage(noFrames));
+    if (o.auto && this.paidEdits()) throw new Error(paidNotAloneMessage(this.#engine()!.label));
     const total = todo.length;
+    this.#spendStop(total);
     this.status = { state: 'building', step: 0, total };
     try {
       // Missing expressions first (their frames are made from them).
@@ -486,7 +568,7 @@ export class LookBuilder {
           .filter((rel) => rel.startsWith('sara/portrait-'))
           .map((rel) => async () => {
             const x = /^sara\/portrait-(\w+)\.jpg$/.exec(rel)![1] as Exclude<Expression, 'default'>;
-            writeFileSync(join(this.dir, rel), await this.#edit(base, EXPRESSION_EDIT[x]), { mode: 0o600 });
+            writeFileSync(join(this.dir, rel), await this.#edit(base, EXPRESSION_EDIT[x], undefined, 'small'), { mode: 0o600 });
             this.status = { ...this.status, step: this.status.step + 1 };
           }),
       );
@@ -495,7 +577,7 @@ export class LookBuilder {
           const [, x, kind] = /^sara\/frames\/(\w+)-(\w+)\.jpg$/.exec(rel)!;
           const face = readFileSync(join(this.dir, x === 'default' ? 'sara-portrait.jpg' : `sara/portrait-${x}.jpg`));
           const prompt = kind === 'blink' ? BLINK : MOUTH_EDIT[kind as (typeof MOUTHS)[number]];
-          const img = await this.#edit(face, prompt);
+          const img = await this.#edit(face, prompt, undefined, 'small');
           writeFileSync(join(this.dir, rel), img, { mode: 0o600 });
           this.status = { ...this.status, step: this.status.step + 1 };
         }),
@@ -545,7 +627,7 @@ export class LookBuilder {
     await this.#editDraft(
       current,
       `${KEEP.replace('clothes, ', '').replace(where ? 'background, lighting' : '', where ? 'lighting' : '')} Only change the clothes${where ? ` and the background (${where})` : ' (and anything said below about the background)'}: ${wear}. The same person, same face and hair, same expression, same framing and art style.`,
-      { wear: OUTFITS[outfit]?.label ? `${OUTFITS[outfit].label.toLowerCase()} (${wear})` : wear, place: opts.place ?? this.currentMeta().place, ...(this.currentMeta().style ? { style: this.currentMeta().style } : {}), ...(this.currentMeta().source === 'upload' ? { source: 'upload' as const } : {}), ...(adult ? { adult: true } : {}) },
+      { wear: OUTFITS[outfit]?.label ? `${OUTFITS[outfit].label.toLowerCase()} (${wear})` : wear, place: opts.place ?? this.currentMeta().place, ...(this.currentMeta().style ? { style: this.currentMeta().style } : {}), ...(this.currentMeta().source === 'upload' ? { source: 'upload' as const } : {}), ...(this.currentMeta().editOk ? { editOk: this.currentMeta().editOk } : {}), ...(adult ? { adult: true } : {}) },
     );
   }
 
@@ -735,7 +817,14 @@ export function cleanMeta(m: LookMeta): LookMeta {
   // 3.52: an uploaded-photo look stays marked, and the owner's one-time OK to animate it stays with it.
   if (m.source === 'upload') out.source = 'upload';
   if (typeof m.animateOk === 'string' && !Number.isNaN(Date.parse(m.animateOk))) out.animateOk = new Date(m.animateOk).toISOString();
+  // C15: the owner's OK to send an uploaded-photo look to a picture engine other than Grok stays with it.
+  if (typeof m.editOk === 'string' && !Number.isNaN(Date.parse(m.editOk))) out.editOk = new Date(m.editOk).toISOString();
   return out;
+}
+
+/** C15: why a paid engine didn't make her missing pictures on its own. */
+export function paidNotAloneMessage(engine: string): string {
+  return `${engine} is paid per picture, so her missing pictures are never made on their own: press Add the new mouth shapes on the Look page.`;
 }
 
 /** T65: what the Look page and the buttons say when the picture engine can't make blink/talk frames. */

@@ -39,19 +39,19 @@ const fail = (status: number, reason: string, message: string): never => {
   throw new FeedError(status, reason, message);
 };
 
-async function guard(url: string, lookup: OpenFeedOptions['lookup']): Promise<URL> {
+async function guard(url: string, lookup: OpenFeedOptions['lookup'], what: 'feed' | 'page', words: FetchWords): Promise<URL> {
   try {
-    return await checkPublicTarget(url, { what: 'feed', ...(lookup ? { lookup } : {}) });
+    return await checkPublicTarget(url, { what, ...(lookup ? { lookup } : {}) });
   } catch (err) {
     if (isPrivateLocalError(err)) throw err;
     const code = (err as { code?: TargetRefusal }).code;
-    return fail(400, 'address', (code && ADDRESS[code]) || ADDRESS.invalid);
+    return fail(400, 'address', (code && words.address[code]) || words.address.invalid);
   }
 }
 
 /** The body, at most FEED.maxBytes (the declared length is checked first; the stream is cut past it). */
-async function readCapped(res: Response, signal: AbortSignal): Promise<Uint8Array> {
-  const tooLarge = () => fail(413, 'too-large', en('The feed is too large (over 2 MB).'));
+async function readCapped(res: Response, signal: AbortSignal, words: FetchWords): Promise<Uint8Array> {
+  const tooLarge = () => fail(413, 'too-large', words.tooLarge);
   const declared = Number(res.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > FEED.maxBytes) {
     await res.body?.cancel().catch(() => {});
@@ -66,7 +66,7 @@ async function readCapped(res: Response, signal: AbortSignal): Promise<Uint8Arra
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (signal.aborted) fail(504, 'timeout', en('The feed took too long to answer.'));
+      if (signal.aborted) fail(504, 'timeout', words.timeout);
       if (done) break;
       size += value.byteLength;
       if (size > FEED.maxBytes) {
@@ -142,40 +142,61 @@ export function parseFeed(src: string, base: URL): { title: string; items: FeedI
   return { title: plain(kid(channel, 'title')), items };
 }
 
-/** Open (or Reload) one feed: the guarded fetch, then the parse. Private local mode: PrivateLocalError, no request. */
-export async function openFeed(url: string, opts: OpenFeedOptions = {}): Promise<Snapshot> {
-  if (privateLocalOn()) checkOutbound(url, 'feed');
-  const signal = AbortSignal.timeout(opts.timeoutMs ?? FEED.timeoutMs);
-  const first = await guard(url, opts.lookup);
+/** E6: the words of a guarded fetch's refusals (F7's article opener has its own; src/read-together-place.ts). */
+export interface FetchWords { address: Record<TargetRefusal, string>; timeout: string; network: string; redirects: string; status: string; tooLarge: string }
+const FEED_WORDS: FetchWords = {
+  address: ADDRESS,
+  timeout: en('The feed took too long to answer.'),
+  network: en("Couldn't reach the feed."),
+  redirects: en('The feed sent Sara on to too many other addresses.'),
+  status: en("The feed's site answered with an error."),
+  tooLarge: en('The feed is too large (over 2 MB).'),
+};
+
+/**
+ * E6's guarded fetch (F7 reuses it for one web article): https public targets only, every redirect
+ * checked again (at most 3), 10 s in all, 2 MB, no cookies or credentials. Private local mode:
+ * PrivateLocalError, no request.
+ */
+export async function fetchPublic(url: string, o: { what: 'feed' | 'page'; accept: string; words: FetchWords } & OpenFeedOptions): Promise<{ first: URL; target: URL; bytes: Uint8Array; contentType: string }> {
+  if (privateLocalOn()) checkOutbound(url, o.what);
+  const signal = AbortSignal.timeout(o.timeoutMs ?? FEED.timeoutMs);
+  const first = await guard(url, o.lookup, o.what, o.words);
   let target = first;
   for (let hop = 0; ; hop++) {
     let res: Response;
     try {
-      res = await netFetch(target.href, { redirect: 'manual', signal, headers: { 'user-agent': 'Sara-Feeds/1', accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1' } });
+      res = await netFetch(target.href, { redirect: 'manual', signal, headers: { 'user-agent': o.what === 'feed' ? 'Sara-Feeds/1' : 'Sara-Reader/1', accept: o.accept } });
     } catch (err) {
       if (isPrivateLocalError(err)) throw err;
-      if (signal.aborted) return fail(504, 'timeout', en('The feed took too long to answer.'));
-      return fail(502, 'network', en("Couldn't reach the feed."));
+      if (signal.aborted) return fail(504, 'timeout', o.words.timeout);
+      return fail(502, 'network', o.words.network);
     }
     const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
     if (location) {
       await res.body?.cancel().catch(() => {});
-      if (hop >= FEED.maxRedirects) fail(502, 'redirects', en('The feed sent Sara on to too many other addresses.'));
+      if (hop >= FEED.maxRedirects) fail(502, 'redirects', o.words.redirects);
       let next: string;
       try {
         next = new URL(location, target).href;
       } catch {
-        return fail(400, 'address', ADDRESS.invalid);
+        return fail(400, 'address', o.words.address.invalid);
       }
-      target = await guard(next, opts.lookup);
+      target = await guard(next, o.lookup, o.what, o.words);
       continue;
     }
     if (!res.ok) {
       await res.body?.cancel().catch(() => {});
-      return fail(502, 'status', en("The feed's site answered with an error."));
+      return fail(502, 'status', o.words.status);
     }
-    const bytes = await readCapped(res, signal);
-    const parsed = parseFeed(new TextDecoder('utf-8').decode(bytes), target);
-    return { url: first.href, host: target.hostname.replace(/^\[|\]$/g, ''), title: parsed.title || target.hostname, rev: createHash('sha256').update(bytes).digest('hex'), items: parsed.items, at: (opts.now?.() ?? new Date()).toISOString() };
+    const contentType = res.headers.get('content-type') ?? '';
+    return { first, target, bytes: await readCapped(res, signal, o.words), contentType };
   }
+}
+
+/** Open (or Reload) one feed: the guarded fetch, then the parse. Private local mode: PrivateLocalError, no request. */
+export async function openFeed(url: string, opts: OpenFeedOptions = {}): Promise<Snapshot> {
+  const { first, target, bytes } = await fetchPublic(url, { ...opts, what: 'feed', words: FEED_WORDS, accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1' });
+  const parsed = parseFeed(new TextDecoder('utf-8').decode(bytes), target);
+  return { url: first.href, host: target.hostname.replace(/^\[|\]$/g, ''), title: parsed.title || target.hostname, rev: createHash('sha256').update(bytes).digest('hex'), items: parsed.items, at: (opts.now?.() ?? new Date()).toISOString() };
 }

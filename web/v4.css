@@ -295,6 +295,13 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
   /* + now starts the bottom row: its menu opens on that side. */
   #composer .composer-menu { left: 8px; right: auto; }
 }
+/* T77: on a phone, while she works (Stop shows) and you type, the text gets the whole first row:
+   Stop and the split Send beside it squeezed it to a sliver, and its cursor slid out of sight. */
+@media (max-width: 760px) {
+  #composer:has(#stop:not([hidden])):has(#input:not(:placeholder-shown)) { flex-wrap: wrap; row-gap: 2px; }
+  #composer:has(#stop:not([hidden])):has(#input:not(:placeholder-shown)) > textarea#input { flex: 1 0 100%; }
+  #composer:has(#stop:not([hidden])):has(#input:not(:placeholder-shown)) > .plus-wrap { margin-right: auto; }
+}
 @media (max-width: 760px) {
   .cmp-model-wrap { display: none; }
   .cmp-model-pop { left: 4px; width: calc(100vw - 24px); max-height: 60vh; }
@@ -355,3 +362,34 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 .alive-items li[data-state="done"] { color: var(--text-2, inherit); }
 .alive-items li[data-state="making"] { font-weight: 600; }
 .alive-auto-row { display: block; margin: 8px 0 4px; }
+/* T76: Settings → You → Your day (web/my-day.js). */
+.md-week-wrap { overflow-x: auto; }
+.md-week { border-collapse: collapse; font-size: 0.9em; }
+.md-week th, .md-week td { padding: 2px 6px; text-align: left; white-space: nowrap; }
+.md-week input[type="time"] { width: auto; }
+/* T77: Suggest my next message (web/next-ask.js). Computers: greyed in the empty box, on one line. */
+#composer #input.next-ask-on::placeholder { color: var(--text-3); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Phones and tablets: a chip above the box; a tap puts it in the box (it is never sent by the tap). */
+.next-ask-chip { display: flex; align-items: center; gap: 6px; max-width: 780px; margin: 0 auto 6px; width: calc(100% - 48px); }
+.next-ask-chip[hidden] { display: none; }
+.next-ask-chip .next-ask-label { flex: none; }
+.next-ask-chip .next-ask-use { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; min-height: 40px; padding: 6px 12px; border: 1px dashed var(--line); border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-size: 13.5px; font-style: italic; text-align: left; }
+.next-ask-chip .next-ask-use:hover, .next-ask-chip .next-ask-use:focus-visible { color: var(--text-1); border-color: var(--acc-line); }
+.next-ask-chip .next-ask-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-ask-chip .next-ask-close { flex: none; width: 40px; height: 40px; }
+@media (max-width: 760px) {
+  .next-ask-chip { width: calc(100% - 16px); }
+}
+/* T70 (F11, web/token-recovery.js): "Lost your token?", the recovery codes, the reset notice. */
+.recover-box { display: grid; gap: 8px; margin: 4px 0 8px; text-align: left; }
+.recover-box p { margin: 6px 0; }
+.rec-codes { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-control, 10px); background: var(--surface-1, transparent); }
+.rec-codes-list { margin: 6px 0; padding-left: 28px; font-family: var(--font-mono, monospace); font-size: 14px; columns: 2 12em; user-select: all; }
+.rec-codes-list li { margin: 2px 0; }
+.td-recovery { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1, transparent); }
+.td-recovery p { margin: 4px 0; }
+.su-recovery { margin: 12px 0; }
+.rec-box { margin: 12px 0; }
+.rec-notice { position: fixed; left: 50%; top: calc(12px + var(--safe-t, 0px)); transform: translateX(-50%); z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; max-width: min(640px, calc(100vw - 24px)); padding: 12px 14px; background: var(--surface-2); color: var(--text-1); border: 1px solid var(--warn); border-radius: 8px; box-shadow: var(--elev-2); font-size: 14px; }
+.rec-notice > span { flex: 1 1 260px; }
+.rec-notice .claimed-token { flex: 1 1 100%; margin: 0; }

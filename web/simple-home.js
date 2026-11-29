@@ -56,6 +56,10 @@ export async function openSimpleHome() {
   panel();
   const h = new Date().getHours();
   $('#sh-hello').textContent = h < 12 ? t('Good morning.') : h < 18 ? t('Good afternoon.') : t('Good evening.');
+  // T76: by the person's own day when it is set (a night worker's morning is at 4 pm).
+  const key = await ctx.api('/my-day').then((r) => r.greetingKey).catch(() => undefined);
+  const hello = { morning: t('Good morning.'), afternoon: t('Good afternoon.'), evening: t('Good evening.'), late: t('Hello.') }[key];
+  if (hello) $('#sh-hello').textContent = hello;
 }
 
 /** Shows (or hides, with no children) the panel under the buttons. */

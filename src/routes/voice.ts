@@ -365,12 +365,12 @@ export function createVoiceRoutes(ctx: RouteCtx): RouteHandler {
     // Phase 26: calls from her (Settings → Voice → Calls from her).
     if (a === 'calls' && app.calls) {
       const calls = app.calls;
-      if (!b && method === 'GET') return send(res, 200, { rules: callRules(app), ring: calls.current ?? null });
+      if (!b && method === 'GET') return send(res, 200, { rules: callRules(app, { saved: true }), ring: calls.current ?? null });
       if (!b && method === 'PUT') {
         const body = await readJson(req);
         let next: CallRules;
         try {
-          next = cleanCallRules(body, callRules(app));
+          next = cleanCallRules(body, callRules(app, { saved: true }));
         } catch (err) {
           throw as400(err);
         }

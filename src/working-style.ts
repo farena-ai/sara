@@ -24,6 +24,7 @@ import { proactiveSettings, inQuiet } from './life.ts';
 import { zonedParts } from './planner.ts';
 import { policy } from './policy-profile.ts';
 import { importedOther, type Conversation, type StoredMessage } from './store.ts';
+import { learnDay, myDayOf } from './my-day.ts';
 import { spaceOf, type Space } from './work-profile.ts';
 
 export const STYLE = { halfLifeDays: 45, heldAt: 0.5, fadeBelow: 0.35, retireBelow: 0.15, stated: 0.9, noteChars: 700, hoursMin: 20, hoursDays: 5, hoursShare: 0.6, seenKeepDays: 60 } as const;
@@ -162,7 +163,7 @@ const LINE: Record<string, (d: string, who: string) => string> = {
   'hours:morning': (_d, who) => `${who} usually writes in the morning (local time).`,
   'hours:afternoon': (_d, who) => `${who} usually writes in the afternoon (local time).`,
   'hours:evening': (_d, who) => `${who} usually writes in the evening (local time).`,
-  'hours:night': (_d, who) => `${who} usually writes late at night (local time).`,
+  'hours:night': (_d, who) => `${who} usually writes at night (local time); that is ${who}'s normal time, not a late one.`,
 };
 const NOTICED: Record<string, (d: string) => string> = {
   'reply-length:short': () => "I've noticed you prefer short answers; I'll keep them short. Say if not.",
@@ -180,7 +181,7 @@ const NOTICED: Record<string, (d: string) => string> = {
   'hours:morning': () => "I've noticed you usually write in the morning. Say if that's wrong.",
   'hours:afternoon': () => "I've noticed you usually write in the afternoon. Say if that's wrong.",
   'hours:evening': () => "I've noticed you usually write in the evening. Say if that's wrong.",
-  'hours:night': () => "I've noticed you usually write late at night. Say if that's wrong.",
+  'hours:night': () => "I've noticed you usually write at night. Say if that's wrong.",
 };
 const SHORT: Record<string, (d: string) => string> = {
   'reply-length:short': () => 'short answers', 'reply-length:long': () => 'more detail',
@@ -282,9 +283,11 @@ CREATE TABLE IF NOT EXISTS working_style_meta (key TEXT PRIMARY KEY, value TEXT 
 
   /** The per-turn pass over one of his own messages. Returns the beliefs it touched. */
   learnFrom(conv: Conversation, msg: StoredMessage, turn: Partial<TurnOptions>): Belief[] {
-    if (msg.role !== 'user' || msg.conversationId !== conv.id || !this.#conversationOk(conv, turn, true)) return [];
+    if (msg.role !== 'user' || msg.conversationId !== conv.id) return [];
     const meta = msg.meta ?? {};
     if (meta.importedFrom !== undefined || meta.untrusted === true || meta.herPast === true) return [];
+    this.#learnDay(conv, msg, turn);
+    if (!this.#conversationOk(conv, turn, true)) return [];
     const side = spaceOf(this.#app, conv);
     this.#db.prepare('INSERT OR IGNORE INTO working_style_seen (message_id, conversation_id, side, at) VALUES (?, ?, ?, ?)').run(msg.id, conv.id, side, this.#app.now().toISOString());
     const out: Belief[] = [];
@@ -293,6 +296,19 @@ CREATE TABLE IF NOT EXISTS working_style_meta (key TEXT PRIMARY KEY, value TEXT 
       if (b) out.push(b);
     }
     return out;
+  }
+
+  /**
+   * T76: their work and sleep hours from a plain statement ("I work nights"), saved as the person's day
+   * (src/my-day.ts; every companion of the person goes by it). The same conversation gates as the rest,
+   * but its own switch (Settings, You, About you, Your day) instead of this page's.
+   */
+  #learnDay(conv: Conversation, msg: StoredMessage, turn: Partial<TurnOptions>): void {
+    const app = this.#app;
+    if (app.demo || app.offRecord || app.settings.get().memory?.enabled === false || DENIED.some((k) => Object.hasOwn(turn, k))) return;
+    if (conv.partner || !['chat', 'coding'].includes(conv.mode) || !CHANNEL.test(conv.channel) || conv.private || conv.archivedAt || importedOther(conv)) return;
+    if (conv.channelKey?.startsWith('room:') || (conv.channel.startsWith('telegram') && conv.channelKey?.startsWith('-'))) return;
+    learnDay(app.settings as never, msg.content, msg.id, app.now());
   }
 
   /** One observation as evidence. Refuses anything outside the fixed traits or touching an excluded topic. */
@@ -389,7 +405,9 @@ CREATE TABLE IF NOT EXISTS working_style_meta (key TEXT PRIMARY KEY, value TEXT 
     const side = spaceOf(this.#app, conv);
     const who = this.#app.settings.get().ownerName?.trim().slice(0, 40) || 'the owner';
     const here = (b: Belief) => b.side === side && (b.scope === 'everywhere' || (b.scope === 'project' && conv.projectId !== null && b.scopeKey === String(conv.projectId)) || (b.scope === 'channel' && b.scopeKey === conv.channel));
-    const all = this.list().filter((b) => here(b) && !excludedTopic(b.domain));
+    // T76: with the person's day set, it says more than the hours she noticed.
+    const daySet = myDayOf(this.#app.settings.get()) !== null;
+    const all = this.list().filter((b) => here(b) && !excludedTopic(b.domain) && !(daySet && b.trait === 'hours'));
     const use = all.filter((b) => b.status === 'held' || b.status === 'confirmed').sort((a, b) => Number(b.status === 'confirmed') - Number(a.status === 'confirmed') || b.confidence - a.confidence);
     const now = this.#app.now().toISOString();
     const extra: string[] = [];

@@ -27,6 +27,7 @@ import { followUps, followUpsNote, datesNote, selectMemories } from './memory.ts
 import { threadsNote } from './life.ts';
 import { isForgotten, localDate, memorySettings } from './memory-worker.ts';
 import { describeInner } from './inner.ts';
+import { dayNote, dayShiftMin } from './my-day.ts';
 import { legacyInnerConversation, ownerEvidenceConversation } from './owner-evidence.ts';
 import { ADULT_OFF_NOTE, CRISIS_RESOURCES, CRISIS_SYSTEM_NOTE, detectCrisis, detectMinorSexualContent, disclosureDue, disclosureText, MINOR_BLOCK_REPLY } from './safety.ts';
 import { CONFLICT } from './bond.ts';
@@ -585,12 +586,13 @@ export class LiveCall {
       now,
       timeZone: s.timeZone,
       ownerName: s.ownerName,
+      theirDay: dayNote(s, now),
       safetyNotes: [...(this.#crisis ? [CRISIS_SYSTEM_NOTE] : []), ...(scope ? scope.sections.safetyNotes : [ADULT_OFF_NOTE])],
       tools: [],
       // Spoken: the same pick as a typed turn, without the bracket notes.
       memories: scope?.memoryInput && app.memory ? selectMemories(app.memory, { ...scope.memoryInput, notes: false }).text : undefined,
       day: inner ? app.life?.get(localDate(now.toISOString(), s.timeZone)) : undefined,
-      inner: inner ? describeInner(inner, now, s.timeZone, owner, { gapHours: null, daysKnown: daysKnown(app.store, now, s.timeZone), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }) : undefined,
+      inner: inner ? describeInner(inner, now, s.timeZone, owner, { shiftMin: dayShiftMin(s, now), gapHours: null, daysKnown: daysKnown(app.store, now, s.timeZone), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }) : undefined,
       dates: app.memory && memCfg.enabled ? datesNote(app.memory, localDate(now.toISOString(), s.timeZone)) : undefined,
       threads: inner ? threadsNote(app.life) : undefined,
       ...bondContext(app, inner?.closeness),

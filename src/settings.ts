@@ -45,6 +45,8 @@ export interface Settings {
   ownerName?: string;
   /** IANA time zone used for Sara's sense of time. */
   timeZone?: string;
+  /** T76: the person's own work and sleep hours (src/my-day.ts); shared by every companion of this space. */
+  myDay?: import('./my-day.ts').MyDay;
   /** When the owner accepted the AI and content disclosure (ISO time). */
   disclosureAcceptedAt?: string;
   /** The first-run setup guide was finished or skipped (Phase 10). */
@@ -132,6 +134,10 @@ export interface Settings {
   precise?: { checks?: Partial<import('./diagnostics.ts').PreciseSettings['checks']>; refs?: Partial<import('./diagnostics.ts').PreciseSettings['refs']> };
   /** T53: look in her memory and on the web before she answers a factual question (default 'auto'). */
   lookFirst?: 'auto' | 'offer' | 'off';
+  /** F12 (src/grok-search.ts): the Grok subscription may use its own web and X search instead of hers (off by default). */
+  grokWebSearch?: boolean;
+  /** T77: Suggest my next message (src/next-ask.ts): every chat, project chats only (default) or off; `paid` = also on a model that charges per use. */
+  nextAsk?: { mode?: 'on' | 'projects' | 'off'; paid?: boolean };
   /** Model tests (src/model-tests.ts): `autoNew` tests new models on the owner's own hardware after a list refresh (off by default). */
   modelTests?: { autoNew?: boolean };
   /** S1: Meaning search was set by itself once (src/meaning-auto.ts); after that it is the owner's to turn on or off. */

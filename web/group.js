@@ -2,6 +2,8 @@
 // banter, private), the room's settings (saved as you change them), and who-said-what on the
 // bubbles (her face, name and colour). The round itself streams through app.js runStream, which
 // calls speakerHeader() for each reply. See docs/GROUP_CHATS.md.
+// C24: the strip under the title (who is here, who is writing now, the linked chats), adding and
+// removing members in the settings, and linking a Telegram group or Discord channel.
 import { t } from './naming.js';
 import { choices } from './kit.js';
 
@@ -51,7 +53,8 @@ const STYLE_HINT = {
 function renderMembers() {
   const box = $('#gc-members');
   const cur = ctx.current();
-  const locked = Boolean(dlg.editing);
+  // C24: members can change later too (2 to 4); a round that is running has to end first.
+  const locked = Boolean(dlg.editing && ctx.busy?.());
   box.replaceChildren(
     ...ctx.companions().map((c) => {
       const b = document.createElement('button');
@@ -71,9 +74,12 @@ function renderMembers() {
       if (c.id === cur) b.append(Object.assign(document.createElement('small'), { className: 'muted', textContent: t('talking to now') }));
       b.addEventListener('click', () => {
         if (locked) return;
+        const before = dlg.picked;
         dlg.picked = on ? dlg.picked.filter((x) => x !== c.id) : dlg.picked.length >= 4 ? dlg.picked : [...dlg.picked, c.id];
         renderMembers();
         syncCreate();
+        // In a room's settings the line-up saves as it changes, once it is 2 to 4 again.
+        if (dlg.editing && dlg.picked !== before && dlg.picked.length >= 2) void autosave({ members: dlg.picked });
       });
       return b;
     }),
@@ -82,7 +88,7 @@ function renderMembers() {
 
 function syncCreate() {
   const n = dlg.picked.length;
-  $('#gc-count').textContent = t('{n} of 2 to 4 picked', { n });
+  $('#gc-count').textContent = dlg.editing && n < 2 ? t('Pick at least two to save') : t('{n} of 2 to 4 picked', { n });
   $('#gc-create').disabled = !dlg.editing && (n < 2 || n > 4);
   $('#gc-style-hint').textContent = t(STYLE_HINT[$('#gc-style').value] ?? STYLE_HINT.fits);
   // Phase 114 (§3.4): the value in words (0 calm, 1 some, 2 lively).
@@ -106,6 +112,7 @@ export function openGroupDialog(conv = null) {
   $('#gc-error').textContent = '';
   renderMembers();
   syncCreate();
+  void renderLinks();
   $('#group-dialog').showModal();
   if (!room) $('#gc-title').focus();
 }
@@ -122,6 +129,104 @@ async function autosave(patch) {
     await ctx.loadConversations();
   } catch (err) {
     $('#gc-error').textContent = err.message;
+  }
+}
+
+const BRIDGE_NAME = { telegram: 'Telegram', discord: 'Discord' };
+
+/** C24: the linked chats of the room being edited, and the list to link one more. */
+async function renderLinks() {
+  const box = $('#gc-links-box');
+  if (!dlg.editing) return void (box.hidden = true);
+  box.hidden = false;
+  const room = dlg.editing.room;
+  const list = $('#gc-links');
+  list.replaceChildren(
+    ...(room.links ?? []).map((l) => {
+      const li = document.createElement('li');
+      const name = document.createElement('span');
+      name.textContent = `${BRIDGE_NAME[l.bridge] ?? l.bridge}: ${l.title}`;
+      const off = document.createElement('button');
+      off.type = 'button';
+      off.className = 'ghost small';
+      off.textContent = t('Unlink');
+      off.addEventListener('click', () => void setLink('DELETE', l.bridge, l.key));
+      li.append(name, off);
+      return li;
+    }),
+  );
+  const pick = $('#gc-link-pick');
+  let places = [];
+  try {
+    places = (await ctx.api('/groups/places')).places ?? [];
+  } catch {
+    places = [];
+  }
+  const free = places.filter((x) => x.linkedTo !== room.id);
+  pick.replaceChildren(
+    Object.assign(document.createElement('option'), { value: '', textContent: t('Pick a Telegram group or Discord channel…') }),
+    ...free.map((x) => Object.assign(document.createElement('option'), { value: `${x.bridge}|${x.key}`, textContent: `${BRIDGE_NAME[x.bridge] ?? x.bridge}: ${x.title}${x.linkedTo ? ` (${t('linked to another group chat')})` : ''}` })),
+  );
+  pick.disabled = !free.length;
+  $('#gc-links-none').hidden = places.length > 0;
+}
+
+async function setLink(method, bridge, key) {
+  if (!dlg.editing) return;
+  try {
+    const r = await ctx.api(`/groups/${dlg.editing.room.id}/links`, { method, body: { bridge, key } });
+    dlg.editing.room = r.room;
+    ctx.onRoom?.(r.room);
+    $('#gc-saved').textContent = method === 'DELETE' ? t('Unlinked.') : t('Linked.');
+    $('#gc-error').textContent = '';
+  } catch (err) {
+    $('#gc-error').textContent = err.message;
+  }
+  await renderLinks();
+}
+
+// ---------- C24: the strip under the title ----------
+let stripConv = null;
+
+/** Who is in the open group chat (faces and names), and its linked chats; hidden for other chats. */
+export function groupStrip(conv) {
+  const strip = $('#group-strip');
+  if (!strip) return;
+  stripConv = isGroup(conv) ? conv : null;
+  strip.hidden = !stripConv;
+  if (!stripConv) return;
+  const room = stripConv.group ?? { members: [], links: [] };
+  $('#group-strip-list').replaceChildren(
+    ...room.members.map((m) => {
+      const li = document.createElement('li');
+      li.className = `group-strip-member spk-${Number(m.color) % 4}${m.gone ? ' gone' : ''}`;
+      li.dataset.member = m.id;
+      const img = document.createElement('img');
+      img.className = 'spk-face';
+      img.src = faceUrl(m.id);
+      img.alt = '';
+      img.loading = 'lazy';
+      const name = document.createElement('span');
+      name.className = 'spk-name';
+      name.textContent = m.name;
+      const now = document.createElement('span');
+      now.className = 'group-strip-now';
+      li.append(img, name, now);
+      return li;
+    }),
+  );
+  const links = (room.links ?? []).map((l) => `${BRIDGE_NAME[l.bridge] ?? l.bridge}: ${l.title}`);
+  $('#group-strip-links').textContent = links.length ? t('Also on {places}', { places: links.join(', ') }) : '';
+}
+
+/** Marks who is writing now (null: nobody, the round is over). */
+export function speakingNow(sp) {
+  for (const li of document.querySelectorAll('#group-strip-list .group-strip-member')) {
+    const on = Boolean(sp) && li.dataset.member === sp.id;
+    li.classList.toggle('speaking', on);
+    li.querySelector('.group-strip-now').textContent = on ? t('writing…') : '';
+    if (on) li.setAttribute('aria-current', 'true');
+    else li.removeAttribute('aria-current');
   }
 }
 
@@ -146,6 +251,11 @@ async function create() {
 export function initGroups(opts) {
   Object.assign(ctx, opts);
   $('#new-group').addEventListener('click', () => openGroupDialog());
+  $('#group-strip-edit')?.addEventListener('click', () => stripConv && openGroupDialog(stripConv));
+  $('#gc-link-pick').addEventListener('change', () => {
+    const [bridge, key] = $('#gc-link-pick').value.split('|');
+    if (bridge && key) void setLink('POST', bridge, key);
+  });
   $('#gc-create').addEventListener('click', () => void create());
   $('#gc-style').addEventListener('change', () => {
     syncCreate();

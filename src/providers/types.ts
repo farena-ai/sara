@@ -98,6 +98,11 @@ export interface ChatRequest {
    * OpenAI-compatible endpoint ignores it, so the request goes to Ollama's own /api/chat.
    */
   numCtx?: number;
+  /**
+   * F12 (src/grok-search.ts): the Grok subscription may use its own web and X search in this call
+   * ("Let Grok search the web itself", checked by the turn). Other providers ignore it.
+   */
+  selfSearch?: boolean;
 }
 
 /** Streamed output: text deltas as they arrive; tool calls once fully assembled. */
@@ -124,7 +129,15 @@ export type StreamEvent =
    * X1: why the model stopped, when it was not on its own: 'length' = the reply hit the output limit
    * (a tool call being written then is incomplete), 'refusal' = the provider's safety system declined.
    */
-  | { type: 'stop'; reason: 'length' | 'refusal' };
+  | { type: 'stop'; reason: 'length' | 'refusal' }
+  /** F12: the model searched the web (or X) itself, inside its own program: what for and what came back. */
+  | { type: 'self_search'; query?: string; sources: { url: string; title?: string }[] }
+  /**
+   * F12: a command-line agent finished: how many model steps it took and what tools it reached for
+   * (`searchTool` = Grok's extra search_tool step before one of Sara's tools; `builtins` = its own
+   * tools that were called anyway). For the debug log, so turn time can be compared.
+   */
+  | { type: 'agent_steps'; steps: number; searchTool: number; useTool: number; saraCalls: number; selfSearches: number; builtins: string[]; ms: number };
 
 /**
  * 'chatgpt' = ChatGPT plan via Sign in with ChatGPT; 'claude-code' / 'grok-cli' = subscription

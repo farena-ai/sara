@@ -30,6 +30,9 @@ const openSettings = (...a) => ctx.openSettings(...a);
 const openWizard = (...a) => ctx.openWizard(...a);
 const renderMessages = (...a) => ctx.renderMessages(...a);
 const runStarter = (...a) => ctx.runStarter(...a);
+/** F5 Easy start (web/easy-start.js), lent by app.js: { paint(box, h), stop() }. */
+const stopEasyStart = () => ctx?.easyStart?.stop();
+const paintEasyStart = (box, h) => Promise.resolve(ctx?.easyStart?.paint(box, h) ?? false);
 let state = null;
 let firstRun = null;
 let modelCache = null;
@@ -109,6 +112,7 @@ function suWay(way) {
     b.setAttribute('aria-checked', String(on));
     $(`#${b.getAttribute('aria-controls')}`).hidden = !on;
   }
+  if (way === 'local') suEasyPaint();
 }
 
 /** Phase 114 (PL1c, F7/F8): step 2's choice cards: keep her, a ready-made character, or make my own (Create your companion opens after setup). */
@@ -228,6 +232,8 @@ function suStepFour() {
     void openRoutines(su.path === 'coding' ? 'ci-watch' : 'morning-brief');
   };
   foldFirstRun($('#su-checkin'));
+  // T70 (F11): the recovery codes, made on this last step (web/token-recovery.js).
+  void import('./token-recovery.js').then((m) => m.paintSetupNudge(), () => {});
 }
 
 export async function openSetup(info) {
@@ -339,6 +345,7 @@ function suShowLocal(found) {
   const box = $('#su-found');
   box.hidden = !found;
   $('#su-local-none').hidden = Boolean(found);
+  suEasy(found);
   if (!found) return;
   suWay('local');
   // Phase 114 (F4): the models on that computer, counted as Models → On this computer counts them.
@@ -351,6 +358,47 @@ function suShowLocal(found) {
   su.useLocal = go;
   go.addEventListener('click', () => suConnect({ id: 'ollama-local', label: t('Ollama on this computer'), kind: 'openai-compatible', baseUrl: found.url, local: true, needsKey: false }));
   box.append(go);
+}
+
+/**
+ * F5 Easy start (web/easy-start.js): no Ollama here, or Ollama with no model yet: "Set it up for me"
+ * shows this computer, what would be downloaded and its size; only its button downloads. When the
+ * models are there, the guide connects them as Use it does, with the downloaded model picked.
+ */
+function suEasy(found) {
+  const box = $('#su-easy');
+  if (!box) return;
+  su.easy = !found || (!found.models && !found.cloud);
+  box.hidden = !su.easy;
+  stopEasyStart();
+  box.replaceChildren();
+  // Painted when On this computer is opened (it looks at the hardware and asks ollama.com the size).
+  if (su.easy && su.way === 'local') suEasyPaint();
+}
+function suEasyPaint() {
+  const box = $('#su-easy');
+  if (!box || !su.easy || box.childElementCount) return;
+  void paintEasyStart(box, {
+    api,
+    el,
+    onReady: async (model) => {
+      const info = await api('/setup?detect').catch(() => null);
+      const here = info?.ollama?.[0];
+      suShowLocal(here);
+      if (here) await suConnect({ id: 'ollama-local', label: t('Ollama on this computer'), kind: 'openai-compatible', baseUrl: here.url, local: true, needsKey: false }, undefined, { prefer: model });
+    },
+    onCloud: () => {
+      const signed = Object.values(su.info?.subscriptions ?? {}).some(Boolean);
+      if (signed) return suWay('subs');
+      suWay('key');
+      const sel = $('#su-preset');
+      if ([...sel.options].some((o) => o.value === 'ollama-cloud')) sel.value = 'ollama-cloud';
+      suKeyHelp();
+      $('#su-key-box').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    },
+  }).then((ok) => {
+    if (!ok) box.hidden = true;
+  });
 }
 
 /**
@@ -368,7 +416,7 @@ function suSaveDefault(model) {
   return su.saved;
 }
 
-async function suConnect(config, apiKey) {
+async function suConnect(config, apiKey, opts = {}) {
   const run = ++su.connect;
   ++su.ping;
   su.provider = null;
@@ -404,7 +452,8 @@ async function suConnect(config, apiKey) {
     su.coderPick = rec && rec.providerId === config.id && models.includes(rec.model) ? rec.model : '';
     // E7: no graphics card here: an Ollama Cloud model (or a small one) over a big model on the processor.
     const noGpu = su.info?.gpu === false && Boolean(config.local);
-    const pick = su.path === 'coding' && su.coderPick ? su.coderPick : suggestModel(models, { noGpu });
+    // F5: the model Easy start just downloaded for this computer is the pick.
+    const pick = opts.prefer && models.includes(opts.prefer) ? opts.prefer : su.path === 'coding' && su.coderPick ? su.coderPick : suggestModel(models, { noGpu });
     fillModelOptions($('#su-model'), view, '', { pick });
     $('#su-model').value = pick;
     const counted = countWords(modelCounts(models), Boolean(config.local), t);
@@ -554,6 +603,7 @@ export function initSetupWizard(c) {
     if (su.recovery && !$('#setup').open) return suRecoverClosed();
     su.ping++;
     su.connect++;
+    stopEasyStart();
   });
   // Phase 114 (F3): Connect a brain later (Getting started keeps the step).
   $('#su-later').addEventListener('click', () => {

@@ -5,6 +5,35 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.53.0 (2026-11-29): Back in without the server, and her day follows yours
+
+- New: "Lost your token?" on the sign-in page gets you back in without the server, with a recovery code, an email link or a code in her Telegram or Discord chat. The recovery codes are ten one-time codes made in Setup, Today or Settings → Devices and sign-in; the link comes from your own mailbox to a recovery address you confirmed; the new owner token is shown once.
+- New: when the owner token is reset from the sign-in page, every signed-in device and her chat are told when and from where. "This wasn't me" (or replying "not me" in the chat) signs everything out.
+- New: with a passkey and no token at hand, Settings → Devices and sign-in can now make a new owner token confirmed with the passkey.
+- New: Your day (Settings → You → About you) holds your work and sleep hours for every companion: Days, Evenings, Night shift or your own hours for each weekday. She also learns them when you tell her, like "I work nights".
+- Fixed: she no longer says you are up late when you work nights and told her so. Late now means late for you, her good morning comes when you get up, and what she sends first, calls and the morning briefing wait while you sleep.
+- New: Suggest my next message: when she has just answered in a project, coding or task chat, your likely next message shows greyed in the message box; Tab puts it in the box and Enter sends it (on a phone, tap the suggestion). Only shown when it is clear what comes next, never sent by itself, never in private or off-the-record chats. Settings → Models & usage → Default model: On, Only in projects and tasks (the default) or Off, and whether it may use a model that charges per use (off).
+- Fixed: the message box no longer hides the line you are typing on when it gets narrower or wider without a key press (on a phone while she works, turning the phone, the side panel); on a phone, what you type while she works gets the whole row.
+- New: group chats can be linked to a Telegram group or a Discord channel her bot is in (the group chat's settings, Linked chats). When someone there names the bot or one of the companions, the group answers there, each companion with her name in front. Other people get answers only when that chat app answers others, and their words are never taken as yours.
+- New: add or remove companions in a group chat after it starts. A new member hears the chat from when she joins; one who leaves keeps what she heard. People joining or leaving a linked Telegram group show as a line in the chat (on Discord: joins, when the server's welcome line is in the linked channel).
+- New: photos work in group chats (from the app and from linked chats); every companion in the room sees them.
+- New: in a group chat, a look-up tool that needs your OK asks you (only on your own messages); from a linked chat the card goes to your private chat with the bot, never to the group.
+- New: on a phone, a group chat shows who is in it and who is writing now under the title, with a Members button for its settings.
+- New: reading together works with any document she has read (PDFs, Word, web pages, e-books), opens beside the chat (a sheet on a phone), and has a Web page tab for one article.
+- New: she gets your place plus a little of the text around it, and she can point at a passage: the view scrolls there and marks it.
+- New: "Where were we": a chat remembers where you stopped reading together (never the text), and Resume opens it there again.
+- New: Easy start. With no Ollama on the computer, the first-run guide's On this computer shows what the computer is (system, memory, graphics card, free disk) and offers Set it up for me: Ollama from ollama.com (checked before it opens), the memory search model and a talking model sized for that computer, every size shown first and nothing downloaded until you press the button, with progress, Cancel, Continue after a stop and plain words when something fails. A small computer is pointed to a free cloud model or your subscription first.
+- New: her outfits, moods and one-part changes can be made with OpenAI images (your OpenAI API key, paid per picture, with its own monthly limit of $5 unless you change it) or with ComfyUI on your own PC (free and private), not only Grok Imagine. Pick the engine on the Look page; Grok Imagine stays the default.
+- New: the Look page says what each picture engine costs and where it runs, asks before a whole new set on a paid engine (with the price), and asks once before a look made from an uploaded photo goes to another engine. A paid engine never makes pictures on its own.
+- Fixed: when a picture engine's safety check turns a look picture down, the Look page says so in plain words instead of showing the raw error.
+- New: on Windows her commands run at low integrity: they can't read Sara's data folder or vault key and can't change files outside the workspace (other files stay readable, so she still asks before every command).
+- New: on Windows and on a Mac without its sandbox, a command that names Sara's data folder or vault key is turned away, and commands never get her own secrets in their environment.
+- New: the macOS sandbox also hides the system keychains from her commands.
+- New: Settings and the doctor say in plain words how safe commands are on this computer ("How safe are commands here").
+- Fixed: on a Grok subscription her replies no longer make Grok reach for its own file, search and shell tools (useless there and a wasted step); only her own tools are offered.
+- New: on a Grok subscription her most-used tools (her memory, reminders, web search) are reached in one step instead of two.
+- New: Settings → Subscriptions → Grok: "Let Grok search the web itself" (off by default). Grok then uses its own web and X search and names its sources; never in private chats, private local mode or adult chats, and what it finds counts as other people's words.
+
 ## 3.52.0 (2026-11-28): She comes alive: video loops from her look, everywhere and in calls
 
 - New: she can come alive in short video loops made from her own look: idle (breathing, a blink, a small sway), listening, a greeting and a laugh, plus a loop for each mood if you like. On the Look page, "Bring her to life" makes them on your own computer with ComfyUI (free) or with Grok Imagine video (paid per clip, shown before anything is made), in the background, with pause and cancel. Each loop starts and ends on her picture, so it repeats without a jump. Loops stay with each look in the closet and are kept in backups.

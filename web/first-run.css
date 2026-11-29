@@ -70,6 +70,14 @@
   #messages .empty-start { max-width: 100%; padding: 0 var(--s-4); }
 }
 
+/* F5 Easy start (web/easy-start.js): this computer, what would be downloaded, progress. */
+#setup .es-box { display: grid; gap: var(--s-2); margin-bottom: var(--s-3); padding: var(--s-3); border: 1px solid var(--hairline-strong); border-radius: var(--r-3); background: var(--surface-2); }
+#setup .es-box p, #setup .es-list { margin: 0; }
+#setup .es-list { padding-left: var(--s-4); }
+#setup .es-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+#setup .es-actions button { min-height: 44px; }
+#setup .es-bar { flex: none; width: 100%; }
+#setup .es-fail { color: var(--danger); }
 /* ---------- V2 · first run (V1 §5): calm cards without emoji tiles outside Sara Classic ---------- */
 :where(:root:not([data-palette="classic"])) #setup .su-path-icon { display: none; }
 :where(:root:not([data-palette="classic"])) #setup .su-path-card { min-height: 72px; align-content: start; }

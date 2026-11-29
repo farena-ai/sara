@@ -31,11 +31,11 @@ export const TAINT_CARRY_TURNS = 2;
 interface StoredLike {
   role: string;
   content?: string;
-  meta?: { name?: unknown; status?: unknown } | null;
+  meta?: { name?: unknown; status?: unknown; selfSearch?: unknown } | null;
 }
 
 /**
- * True when an outside-words tool answered within the last TAINT_CARRY_TURNS messages from the
+ * True when an outside-words tool answered (or the model searched the web itself) within the last TAINT_CARRY_TURNS messages from the
  * person (the conversation as stored before the new message is added).
  */
 export function carriedTaint(messages: readonly StoredLike[], turns: number = TAINT_CARRY_TURNS): boolean {
@@ -47,6 +47,8 @@ export function carriedTaint(messages: readonly StoredLike[], turns: number = TA
       continue;
     }
     if (m.role === 'tool' && (m.meta?.status ?? 'ok') === 'ok' && outsideWordsTool(String(m.meta?.name ?? ''))) return true;
+    // F12 (src/grok-search.ts): the model searched the web itself (its notice is what is stored of it).
+    if (m.role === 'notice' && m.meta?.selfSearch === true) return true;
   }
   return false;
 }

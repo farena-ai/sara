@@ -100,6 +100,8 @@ export class WebTurn {
   readonly blocked = new Set<string>();
   /** Addresses a search result or a fetched page gave (never refused as guesses). */
   readonly known = new Set<string>();
+  /** F12: the searches Grok ran itself in this reply (src/grok-search.ts sourcesLine). */
+  readonly selfSearches: import('./grok-search.ts').SelfSearchHit[] = [];
   readonly canResearch: boolean;
 
   constructor(o: { canResearch?: boolean } = {}) {

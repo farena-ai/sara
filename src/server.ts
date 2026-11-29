@@ -25,6 +25,7 @@ import { speechOf } from './speech.ts';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { DEVICE_TOKEN_PREFIX, deviceLabel, LoginLimiter, OwnerAuth, SESSION_COOKIE } from './auth.ts';
 import { createDeviceGate } from './device-gate.ts';
+import { createRecoveryRoutes } from './routes/recovery.ts';
 import { hostedView } from './hosted.ts';
 import { cleanLimits as cleanMemberLimits, COST_LIMITS, HouseholdError, INVITE_HOURS, LEAVING_DAYS, MESSAGE_LIMITS, memberRouteCheck, type MemberRecord, type ModelPick, type PairRegistry } from './household.ts';
 import type { FirstClaim } from './claim.ts';
@@ -43,6 +44,7 @@ import { contextFill, primeBudget, runTurn, type TurnOptions, type AppContext, t
 import { realOf } from './companion-access.ts';
 import { PENDING_LINES, PendingInputs, pendingFor, whileBusySettings } from './pending.ts';
 import { answerAside } from './btw.ts';
+import { suggestNextAsk } from './next-ask.ts';
 import { nextSession, parseCommand, runCommand, type BridgeAdapter } from './bridges/commands.ts';
 import { roomChip, roomOfConversation, roomsByKey } from './bridges/rooms.ts';
 import { cameraState, FRAME_MAX_BYTES, SAFETY_PAUSE_MS, VideoSessions, videoSettings } from './video.ts';
@@ -57,6 +59,8 @@ import { cleanTags, CONVERSATION_MODES, Store, type Conversation, type Conversat
 import { titleView } from './titles.ts';
 import { clampBanter, GROUP_CHANNEL, groupRooms, isGroupChannel, MAX_MEMBERS, MIN_MEMBERS, TURN_STYLES, type GroupRoom, type TurnStyle } from './group.ts';
 import { runGroupRound, type RoundMember } from './group-round.ts';
+import { changeMembers, MembersError } from './group-members.ts';
+import { linkablePlaces } from './bridges/group-room.ts';
 import { ToolRegistry } from './tools/registry.ts';
 import { clip } from './tools/types.ts';
 import { exportAll } from './export.ts';
@@ -86,6 +90,7 @@ import { createPreciseRoutes } from './routes/precise.ts';
 import { createSecondOpinionRoutes } from './routes/second-opinion.ts';
 import { createLeanRoutes } from './routes/lean.ts';
 import { createGetStartedRoutes } from './routes/get-started.ts';
+import { createEasyStartRoutes } from './routes/easy-start.ts';
 import { sharedReleases } from './download.ts';
 import { createWorkProfileRoutes } from './routes/work-profile.ts';
 import { compactNow, foldView, listFolds } from './compact.ts';
@@ -131,6 +136,7 @@ import { createMeetingRoutes } from './routes/meetings.ts';
 import { createBizRoutes } from './routes/biz.ts';
 import { createBizPackRoutes } from './routes/bizpack.ts';
 import { createMyDetailsRoutes } from './routes/my-details.ts';
+import { createMyDayRoutes } from './routes/my-day.ts';
 import { createWritingRoutes } from './routes/writing.ts';
 import { createFactsRoutes } from './routes/facts.ts';
 import { createWorkRoutes } from './routes/work.ts';
@@ -279,6 +285,8 @@ export interface ServerOptions extends UsageReportOptions {
   spaceId?: string;
   /** Phase 71: whether anyone on this server has a passkey (the sign-in page offers passkey sign-in). */
   anyPasskeys?: () => boolean;
+  /** T70 (tests): how the recovery emails go out (default: the owner's own mailbox, src/routes/recovery.ts). */
+  recoveryMail?: (m: { to: string; subject: string; body: string }) => Promise<void>;
   /** V0.8: OpenID Connect sign-in shared by every space (src/home-sso.ts; made here when absent). */
   sso?: HomeSso;
   /** Phase 72: her Alexa skill, shared by every space (main.ts routes each linked Alexa to its person). */
@@ -513,7 +521,7 @@ export function createSaraServer(opts: ServerOptions): Server {
   const DEMO_WRITES = new Set(['conversations', 'disclosure', 'logout', 'demo', 'reports', 'boards']);
   /** Security review: routes an app signed in with a device code may not use (sign-in settings, devices, approving apps). */
   // Phase 100: 'agents' (A2A keys and peers) too. EC4/EC5: the audit trail and the policy.
-  const DEVICE_TOKEN_DENIED = new Set(['devices', 'device', 'security', 'passkey', 'two-step', 'owner-token', 'pair', 'other-apps', 'hands', 'agents', 'hooks', 'deliveries', 'operations', 'audit', 'policy', 'prereqs', 'isolation', 'crews', 'team-runs', 'workers', 'triggers', 'secrets', 'data-rights', 'readiness', 'phone-helper', 'app-updates', 'member-tools', 'sso']);
+  const DEVICE_TOKEN_DENIED = new Set(['devices', 'device', 'security', 'passkey', 'two-step', 'owner-token', 'pair', 'other-apps', 'hands', 'agents', 'hooks', 'deliveries', 'operations', 'audit', 'policy', 'prereqs', 'isolation', 'crews', 'team-runs', 'workers', 'triggers', 'secrets', 'data-rights', 'readiness', 'phone-helper', 'app-updates', 'member-tools', 'sso', 'recovery']);
   /**
    * X0: what an app signed in with a device code may read but not change: what runs on the server
    * (tool servers start a program, add-ons, tool permissions, code changes) and backups, which hold
@@ -524,7 +532,7 @@ export function createSaraServer(opts: ServerOptions): Server {
    * EC4: route groups whose changes get an audit row. Approvals are recorded by the chat (with the
    * tool name) and policy changes by the policy store, so each action writes exactly one row.
    */
-  const AUDITED = new Set(['support', 'remote-repair', 'repair', 'team-runs', 'messages', 'family', 'booking', 'accounting', 'work', 'inbox', 'login', 'logout', 'sso', 'passkey', 'two-step', 'owner-token', 'pair', 'device', 'devices', 'security', 'claim', 'household', 'settings', 'tools', 'providers', 'subscriptions', 'local-models', 'private-local', 'adult', 'store', 'plugins', 'packs', 'skills', 'mcp', 'search', 'backups', 'export', 'import', 'history-import', 'movein', 'bridges', 'chats', 'alexa', 'agents', 'hooks', 'other-apps', 'hands', 'computer', 'google', 'mail', 'spotify', 'companion-access', 'github', 'github-watch', 'ssh', 'home', 'access', 'desktop-apps', 'safety-check', 'sandbox', 'security-pass', 'threat-model', 'redteam', 'budgets', 'precise', 'persist', 'lean', 'operations', 'deliveries', 'companions', 'voice', 'push', 'phone', 'wake', 'audit', 'isolation', 'crews', 'workers', 'triggers', 'automations', 'errands', 'goal-plans', 'money', 'bizpack', 'phone-calls', 'my-details', 'writing', 'facts', 'memory-tidy', 'working-style', 'readiness', 'worktrees', 'coding-depth', 'workspaces', 'app-updates', 'trips', 'data-sources', 'doc-studio', 'extension', 'market', 'records']);
+  const AUDITED = new Set(['support', 'remote-repair', 'repair', 'team-runs', 'messages', 'family', 'booking', 'accounting', 'work', 'inbox', 'login', 'logout', 'sso', 'passkey', 'two-step', 'owner-token', 'pair', 'device', 'devices', 'security', 'claim', 'household', 'settings', 'tools', 'providers', 'subscriptions', 'local-models', 'private-local', 'adult', 'store', 'plugins', 'packs', 'skills', 'mcp', 'search', 'backups', 'export', 'import', 'history-import', 'movein', 'bridges', 'chats', 'alexa', 'agents', 'hooks', 'other-apps', 'hands', 'computer', 'google', 'mail', 'spotify', 'companion-access', 'github', 'github-watch', 'ssh', 'home', 'access', 'desktop-apps', 'safety-check', 'sandbox', 'security-pass', 'threat-model', 'redteam', 'budgets', 'precise', 'persist', 'lean', 'operations', 'deliveries', 'companions', 'voice', 'push', 'phone', 'wake', 'audit', 'isolation', 'crews', 'workers', 'triggers', 'automations', 'errands', 'goal-plans', 'money', 'bizpack', 'phone-calls', 'my-details', 'writing', 'facts', 'memory-tidy', 'working-style', 'readiness', 'worktrees', 'coding-depth', 'workspaces', 'app-updates', 'trips', 'data-sources', 'doc-studio', 'extension', 'market', 'records', 'recovery', 'my-day']);
   const VERB: Record<string, string> = { POST: 'do', PUT: 'change', PATCH: 'change', DELETE: 'remove' };
   const auditRequest = (req: IncomingMessage, res: ServerResponse, method: string, parts: string[]) => {
     const dev = deviceTokenOf(req);
@@ -905,6 +913,8 @@ export function createSaraServer(opts: ServerOptions): Server {
       const a = companionApp(id);
       return { id, name: a?.persona.name ?? '?', color: i, ...(a ? {} : { gone: true }) };
     }),
+    // C24: the Telegram groups and Discord channels linked to it.
+    links: (room.links ?? []).map((l) => ({ bridge: l.bridge, key: l.key, title: l.title })),
   });
   /** The room a group conversation belongs to, with each member's own copy of it. */
   function roomOf(conv: Conversation): { room: GroupRoom; members: RoundMember[] } | undefined {
@@ -929,9 +939,11 @@ export function createSaraServer(opts: ServerOptions): Server {
     return room ? { group: roomView(room) } : {};
   };
   /** One round in a group chat, streamed like a turn (each reply starts with a `speaker` event). */
-  async function streamGroup(res: ServerResponse, conv: Conversation, content: string): Promise<void> {
+  async function streamGroup(res: ServerResponse, conv: Conversation, content: string, photos: string[] = []): Promise<void> {
     const r = roomOf(conv);
     if (!r) throw new HttpError(404, 'This group chat is gone.');
+    // C24: a companion who left the room keeps her copy to read, but nobody answers there.
+    if (!r.room.members.includes(app.companionId ?? 'main')) throw new HttpError(409, 'She left this group chat. Open it from one of its members to write there.');
     if (r.members.length < MIN_MEMBERS) throw new HttpError(400, 'This group chat needs at least two of its companions.');
     const rs = rooms();
     if (rs.isBusy(r.room.id) || active.has(conv.id)) throw new HttpError(409, 'The group is still answering. Wait for them or press Stop.');
@@ -946,7 +958,9 @@ export function createSaraServer(opts: ServerOptions): Server {
     active.set(conv.id, turn);
     app.events?.publish({ type: 'turn', conversationId: conv.id, state: 'started' });
     try {
-      for await (const ev of runGroupRound({ room: r.room, rooms: rs, members: r.members, viewerId: app.companionId ?? 'main', text: content, signal: controller.signal })) {
+      // C24: photos: the viewer's copy has them already; every other member keeps a copy of her own.
+      const images = photos.length ? groupPhotos(r.members, photos) : undefined;
+      for await (const ev of runGroupRound({ room: r.room, rooms: rs, members: r.members, viewerId: app.companionId ?? 'main', text: content, signal: controller.signal, ...(images ? { images } : {}) })) {
         if (ev.type === 'speaker') {
           turn.status = 'thinking';
           turn.detail = ev.speaker?.name ?? '';
@@ -960,6 +974,27 @@ export function createSaraServer(opts: ServerOptions): Server {
       app.events?.publish({ type: 'turn', conversationId: conv.id, state: 'ended' });
       if (!res.writableEnded) res.end();
     }
+  }
+
+  /** C24: the viewer's saved photos, copied into each other member's own uploads (upload ids per member). */
+  function groupPhotos(members: RoundMember[], photos: string[]): Record<string, string[]> {
+    const out: Record<string, string[]> = {};
+    for (const m of members) {
+      if (m.app === app) {
+        out[m.id] = photos;
+        continue;
+      }
+      out[m.id] = photos.flatMap((id) => {
+        const f = app.uploads?.get(id);
+        if (!f || !m.app.uploads) return [];
+        try {
+          return [m.app.uploads.saveBytes(readFileSync(f.path)).id];
+        } catch {
+          return [];
+        }
+      });
+    }
+    return out;
   }
 
   function trackActivity(turn: ActiveTurn, ev: ChatEvent): void {
@@ -1186,6 +1221,8 @@ export function createSaraServer(opts: ServerOptions): Server {
   const leanRoutes = createLeanRoutes(ctx);
   // R2: the guided setup, the sample space and the starter packs (src/routes/get-started.ts).
   const getStartedRoutes = createGetStartedRoutes(ctx);
+  // F5: Easy start, Ollama and the right models for this computer from the first-run guide (src/routes/easy-start.ts).
+  const easyStartRoutes = createEasyStartRoutes(ctx);
   const workProfileRoutes = createWorkProfileRoutes(ctx);
   // Phase 121: the safety check-up and the routines gallery (src/routes/safety-check.ts, src/routes/routines.ts).
   const safetyCheckRoutes = createSafetyCheckRoutes(ctx);
@@ -1241,6 +1278,8 @@ export function createSaraServer(opts: ServerOptions): Server {
   const bizPackRoutes = createBizPackRoutes(ctx);
   // N4: Settings → You → My details, each person's own (src/routes/my-details.ts).
   const myDetailsRoutes = createMyDetailsRoutes(ctx);
+  // T76: the person's own day (src/routes/my-day.ts).
+  const myDayRoutes = createMyDayRoutes(ctx);
   // S11: Write like a person, each person's own (src/routes/writing.ts).
   const writingRoutes = createWritingRoutes(ctx);
   // N6: Settings → You → What Sara knows, each person's own (src/routes/facts.ts).
@@ -1348,6 +1387,8 @@ export function createSaraServer(opts: ServerOptions): Server {
   const appUpdateRoutes = createAppUpdateRoutes(ctx);
   // Phase 127: companion packs (src/routes/packs.ts).
   const packRoutes = createPackRoutes(ctx);
+  // T70 (F11): "Lost your token?" (src/routes/recovery.ts, src/recovery.ts).
+  const recoveryRoutes = createRecoveryRoutes({ app, auth, opts, spaceId, limiter, gate, prunePush, confirmIdentity: confirmIdentityFor });
   app.hands?.onStop((conversationId) => active.get(conversationId)?.controller.abort());
 
   async function api(req: IncomingMessage, res: ServerResponse, method: string, parts: string[]): Promise<void> {
@@ -1559,6 +1600,9 @@ export function createSaraServer(opts: ServerOptions): Server {
       res.setHeader('set-cookie', cookie(session.value, session.maxAgeSeconds));
       return send(res, 200, { ok: true });
     }
+
+    // T70 (F11): getting back in without the token (recovery codes, a link by email, a code in her chat).
+    if (a === 'recovery' && (await recoveryRoutes.publicRoutes(req, res, method, parts, cookie))) return;
 
     if (a === 'logout' && method === 'POST') {
       sameSiteOnly();
@@ -1772,6 +1816,8 @@ export function createSaraServer(opts: ServerOptions): Server {
     // cookie is SameSite=Strict, so another site's form can't sign in here anyway.
     // U4.25: the browser extension's own page posts with its chrome-extension:// origin (bearer token only, no cookies).
     if (method !== 'GET' && !isSameOrigin(req) && !(a === 'phone' && b === 'share' && req.headers.origin === 'null') && !((a === 'ext' || a === 'device') && extOrigin(req.headers.origin) && !cookie)) throw new HttpError(403, 'Cross-origin request refused.');
+    // T70: recovery codes, the recovery address and "This wasn't me" (the web app only; not on the demo).
+    if (a === 'recovery' && (await recoveryRoutes.routes(req, res, method, parts))) return;
 
     // Demo (app review): the reviewer code unlocks live calls for this demo session.
     if (a === 'demo' && b === 'call-code' && method === 'POST' && opts.demo) {
@@ -1841,6 +1887,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if ((await secondOpinionRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await leanRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await getStartedRoutes(req, res, method, parts)) !== NEXT) return;
+    if ((await easyStartRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await workProfileRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await safetyCheckRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await routineRoutes(req, res, method, parts)) !== NEXT) return;
@@ -1878,6 +1925,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if ((await bizRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await bizPackRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await myDetailsRoutes(req, res, method, parts)) !== NEXT) return;
+    if ((await myDayRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await extensionRoutes.routes(req, res, method, parts)) !== NEXT) return;
     if ((await writingRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await factsRoutes(req, res, method, parts)) !== NEXT) return;
@@ -2307,11 +2355,17 @@ export function createSaraServer(opts: ServerOptions): Server {
       const ip = clientIp(req, opts.trustProxy);
       if (limiter.blocked(ip)) throw new HttpError(429, 'Too many attempts. Try again later.');
       let token: string;
-      try {
-        token = auth.rotateToken(String(body.current ?? ''), { clearPasskeys: body.keepPasskeys !== true });
-      } catch (err) {
-        limiter.fail(ip);
-        throw as400(err);
+      if (!body.current && (body.passkey || body.code)) {
+        // T70 (F11): signed in with a passkey and no token at hand: a passkey (or the two-step code) confirms it.
+        confirmIdentityFor(req, body, { passkey: true });
+        token = auth.rotateTokenConfirmed({ clearPasskeys: !body.passkey && body.keepPasskeys !== true });
+      } else {
+        try {
+          token = auth.rotateToken(String(body.current ?? ''), { clearPasskeys: body.keepPasskeys !== true });
+        } catch (err) {
+          limiter.fail(ip);
+          throw as400(err);
+        }
       }
       const session = auth.createSession(deviceLabel(req.headers['user-agent']));
       prunePush();
@@ -2372,6 +2426,8 @@ export function createSaraServer(opts: ServerOptions): Server {
       const cm = opts.companions;
       if (!cm || opts.demo) throw new HttpError(403, 'Not available in the demo.');
       if (!b && method === 'GET') return send(res, 200, { rooms: rooms().list().map(roomView), styles: TURN_STYLES });
+      // C24: the Telegram groups and Discord channels she has been in (the main companion's bridges), for linking.
+      if (b === 'places' && !c && method === 'GET') return send(res, 200, { places: linkablePlaces(cm.main.app, rooms()) });
       if (!b && method === 'POST') {
         const body = await readJson(req);
         const ids = Array.isArray(body.members) ? [...new Set(body.members.map((x) => String(x)))] : [];
@@ -2391,13 +2447,38 @@ export function createSaraServer(opts: ServerOptions): Server {
         const body = await readJson(req);
         const title = body.title !== undefined ? String(body.title).replace(/\s+/g, ' ').trim().slice(0, 80) || room.title : undefined;
         const turnStyle = body.turnStyle !== undefined && (TURN_STYLES as readonly string[]).includes(String(body.turnStyle)) ? (String(body.turnStyle) as TurnStyle) : undefined;
-        const updated = rooms().update(b, { ...(title ? { title } : {}), ...(turnStyle ? { turnStyle } : {}), ...(body.banter !== undefined ? { banter: clampBanter(body.banter) } : {}) })!;
+        let updated = rooms().update(b, { ...(title ? { title } : {}), ...(turnStyle ? { turnStyle } : {}), ...(body.banter !== undefined ? { banter: clampBanter(body.banter) } : {}) })!;
+        // C24: who is in it can change (2 to 4; a new member's copy starts now, a removed one keeps hers).
+        if (Array.isArray(body.members)) {
+          try {
+            updated = changeMembers(rooms(), updated, body.members.map((x) => String(x)), (id) => cm.get(id)?.app).room;
+          } catch (err) {
+            if (err instanceof MembersError) throw new HttpError(400, err.message);
+            throw err;
+          }
+        }
         if (title) for (const id of room.members) {
           const a = companionApp(id);
           const copy = a?.store.findChannelConversation(GROUP_CHANNEL, room.id);
           if (a && copy) a.store.updateConversation(copy.id, { title });
         }
         return send(res, 200, { room: roomView(updated) });
+      }
+      // C24: link a Telegram group or Discord channel to the room, or unlink it.
+      if (b && c === 'links' && (method === 'POST' || method === 'DELETE')) {
+        const room = rooms().get(b);
+        if (!room) throw new HttpError(404, 'This group chat is gone.');
+        const body = await readJson(req);
+        const bridge = String(body.bridge ?? '');
+        const key = String(body.key ?? '');
+        if (method === 'DELETE') {
+          if (!(room.links ?? []).some((l) => l.bridge === bridge && l.key === key)) throw new HttpError(404, 'That chat is not linked to this group chat.');
+          rooms().unlink(bridge, key);
+          return send(res, 200, { room: roomView(rooms().get(b)!) });
+        }
+        const place = linkablePlaces(cm.main.app, rooms()).find((x) => x.bridge === bridge && x.key === key);
+        if (!place) throw new HttpError(400, 'She has not been in that group or channel yet. Write to her there once, then link it.');
+        return send(res, 200, { room: roomView(rooms().link(b, { bridge: place.bridge, key: place.key, title: place.title }, app.now())!) });
       }
     }
     if (a === 'conversations') {
@@ -2714,12 +2795,14 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (c === 'messages' && method === 'POST' && isGroupChannel(conv.channel)) {
           requireDisclosure(req);
           const body = await readJson(req);
-          if ((Array.isArray(body.images) && body.images.length) || (Array.isArray(body.docs) && body.docs.length)) throw new HttpError(400, 'Photos and documents can’t be sent in group chats yet.');
+          // C24: photos work in group chats (each member sees them); documents not yet.
+          if (Array.isArray(body.docs) && body.docs.length) throw new HttpError(400, 'Documents can’t be sent in group chats yet.');
           if (body.background === true) throw new HttpError(400, 'Group chats answer in the app only for now.');
-          const content = String(body.content ?? '').trim();
-          if (!content) throw new HttpError(400, 'Message is empty');
-          if (content.length > 100_000) throw new HttpError(413, 'Message too long');
-          return streamGroup(res, conv, content);
+          const typed = String(body.content ?? '').trim();
+          const hasPhotos = Array.isArray(body.images) && body.images.length > 0;
+          if (!typed && !hasPhotos) throw new HttpError(400, 'Message is empty');
+          if (typed.length > 100_000) throw new HttpError(413, 'Message too long');
+          return streamGroup(res, conv, typed || '(photo)', savePhotos(body.images));
         }
         if ((c === 'retry' || c === 'continue') && method === 'POST' && isGroupChannel(conv.channel)) throw new HttpError(400, 'Regenerate, edit and continue aren’t available in group chats yet.');
         // Phase 116 (BR2 §5.10): what waits while she works, and side questions.
@@ -2760,6 +2843,12 @@ export function createSaraServer(opts: ServerOptions): Server {
           const r = await answerAside(cx, conv, q, { owner: !conv.partner });
           if (!r.ok) throw new HttpError(r.status, r.key);
           return send(res, 200, { text: r.text, model: r.model, local: r.local, ...(r.crisis ? { crisis: true } : {}) });
+        }
+        // T77: Suggest my next message: one short guess after her last reply (src/next-ask.ts). Never sends anything.
+        if (c === 'next-ask' && !parts[3] && method === 'POST') {
+          requireDisclosure(req);
+          if (opts.demo) return send(res, 200, { text: null, why: 'off' });
+          return send(res, 200, await suggestNextAsk(cx, conv, { offRecord }));
         }
         if (c === 'messages' && method === 'POST') {
           requireDisclosure(req);

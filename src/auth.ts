@@ -9,6 +9,7 @@ import { writeFileAtomic } from './fs-util.ts';
 import { StartupError } from './settings.ts';
 import { newTotpSecret, otpauthUrl, verifyTotp } from './totp.ts';
 import type { StoredPasskey } from './webauthn.ts';
+import type { RecoveryData } from './recovery.ts';
 
 const FILE = 'owner.json';
 /** The last owner file that was saved whole: used if owner.json is ever found damaged. */
@@ -74,6 +75,8 @@ interface OwnerFile {
   setupPending?: true;
   /** Phase 121: when the owner token was made (set by every new token from 2.54 on; older files have none, and none is invented). */
   tokenAt?: string;
+  /** T70 (F11): recovery codes, the recovery address and one-time links (hashes only; src/recovery.ts). */
+  recovery?: RecoveryData;
 }
 
 export interface DeviceView {
@@ -253,9 +256,40 @@ export class OwnerAuth {
       if (this.#owner.passkeys) owner.passkeys = this.#owner.passkeys;
       if (this.#owner.totp) owner.totp = this.#owner.totp;
     }
+    // T70: recovery codes and the recovery address are the owner's way back in: a new token keeps them.
+    if (this.#owner.recovery) owner.recovery = this.#owner.recovery;
     this.#owner = owner;
     this.#save();
     return token;
+  }
+
+  // ---------- T70 (F11): getting back in without the server (src/recovery.ts) ----------
+
+  /** The recovery data in this owner file (changed in place, then saveRecovery). */
+  get recovery(): RecoveryData {
+    return (this.#owner.recovery ??= {});
+  }
+
+  saveRecovery(): void {
+    this.#save();
+  }
+
+  /**
+   * A new owner token from a recovery way on the sign-in page. Unlike resetToken, signed-in devices
+   * stay signed in (they are told, and can sign everything out with "This wasn't me"); passkeys and
+   * two-step sign-in stay as they were.
+   */
+  recoverToken(): string {
+    const token = `${this.#prefix}${randomBytes(24).toString('base64url')}`;
+    this.#owner.tokenHash = sha256(token);
+    this.#owner.tokenAt = this.#now().toISOString();
+    this.#save();
+    return token;
+  }
+
+  /** When a signed-in device signed in (undefined when it is not signed in). */
+  sessionCreatedAt(id: string | undefined): string | undefined {
+    return id ? this.#owner.sessions?.find((x) => x.id === id && !x.pending)?.createdAt : undefined;
   }
 
   // ---------- Phase 24: passkeys ----------
@@ -328,6 +362,11 @@ export class OwnerAuth {
   /** New owner token from the app: the current one must be given; all devices are signed out. */
   rotateToken(current: string, opts: { clearPasskeys?: boolean } = {}): string {
     if (!this.verifyToken(current)) throw new Error('That is not the current owner token.');
+    return this.rotateTokenConfirmed(opts);
+  }
+
+  /** T70: the same after the caller checked it's the owner another way (a passkey or the two-step code). */
+  rotateTokenConfirmed(opts: { clearPasskeys?: boolean } = {}): string {
     const passkeys = this.#owner.passkeys;
     const token = this.resetToken();
     // A new token is for "someone may have had access": passkeys go too unless asked to keep them.

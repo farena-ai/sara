@@ -207,7 +207,8 @@ export class WardrobeWorker {
     this.last = { at: this.#app.now().toISOString(), scenario, look: name };
     this.#app.events?.publish({ type: 'look' });
     // A look saved before newer frames existed gets them in the background (if pictures can be made).
-    if (this.#app.look?.missingFrames().length) void this.#app.look.complete().catch(() => {});
+    // C15: never on a paid picture engine by itself (look.complete refuses then).
+    if (this.#app.look?.missingFrames().length) void this.#app.look.complete({ auto: true }).catch(() => {});
   }
 }
 

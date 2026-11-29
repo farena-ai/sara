@@ -346,8 +346,8 @@ async function openDoc(id, { quiet = false, page = 0 } = {}) {
   $('#lib-doc-download').parentElement.querySelector('.pc-save')?.remove();
   addSaveButtons($('#lib-doc-download').parentElement, { url: `/api/library/${d.id}/file`, name: d.name });
   $('#lib-doc-keep').hidden = d.keep;
-  // E5: Read together (text and Markdown documents she keeps).
-  $('#lib-doc-together').hidden = !(d.keep && !d.readOnly && d.status === 'ready' && ['text', 'markdown'].includes(d.kind));
+  // E5: Read together (F7: any document she keeps and has read: PDFs, Word, web pages, e-books too).
+  $('#lib-doc-together').hidden = !(d.keep && !d.readOnly && d.status === 'ready' && d.passages > 0);
   // U4.28: Edit picture… (web/media-studio.js).
   const edit = $('#lib-doc-edit');
   if (edit) {

@@ -11,6 +11,8 @@ import { randomUUID } from 'node:crypto';
 import { containerRunArgv, containerUser } from '../container.ts';
 import { egressAllowlist, engineEnv, openEgress, sandboxNode } from '../egress-run.ts';
 import { privateLocalOn } from '../net-guard.ts';
+import { privatePathGuard, scrubCommandEnv } from './command-guard.ts';
+import { checkLauncher, ensureLow, ensureReadable, labelLow, lowRunEnv, prepareLowRun, type LowRun } from './low-run.ts';
 
 /**
  * The workspace is HOME for commands, so this acts as git's global config: a default identity and
@@ -139,8 +141,12 @@ export interface SandboxInfo {
   /** 'user' mode: the unprivileged account commands run as. */
   uid?: number;
   gid?: number;
-  /** 'seatbelt' mode: Sara's data folder, which commands may not read. */
+  /** 'seatbelt' mode: Sara's data folder, which commands may not read. C30: also on Windows and on
+   * a Mac without a working sandbox, for the path guard and the environment scrub. */
   dataDir?: string;
+  /** C30, Windows: commands run at low integrity (src/tools/low-run.ts); the mode stays 'none'
+   * (she still asks before every command) because other files stay readable. */
+  lowRun?: LowRun;
 }
 
 /** EC8: the sandbox for things that are not run in a container (the container's native fallback). */
@@ -166,11 +172,17 @@ export function detectSandbox(preference: SandboxPreference = 'auto', network = 
     const probe = existsSync(SANDBOX_EXEC) ? spawnSync(SANDBOX_EXEC, ['-p', '(version 1)(allow default)', '/usr/bin/true'], { timeout: 5000 }) : undefined;
     if (probe?.status === 0) return { mode: 'seatbelt', network, ...(opts.dataDir ? { dataDir: opts.dataDir } : {}), detail: "macOS sandbox: only the workspace writable; your home folder (documents, keys, mail) and Sara's data hidden." };
     if (preference !== 'auto') throw new Error('Sandbox required but the macOS sandbox (sandbox-exec) is not working.');
-    return { mode: 'none', network, detail: `The macOS sandbox (sandbox-exec) isn't working. ${noSandboxNote('darwin')}` };
+    return { mode: 'none', network, ...(opts.dataDir ? { dataDir: opts.dataDir } : {}), detail: `The macOS sandbox (sandbox-exec) isn't working. ${noSandboxNote('darwin')}` };
   }
   if (process.platform !== 'linux') {
     if (preference !== 'auto') throw new Error(`Sandbox required, but there is no command sandbox on ${process.platform === 'win32' ? 'Windows' : process.platform}.`);
-    return { mode: 'none', network, detail: `Commands run directly in the workspace. ${noSandboxNote()}` };
+    // C30: Windows: low integrity when it can be set up and proven here (SARA_LOW_RUN=off skips it).
+    if (process.platform === 'win32' && opts.dataDir && process.env.SARA_LOW_RUN !== 'off') {
+      const r = prepareLowRun({ dataDir: opts.dataDir, shell: windowsShell() });
+      if (r.low) return { mode: 'none', network, dataDir: opts.dataDir, lowRun: r.low, detail: `Commands run at low integrity in the workspace: they can't read Sara's data or change files outside it. ${noSandboxNote()}` };
+      return { mode: 'none', network, dataDir: opts.dataDir, detail: `Commands run directly in the workspace (low integrity could not be used: ${r.why}). ${noSandboxNote()}` };
+    }
+    return { mode: 'none', network, ...(opts.dataDir ? { dataDir: opts.dataDir } : {}), detail: `Commands run directly in the workspace. ${noSandboxNote()}` };
   }
   if (preference === 'seatbelt') throw new Error('The seatbelt sandbox is for macOS; use bwrap or auto on Linux.');
   const probe = spawnSync('bwrap', [...bwrapArgs('/tmp', network), '/bin/sh', '-c', 'true'], { timeout: 5000 });
@@ -253,7 +265,8 @@ export function seatbeltProfile(p: SeatbeltPaths, network: boolean): string {
   // (/Volumes, where copies of her vault key may live) and the per-user temporary folders
   // (/var/folders: other runs' temp folders, the testing browser's profiles); this run's own temp
   // folder is opened again below.
-  const hidden = [...(p.dataDir ? [p.dataDir] : []), home, '/Users', '/Volumes', '/var/folders'];
+  // C30: the system keychains and the key that opens them as well (the login keychain is in home).
+  const hidden = [...(p.dataDir ? [p.dataDir] : []), home, '/Users', '/Volumes', '/var/folders', '/Library/Keychains', '/private/var/db/SystemKey'];
   // The same folder can be reached through /private (/var, /tmp, /etc are links on macOS).
   const both = (d: string) => [...new Set([d, realOr(d)])];
   const sub = (d: string) => both(d).map((x) => `(subpath ${sbplString(x)})`).join(' ');
@@ -374,7 +387,9 @@ async function stopShellGroup(bashFile: string, mark: string): Promise<void> {
     }
   }
   if (!(pgid > 0)) return;
-  const ps = win32.join(win32.dirname(win32.dirname(bashFile)), 'usr', 'bin', 'ps.exe');
+  // C30: a Low run's private Git Bash keeps ps.exe beside bash.exe (it sees only its own processes).
+  const beside = win32.join(win32.dirname(bashFile), 'ps.exe');
+  const ps = existsSync(beside) ? beside : win32.join(win32.dirname(win32.dirname(bashFile)), 'usr', 'bin', 'ps.exe');
   const out = await new Promise<string>((res) => {
     try {
       const p = spawn(ps, [], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -553,6 +568,13 @@ export async function runCommand(command: string, workspace: string, sandbox: Sa
 }
 
 function runPrepared(command: string, workspace: string, sandbox: SandboxInfo, opts: RunOptions, extra: { network?: string; hosts?: string[]; proxyPort?: number }): Promise<RunResult> {
+  // C30: without a sealed sandbox (Windows, a Mac whose sandbox fails) a command that names Sara's
+  // data folder or vault key is turned away. The Linux path is unchanged.
+  const guarded = sandbox.mode === 'none' && process.platform !== 'linux' && Boolean(sandbox.dataDir);
+  if (guarded) {
+    const why = privatePathGuard(command, { dataDir: sandbox.dataDir, workspace, allowed: (opts.binds ?? []).map((b) => b.src) });
+    if (why) return Promise.resolve(refusedRun(why));
+  }
   // Phase 67: private local mode: no network for any command, whatever the caller asked for.
   const noNet = privateLocalOn();
   if (noNet) sandbox = { ...sandbox, network: false };
@@ -585,6 +607,22 @@ function runPrepared(command: string, workspace: string, sandbox: SandboxInfo, o
   // can read it. The command could rewrite it, but there it already runs as the owner, unsandboxed.
   // Kept next to the run's temp folder, not in it: the command's temp folder starts empty.
   const shellMark = winShell?.sh && runTmp ? `${runTmp}.shell` : undefined;
+  // C30: a Low run may write only Low-labelled places: the workspace, its temp folder, the mark.
+  const low = winShell && process.platform === 'win32' ? sandbox.lowRun : undefined;
+  if (low) {
+    checkLauncher(low);
+    if (!ensureLow(workspace)) return Promise.resolve(refusedRun('The workspace could not be prepared for a low-integrity run, so the command did not run.'));
+    if (runTmp) labelLow(runTmp);
+    if (shellMark) {
+      try {
+        writeFileSync(shellMark, '');
+        labelLow(shellMark);
+      } catch {
+        /* Stop falls back to taskkill */
+      }
+    }
+    for (const b of opts.binds ?? []) (b.rw ? ensureLow : ensureReadable)(b.src);
+  }
   if (shellMark) command = `printf %s $$ > '${shellMark.replaceAll("'", "'\\''")}' 2>/dev/null; ${command}`;
   const tmpEnv = runTmp && sandbox.mode !== 'container' ? (process.platform === 'win32' ? { TMPDIR: runTmp, TEMP: runTmp, TMP: runTmp } : { TMPDIR: runTmp }) : {};
   if (sandbox.mode === 'bwrap') {
@@ -617,10 +655,11 @@ function runPrepared(command: string, workspace: string, sandbox: SandboxInfo, o
     cwd = workspace;
     env = engineEnv();
   } else if (process.platform === 'win32') {
-    file = winShell!.file;
+    file = low ? (winShell!.sh && low.bash ? low.bash.file : low.cmd) : winShell!.file;
     args = winShell!.args(command);
     cwd = workspace;
     env = { ...SAFE_ENV(workspace), ...windowsToolEnv(process.env, workspace) };
+    if (low) env = lowRunEnv(env as Record<string, string>, low, workspace);
   } else {
     file = '/bin/sh';
     args = ['-c', command];
@@ -635,6 +674,8 @@ function runPrepared(command: string, workspace: string, sandbox: SandboxInfo, o
     if (opts.gitName) env = { ...env, GIT_AUTHOR_NAME: opts.gitName, GIT_COMMITTER_NAME: opts.gitName };
     if (opts.env) env = { ...env, ...opts.env };
     env = { ...env, ...tmpEnv, ...(noNet ? PRIVATE_LOCAL_ENV : {}) };
+    // C30: Sara's own secrets and paths into her data folder never reach the command.
+    if (guarded) env = scrubCommandEnv(env, { dataDir: sandbox.dataDir, workspace, allowed: [...(opts.binds ?? []).map((b) => b.src), ...(runTmp ? [runTmp] : [])], keep: Object.keys(opts.env ?? {}) });
   }
     const child = spawn(file, args, { cwd, env, detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], ...(sandbox.mode === 'user' ? { uid: sandbox.uid, gid: sandbox.gid } : {}) });
     if (child.pid) opts.onSpawn?.(child.pid);

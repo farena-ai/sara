@@ -23,7 +23,7 @@ export interface DeviceGate {
   /** Remembers a long-lived connection's device (event stream, call): a sign-out cuts it. Returns the untrack. */
   track(req: IncomingMessage, close: () => void): () => void;
   /** Finishes a checked sign-in: a session, or (remote, switch on) a session waiting for approval. */
-  signIn(req: IncomingMessage, res: ServerResponse, cookie: (value: string, maxAge: number) => string): void;
+  signIn(req: IncomingMessage, res: ServerResponse, cookie: (value: string, maxAge: number) => string, extra?: { body?: Record<string, unknown>; signedIn?: (sessionId: string) => void }): void;
   /** Throws 428 with a code when a remote device asks for a sensitive action the owner hasn't approved yet. */
   askFirst(req: IncomingMessage, action: SensitiveAction): void;
   /** May the owner token be used as a Bearer header here (always on this computer; elsewhere only with the switch off)? */
@@ -111,7 +111,7 @@ export function createDeviceGate(o: { app: AppContext; auth: OwnerAuth; demo: bo
       set.add(close);
       return () => void set!.delete(close);
     },
-    signIn(req, res, cookie) {
+    signIn(req, res, cookie, extra) {
       const s = settings();
       const remote = isRemoteRequest(req);
       const ip = where(req);
@@ -121,7 +121,8 @@ export function createDeviceGate(o: { app: AppContext; auth: OwnerAuth; demo: bo
         const session = auth.createSession(label, { pending: true, ip, remote: true });
         res.setHeader('set-cookie', cookie(session.value, session.maxAgeSeconds));
         const r = approvals.request('sign-in', { sessionId: session.id, label, ip });
-        return void send(res, 202, { ok: false, pendingApproval: { code: r.code, expiresAt: r.expiresAt, state: r.state } });
+        extra?.signedIn?.(session.id);
+        return void send(res, 202, { ok: false, pendingApproval: { code: r.code, expiresAt: r.expiresAt, state: r.state }, ...extra?.body });
       }
       const isNew = remote && !auth.knownIp(ip) && auth.trustedCount() > 0;
       const session = auth.createSession(label, { ip, remote, maxDevices: s.maxDevices });
@@ -129,7 +130,8 @@ export function createDeviceGate(o: { app: AppContext; auth: OwnerAuth; demo: bo
       if (isNew) newAddress(label, ip);
       // V5.3: a real sign-in cancels legacy access that was counting down.
       legacyActivity(app, 'sign-in');
-      send(res, 200, { ok: true });
+      extra?.signedIn?.(session.id);
+      send(res, 200, { ok: true, ...extra?.body });
     },
     askFirst(req, action) {
       if (!on() || !isRemoteRequest(req)) return;

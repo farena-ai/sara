@@ -15,6 +15,7 @@ import type { Subscriptions } from './subscriptions/index.ts';
 import type { Vault } from './vault.ts';
 import { localVoiceMissing, localVoiceSupported } from './platform.ts';
 import { type SandboxInfo } from './tools/sandbox.ts';
+import { commandSafety } from './tools/command-guard.ts';
 import type { ToolRegistry } from './tools/registry.ts';
 import { findBrowser, type BrowserInfo } from './browser.ts';
 import { en } from './i18n.ts';
@@ -159,6 +160,9 @@ export async function runDoctor(d: DoctorDeps): Promise<DoctorCheck[]> {
   const platform = d.platform ?? process.platform;
   if (d.sandbox) {
     add('Tool sandbox', d.sandbox.mode !== 'none' ? 'ok' : 'warn', d.sandbox.mode !== 'none' ? `${d.sandbox.mode}: ${d.sandbox.detail}` : en('No execution isolation. Commands run directly on this computer.'));
+    // C30: the level commands really get, in plain words.
+    const safe = commandSafety(d.sandbox, platform);
+    add(en('How safe are commands here'), safe.level === 'sealed' ? 'ok' : 'warn', safe.text);
     const unasked = d.tools ? d.tools.list().filter((t) => t.runsCommands && d.tools!.permission(t.spec.name, s.toolPermissions) === 'auto').map((t) => t.spec.name) : [];
     add(en('Command approvals'), !d.tools || unasked.length ? 'warn' : 'ok', !d.tools ? en('Command approval policy is unavailable.') : unasked.length ? `${unasked.join(', ')} run without asking (Settings → Skills & tools → Tools and approvals)` : en('Command tools ask for approval or are blocked. Approval does not provide execution isolation.'));
     if (unasked.length) Object.assign(out.at(-1)!, { detailKey: en('{tools} run without asking (Settings → Skills & tools → Tools and approvals)'), params: { tools: unasked.join(', ') } });

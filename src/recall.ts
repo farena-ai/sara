@@ -30,6 +30,16 @@ export function sharedWithApps(c: { partner: string | null; private: boolean; ch
   // Phase 100: conversations with other agents (A2A) never reach other apps either (and vice versa).
   return !c.partner && !c.private && !isImportChannel(c.channel) && !/-nsfw$/.test(c.channel) && c.channel !== 'group' && c.channel !== 'a2a';
 }
+/** C24: the person (not the owner) who wrote a user line in a linked Telegram or Discord room, if it was someone else. */
+function guestName(meta: string | null): string | undefined {
+  if (!meta?.includes('"guest":{')) return undefined;
+  try {
+    const g = (JSON.parse(meta) as { guest?: { name?: unknown } }).guest;
+    return g && typeof g.name === 'string' ? g.name : undefined;
+  } catch {
+    return undefined;
+  }
+}
 /** Phase 66: the companion who said a group-chat line (its meta as stored). */
 function groupFromName(meta: string | null): string {
   try {
@@ -249,7 +259,7 @@ export function recallMessages(
       ...(from ? { from } : {}),
       // Phase 51: another assistant's replies in imported history are never "you".
       // Phase 66: another companion's line in a group chat is hers, with her name.
-      lines: pick.map((p) => ({ role: p.role === 'user' ? 'owner' : (p.meta?.includes('"importedFrom"') && !p.meta.includes('"herPast"')) || p.meta?.includes('"groupFrom"') ? 'other' : 'you', text: clip(p.content, p.id === r.id ? 600 : 240), id: p.id, ...(p.meta?.includes('"groupFrom"') ? { name: groupFromName(p.meta) } : {}) })),
+      lines: pick.map((p) => ({ role: p.role === 'user' ? (guestName(p.meta) ? 'other' : 'owner') : (p.meta?.includes('"importedFrom"') && !p.meta.includes('"herPast"')) || p.meta?.includes('"groupFrom"') ? 'other' : 'you', text: clip(p.content, p.id === r.id ? 600 : 240), id: p.id, ...(p.meta?.includes('"groupFrom"') ? { name: groupFromName(p.meta) } : p.role === 'user' && guestName(p.meta) ? { name: guestName(p.meta) } : {}) })),
     });
   }
   return hits;
@@ -310,7 +320,7 @@ export function lastTimeNote(app: AppContext, currentId: string, owner: string, 
   if (!summary && !tail.length) return undefined;
   const parts = [`Your last conversation with ${owner} was "${row.title}" (${localStamp(row.last, tz, app.now())}).`];
   if (summary) parts.push(`What happened: ${clip(summary.content, 700)}`);
-  if (tail.length) parts.push(`${summary ? 'How it ended' : 'How it went'}:\n${tail.map((m) => `  ${m.role === 'user' ? owner : m.meta?.includes('"groupFrom"') ? `${groupFromName(m.meta)} (another AI companion)` : 'You'}: ${clip(m.content, 300)}`).join('\n')}`);
+  if (tail.length) parts.push(`${summary ? 'How it ended' : 'How it went'}:\n${tail.map((m) => `  ${m.role === 'user' ? (guestName(m.meta) ? `${guestName(m.meta)} (someone else in the group)` : owner) : m.meta?.includes('"groupFrom"') ? `${groupFromName(m.meta)} (another AI companion)` : 'You'}: ${clip(m.content, 300)}`).join('\n')}`);
   return parts.join('\n');
 }
 

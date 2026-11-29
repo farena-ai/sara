@@ -218,7 +218,9 @@ function ago(hours: number): string {
 }
 
 /** Short status for the UI, e.g. "cheerful · a little tired". */
-export function moodLabel(s: InnerState, now: Date, timeZone?: string): { mood: string; energy: string } {
+export function moodLabel(s: InnerState, now: Date, timeZone?: string, shiftMin = 0): { mood: string; energy: string } {
+  // T76: she keeps the person's hours (shiftMin from src/my-day.ts dayShiftMin): awake on a night worker's night.
+  if (shiftMin) now = new Date(now.getTime() - shiftMin * 60_000);
   const v = s.valence - s.irritation * 0.3;
   const mood = s.irritation > 0.35 ? 'a bit hurt' : s.concern > 0.4 ? 'worried about you' : v >= 0.6 ? 'happy' : v >= 0.4 ? 'cheerful' : v >= 0.15 ? 'relaxed' : v >= -0.1 ? 'quiet' : 'down';
   const e = energyAt(now, timeZone);
@@ -232,13 +234,17 @@ export interface TimeFacts {
   /** Phase 35: how she handles you being away (a sentence), and her conflict style (a sentence). */
   away?: string;
   conflict?: string;
+  /** T76: how far the person's day is moved from an ordinary one, in minutes (src/my-day.ts dayShiftMin); she keeps their hours. */
+  shiftMin?: number;
 }
 
 /** The prompt section: how she feels and where things stand in time. Plain language. */
 export function describeInner(s: InnerState, now: Date, timeZone: string | undefined, owner: string, t: TimeFacts): string {
   const lines: string[] = [];
-  const e = energyAt(now, timeZone);
-  lines.push(`It's ${partOfDay(now, timeZone)} for you. You're ${moodWord(s.valence - s.irritation * 0.3)} and ${energyWord(e)}.`);
+  // T76: with the person on another schedule (nights, evenings) her own day moves with theirs.
+  const own = t.shiftMin ? new Date(now.getTime() - t.shiftMin * 60_000) : now;
+  const e = energyAt(own, timeZone);
+  lines.push(`${t.shiftMin ? `You keep ${owner}'s hours, so it feels like ${partOfDay(own, timeZone)} to you` : `It's ${partOfDay(now, timeZone)} for you`}. You're ${moodWord(s.valence - s.irritation * 0.3)} and ${energyWord(e)}.`);
   if (s.causes.length) lines.push(`What's on your mind: ${s.causes.slice(0, 3).join('; ').replaceAll('{owner}', owner)}.`);
   if (s.concern > 0.3) lines.push(`You're ${s.concern > 0.6 ? 'quite' : 'a little'} worried about ${owner}; check in gently if it fits, without making a big deal of it.`);
   if (s.irritation > 0.3) lines.push(`You're still ${s.irritation > 0.6 ? 'hurt' : 'a bit stung'} by how ${owner} talked to you. You can show it (cooler, shorter), and you forgive when ${owner} is kind or apologizes.`);
@@ -267,11 +273,11 @@ export type Expression = 'default' | 'happy' | 'caring' | 'sleepy' | 'hurt' | 'p
  * Which portrait fits her state right now: same rules as the mood line, so they always agree.
  * `playful`: her personality leans playful or flirty (Phase 36), shown when she's happy.
  */
-export function expressionFor(st: InnerState, now: Date, timeZone?: string, playful = false): Expression {
-  const { mood, energy } = moodLabel(st, now, timeZone);
+export function expressionFor(st: InnerState, now: Date, timeZone?: string, playful = false, shiftMin = 0): Expression {
+  const { mood, energy } = moodLabel(st, now, timeZone, shiftMin);
   if (mood === 'worried about you') return 'caring';
   if (mood === 'a bit hurt' || (st.tension ?? 0) > 0.4) return 'hurt';
-  const h = zonedParts(now, timeZone).h;
+  const h = zonedParts(shiftMin ? new Date(now.getTime() - shiftMin * 60_000) : now, timeZone).h;
   if ((h >= 0 && h < 6) || energy === 'sleepy') return 'sleepy';
   if (mood === 'happy') return playful ? 'playful' : 'happy';
   return 'default';

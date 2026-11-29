@@ -2000,8 +2000,27 @@
     "mtest-auto-new": [
       "Off by default. On: a model that shows up later is tested by itself, but only models on your own computer, so it costs nothing. Models you pay for are tested only when you ask.",
       "jobs"
+    ],
+    "look-engine": [
+      "Which engine makes her outfits, moods and changes. Grok Imagine is the default; OpenAI needs your API key and costs per picture; ComfyUI is free on your PC. Her face stays the same.",
+      "look"
+    ],
+    "next-ask": [
+      "After she answers, your likely next message shows greyed in the box: Tab puts it in, Enter sends it, Esc hides it. It shows only when she is confident. Example: \"Only in projects and tasks\" keeps it out of everyday chats.",
+      "brain"
+    ],
+    "next-ask-paid": [
+      "Also guess your next message when the quick model is one that charges per use. Off by default, so guesses never cost money unless you turn this on.",
+      "brain"
+    ],
+    "md-quiet": [
+      "Her quiet hours (no messages from her, no calls, no chore reminders) follow your sleep hours above instead of the fixed quiet hours. Turn it off to keep the fixed ones.",
+      "my-details"
+    ],
+    "md-learn": [
+      "When you tell her your hours in your own chat (\"I work nights\", \"my shift is 11pm to 7am\"), she saves them here and says so once. Turn it off to set them only on this page.",
+      "my-details"
     ]
-
   },
   "pages": {
     "dh-timeline": [

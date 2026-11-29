@@ -73,6 +73,8 @@ export interface LookGate {
   playing: boolean;
   /** web_search is set up, switched on and needs no approval. */
   canSearch: boolean;
+  /** F12: Grok searches the web itself in this turn (src/grok-search.ts): the look leaves the web to it. */
+  selfSearch?: boolean;
 }
 
 export interface LookResult {
@@ -90,6 +92,8 @@ export interface LookResult {
 
 const WEB_RULE = `Answer from these results and from what you remember, and name where each fact came from (the site, with its link). If they do not answer the question, say so plainly; read a result with web_fetch if you have it, or offer a proper research run. Do not fill the gaps from what you think you know, and never invent a name, number, date, quote or link.`;
 const OFFER_RULE = `[Note from the app: this looks like a question about the real world, and nothing was looked up. Unless this conversation or your notes answer it, do not answer as if you were sure: say what you are not sure about and offer to look it up (do it yourself with web_search if you have it). Never present a guess as a fact.]`;
+/** F12: the web part of the look, when Grok searches the web itself. */
+export const SELF_SEARCH_NOTE = `[Note from the app: this looks like a question about the real world. Before you answer, search the web (or X) yourself, then answer from what you found and name where each fact came from (the site, with its link). If the search does not answer it, say so plainly; never fill the gap from a guess.]`;
 const NO_SEARCH_RULE = `[Note from the app: this looks like a question about the real world, and you cannot search the web here (web search is not set up, or not allowed in this conversation). Unless this conversation or your notes answer it, say plainly what you are not sure about. Never present a guess as a fact, and never invent a name, number, date, quote or link.]`;
 
 export function webNote(query: string, results: SearchResult[]): string {
@@ -150,6 +154,7 @@ ${earlier.length ? `${fenceLines(earlier, 'Earlier lines')}\n\n` : ''}${fenceLin
   if (need.kind === 'web' || need.kind === 'both') {
     const webOk = gate.canSearch && !conv.private && !privateLocalOn();
     if (gate.mode === 'offer') res.note = OFFER_RULE;
+    else if (gate.selfSearch && !conv.private && !privateLocalOn()) res.note = SELF_SEARCH_NOTE;
     else if (!webOk) res.note = NO_SEARCH_RULE;
     else {
       try {

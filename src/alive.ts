@@ -169,6 +169,8 @@ export interface AliveLookPort {
   missingFrames(): string[];
   noFramesEngine(): string | undefined;
   complete(): Promise<void>;
+  /** C15: her look's pictures are on a paid engine (OpenAI): never made by an automatic start. */
+  paidEdits?(): boolean;
   currentMeta(): LookMeta;
   keepInCloset?(now?: Date): void;
 }
@@ -435,7 +437,7 @@ export class AliveRunner {
     }
     const moods = o.moods === true;
     const items: AliveItem[] = [];
-    if (look.missingFrames().length && !look.noFramesEngine()) items.push({ id: 'frames', state: 'todo' });
+    if (look.missingFrames().length && !look.noFramesEngine() && !(o.auto && look.paidEdits?.())) items.push({ id: 'frames', state: 'todo' });
     let use: AliveJob['use'] = 'none';
     let state: JobState = 'running';
     let reason: string | undefined;

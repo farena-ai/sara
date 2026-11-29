@@ -16,6 +16,7 @@ import { writeFileAtomic } from './fs-util.ts';
 import { join } from 'node:path';
 import { FOR_SPEAKER, spokenText } from './spoken.ts';
 import { callRules, inQuietHours } from './calls.ts';
+import { dayNote } from './my-day.ts';
 import { bondContext, type AppContext } from './chat.ts';
 import { appLanguage, en, trOwner } from './i18n.ts';
 import { complete } from './life.ts';
@@ -338,7 +339,7 @@ export class PresenceWorker {
     if (!conv) return undefined;
     const s = app.settings.get();
     const owner = s.ownerName?.trim() || 'the owner';
-    const system = buildSystemPrompt(app.persona, { now: app.now(), timeZone: s.timeZone, ownerName: s.ownerName, ...bondContext(app) });
+    const system = buildSystemPrompt(app.persona, { now: app.now(), timeZone: s.timeZone, ownerName: s.ownerName, theirDay: dayNote(s, app.now()), ...bondContext(app) });
     const what = { arrive: `${owner} just got home`, leave: `${owner} just left home`, bedtime: `it's ${owner}'s bedtime`, morning: `${owner} just switched the lights on this morning` }[kind];
     const room = forSpeaker ? ' It will be read aloud by a speaker in their home, where others may hear: keep it non-sexual, leave private details out, no emoji.' : '';
     const note = `[Note from the app, not from ${owner}: Home Assistant says ${what}. Write the one short line you'd say right now (one sentence, at most 20 words), warm and natural, in your own voice. Don't mention Home Assistant, sensors or this note.${room} Write only the line.]`;

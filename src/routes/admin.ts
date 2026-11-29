@@ -1,5 +1,6 @@
 import { companionOff } from '../companion-switch.ts';
 import { lookFirstMode } from '../look-first.ts';
+import { nextAskSettings, validNextAsk } from '../next-ask.ts';
 import { randomUUID } from 'node:crypto';
 import { PUBLIC_MCP_INVESTIGATIONS } from '../addons/discovery.ts';
 import { PUBLIC_DEVELOPER_CONNECTIONS } from '../addons/developer-connections.ts';
@@ -45,6 +46,7 @@ import { catalogCard, catalogConfig, catalogDeps, MCP_CATALOG, runnerFound } fro
 import { recipeEdit } from '../store/install.ts';
 import { parseRecipe, type McpRecipe } from '../store/format.ts';
 import { noSandboxNote } from '../tools/sandbox.ts';
+import { commandSafety } from '../tools/command-guard.ts';
 import { applyServerPolicy, coverage, SERVER_POLICIES, type ServerPolicy, serverTools } from '../tool-policy.ts';
 import { SEARCH_PROVIDERS, type SearchProvider, searchVaultKey } from '../tools/search.ts';
 import { type Permission, PERMISSIONS } from '../tools/types.ts';
@@ -114,6 +116,10 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
           thinking: s.thinking ?? 'balanced',
           // T53: look first, then answer. T54: the companion side (on unless switched off).
           lookFirst: lookFirstMode(s),
+          // F12: Grok searches the web itself (Settings → Subscriptions → Grok; off by default).
+          grokWebSearch: s.grokWebSearch === true,
+          // T77: Suggest my next message (project chats by default; paid models only when he says so).
+          nextAsk: nextAskSettings(s),
           companion: { on: !companionOff(s) },
           historyBudget: budgetView(app),
           defaultProviderId: s.defaultProviderId ?? null,
@@ -131,7 +137,7 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
           modelAutoSwitch: s.modelAutoSwitch !== false,
           innerLife: s.persona?.innerLife !== false,
           typing: s.persona?.typing ?? 'instant',
-          proactive: proactiveSettings(app),
+          proactive: proactiveSettings(app, { saved: true }),
           // Phase 53: app language, her talk language, the yearly look back.
           language: s.language ?? 'auto',
           languageDetected: s.languageDetected ?? null,
@@ -182,6 +188,15 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
         if (body.lookFirst !== undefined) {
           if (body.lookFirst !== 'auto' && body.lookFirst !== 'offer' && body.lookFirst !== 'off') throw new HttpError(400, 'Pick Look it up first, Offer to look it up or Off.');
           patch.lookFirst = body.lookFirst;
+        }
+        if (body.grokWebSearch !== undefined) {
+          if (typeof body.grokWebSearch !== 'boolean') throw new HttpError(400, 'Grok searching the web itself is on or off.');
+          patch.grokWebSearch = body.grokWebSearch;
+        }
+        if (body.nextAsk !== undefined) {
+          const v = validNextAsk(body.nextAsk, nextAskSettings(app.settings.get()));
+          if (!v.ok) throw new HttpError(400, v.error);
+          patch.nextAsk = v.value;
         }
         if (body.companion !== undefined) {
           const on = (body.companion as { on?: unknown } | null)?.on;
@@ -297,7 +312,7 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
         if (body.typing === 'instant' || body.typing === 'human') patch.persona = { ...app.settings.get().persona, ...patch.persona, typing: body.typing };
         if (body.proactive !== undefined) {
           const p = (body.proactive ?? {}) as Record<string, unknown>;
-          const cur = proactiveSettings(app);
+          const cur = proactiveSettings(app, { saved: true });
           const hour = (x: unknown, d: number) => (x === undefined ? d : Math.min(23, Math.max(0, Math.round(Number(x)))));
           patch.proactive = {
             enabled: p.enabled === undefined ? cur.enabled : Boolean(p.enabled),
@@ -334,7 +349,8 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
             // fixreceipts: changes something (true) or only reads (false); null = undecided (src/tools/effects.ts).
             changes: ((e) => (e ? e === 'changes' : null))(toolEffect(t)),
           })),
-          sandbox: { mode: app.sandbox.mode, detail: app.sandbox.detail, ...(app.sandbox.mode === 'none' ? { note: noSandboxNote() } : {}) },
+          // C30: "How safe are commands here" in plain words (the level really active).
+          sandbox: { mode: app.sandbox.mode, detail: app.sandbox.detail, safety: commandSafety(app.sandbox), ...(app.sandbox.mode === 'none' ? { note: noSandboxNote() } : {}) },
           shellNetwork: s.shellNetwork ?? true,
           // Phase 77: check her plans against what you decided (switch + strictness).
           contradict: contradictSettings(s),

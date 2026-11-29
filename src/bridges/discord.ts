@@ -1,5 +1,6 @@
 import { sendDelivery, formReview, DeliveryRejected, DeliveryUncertain } from './delivery.ts';
 import { answerFromChat, fill as fillSaid } from '../device-approval.ts';
+import { notMeFromChat } from '../recovery.ts';
 import { PRIO_EDIT, type Priority } from './sendq.ts';
 // Phase 6: Discord bridge. Gateway WebSocket (Node's built-in client) for incoming messages, REST
 // for replies. The owner links their account with a one-time code in a DM; owner DMs go to one
@@ -40,6 +41,9 @@ import { afterTurnExtras, askerLanguage, BUSY_COMMANDS, chatButton, chatsSetting
 import { channelProjectId, discordRoomName, noteRoom, roomOf, roomStale } from './rooms.ts';
 import { deleteLine, editLine, keepRoomByKey, leftRoom, logLine, maybeSummarize, noteHerLine, reading, setSeesAll, type KeepRoom, type Who } from './keepup.ts';
 import { roomTurn } from './now.ts';
+import { answerLinkedRoom, linkedChatGone, linkedPersonChanged, linkedRoom, roomCalled } from './group-room.ts';
+import { decideAnyCompanion } from '../group-round.ts';
+import type { GroupRoom } from '../group.ts';
 
 export interface DiscordSettings {
   enabled: boolean;
@@ -172,6 +176,8 @@ interface DMessage {
   timestamp?: string;
   message_reference?: { message_id?: string } | null;
   referenced_message?: { id?: string; author?: DUser } | null;
+  /** C24: 7 = someone joined the server (the welcome line in its system channel). */
+  type?: number;
 }
 const MAX_NOTE_BYTES = 20 * 1024 * 1024;
 
@@ -432,6 +438,8 @@ export class DiscordBridge {
     else if (p.op === 0 && p.t === 'MESSAGE_UPDATE') this.handleUpdate(p.d as Partial<DMessage> & { id: string; channel_id: string });
     else if (p.op === 0 && p.t === 'MESSAGE_DELETE') this.handleDelete(p.d as { id: string; channel_id: string });
     else if (p.op === 0 && p.t === 'GUILD_DELETE') this.#leftGuild((p.d as { id: string; unavailable?: boolean }));
+    // C24: someone left a server with a channel linked to a group chat (only sent with the Server Members intent, which the bridge doesn't ask for).
+    else if (p.op === 0 && p.t === 'GUILD_MEMBER_REMOVE') this.memberLeft(p.d as { guild_id: string; user: DUser });
     else if (p.op === 0 && p.t === 'INTERACTION_CREATE') await this.#onInteraction(p.d as DInteraction);
   }
 
@@ -468,7 +476,7 @@ export class DiscordBridge {
     }
     const m = i.data?.custom_id?.match(/^ap:([\w-]+):([01])$/);
     let reply = 'Only the owner can answer that.';
-    if (m && who && isDiscordOwner(discordSettings(this.#app), who.id)) reply = this.#app.approvals.decide(m[1], m[2] === '1') ? this.#tr(m[2] === '1' ? en('Allowed.') : en('Denied.')) : this.#tr('That request is no longer waiting.');
+    if (m && who && isDiscordOwner(discordSettings(this.#app), who.id)) reply = decideAnyCompanion(this.#app, m[1], m[2] === '1') ? this.#tr(m[2] === '1' ? en('Allowed.') : en('Denied.')) : this.#tr('That request is no longer waiting.');
     // Type 4 = reply with a message (ephemeral flag 64).
     await this.#rest('POST', `/interactions/${i.id}/${i.token}/callback`, { type: 4, data: { content: reply, flags: 64 } });
   }
@@ -699,6 +707,8 @@ export class DiscordBridge {
       if (info.guildId !== d.id) continue;
       const r = keepRoomByKey(this.#app, 'discord', ch);
       if (r) leftRoom(this.#app, r.id);
+      // C24: off the server: a channel linked to a group chat is unlinked.
+      linkedChatGone(this.#app, 'discord', ch);
     }
   }
 
@@ -798,6 +808,59 @@ export class DiscordBridge {
     }
   }
 
+/** C24: someone left a server (public for tests): a line in each group chat a channel of that server is linked to. */
+  memberLeft(d: { guild_id: string; user: DUser }): void {
+    if (!d?.user || d.user.bot) return;
+    for (const [ch, info] of this.#chanInfo) if (info.guildId === d.guild_id) linkedPersonChanged(this.#app, 'discord', ch, d.user.global_name || d.user.username, false);
+  }
+
+  /**
+   * C24: a message in a channel linked to a group chat. Answered when it calls on the room (her bot
+   * mentioned or replied to, a member named, @all); other people only with "Answer in servers" on.
+   * Each companion's reply is posted with her name in front (the bridge has no webhooks); a card
+   * for the owner's OK goes to his DM with the bot.
+   */
+  async #linkedRoom(msg: DMessage, room: GroupRoom, text: string, fromOwner: boolean, cfg: DiscordSettings): Promise<void> {
+    const app = this.#app;
+    if (!fromOwner && !cfg.allowServers) return;
+    if (!this.#called(msg, cfg) && !roomCalled(app, room, text)) return;
+    const nsfw = await this.#isNsfw(msg.channel_id);
+    await this.#noteRoom(msg, nsfw).catch((err: Error) => console.warn(`discord room name: ${err.message}`));
+    const lang = fromOwner ? ownerLanguage(app) : 'en';
+    const pictures = (msg.attachments ?? []).filter((a) => /^image\/(jpeg|png|webp|gif)$/i.test(a.content_type ?? ''));
+    const photos: IncomingFile[] = [];
+    if (pictures.length) {
+      if (photoQuotaHit(app, 'discord', msg.channel_id, fromOwner ? 'owner' : 'person', 'room')) return void (await this.send(msg.channel_id, say(app, lang, QUOTA_LINE)));
+      for (const a of pictures.slice(0, MAX_PHOTOS_IN)) {
+        if ((a.size ?? 0) > MAX_PHOTO_IN_BYTES) {
+          await this.send(msg.channel_id, say(app, lang, PHOTO_SIZE_LINE));
+          continue;
+        }
+        try {
+          const res = await netFetch(a.url, { signal: AbortSignal.timeout(60_000) });
+          if (!res.ok) throw new Error(`download failed (${res.status})`);
+          photos.push({ bytes: Buffer.from(await res.arrayBuffer()), ref: a.id ?? a.url, ...(a.filename ? { name: a.filename } : {}), ...(a.content_type ? { mime: a.content_type } : {}) });
+        } catch {
+          await this.send(msg.channel_id, say(app, lang, en("I couldn't look at that picture right now.")));
+        }
+      }
+      if (!photos.length && !text) return;
+    }
+    const said = (this.#me?.id ? text.replace(new RegExp(`<@!?${this.#me.id}>`, 'g'), '') : text).trim();
+    if (!said && !photos.length) return;
+    const name = (msg.author.global_name || msg.author.username).replace(/[[\]]/g, '') || msg.author.username;
+    const place = discordRoomName(roomOf(app, 'discord', msg.channel_id)) ?? 'a channel';
+    await answerLinkedRoom(app, room, { bridge: 'discord', key: msg.channel_id, where: `the Discord channel ${place}`, adult: nsfw, author: { id: msg.author.id, name, owner: fromOwner }, text: said, photos }, {
+      post: (line, speaker) => this.send(msg.channel_id, speaker ? line : say(app, lang, line)),
+      approval: async (ev) => {
+        // Never in the channel: the owner's DM with the bot, or no.
+        const dm = cfg.ownerUserId ? await this.#rest<{ id: string }>('POST', '/users/@me/channels', { recipient_id: cfg.ownerUserId }).catch(() => undefined) : undefined;
+        if (!dm) return void decideAnyCompanion(app, ev.approvalId, false);
+        await this.send(dm.id, `${ev.speaker ? `${ev.speaker.name}: ` : ''}${this.#tr('She wants to: {what}', { what: ev.summary })}`, { components: [{ type: 1, components: [{ type: 2, style: 3, label: this.#tr('Allow'), custom_id: `ap:${ev.approvalId}:1` }, { type: 2, style: 4, label: this.#tr('Deny'), custom_id: `ap:${ev.approvalId}:0` }] }] });
+      },
+    }).catch((err: Error) => void console.warn(`discord group room: ${err.message}`));
+  }
+
   /** Handles one MESSAGE_CREATE (public for tests). */
   async handleMessage(msg: DMessage): Promise<void> {
     if (msg.author.id === this.#me?.id) return; // her own messages (and her own webhooks; send() logs them)
@@ -810,10 +873,16 @@ export class DiscordBridge {
       if (!this.#botMayCall(msg, cfg)) return;
     } else if (!isDm) this.#personSpoke(msg.channel_id);
     const text = msg.content.trim();
+    // C24: a channel linked to a group chat: someone joined the server (its welcome line), and bots never start a round there.
+    if (!isDm && msg.type === 7) return void linkedPersonChanged(this.#app, 'discord', msg.channel_id, msg.author.global_name || msg.author.username, true);
+    if (!isDm && isBot && linkedRoom(this.#app, 'discord', msg.channel_id)) return;
     // C15: "approve K7Q2M" / "deny K7Q2M" from the verified owner, in a DM only.
     const guildId = msg.guild_id;
     const approvalSaid = !isBot && !guildId && isDiscordOwner(cfg, msg.author.id) ? answerFromChat(this.#app.deviceApprovals, text, 'discord') : undefined;
     if (approvalSaid) return void (await this.send(msg.channel_id, fillSaid(approvalSaid, (t) => this.#tr(t))));
+    // T70: "not me" after the owner token was reset from the sign-in page signs everything out.
+    const notMe = !isBot && !guildId && isDiscordOwner(cfg, msg.author.id) ? await notMeFromChat(this.#app, text) : undefined;
+    if (notMe) return void (await this.send(msg.channel_id, notMe));
     const link = text.match(/^[/!]link\s+(\d{6})$/);
     if (isDm && link) {
       if (this.#link && this.#link.code === link[1] && Date.now() < this.#link.expires) {
@@ -846,6 +915,9 @@ export class DiscordBridge {
         return this.#typedCommand(msg, cmd, place, fromOwner, !isDm && (await this.#isNsfw(msg.channel_id)));
       }
     }
+    // C24: a channel linked to one of the app's group chats: the room's companions answer there.
+    const linked = isDm ? undefined : linkedRoom(this.#app, 'discord', msg.channel_id);
+    if (linked) return this.#linkedRoom(msg, linked, text, fromOwner, cfg);
     if (!isOwnerDm) {
       if (isDm) return; // DMs from others: ignored (servers only, when allowed)
       if (isBot) {

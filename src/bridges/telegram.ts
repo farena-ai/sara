@@ -1,5 +1,6 @@
 import { sendDelivery, formReview, DeliveryRejected, DeliveryUncertain } from './delivery.ts';
 import { answerFromChat, fill as fillSaid } from '../device-approval.ts';
+import { notMeFromChat } from '../recovery.ts';
 import { PRIO_EDIT, type Priority } from './sendq.ts';
 // Phase 6: Telegram bridge. Long polling (no public webhook needed). The owner links their account
 // with a one-time code; their DMs go to one owner conversation with everything (tools via
@@ -34,6 +35,9 @@ import { PRIO_FILE, PRIO_REPLY, RateLimited, realClock, SendQueue, type Clock } 
 import { readFileSync } from 'node:fs';
 import { adultModeOn } from '../settings.ts';
 import { exclusivityOf, partnerAllowed } from '../exclusivity.ts';
+import { answerLinkedRoom, linkedChatGone, linkedPersonChanged, linkedRoom, roomCalled } from './group-room.ts';
+import { decideAnyCompanion } from '../group-round.ts';
+import type { GroupRoom } from '../group.ts';
 
 export interface TelegramSettings {
   enabled: boolean;
@@ -105,6 +109,9 @@ interface TgMessage {
   date?: number;
   video?: unknown;
   sticker?: { emoji?: string };
+  /** C24: people added to or leaving the group (a service message). */
+  new_chat_members?: TgUser[];
+  left_chat_member?: TgUser;
 }
 interface TgUpdate {
   update_id: number;
@@ -472,7 +479,8 @@ export class TelegramBridge {
       }
       const m = q.data?.match(/^ap:([\w-]+):([01])$/);
       if (m && isTelegramOwner(cfg, q.from.id)) {
-        const ok = this.#app.approvals.decide(m[1], m[2] === '1');
+        // C24: a card from a group chat may be another companion's.
+        const ok = decideAnyCompanion(this.#app, m[1], m[2] === '1');
         await this.#call('answerCallbackQuery', { callback_query_id: q.id, text: this.#tr(ok ? (m[2] === '1' ? en('Allowed') : en('Denied')) : en('No longer waiting')) });
         if (q.message) await this.#call('editMessageReplyMarkup', { chat_id: q.message.chat.id, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => undefined);
       } else await this.#call('answerCallbackQuery', { callback_query_id: q.id }).catch(() => undefined);
@@ -489,11 +497,19 @@ export class TelegramBridge {
       const st = u.my_chat_member.new_chat_member?.status;
       const r = keepRoomByKey(this.#app, 'telegram', String(u.my_chat_member.chat.id));
       if (r && (st === 'left' || st === 'kicked')) leftRoom(this.#app, r.id);
+      // C24: removed from a group linked to a group chat: the link goes.
+      if (st === 'left' || st === 'kicked') linkedChatGone(this.#app, 'telegram', String(u.my_chat_member.chat.id));
       return;
     }
     const msg = u.message;
     // Phase 110: in a group she keeps up with, every line is logged first (bots too, marked).
     if (msg) this.#passive(msg);
+    // C24: people joining or leaving a group linked to a group chat (every member's copy gets a line).
+    if (msg && msg.chat.type !== 'private' && (msg.new_chat_members?.length || msg.left_chat_member)) {
+      for (const p of (msg.new_chat_members ?? []).filter((x) => !x.is_bot)) linkedPersonChanged(this.#app, 'telegram', String(msg.chat.id), p.first_name || p.username || 'someone', true);
+      if (msg.left_chat_member && !msg.left_chat_member.is_bot) linkedPersonChanged(this.#app, 'telegram', String(msg.chat.id), msg.left_chat_member.first_name || msg.left_chat_member.username || 'someone', false);
+      return;
+    }
     if (!msg?.from || msg.from.is_bot) return;
     const text = (msg.text ?? msg.caption ?? '').trim();
     const isPrivate = msg.chat.type === 'private';
@@ -518,6 +534,9 @@ export class TelegramBridge {
     // C15: "approve K7Q2M" / "deny K7Q2M" from the verified owner, in his private chat only.
     const approvalSaid = isPrivate && isTelegramOwner(cfg, msg.from.id) && !msg.document ? answerFromChat(this.#app.deviceApprovals, text, 'telegram') : undefined;
     if (approvalSaid) return void (await this.send(msg.chat.id, fillSaid(approvalSaid, (t) => this.#tr(t))));
+    // T70: "not me" after the owner token was reset from the sign-in page signs everything out.
+    const notMe = isPrivate && isTelegramOwner(cfg, msg.from.id) && !msg.document && text ? await notMeFromChat(this.#app, text) : undefined;
+    if (notMe) return void (await this.send(msg.chat.id, notMe));
     const fromOwner = isTelegramOwner(cfg, msg.from.id);
     const isOwnerChat = isPrivate && fromOwner;
     // Phase 43: an owner working with her in a group (tools, her memory).
@@ -529,6 +548,9 @@ export class TelegramBridge {
     const cmd = text && !msg.document ? parseCommand(text, { herName: this.#app.persona.name, botUsername: this.#bot?.username, namePrefix: chatsSettings(this.#app).namePrefix }) : undefined;
     // Phase 119: /when and /continue don't exist for anyone else (their line stays a message).
     if (cmd && !(cmd.name === 'start' && !fromOwner) && !(OWNER_ONLY_COMMANDS.has(cmd.name) && !fromOwner) && (isOwnerChat || ownerWork || cfg.allowOthers)) return this.#command(msg, cmd, place, fromOwner);
+    // C24: a group linked to one of the app's group chats: the room's companions answer there.
+    const linked = isPrivate ? undefined : linkedRoom(this.#app, 'telegram', String(msg.chat.id));
+    if (linked) return this.#linkedRoom(msg, linked, text, fromOwner, cfg, o.queued === true);
     if (!isOwnerChat) {
       if (!cfg.allowOthers && !ownerWork) {
         if (isPrivate && !this.#toldNo.has(msg.chat.id)) {
@@ -677,6 +699,50 @@ export class TelegramBridge {
     const content = msg.chat.type === 'private' ? said : `[${from}]: ${said}`;
     const said2 = await this.#enqueue(msg, conv, content, c.isOwner, false, [], c.place, c.fromOwner, { ...(taken.images.length ? { images: taken.images } : {}), ...(taken.othersPhotos.length ? { othersPhotos: taken.othersPhotos } : {}), via: 'telegram' }, queued);
     if (said2) await this.send(chatId, said2);
+  }
+
+  /**
+   * C24: a message in a group linked to a group chat. Answered when it calls on the room (her bot
+   * named or replied to, a member named, @all); other people only with "Answer other people" on.
+   * Each companion's reply is posted with her name in front; a card for the owner's OK goes to his
+   * private chat with the bot.
+   */
+  async #linkedRoom(msg: TgMessage, room: GroupRoom, text: string, fromOwner: boolean, cfg: TelegramSettings, queued: boolean): Promise<void> {
+    const app = this.#app;
+    if (!fromOwner && !cfg.allowOthers) return;
+    if (!this.#called(msg, text, cfg) && !roomCalled(app, room, text)) return;
+    const chatId = msg.chat.id;
+    const key = String(chatId);
+    const adult = (cfg.nsfwChatIds ?? []).includes(chatId);
+    noteRoom(app, { bridge: 'telegram', key, kind: 'room', title: msg.chat.title ?? 'group', adult });
+    const lang = fromOwner ? ownerLanguage(app) : askerLanguage(msg.from?.language_code);
+    const photos: IncomingFile[] = [];
+    const pic = msg.photo?.length ? [...msg.photo].filter((p) => (p.file_size ?? 0) <= MAX_PHOTO_IN_BYTES).sort((a, b) => (b.file_size ?? 0) - (a.file_size ?? 0))[0] : undefined;
+    if (msg.photo?.length && !pic) return void (await this.send(chatId, say(app, lang, PHOTO_SIZE_LINE)));
+    if (pic) {
+      if (photoQuotaHit(app, 'telegram', key, fromOwner ? 'owner' : 'person', 'room')) return void (await this.send(chatId, say(app, lang, QUOTA_LINE)));
+      try {
+        photos.push({ bytes: await this.#download(pic), ref: pic.file_id });
+      } catch {
+        return void (await this.send(chatId, say(app, lang, en("I couldn't look at that picture right now."))));
+      }
+    }
+    // Her bot's @name is how the room was called, not part of the message (Telegram usernames are letters, digits and _).
+    const bot = this.#bot?.username && /^\w+$/.test(this.#bot.username) ? this.#bot.username : '';
+    const said = (bot ? text.replace(new RegExp(`@${bot}(?!\\w)`, 'gi'), '') : text).trim();
+    if (!said && !photos.length) return;
+    const from = msg.from?.first_name || msg.from?.username || 'someone';
+    const round = answerLinkedRoom(app, room, { bridge: 'telegram', key, where: `the Telegram group "${msg.chat.title ?? 'group'}"`, adult, author: { id: String(msg.from?.id ?? ''), name: from, owner: fromOwner }, text: said, photos }, {
+      post: (line, speaker) => this.send(chatId, speaker ? line : say(app, lang, line)),
+      approval: async (ev) => {
+        // Never in the room: the owner's private chat with the bot, or no.
+        if (!cfg.ownerChatId) return void decideAnyCompanion(app, ev.approvalId, false);
+        await this.send(cfg.ownerChatId, `${ev.speaker ? `${ev.speaker.name}: ` : ''}${this.#tr('She wants to: {what}', { what: ev.summary })}`, { reply_markup: { inline_keyboard: [[{ text: this.#tr('Allow'), callback_data: `ap:${ev.approvalId}:1` }, { text: this.#tr('Deny'), callback_data: `ap:${ev.approvalId}:0` }]] } });
+      },
+    }).catch((err: Error) => void console.warn(`telegram group room: ${err.message}`));
+    // From the polling loop the round runs on its own, so an Allow button can still arrive meanwhile.
+    if (queued) void round;
+    else await round;
   }
 
   #called(msg: TgMessage, text: string, cfg: TelegramSettings): boolean {

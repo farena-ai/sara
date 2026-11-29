@@ -5,12 +5,12 @@
 // room (a blocked message gets no replies at all), crisis help shown once with every companion
 // answering supportively and no banter, who answers (turn style, @mentions, the router), banter
 // and the hard cap of replies, and copying each reply to the other companions' copies.
-import { classify, runTurn, type AppContext, type ChatEvent, type GroupTurn } from './chat.ts';
+import { classify, runTurn, type AppContext, type ChatEvent, type GroupTurn, type TurnOptions } from './chat.ts';
 import { appLanguage } from './i18n.ts';
 import { complete } from './life.ts';
 import { adultModeOn } from './settings.ts';
 import { CRISIS_RESOURCES, detectCrisis, disclosureDue, disclosureText, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
-import { banterSpeaker, fallbackSpeaker, groupNote, MAX_DIRECT_REPLIES, otherLine, ownerLine, parseMentions, parseRouterAnswer, PASS_RE, planSpeakers, replyCap, ROUTER_SYSTEM, routerPrompt, type GroupRoom, type GroupRooms, type Speaker } from './group.ts';
+import { banterSpeaker, fallbackSpeaker, groupNote, guestLine, guestOf, MAX_DIRECT_REPLIES, otherLine, ownerLine, parseMentions, parseRouterAnswer, PASS_RE, planSpeakers, replyCap, ROUTER_SYSTEM, routerPrompt, type GroupGuest, type GroupRoom, type GroupRooms, type Speaker } from './group.ts';
 
 /** One member of the room for this round: her app and her copy of the conversation. */
 export interface RoundMember {
@@ -39,6 +39,20 @@ export interface RoundOptions {
   text: string;
   signal: AbortSignal;
   route?: (prompt: string) => Promise<string>;
+  /**
+   * C24: the message came from someone else in a linked Telegram or Discord room (not the owner).
+   * Their line is stored as theirs (`meta.guest`), checked as someone else's words, answered with
+   * no tools and never adult; their words are never a fact about the owner (src/memory-worker.ts).
+   */
+  guest?: GroupGuest;
+  /** C24: photo upload ids for this message, per member (each companion keeps her own copy). */
+  images?: Record<string, string[]>;
+  /** C24: the chat app the message came from ('telegram' | 'discord'), for the badge on the line. */
+  via?: string;
+  /** C24: where the room is ("the Telegram group \"Book club\""), for each companion's room line. */
+  where?: string;
+  /** C24: the place allows adult content (an adult Telegram group or age-restricted Discord channel). Default: yes (the app). */
+  adultRoom?: boolean;
 }
 
 const ownerOf = (m: RoundMember) => m.app.settings.get().ownerName?.trim() || 'the owner';
@@ -51,7 +65,10 @@ function recentLines(viewer: RoundMember, owner: string, limit = 8): string[] {
     .slice(-limit)
     .map((m) => {
       const text = m.content.replace(/\s+/g, ' ').slice(0, 300);
-      if (m.role === 'user') return ownerLine(owner, text);
+      if (m.role === 'user') {
+        const g = guestOf(m.meta);
+        return g ? guestLine(g.name, owner, text).replace(`, another person in this group, not ${owner}`, '') : ownerLine(owner, text);
+      }
       const from = (m.meta?.groupFrom as { name?: string } | undefined)?.name ?? viewer.speaker.name;
       return otherLine(from, text).replace(', another AI companion', '');
     });
@@ -78,9 +95,10 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
   }
 
   // 2. The minors block holds for the whole room: nobody answers such a message.
-  const match = minorSexualMatch(text, { owner: true });
+  const guest = o.guest;
+  const match = minorSexualMatch(text, guest ? { others: true } : { owner: true });
   const label = await classify(host, text);
-  all((x) => x.app.store.addMessage(x.convId, 'user', text, { group: true }));
+  all((x) => x.app.store.addMessage(x.convId, 'user', text, { group: true, ...(guest ? { guest } : {}), ...(o.images?.[x.id]?.length ? { images: o.images[x.id] } : {}), ...(o.via ? { via: o.via } : {}) }));
   if (match || label === 'MINOR_SEXUAL') {
     let viewerMsg = 0;
     for (const m of members) {
@@ -128,7 +146,8 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     speakers = picked.length ? picked : [fallbackSpeaker(ids, recentSpeakers(viewer))];
   }
   speakers = speakers.slice(0, MAX_DIRECT_REPLIES);
-  const adult = members.every((m) => adultModeOn(m.app.settings.get()));
+  // C24: a linked bridge room is adult only when the place is (and never for someone else's line).
+  const adult = members.every((m) => adultModeOn(m.app.settings.get())) && o.adultRoom !== false && !guest;
   const cap = replyCap(crisis ? 0 : room.banter);
   const spoken: string[] = recentSpeakers(viewer);
   const reacted = new Set<string>();
@@ -141,11 +160,13 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     const others = members.filter((x) => x !== m).map((x) => x.speaker.name);
     // 2026-11-28: the others' ids, for her exclusivity (src/exclusivity.ts).
     const otherIds = members.filter((x) => x !== m).map((x) => x.id);
-    const group: GroupTurn = { ownerTurn: !reacted.has(m.id) && mode !== 'banter', crisis, adult, others, otherIds, note: groupNote({ name: m.speaker.name, owner, title: room.title, others, mode, lastSpeaker: members.find((x) => x.id === spoken.at(-1))?.speaker.name }) };
+    // C24: only the owner's own message may start a tool that needs his OK (the card goes to him).
+    const group: GroupTurn = { ownerTurn: !guest && !reacted.has(m.id) && mode !== 'banter', crisis, adult, others, otherIds, approvals: !guest && mode !== 'banter', note: groupNote({ name: m.speaker.name, owner, title: room.title, others, mode, lastSpeaker: members.find((x) => x.id === spoken.at(-1))?.speaker.name, ...(o.where ? { where: o.where } : {}), ...(guest ? { guest: guest.name } : {}) }) };
+    const extra: TurnOptions = { group, ...(guest ? { noTools: true, partnerAuthor: { platform: guest.platform, id: guest.id, name: guest.name } } : {}) };
     reacted.add(m.id);
     yield { type: 'speaker', speaker: m.speaker };
     let doneId = 0;
-    for await (const ev of runTurn(m.app, m.convId, text, signal, { group })) {
+    for await (const ev of runTurn(m.app, m.convId, text, signal, extra)) {
       if (ev.type === 'done') {
         doneId = ev.messageId;
         continue;
@@ -202,4 +223,15 @@ function recentSpeakers(viewer: RoundMember): string[] {
     .messagesPage(viewer.convId, { limit: 40 })
     .messages.filter((m) => m.role === 'assistant' && m.content.trim())
     .map((m) => (m.meta?.speaker as Speaker | undefined)?.id ?? (m.meta?.groupFrom as { id?: string } | undefined)?.id ?? viewer.id);
+}
+
+/**
+ * C24: an approval asked for in a group chat belongs to whichever member's turn asked for it, not
+ * always to the companion the owner is looking at. The owner's answer goes to the first of his
+ * companions (in this space) that is waiting on it.
+ */
+export function decideAnyCompanion(app: Pick<AppContext, 'approvals' | 'companions'>, id: string, approved: boolean, how?: Parameters<AppContext['approvals']['decide']>[2]): boolean {
+  if (app.approvals.decide(id, approved, how)) return true;
+  for (const c of app.companions?.all() ?? []) if (c.app.approvals !== app.approvals && c.app.approvals.decide(id, approved, how)) return true;
+  return false;
 }

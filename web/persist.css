@@ -91,6 +91,29 @@
 .rt-feed-item.rt-shared .rt-feed-name { color: var(--accent-solid); }
 .rt-feed-name { flex: 1 1 100%; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .rt-feed-items { max-height: 28vh; } }
+/* F7: Resume line, her marks, folding, beside the chat on a wide screen, a sheet at the top on a phone. */
+.rt-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: min(860px, calc(100% - 24px)); margin: 0 auto 6px; padding: 4px 10px; box-sizing: border-box; border: 1px dashed var(--line); border-radius: var(--r-card); }
+.rt-resume[hidden] { display: none; }
+.rt-resume-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rt-body { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.rt-panel.rt-folded .rt-body { display: none; }
+.rt-mark { background: var(--accent-soft); color: inherit; border-radius: 3px; box-shadow: 0 0 0 2px var(--accent-soft); }
+/* Beside the chat when the chat itself is wide enough (a container query, so her side panel counts). */
+#chat.rt-open { container-type: inline-size; }
+@container (min-width: 820px) {
+  #chat.rt-open > :not(.rt-panel) { margin-inline-end: calc(min(440px, 42cqw) + 16px); max-width: calc(100cqw - min(440px, 42cqw) - 24px); box-sizing: border-box; }
+  #chat.rt-open > .rt-panel { position: absolute; top: 8px; bottom: 8px; inset-inline-end: 8px; width: min(440px, 42cqw); margin: 0; overflow: hidden; z-index: 4; }
+  #chat.rt-open > .rt-panel:not(.rt-folded) .rt-body, #chat.rt-open > .rt-panel .rt-pane:not([hidden]) { flex: 1 1 auto; }
+  #chat.rt-open > .rt-panel .rt-pane:not([hidden]) { display: flex; flex-direction: column; min-height: 0; }
+  #chat.rt-open > .rt-panel .rt-text, #chat.rt-open > .rt-panel .rt-feed-items { flex: 1 1 auto; max-height: none; min-height: 0; overflow: auto; }
+  #chat.rt-open > .rt-panel.rt-folded { bottom: auto; }
+}
+@media (max-width: 700px) {
+  .rt-panel { position: sticky; top: 0; z-index: 6; width: 100%; margin: 0 0 6px; border-width: 0 0 1px; border-radius: 0 0 var(--r-card) var(--r-card); box-shadow: var(--shadow-2); }
+  .rt-panel .rt-bar { padding-top: 2px; }
+  .rt-panel .rt-bar button { min-height: 44px; }
+  .rt-resume { width: calc(100% - 16px); }
+}
 
 /* ---------- V1 new look (docs/ops/V1_DESIGN.md §5), folded from the former pro.css ----------
    Outside Sara Classic these rules are scoped :where(:root:not([data-palette="classic"])) (zero

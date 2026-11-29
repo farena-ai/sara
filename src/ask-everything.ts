@@ -32,6 +32,7 @@ import { privateLocalOn } from './net-guard.ts';
 import { healthFor, HealthLog } from './health-log.ts';
 import { healthMessage } from './health-terms.ts';
 import { turnSpaceSql, type SpaceSql } from './recall.ts';
+import { strangersShared } from './read-together.ts';
 import { ToolError, type Tool } from './tools/types.ts';
 import { workspacesBase } from './tools/workspace.ts';
 
@@ -572,7 +573,7 @@ export function beyondDocsCue(text: string): 'all' | 'mail' | undefined {
 export async function askBeyondDocuments(app: AppContext, o: { query: string; conversationId?: string; signal?: AbortSignal }): Promise<string | undefined> {
   const conv = o.conversationId ? app.store.getConversation(o.conversationId) : undefined;
   if (!conv || conv.partner || /-work(-nsfw)?$/.test(conv.channel) || conv.channel.startsWith('group') || ['api', 'mcp', 'home-assistant', 'alexa', 'a2a', 'webhook'].includes(conv.channel)) return undefined;
-  if (app.readTogether?.get(conv.id)?.source === 'feed') return undefined;
+  if (strangersShared(app, conv.id)) return undefined; // E6/F7: a feed item or a web article is shared
   const said = app.store.db.prepare("SELECT content FROM messages WHERE conversation_id = ? AND role = 'user' ORDER BY id DESC LIMIT 1").get(conv.id) as { content: string } | undefined;
   const cue = beyondDocsCue(`${said?.content ?? ''}\n${o.query}`);
   if (!cue) return undefined;

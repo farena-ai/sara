@@ -2,6 +2,54 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.53.0",
+   "date": "2026-11-29",
+   "title": "Back in without the server, and her day follows yours",
+   "items": [
+    {
+     "id": "3-53-0-lost-your-token-on-the",
+     "kind": "new",
+     "text": "\"Lost your token?\" on the sign-in page gets you back in without the server, with a recovery code, an email link or a code in her Telegram or Discord chat.",
+     "link": "#view=settings:ab-mail",
+     "owner": true,
+     "try": [
+      "recovery-codes"
+     ]
+    },
+    {
+     "id": "3-53-0-when-the-owner-token-is",
+     "kind": "new",
+     "text": "When the owner token is reset from the sign-in page, every signed-in device and her chat are told when and from where.",
+     "try": [
+      "recovery-codes"
+     ]
+    },
+    {
+     "id": "3-53-0-with-a-passkey-and-no",
+     "kind": "new",
+     "text": "With a passkey and no token at hand, Settings → Devices and sign-in can now make a new owner token confirmed with the passkey.",
+     "try": [
+      "recovery-codes"
+     ]
+    },
+    {
+     "id": "3-53-0-your-day-settings-you-about",
+     "kind": "new",
+     "text": "Your day (Settings → You → About you) holds your work and sleep hours for every companion: Days, Evenings, Night shift or your own hours for each weekday."
+    },
+    {
+     "id": "3-53-0-suggest-my-next-message-when",
+     "kind": "new",
+     "text": "Suggest my next message: when she has just answered in a project, coding or task chat, your likely next message shows greyed in the message box."
+    },
+    {
+     "id": "3-53-0-group-chats-can-be-linked",
+     "kind": "new",
+     "text": "Group chats can be linked to a Telegram group or a Discord channel her bot is in (the group chat's settings, Linked chats)."
+    }
+   ]
+  },
+  {
    "version": "3.52.0",
    "date": "2026-11-28",
    "title": "She comes alive: video loops from her look, everywhere and in calls",
@@ -170,39 +218,6 @@
      "id": "3-49-0-look-first-no-longer-skips",
      "kind": "fixed",
      "text": "\"Look first\" no longer skips a lookup when the quick model thinks before it answers."
-    }
-   ]
-  },
-  {
-   "version": "3.48.0",
-   "date": "2026-11-27",
-   "title": "The companion side, off and on again",
-   "items": [
-    {
-     "id": "3-48-0-the-companion-side-can-be",
-     "kind": "new",
-     "text": "The companion side can be switched off and on again at any time (Settings → You → About you → \"Companion side\").",
-     "try": [
-      "companion-off"
-     ]
-    },
-    {
-     "id": "3-48-0-with-the-companion-side-off",
-     "kind": "new",
-     "text": "With the companion side off, nothing companion-like happens on its own: no texting first, no pictures of herself, no outfit changes.",
-     "try": [
-      "companion-off"
-     ]
-    },
-    {
-     "id": "3-48-0-switching-the-companion-side-off",
-     "kind": "new",
-     "text": "Switching the companion side off deletes nothing."
-    },
-    {
-     "id": "3-48-0-check-facts-before-she-answers",
-     "kind": "fixed",
-     "text": "\"Check facts before she answers\" (new in 3.47.0) did not save."
     }
    ]
   }

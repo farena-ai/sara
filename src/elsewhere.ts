@@ -3,6 +3,7 @@
 // memory notes come later (after a conversation has been quiet for a while, and never for chats
 // with other people), so without this she has no idea what happened in Discord ten minutes ago.
 import { isForgotten } from './memory-worker.ts';
+import { guestOf } from './group.ts';
 import { adultModeOn } from './settings.ts';
 import { isWorkChannel } from './safety.ts';
 import type { AppContext } from './chat.ts';
@@ -84,7 +85,9 @@ export function elsewhereNote(app: AppContext, current: Conversation, now: Date,
         // Lines from other people already carry their name ("[Bob]: …").
         // Phase 66: another companion's line in a group chat carries her name.
         const from = m.role === 'assistant' && m.meta?.groupFrom && typeof m.meta.groupFrom === 'object' ? String((m.meta.groupFrom as { name?: unknown }).name ?? '') : '';
-        const who = from ? `${from} (another AI companion)` : m.role === 'assistant' ? 'You' : c.partner ? '' : historicalSources?.has(c.id) && m.ownerOrigin !== 'direct-v1' ? 'Historical user (origin unverified)' : ownerName;
+        // C24: someone else's line in a linked Telegram or Discord room is theirs, not the owner's.
+        const guest = m.role === 'user' ? guestOf(m.meta) : undefined;
+        const who = from ? `${from} (another AI companion)` : guest ? `${guest.name} (someone else in the group)` : m.role === 'assistant' ? 'You' : c.partner ? '' : historicalSources?.has(c.id) && m.ownerOrigin !== 'direct-v1' ? 'Historical user (origin unverified)' : ownerName;
         return `  ${who ? `${who}: ` : ''}${clipped}`;
       });
     if (!lines.length) continue;

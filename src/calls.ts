@@ -8,6 +8,7 @@
 // the owner asked for at a set time. One ring at a time, and never during a call.
 import type { AppContext } from './chat.ts';
 import { localDate } from './memory-worker.ts';
+import { sleepQuiet } from './my-day.ts';
 
 export type CallEventRule = 'call' | 'message';
 
@@ -87,9 +88,16 @@ export function inQuietHours(rules: CallRules, now: Date, timeZone?: string): bo
   return a < b ? t >= a && t < b : t >= a || t < b;
 }
 
-export function callRules(app: AppContext): CallRules {
-  const s = (app.settings.get() as { calls?: Partial<CallRules> }).calls ?? {};
-  return { ...DEFAULT_CALL_RULES, ...s };
+/**
+ * Her call rules as they apply now. T76: with the person's day set and quiet hours following it
+ * (src/my-day.ts), the quiet hours are their sleep hours. `saved`: as saved (Settings shows those).
+ */
+export function callRules(app: AppContext, opts: { saved?: boolean } = {}): CallRules {
+  const all = app.settings.get();
+  const s = (all as { calls?: Partial<CallRules> }).calls ?? {};
+  const out = { ...DEFAULT_CALL_RULES, ...s };
+  const sleep = opts.saved || !out.quietStart || !out.quietEnd ? null : sleepQuiet(all, app.now());
+  return sleep ? { ...out, quietStart: sleep.from, quietEnd: sleep.to } : out;
 }
 
 /** Checks a rules object from the owner (Settings → Calls from her); throws a plain message. */

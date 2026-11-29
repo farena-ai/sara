@@ -269,7 +269,9 @@ export function createSkillTools(app: () => AppContext, deps: Deps = {}): Tool[]
           timeoutMs,
           signal: ctx.signal,
           env: { SKILL_DIR: fwd(skillDir), SKILL_NAME: v.name },
-          ...(bw ? { binds: [{ src: v.dir, dest: '/skill' }] } : {}),
+          // C30: without a sandbox the skill's folder is given on purpose (the data-folder guard lets it
+          // through; a low-integrity run on Windows may read it).
+          ...(bw || ctx.sandbox.mode === 'none' ? { binds: [{ src: v.dir, dest: '/skill' }] } : {}),
         });
         skills().markUsed(v.scope, v.name, 'tool', { conversationId: ctx.conversationId ?? null, runId: ctx.runId ?? null });
         const head = `[skill ${v.name}: ${rel}${r.timedOut ? ', stopped after the time limit' : ''}; exit ${r.exitCode ?? 'none'}${ctx.sandbox.mode === 'none' ? '; not isolated: it ran on this computer directly' : ''}]`;

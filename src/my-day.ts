@@ -1,0 +1,408 @@
+// T76: the person's own day. Not everyone works nine to five: a night worker is at work at 3 am and
+// asleep at noon. Their work and sleep hours (each weekday its own, with presets for days, evenings and
+// nights) are a fact about the person, so they live in the space's settings outside the companion keys
+// (src/companions.ts): every companion of the same person goes by the same day, and a household member's
+// space has its own. Set in Settings → You → About you → Your day, or learned from what the person says
+// in their own chats ("I work nights", "I sleep during the day", "my shift is 10pm to 6am"), with the
+// same gates as "How she works with you" (src/working-style.ts): only their own direct messages, never
+// private, partner, imported, group or off-record chats.
+//
+// Everything that used to assume a day schedule asks here instead: the time line to the model (late
+// means late for them), greetings (morning is when they wake), quiet hours for what she sends first and
+// for calls (their sleep window), the briefing's default time, the default hour of a date-only reminder,
+// and her own energy through the day (she keeps their hours). With no day set, the old clock rules stay.
+import { attributableClauses } from './attunement.ts';
+import { zonedParts } from './planner.ts';
+
+export type DayPreset = 'day' | 'evening' | 'night' | 'custom';
+export interface Span { from: string; to: string }
+/** One weekday: the work that starts that day (null: no work) and the sleep that starts that day. */
+export interface DayPlan { work: Span | null; sleep: Span | null }
+export interface MyDay {
+  /** 'none': not set (the clock rules apply). */
+  preset: DayPreset | 'none';
+  /** Sunday first (index = getDay()). */
+  week: DayPlan[];
+  /** Quiet hours for what she sends first, and calls, follow the sleep hours (default on). */
+  quietFollowsSleep: boolean;
+  /** Learn it from what the person says (default on). */
+  learn: boolean;
+  source: 'said' | 'settings';
+  /** What was learned and from which message (an id and a short summary, never the copied text). */
+  said?: { messageId: number; at: string; what: string };
+  updatedAt: string;
+}
+type SettingsLike = { myDay?: Partial<MyDay>; timeZone?: string; ownerName?: string };
+
+const HM = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+const mins = (hm: string): number => {
+  const m = HM.exec(hm);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+};
+const hm = (n: number): string => {
+  const v = ((Math.round(n) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`;
+};
+/** "16:00" → "4:00 PM". */
+export function clock12(t: string): string {
+  const v = mins(t);
+  const h = Math.floor(v / 60);
+  return `${h % 12 || 12}:${String(v % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+const WEEKDAYS = [1, 2, 3, 4, 5];
+const PRESETS: Record<Exclude<DayPreset, 'custom'>, { work: Span; sleep: Span; workDays: number[] }> = {
+  day: { work: { from: '09:00', to: '17:00' }, sleep: { from: '23:00', to: '07:00' }, workDays: WEEKDAYS },
+  evening: { work: { from: '15:00', to: '23:00' }, sleep: { from: '01:00', to: '09:00' }, workDays: WEEKDAYS },
+  // Shifts start Sunday to Thursday night (Monday to Friday mornings); sleep after the shift, up at 4 pm.
+  night: { work: { from: '22:00', to: '06:00' }, sleep: { from: '08:00', to: '16:00' }, workDays: [0, 1, 2, 3, 4] },
+};
+
+/** A week from a preset (the same sleep every day, work on its usual days). */
+export function presetWeek(p: Exclude<DayPreset, 'custom'>, workDays?: number[]): DayPlan[] {
+  const d = PRESETS[p];
+  const on = workDays ?? d.workDays;
+  return Array.from({ length: 7 }, (_, i) => ({ work: on.includes(i) ? { ...d.work } : null, sleep: { ...d.sleep } }));
+}
+
+/** The person's day, or null when it isn't set. */
+export function myDayOf(s: SettingsLike): MyDay | null {
+  const d = s.myDay;
+  if (!d || !d.preset || d.preset === 'none' || !Array.isArray(d.week) || d.week.length !== 7) return null;
+  return { quietFollowsSleep: true, learn: true, source: 'settings', updatedAt: '', ...d } as MyDay;
+}
+/** Is learning from what they say on? (On unless they turned it off.) */
+export const learnOn = (s: SettingsLike): boolean => s.myDay?.learn !== false;
+
+// ------------------------------------------------------------------ checking what is saved
+
+const span = (v: unknown, what: string): Span | null => {
+  if (v === null || v === undefined || v === '') return null;
+  const o = v as Record<string, unknown>;
+  const from = String(o.from ?? '').trim();
+  const to = String(o.to ?? '').trim();
+  if (!from && !to) return null;
+  if (!HM.test(from) || !HM.test(to)) throw new Error(`${what}: use times like 22:00.`);
+  if (from === to) throw new Error(`${what}: the start and the end are the same time.`);
+  return { from: hm(mins(from)), to: hm(mins(to)) };
+};
+
+/** Checks a day from Settings (throws a plain message); `cur` keeps what isn't sent. */
+export function cleanMyDay(input: Record<string, unknown>, cur: Partial<MyDay> | undefined, now: Date): MyDay {
+  const preset = input.preset === undefined ? cur?.preset ?? 'none' : String(input.preset);
+  if (!['none', 'day', 'evening', 'night', 'custom'].includes(preset)) throw new Error(`Unknown day "${preset}".`);
+  const flag = (v: unknown, d: boolean) => (v === undefined ? d : v === true);
+  const base = { quietFollowsSleep: flag(input.quietFollowsSleep, cur?.quietFollowsSleep !== false), learn: flag(input.learn, cur?.learn !== false), source: 'settings' as const, updatedAt: now.toISOString() };
+  if (preset === 'none') return { preset: 'none', week: [], ...base };
+  let week: DayPlan[];
+  if (Array.isArray(input.week)) {
+    if (input.week.length !== 7) throw new Error('A week has seven days.');
+    week = input.week.map((d, i) => {
+      const o = (d ?? {}) as Record<string, unknown>;
+      const name = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i];
+      return { work: span(o.work, `${name} work`), sleep: span(o.sleep, `${name} sleep`) };
+    });
+  } else if (preset !== 'custom') week = presetWeek(preset as Exclude<DayPreset, 'custom'>);
+  else if (cur?.week?.length === 7) week = cur.week;
+  else throw new Error('Give the hours for each day.');
+  if (!week.some((d) => d.sleep)) throw new Error('Give your sleep hours for at least one day.');
+  return { preset: preset as DayPreset, week, ...base };
+}
+
+// ------------------------------------------------------------------ where they are in their day
+
+export interface DayView {
+  set: true;
+  /** Inside their sleep hours right now (awake when they'd usually sleep). */
+  asleepHours: boolean;
+  /** At work right now, and how far into the shift (0 to 1). */
+  atWork: boolean;
+  workShare: number;
+  /** Minutes since they usually woke up (undefined: unknown). */
+  awakeMin?: number;
+  /** When they woke ("16:00") and when they go to bed next ("08:00"). */
+  wake?: string;
+  bed?: string;
+  sleepNow?: Span;
+  /** A work shift today (or one going on). */
+  workToday: boolean;
+  /** "works nights", "works evenings", "works days", "keeps their own hours". */
+  kind: string;
+  preset: DayPreset;
+}
+
+type Win = { start: number; end: number; span: Span };
+function windows(week: DayPlan[], key: 'work' | 'sleep', wd: number): Win[] {
+  const out: Win[] = [];
+  for (let k = -2; k <= 1; k++) {
+    const w = week[(((wd + k) % 7) + 7) % 7]?.[key];
+    if (!w) continue;
+    const s = mins(w.from);
+    const dur = (mins(w.to) - s + 1440) % 1440 || 1440;
+    out.push({ start: k * 1440 + s, end: k * 1440 + s + dur, span: w });
+  }
+  return out;
+}
+
+function kindOf(d: MyDay): string {
+  if (d.preset === 'night') return 'works nights';
+  if (d.preset === 'evening') return 'works evenings';
+  if (d.preset === 'day') return 'works days';
+  const starts = d.week.filter((x) => x.work).map((x) => mins(x.work!.from));
+  if (!starts.length) return 'keeps their own hours';
+  const s = starts.sort((a, b) => a - b)[Math.floor(starts.length / 2)];
+  return s >= 19 * 60 || s < 4 * 60 ? 'works nights' : s >= 13 * 60 ? 'works evenings' : 'works days';
+}
+
+/** Where the person is in their own day at `now` (null when no day is set). */
+export function dayView(s: SettingsLike, now: Date): DayView | null {
+  const d = myDayOf(s);
+  if (!d) return null;
+  const p = zonedParts(now, s.timeZone);
+  const t = p.h * 60 + p.mi;
+  const sleeps = windows(d.week, 'sleep', p.wd);
+  const works = windows(d.week, 'work', p.wd);
+  const inSleep = sleeps.find((w) => w.start <= t && t < w.end);
+  const woke = sleeps.filter((w) => w.end <= t).sort((a, b) => b.end - a.end)[0];
+  const next = sleeps.filter((w) => w.start > t).sort((a, b) => a.start - b.start)[0];
+  const work = works.find((w) => w.start <= t && t < w.end);
+  const awakeMin = inSleep || !woke ? undefined : t - woke.end;
+  return {
+    set: true,
+    asleepHours: Boolean(inSleep),
+    atWork: Boolean(work),
+    workShare: work ? (t - work.start) / (work.end - work.start) : 0,
+    ...(awakeMin !== undefined && awakeMin < 22 * 60 ? { awakeMin, wake: woke!.span.to } : {}),
+    ...(next ? { bed: next.span.from } : {}),
+    ...(inSleep ? { sleepNow: inSleep.span } : {}),
+    workToday: Boolean(work) || works.some((w) => w.start >= 0 && w.start < 1440),
+    kind: kindOf(d),
+    preset: d.preset as DayPreset,
+  };
+}
+
+export type GreetingKey = 'late' | 'morning' | 'afternoon' | 'evening';
+/** Today's greeting by their own day ("morning" when they just woke at 4 pm); the clock without a day. */
+export function greetingKeyFor(s: SettingsLike, now: Date): GreetingKey {
+  const v = dayView(s, now);
+  if (!v || (v.awakeMin === undefined && !v.asleepHours)) {
+    const h = zonedParts(now, s.timeZone).h;
+    return h < 5 ? 'late' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+  }
+  if (v.asleepHours) return 'late';
+  const a = v.awakeMin!;
+  return a < 5 * 60 ? 'morning' : a < 10 * 60 ? 'afternoon' : 'evening';
+}
+
+/** Is it the start of their day (their "morning")? The clock's morning without a day. */
+export function theirMorning(s: SettingsLike, now: Date): boolean {
+  return greetingKeyFor(s, now) === 'morning';
+}
+
+/**
+ * How far their day is moved from an ordinary one (up at 7 am), in minutes, for her own energy through
+ * the day: she keeps their hours. 0 without a day or when it is within three hours of ordinary.
+ */
+export function dayShiftMin(s: SettingsLike, now: Date): number {
+  const d = myDayOf(s);
+  if (!d) return 0;
+  const wd = zonedParts(now, s.timeZone).wd;
+  const sleep = d.week[wd]?.sleep ?? d.week.find((x) => x.sleep)?.sleep;
+  if (!sleep) return 0;
+  let shift = mins(sleep.to) - 7 * 60;
+  if (shift > 720) shift -= 1440;
+  if (shift < -720) shift += 1440;
+  return Math.abs(shift) >= 180 ? shift : 0;
+}
+
+/** The hour a reminder with only a date gets: an hour after they wake (9 am without a day). */
+export function dayStartHour(s: SettingsLike, now: Date): number | undefined {
+  const d = myDayOf(s);
+  if (!d) return undefined;
+  const sleep = d.week[zonedParts(now, s.timeZone).wd]?.sleep ?? d.week.find((x) => x.sleep)?.sleep;
+  return sleep ? Math.floor((mins(sleep.to) + 60) / 60) % 24 : undefined;
+}
+
+/** When the briefing goes when it was left at its default time: half an hour after they wake. */
+export function briefingTimeFor(s: SettingsLike, saved: string, dflt: string, now: Date): string {
+  if (saved !== dflt) return saved;
+  const d = myDayOf(s);
+  const sleep = d ? d.week[zonedParts(now, s.timeZone).wd]?.sleep ?? d.week.find((x) => x.sleep)?.sleep : undefined;
+  return sleep ? hm(mins(sleep.to) + 30) : saved;
+}
+
+/** The sleep hours that apply now (the window they are in, else today's), when quiet hours follow them. */
+export function sleepQuiet(s: SettingsLike, now: Date): Span | null {
+  const d = myDayOf(s);
+  if (!d || !d.quietFollowsSleep) return null;
+  const p = zonedParts(now, s.timeZone);
+  const t = p.h * 60 + p.mi;
+  const all = windows(d.week, 'sleep', p.wd);
+  const w = all.find((x) => x.start <= t && t < x.end) ?? all.find((x) => x.start >= 0 && x.start < 1440) ?? all[0];
+  return w ? w.span : null;
+}
+/** The same as whole hours (proactive quiet hours are hours): from the hour it starts to the hour it ends. */
+export function sleepQuietHours(s: SettingsLike, now: Date): { start: number; end: number } | null {
+  const w = sleepQuiet(s, now);
+  if (!w) return null;
+  return { start: Math.floor(mins(w.from) / 60), end: Math.ceil(mins(w.to) / 60) % 24 };
+}
+
+// ------------------------------------------------------------------ words for the model
+
+const share = (x: number) => (x < 0.25 ? 'the start' : x < 0.75 ? 'the middle' : 'near the end');
+
+/**
+ * The sentence after the clock: where the person is in their own day, so she never calls an hour late
+ * (or early) from the clock alone. `msgId`: the message this turn answers (a day learned from that very
+ * message is acknowledged once, here). Without a day, only a caution at night-time hours.
+ */
+export function dayNote(s: SettingsLike, now: Date, msgId?: number): string | undefined {
+  const who = s.ownerName?.trim().slice(0, 40) || 'the owner';
+  const v = dayView(s, now);
+  const p = zonedParts(now, s.timeZone);
+  const time = clock12(`${p.h}:${String(p.mi).padStart(2, '0')}`);
+  if (!v) {
+    return p.h >= 21 || p.h < 7 ? `${who}'s work and sleep hours are not known: do not assume this hour is late (or early) for ${who}.` : undefined;
+  }
+  let out = `It is ${time}; ${who} ${v.kind}`;
+  if (v.atWork) out += `, so this is ${share(v.workShare)} of ${who}'s workday.`;
+  else if (v.asleepHours && v.sleepNow) out += `; this is inside ${who}'s usual sleep hours (${clock12(v.sleepNow.from)} to ${clock12(v.sleepNow.to)}), so it is late for ${who}.`;
+  else if (v.awakeMin !== undefined && v.wake) {
+    const part = v.awakeMin < 5 * 60 ? 'morning' : v.awakeMin < 10 * 60 ? 'afternoon' : 'evening';
+    out += `; ${who} got up around ${clock12(v.wake)}, so this is ${who}'s ${part}${v.workToday ? '' : ` (no work today)`}${v.bed ? `, and ${who}'s bedtime is around ${clock12(v.bed)}` : ''}.`;
+  } else out += '.';
+  out += ` Go by ${who}'s day, not the clock: an hour is late or early only for ${who}'s own hours.`;
+  const d = myDayOf(s);
+  if (d?.said && msgId !== undefined && d.said.messageId === msgId) out += ` Just learned from ${who}'s own words: ${who} ${d.said.what}. Say once, briefly, that you will go by ${who}'s hours from now on (Settings, You, About you, Your day can change them).`;
+  return out;
+}
+
+// ------------------------------------------------------------------ learning from what they say
+
+export interface DayHeard { preset?: Exclude<DayPreset, 'custom'>; work?: Span; sleep?: Partial<Span>; days?: number[]; what: string }
+
+const NOT = /\b(?:don'?t|do not|doesn'?t|didn'?t|never|no longer|not anymore|used to|won'?t|will|i'?ll|might|maybe|if|would|should|could|next week|last week|tonight only|once)\b/;
+const T = '(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?';
+const RANGE = `(?:from\\s+)?${T}\\s*(?:to|till|until|through|-|–)\\s*${T}`;
+const DAYNAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const DAY = '(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)[a-z]*';
+
+/** One time from regex groups; `pm` decides when no am/pm was said (undefined: 24-hour or unclear). */
+function timeOf(h: string | undefined, m: string | undefined, ap: string | undefined): { min: number; sure: boolean } | null {
+  if (h === undefined) return null;
+  let hh = Number(h);
+  const mm = m ? Number(m) : 0;
+  if (hh > 23 || mm > 59) return null;
+  const a = ap?.[0];
+  if (a === 'p' && hh < 12) hh += 12;
+  if (a === 'a' && hh === 12) hh = 0;
+  return { min: hh * 60 + mm, sure: Boolean(a) || hh > 12 || hh === 0 || Boolean(m && Number(h) >= 13) };
+}
+/** A range like "10pm to 6am" or "22:00-06:00"; an unsaid am/pm is picked so the span is 4 to 14 hours. */
+function rangeOf(g: (string | undefined)[], maxH = 14): Span | null {
+  const a = timeOf(g[0], g[1], g[2]);
+  const b = timeOf(g[3], g[4], g[5]);
+  if (!a || !b || (!a.sure && !b.sure)) return null;
+  const len = (x: number, y: number) => (y - x + 1440) % 1440;
+  const opts = (t: { min: number; sure: boolean }) => (t.sure ? [t.min] : [t.min, (t.min + 720) % 1440]);
+  for (const x of opts(a)) for (const y of opts(b)) if (len(x, y) >= 240 && len(x, y) <= maxH * 60) return { from: hm(x), to: hm(y) };
+  return null;
+}
+function daysOf(c: string): number[] | undefined {
+  if (/\bweekends?\b/.test(c)) return [0, 6];
+  if (/\bweekdays\b|\bmonday (?:to|through|-) friday\b/.test(c)) return undefined; // the preset's usual days
+  const r = new RegExp(`\\b${DAY}\\s*(?:to|through|thru|-|–)\\s*${DAY}\\b`).exec(c);
+  if (!r) return undefined;
+  const a = DAYNAMES.findIndex((d) => d.startsWith(r[1]));
+  const b = DAYNAMES.findIndex((d) => d.startsWith(r[2]));
+  if (a < 0 || b < 0) return undefined;
+  const out: number[] = [];
+  for (let i = a; ; i = (i + 1) % 7) {
+    out.push(i);
+    if (i === b || out.length > 7) break;
+  }
+  return out;
+}
+
+/** The person's plain statement of their hours in one message, or null (questions, maybes and reported speech never count). */
+export function hearDay(text: string): DayHeard | null {
+  if (!text || text.length > 4000) return null;
+  const clauses = attributableClauses(text.replace(/[’‘]/g, "'")).map((c) => c.text.toLowerCase().replace(/[’‘]/g, "'"));
+  let out: DayHeard | null = null;
+  const add = (x: Partial<DayHeard> & { what: string }) => {
+    out = { ...(out ?? {}), ...x, what: out ? `${out.what}; ${x.what}` : x.what } as DayHeard;
+  };
+  for (const c of clauses) {
+    if (NOT.test(c)) continue;
+    const days = daysOf(c);
+    const me = "(?:i|i'm|i am|im)";
+    if (new RegExp(`\\b(?:i (?:work|do)|${me} (?:working|on|doing)) (?:the )?(?:nights|night shifts?|overnights?|overnight shifts?|graveyard(?: shifts?)?|third shift|nightshift)\\b|\\b${me} (?:a )?night(?: shift|shift)? (?:worker|nurse|guard|driver)\\b|\\bi work (?:at|during the) night\\b`).test(c)) add({ preset: 'night', ...(days ? { days } : {}), what: 'works nights' });
+    else if (new RegExp(`\\b(?:i (?:work|do)|${me} (?:working|on)) (?:the )?(?:evenings|evening shifts?|second shift|swing shifts?|lates)\\b`).test(c)) add({ preset: 'evening', ...(days ? { days } : {}), what: 'works evenings' });
+    else if (new RegExp(`\\b(?:i (?:work|do)|${me} (?:working|on)) (?:the )?(?:days|day shifts?|first shift|nine to five|9 to 5|9-5)\\b`).test(c)) add({ preset: 'day', ...(days ? { days } : {}), what: 'works days' });
+    const w = new RegExp(`\\b(?:i work|i'm working|i am working|my shifts? (?:is|are|runs?|goes)|${me} on shift|i'm at work|i am at work)\\s+${RANGE}`).exec(c);
+    if (w) {
+      const r = rangeOf(w.slice(1, 7));
+      if (r) add({ work: r, ...(days ? { days } : {}), what: `works ${clock12(r.from)} to ${clock12(r.to)}` });
+    }
+    if (/\bi (?:sleep|go to (?:bed|sleep)) (?:during|in) the day(?:time)?\b|\bi sleep days\b/.test(c) && !(out as DayHeard | null)?.preset) add({ preset: 'night', what: 'sleeps during the day' });
+    const s = new RegExp(`\\bi (?:sleep|am asleep|'m asleep)\\s+${RANGE}`).exec(c);
+    if (s) {
+      const r = rangeOf(s.slice(1, 7), 12);
+      if (r) add({ sleep: r, what: `sleeps ${clock12(r.from)} to ${clock12(r.to)}` });
+    }
+    const bed = new RegExp(`\\bi (?:usually |normally )?(?:go to (?:bed|sleep)|fall asleep|crash) (?:at|around|about) ${T}`).exec(c);
+    const bt = bed && timeOf(bed[1], bed[2], bed[3]);
+    if (bt?.sure) add({ sleep: { ...(out as DayHeard | null)?.sleep, from: hm(bt.min) }, what: `goes to bed around ${clock12(hm(bt.min))}` });
+    const up = new RegExp(`\\bi (?:usually |normally )?(?:wake up|get up|wake) (?:at|around|about) ${T}`).exec(c);
+    const ut = up && timeOf(up[1], up[2], up[3]);
+    if (ut?.sure) add({ sleep: { ...(out as DayHeard | null)?.sleep, to: hm(ut.min) }, what: `gets up around ${clock12(hm(ut.min))}` });
+  }
+  return out;
+}
+
+/** What they said, merged into the day they have (a preset, or their own hours on top of it). */
+export function applyHeard(cur: MyDay | null, h: DayHeard, at: Date, messageId: number): MyDay {
+  const basePreset = h.preset ?? (cur ? undefined : h.work ? (kindFromWork(h.work) as Exclude<DayPreset, 'custom'>) : 'day');
+  let week: DayPlan[] = basePreset ? presetWeek(basePreset, h.days) : cur!.week.map((d) => ({ work: d.work && { ...d.work }, sleep: d.sleep && { ...d.sleep } }));
+  let preset: DayPreset = basePreset ?? cur!.preset as DayPreset;
+  if (h.work) {
+    const on = h.days ?? (week.some((d) => d.work) ? week.map((d, i) => (d.work ? i : -1)).filter((i) => i >= 0) : WEEKDAYS);
+    week = week.map((d, i) => ({ ...d, work: on.includes(i) ? { ...h.work! } : d.work && !h.days ? null : d.work }));
+    preset = 'custom';
+    // Night work with no sleep said: sleep starts two hours after the shift.
+    if (!h.sleep && !h.preset) {
+      const end = mins(h.work.to);
+      if (kindFromWork(h.work) === 'night') week = week.map((d) => ({ ...d, sleep: { from: hm(end + 120), to: hm(end + 600) } }));
+    }
+  }
+  if (h.sleep) {
+    week = week.map((d) => {
+      const cs = d.sleep ?? { from: '23:00', to: '07:00' };
+      const from = h.sleep!.from ?? (h.sleep!.to ? hm(mins(h.sleep!.to) - ((mins(cs.to) - mins(cs.from) + 1440) % 1440 || 480)) : cs.from);
+      const to = h.sleep!.to ?? hm(mins(from) + ((mins(cs.to) - mins(cs.from) + 1440) % 1440 || 480));
+      return { ...d, sleep: { from, to } };
+    });
+    preset = 'custom';
+  }
+  return { preset, week, quietFollowsSleep: cur?.quietFollowsSleep ?? true, learn: true, source: 'said', said: { messageId, at: at.toISOString(), what: h.what }, updatedAt: at.toISOString() };
+}
+function kindFromWork(w: Span): 'day' | 'evening' | 'night' {
+  const s = mins(w.from);
+  return s >= 19 * 60 || s < 4 * 60 ? 'night' : s >= 13 * 60 ? 'evening' : 'day';
+}
+
+/**
+ * Learns from one of the person's own messages (the caller checked the conversation). Saves it into the
+ * space's settings (outside the companion keys: every companion of the person goes by it). Returns the
+ * new day, or null when nothing in the message was about their hours.
+ */
+export function learnDay(settings: { get(): SettingsLike; update(p: Record<string, unknown>): unknown }, text: string, messageId: number, now: Date): MyDay | null {
+  const s = settings.get();
+  if (!learnOn(s)) return null;
+  const h = hearDay(text);
+  if (!h) return null;
+  const next = applyHeard(myDayOf(s), h, now, messageId);
+  settings.update({ myDay: next });
+  return next;
+}

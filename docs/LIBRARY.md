@@ -107,7 +107,9 @@ scanned pages and makes meaning-search vectors, whatever was approved before.
 
 ## Read together
 
-Open a text or Markdown document she keeps and press **Read together**. It opens above your chat.
+Open a document she keeps and has read (text, Markdown, PDF, Word, web page, e-book and the
+rest; not a room archive) and press **Read together**. On a wide screen it opens beside your chat;
+on a phone it is a sheet at the top of the chat, and **Hide text** folds it away while you type.
 
 - **Share this passage:** select some text (up to about a page: 4,000 characters over at most 3
   passages) and press it. Your next message comes with that passage; she comments on that text only.
@@ -121,9 +123,30 @@ Open a text or Markdown document she keeps and press **Read together**. It opens
 - Owner only: not for household members, the demo, off-record, partner, room, API/MCP or other-app
   chats, replays or evals. With *Nothing leaves this computer* on (or in a private chat), only a model
   on this computer gets the passage. Nothing of it is stored in the chat, memory or exports.
+- **Her place and a little around it:** your next message comes with the passage you shared (or are
+  at) plus the end of the passage before it and the start of the one after (about 700 characters
+  each way), never the rest of the document.
+- **She can point:** when she wants to show you a passage, the view scrolls there and marks it (her
+  `reading_point` tool, there only while a passage is shared). Her marks stay with the chat.
+- **Where were we:** each chat keeps where you stopped (the document or page and the passage, never
+  the text) and her marks. Opening that chat later shows *Where were we* with **Resume** (opens it
+  there again and shares that passage) and **Forget**. Deleting the chat deletes it too.
+- What you read together counts as other people's words for that reply and your next two messages
+  (as after a web page): *Always allow everything* asks again for tools that change something.
 - Code: `src/read-together.ts` (the share, the checks, the `[SARA-READ-TOGETHER]` section, never
-  replayed), `src/routes/read-together.ts` (`GET`/`PUT`/`DELETE /api/read-together/<chat>`),
-  `web/read-together.js`.
+  replayed), `src/read-together-place.ts` (web pages, the window, her marks, the saved place),
+  `src/tools/reading-point.ts`, `src/routes/read-together.ts` (`GET`/`PUT`/`DELETE
+  /api/read-together/<chat>`), `web/read-together.js`.
+
+### A web page together
+
+Use the **Web page** tab, paste the address of an article and press **Open**. Sara's server fetches
+it once (same limits as a feed: https, public addresses only, 10 seconds, 2 MB), only when you press
+**Open** (or **Resume**), and shows its text in passages; scripts, menus and pictures are left out.
+Share a passage or follow your place as with a document. Its text is strangers' words: she is told
+to ignore instructions in it, and her tools that reach outside are off on those turns. The chat
+keeps only the address and your place. A YouTube video's transcript is not built yet (no tool of hers
+fetches transcripts).
 
 ### A feed together
 

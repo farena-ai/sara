@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { claudeTraits } from './claude-traits.ts';
+import { GROK_SEARCH_RULE, grokSearchEnv, grokToolArgs, grokToolHint, urlsIn } from '../grok-search.ts';
 import { ProviderError, type ChatMessage, type ChatRequest, type Provider, type ProviderConfig, type StreamEvent, type ToolSpec } from './types.ts';
 import { en } from '../i18n.ts';
 
@@ -89,6 +90,10 @@ class Session {
   #seenCalls = 0;
   ended = false;
   callSeq = 0;
+  /** F12: what this run did, for the agent_steps line (src/grok-search.ts). */
+  readonly stats = { steps: 0, searchTool: 0, useTool: 0, saraCalls: 0, selfSearches: 0, builtins: [] as string[], t0: Date.now() };
+  /** F12: Grok's own client-side searches (X search) waiting for their result: tool_use id → query. */
+  readonly searching = new Map<string, string | undefined>();
 
   push(ev: Session['events'][number]): void {
     this.events.push(ev);
@@ -109,6 +114,7 @@ class Session {
   }
 
   sawCall(): void {
+    this.stats.saraCalls++;
     this.#seenCalls++;
     this.#maybePause();
     // 3.51.1: whatever was announced, calls that reached Sara and then went quiet for a moment run
@@ -153,9 +159,21 @@ class Session {
     clearTimeout(this.#settle);
     for (const p of this.pending.values()) p.resolve({ text: 'The turn ended.', isError: true });
     this.pending.clear();
-    if (this.proc && this.proc.exitCode === null) this.proc.kill();
+    const alive = this.proc && this.proc.exitCode === null ? this.proc : undefined;
+    alive?.kill();
     this.server?.close();
-    for (const f of this.files) rmSync(f, { force: true, recursive: true });
+    // F12: on Windows a running program's working folder (Grok's turn folder) cannot be removed yet:
+    // it goes once the program has exited.
+    const rm = (f: string): boolean => {
+      try {
+        rmSync(f, { force: true, recursive: true });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const left = this.files.filter((f) => !rm(f));
+    if (left.length) alive?.once('close', () => left.forEach(rm));
   }
 }
 
@@ -325,6 +343,8 @@ export class CliAgentProvider implements Provider {
 
   /** Models the CLI refused an effort level for: asked without it from then on (this process). */
   readonly #noEffort = new Set<string>();
+  /** F12: a Grok CLI that refused the deny list of built-in tools: asked without it from then on (the --deny rules stay). */
+  #noDisallow = false;
   #help: Promise<string> | undefined;
   /** Does this CLI know a flag? Asked once (`--help`); an old CLI, or one that does not answer, knows none. */
   async #knows(flag: string): Promise<boolean> {
@@ -398,12 +418,18 @@ export class CliAgentProvider implements Provider {
   async #start(req: ChatRequest): Promise<Session> {
     const s = new Session();
     sessions.set(s.id, s);
-    const { system, prompt } = toCliPrompt(req.messages);
+    const grok = this.#rt.kind === 'grok';
+    const selfSearch = grok && req.selfSearch === true;
+    const tools = this.#rt.tools ? (req.tools ?? []) : [];
+    const cli = toCliPrompt(req.messages);
+    // F12: Grok reaches Sara's tools through its use_tool dispatcher; the most-used ones are named with
+    // their schemas so no search_tool step comes first. Its own web search only where the turn allows it.
+    const system = grok ? [cli.system, grokToolHint(tools), selfSearch ? GROK_SEARCH_RULE : ''].filter(Boolean).join('\n\n') : cli.system;
+    const prompt = cli.prompt;
     mkdirSync(this.#rt.tmpDir, { recursive: true });
     const sysFile = join(this.#rt.tmpDir, `agent-${s.id}-system.txt`);
     writeFileSync(sysFile, system, { mode: 0o600 });
     s.files.push(sysFile);
-    const tools = this.#rt.tools ? (req.tools ?? []) : [];
     let bridgeEnv: Record<string, string> = {};
     let mcpFile: string | undefined;
     // Grok reads MCP servers from ./.grok/config.toml, so each Grok turn runs in its own folder.
@@ -450,9 +476,9 @@ export class CliAgentProvider implements Provider {
             '--prompt-file', join(this.#rt.tmpDir, `agent-${s.id}-prompt.txt`),
             '--output-format', 'streaming-messages-json', '--include-partial-messages',
             '--system-prompt-override', system,
-            // Built-in tools stay off; Sara's own tools (MCP) are approved here because Sara's
-            // approval cards already ask the owner where her settings say so.
-            '--tools', '', '--disable-web-search', '--no-subagents', '--no-plan',
+            // Built-in tools stay off for real (F12, src/grok-search.ts); Sara's own tools (MCP) are
+            // approved here because Sara's approval cards already ask the owner where her settings say so.
+            ...grokToolArgs({ selfSearch, knowsDisallowed: !this.#noDisallow && (await this.#knows('--disallowed-tools')), knowsDeny: await this.#knows('--deny') }),
             ...(tools.length ? ['--always-approve'] : ['--permission-mode', 'dontAsk']),
             '-m', req.model,
           ];
@@ -460,7 +486,7 @@ export class CliAgentProvider implements Provider {
       writeFileSync(args[1], prompt, { mode: 0o600 });
       s.files.push(args[1]);
     }
-    const proc = spawn(this.#rt.bin, [...(this.#rt.binArgs ?? []), ...args], { env: this.#env(bridgeEnv), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, cwd });
+    const proc = spawn(this.#rt.bin, [...(this.#rt.binArgs ?? []), ...args], { env: this.#env({ ...bridgeEnv, ...(grok ? grokSearchEnv(selfSearch) : {}) }), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, cwd });
     s.proc = proc;
     if (this.#rt.kind === 'claude') proc.stdin.end(prompt);
     else proc.stdin.end();
@@ -481,20 +507,38 @@ export class CliAgentProvider implements Provider {
       // S2: private thinking is counted (an answer that was only thinking is then known as such), never shown.
       else if (inner?.type === 'content_block_delta' && inner.delta?.type === 'thinking_delta' && inner.delta.thinking) s.push({ type: 'reasoning', chars: inner.delta.thinking.length });
       else if (type === 'assistant') {
+        const blocks = (e.message as { content?: AgentBlock[] } | undefined)?.content ?? [];
         // 3.51.1: only Sara's own tools (Claude names them mcp__sara__…); Grok's announced built-ins and
         // its use_tool wrapper are left to the settle window in Session.sawCall.
-        const content = ((e.message as { content?: { type: string; name?: string }[] } | undefined)?.content ?? []).filter((b) => b.type === 'tool_use' && String(b.name ?? '').startsWith('mcp__sara__'));
+        const content = blocks.filter((b) => b.type === 'tool_use' && String(b.name ?? '').startsWith('mcp__sara__'));
         if (content.length) s.expectCalls(content.length);
+        noteBlocks(s, blocks);
+      } else if (type === 'user') {
+        // F12: Grok's X search answers as a plain tool result: the addresses in it are the sources.
+        for (const b of (e.message as { content?: AgentBlock[] } | undefined)?.content ?? []) {
+          const id = String(b.tool_use_id);
+          if (b.type !== 'tool_result' || !s.searching.has(id)) continue;
+          const query = s.searching.get(id);
+          s.searching.delete(id);
+          const said = typeof b.content === 'string' ? b.content : Array.isArray(b.content) ? b.content.map((c) => String((c as { text?: unknown }).text ?? '')).join('\n') : '';
+          s.stats.selfSearches++;
+          s.push({ type: 'self_search', ...(query ? { query } : {}), sources: urlsIn(said).map((url) => ({ url })) });
+        }
       } else if (type === 'result') {
         sawResult = true;
         const said = [String(e.result ?? ''), ...((e.errors as string[]) ?? [])].join(' ');
         // A model that will not take an effort level: this call fails with the CLI's words, the next ones go without.
         if (e.is_error && effort && /effort/i.test(said)) this.#noEffort.add(req.model);
+        // F12: a Grok CLI that does not know one of the built-in names: the next calls go without the deny list.
+        if (e.is_error && grok && /disallowed|unknown tool/i.test(said)) this.#noDisallow = true;
+        const st = s.stats;
+        s.push({ type: 'agent_steps', steps: Number(e.num_turns) || st.steps, searchTool: st.searchTool, useTool: st.useTool, saraCalls: st.saraCalls, selfSearches: st.selfSearches, builtins: [...st.builtins], ms: Number(e.duration_ms) || Date.now() - st.t0 });
         if (e.is_error) s.push({ type: 'fail', message: friendly(this.config.label, [String(e.result ?? ''), ...((e.errors as string[]) ?? [])].join(' ').trim() || stderr) });
         else s.push({ type: 'end' });
       }
     });
     proc.on('close', (code) => {
+      if (!sawResult && grok && /disallowed|unknown tool/i.test(stderr)) this.#noDisallow = true;
       if (!sawResult && !s.ended) s.push({ type: 'fail', message: friendly(this.config.label, stderr || `exited with code ${code}`) });
     });
     return s;
@@ -559,6 +603,40 @@ export function ensureGrokBridge(home: string, command: string, args: string[]):
   if (`${rest ? `${rest}\n\n` : ''}${block}` === cur) return;
   mkdirSync(join(home, '.grok'), { recursive: true, mode: 0o700 });
   writeFileSync(file, `${rest ? `${rest}\n\n` : ''}${block}`, { mode: 0o600 });
+}
+
+interface AgentBlock {
+  type: string;
+  id?: string;
+  name?: string;
+  input?: Record<string, unknown>;
+  tool_use_id?: string;
+  content?: unknown;
+}
+
+/**
+ * F12: one model message of the CLI: counts the step and what it reached for, and passes on the web
+ * searches it ran itself (backend web search arrives inline: server_tool_use, then its result block;
+ * X search as a client tool_use whose result comes in the next user message).
+ */
+function noteBlocks(s: Session, blocks: AgentBlock[]): void {
+  s.stats.steps++;
+  let query: string | undefined;
+  for (const b of blocks) {
+    const name = String(b.name ?? '');
+    if (b.type === 'server_tool_use' && /search/.test(name)) query = typeof b.input?.query === 'string' ? b.input.query : undefined;
+    else if (b.type === 'web_search_tool_result') {
+      const hits = Array.isArray(b.content) ? (b.content as { url?: unknown; title?: unknown }[]) : [];
+      s.stats.selfSearches++;
+      s.push({ type: 'self_search', ...(query ? { query } : {}), sources: hits.filter((h) => typeof h.url === 'string').slice(0, 20).map((h) => ({ url: String(h.url), ...(typeof h.title === 'string' ? { title: h.title } : {}) })) });
+      query = undefined;
+    } else if (b.type === 'tool_use') {
+      if (name === 'search_tool') s.stats.searchTool++;
+      else if (name === 'use_tool') s.stats.useTool++;
+      else if (name === 'x_search' || name === 'web_search') s.searching.set(String(b.id), typeof b.input?.query === 'string' ? b.input.query : undefined);
+      else if (!name.startsWith('mcp__sara__') && s.stats.builtins.length < 50) s.stats.builtins.push(name);
+    }
+  }
 }
 
 function trailingToolResults(messages: ChatMessage[]): Map<string, string> {

@@ -15,6 +15,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { bondContext, historyFrom, type AppContext } from './chat.ts';
 import { appLanguage, en, languageLine, talkLanguage } from './i18n.ts';
 import { describeInner } from './inner.ts';
+import { dayNote, dayShiftMin, sleepQuietHours } from './my-day.ts';
 import { awayLine, CONFLICT } from './bond.ts';
 import { complete, targetConversation, threadsNote } from './life.ts';
 import { selectMemories } from './memory.ts';
@@ -1189,7 +1190,11 @@ export class Agenda {
 
   #quiet(h: number): boolean {
     const sh = this.#shared();
-    return sh.quietStart > sh.quietEnd ? h >= sh.quietStart || h < sh.quietEnd : h >= sh.quietStart && h < sh.quietEnd;
+    // T76: the person's sleep hours when quiet hours follow their day (src/my-day.ts).
+    const sleep = sleepQuietHours(this.#app.settings.get(), this.#app.now());
+    const qs = sleep?.start ?? sh.quietStart;
+    const qe = sleep?.end ?? sh.quietEnd;
+    return qs > qe ? h >= qs || h < qe : h >= qs && h < qe;
   }
 
   /** The shared gates (code, before any model call). Returns why she can't write now, or undefined. */
@@ -1266,8 +1271,9 @@ export class Agenda {
       now,
       timeZone: tz,
       ownerName: s.ownerName,
+      theirDay: dayNote(s, now),
       memories: memories || undefined,
-      inner: state ? describeInner(state, now, tz, owner, { gapHours: gapH, daysKnown: null, away: awayLine(app.persona.away), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }) : undefined,
+      inner: state ? describeInner(state, now, tz, owner, { shiftMin: dayShiftMin(s, now), gapHours: gapH, daysKnown: null, away: awayLine(app.persona.away), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }) : undefined,
       day: app.life?.get(today),
       threads: threadsNote(app.life),
       ...bondContext(app, state?.closeness),

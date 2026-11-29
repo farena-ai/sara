@@ -2,6 +2,7 @@
 // and pulls out a few owner facts. Every fact must cite the owner's message and quote his exact
 // words; anything that can't be verified against the transcript is dropped (receipts for memory).
 import { dropFoldsCovering } from './compact.ts';
+import { guestOf } from './group.ts';
 import { attachSaved } from './memory-saved.ts';
 import { guard } from './log.ts';
 import { everyJob, type EveryJob } from './tick-jobs.ts';
@@ -121,6 +122,9 @@ export function transcriptLine(m: StoredMessage, owner: string, tz?: string, nam
 function plainTranscriptLine(m: StoredMessage, owner: string, tz?: string, name = 'Sara'): string | null {
   if (isForgotten(m)) return null;
   const when = new Intl.DateTimeFormat('en-US', { timeZone: tz, dateStyle: 'short', timeStyle: 'short' }).format(new Date(m.createdAt));
+  // C24: someone else's line in a linked Telegram or Discord room is labelled as theirs, never the owner's.
+  const guest = m.role === 'user' ? guestOf(m.meta) : undefined;
+  if (guest) return `[#${m.id} ${guest.name} (another person in this group chat, not ${owner}) ${when}] ${m.content}`;
   if (m.role === 'user') return `[#${m.id} ${owner} ${when}] ${m.content}`;
   // Phase 51: another assistant's reply in imported history is labelled as theirs.
   if (m.role === 'assistant' && typeof m.meta?.importedFrom === 'string' && m.meta.herPast !== true) return m.content.trim() ? `[#${m.id} ${importedName(`import-${m.meta.importedFrom}`) ?? 'Other assistant'} (another AI assistant, not ${name}) ${when}] ${m.content}` : null;
@@ -247,7 +251,7 @@ export interface SummarizeResult {
 /** Phase 66: the note added to the memory prompt for a group chat: what she remembers is what was said there, in her presence, tagged with the room. */
 export function groupChatNote(owner: string, name: string, title: string, others: string[]): string {
   const who = others.length ? others.join(', ') : 'other AI companions';
-  return `\n\nIMPORTANT: this is a group chat called "${title}" with ${owner}, ${name} and other AI companions (${who}). Start the summary with: In the group chat "${title}". Lines marked as another AI companion are that companion's words, not ${name}'s and not ${owner}'s. facts, dates, promises by the owner and milestones come ONLY from ${owner}'s own lines; sara comes ONLY from ${name}'s own lines; what the other companions said is never a fact about ${owner} or ${name}.`;
+  return `\n\nIMPORTANT: this is a group chat called "${title}" with ${owner}, ${name} and other AI companions (${who}). Start the summary with: In the group chat "${title}". Lines marked as another AI companion are that companion's words, not ${name}'s and not ${owner}'s; lines marked as another person in this group chat are that person's words, not ${owner}'s. facts, dates, promises by the owner and milestones come ONLY from ${owner}'s own lines; sara comes ONLY from ${name}'s own lines; what the other companions said is never a fact about ${owner} or ${name}.`;
 }
 
 /** Phase 66: the other companions who spoke in these lines. */
@@ -350,12 +354,13 @@ export async function summarizeConversation(app: AppContext, mem: MemoryStore, c
   // Phase 104: a move-in the owner called her own past isn't "another assistant".
   const other = importedOther(conv);
   /** Another assistant's line in imported history: never evidence for anything. */
-  const theirs = (m: StoredMessage) => m.role === 'assistant' && ((typeof m.meta?.importedFrom === 'string' && m.meta.herPast !== true) || Boolean(m.meta?.groupFrom));
+  // C24: so is someone else's line in a linked Telegram or Discord room (it is never a fact about the owner).
+  const theirs = (m: StoredMessage) => (m.role === 'assistant' && ((typeof m.meta?.importedFrom === 'string' && m.meta.herPast !== true) || Boolean(m.meta?.groupFrom))) || (m.role === 'user' && Boolean(guestOf(m.meta)));
   // U4.22: health log exchanges never become memories (docs/HEALTH.md). Worked out over the whole
   // conversation, so a range that starts inside a health exchange still leaves all of it out.
   const whole = withoutHealth(stored.filter((m) => !isForgotten(m)));
   const usable = whole.filter(inRange);
-  if (!usable.some((m) => m.role === 'user')) {
+  if (!usable.some((m) => m.role === 'user' && !theirs(m))) {
     if (all.length) mem.setState(conversationId, { summarizedThrough: mark(all.at(-1)!.id), lastError: null });
     return { factIds: [], droppedFacts: 0, through: all.at(-1)?.id ?? state.summarizedThrough };
   }
@@ -384,7 +389,7 @@ export async function summarizeConversation(app: AppContext, mem: MemoryStore, c
     const choices = summaryModels(app, conv);
     const transcript = lines.map((l) => l.line).join('\n');
     // Earlier facts and decisions on the same subjects, so changes replace them (Phase 32).
-    related = relatedNotes(mem, lines.filter((l) => l.m.role === 'user').map((l) => l.m.content).join(' '));
+    related = relatedNotes(mem, lines.filter((l) => l.m.role === 'user' && !theirs(l.m)).map((l) => l.m.content).join(' '));
     const prompt = memoryPrompt(owner, transcript, identityOf(app.persona), mem.openPromises(15).map((p) => ({ id: p.id, content: p.content })), related) + (other ? importedHistoryNote(owner, other, app.persona.name) : '') + (conv.channel === 'group' ? groupChatNote(owner, app.persona.name, conv.title, groupNames(usable)) : '');
     // T46: each model gets two tries; a model that gives nothing usable (some decline a
     // conversation without saying so and answer with nothing) hands over to the next one. Before,
@@ -449,6 +454,7 @@ export async function summarizeConversation(app: AppContext, mem: MemoryStore, c
       f.fact.length >= 5 &&
       f.fact.length <= 300 &&
       src?.role === 'user' &&
+      !theirs(src) &&
       f.quote.length >= 3 &&
       squash(src.content).includes(squash(f.quote)) &&
       !mem.hasFact(f.fact, src.id);
@@ -483,6 +489,7 @@ export async function summarizeConversation(app: AppContext, mem: MemoryStore, c
       f.what.length <= 200 &&
       parseOnDate(f.date) !== null &&
       src?.role === 'user' &&
+      !theirs(src) &&
       f.quote.length >= 3 &&
       squash(src.content).includes(squash(f.quote)) &&
       !known.some((k) => squash(k.content) === squash(f.what) || (k.onDate === f.date && squash(k.content).split(' ')[0] === squash(f.what).split(' ')[0]));

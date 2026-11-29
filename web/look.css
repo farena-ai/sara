@@ -486,7 +486,7 @@ li.step { animation: step-in var(--dur-slow) var(--ease-out) both; }
 .composer-menu { top: auto; left: auto; right: 8px; bottom: calc(100% + 10px); width: min(260px, calc(100vw - 32px)); padding: 6px; }
 .composer-menu .pop-item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: var(--r-control); font-size: 14.5px; color: var(--text-1); }
 .composer-menu .pop-item:hover, .composer-menu .pop-item:focus-visible { background: color-mix(in srgb, var(--surface-3) 85%, transparent); }
-#main.offrecord #attach-photo, #main.in-group #attach-photo, body.demo #attach-photo { display: none; }
+#main.offrecord #attach-photo, body.demo #attach-photo { display: none; }
 
 /* ---------- Phones: the same concept, one column ---------- */
 @media (max-width: 720px) {

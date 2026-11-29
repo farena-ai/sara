@@ -15,6 +15,7 @@ import { personalize } from './identity.ts';
 import { identityOf } from './persona.ts';
 import { addTags, engineTags, type Expressive, forEngine, type MoodHint, moodSpeed, plainSpeech, toneInstructions, type VoiceTone } from './expressive.ts';
 import { moodLabel } from './inner.ts';
+import { dayShiftMin } from './my-day.ts';
 import { DEFAULT_VOICE, elevenlabsSpeak, hearLang, isWav, openaiSpeak, openaiTranscribe, speechText, VOICE_VAULT, VoiceError, xaiSpeak, type Audio, type VoiceSettings } from './voice.ts';
 
 const XAI_STT = 'https://api.x.ai/v1/stt';
@@ -154,7 +155,7 @@ export class Speech {
     if (!app.inner || !innerEnabled(app)) return {};
     const now = app.now();
     const st = app.inner.get(now);
-    const { mood, energy } = moodLabel(st, now, app.settings.get().timeZone);
+    const { mood, energy } = moodLabel(st, now, app.settings.get().timeZone, dayShiftMin(app.settings.get(), now));
     return { soft: mood === 'worried about you' || mood === 'a bit hurt' || mood === 'down', sleepy: energy === 'sleepy', bright: mood === 'happy' };
   }
 

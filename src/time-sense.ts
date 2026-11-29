@@ -153,7 +153,8 @@ export function nowSentence(now: Date, timeZone?: string): string {
  * The time restated at the end of her prompt every turn (compact): the owner's local date, time and
  * zone, the pause before this message when there was one, and how to read the labels.
  */
-export function nowLine(now: Date, timeZone?: string, gapMs?: number | null): string {
+/** T76: `dayNote` (src/my-day.ts) says where the person is in their own day, so late means late for them. */
+export function nowLine(now: Date, timeZone?: string, gapMs?: number | null, dayNote?: string): string {
   const { abbr, id } = zoneOf(now, timeZone);
   let when: string;
   try {
@@ -162,7 +163,7 @@ export function nowLine(now: Date, timeZone?: string, gapMs?: number | null): st
     when = now.toISOString();
   }
   const gap = gapMs ? gapNote(gapMs) : undefined;
-  return `[Now: ${when} ${abbr} (${id}).${gap ? ` ${gap[0].toUpperCase()}${gap.slice(1)}.` : ''} Earlier messages are labeled with when they were sent and how long ago; unlabeled ones are from just now. Say how long ago from those labels, never guess.]`;
+  return `[Now: ${when} ${abbr} (${id}).${gap ? ` ${gap[0].toUpperCase()}${gap.slice(1)}.` : ''}${dayNote ? ` ${dayNote.replace(/[\n\]]/g, ' ')}` : ''} Earlier messages are labeled with when they were sent and how long ago; unlabeled ones are from just now. Say how long ago from those labels, never guess.]`;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -105,11 +105,12 @@ import { addSaveButtons, autoSaveMade, fillSaveSettings } from './save-to-pc.js'
 import { initImport, loadImport } from './import.js';
 import { initLocalModels, loadLocalModels, setPrivateBadge } from './local-models.js';
 import { loadFreeModels } from './free-models.js';
-import { faceUrl, groupTag, initGroups, isGroup, openGroupDialog, showGroupButton, speakerHeader } from './group.js';
+import { faceUrl, groupStrip, groupTag, initGroups, isGroup, openGroupDialog, showGroupButton, speakerHeader, speakingNow } from './group.js';
 import { appLink, inPhoneApp, phoneKind } from './pair-link.js';
 import { turnReuse } from './turn-reuse.js';
 import { byActivity, homeOf, recentOf, showRecent } from './conv-order.js';
 import { DEVICES_PAGE, devicesPath } from './devices-path.js';
+import { checkRecoveryNotice, initRecovery, loadRecoverySettings, paintLoginWhy, paintTodayNudge, recoverFromLink } from './token-recovery.js';
 import { initReach, reachLine, renderAway, renderPhoneConnect } from './reach.js';
 import { STORY_RANGE_KEY, storyRange } from './story-range.js';
 import { initLane, loadLane } from './memory-lane.js';
@@ -131,8 +132,9 @@ import { initTeamRuns, loadTeamRuns, onTeamRunEvent, teamRunNotice } from './tea
 import { initWorkers, loadWorkers } from './workers.js';
 import { initMemoryTidy, loadMemoryTidy, memoryTidyNotice } from './memory-tidy.js';
 import { initWorkingStyle, loadWorkingStyle } from './working-style.js';
+import { initMyDay, loadMyDay } from './my-day.js';
 import { helperEvent, initPhoneHelper, loadPhoneHelper } from './phone-helper.js';
-import { initReadTogether, readTogetherSwitched } from './read-together.js';
+import { initReadTogether, readTogetherPointed, readTogetherSwitched } from './read-together.js';
 import { initSafetyCheck, loadSafetyCheck, todaySafetyLine } from './safety-check.js';
 import { initGovernance } from './governance.js';
 import { initSharing, openShare } from './sharing.js';
@@ -218,6 +220,7 @@ import { initGetStarted, paintToday as paintGetStarted, paintSettingsCard as pai
 import { sharedEvents } from './shared-events.js';
 import { initSidebar } from './sidebar.js';
 import { initSetupWizard, openModelSetup, openSetup } from './setup-wizard.js';
+import { paintEasyStart, stopEasyStart } from './easy-start.js';
 import { failedReplyText, slowBubble, troubleBubble } from './trouble.js';
 import { ring as progressRing, share as shareOf } from './viz.js';
 import { durationWords, turnHeads } from './turn-meta.js';
@@ -237,6 +240,8 @@ import { secondOpinionButton, secondOpinionOffer } from './second-opinion.js';
 import { nudgeLine } from './nudges.js';
 import { herWeekCard, initHerWeek, loadHerWeek } from './her-week.js';
 import { initChatModel } from './chat-model.js';
+import { fitHeight, keepFitted } from './composer-size.js';
+import { basePlaceholder, initNextAsk, setBasePlaceholder, touchFirst } from './next-ask.js';
 import { enterSend, enterSendsOn, setEnterSends } from './enter-send.js';
 import { PAUSE, partBreaks, startPause, TYPING_KEY, typingOn } from './human-typing.js';
 import { Drafts, busy, extraShortcut, menuKeys, msgWhen } from './paper-cuts.js';
@@ -352,7 +357,12 @@ async function boot() {
     if (why) {
       why.textContent = session.signedOut === 'idle' ? t('You were signed out because this device was not used for 30 days. Sign in again to continue.') : session.signedOut === 'removed' ? t('This device was signed out (under Devices and sign-in, or when the owner token was reset). Sign in again to continue.') : '';
       why.hidden = !why.textContent;
+      // T70 (F11): the way back in when the token is not at hand.
+      paintLoginWhy(session.signedOut);
     }
+    $('#login-lost').hidden = Boolean(session.demo);
+    // T70: opened from the recovery email's link (#recover=…, taken out of the address at once).
+    if (!session.demo) recoverFromLink();
     offerPhoneApp(session);
     showClaim(session.claim);
     // Phase 71: joining a household with an invite (not on the demo server).
@@ -360,6 +370,8 @@ async function boot() {
     if (!session.demo) joinFromLink();
     return show('login');
   }
+  // T70: a recovery link opened on a device that is still signed in is not needed here (it stays unused).
+  if (location.hash.startsWith('#recover=')) history.replaceState(null, '', '/');
   // Phase 71: the owner, or a household member in their own space.
   document.body.classList.toggle('member', session.role === 'member');
   setRunUser(session.role === 'member' ? `m${session.member?.id ?? ''}` : 'owner');
@@ -386,6 +398,8 @@ async function boot() {
   // 2.18: "Sara was updated to X", the on-open update check and the version watch (web/update-check.js).
   initUpdates(session);
   startEvents();
+  // T70 (F11): this device was signed in when the owner token was reset from the sign-in page.
+  if (!session.demo) void checkRecoveryNotice();
   // Feature 4: this device's copy of the recent chats and notes, and the outbox (web/offline-hook.js).
   void initOffline({ session, t, current: () => state.currentId, onBack: () => void backFromOffline(), open: (id) => (state.currentId = id) });
   // W5.4: a kid's own bar (time left, ask for more time, transcript notice), web/kid-mode.js.
@@ -2532,6 +2546,11 @@ function renderMessages(messages, opts = {}) {
         b.classList.add('imported');
         b.prepend(el('span', 'msg-from muted small', `${IMPORTED_NAMES[m.meta.importedFrom] ?? t('Another assistant')} ${t('said (imported)')}`));
       }
+      // C24: someone else's line from a linked Telegram group or Discord channel is labelled as theirs.
+      if (m.role === 'user' && m.meta?.guest?.name) {
+        b.classList.add('guest-line');
+        b.prepend(el('span', 'msg-from muted small', t('{name} on {app}', { name: m.meta.guest.name, app: m.meta.guest.platform === 'discord' ? 'Discord' : 'Telegram' })));
+      }
       // Phase 102: what a webhook delivered is labelled as the webhook's, never as the owner's words.
       if (m.role === 'user' && m.meta?.hookFrom) {
         b.classList.add('from-hook');
@@ -3156,6 +3175,10 @@ async function runStream(path, body, userBubble) {
   const controller = new AbortController();
   state.streaming = controller;
   v4Kick();
+  // T77: a suggested next message goes when she starts; a new one may come when she is done.
+  nextAsk.clear();
+  const turnConv = state.currentId;
+  let replied = false;
   setComposerBusy(true);
   setActivity('thinking');
   // Phase 66: in a group chat each reply starts with a "speaker" event (who is answering now).
@@ -3192,6 +3215,7 @@ async function runStream(path, body, userBubble) {
           if (voiceOn()) speaker.flush();
           endReply();
           groupSpeaker = ev.speaker;
+          speakingNow(ev.speaker);
           speaker.voice = ev.speaker?.id ?? null;
           setActivity('answering', ev.speaker?.name ?? '');
           continue;
@@ -3204,7 +3228,10 @@ async function runStream(path, body, userBubble) {
           reply = null;
           continue;
         }
-        if (ev.type === 'group_done') continue;
+        if (ev.type === 'group_done') {
+          speakingNow(null);
+          continue;
+        }
         if (ev.type === 'notice') {
           // Phase 69: the AI notice and crisis help show on the video call screen too.
           if (videoView.active) videoView.notice(ev.kind, ev.key ? serverText(ev, ev.text) : ev.text);
@@ -3330,6 +3357,8 @@ async function runStream(path, body, userBubble) {
           setActivity('running', ev.summary);
         } else if (ev.type === 'tool_result') {
           if (steps) finishStep(steps, ev);
+          // F7: she pointed at a passage of what you read together: the panel scrolls there and marks it.
+          if (ev.name === 'reading_point' && ev.status === 'ok') readTogetherPointed();
           // Phase 75: a result card from the tool's own result (the server's `card`).
           if (ev.card && ev.status === 'ok') {
             if (ev.card.kind === 'file') {
@@ -3428,6 +3457,8 @@ async function runStream(path, body, userBubble) {
     if (err.name !== 'AbortError') append(bubble('error', err.message));
   } finally {
     dropBuilding();
+    // C24: nobody is writing any more (also after an error or Stop).
+    if (groupSpeaker) speakingNow(null);
     callApprovals.settle();
     if (voiceOn()) speaker.flush();
     talkEvent({ type: 'end' });
@@ -3459,6 +3490,8 @@ async function runStream(path, body, userBubble) {
         const top = box.scrollTop;
         renderMessages(c.messages, { keepScroll: reading, reuse: true });
         if (reading) box.scrollTop = top;
+        // T77: her answer is in: maybe a suggested next message (never in a group or off the record).
+        replied = !controller.signal.aborted && c.messages.at(-1)?.role === 'assistant';
         // Fred fix B: an error the server kept (a turnerror notice) is drawn from the chat itself.
         for (const e of errors) if (!e.dataset.saved || !c.messages.some((m) => String(m.id) === e.dataset.saved)) append(e);
         if (errors.some((e) => e.classList.contains('trouble'))) document.querySelector('#messages .continue-bar')?.remove();
@@ -3473,6 +3506,7 @@ async function runStream(path, body, userBubble) {
     }
     refreshSaraStatus();
     void updateConvUsage();
+    if (replied && state.currentId === turnConv && !isGroup(state.conv) && !state.conv?.offRecord && !state.conv?.private) void nextAsk.offer(turnConv);
     // Phase 114 (F2): her first reply lets the tour offer through the first-run queue.
     if (state.messages?.some((m) => m.role === 'assistant' && m.content.trim())) {
       state.replied = true;
@@ -3506,6 +3540,7 @@ function moveDraft(fromId, fromPrivate) {
     }
     return;
   }
+  nextAsk.clear();
   if (fromId && !fromPrivate) drafts.set(fromId, typed);
   const mine = state.conv?.offRecord ? '' : drafts.get(state.currentId);
   input.value = fromId ? mine : typed.trim() ? typed : mine;
@@ -3543,6 +3578,7 @@ $('#composer').addEventListener('submit', (e) => {
 });
 // P3FIXES: after a send the chat's draft is gone and the cursor is back in the box (also after clicking Send).
 $('#composer').addEventListener('submit', () => {
+  nextAsk.clear();
   clearTimeout(draftTimer);
   keepDraft();
   focusComposer();
@@ -3563,14 +3599,21 @@ $('#input').addEventListener('keydown', (e) => {
   }
 });
 
+// T77 (web/composer-size.js): the box fits its text when typed in, when its width changes (Stop and
+// the split Send on a phone, turning it, the side panel) and when code sets its text.
 function autosize() {
-  const el = $('#input');
-  el.style.height = 'auto';
-  el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
-  // A scroll bar only when it's taller than the box can grow (no stray arrows on one line).
-  el.classList.toggle('scrolls', el.scrollHeight > 200);
+  fitHeight($('#input'));
 }
-$('#input').addEventListener('input', autosize);
+keepFitted($('#input'));
+// T77 (web/next-ask.js): Suggest my next message: greyed in the box (Tab takes it), a chip on phones.
+const nextAsk = initNextAsk({
+  input: $('#input'),
+  chip: $('#next-ask-chip'),
+  ask: (id) => api(`/conversations/${id}/next-ask`, { method: 'POST', body: {} }),
+  current: () => state.currentId,
+  busy: () => Boolean(state.streaming || state.watch || state.editing),
+  touch: () => touchFirst(),
+});
 
 $('#stop').addEventListener('click', async () => {
   if (state.currentId) await api(`/conversations/${state.currentId}/stop`, { method: 'POST', body: {} }).catch(() => {});
@@ -4455,6 +4498,9 @@ async function loadTools() {
   // M9: the server's sandbox words are translated here (keys in i18n/_extra.json).
   $('#sandbox-status').textContent = `${data.sandbox.mode !== 'none' ? t('Sandbox: on.') : t('Sandbox: off.')} ${t(data.sandbox.note ? data.sandbox.detail.replace(data.sandbox.note, '').trim() : data.sandbox.detail)}`;
   // Phase 46: no sandbox (Windows): commands ask first unless you chose otherwise.
+  // C30: how safe commands are here, in plain words.
+  $('#sandbox-safety').hidden = !data.sandbox.safety;
+  $('#sandbox-safety').textContent = data.sandbox.safety ? t('How safe are commands here: {text}', { text: t(data.sandbox.safety.text) }) : '';
   $('#sandbox-note').hidden = !data.sandbox.note;
   $('#sandbox-note').textContent = data.sandbox.note ? t('{note} You can still set a tool to Allowed below; then her commands run on this computer without asking.', { note: t(data.sandbox.note) }) : '';
   $('#shell-network').checked = data.shellNetwork;
@@ -4540,11 +4586,13 @@ function renderConvSummary() {
   const c = state.conv;
   if (!c) return;
   syncCallButton();
-  // Phase 66: no photos, calls, regenerate or edit in a group chat (yet).
+  // Phase 66: no documents, calls, regenerate or edit in a group chat (yet); C24: photos work.
   $('#main').classList.toggle('in-group', isGroup(c));
+  groupStrip(c);
   const input = $('#input');
-  input.dataset.solo ??= input.placeholder;
-  input.placeholder = isGroup(c) ? t('Message the group…') : input.dataset.solo;
+  // T77: a suggested next message may stand in the placeholder's place (web/next-ask.js).
+  input.dataset.solo ??= basePlaceholder(input);
+  setBasePlaceholder(input, isGroup(c) ? t('Message the group…') : input.dataset.solo);
   if (isGroup(c)) {
     const style = { fits: t('Whoever fits'), everyone: t('Everyone answers'), turns: t('Take turns'), mention: t('@mention only') }[c.group?.turnStyle] ?? '';
     setConvSummary(`${groupTag(c)} · ${style}${c.group?.banter ? ` · ${t('Banter: {n}', { n: c.group.banter })}` : ''}`);
@@ -6645,6 +6693,8 @@ function renderSubs(v) {
   $('#sub-grok-status').textContent = !k.installed ? t('(Grok is not installed on this server. {agentsHint})', { agentsHint: agentsHint() }) : k.signedIn ? t('signed in') : '';
   $('#sub-grok-go').hidden = k.signedIn;
   $('#sub-grok-out').hidden = !k.signedIn;
+  // F12: Grok's own web search, only once it is signed in (the setting itself comes with /settings).
+  $('#sub-grok-search-row').hidden = !k.signedIn;
 }
 async function loadSubs() {
   try {
@@ -6760,6 +6810,15 @@ $('#sub-grok-go').addEventListener('click', async () => {
       }
     }
   } catch (err) {
+    subErr(err);
+  }
+});
+// F12: Let Grok search the web itself (off by default), saved on its own.
+$('#sub-grok-search').addEventListener('change', async (e) => {
+  try {
+    await api('/settings', { method: 'PUT', body: { grokWebSearch: e.target.checked } });
+  } catch (err) {
+    e.target.checked = !e.target.checked;
     subErr(err);
   }
 });
@@ -7844,6 +7903,7 @@ function startEvents() {
   let todayBoardTimer = 0;
   // C15: a device asks to sign in (or for a sensitive action): the prompt on this device.
   es.addEventListener('device-approval', () => void checkDevicePrompts());
+  es.addEventListener('token-recovered', () => void checkRecoveryNotice());
   es.addEventListener('board', () => {
     boardEvent();
     // Today's "On the board" tile (waiting cards, her work) follows too, at most every 2 s.
@@ -9843,7 +9903,12 @@ async function loadSettingsPages(onCore = () => {}) {
   $('#model-auto-switch').checked = s.modelAutoSwitch !== false;
   $('#thinking-level').value = s.thinking ?? 'balanced';
   $('#look-first').value = s.lookFirst ?? 'auto';
+  $('#sub-grok-search').checked = s.grokWebSearch === true;
+  // T77: Suggest my next message.
+  $('#next-ask').value = s.nextAsk?.mode ?? 'projects';
+  $('#next-ask-paid').checked = s.nextAsk?.paid === true;
   $('#companion-on').checked = s.companion?.on !== false;
+  void loadMyDay();
   {
     // 3.4.1: Auto (the default) follows the model; a fixed size an owner chose stays.
     const sel = $('#history-budget');
@@ -9955,6 +10020,7 @@ async function saveCoreSettings() {
       modelAutoSwitch: $('#model-auto-switch').checked,
       thinking: $('#thinking-level').value,
       lookFirst: $('#look-first').value,
+      nextAsk: { mode: $('#next-ask').value, paid: $('#next-ask-paid').checked },
       ...($('#companion-on') ? { companion: { on: $('#companion-on').checked } } : {}),
     },
   });
@@ -10477,7 +10543,7 @@ const TODAY_FMT = { fmtDue: (iso) => fmtDue(iso), inDaysWords: (n) => inDaysWord
 async function openToday() {
   const first = !todayOpen();
   if (first) showToday();
-  await Promise.all([loadToday(), loadChecklist(), paintTryCards(), paintGetStarted()]);
+  await Promise.all([loadToday(), loadChecklist(), paintTryCards(), paintGetStarted(), document.body.classList.contains('demo') ? null : paintTodayNudge()]);
 }
 $('#open-today').addEventListener('click', openToday);
 // Phase 111: back from Today, the conversation underneath catches up with what happened meanwhile.
@@ -11335,6 +11401,8 @@ initWorkers({ api, el, openConversation: (id) => openConversation(id) });
 initMemoryTidy({ api, el, openMemory: () => $('#open-memory').click() });
 // C12: Memory → How she works with you (web/working-style.js).
 initWorkingStyle({ api, el });
+// T76: Settings → You → About you → Your day (web/my-day.js).
+initMyDay({ api });
 initPhoneHelper({ api });
 // E1: Settings → Data sources, the Watching tile and the live-watch chat card (web/data-sources.js).
 initDataSources({ api, el, openSettings: (page) => void openSettings(page) });
@@ -11652,6 +11720,7 @@ async function confirmProof() {
   return askProof({ passkey: Boolean(s?.passkeys?.length && passkeysWork()) });
 }
 async function loadSecurity() {
+  void loadRecoverySettings();
   const s = await api('/security').catch(() => null);
   if (!s) return;
   renderSecurity(s);
@@ -14008,7 +14077,55 @@ async function refreshLook(opts) {
   yours.lastLookState = st.state;
   $('#look-fix-row').hidden = $('#look-complete').hidden && $('#look-reset').hidden;
   renderLookExtras(l);
+  renderLookEngine(l);
   renderDefaultLook(l);
+}
+
+// C15: the engine for her outfits, moods and changes, in plain words about cost and where it runs.
+function renderLookEngine(l) {
+  const e = l.engine;
+  $('#look-engine-row').hidden = !e;
+  if (!e) return;
+  const sel = $('#look-engine');
+  if (document.activeElement !== sel) sel.value = e.id;
+  const money = (n) => `$${Number(n || 0).toFixed(2)}`;
+  const words = {
+    grok: t('Grok Imagine: runs on xAI, on your Grok subscription or an xAI key.'),
+    openai: e.ready.openai
+      ? t('OpenAI images: runs on OpenAI with your OpenAI API key, paid per picture: about {usd} a picture, about {set} for a whole new set. It stops at the monthly limit for her look (Usage and costs) and never runs on its own.', { usd: money(e.perPicture), set: money(e.wholeSet) })
+      : t("OpenAI images needs an OpenAI API key (Settings → Models). A ChatGPT sign-in can't make pictures."),
+    comfyui: t('ComfyUI on your PC: free and private, made on your own graphics card. Your PC must be on with ComfyUI running. The workflow for her look is new: check it once with Check my PC.'),
+  };
+  $('#look-engine-words').textContent = words[e.id] ?? '';
+  $('#look-engine-check').hidden = e.id !== 'comfyui';
+}
+$('#look-engine').addEventListener('change', async () => {
+  try {
+    renderLookEngine(await api('/look/engine', { method: 'PUT', body: { engine: $('#look-engine').value } }));
+    $('#look-status').textContent = t('Saved.');
+  } catch (err) {
+    $('#look-status').textContent = err.message;
+    refreshLook();
+  }
+});
+$('#look-engine-check').addEventListener('click', async () => {
+  $('#look-engine-words').textContent = t('Asking your PC…');
+  try {
+    const r = await api('/look/engine/check');
+    $('#look-engine-words').textContent = r.ok ? t('ComfyUI on your PC is ready for her look.') : r.message;
+  } catch (err) {
+    $('#look-engine-words').textContent = err.message;
+  }
+});
+// C15: a look change the server asks about first (an uploaded photo going to another engine, or a whole
+// set on a paid engine with its price): asked here, then sent again with the answer.
+async function lookPost(path, body) {
+  return api(path, { method: 'POST', body }).catch((err) => lookAgain(err, path, body));
+}
+async function lookAgain(err, path, body) {
+  const ask = err.data?.needsUploadOk ? 'consent' : err.data?.needsCost ? 'confirm' : null;
+  if (!ask || body[ask] === true || !confirm(err.message)) throw err;
+  return lookPost(path, { ...body, [ask]: true });
 }
 
 // T65: her look now (portrait, the style and place it was made with, whether it moves), the style picker
@@ -14044,7 +14161,7 @@ $('#look-rebuild-cancel').addEventListener('click', () => ($('#look-rebuild-ask'
 $('#look-rebuild-go').addEventListener('click', async () => {
   $('#look-rebuild-ask').hidden = true;
   try {
-    await api('/look/rebuild', { method: 'POST', body: { confirm: true } });
+    await api('/look/rebuild', { method: 'POST', body: { confirm: true } }).catch((err) => lookAgain(err, '/look/rebuild', { confirm: true }));
   } catch (err) {
     $('#look-status').textContent = err.message;
   }
@@ -14189,7 +14306,7 @@ $('#look-tweak-go').addEventListener('click', async () => {
   const value = own ? $('#look-part-own').value.trim() : $('#look-part-value').value;
   if (!value) return ($('#look-status').textContent = t('Say how to change it first.'));
   try {
-    await api('/look/tweak', { method: 'POST', body: { part: $('#look-part').value, value } });
+    await lookPost('/look/tweak', { part: $('#look-part').value, value });
   } catch (err) {
     $('#look-status').textContent = err.message;
   }
@@ -14287,7 +14404,7 @@ $('#look-outfit-go').addEventListener('click', async () => {
   const outfit = own ? $('#look-outfit-own').value.trim() : $('#look-outfit').value;
   if (!outfit) return ($('#look-status').textContent = t('Describe the outfit first.'));
   try {
-    await api('/look/outfit', { method: 'POST', body: { outfit, place: $('#look-place').value } });
+    await lookPost('/look/outfit', { outfit, place: $('#look-place').value });
   } catch (err) {
     $('#look-status').textContent = err.message;
   }
@@ -14478,7 +14595,7 @@ $('#look-complete').addEventListener('click', async () => {
   // T65: an engine that can't edit pictures can't add frames: say so instead of failing.
   if (yours.look?.noFrames) return ($('#look-status').textContent = t("This look won't blink or talk: {engine} can't make the extra frames. Grok Imagine can.", { engine: yours.look.noFrames }));
   try {
-    await api('/look/complete', { method: 'POST', body: {} });
+    await lookPost('/look/complete', {});
   } catch (err) {
     $('#look-status').textContent = err.message;
   }
@@ -14486,7 +14603,7 @@ $('#look-complete').addEventListener('click', async () => {
 });
 $('#look-use').addEventListener('click', async () => {
   try {
-    await api('/look/build', { method: 'POST', body: { from: 'draft' } });
+    await lookPost('/look/build', { from: 'draft' });
   } catch (err) {
     $('#look-status').textContent = err.message;
   }
@@ -14495,7 +14612,7 @@ $('#look-use').addEventListener('click', async () => {
 });
 $('#look-from-upload').addEventListener('click', async () => {
   try {
-    await api('/look/build', { method: 'POST', body: { from: 'upload', consent: $('#look-consent').checked } });
+    await lookPost('/look/build', { from: 'upload', consent: $('#look-consent').checked });
   } catch (err) {
     $('#look-status').textContent = err.message;
   }
@@ -14509,7 +14626,7 @@ $('#look-reset').addEventListener('click', async () => {
 });
 
 // PL2d: the first-run setup guide lives in setup-wizard.js.
-initSetupWizard({ openConversation, renderConvSummary, refreshModelSettings, openSubscriptions: () => showSettingsTab('models-subs'), el, api, renderGallery, galleryList, starterButton, openRoutines, modelViewFor, fillModelOptions, loadProviders, loadConversations, setChatTitle, loadToday, loadChecklist, openSettings, openWizard, renderMessages, runStarter, state, firstRun, modelCache });
+initSetupWizard({ easyStart: { paint: paintEasyStart, stop: stopEasyStart }, openConversation, renderConvSummary, refreshModelSettings, openSubscriptions: () => showSettingsTab('models-subs'), el, api, renderGallery, galleryList, starterButton, openRoutines, modelViewFor, fillModelOptions, loadProviders, loadConversations, setChatTitle, loadToday, loadChecklist, openSettings, openWizard, renderMessages, runStarter, state, firstRun, modelCache });
 
 // ---------- signed-in devices and owner token ----------
 async function loadDevices() {
@@ -14592,6 +14709,23 @@ $('#tok-rotate').addEventListener('click', async () => {
   }
 });
 $('#tok-copy').addEventListener('click', () => copyText($('#tok-value').textContent, $('#tok-copy')));
+// T70 (F11): signed in with a passkey and no token at hand: the passkey (or the two-step code) confirms it.
+$('#tok-rotate-proof').addEventListener('click', async () => {
+  $('#tok-status').textContent = '';
+  try {
+    const proof = await confirmProof();
+    const { token } = await api('/owner-token/rotate', { method: 'POST', body: proof.token ? { current: proof.token } : proof });
+    $('#tok-value').textContent = token;
+    $('#tok-new').hidden = false;
+    $('#tok-status').textContent = proof.passkey ? t('Done. Every other device is signed out; your passkeys stay.') : t('Done. Every other device is signed out, and saved passkeys were removed (add them again if you still want them).');
+    loadDevices();
+    loadSecurity();
+  } catch (err) {
+    $('#tok-status').textContent = err.message;
+  }
+});
+// T70: "Lost your token?" on the sign-in page, recovery codes, the recovery address and the reset notice.
+initRecovery({ api, copyText, boot, confirmProof, show, openSettings });
 
 // ---------- Phase 32 / 41: "?" tips (hover on a computer, tap on a phone) ----------
 // Hover shows the text; a click or tap opens a card with the text and a link to the guide.

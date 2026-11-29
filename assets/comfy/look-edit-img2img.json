@@ -1,0 +1,66 @@
+{
+  "_sara_note": {
+    "status": "UNTESTED - NEEDS A FIRST REAL RUN on the owner's PC. Written by hand from ComfyUI's core image-to-image nodes (as of ComfyUI 0.3.x); not exported from a live ComfyUI.",
+    "what": "C15: her outfit, expression and one-part changes on ComfyUI on the owner's PC (free, private). Image to image from her current portrait: a low denoise keeps her face, pose and framing. Sara fills the nodes by title: SARA_IMAGE (LoadImage.image), SARA_PROMPT and SARA_NEG (CLIPTextEncode.text), SARA_SAMPLER (KSampler.seed and .denoise: about 0.35 for expressions, blinks and mouths, about 0.6 for outfits, places and other changes), SARA_OUT (SaveImage.filename_prefix). Optional: a LoadImage titled SARA_FACE gets her locked face picture.",
+    "models": "Any SDXL checkpoint. The template names sd_xl_base_1.0.safetensors; Sara's pre-flight names it if it is missing. A realistic or illustrated SDXL fine-tune that matches her art style keeps her look better.",
+    "face": "Only core nodes, so the face is kept by the low denoise alone; outfits (higher denoise) may drift. For a stronger face lock replace the sampler path with an IP-Adapter FaceID or InstantID chain and add a LoadImage titled SARA_FACE: Sara then uploads her locked face to it.",
+    "check_on_first_run": "the checkpoint name, 1024 px square, 28 steps at cfg 6 (dpmpp_2m karras), that the face stays at 0.35 and the clothes change at 0.6, and that SaveImage lists a png in /history.",
+    "replace": "The owner may replace this file with his own Export (API) as long as the five SARA_* titles stay."
+  },
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": { "title": "SDXL checkpoint" },
+    "inputs": { "ckpt_name": "sd_xl_base_1.0.safetensors" }
+  },
+  "2": {
+    "class_type": "LoadImage",
+    "_meta": { "title": "SARA_IMAGE" },
+    "inputs": { "image": "sara-look/portrait.png" }
+  },
+  "3": {
+    "class_type": "ImageScale",
+    "_meta": { "title": "To 1024 px" },
+    "inputs": { "image": ["2", 0], "upscale_method": "lanczos", "width": 1024, "height": 1024, "crop": "center" }
+  },
+  "4": {
+    "class_type": "VAEEncode",
+    "_meta": { "title": "Encode her picture" },
+    "inputs": { "pixels": ["3", 0], "vae": ["1", 2] }
+  },
+  "5": {
+    "class_type": "CLIPTextEncode",
+    "_meta": { "title": "SARA_PROMPT" },
+    "inputs": { "text": "", "clip": ["1", 1] }
+  },
+  "6": {
+    "class_type": "CLIPTextEncode",
+    "_meta": { "title": "SARA_NEG" },
+    "inputs": { "text": "", "clip": ["1", 1] }
+  },
+  "7": {
+    "class_type": "KSampler",
+    "_meta": { "title": "SARA_SAMPLER" },
+    "inputs": {
+      "model": ["1", 0],
+      "positive": ["5", 0],
+      "negative": ["6", 0],
+      "latent_image": ["4", 0],
+      "seed": 0,
+      "steps": 28,
+      "cfg": 6,
+      "sampler_name": "dpmpp_2m",
+      "scheduler": "karras",
+      "denoise": 0.45
+    }
+  },
+  "8": {
+    "class_type": "VAEDecode",
+    "_meta": { "title": "Decode" },
+    "inputs": { "samples": ["7", 0], "vae": ["1", 2] }
+  },
+  "9": {
+    "class_type": "SaveImage",
+    "_meta": { "title": "SARA_OUT" },
+    "inputs": { "images": ["8", 0], "filename_prefix": "sara-look" }
+  }
+}

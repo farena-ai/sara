@@ -15,10 +15,18 @@ pick who's in it (2 to 4, as cards), and choose:
 | **Banter** (0–2, default 0) | How many extra companion-to-companion replies may follow without you. A banter reply that has nothing to add answers `(pass)`, is taken back and ends the banter. |
 | **Private** | Every member's copy is a private conversation: models on your own hardware only, no web or add-on tools. Set at creation. |
 
-Who answers, banter and the title can be changed later (the ⋯ menu or the line under the title:
-*Group chat settings*); they save as you change them. The members are fixed: start a new group chat
-for a different line-up. If you make one from a companion who isn't in it, the app switches to the
-first member.
+Who answers, banter and the title can be changed later (the ⋯ menu, the line under the title or
+**Members** in the strip under the title: *Group chat settings*); they save as you change them.
+
+**Members can change later (C24)**: tick or untick companions in the settings (2 to 4; it saves once
+there are two again, and not while a round runs). A companion who joins gets her own copy from now
+on (she never sees what was said before) and her AI notice shows again; one who leaves keeps her copy
+as it was (what she heard there stays hers) but answers there no more, and writing from her copy is
+refused. Every copy gets a line: *Mia joined the group chat.* / *Mia left the group chat.* If you make
+a group chat from a companion who isn't in it, the app switches to the first member.
+
+On a phone (390 px wide and up), a strip under the title shows who is in the room (face, name and
+colour), marks who is writing now, lists the linked chats and has a **Members** button.
 
 Hard limits, whatever the settings: at most 4 direct replies plus 2 banter replies per owner
 message (6 in all), one round at a time per room, and **Stop** ends the whole round.
@@ -55,10 +63,18 @@ and colour (1–4, by her place in the room). Replies stream one after the other
 
 ## Tools
 
-Group chats have **no write tools**. Only read-only tools are offered, and only when they run without
-asking: `recall` (her past chats), `web_search` (not in private rooms) and `library`. Tools that need
-your OK are left out, so no approval card appears in the middle of a round. Coding mode and the
+Group chats have **no write tools**. Only read-only tools are offered: `recall` (her past chats),
+`web_search` (not in private rooms) and `library`. C24: one of them set to *Ask first* is offered on
+**your own** messages only; its approval card shows in the round (your answer goes to whichever
+companion asked, `decideAnyCompanion` in `src/group-round.ts`). Never on someone else's line from a
+linked chat, never for banter, and *Always allow* is never offered in a group. Coding mode and the
 coding agent stay in one-to-one chats.
+
+## Photos
+
+C24: photos can be sent in a group chat (the app's Photo button; up to 4). Each member keeps her
+own copy in her own uploads and sees it like a photo in a one-to-one chat. Documents are still
+refused in group chats.
 
 ## Memory: what each companion remembers
 
@@ -87,13 +103,50 @@ use each companion's Private route.
   reach another app.
 - **Phone apps**: the API returns group messages with speaker info: `GET /api/conversations/:id`
   has `group` (`id`, `title`, `turnStyle`, `banter`, `private`, `members[]` with `id`, `name`,
-  `color`) and every reply's `meta.speaker` (`id`, `name`, `color`); another companion's line also has
-  `meta.groupFrom`. Sending: `POST /api/conversations/:id/messages` streams the round (`speaker`,
-  `token`, `notice`, `done`, `retract`, `group_done` events). The Android app doesn't show group chats
-  yet.
-- **Telegram and Discord**: group chats are web-only for this release.
-- **Not in group chats yet**: photos and documents, regenerate / edit / continue, calls, background
-  replies from a notification.
+  `color`, and `links[]`) and every reply's `meta.speaker` (`id`, `name`, `color`); another companion's line also has
+  `meta.groupFrom`, someone else's line from a linked chat `meta.guest`. Sending: `POST /api/conversations/:id/messages` (`images` allowed) streams the round (`speaker`,
+  `token`, `notice`, `done`, `retract`, `group_done` events). The web app works at phone width; the
+  **native Android and iPhone apps have no room screen yet** (later).
+- **Not in group chats yet**: documents, regenerate / edit / continue, calls, background replies from
+  a notification, voice notes from a linked chat.
+
+## Telegram groups and Discord channels (C24)
+
+A group chat can be **linked** to a Telegram group or a Discord channel where her bot is (*Group chat
+settings* → *Linked chats*; the list shows the groups and channels the main companion's bot has been
+in, from the rooms table). A chat links to one group chat at a time (linking it again moves it). The
+code is `src/bridges/group-room.ts`; the bridges hand it a message, it runs a normal round
+(`runGroupRound`) and posts each reply.
+
+- **When the room answers**: a line that names her bot (@mention or a reply to it), names a member
+  (`Mia, …`, `@Mia`) or says @all / @everyone. Other lines are left alone. Bots never start a round. On Telegram the bot sees lines that don't name it only with its privacy mode off (BotFather → /setprivacy), as for *Answer to her name*.
+- **Who it answers**: you always (your Telegram / Discord owner ids, never a name). Anyone else only
+  when *Answer other people* (Telegram) or *Answer in servers* (Discord) is on.
+- **How each companion speaks**: there is one bot per server and the Discord bridge has no webhooks,
+  so each reply is posted with her name in front (`Mia: …` on Telegram, `**Mia:** …` on Discord). The
+  AI notices and crisis help are posted there too.
+- **Someone else's line** is stored in each copy as theirs (`meta.guest`: name, app, id) and reaches
+  her model as `[Priya, another person in this group, not Alex]: …`. It is checked as someone else's
+  words (the minors check for others), answered with **no tools**, **never adult**, with the
+  exclusivity check per author; the memory worker labels it as that person's and never takes a fact,
+  date or promise from it (`theirs()` in `src/memory-worker.ts`); recall and "elsewhere" name them.
+- **Adult**: only when every member has Adult mode on **and** the place is adult (an adult Telegram
+  group, an age-restricted Discord channel) **and** it is your own line.
+- **Your OK**: a card is never posted in the group. It goes to your private chat with the bot
+  (Allow / Deny buttons); with no private chat linked, the request is denied.
+- **Photos**: yours reach every member (her own copy each). Someone else's only where *Photos from
+  others* is on for that chat, described first and never shown to the talking model.
+- **People joining and leaving**: Telegram's join / leave lines put *Sam joined the group on
+  Telegram.* / *… left …* in every member's copy. Discord: a join shows when the server's welcome line
+  is in the linked channel; leaves would need the Server Members intent, which the bridge does not ask
+  for. Her bot removed from the group (or the server) unlinks it; the group chat stays.
+- **Commands** (`/new`, `/status`…) keep working on that chat's own session as before; `/new` never
+  unlinks the room (the link lives on the group chat, not on a session).
+- A linked chat takes over the room for her: owner work in that group (*Owner work in groups*) and
+  keep-up turns are not used there while it is linked (keep-up logging still runs).
+
+Not tried against the real Telegram or Discord services: tested with fake Bot API and Discord REST
+clients only (`test/t71-group-rooms.test.ts`).
 
 ## The demo
 
@@ -106,7 +159,10 @@ is refused there.
 |---|---|
 | `GET /api/groups` | rooms with their members (`id`, `name`, `color`) and the turn styles |
 | `POST /api/groups` | `{ title, members: [ids], turnStyle, banter, private }` → `{ room, conversationId, companion }` (`companion` set when the app should switch to that member) |
-| `PATCH /api/groups/:id` | `{ title?, turnStyle?, banter? }` (renames every copy) |
+| `PATCH /api/groups/:id` | `{ title?, turnStyle?, banter?, members? }` (renames every copy; C24: `members` is the new line-up, 2 to 4) |
+| `GET /api/groups/places` | C24: the Telegram groups and Discord channels her bot has been in (`bridge`, `key`, `title`, `adult`, `linkedTo`) |
+| `POST /api/groups/:id/links` | C24: `{ bridge, key }` links that chat (one she has been in) |
+| `DELETE /api/groups/:id/links` | C24: `{ bridge, key }` unlinks it |
 | `GET /api/companions/:id/face` | that companion's picture, for bubbles |
 | `POST /api/conversations/:id/stop` | stops the whole round (from any member's copy) |
 | `DELETE /api/conversations/:id` | deletes every member's copy and the room (`?forget=1` also what each learned there) |

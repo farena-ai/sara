@@ -563,6 +563,8 @@ export const MEMBER_ROUTES: ReadonlySet<string> = new Set([
   'session', 'logout', 'disclosure', 'household',
   // their own sign-in, devices and apps
   'security', 'passkey', 'two-step', 'owner-token', 'devices', 'device', 'pair',
+  // T70: their own recovery codes and "This wasn't me" (email and chat recovery are the owner's)
+  'recovery',
   // their own Sara apps' versions and Update it (src/routes/app-updates.ts; a member's app list is their own)
   'app-updates',
   // R5: car mode's spoken "approve" for their own cards (src/routes/phone-calls.ts)
@@ -597,6 +599,8 @@ export const MEMBER_ROUTES: ReadonlySet<string> = new Set([
   'exclusivity',
   // memory and life
   'memories', 'memory', 'memory-tidy', 'working-style', 'scrapbook', 'moments', 'story', 'together',
+  // T76: their own work and sleep hours (src/routes/my-day.ts)
+  'my-day',
   // Phase 101 (ST6): their own people cards (each person's space, per companion; nothing shared)
   'people', 'person-facts',
   // E5: their own saved decisions (I chose this, Save as document; src/routes/decisions.ts)

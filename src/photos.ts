@@ -33,6 +33,8 @@ export interface PhotoSettings {
   openaiModel?: string;
   comfy?: ComfyEngine;
   tool?: ToolEngine;
+  /** C15: what makes her look's outfits, expressions and changes that keep her face (default Grok Imagine; the Look page). */
+  lookEngine?: import('./look-engines.ts').LookEngineId;
   /** E7 (B2s): pictures she sends on her own (off by default; src/own-photos.ts). */
   own?: Partial<import('./own-photos.ts').OwnPhotoSettings>;
 }

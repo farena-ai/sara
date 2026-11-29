@@ -167,6 +167,8 @@ const PREFIX_FAMILIES: [RegExp, string, string][] = [
   [/^(review_code|redteam_)/, 'review', 'code review'],
   [/^(starter_create|project_note)$/, 'starter', 'starters'],
   [/^shared_list$/, 'shared', 'shared lists'],
+  // F7: pointing at a passage while reading together (only listed while a passage is shared).
+  [/^reading_point$/, 'reading', 'reading together'],
   [/^(safety_report|suggest_routine)$/, 'safety', 'safety'],
   [/^(settings_guide|find_tools)$/, 'help', 'help'],
   // S10 (docs/CHOICES.md): pick-an-answer cards.

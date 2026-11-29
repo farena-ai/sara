@@ -28,6 +28,7 @@ import type { Conversation } from './store.ts';
 import { usageScope } from './usage.ts';
 import { ownerEvidenceConversation, ownerEventMemory, pendingOwnerEvents } from './owner-evidence.ts';
 import { maybeOwnPhoto, type OwnPhotoResult } from './own-photos.ts';
+import { dayNote, dayShiftMin, sleepQuietHours, theirMorning } from './my-day.ts';
 
 export interface ProactiveSettings {
   enabled: boolean;
@@ -41,10 +42,17 @@ export interface ProactiveSettings {
 
 export const DEFAULT_PROACTIVE: ProactiveSettings = { enabled: true, maxPerDay: 2, quietStart: 22, quietEnd: 9, minGapHours: 6 };
 
-export function proactiveSettings(app: AppContext): ProactiveSettings {
+/**
+ * Her proactive settings as they apply now. T76: with the person's day set (src/my-day.ts) and quiet
+ * hours following it, the quiet hours are their sleep hours (a night worker's are in the daytime).
+ * `saved`: the values as saved (the Settings pages show and change those).
+ */
+export function proactiveSettings(app: AppContext, opts: { saved?: boolean } = {}): ProactiveSettings {
   const s = app.settings.get();
   // T54: nothing is sent first with the companion side off (the owner's own choice is kept for later).
-  return { ...DEFAULT_PROACTIVE, ...s.proactive, ...(s.companion?.on === false ? { enabled: false } : {}) };
+  const out = { ...DEFAULT_PROACTIVE, ...s.proactive, ...(s.companion?.on === false ? { enabled: false } : {}) };
+  const sleep = opts.saved ? null : sleepQuietHours(s, app.now());
+  return sleep ? { ...out, quietStart: sleep.start, quietEnd: sleep.end } : out;
 }
 
 /** Phase 118 (PERSIST §3.1 P6): is `h` (a local hour) inside quiet hours start–end (wraps midnight)? */
@@ -312,8 +320,7 @@ export class LifeWorker {
     const now = app.now();
     if (now.getTime() < this.#holdUntil) return { skipped: 'hold' };
     const h = zonedParts(now, tz).h;
-    const quiet = cfg.quietStart > cfg.quietEnd ? h >= cfg.quietStart || h < cfg.quietEnd : h >= cfg.quietStart && h < cfg.quietEnd;
-    if (quiet) return { skipped: 'quiet hours' };
+    if (inQuiet(h, cfg.quietStart, cfg.quietEnd)) return { skipped: 'quiet hours' };
     const state = this.#inner.get(now);
     const today = localDate(now.toISOString(), tz);
     const sentToday = state.proactiveDay === today ? state.proactiveCount : 0;
@@ -352,8 +359,8 @@ export class LifeWorker {
       ? `Today is a date that matters to ${owner}: ${dateToday.content}.`
       : followUp
         ? `${followUp.daysAgo === 1 ? 'Yesterday' : `${followUp.daysAgo} days ago`} ${owner} had this coming up: ${followUp.memory.content}. You remember, and you want to know how it went.`
-        : h < 12 && agenda.includes('due today')
-        ? `It's morning and ${owner} has things due today.`
+        : theirMorning(s, now) && agenda.includes('due today')
+        ? `It's the start of ${owner}'s day and ${owner} has things due today.`
         : gapH >= 24
           ? `You haven't heard from ${owner} in ${Math.round(gapH / 24)} day${gapH >= 48 ? 's' : ''}.`
           : `${owner} has been quiet for a few hours and something made you think of them.`;
@@ -364,9 +371,10 @@ export class LifeWorker {
       now,
       timeZone: tz,
       ownerName: s.ownerName,
+      theirDay: dayNote(s, now),
       memories: injection?.text,
       agenda: agenda || undefined,
-      inner: describeInner(state, now, tz, owner, { gapHours: gapH, daysKnown: null, away: awayLine(app.persona.away), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }),
+      inner: describeInner(state, now, tz, owner, { shiftMin: dayShiftMin(s, now), gapHours: gapH, daysKnown: null, away: awayLine(app.persona.away), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }),
       day: this.#life.get(today),
       dates: app.memory && app.settings.get().memory?.enabled !== false ? datesNote(app.memory, today, 14, (m) => dateMemories.some((d) => d.id === m.id)) : undefined,
       threads: threadsNote(this.#life),

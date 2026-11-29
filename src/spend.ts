@@ -39,11 +39,13 @@ export interface SpendSettings {
 export const DEFAULT_SPEND: SpendSettings = { dayUsd: 0, monthUsd: 0, perTool: {}, prices: {} };
 /** 3.52 Alive look: her videos (Grok Imagine video) on the ledger under this tool name. */
 export const HER_VIDEO_TOOL = 'her-video';
+/** C15: her look's pictures on a paid engine other than Grok (OpenAI image edits) on the ledger under this tool name. */
+export const HER_LOOK_TOOL = 'her-look';
 /**
  * Limits a tool has until the owner sets his own (owner, 2026-11-28: her videos $5 a month). An entry the
  * owner saved without numbers ({}) means "no limit" for that tool.
  */
-export const DEFAULT_TOOL_LIMITS: Record<string, { dayUsd?: number; monthUsd?: number }> = { [HER_VIDEO_TOOL]: { monthUsd: 5 } };
+export const DEFAULT_TOOL_LIMITS: Record<string, { dayUsd?: number; monthUsd?: number }> = { [HER_VIDEO_TOOL]: { monthUsd: 5 }, [HER_LOOK_TOOL]: { monthUsd: 5 } };
 /** A tool's own limits: the owner's, else the default above. */
 export const toolLimits = (sp: SpendSettings, tool: string): { dayUsd?: number; monthUsd?: number } | undefined => (Object.hasOwn(sp.perTool, tool) ? sp.perTool[tool] : DEFAULT_TOOL_LIMITS[tool]);
 const TOOL_NAME = /^[a-z][\w-]{0,99}$/i;

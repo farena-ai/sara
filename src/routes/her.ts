@@ -20,6 +20,7 @@ import { galleryEntry, galleryLine, galleryList, NoBrainError } from '../gallery
 import { as400, AVATAR_TYPES, fromPhoneApp, HttpError, MAX_AVATAR, MAX_CHARACTER, readJson, readRaw, SECURITY_HEADERS, send } from '../http.ts';
 import { trOwner } from '../i18n.ts';
 import { expressionFor, leansPlayful, moodLabel } from '../inner.ts';
+import { dayShiftMin } from '../my-day.ts';
 import { cleanMeta, isAdultOutfit, LOOK_STYLES, type LookMeta, outfitPrompt, OUTFITS, PARTS, PLACES } from '../look.ts';
 import { localDate } from '../memory-worker.ts';
 import { privateLocalOn } from '../net-guard.ts';
@@ -38,6 +39,7 @@ import { ACTIVITIES, type ListId, LISTS } from '../together.ts';
 import { GROUP_TITLES, HUMOURS, initiativeToProactive, LIFE_FIELDS, NEVER_CONTROLLING, QUIET_FOCUS, QUIET_FOCUS_SAY, TRAITS } from '../traits.ts';
 import { allScenarios, cleanWardrobe, type WardrobeSettings, wardrobeSettings } from '../wardrobe.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
+import { checkLookComfy, costGate, lookEngineView, setLookEngine, uploadOkGate } from './look-engine.ts';
 
 export function createHerRoutes(ctx: RouteCtx): RouteHandler {
   const { app, opts, rootDir, webRoot } = ctx;
@@ -559,13 +561,13 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
       const s = app.settings.get();
       const now = app.now();
       const st = app.inner && s.persona?.innerLife !== false && s.companion?.on !== false ? app.inner.get(now) : undefined;
-      const expression = st ? expressionFor(st, now, s.timeZone, leansPlayful(app.persona.traits)) : 'default';
+      const expression = st ? expressionFor(st, now, s.timeZone, leansPlayful(app.persona.traits), dayShiftMin(s, now)) : 'default';
       const last = app.store.db
         .prepare("SELECT m.id, m.conversation_id, m.content, m.created_at FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.role = 'assistant' AND c.partner IS NULL AND m.content != '' AND (m.meta IS NULL OR m.meta NOT LIKE '%\"importedFrom\"%') ORDER BY m.id DESC LIMIT 1")
         .get() as { id: number; conversation_id: string; content: string; created_at: string } | undefined;
       return send(res, 200, {
         name: app.persona.name,
-        ...(st ? { mood: moodLabel(st, now, s.timeZone).mood } : {}),
+        ...(st ? { mood: moodLabel(st, now, s.timeZone, dayShiftMin(s, now)).mood } : {}),
         face: expression === 'default' ? '/sara-portrait.jpg' : `/sara/portrait-${expression}.jpg`,
         ...(last ? { last: { id: last.id, conversationId: last.conversation_id, text: last.content.replace(/\s+/g, ' ').slice(0, 200), at: last.created_at } } : {}),
         // N5b: the next reminder and how many watches are on (each person's own space).
@@ -598,7 +600,7 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
       if (!app.inner || s.persona?.innerLife === false || s.companion?.on === false) return send(res, 200, { enabled: false });
       const st = app.inner.get(now);
       const today = localDate(now.toISOString(), s.timeZone);
-      return send(res, 200, { enabled: true, ...moodLabel(st, now, s.timeZone), expression: expressionFor(st, now, s.timeZone, leansPlayful(app.persona.traits)), customAvatar: Boolean(avatarFile()), closeness: Math.round(st.closeness * 100) / 100, day: app.life?.get(today) ?? null, today });
+      return send(res, 200, { enabled: true, ...moodLabel(st, now, s.timeZone, dayShiftMin(s, now)), expression: expressionFor(st, now, s.timeZone, leansPlayful(app.persona.traits), dayShiftMin(s, now)), customAvatar: Boolean(avatarFile()), closeness: Math.round(st.closeness * 100) / 100, day: app.life?.get(today) ?? null, today });
     }
     // Phase 12: her ongoing life threads (owner can see, edit, add and remove them).
     if (a === 'sara' && b === 'threads') {
@@ -695,6 +697,8 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
           // T65: the engine that can't make blink/talk frames (none: Grok Imagine), and what a whole rebuild makes.
           noFrames: look.noFramesEngine() ?? null,
           rebuildCount: look.rebuildCount,
+          // C15: the engine her look's edits use (Grok Imagine, OpenAI images, ComfyUI on his PC).
+          engine: opts.demo || app.demo || opts.member || app.member ? null : lookEngineView(look),
           faceLock: app.settings.get().faceLock !== false,
           hasFace: Boolean(look.faceRef()) || existsSync(look.faceFile),
           wardrobe: { ...w, manual: w.manual && Date.parse(w.manual.until) > app.now().getTime() ? w.manual : undefined },
@@ -719,9 +723,23 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         look.draft(appearance, String(body.style ?? 'illustrated')).catch(() => {});
         return send(res, 202, await view());
       }
+      // C15: which engine makes her look's edits. Owner only, never on the demo.
+      if (b === 'engine') {
+        if (opts.demo || app.demo || opts.member || app.member) throw new HttpError(403, 'Only the owner of this server can use this.', { ownerOnly: true });
+        if (!c && method === 'PUT') {
+          const body = await readJson(req);
+          setLookEngine(look, app.settings, body.engine);
+          return send(res, 200, await view());
+        }
+        if (c === 'check' && method === 'GET') return send(res, 200, await checkLookComfy(app.settings));
+        throw new HttpError(405, 'Method not allowed');
+      }
       if (b === 'complete' && method === 'POST') {
+        const body = await readJson(req).catch(() => ({}) as Record<string, unknown>);
         const engine = look.noFramesEngine();
         if (engine && look.missingFrames().length) throw new HttpError(400, "This look won't blink or talk: {engine} can't make the extra frames. Grok Imagine can.", { params: { engine } });
+        uploadOkGate(look, body, app.now());
+        costGate(look, body, look.missingFrames().length);
         look.complete().then(() => app.events?.publish({ type: 'look' }), () => {});
         return send(res, 202, await view());
       }
@@ -735,6 +753,7 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         if (engine) throw new HttpError(400, "This look won't blink or talk: {engine} can't make the extra frames. Grok Imagine can.", { params: { engine } });
         if (busy()) throw new HttpError(409, 'A picture is already being made.');
         if (body.confirm !== true) throw new HttpError(400, 'Confirm the {n} picture edits first.', { params: { n: String(look.rebuildCount) } });
+        uploadOkGate(look, body, app.now());
         look.rebuild().then(() => app.events?.publish({ type: 'look' }), () => {});
         return send(res, 202, await view());
       }
@@ -744,6 +763,8 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         const body = await readJson(req);
         if (look.status.state === 'drafting' || look.status.state === 'building') throw new HttpError(409, 'A picture is already being made.');
         const current = readFileSync(look.fileOrDefault('sara-portrait.jpg') ?? join(webRoot, 'sara-portrait.jpg'));
+        // C15: an uploaded-photo look asks once before it goes to an engine other than Grok Imagine.
+        uploadOkGate(look, body, app.now());
         try {
           if (b === 'outfit') {
             const outfit = String(body.outfit ?? '').trim();
@@ -840,7 +861,8 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
             if (target?.adult && !adultOk()) throw new Error('This look is adults-only: it needs Adult mode (in a web browser).');
             look.use(sv[1], app.now());
             app.events?.publish({ type: 'look' });
-            if (look.missingFrames().length) void look.complete().then(() => app.events?.publish({ type: 'look' }), () => {});
+            // C15: on its own only on a free engine (never a paid one by itself).
+            if (look.missingFrames().length) void look.complete({ auto: true }).then(() => app.events?.publish({ type: 'look' }), () => {});
             return send(res, 200, await view());
           }
           if (sv[2] === '.jpg' && method === 'GET') {
@@ -913,8 +935,11 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         } else base = look.draftBytes();
         if (!base) throw new HttpError(400, 'Make a picture first.');
         const fromUpload = body.from === 'upload';
+        // C15: a whole set on a paid engine (OpenAI) is confirmed with its price first.
+        costGate(look, body, look.rebuildCount);
         look
-          .build(base, fromUpload ? { newFace: true, place: 'room', source: 'upload' } : undefined)
+          // The consent above also covers sending it to another picture engine (C15).
+          .build(base, fromUpload ? { newFace: true, place: 'room', source: 'upload', editOk: app.now().toISOString() } : undefined)
           .then(() => {
             // The new look replaces any single uploaded picture (which would otherwise keep showing
             // instead of it), and every open window shows it right away.

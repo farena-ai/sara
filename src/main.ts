@@ -64,6 +64,7 @@ import { bookingFor } from './workapps/booking.ts';
 import { FamilyStore, gateKidTools, kidToolsFor, setFamilyRuntime, type FamilyAccess } from './family.ts';
 import { createFamilyTools, createKidSearchTool } from './tools/family.ts';
 import { inQuiet } from './family-plan.ts';
+import { dayStartHour, sleepQuietHours } from './my-day.ts';
 import { zonedParts } from './planner.ts';
 import { SAFE_SEARCH_PROVIDERS } from './tools/search.ts';
 import { createMyDetailsTool } from './tools/my-details.ts';
@@ -189,13 +190,17 @@ import { BriefingWorker } from './briefing.ts';
 import { clearTodayCache, gmailTodayHook, todayChanged } from './today.ts';
 import { LeaveByWorker } from './leaveby.ts';
 import { ReviewWorker } from './review.ts';
-import { createPhotoTools, DEFAULT_IMAGE_MODEL, lookTextEngine, photoSettings, xaiImageKey } from './photos.ts';
+import { createPhotoTools, DEFAULT_IMAGE_MODEL, lookTextEngine, PHOTO_KEY_VAULT, photoSettings, xaiImageKey } from './photos.ts';
+import { lookEditEngine, lookEditPrice, lookEngineOf, lookSpend } from './look-engines.ts';
 import { policyResolver } from './tool-policy.ts';
 import { LookBuilder, PLACES } from './look.ts';
 import { appearanceFor, defaultLookFile, defaultLookFor } from './default-look.ts';
 import { createWardrobeTool, WardrobeWorker } from './wardrobe.ts';
 import { aliveFor, aliveRunnerOf } from './alive.ts';
+import { comfyBaseUrl, comfyConfigured } from './alive-comfy.ts';
 import { createSharedListTool, TogetherStore } from './together.ts';
+import { ReadingPlaces } from './read-together-place.ts';
+import { createReadingPointTool } from './tools/reading-point.ts';
 import { installCompanionSwitch } from './companion-switch.ts';
 import { ReadTogether } from './read-together.ts';
 import { createScrapbookTool, Scrapbook } from './scrapbook.ts';
@@ -966,8 +971,11 @@ function familyAccess(space: Space): FamilyAccess | undefined {
     // U4.21: chore reminders per person, never in that person's own quiet hours.
     notifyPerson: (p, title, body) => void spaceOf(p)?.companions.main.app.push?.notifyOwner(title, body, '', 'family-chores').catch(() => undefined),
     quietFor: (p) => {
-      const q = spaceOf(p)?.companions.main.app.settings.get().proactive;
-      return inQuiet(zonedParts(new Date(), settings.get().timeZone || undefined).h, q?.quietStart ?? 22, q?.quietEnd ?? 9);
+      const a = spaceOf(p)?.companions.main.app;
+      const q = a?.settings.get().proactive;
+      // T76: that person's own sleep hours when their quiet hours follow their day (src/my-day.ts).
+      const sleep = a ? sleepQuietHours(a.settings.get(), new Date()) : null;
+      return inQuiet(zonedParts(new Date(), settings.get().timeZone || undefined).h, sleep?.start ?? q?.quietStart ?? 22, sleep?.end ?? q?.quietEnd ?? 9);
     },
     // U4.22: whose folder a health log is in (a parent manages a child's medicines there).
     spaceDirOf: (id: string) => (id === 'owner' ? dataDir : household.members().some((m) => m.id === id) ? household.dirOf(id) : undefined),
@@ -1208,10 +1216,15 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   // The planner: each companion's own (T62, the default), or the first companion's when the owner chose shared.
   const sharedPlanner = !main && space.settings.get().companionPlanner === 'shared';
   const planner = sharedPlanner ? space.companions.main.app.planner! : new PlannerStore(store.db);
-  for (const t of createPlannerTools({ planner, now: () => new Date(), timeZone: () => settingsC.get().timeZone, callsOn: () => settingsC.get().calls?.enabled === true, mentions: () => mentionToolDeps(app) })) tools.add(t);
+  for (const t of createPlannerTools({ planner, now: () => new Date(), timeZone: () => settingsC.get().timeZone, dayStartHour: () => dayStartHour(settingsC.get(), new Date()), callsOn: () => settingsC.get().calls?.enabled === true, mentions: () => mentionToolDeps(app) })) tools.add(t);
   const uploads = new UploadStore(dir);
   const xaiProviderKeyOf = () => {
     const p = settingsC.get().providers.find((x) => /api\.x\.ai/.test(x.baseUrl));
+    return p ? spaceVault.get(vaultKeyFor(p.id)) : undefined;
+  };
+  // C15: her look on OpenAI image edits uses the OpenAI provider's API key (a ChatGPT sign-in can't make pictures).
+  const openaiLookKey = () => {
+    const p = settingsC.get().providers.find((x) => /api\.openai\.com/.test(x.baseUrl) && x.kind === 'openai-compatible');
     return p ? spaceVault.get(vaultKeyFor(p.id)) : undefined;
   };
   const scrapbook = new Scrapbook(store.db);
@@ -1368,6 +1381,19 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
             },
           },
         }),
+      // C15: the engine picked on the Look page for edits that keep her face (OpenAI image edits with the
+      // OpenAI provider's key, ComfyUI on his PC). Members and the demo keep Grok Imagine (never the owner's paid key).
+      editEngine: () =>
+        isMember || isDemo
+          ? undefined
+          : lookEditEngine({
+              choice: () => lookEngineOf(photoSettings(settingsC)),
+              openai: { key: openaiLookKey, model: () => photoSettings(settingsC).openaiModel },
+              comfy: { base: () => comfyBaseUrl(settingsC.get()) },
+              openaiUsd: () => lookEditPrice(settingsC.get()),
+            }),
+      engineReady: () => ({ grok: Boolean(spaceVault.get(PHOTO_KEY_VAULT) || subscriptions.grokStatus().signedIn || xaiProviderKeyOf()), openai: !isMember && !isDemo && Boolean(openaiLookKey()), comfyui: !isMember && !isDemo && comfyConfigured(settingsC.get()) }),
+      spend: lookSpend({ settings: settingsC, get usage() { return app.usage; }, now: () => app.now?.() ?? new Date() }),
       // The he/they default look matching her pronouns (or the one picked), until a custom look exists.
       builtin: (rel) => (id && id !== 'main' ? undefined : defaultLookFile(webDir, rel, defaultLookFor(settingsC.get().defaultLook, app.persona.pronouns))),
     }),
@@ -1815,8 +1841,10 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   app.codeReview = true;
   // T54: with the companion side off, everything that builds her instructions gets the plain sheet.
   installCompanionSwitch(app);
-  // E5: read together (memory only; a restart ends sharing).
-  app.readTogether = new ReadTogether(() => app.now());
+  // E5: read together (memory only; a restart ends sharing). F7: the last place of each chat is kept
+  // in this companion's own database for "where were we", and she can point at a passage.
+  app.readTogether = new ReadTogether(() => app.now(), new ReadingPlaces(store.db));
+  if (!isMember) tools.add(createReadingPointTool(() => app));
   tools.add(createSharedListTool(() => app.together));
   // Phase 36: her closet (dresses for the scenario when the owner turns it on).
   const wardrobe = new WardrobeWorker(app);
@@ -2249,7 +2277,7 @@ function spaceByCredential(req: IncomingMessage): Space | undefined {
 async function spaceBySignIn(req: IncomingMessage): Promise<Space | undefined> {
   if (!memberSpaces.size || req.method !== 'POST') return undefined;
   const path = (req.url ?? '/').split('?')[0];
-  if (path !== '/api/login' && path !== '/api/pair/redeem' && path !== '/api/passkey/signin') return undefined;
+  if (path !== '/api/login' && path !== '/api/pair/redeem' && path !== '/api/passkey/signin' && path !== '/api/recovery/code') return undefined;
   if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return undefined;
   const body = await peekJson(req);
   if (path === '/api/login') {
@@ -2258,6 +2286,11 @@ async function spaceBySignIn(req: IncomingMessage): Promise<Space | undefined> {
     // Y1: a member's sign-in code typed on the sign-in page goes to that member's space too.
     const paired = pairs.spaceOf(String(body.token ?? ''));
     return paired && paired !== 'owner' ? memberSpaces.get(paired) : undefined;
+  }
+  // T70: a member's recovery code starts with their token prefix: only their own space can use it.
+  if (path === '/api/recovery/code') {
+    const m = memberOfToken(body.code);
+    return m ? memberSpaces.get(m) : undefined;
   }
   if (path === '/api/pair/redeem') {
     const id = pairs.spaceOf(String(body.code ?? ''));

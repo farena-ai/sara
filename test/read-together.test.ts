@@ -20,7 +20,8 @@ test('read together: a valid slice is shared and read back from the library, nev
   assert.equal(view.place, 'part 2');
   assert.equal(view.heading, 'Cleaning');
   const got = sharedExcerpt(f.app, f.app.readTogether!.get(f.conv.id)!);
-  assert.deepEqual(got, { text: f.passages[1].text.slice(10, 40), place: 'part 2', heading: 'Cleaning', name: 'heater.md', docId: f.doc.id, revision: f.doc.sha.slice(0, 12) });
+  // F7: with a little of the text just before and after (the window around his place).
+  assert.deepEqual(got, { text: f.passages[1].text.slice(10, 40), place: 'part 2', heading: 'Cleaning', name: 'heater.md', docId: f.doc.id, revision: f.doc.sha.slice(0, 12), before: f.passages[0].text, after: f.passages[2].text });
   // Two passages: from an offset in the first to an offset in the last.
   const two = f.passages[0].text.slice(5) + '\n\n' + f.passages[1].text.slice(0, 12);
   f.app.readTogether!.share(f.app, f.conv.id, { docId: f.doc.id, sha: f.doc.sha, ordFrom: 0, ordTo: 1, start: 5, end: 12, textSha: hash(two), mode: 'passage' });
@@ -49,11 +50,14 @@ test('read together: a hash that does not match the library text, or positions o
   assert.equal(f.app.readTogether!.get(f.conv.id), undefined);
 });
 
-test('read together: PDFs and Word documents are refused (text and Markdown only)', (t) => {
-  for (const kind of ['pdf', 'docx']) {
+test('read together (F7): any document her library has read works (PDF, Word, e-book, web page), not a room archive', (t) => {
+  for (const kind of ['pdf', 'docx', 'epub', 'html']) {
     const f = readFixture(t, undefined, kind);
-    refused(() => f.app.readTogether!.share(f.app, f.conv.id, f.slice(0, 0, 20)), 409, 'kind');
+    assert.equal(f.app.readTogether!.share(f.app, f.conv.id, f.slice(0, 0, 20)).place, 'part 1', kind);
   }
+  const f = readFixture(t);
+  f.app.store.db.prepare('UPDATE library_docs SET read_only = 1 WHERE id = ?').run(f.doc.id);
+  refused(() => f.app.readTogether!.share(f.app, f.conv.id, f.slice(0, 0, 20)), 409, 'gone');
 });
 
 test('read together: a changed revision, an edited passage or a removed/unkept document is a mismatch', (t) => {

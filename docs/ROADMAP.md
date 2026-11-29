@@ -108,6 +108,13 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Back in without the server, and her day follows yours, in 3.53
+
+Lost your owner token? Recovery codes, a passkey, an email link or a code in your Telegram or Discord chat get you
+back in. Your day (work and sleep hours, night shift too) now sets when she says good morning and when she stays
+quiet. Group chats link to Telegram groups and Discord channels; read a document together beside the chat; easy
+start sets up a local model with no terminal; safer commands on Windows.
+
 ## She comes alive, in 3.52
 
 Short video loops made from her own look (idle, listening, a greeting, a laugh) play on her page, Today

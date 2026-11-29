@@ -43,7 +43,7 @@ export function createAgendaRoutes(ctx: RouteCtx): RouteHandler {
       const sh = body.shared as Record<string, unknown> | undefined;
       if (sh && typeof sh === 'object') {
         // The messages a day, quiet hours and minimum gap are her proactive settings: shared with her plans.
-        const cur = proactiveSettings(app);
+        const cur = proactiveSettings(app, { saved: true });
         const hour = (x: unknown, dflt: number) => (x === undefined ? dflt : Math.min(23, Math.max(0, Math.round(Number(x)))));
         app.settings.update({
           proactive: {

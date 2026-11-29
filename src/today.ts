@@ -13,6 +13,7 @@ import type { AppContext } from './chat.ts';
 import { stocksOf } from './stock-trackers.ts';
 import { header, type GmailPart } from './google.ts';
 import { expressionFor, leansPlayful, moodLabel } from './inner.ts';
+import { dayShiftMin, greetingKeyFor } from './my-day.ts';
 import { localDate } from './memory-worker.ts';
 import { factsFor } from './facts.ts';
 import { dayStartUtc } from './planner.ts';
@@ -451,9 +452,9 @@ export async function buildToday(app: AppContext, opts: { fresh?: boolean; parts
   const s = app.settings.get();
   const tz = s.timeZone;
   const today = localDate(now.toISOString(), tz);
-  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(now));
   const owner = s.ownerName?.trim();
-  const greetingKey = hour < 5 ? 'late' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  // T76: by the person's own day ("Good morning" when a night worker wakes at 4 pm); the clock without one.
+  const greetingKey = greetingKeyFor(s, now);
   const greeting = `${{ late: 'Up late', morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening' }[greetingKey]}${owner ? `, ${owner}` : ''}`;
   const want = new Set<string>(opts.parts?.length ? opts.parts.filter((p) => (TODAY_PARTS as readonly string[]).includes(p)) : TODAY_PARTS);
   const fresh = Boolean(opts.fresh);
@@ -526,8 +527,8 @@ export async function buildToday(app: AppContext, opts: { fresh?: boolean; parts
     her: () => {
       if (app.inner && s.persona?.innerLife !== false && s.companion?.on !== false) {
         const st = app.inner.get(now);
-        const ml = moodLabel(st, now, tz);
-        out.her = { name: app.persona.name, mood: ml.mood, energy: ml.energy, expression: expressionFor(st, now, tz, leansPlayful(app.persona.traits)), day: app.life?.get(today) ?? null };
+        const ml = moodLabel(st, now, tz, dayShiftMin(s, now));
+        out.her = { name: app.persona.name, mood: ml.mood, energy: ml.energy, expression: expressionFor(st, now, tz, leansPlayful(app.persona.traits), dayShiftMin(s, now)), day: app.life?.get(today) ?? null };
       }
       meta('her');
     },

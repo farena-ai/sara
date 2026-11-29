@@ -20,10 +20,11 @@ test('read together web: the view sits in the chat with Follow (off), Share, Sto
   assert.doesNotMatch(panel, /rt-follow"[^>]*checked/);
   for (const id of ['rt-share', 'rt-stop', 'rt-now', 'rt-note', 'rt-private', 'rt-text']) assert.match(panel, new RegExp(`id="${id}"`));
   const tips = [...panel.matchAll(/class="tip" data-tip="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(tips.length, 3, 'Stop, Follow and (E6) Feed');
+  assert.equal(tips.length, 4, 'Stop, (F7) Web page, Follow and (E6) Feed');
   for (const tip of tips) assert.ok(tip.length <= 260, tip);
   assert.match(tips[0], /can.t be unsent/);
-  assert.match(tips[1], /^Off by default/);
+  assert.match(tips[1], /only when you press Open/);
+  assert.match(tips[2], /^Off by default/);
   assert.doesNotMatch(panel, /style=/);
   assert.match(html, /<button id="lib-doc-together" type="button" class="ghost small" title="[^"]{20,260}" hidden>Read together<\/button>/);
 });
@@ -44,7 +45,7 @@ test('read together web: no inline styles, strings through t(), and only positio
     for (const k of keys) assert.ok(dict[k], `${lang}: ${k}`);
   }
   // Wiring: the Library button (text/Markdown kept documents) and the chat switch.
-  assert.match(web('library.js'), /\$\('#lib-doc-together'\)\.hidden = !\(d\.keep && !d\.readOnly && d\.status === 'ready' && \['text', 'markdown'\]\.includes\(d\.kind\)\)/);
+  assert.match(web('library.js'), /\$\('#lib-doc-together'\)\.hidden = !\(d\.keep && !d\.readOnly && d\.status === 'ready' && d\.passages > 0\)/);
   const app = web('app.js');
   assert.match(app, /initReadTogether\(\{ api, current: \(\) => state\.currentId \}\)/);
   assert.match(app, /readTogetherSwitched\(conv\.id\)/);

@@ -1,6 +1,7 @@
 // Coding: workspaces, approvals, jobs, starters, GitHub, code projects, code map, recipes, team, previews, SSH.
 // Moved from src/server.ts unchanged (wave 3); shared state comes from the RouteCtx (src/routes/context.ts).
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
+import { decideAnyCompanion } from '../group-round.ts';
 import { join } from 'node:path';
 import { buildHistory, resolveChain } from '../chat.ts';
 import { historyRange, KEEP_DAY_CHOICES, runSettings } from '../runs.ts';
@@ -553,7 +554,8 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
       const body = await readJson(req);
       // Phase 77: a contradiction card says how (Do it anyway / Don't / Update the note).
       const how = APPROVAL_HOWS.includes(body.how as ApprovalHow) ? (body.how as ApprovalHow) : undefined;
-      if (!app.approvals.decide(b, body.approved === true, how)) {
+      // C24: in a group chat the card may be another member's (src/group-round.ts).
+      if (!decideAnyCompanion(app, b, body.approved === true, how)) {
         if (app.approvals.state(b) === 'expired') throw new HttpError(404, 'That request expired: the task that asked for it ended. Nothing ran.');
         throw new HttpError(404, 'That request is no longer waiting.');
       }

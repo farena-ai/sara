@@ -998,6 +998,12 @@ export class LibraryStore {
     return (this.db.prepare('SELECT * FROM library_passages WHERE doc_id = ? AND ord >= ? ORDER BY ord LIMIT ?').all(docId, opts.from ?? 0, opts.limit ?? 50) as Row[]).map(toPassage);
   }
 
+  /** F7 (read together): the passage just before `ord` in reading order (ords may skip, e.g. page × 1000). */
+  passageBefore(docId: number, ord: number): Passage | undefined {
+    const r = this.db.prepare('SELECT * FROM library_passages WHERE doc_id = ? AND ord < ? ORDER BY ord DESC LIMIT 1').get(docId, ord) as Row | undefined;
+    return r ? toPassage(r) : undefined;
+  }
+
   passage(id: number): Passage | undefined {
     const r = this.db.prepare('SELECT * FROM library_passages WHERE id = ?').get(id) as Row | undefined;
     return r ? toPassage(r) : undefined;

@@ -230,6 +230,8 @@ export interface PromptContext {
   atWork?: boolean;
   /** T54: the companion side is off: a plain work assistant (also read from the sheet itself). */
   plain?: boolean;
+  /** T76: where the person is in their own day (src/my-day.ts dayNote), after the clock. */
+  theirDay?: string;
 }
 
 // W0.6: the date, time and the zone's short name ("… at 2:17 PM CST"), from src/time-sense.ts.
@@ -308,7 +310,7 @@ export function buildSystemPrompt(sheet: Persona, ctx: PromptContext): string {
   // these instructions on every turn. Before, the clock sat a few hundred words in, and all that
   // followed it (about 15,000 tokens of guidance) was read again each turn.
   const live: string[] = [
-    `## Right now\nIt is ${formatNow(ctx.now, ctx.timeZone)}. You are talking with ${owner}.${ctx.wearing && !ctx.partner && !w ? `\n${ctx.wearing}` : ''}`,
+    `## Right now\nIt is ${formatNow(ctx.now, ctx.timeZone)}. You are talking with ${owner}.${ctx.theirDay?.trim() ? ` ${ctx.theirDay.trim()}` : ''}${ctx.wearing &&!ctx.partner && !w ? `\n${ctx.wearing}` : ''}`,
   ];
   if (ctx.inner?.trim() && !w) live.push(`## How you feel\n${ctx.inner.trim()}`);
   if (ctx.day?.trim() && !w) live.push(`## Your day\n${ctx.day.trim()}\nThis is your own life today; mention it when it fits, and keep it consistent. Anything planned for later today hasn't happened yet.`);

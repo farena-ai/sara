@@ -1533,6 +1533,28 @@ button.file-btn { background: none; border: 0; padding: 0; color: inherit; font:
 .gc-members .pick-card .spk-face { width: 32px; height: 32px; }
 .gc-members .pick-card small { flex-basis: 100%; }
 .gc-members .pick-card:disabled { cursor: default; opacity: 0.85; }
+/* C24: the strip under a group chat's title (who is here, who is writing now, linked chats), and the linked chats in its settings. */
+.group-strip { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); min-width: 0; }
+.group-strip[hidden] { display: none; }
+.group-strip-list { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; overflow-x: auto; flex: 1 1 0; min-width: 0; scrollbar-width: none; }
+.group-strip-member { display: flex; align-items: center; gap: 4px; flex: none; padding: 2px 8px 2px 2px; border-radius: 999px; border: 1px solid transparent; font-size: 13px; }
+.group-strip-member .spk-name { color: var(--spk, var(--accent)); font-weight: 600; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-strip-member.speaking { border-color: var(--spk, var(--accent)); }
+.group-strip-member.gone { opacity: 0.55; }
+.group-strip-now { font-size: 12px; color: var(--text-2); }
+.group-strip-now:empty { display: none; }
+.group-strip-links { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-strip-links:empty { display: none; }
+#group-strip-edit { flex: none; min-height: 36px; }
+.gc-links { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.gc-links li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.gc-links li span { min-width: 0; overflow-wrap: anywhere; }
+.gc-links-box select { max-width: 100%; }
+@media (max-width: 480px) {
+  .group-strip { flex-wrap: wrap; padding: 6px 16px; }
+  .group-strip-links { order: 3; flex-basis: 100%; max-width: none; }
+  .gc-members.pick-cards { grid-template-columns: 1fr 1fr; }
+}
 /* Her own mood line is about one companion: not shown above a group chat. */
 #main.in-group #attach, #main.in-group #call, #main.in-group #sara-status { display: none; }
 /* 3.0.3: an approval card nobody answered in time: resolved and quiet (no buttons, no glow). */

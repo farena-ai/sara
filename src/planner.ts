@@ -935,6 +935,8 @@ export interface PlannerToolDeps {
   planner: PlannerStore;
   now: () => Date;
   timeZone: () => string | undefined;
+  /** T76: the hour a reminder with only a date gets (an hour after the person wakes, src/my-day.ts); 9 am without one. */
+  dayStartHour?: () => number | undefined;
   /** Phase 26: are calls from her switched on? */
   callsOn?: () => boolean;
   /** Phase 119: "when it comes up" reminders (src/mentions.ts mentionToolDeps; needs People and the chats). */
@@ -949,7 +951,7 @@ const idArg = (args: Record<string, unknown>): number => {
 
 function dueArg(deps: PlannerToolDeps, v: unknown, dateOnlyHour?: number): string | null {
   if (v === undefined || v === null || v === '' || v === 'none') return null;
-  const d = parseWhen(String(v), deps.now(), deps.timeZone(), { dateOnlyHour });
+  const d = parseWhen(String(v), deps.now(), deps.timeZone(), { dateOnlyHour: dateOnlyHour ?? deps.dayStartHour?.() });
   if (!d) throw new ToolError(`Couldn't understand the time "${String(v)}". Use "YYYY-MM-DD HH:MM" (owner's local time), "tomorrow 9am", "friday 3pm" or "in 2 hours".`);
   return d.toISOString();
 }

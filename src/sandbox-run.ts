@@ -26,6 +26,7 @@ import { workspaceRef, type WorkspaceRef } from './runs.ts';
 import { PRIVATE_LOCAL_ENV, runCommand, windowsShell, type Bind, type RunResult, type SandboxInfo } from './tools/sandbox.ts';
 import { resolveInside } from './tools/workspace.ts';
 import { killTreeWindows, windowsProcesses } from './win-processes.ts';
+import { ensureLow } from './tools/low-run.ts';
 
 // ------------------------------------------------------------------------------------------------
 // 1. Which commands are risky (code only; no model call)
@@ -303,6 +304,9 @@ export const ISOLATION_LABELS: Record<SandboxDriver, string> = {
   copy: 'Not isolated: it runs in a copy, but the command could still reach other files on this computer. Writes outside the copy are watched and flagged.',
 };
 
+/** C30: the copy on Windows when commands run at low integrity (src/tools/low-run.ts). */
+export const LOW_COPY_LABEL = "Partly isolated (low integrity): it runs in a copy and can't read Sara's data or change files outside the copy, but it could still read your other files. Writes outside the copy are watched too.";
+
 export interface DetectDeps {
   platform?: NodeJS.Platform;
   /** Runs a probe (tests replace it). Returns the exit status. */
@@ -344,7 +348,7 @@ export function detectIsolation(base: SandboxInfo, gate: Pick<SandboxGateSetting
     const wsl = (deps.exists ?? existsSync)(wslExe()) && probe(wslExe(), ['--status']) === 0;
     const wslBwrap = wsl && probe(wslExe(), ['-e', 'sh', '-c', 'command -v bwrap >/dev/null && bwrap --ro-bind / / --unshare-all true']) === 0;
     if (wsl && wslBwrap) return { driver: 'wsl', isolated: true, label: ISOLATION_LABELS.wsl, found: { docker, dockerImage, wsl, wslBwrap } };
-    return { driver: 'copy', isolated: false, label: ISOLATION_LABELS.copy, found: { docker, dockerImage, wsl, wslBwrap } };
+    return { driver: 'copy', isolated: false, label: base.lowRun?.dataHidden ? LOW_COPY_LABEL : ISOLATION_LABELS.copy, found: { docker, dockerImage, wsl, wslBwrap } };
   }
   return { driver: 'copy', isolated: false, label: ISOLATION_LABELS.copy };
 }
@@ -850,6 +854,9 @@ export async function runInSandbox(workspaceDir: string, command: string, opts: 
   const empty: SandboxChanges = { added: [], changed: [], removed: [] };
   // The watch on the real workspace starts BEFORE the copy (a command can't hide in the gap).
   const realBefore = statTree(workspaceDir, { gitMeta: true });
+  // C30: a git worktree copy keeps its git files in the real repository: at low integrity they must
+  // be writable there, as they are for her commands in that workspace anyway (labelled once).
+  if (iso.driver === 'copy' && opts.base.mode === 'none' && opts.base.lowRun && process.platform === 'win32' && opts.preferWorktree !== false && realGitDir(workspaceDir)) ensureLow(workspaceDir);
   let copy: CopyInfo;
   try {
     copy = makeCopy(workspaceDir, copyDir, { maxBytes: opts.maxBytes ?? DEFAULT_SANDBOX_GATE.maxMB * 1048576, ...(opts.preferWorktree === false || iso.driver === 'container' ? { preferWorktree: false } : {}) });
@@ -923,7 +930,8 @@ export async function runInSandbox(workspaceDir: string, command: string, opts: 
   } else {
     // Copy only: no OS boundary. Programs that honour proxy settings can't reach the network. In a
     // container ('user' mode) it still runs as the separate tools user.
-    const mode: SandboxInfo = opts.base.mode === 'user' ? { ...opts.base, network } : { mode: 'none', network, detail: 'sandbox copy' };
+    // C30: Windows' low-integrity runs and the data-folder guard carry over to the copy.
+    const mode: SandboxInfo = opts.base.mode === 'user' ? { ...opts.base, network } : { mode: 'none', network, detail: 'sandbox copy', ...(opts.base.mode === 'none' && opts.base.dataDir ? { dataDir: opts.base.dataDir } : {}), ...(opts.base.mode === 'none' && opts.base.lowRun ? { lowRun: opts.base.lowRun } : {}) };
     run = await runCommand(cmd, copyDir, mode, { ...runOpts, ...(network ? {} : { env: { ...PRIVATE_LOCAL_ENV } }) });
   }
   // Processes left running: bubblewrap counts them inside its own process space (and they end with

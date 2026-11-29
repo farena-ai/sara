@@ -111,6 +111,7 @@ import { packNote } from './pack-hint.ts';
 import { OWNER_CUES_MARK } from './attunement.ts';
 import { autoRecall, lastTimeNote, sharedOwnerFacts, sharedWithApps } from './recall.ts';
 import { lookFirst, lookFirstMode } from './look-first.ts';
+import { selfSearchAllowed, sourcesLine, type SelfSearchHit } from './grok-search.ts';
 import { DoneGate } from './done-gate.ts';
 import { SpecReview, takeOverNote } from './spec-review.ts';
 import { strongReviewSet, testsInCopy } from './review-tools.ts';
@@ -128,6 +129,7 @@ import type { McpManager } from './tools/mcp.ts';
 import type { PlannerStore } from './planner.ts';
 import type { EventHub } from './events.ts';
 import { describeInner, type InnerStore } from './inner.ts';
+import { dayNote, dayShiftMin } from './my-day.ts';
 import { complete, threadsNote, type LifeStore } from './life.ts';
 import { AGENDA_TOOLS } from './agenda.ts';
 import type { LocalVoiceEngine } from './voice.ts';
@@ -143,7 +145,7 @@ import { personalize } from './identity.ts';
 import { ownerFocused } from './traits.ts';
 import { frameNote, noFrameNote } from './video.ts';
 import { metered } from './usage.ts';
-import { cutOtherSpeakers, GROUP_TOOLS, isGroupChannel, otherLine, ownerLine, stripLeadTag } from './group.ts';
+import { cutOtherSpeakers, GROUP_TOOLS, guestLine, guestOf, isGroupChannel, otherLine, ownerLine, stripLeadTag } from './group.ts';
 import { cardFor, type Card } from './cards.ts';
 import { ASK_CHOICE, choiceText, parseChoice, settleChoice, type Choice } from './choices.ts';
 import { takeQuizChoice } from './tools/study.ts';
@@ -157,7 +159,7 @@ import { cardOf, checkPlan, contradictionNote, contradictSettings, declinedOutpu
 import { filesNamed, inputsHash, RunRecorder, toolSetHash, workspaceRef, WORKSPACE_TOOLS, type WorkspaceRef } from './runs.ts';
 import { join } from 'node:path';
 import { PROJECT_NOW_MARK, projectNowPath, projectNowSection } from './project-now.ts';
-import { READ_TOGETHER_MARK, readTogetherSection } from './read-together.ts';
+import { READ_TOGETHER_MARK, readTogetherOutside, readTogetherSection, readTogetherTools } from './read-together.ts';
 import { learnTalkNote } from './lang-learn-note.ts';
 import { budgetSummaryFallback, LADDER, quickIsCheaper, turnBudgetFor, turnBudgetSettings, TurnMeter, type Budget, type BudgetState, type ModelCallPlan } from './budget.ts';
 import { billingOf, findPrice, priceTable } from './usage.ts';
@@ -1224,7 +1226,7 @@ export function buildHistory(messages: StoredMessage[], budgetChars =Number.POSI
       if (auto?.text && auto.name && skillInUse.has(auto.name)) skillBody.set(out.length, auto.text);
       const refs = refsText && Array.isArray(m.meta?.refs) && (m.meta.refs as unknown[]).length ? refsText(m.id, m.id === newestRefs) : '';
       const label = stamp?.get(m.id);
-      out.push({ role: 'user', content: (label ? `${label} ` : '') + (group ? ownerLine(group.ownerName, m.content) : m.content) + note + docs + (refs ? `\n\n${refs}` : '') + skillNote, ...(images.length ? { images } : {}), ...(m.meta?.steer ? { steer: true } : {}) });
+      out.push({ role: 'user', content: (label ? `${label} ` : '') + (group ? groupUserLine(group.ownerName, m) : m.content) + note + docs + (refs ? `\n\n${refs}` : '') + skillNote, ...(images.length ? { images } : {}), ...(m.meta?.steer ? { steer: true } : {}) });
     }
     else if (m.role === 'assistant' && m.meta?.groupFrom && typeof m.meta.groupFrom === 'object') {
       // Phase 66: another companion's line in a group chat: hers to read, labelled, never as her own.
@@ -1804,6 +1806,23 @@ export interface GroupTurn {
   others: string[];
   /** The other companions' ids (her exclusivity, src/exclusivity.ts). */
   otherIds?: string[];
+  /**
+   * C24: the owner wrote this message himself: her read-only group tools that need his OK are
+   * offered too (the approval card shows in the room for him, or goes to his private chat from a
+   * bridge room). Never for someone else's line or for banter.
+   */
+  approvals?: boolean;
+}
+
+/** C24: a group tool is offered when it runs by itself, or when it asks and the owner wrote this message himself. */
+function groupToolOk(perm: string, g: GroupTurn): boolean {
+  return perm === 'auto' || (perm === 'ask' && g.approvals === true);
+}
+
+/** C24: a user line in a group chat: the owner's, or someone else's from a linked Telegram or Discord room. */
+function groupUserLine(owner: string, m: StoredMessage): string {
+  const g = guestOf(m.meta);
+  return g ? guestLine(g.name, owner, m.content) : ownerLine(owner, m.content);
 }
 
 /** Phase 57: how an app's own instructions reach her: after her own, and clearly lower in rank. */
@@ -2120,8 +2139,9 @@ function scopeTools(app: AppContext, conv: Conversation, opts: TurnOptions, x: S
   if (opts.externalApp) tools = tools.filter((t) => t.spec.name !== 'recall' && t.spec.name !== 'ask_everything');
   // N5b: while driving, no computer use and no long or background tasks.
   if (opts.car || opts.phoneCall) tools = tools.filter((t) => !CAR_BLOCKED_TOOL(t.spec.name));
-  // E6: while an item of a public feed is shared in this chat, nothing that reaches outside (strangers' text may ask for it).
-  if (app.readTogether?.get(conv.id)?.source === 'feed') tools = tools.filter((t) => !OFFSERVER_TOOL(t.spec.name));
+  // E6: while an item of a public feed (F7: or a web article) is shared in this chat, nothing that reaches outside
+  // (strangers' text may ask for it); F7: reading_point only while a passage is shared.
+  tools = readTogetherTools(app, conv, tools, OFFSERVER_TOOL);
   // Phase 100: an outside request gets only the tools its policy lists (default none).
   if (opts.outside) {
     const allowed = new Set(opts.outside.tools);
@@ -2156,8 +2176,8 @@ function scopeTools(app: AppContext, conv: Conversation, opts: TurnOptions, x: S
   if (opts.externalApp || x.external || opts.group || opts.outside || conv.partner) tools = tools.filter((t) => t.spec.name !== 'safety_report' && t.spec.name !== 'suggest_routine');
   // EC14: an editor turn offers the editor's file and command tools (and the read-only web ones) only.
   if (opts.editor) tools = editorTools(tools, opts.editor);
-  // Phase 66: group chats get read-only tools only, and only those that run without asking (no approvals mid-round).
-  if (opts.group) tools = tools.filter((t) => GROUP_TOOLS.has(t.spec.name) && app.tools.permission(t.spec.name, app.settings.get().toolPermissions) === 'auto');
+  // Phase 66: group chats get read-only tools only; C24: one that asks only on the owner's own message (the card goes to him).
+  if (opts.group) tools = tools.filter((t) => GROUP_TOOLS.has(t.spec.name) && groupToolOk(app.tools.permission(t.spec.name, app.settings.get().toolPermissions), opts.group!));
   // EC26: at work, her work tools only (research, the work workspace's files, calendar; commands when allowed).
   if (atWork(app, conv)) tools = workTools(tools, workProfile(app));
   return tools;
@@ -2326,17 +2346,54 @@ function freshSessionNote(app: AppContext, conv: Conversation, service: SessionC
 }
 
 /** T53: the look before a reply (src/look-first.ts): what was recalled, the note for her, the addresses found, and the line the owner sees. */
-async function lookBefore(app: AppContext, conv: Conversation, o: { text: string; userMsgId: number; tools: Tool[]; crisisNow: boolean; recalled: string | undefined; signal: AbortSignal }): Promise<{ recalled: string | undefined; note: string | undefined; urls: string[]; notice?: ChatEvent }> {
+async function lookBefore(app: AppContext, conv: Conversation, o: { text: string; userMsgId: number; tools: Tool[]; crisisNow: boolean; recalled: string | undefined; signal: AbortSignal; selfSearch?: boolean }): Promise<{ recalled: string | undefined; note: string | undefined; urls: string[]; notice?: ChatEvent }> {
   const s = app.settings.get();
   const canSearch = o.tools.some((t) => t.spec.name === 'web_search') && app.tools.permission('web_search', s.toolPermissions) === 'auto';
   const earlier = app.store.messagesPage(conv.id, { limit: 6 }).messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.id !== o.userMsgId && !m.meta?.forgotten && m.content.trim()).map((m) => `${m.role === 'user' ? 'Person' : 'Assistant'}: ${m.content}`);
-  const look = await lookFirst(app, conv, o.text, { mode: lookFirstMode(s), ordinary: true, crisis: o.crisisNow, playing: Boolean(app.together?.activity(conv.id)), canSearch }, { exclude: { conversationId: conv.id, fromId: o.userMsgId }, owner: s.ownerName?.trim() || 'the owner', alreadyRecalled: Boolean(o.recalled), earlier, signal: o.signal });
+  const look = await lookFirst(app, conv, o.text, { mode: lookFirstMode(s), ordinary: true, crisis: o.crisisNow, playing: Boolean(app.together?.activity(conv.id)), canSearch, selfSearch: Boolean(o.selfSearch) }, { exclude: { conversationId: conv.id, fromId: o.userMsgId }, owner: s.ownerName?.trim() || 'the owner', alreadyRecalled: Boolean(o.recalled), earlier, signal: o.signal });
   const recalled = look?.recalled ? [o.recalled, look.recalled].filter(Boolean).join('\n') : o.recalled;
   if (!look?.query) return { recalled, note: look?.note, urls: look?.urls ?? [] };
   const key = look.results ? en('Looked this up first: {query}') : en('Looked this up first and found nothing: {query}');
   const params = { query: look.query };
   app.store.addMessage(conv.id, 'notice', `lookup:${fill(key, params)}`, { key, params });
   return { recalled, note: look.note, urls: look.urls, notice: { type: 'notice', kind: 'lookup', text: fill(key, params), key, params } };
+}
+
+/** T53: an ordinary turn of the owner's own chat, where the look before a reply (and F12, Grok's own search) may run. */
+const ownTurn = (conv: Conversation, opts: TurnOptions, userMsg: StoredMessage | undefined): boolean =>
+  Boolean(userMsg) && !opts.resume && !opts.replay && !opts.recorder && !opts.group && !opts.externalApp && !opts.outside && !opts.persist && !opts.talk && !opts.noTools && !conv.partner && conv.mode !== 'coding';
+
+/**
+ * F12 (src/grok-search.ts): may the Grok subscription search the web itself in this turn? Settings →
+ * Subscriptions → Grok (off by default); never in a private chat, private local mode, an adult turn,
+ * a kid-safe Talk or a turn that is not the owner's own; and only when a Grok subscription model may answer.
+ */
+function grokSelfSearch(app: AppContext, conv: Conversation, opts: TurnOptions, o: { adult: boolean; ordinary: boolean; chain: ModelChoice[] }): boolean {
+  const ok = selfSearchAllowed({ on: app.settings.get().grokWebSearch === true, privateChat: Boolean(conv.private), privateLocal: privateLocalOn(), adult: o.adult, ordinary: o.ordinary && !opts.kidSafe && !opts.untrusted && !opts.outsideContent });
+  return ok && o.chain.some((c) => c.provider.config.kind === 'grok-cli');
+}
+
+/** T53: the look before a reply, as one step of the turn (what was recalled and the note for her). F12: with Grok's own search on, the look leaves the web to Grok. */
+async function* lookStage(app: AppContext, conv: Conversation, o: { on: boolean; text: string; userMsgId: number; tools: Tool[]; crisisNow: boolean; recalled: string | undefined; signal: AbortSignal; webTurn: WebTurn; selfSearch: boolean }): AsyncGenerator<ChatEvent, { recalled: string | undefined; note: string | undefined }> {
+  if (!o.on) return { recalled: o.recalled, note: undefined };
+  const look = await lookBefore(app, conv, o);
+  if (look.urls.length) o.webTurn.noteFound(look.urls);
+  if (look.notice) yield look.notice;
+  return { recalled: look.recalled, note: look.note };
+}
+
+/**
+ * F12: Grok searched the web (or X) itself: the addresses count as seen, the owner sees what was
+ * searched (and "Look it up first" with him), and the turn holds outside words from here on, also for
+ * his next messages (src/taint.ts reads the stored notice).
+ */
+function selfSearchNotice(app: AppContext, conversationId: string, webTurn: WebTurn, hit: SelfSearchHit): ChatEvent {
+  webTurn.noteFound(hit.sources.map((s) => s.url));
+  webTurn.selfSearches.push(hit);
+  const key = hit.query ? en('Grok searched the web: {query}') : en('Grok searched the web');
+  const params = { query: hit.query ?? '', sites: hit.sources.length };
+  app.store.addMessage(conversationId, 'notice', `lookup:${fill(key, params)}`, { key, params, selfSearch: true });
+  return { type: 'notice', kind: 'lookup', text: fill(key, params), key, params };
 }
 
 const isLocalChoice = (c: ModelChoice): boolean => c.provider.config.local === true && !isCloudModelName(c.model);
@@ -2973,14 +3030,10 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // that changed mid-turn made the model re-read the whole conversation (no cache hit after it).
   const turnClock = app.now();
   const webTurn = new WebTurn({ canResearch: Boolean(app.research) && !conv.private && !conv.partner && !opts.group && !opts.outside && !opts.externalApp });
-  // T53: look first, then answer (lookBefore below): her memory, then the web, before the model writes a word.
+  // T53: look first, then answer (lookStage): her memory, then the web, before the model writes a word. F12: Grok's own web search, where allowed.
+  const selfSearch = grokSelfSearch(app, conv, opts, { adult: adultOn && explicitTurn, ordinary: ownTurn(conv, opts, userMsg), chain });
   let lookNote: string | undefined;
-  if (app.lookFirst && userMsg && !opts.resume && !opts.replay && !opts.recorder && !opts.group && !opts.externalApp && !opts.outside && !opts.persist && !opts.talk && !opts.noTools && !conv.partner && conv.mode !== 'coding') {
-    const look = await lookBefore(app, conv, { text, userMsgId: userMsg.id, tools, crisisNow, recalled, signal });
-    ({ recalled, note: lookNote } = look);
-    if (look.urls.length) webTurn.noteFound(look.urls);
-    if (look.notice) yield look.notice;
-  }
+  ({ recalled, note: lookNote } = yield* lookStage(app, conv, { on: Boolean(app.lookFirst) && ownTurn(conv, opts, userMsg), text, userMsgId: userMsg?.id ?? 0, tools, crisisNow, recalled, signal, webTurn, selfSearch }));
   // EC21: the model's own tool calls so far this turn (code mode is offered from the second on).
   let callsThisTurn = 0;
   // 3.4.5: the slow-model notice comes once a turn.
@@ -3014,7 +3067,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // here on Always allow everything no longer skips cards in this turn (normal permissions still apply).
   // X0: the hold also carries over the person's next messages ("when they next reply, run X"), and a
   // turn that starts from someone else's words (a webhook, forwarded text, a peer) begins held.
-  let outsideWords = Boolean(opts.outside || opts.untrusted || opts.outsideContent) || carriedTaint(store.messages(conv.id).filter((m) => !isForgotten(m)).slice(-200), TAINT_CARRY_TURNS + 1); // +1: this turn's own message is already stored
+  let outsideWords = Boolean(opts.outside || opts.untrusted || opts.outsideContent || selfSearch) || carriedTaint(store.messages(conv.id).filter((m) => !isForgotten(m)).slice(-200), TAINT_CARRY_TURNS + 1) || readTogetherOutside(app, conv); // +1: this turn's own message is already stored
   /** X0: what tools answered in this turn (an address written out there counts as seen). */
   const turnOutputs: string[] = [];
   /** X0: sites the person said yes to in this reply (an unseen address there does not ask again). */
@@ -3492,7 +3545,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       recalled,
       library: libraryText,
       day: innerState ? app.life?.get(localDate(now.toISOString(), s.timeZone)) : undefined,
-      inner: innerState ? describeInner(innerState, now, s.timeZone, s.ownerName?.trim() || 'the owner', { gapHours, daysKnown: daysKnown(store, now, s.timeZone), away: awayLine(app.persona.away), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }) : undefined,
+      inner: innerState ? describeInner(innerState, now, s.timeZone, s.ownerName?.trim() || 'the owner', { shiftMin: dayShiftMin(s, now), gapHours, daysKnown: daysKnown(store, now, s.timeZone), away: awayLine(app.persona.away), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }) : undefined,
       // His upcoming reminders stay out of work rooms (others read her replies there) and private/partner turns.
       agenda: !opts.outside && !isWorkChannel(conv.channel) && !workNow && !conv.partner && app.planner && tools.some((t) => t.spec.name === 'todo' || t.spec.name === 'remind') ? app.planner.agenda(now, s.timeZone) : undefined,
       // Phase 12: dates that matter to the owner (never in chats with other people) and her own threads.
@@ -3578,7 +3631,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     // Y3: which model writes this step (owner report: asked to test one model, she named it while another
     // answered). A fact for when she is asked; it changes only when the model does, so it sits before the clock.
     const modelNow = opts.replay ? '' : `\n\n${modelLine(model, provider.config.label)}`;
-    const timeNow = opts.replay ? '' : `\n\n${nowLine(app.now(), s.timeZone, userMsg ? pauseBefore(store.messages(conv.id), userMsg.id) : null)}`;
+    const timeNow = opts.replay ? '' : `\n\n${nowLine(app.now(), s.timeZone, userMsg ? pauseBefore(store.messages(conv.id), userMsg.id) : null, dayNote(s, app.now(), userMsg?.id))}`;
     const messages: ChatMessage[] = [{ role: 'system', content: (opts.clientNote?.text.trim() ? system + clientNoteSection(opts.clientNote) : system) + (opts.editor ? '\n\n' + editorNote(opts.editor) : '') + (checkpointText ? '\n\n' + checkpointText : '') + (opts.roomNow?.trim() ? (conv.partner ? roomNowSection(opts.roomNow) : roomNoteSection(opts.roomNow, undefined, true)) : opts.roomNote?.trim() ? roomNoteSection(opts.roomNote) : '') + modelNow + timeNow }];
     // R1C2: Project now (quoted titles, times, paths and check labels; its own mark, never replayed).
     const projectNow = nowPath ? projectNowSection(app, conv, { ...nowGate, now: projectNowRef }) : undefined;
@@ -3592,8 +3645,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     // W4.3: the language-practice chat keeps her in the language, at the level, with gentle corrections.
     const practice = conv.partner ? undefined : learnTalkNote(app, conv);
     if (practice) messages.push({ role: 'system', content: practice });
-    // E6: a feed item shared mid-turn drops her outward tools from the next round on too.
-    if (app.readTogether?.get(conv.id)?.source === 'feed') tools = tools.filter((t) => !OFFSERVER_TOOL(t.spec.name));
+    // E6: a feed item (F7: or an article) shared mid-turn drops her outward tools from the next round on too.
+    tools = readTogetherTools(app, conv, tools, OFFSERVER_TOOL);
     yield { type: 'context', used: historySize(hist.messages), budget, dropped: hist.dropped };
     if (hist.dropped && activeFold) {
       messages.push({ role: 'user', content: '[Note from the app: even after the tidied part, this conversation is long, so some messages after it are left out here.]' });
@@ -3892,7 +3945,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       if (steerable) app.pending?.setPhase(conv.id, { kind: 'model' });
       const stepOut: ModelStepOut = { reply, reasoningChars, calls, thinking: stepThinking, stopReason, slowSaid };
       try {
-        yield* streamModelStep({ app, p, m, messages, keptThinking, offered, outMax, callThink: callThink ?? homeChatThink(p.config, m, store.getConversation(conv.id) ?? conv), callCtx, lastInChain: ci >= chain.length - 1, auto: chain[ci]?.from === 'auto', signal: AbortSignal.any([signal, cut.signal]), building, fresh: freshInputs }, stepOut);
+        yield* streamModelStep({ app, p, m, messages, keptThinking, offered, outMax, selfSearch, webTurn, conversationId: conv.id, callThink: callThink ?? homeChatThink(p.config, m, store.getConversation(conv.id) ?? conv), callCtx, lastInChain: ci >= chain.length - 1, auto: chain[ci]?.from === 'auto', signal: AbortSignal.any([signal, cut.signal]), building, fresh: freshInputs }, stepOut);
       } finally {
         // Also when the call failed part way: what she had written is kept by the catch below.
         ({ reply, reasoningChars, stopReason, slowSaid } = stepOut);
@@ -4460,6 +4513,11 @@ interface ModelStepEnv {
   building: ToolStreamTracker;
   /** C7: brings `messages` up to date (in place) before each try; cheap when nothing changed. */
   fresh?: () => void;
+  /** F12: Grok may search the web itself in this turn (a Grok subscription model only; src/grok-search.ts). */
+  selfSearch?: boolean;
+  /** F12: the turn's web reading (Grok's own searches are kept here for the sources line). */
+  webTurn?: WebTurn;
+  conversationId?: string;
 }
 /** What the call has produced so far. Filled as it streams, so a call that fails keeps what it wrote. */
 interface ModelStepOut {
@@ -4474,14 +4532,17 @@ interface ModelStepOut {
 
 /** One model call of a step: streams it, passes her words and tool-call previews on, fills `step`. */
 async function* streamModelStep(env: ModelStepEnv, step: ModelStepOut): AsyncGenerator<ChatEvent> {
-  const { app, p, m, messages, keptThinking, offered, outMax, callThink, callCtx, lastInChain, auto, signal, building, fresh } = env;
+  const { app, p, m, messages, keptThinking, outMax, callThink, callCtx, lastInChain, auto, signal, building, fresh } = env;
+  // F12: Grok searching itself replaces her own web_search tool for this call.
+  const selfSearch = Boolean(env.selfSearch) && p.config.kind === 'grok-cli';
+  const offered = selfSearch ? env.offered.filter((t) => t.name !== 'web_search') : env.offered;
   // 3.4.5: a model on the processor (or just slow) gets a plain notice while she waits.
   const onCpu = isOllamaDaemon(p.config) && !isCloudModelName(m) && (app.modelContext ? app.modelContext.hardware(p.config, m) : daemonHardware(p.config.baseUrl, m)).kind === 'cpu';
   const slowMs = step.slowSaid ? 0 : onCpu ? slowNoticeTiming.cpuMs : slowNoticeTiming.anyMs;
   // X1: a busy server gets two more tries only when no other model is waiting to take over (Phase 38
   // hands over at once when one is).
   // C7: a busy server's retry comes after a wait, so `fresh` runs before each try.
-  const stream = streamWithin((sig) => retryingStream(() => (fresh?.(), p.stream({ model: m, messages: withKeptThinking(messages, keptThinking), tools: offered, signal: sig, ...(outMax ? { maxTokens: outMax } : {}), ...(callThink ? { reasoning: callThink } : {}), ...(callCtx ? { numCtx: callCtx } : {}) })), sig, { ...(lastInChain ? {} : { tries: 0 }), onRetry: (err, n, ms) => console.warn(`retry ${n} for ${p.config.label} (${m}) in ${ms} ms: ${String((err as Error)?.message ?? err).slice(0, 160)}`) }), signal, auto && !lastInChain ? Math.min(autoTiming.firstMs, fallbackAfterMs(app, { provider: p, promptChars: promptChars(messages) })) : fallbackAfterMs(app, { provider: p, promptChars: promptChars(messages) }), onCpu ? streamIdleTiming.cpuMs : streamIdleTiming.anyMs);
+  const stream = streamWithin((sig) => retryingStream(() => (fresh?.(), p.stream({ model: m, messages: withKeptThinking(messages, keptThinking), tools: offered, signal: sig, ...(outMax ? { maxTokens: outMax } : {}), ...(callThink ? { reasoning: callThink } : {}), ...(callCtx ? { numCtx: callCtx } : {}), ...(selfSearch ? { selfSearch } : {}) })), sig, { ...(lastInChain ? {} : { tries: 0 }), onRetry: (err, n, ms) => console.warn(`retry ${n} for ${p.config.label} (${m}) in ${ms} ms: ${String((err as Error)?.message ?? err).slice(0, 160)}`) }), signal, auto && !lastInChain ? Math.min(autoTiming.firstMs, fallbackAfterMs(app, { provider: p, promptChars: promptChars(messages) })) : fallbackAfterMs(app, { provider: p, promptChars: promptChars(messages) }), onCpu ? streamIdleTiming.cpuMs : streamIdleTiming.anyMs);
   for await (const ev of slowMs ? markSlow(stream, slowMs) : stream) {
     if (ev.type === 'slow_mark') {
       step.slowSaid = true;
@@ -4507,7 +4568,18 @@ async function* streamModelStep(env: ModelStepEnv, step: ModelStepOut): AsyncGen
       step.thinking = ev.kept;
     } else if (ev.type === 'stop') {
       step.stopReason = ev.reason;
+    } else if (ev.type === 'self_search') {
+      if (env.webTurn && env.conversationId) yield selfSearchNotice(app, env.conversationId, env.webTurn, ev);
+    } else if (ev.type === 'agent_steps') {
+      // F12: how many model steps the program took and what it reached for (compare turn times before and after).
+      debugLine(app.log, () => `${p.config.label} (${m}): ${ev.steps} model steps in ${ev.ms} ms; ${ev.saraCalls} of her tool calls, ${ev.useTool} use_tool, ${ev.searchTool} search_tool, ${ev.selfSearches} own searches${ev.builtins.length ? `; its own tools anyway: ${ev.builtins.join(', ')}` : ''}`);
     }
+  }
+  // F12: a reply after Grok's own search names where it came from (a sources line when it named none).
+  const extra = env.webTurn?.selfSearches.length && step.reply.trim() && !step.calls.length && !step.stopReason ? sourcesLine(step.reply, env.webTurn.selfSearches) : '';
+  if (extra) {
+    step.reply += extra;
+    yield { type: 'token', text: extra };
   }
 }
 
