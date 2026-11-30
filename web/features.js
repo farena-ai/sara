@@ -35,6 +35,21 @@ export const FEATURE_PAGES = [
       "vpn",
       "her own address"
     ]
+  },
+  {
+    "id": "you-tickers",
+    "keywords": [
+      "ticker",
+      "tickers",
+      "news",
+      "headlines",
+      "stocks",
+      "market",
+      "scores",
+      "sports",
+      "favorite team",
+      "crawl"
+    ]
   }
 ];
 

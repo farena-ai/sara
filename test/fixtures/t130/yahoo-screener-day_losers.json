@@ -1,0 +1,71 @@
+{
+ "finance": {
+  "result": [
+   {
+    "id": "8ecefa87-a8b0-434a-9b39-e061a0baef9b",
+    "title": "Day Losers",
+    "canonicalName": "DAY_LOSERS",
+    "count": 4,
+    "quotes": [
+     {
+      "symbol": "VRTX",
+      "shortName": "Vertex Pharmaceuticals Incorpor",
+      "longName": "Vertex Pharmaceuticals Incorporated",
+      "quoteType": "EQUITY",
+      "currency": "USD",
+      "exchange": "NMS",
+      "marketState": "PRE",
+      "regularMarketPrice": 534.57,
+      "regularMarketChange": -29.549988,
+      "regularMarketChangePercent": -5.238245,
+      "regularMarketTime": 1795802400,
+      "regularMarketVolume": 2130854
+     },
+     {
+      "symbol": "RHI",
+      "shortName": "Robert Half Inc.",
+      "longName": "Robert Half Inc.",
+      "quoteType": "EQUITY",
+      "currency": "USD",
+      "exchange": "NYQ",
+      "marketState": "PRE",
+      "regularMarketPrice": 37.83,
+      "regularMarketChange": -1.57,
+      "regularMarketChangePercent": -3.98477,
+      "regularMarketTime": 1795802402,
+      "regularMarketVolume": 798000
+     },
+     {
+      "symbol": "WIX",
+      "shortName": "Wix.com Ltd.",
+      "longName": "Wix.com Ltd.",
+      "quoteType": "EQUITY",
+      "currency": "USD",
+      "exchange": "NMS",
+      "marketState": "PRE",
+      "regularMarketPrice": 65.25,
+      "regularMarketChange": -2.5699997,
+      "regularMarketChangePercent": -3.789442,
+      "regularMarketTime": 1795802400,
+      "regularMarketVolume": 461938
+     },
+     {
+      "symbol": "FRHC",
+      "shortName": "Freedom Holding Corp.",
+      "longName": "Freedom Holdings Corp.",
+      "quoteType": "EQUITY",
+      "currency": "USD",
+      "exchange": "NCM",
+      "marketState": "PRE",
+      "regularMarketPrice": 169.01,
+      "regularMarketChange": -6.5700073,
+      "regularMarketChangePercent": -3.7418883,
+      "regularMarketTime": 1795802401,
+      "regularMarketVolume": 61128
+     }
+    ]
+   }
+  ],
+  "error": null
+ }
+}

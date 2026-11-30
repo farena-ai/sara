@@ -167,6 +167,7 @@ import { PushService } from './push.ts';
 import { ntfyNote, ntfyOnEvent } from './ntfy.ts';
 import { ReportStore } from './reports.ts';
 import { Subscriptions } from './subscriptions/index.ts';
+import { QuotaBoard, setQuotaBoard } from './quota.ts';
 import { BACKUPS_DIR, backupName, createBackup, DEFAULT_BACKUP, restoreBackup, assertPersonalRestoreArchive } from './backup.ts';
 import { appInfo } from './health.ts';
 import { DiscordBridge } from './bridges/discord.ts';
@@ -740,6 +741,8 @@ const sshManager = isDemo ? undefined : new SshManager({ dir: dataDir, vault });
 if (sshManager) for (const t of createSshTools(() => sshManager)) mainTools.add(t);
 const events = new EventHub();
 const subscriptions = new Subscriptions(vault, dataDir);
+// T131: the subscription quota meters' latest readings (src/quota.ts); providers report into it. Not on the demo.
+if (!isDemo) setQuotaBoard(new QuotaBoard().persistTo(join(dataDir, 'quota-meters.json')));
 // SARA_GOOGLE_API_BASE (loopback only) points the Google APIs at a local fake for tests.
 const googleBase = googleApiBase();
 const google = new GoogleAccount(vault, googleBase ? { apiBase: googleBase } : {});

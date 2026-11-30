@@ -1,0 +1,71 @@
+{
+ "finance": {
+  "result": [
+   {
+    "id": "437465ef-980e-4d8c-a860-de7cbfbab373",
+    "title": "Most Actives",
+    "canonicalName": "MOST_ACTIVES",
+    "count": 4,
+    "quotes": [
+     {
+      "symbol": "NVDA",
+      "shortName": "NVIDIA Corporation",
+      "longName": "NVIDIA Corporation",
+      "quoteType": "EQUITY",
+      "currency": "USD",
+      "exchange": "NMS",
+      "marketState": "PRE",
+      "regularMarketPrice": 150.49,
+      "regularMarketChange": 1.1900024,
+      "regularMarketChangePercent": 0.7970545,
+      "regularMarketTime": 1795802400,
+      "regularMarketVolume": 185759641
+     },
+     {
+      "symbol": "ANT",
+      "shortName": "Anthropic, PBC",
+      "longName": "Anthropic, PBC",
+      "quoteType": "EQUITY",
+      "currency": "USD",
+      "exchange": "NMS",
+      "marketState": "PRE",
+      "regularMarketPrice": 91.88,
+      "regularMarketChange": 9.089996,
+      "regularMarketChangePercent": 10.979583,
+      "regularMarketTime": 1795802401,
+      "regularMarketVolume": 143747654
+     },
+     {
+      "symbol": "BBD",
+      "shortName": "Banco Bradesco Sa",
+      "longName": "Banco Bradesco S.A.",
+      "quoteType": "EQUITY",
+      "currency": "USD",
+      "exchange": "NYQ",
+      "marketState": "PRE",
+      "regularMarketPrice": 2.8,
+      "regularMarketChange": 0.37,
+      "regularMarketChangePercent": 15.2263,
+      "regularMarketTime": 1795802402,
+      "regularMarketVolume": 114323109
+     },
+     {
+      "symbol": "SNDK",
+      "shortName": "Sandisk Corporation",
+      "longName": "Sandisk Corporation",
+      "quoteType": "EQUITY",
+      "currency": "USD",
+      "exchange": "NMS",
+      "marketState": "PRE",
+      "regularMarketPrice": 85.36,
+      "regularMarketChange": 11.75,
+      "regularMarketChangePercent": 15.962505,
+      "regularMarketTime": 1795802400,
+      "regularMarketVolume": 97928204
+     }
+    ]
+   }
+  ],
+  "error": null
+ }
+}

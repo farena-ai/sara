@@ -357,6 +357,37 @@
    ]
   }
  ],
+ "you-tickers": [
+  {
+   "id": "on",
+   "q": "How do I turn on the news, stocks or sports ticker?",
+   "steps": [
+    "Switch on the ticker you want.",
+    "Pick its Speed.",
+    "It shows at the bottom of the chat, Today and Calendar."
+   ],
+   "show": "#tk-news-on"
+  },
+  {
+   "id": "sources",
+   "q": "How do I choose which news sources it shows?",
+   "steps": [
+    "Under News, switch the sources and categories you want.",
+    "Add your own feed with its address and Add."
+   ],
+   "show": "#tk-news-sources"
+  },
+  {
+   "id": "team",
+   "q": "How do I highlight my favorite team?",
+   "steps": [
+    "Under Sports, pick the league.",
+    "Search for your team and pick it.",
+    "Its games are marked in your accent colour and come first."
+   ],
+   "show": "#tk-sp-fav-q"
+  }
+ ],
  "you-leave-by": [
   {
    "id": "on",

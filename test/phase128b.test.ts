@@ -55,10 +55,10 @@ test('128b.1 N29/SETTINGS3: every page id in SETTINGS_ORDER is in exactly one gr
   // Rail entries per group: the pages that stand alone (+ Apps and services in Connections).
   const entries = (g: string) => byGroup.get(g)!.filter(entry).length + (g === 'Connections' ? 1 : 0);
   for (const g of GROUPS) assert.ok(entries(g) <= 10, `${g}: ${entries(g)} entries`);
-  assert.deepEqual(GROUPS.map(entries), [9, 8, 5, 5, 10, 7, 7], '51 entries (desktop-app counts; only the desktop app shows it)');
+  assert.deepEqual(GROUPS.map(entries), [9, 9, 5, 5, 10, 7, 7], '52 entries (desktop-app counts; only the desktop app shows it; T130 adds Tickers)');
   const want: Record<string, string[]> = {
     Sara: ['her-character', 'her-relationship', 'her-look', 'her-pictures', 'her-voice', 'her-hey', 'her-calls', 'her-companions', 'her-work'],
-    You: ['you-about', 'you-appearance', 'you-briefing', 'you-leave-by', 'ab-when', 'you-automations', 'you-details', 'you-upkeep', 'you-business', 'you-knows', 'you-adult'],
+    You: ['you-about', 'you-appearance', 'you-briefing', 'you-leave-by', /* T130 */ 'you-tickers', 'ab-when', 'you-automations', 'you-details', 'you-upkeep', 'you-business', 'you-knows', 'you-adult'],
     'Models & usage': ['models-default', 'models-routes', 'models-providers', 'models-subs', 'models-local', 'dh-usage', 'ab-budgets'],
     Connections: ['dh-devices', 'co-phone', 'co-shortcuts', 'desktop-app', 'co-computer', 'co-telegram', 'co-discord', 'co-whatsapp', 'co-signal', 'co-imessage', 'co-matrix', 'co-slack', 'co-teams', 'co-email', 'co-pickup', 'co-continuity', 'ab-mail', 'ab-google', 'ab-home', 'ab-github', 'co-spotify', 'co-tailscale', 'ab-search', 'ab-data', 'co-apps', 'co-agents', 'co-hooks'],
     'Skills & tools': ['ab-store', 'ab-skills', 'ab-plugins', 'ab-mcp', 'ab-tools', 'ab-library', 'ab-recipes', 'ab-projects', 'ab-precise', 'ab-persist', 'ab-ssh'],

@@ -8,13 +8,15 @@ import { calendar } from './calendar.ts';
 import { grokWebSearch } from './grok-web-search.ts';
 import { lookFirst } from './look-first.ts';
 import { ntfy } from './ntfy.ts';
+import { quotaMeters } from './quota-meters.ts';
 import { readTogether } from './read-together.ts';
 import { tailscale } from './tailscale.ts';
+import { tickers } from './tickers.ts';
 import type { Feature, FeaturePage, FeatureView } from './types.ts';
 
 export type { Feature } from './types.ts';
 
-export const FEATURES: readonly Feature[] = [tailscale, calendar, readTogether, lookFirst, grokWebSearch, ntfy];
+export const FEATURES: readonly Feature[] = [tailscale, calendar, readTogether, lookFirst, grokWebSearch, ntfy, quotaMeters, tickers];
 
 /** `base` with each item placed right after the entry it names (an unknown one goes last). */
 export function insertAfter<T>(base: readonly T[], items: readonly { item: T; after: T }[]): T[] {

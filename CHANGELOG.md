@@ -5,6 +5,15 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.63.0 (2026-11-30): Tickers and subscription meters
+
+- New: the top bar shows how much is left of each signed-in subscription that reports it (ChatGPT plan, Claude subscription, Ollama Cloud key), as a small ring with the percent left; tap it for each limit, when it resets and when it was last updated. Read from replies she already gets (Ollama Cloud: its free balance page), never an extra model call. Grok reports nothing, so it has no meter. On phones it is one ring. Hide it under Settings → Models & usage → Subscriptions.
+- New: optional tickers along the bottom of the chat, Today and Calendar: one each for news, stocks and sports. Turn them on in Settings → You → Tickers; all three are off until you do, and nothing is fetched while they are off.
+- New: the news ticker reads public feeds from BBC, NPR, The New York Times, The Guardian, CBS, ABC, Fox, CNBC, Al Jazeera, DW, France 24, Ars Technica, The Verge, Wired, Hacker News and ESPN, by category, plus up to five feeds of your own.
+- New: the stocks ticker shows the major indexes, the most active stocks, the biggest gainers and losers and your own symbols (free, no key; delayed up to 15 minutes); the sports ticker shows scores from ESPN for pro, college (NCAA) and soccer leagues, with your favorite teams marked in your color.
+- New: each ticker has its own speed, pauses on hover, touch or keyboard focus, opens a headline, a stock or a game with a click, shows the time of its data, and steps one item at a time with reduced motion.
+- Fixed: Grok chat replies no longer take minutes: Balanced thinking now asks Grok for a medium effort in ordinary chats (it used to think at its highest level every time), and Quick and Thorough reach Grok too. Coding chats keep Grok's own default on Balanced.
+
 ## 3.62.0 (2026-11-30): The harness is now Noetrel
 
 - New: the harness is now called Noetrel; your companion keeps her name. On a new install you name your companion first, and the app, server and updates are called "it", never "she".

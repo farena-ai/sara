@@ -598,7 +598,11 @@ export type Job = RouteJob;
  * second or two; a graphics card at home does not. Coding conversations, Thorough and a chat's own
  * level keep what they had.
  */
-export function homeChatThink(config: { local?: boolean }, model: string, conv: { mode?: string | null; thinking?: string | null }): 'low' | undefined {
+export function homeChatThink(config: { local?: boolean; kind?: string }, model: string, conv: { mode?: string | null; thinking?: string | null }): 'low' | 'medium' | undefined {
+  // T132: Balanced on the Grok subscription, outside coding, is a moderate level. Left to itself the Grok
+  // CLI runs its models at their top level (high, the menu's default), and a chat reply then took 7
+  // minutes on the owner's server. Grok's own menu calls medium "balanced"; coding keeps the default.
+  if (config.kind === 'grok-cli') return conv.mode !== 'coding' ? 'medium' : undefined;
   return config.local === true && !isCloudModelName(model) && conv.mode !== 'coding' && !conv.thinking ? 'low' : undefined;
 }
 

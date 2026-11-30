@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:sy="http://purl.org/rss/modules/syndication/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dwsyn="http://rss.dw.com/syndication/dwsyn/">
+ <channel rdf:about="https://rss.dw.com/syndication/feeds/rss-en-world.4025.rdf">
+  <description>World | Deutsche Welle</description>
+  <link>https://www.dw.com/english/?maca=en-rss-en-world-4025-rdf</link>
+  <title>World | Deutsche Welle</title>
+  <sy:updatePeriod>hourly</sy:updatePeriod>
+  <sy:updateFequency>4</sy:updateFequency>
+  <sy:updateBase>2002-05-01T00:00:00Z</sy:updateBase>
+  <dc:date>2026-11-30T11:04:28Z</dc:date>
+  <image rdf:resource="https://rss.dw.com/images/DW-L-RGB_whitebg.png"/>
+  <items>
+   <rdf:Seq>
+    <rdf:li rdf:resource="https://www.dw.com/en/kim-jong-un-to-make-first-state-visit-to-china-s-xi-jinping-in-bid-to-strengthen-ties/a-80095243?maca=en-rss-en-world-4025-rdf"/>
+    <rdf:li rdf:resource="https://www.dw.com/en/informer-tv-owner-vucicevic-arrested-has-the-reckoning-with-serbia-s-pro-vucic-media-machine-begun/a-80074650?maca=en-rss-en-world-4025-rdf"/>
+    <rdf:li rdf:resource="https://www.dw.com/en/kurds-in-the-middle-east-does-2026-mark-the-end-of-all-political-hopes/a-80073867?maca=en-rss-en-world-4025-rdf"/>
+    <rdf:li rdf:resource="https://www.dw.com/en/why-are-there-so-many-systems-for-tracking-inequality-and-deprivation/a-80027986?maca=en-rss-en-world-4025-rdf"/>
+    <rdf:li rdf:resource="https://www.dw.com/en/azerbaijan-s-opposition-leader-ali-karimli-a-year-behind-bars/a-80036095?maca=en-rss-en-world-4025-rdf"/>
+    <rdf:li rdf:resource="https://www.dw.com/en/ukraine-s-expertise-comes-in-handy-for-international-drone-alliances/a-80075472?maca=en-rss-en-world-4025-rdf"/>
+    <rdf:li rdf:resource="https://www.dw.com/en/ai-data-centers-in-space-millions-of-satellites-and-so-many-unknowns/a-80080166?maca=en-rss-en-world-4025-rdf"/>
+    <rdf:li rdf:resource="https://www.dw.com/en/as-spain-votes-what-could-change-for-europe/a-80035381?maca=en-rss-en-world-4025-rdf"/>
+    <rdf:li rdf:resource="https://www.dw.com/en/indian-workers-fill-germany-s-labor-gaps-but-face-hurdles-and-risks/a-80072882?maca=en-rss-en-world-4025-rdf"/>
+    <rdf:li rdf:resource="https://www.dw.com/en/canada-supreme-court-largely-upholds-quebec-secularism-bill/a-80082571?maca=en-rss-en-world-4025-rdf"/>
+    <rdf:li rdf:resource="https://www.dw.com/en/divisions-deepen-between-eu-member-states-after-tense-budget-summit/a-80078599?maca=en-rss-en-world-4025-rdf"/>
+    <rdf:li rdf:resource="https://www.dw.com/en/dutch-authorities-seize-26-critically-endangered-turtles-from-luggage-of-passenger-bound-for-hong-kong/a-80077824?maca=en-rss-en-world-4025-rdf"/>
+   </rdf:Seq>
+  </items>
+ </channel>
+ <image rdf:about="https://rss.dw.com/images/DW-L-RGB_whitebg.png">
+  <url>https://rss.dw.com/images/DW-L-RGB_whitebg.png</url>
+  <link>https://www.dw.com/english/?maca=en-rss-en-world-4025-rdf</link>
+  <title>DW</title>
+  <description>News, Analysis and Service from Germany and Europe - in 30 Languages</description>
+ </image>
+ <item rdf:about="https://www.dw.com/en/kim-jong-un-to-make-first-state-visit-to-china-s-xi-jinping-in-bid-to-strengthen-ties/a-80095243?maca=en-rss-en-world-4025-rdf">
+  <title>Kim Jong Un to make first state visit to China&apos;s Xi Jinping in bid to strengthen ties</title>
+  <link>https://www.dw.com/en/kim-jong-un-to-make-first-state-visit-to-china-s-xi-jinping-in-bid-to-strengthen-ties/a-80095243?maca=en-rss-en-world-4025-rdf</link>
+  <description>It is the second time North Korea&apos;s Kim Jong Un will have visited China in recent months, but this would mark his first ever state visit.</description>
+  <dc:date>2026-11-30T09:54:00Z</dc:date>
+  <dc:subject>News</dc:subject>
+  <dc:language>en</dc:language>
+  <dwsyn:contentID>80095243</dwsyn:contentID>
+ </item>
+<item rdf:about="https://www.dw.com/en/informer-tv-owner-vucicevic-arrested-has-the-reckoning-with-serbia-s-pro-vucic-media-machine-begun/a-80074650?maca=en-rss-en-world-4025-rdf">
+  <title>Informer TV owner Vucicevic arrested: Has the reckoning with Serbia&apos;s pro-Vucic media machine begun?</title>
+  <link>https://www.dw.com/en/informer-tv-owner-vucicevic-arrested-has-the-reckoning-with-serbia-s-pro-vucic-media-machine-begun/a-80074650?maca=en-rss-en-world-4025-rdf</link>
+  <description>The arrest of media owner Dragan J. Vucicevic raises questions about whether Serbia is holding the people behind the country&apos;s pro-Vucic media accountable — or whether this is another political power struggle.</description>
+  <dc:date>2026-11-29T19:14:00Z</dc:date>
+  <dc:subject>World</dc:subject>
+  <dc:language>en</dc:language>
+  <dwsyn:contentID>80074650</dwsyn:contentID>
+ </item>
+<item rdf:about="https://www.dw.com/en/kurds-in-the-middle-east-does-2026-mark-the-end-of-all-political-hopes/a-80073867?maca=en-rss-en-world-4025-rdf">
+  <title>Kurds in the Middle East: Does 2026 mark the end of all political hopes?</title>
+  <link>https://www.dw.com/en/kurds-in-the-middle-east-does-2026-mark-the-end-of-all-political-hopes/a-80073867?maca=en-rss-en-world-4025-rdf</link>
+  <description>2026 has been a year of political setbacks for the Kurds in their traditional areas of residence. Even in Iraq, they are now facing increasing pressure.</description>
+  <dc:date>2026-11-29T14:33:00Z</dc:date>
+  <dc:subject>World</dc:subject>
+  <dc:language>en</dc:language>
+  <dwsyn:contentID>80073867</dwsyn:contentID>
+ </item>
+<item rdf:about="https://www.dw.com/en/why-are-there-so-many-systems-for-tracking-inequality-and-deprivation/a-80027986?maca=en-rss-en-world-4025-rdf">
+  <title>Why are there so many systems for tracking inequality and deprivation?</title>
+  <link>https://www.dw.com/en/why-are-there-so-many-systems-for-tracking-inequality-and-deprivation/a-80027986?maca=en-rss-en-world-4025-rdf</link>
+  <description>President Donald Trump says US poverty is at a record low. Senator Bernie Sanders says it&apos;s a global disgrace. Statistics say they&apos;re both right. DW looks at how governments and global organizations track poverty.</description>
+  <dc:date>2026-11-29T13:51:00Z</dc:date>
+  <dc:subject>World</dc:subject>
+  <dc:language>en</dc:language>
+  <dwsyn:contentID>80027986</dwsyn:contentID>
+ </item>
+</rdf:RDF>

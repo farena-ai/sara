@@ -1,0 +1,71 @@
+{
+ "finance": {
+  "result": [
+   {
+    "id": "ec5bebb9-b7b2-4474-9e5c-3e258b61cbe6",
+    "title": "Day Gainers",
+    "canonicalName": "DAY_GAINERS",
+    "count": 4,
+    "quotes": [
+     {
+      "symbol": "GUNN",
+      "shortName": "Gunnison Copper Corp.",
+      "longName": "Gunnison Copper Corp.",
+      "quoteType": "EQUITY",
+      "currency": "USD",
+      "exchange": "ASE",
+      "marketState": "PRE",
+      "regularMarketPrice": 6.38,
+      "regularMarketChange": 1.23,
+      "regularMarketChangePercent": 23.8835,
+      "regularMarketTime": 1795802400,
+      "regularMarketVolume": 37788
+     },
+     {
+      "symbol": "XP",
+      "shortName": "XP Inc.",
+      "longName": "XP Inc.",
+      "quoteType": "EQUITY",
+      "currency": "USD",
+      "exchange": "NMS",
+      "marketState": "PRE",
+      "regularMarketPrice": 16.99,
+      "regularMarketChange": 2.5999994,
+      "regularMarketChangePercent": 18.0681,
+      "regularMarketTime": 1795802400,
+      "regularMarketVolume": 23920261
+     },
+     {
+      "symbol": "VERA",
+      "shortName": "Vera Therapeutics, Inc.",
+      "longName": "Vera Therapeutics, Inc.",
+      "quoteType": "EQUITY",
+      "currency": "USD",
+      "exchange": "NGM",
+      "marketState": "PRE",
+      "regularMarketPrice": 34.26,
+      "regularMarketChange": 4.7599983,
+      "regularMarketChangePercent": 16.135588,
+      "regularMarketTime": 1795802400,
+      "regularMarketVolume": 2804003
+     },
+     {
+      "symbol": "SNDK",
+      "shortName": "Sandisk Corporation",
+      "longName": "Sandisk Corporation",
+      "quoteType": "EQUITY",
+      "currency": "USD",
+      "exchange": "NMS",
+      "marketState": "PRE",
+      "regularMarketPrice": 85.36,
+      "regularMarketChange": 11.75,
+      "regularMarketChangePercent": 15.962505,
+      "regularMarketTime": 1795802400,
+      "regularMarketVolume": 97928204
+     }
+    ]
+   }
+  ],
+  "error": null
+ }
+}

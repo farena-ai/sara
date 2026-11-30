@@ -556,7 +556,8 @@ export function showToday() {
   if (!d) return;
   if (!d.open) d.show();
   document.documentElement.classList.add('today-open');
-  for (const n of $('#chat').children) if (n !== d) n.inert = true;
+  // T130: the tickers stay usable under Today.
+  for (const n of $('#chat').children) if (n !== d && n.id !== 'ticker-dock' && n.id !== 'tk-pop') n.inert = true;
   d.querySelector('.td-scroll')?.scrollTo?.({ top: 0 });
   $('#td-greeting')?.focus({ preventScroll: true });
 }

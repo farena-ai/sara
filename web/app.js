@@ -77,6 +77,8 @@ import { initHealth, loadHealthSettings, openHealth } from './health.js';
 import { openSimpleHome } from './simple-home.js'; // V5.4
 import { initPhoneCalls, loadPhoneCalls } from './phone-calls.js';
 import { initNtfy, loadNtfy } from './ntfy.js';
+import { initTickers, startTickers } from './tickers.js';
+import { initTickerSettings, loadTickerSettings } from './ticker-settings.js';
 import { initFamily, loadFamily, loadPlanSettings, openFamily, renderFamilyTile } from './family.js';
 import { initMessages, messagesChanged, messagesReconnected, openMessages, refreshMessagesBadge } from './messages.js';
 import { initInboxHelper, loadInboxHelper, renderInboxTile } from './inbox-helper.js';
@@ -206,6 +208,7 @@ import { initLook, setContextRing, setLookBusy } from './look.js';
 import { closePanel, initHerPanel, openPanel, panelConv, panelFace, panelJobs, panelMessages, panelMood, panelNow, panelOpen, togglePanel } from './her-panel.js';
 import { initCommandBar, openCommandBar, score as cmdScore } from './command-bar.js';
 import { initV4, v4Kick } from './v4.js';
+import { quotaKick } from './quota.js';
 import { initMotion } from './v4-motion.js';
 import { followTracker, glassPlan, nearBottom, paced, streamBlocks, streamFrame, watchModal } from './smooth.js';
 import { icon, paintIcons, setIcon, TOOL_ICONS } from './icons.js';
@@ -421,6 +424,8 @@ async function boot() {
   // Feature 4: this device's copy of the recent chats and notes, and the outbox (web/offline-hook.js).
   void initOffline({ session, t, current: () => state.currentId, onBack: () => void backFromOffline(), open: (id) => (state.currentId = id) });
   // W5.4: a kid's own bar (time left, ask for more time, transcript notice), web/kid-mode.js.
+  // T130: the tickers that are on (none by default; never on the demo).
+  if (!session.demo) void startTickers();
   if (session.member?.child) void import('./kid-mode.js').then((m) => m.initKidBar({ api }), () => {});
   // EC24: a helper prompt that was asked before this page opened shows now (owner only).
   if (session.role === 'owner') void loadPhoneHelper();
@@ -7044,6 +7049,16 @@ $('#sub-grok-search').addEventListener('change', async (e) => {
     subErr(err);
   }
 });
+// T131: the quota meters in the top bar (on by default), saved on its own.
+$('#sub-quota').addEventListener('change', async (e) => {
+  try {
+    await api('/settings', { method: 'PUT', body: { quotaMeters: e.target.checked } });
+    void quotaKick();
+  } catch (err) {
+    e.target.checked = !e.target.checked;
+    subErr(err);
+  }
+});
 $('#sub-grok-out').addEventListener('click', async () => renderSubs(await api('/subscriptions/grok/logout', { method: 'POST', body: {} })));
 
 // ---------- health + backups ----------
@@ -9914,6 +9929,7 @@ function showSettingsTab(page, opts = {}) {
   // R5: Phone calls (co-phone) and Discord's voice channel (co-discord), owner only (web/phone-calls.js).
   if ((pick === 'co-phone' || pick === 'co-discord') && !isMember()) void loadPhoneCalls();
   if (pick === 'co-phone' && !isMember()) void loadNtfy(); // T119: ntfy, her own topic
+  if (pick === 'you-tickers') void loadTickerSettings(); // T130: the tickers
   if (pick === 'dh-safety') void loadSafetyCheck();
   // U4.27: Shared by friends (web/market.js), under Get more.
   if (pick === 'ab-store' && typeof loadMarket === 'function') void loadMarket();
@@ -10257,6 +10273,7 @@ async function loadSettingsPages(onCore = () => {}) {
   $('#thinking-level').value = s.thinking ?? 'balanced';
   $('#look-first').value = s.lookFirst ?? 'auto';
   $('#sub-grok-search').checked = s.grokWebSearch === true;
+  $('#sub-quota').checked = s.quotaMeters !== false;
   // T77: Suggest my next message.
   $('#next-ask').value = s.nextAsk?.mode ?? 'projects';
   $('#next-ask-paid').checked = s.nextAsk?.paid === true;
@@ -13500,6 +13517,9 @@ initMoments({ openAtMessage });
 // R3 (docs/ERRANDS.md): the Errands page.
 initPhoneCalls({ api });
 initNtfy({ api });
+// T130: the news, stocks and sports tickers (off until turned on in Settings → You → Tickers).
+initTickers({ api });
+initTickerSettings({ api });
 initWorkApps({ api, el });
 initErrands({
   api,

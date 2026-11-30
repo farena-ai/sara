@@ -1,0 +1,7 @@
+{"type":"system","subtype":"init","session_id":"00000000-0000-0000-0000-000000000000","tools":[],"mcp_servers":[],"model":"claude-sonnet-4-6"}
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1893542400,"rateLimitType":"seven_day","overageStatus":"rejected","isUsingOverage":false},"uuid":"00000000-0000-0000-0000-000000000001","session_id":"00000000-0000-0000-0000-000000000000"}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello "}}}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"there."}}}
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1893456000,"utilization":0.85,"rateLimitType":"five_hour","overageStatus":"rejected","isUsingOverage":false,"surpassedThreshold":0.8},"uuid":"00000000-0000-0000-0000-000000000002","session_id":"00000000-0000-0000-0000-000000000000"}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Hello there."}]},"session_id":"00000000-0000-0000-0000-000000000000"}
+{"type":"result","subtype":"success","is_error":false,"result":"Hello there.","num_turns":1,"duration_ms":900,"session_id":"00000000-0000-0000-0000-000000000000"}

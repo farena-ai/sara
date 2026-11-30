@@ -501,6 +501,10 @@
       "On a computer with Claude Code, run claude setup-token and paste what it prints.",
       "brain"
     ],
+    "sub-quota": [
+      "A small ring for each signed-in subscription that reports what is left (ChatGPT, Claude, Ollama Cloud). Read from replies she already gets, never an extra model call. Grok reports nothing, so it has none.",
+      "brain"
+    ],
     "preset": [
       "Start from a known service (Ollama, OpenRouter, OpenAI…) so the address and type are filled in for you.",
       "brain"
@@ -2096,9 +2100,81 @@
     "md-learn": [
       "When you tell her your hours in your own chat (\"I work nights\", \"my shift is 11pm to 7am\"), she saves them here and says so once. Turn it off to set them only on this page.",
       "my-details"
+    ],
+    "tk-news-on": [
+      "Off by default. On: a line of headlines from the sources you pick runs along the bottom of the chat, Today and Calendar. Nothing is fetched while it is off.",
+      "planner"
+    ],
+    "tk-news-speed": [
+      "How fast the headlines move. Hovering, a tap or the keyboard stops it; Reduced motion shows one headline at a time instead.",
+      "planner"
+    ],
+    "tk-news-feed": [
+      "Any public RSS or Atom feed, as an https:// address, for example a local paper or a blog. Up to 5 of your own.",
+      "planner"
+    ],
+    "tk-st-on": [
+      "Off by default. On: prices along the bottom of the screen. Click one for the details and a link to Yahoo Finance. Prices can be delayed up to 15 minutes.",
+      "planner"
+    ],
+    "tk-st-speed": [
+      "How fast the prices move. Hovering, a tap or the keyboard stops it.",
+      "planner"
+    ],
+    "tk-st-indices": [
+      "The S&P 500, the Dow, the Nasdaq and the Russell 2000, first in the line.",
+      "planner"
+    ],
+    "tk-st-active": [
+      "The US stocks traded most today (the most watched), from Yahoo Finance.",
+      "planner"
+    ],
+    "tk-st-gainers": [
+      "The US stocks up the most today, by percent.",
+      "planner"
+    ],
+    "tk-st-losers": [
+      "The US stocks down the most today, by percent.",
+      "planner"
+    ],
+    "tk-st-count": [
+      "How many stocks from each list (most active, gainers, losers). Your own symbols always show.",
+      "planner"
+    ],
+    "tk-st-symbol": [
+      "A ticker symbol to always show, like AAPL, MSFT or BTC-USD. Up to 20.",
+      "planner"
+    ],
+    "tk-sp-on": [
+      "Off by default. On: scores and game times from ESPN along the bottom of the screen. Click a game for the details.",
+      "planner"
+    ],
+    "tk-sp-speed": [
+      "How fast the scores move. Hovering, a tap or the keyboard stops it.",
+      "planner"
+    ],
+    "tk-sp-show": [
+      "Only games on now, today’s games (finished, on and still to come), or today’s and the next few days’ games.",
+      "planner"
+    ],
+    "tk-sp-pin": [
+      "On: your favorite teams’ games come first in the line. They are marked in your color either way.",
+      "planner"
+    ],
+    "tk-sp-fav-league": [
+      "The league of the team you want to find.",
+      "planner"
+    ],
+    "tk-sp-fav-q": [
+      "Type part of a team’s name, city or abbreviation, then pick it from the list. Its games are marked in your color.",
+      "planner"
     ]
   },
   "pages": {
+    "you-tickers": [
+      "Optional lines of headlines, stock prices and scores along the bottom of the screen: sources, categories, lists, leagues, favorite teams and speed.",
+      "planner"
+    ],
     "dh-timeline": [
       "What she changed for you, newest first, with Revert where Sara keeps a way back (files, mail moves, added events, the planner, the name she calls you) and a plain reason where not.",
       "safety"

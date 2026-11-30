@@ -1255,7 +1255,7 @@ export async function openCalendar(opts = {}) {
     d.hidden = false;
     document.documentElement.classList.add('cal-open');
     $('#open-calendar')?.classList.add('is-open');
-    for (const n of $('#chat').children) if (n !== d) n.inert = true;
+    for (const n of $('#chat').children) if (n !== d && n.id !== 'ticker-dock' && n.id !== 'tk-pop') n.inert = true; // T130: tickers stay usable
     $('#cal-title').focus({ preventScroll: true });
   }
   await load();

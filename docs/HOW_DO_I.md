@@ -2,7 +2,7 @@
 
 <!-- Generated from web/howto.json by node scripts/gen-guide.ts. Edit howto.json, not this file. -->
 
-Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 263 of
+Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 266 of
 them in one place. In the app, open the box and press **Show me** to see the control it talks about. New here? Start with
 [Start here](START_HERE.md); writing code with her? [For coders](FOR_CODERS.md).
 
@@ -459,6 +459,25 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Switch on Weekly review and pick the day and time.
 2. She looks back at your week in chat.
+
+### Tickers
+
+**How do I turn on the news, stocks or sports ticker?**
+
+1. Switch on the ticker you want.
+2. Pick its Speed.
+3. It shows at the bottom of the chat, Today and Calendar.
+
+**How do I choose which news sources it shows?**
+
+1. Under News, switch the sources and categories you want.
+2. Add your own feed with its address and Add.
+
+**How do I highlight my favorite team?**
+
+1. Under Sports, pick the league.
+2. Search for your team and pick it.
+3. Its games are marked in your accent colour and come first.
 
 ### Leave-by reminders
 

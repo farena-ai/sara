@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { claudeTraits } from './claude-traits.ts';
 import { fitGrokPrompt, GROK_SEARCH_RULE, grokSearchEnv, grokToolArgs, grokToolHint, refusedDenyList, urlsIn } from '../grok-search.ts';
 import { ProviderError, type ChatMessage, type ChatRequest, type Provider, type ProviderConfig, type StreamEvent, type ToolSpec } from './types.ts';
+import { parseClaudeRateLimit, reportQuota } from '../quota.ts';
 import { en } from '../i18n.ts';
 
 const BRIDGE = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'agent-bridge.ts');
@@ -96,6 +97,8 @@ class Session {
   readonly stats = { steps: 0, searchTool: 0, useTool: 0, saraCalls: 0, selfSearches: 0, builtins: [] as string[], t0: Date.now() };
   /** F12: Grok's own client-side searches (X search) waiting for their result: tool_use id → query. */
   readonly searching = new Map<string, string | undefined>();
+  /** T132: the CLI refused the reasoning level this run asked for (a Grok run then starts again without it). */
+  effortRefused = false;
 
   push(ev: Session['events'][number]): void {
     this.events.push(ev);
@@ -390,12 +393,15 @@ export class CliAgentProvider implements Provider {
     } else {
       session = await this.#start(req);
     }
-    const s = session;
+    let s = session;
     const onAbort = () => {
       s.close();
       sessions.delete(s.id);
     };
     req.signal?.addEventListener('abort', onAbort, { once: true });
+    // T132: a Grok model that refuses the reasoning level fails before it says anything; the same call
+    // then runs once more without the level (the model is remembered, so later calls go without it).
+    let said = false;
     try {
       for (;;) {
         const ev = await s.next(req.signal);
@@ -410,8 +416,13 @@ export class CliAgentProvider implements Provider {
         }
         if (ev.type === 'fail') {
           onAbort();
+          if (this.#rt.kind === 'grok' && s.effortRefused && !said && !req.signal?.aborted) {
+            s = await this.#start(req);
+            continue;
+          }
           throw new ProviderError(ev.message);
         }
+        said ||= ev.type === 'text' || ev.type === 'tool_call';
         yield ev;
       }
     } finally {
@@ -462,8 +473,14 @@ export class CliAgentProvider implements Provider {
     }
     // S2: how hard to think (ChatRequest.reasoning), where the CLI and the model take it. 'none' is
     // the least there is. The bare "haiku" name can still mean a model that has no effort setting.
+    // T132: the Grok CLI takes it as --reasoning-effort (alias --effort; its levels are none, minimal,
+    // low, medium, high, xhigh, max, and a model takes only those its menu offers: the Grok 4.x menus
+    // offer low, medium, high and sometimes xhigh, so 'none' is sent as low).
     const effort =
-      this.#rt.kind === 'claude' && req.reasoning && (/^(opus|sonnet)$/i.test(req.model) || claudeTraits(req.model).effort) && !this.#noEffort.has(req.model) && (await this.#knows('--effort'))
+      req.reasoning && !this.#noEffort.has(req.model) &&
+      (this.#rt.kind === 'claude'
+        ? (/^(opus|sonnet)$/i.test(req.model) || claudeTraits(req.model).effort) && (await this.#knows('--effort'))
+        : await this.#knows('--reasoning-effort'))
         ? req.reasoning === 'none' ? 'low' : req.reasoning
         : undefined;
     // A3: an answer that must fit a JSON schema (the security review) is held to it by the CLI where
@@ -492,6 +509,7 @@ export class CliAgentProvider implements Provider {
             ...grokToolArgs({ selfSearch, knowsDisallowed: !this.#noDisallow && (await this.#knows('--disallowed-tools')), knowsDeny: await this.#knows('--deny') }),
             ...(tools.length ? ['--always-approve'] : ['--permission-mode', 'dontAsk']),
             '-m', req.model,
+            ...(effort ? ['--reasoning-effort', effort] : []),
           ];
     if (this.#rt.kind === 'grok') {
       writeFileSync(args[1], prompt, { mode: 0o600 });
@@ -541,11 +559,17 @@ export class CliAgentProvider implements Provider {
           s.stats.selfSearches++;
           s.push({ type: 'self_search', ...(query ? { query } : {}), sources: urlsIn(said).map((url) => ({ url })) });
         }
+      } else if (type === 'rate_limit_event') {
+        // T131: how much of the Claude subscription is left, as the program reports it on this call.
+        if (this.#rt.kind === 'claude') reportQuota(this.config.id, 'claude', parseClaudeRateLimit(e), 'stream');
       } else if (type === 'result') {
         sawResult = true;
         const said = [String(e.result ?? ''), ...((e.errors as string[]) ?? [])].join(' ');
         // A model that will not take an effort level: this call fails with the CLI's words, the next ones go without.
-        if (e.is_error && effort && /effort/i.test(said)) this.#noEffort.add(req.model);
+        if (e.is_error && effort && /effort/i.test(said)) {
+          this.#noEffort.add(req.model);
+          s.effortRefused = true;
+        }
         // A3: a CLI or model that refuses the schema: this call fails with its words, the next ones go without.
         if (e.is_error && schema && /json.?schema|structured output/i.test(said)) this.#noJsonSchema = true;
         if (schema && !e.is_error) {
@@ -563,6 +587,11 @@ export class CliAgentProvider implements Provider {
     });
     proc.on('close', (code) => {
       if (!sawResult && grok && refusedDenyList(stderr)) this.#noDisallow = true;
+      // T132: a Grok CLI that stops on the level before any result (an unknown value, say): the same.
+      if (!sawResult && grok && effort && /effort/i.test(stderr)) {
+        this.#noEffort.add(req.model);
+        s.effortRefused = true;
+      }
       if (!sawResult && !s.ended) s.push({ type: 'fail', message: friendly(this.config.label, stderr || `exited with code ${code}`) });
     });
     return s;

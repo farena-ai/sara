@@ -1,0 +1,75 @@
+{
+ "spark": {
+  "result": [
+   {
+    "symbol": "^DJI",
+    "response": [
+     {
+      "meta": {
+       "currency": "USD",
+       "symbol": "^DJI",
+       "instrumentType": "INDEX",
+       "regularMarketTime": 1795804725,
+       "regularMarketPrice": 50774.94,
+       "chartPreviousClose": 50182.9,
+       "shortName": "Dow Jones Industrial Average",
+       "longName": "Dow Jones Industrial Average"
+      }
+     }
+    ]
+   },
+   {
+    "symbol": "^RUT",
+    "response": [
+     {
+      "meta": {
+       "currency": "USD",
+       "symbol": "^RUT",
+       "instrumentType": "INDEX",
+       "regularMarketTime": 1795803612,
+       "regularMarketPrice": 2750.297,
+       "chartPreviousClose": 2704.06,
+       "shortName": "Russell 2000",
+       "longName": " Russell 2000 Index"
+      }
+     }
+    ]
+   },
+   {
+    "symbol": "^IXIC",
+    "response": [
+     {
+      "meta": {
+       "currency": "USD",
+       "symbol": "^IXIC",
+       "instrumentType": "INDEX",
+       "regularMarketTime": 1795806959,
+       "regularMarketPrice": 24129.5,
+       "chartPreviousClose": 23585.8,
+       "shortName": "NASDAQ Composite",
+       "longName": "NASDAQ Composite"
+      }
+     }
+    ]
+   },
+   {
+    "symbol": "^GSPC",
+    "response": [
+     {
+      "meta": {
+       "currency": "USD",
+       "symbol": "^GSPC",
+       "instrumentType": "INDEX",
+       "regularMarketTime": 1795804719,
+       "regularMarketPrice": 7297.49,
+       "chartPreviousClose": 7182.78,
+       "shortName": "S&P 500",
+       "longName": "S&P 500"
+      }
+     }
+    ]
+   }
+  ],
+  "error": null
+ }
+}

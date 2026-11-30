@@ -1,0 +1,10 @@
+{
+  "x-codex-primary-used-percent": "38",
+  "x-codex-primary-window-minutes": "300",
+  "x-codex-primary-reset-at": "1893456000",
+  "x-codex-secondary-used-percent": "12.5",
+  "x-codex-secondary-window-minutes": "10080",
+  "x-codex-secondary-reset-after-seconds": "432000",
+  "x-codex-credits-has-credits": "false",
+  "x-codex-credits-unlimited": "false"
+}

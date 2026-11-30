@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { runTurn, type ChatEvent } from '../src/chat.ts';
@@ -33,6 +33,9 @@ import { cleanHostConfig, cleanHostDir, dockerTransport, hostFor, readHosts, reg
 import { call, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
 
 const SH = process.platform === 'win32' ? windowsShell().file : '/bin/sh';
+// The "folder there" may not be a system folder (cleanHostDir); a suite whose temp folder is under
+// /dev/shm (the server's gentle suite) puts the stand-in machine's folders in /tmp instead.
+const THERE_BASE = /^\/(dev|proc|sys|run)\//.test(tmpdir()) ? '/tmp' : tmpdir();
 const SETSID = process.platform === 'linux' ? ['/usr/bin/setsid', '/bin/setsid'].find((p) => existsSync(p)) : undefined;
 const HAVE_SH = process.platform !== 'win32' || /bash\.exe$/i.test(SH);
 /** A Windows folder as the POSIX shell there names it (C:\x → /c/x). */
@@ -53,7 +56,7 @@ interface Remote {
 function setup(t: { after: (fn: () => void | Promise<void>) => void }, ws = 'proj'): Remote {
   const { dir, cleanup } = tempDir();
   const app = makeApp(dir, { now: START });
-  const machine = mkdtempSync(join(tmpdir(), 't122-there-'));
+  const machine = mkdtempSync(join(THERE_BASE, 't122-there-'));
   const home = join(machine, 'home');
   const there = join(machine, 'srv', ws);
   mkdirSync(home, { recursive: true });
@@ -349,6 +352,17 @@ function sshBins(): { sshd: string; ssh: string; keygen: string; keyscan: string
   return existsSync('/usr/sbin/sshd') && spawnSync('ssh', ['-V']).status === 0 ? { sshd: '/usr/sbin/sshd', ssh: 'ssh', keygen: 'ssh-keygen', keyscan: 'ssh-keyscan' } : undefined;
 }
 const BINS = sshBins();
+/** A service user with no login shell (nologin/false) can't run commands over ssh: that test is skipped. */
+function noLoginShell(): boolean {
+  if (process.platform === 'win32') return false;
+  try {
+    const name = userInfo().username;
+    const line = readFileSync('/etc/passwd', 'utf8').split('\n').find((l) => l.startsWith(`${name}:`));
+    return Boolean(line && /\/(nologin|false)$/.test(line.trim()));
+  } catch {
+    return false;
+  }
+}
 
 /** Only this user may read a key file (Windows' OpenSSH refuses keys others can read). */
 function privateFile(f: string) {
@@ -356,9 +370,9 @@ function privateFile(f: string) {
   else spawnSync('chmod', ['600', f]);
 }
 
-test('G15: through a real sshd: approved host key, her own key, files, commands and Undo', { skip: skip ?? (BINS ? undefined : 'no sshd on this computer') }, async (t) => {
+test('G15: through a real sshd: approved host key, her own key, files, commands and Undo', { skip: skip ?? (BINS ? (noLoginShell() ? 'this user has no login shell' : undefined) : 'no sshd on this computer') }, async (t) => {
   const { dir, cleanup } = tempDir();
-  const keys = mkdtempSync(join(tmpdir(), 't122-sshd-'));
+  const keys = mkdtempSync(join(THERE_BASE, 't122-sshd-'));
   const home = join(keys, 'home');
   const there = join(keys, 'srv', 'proj');
   mkdirSync(home, { recursive: true });

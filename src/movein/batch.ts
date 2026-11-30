@@ -577,7 +577,7 @@ export function undoBatch(app: AppContext, id: string, opts: { keepEdited?: bool
   if (!b) throw new Error('No such move-in.');
   if (b.state === 'undone') throw new Error('This move-in was already undone.');
   if (b.state === 'importing') throw new Error('This move-in is still running. Stop it first.');
-  if (Date.parse(b.createdAt) < Date.now() - UNDO_DAYS * 86_400_000) throw new Error(`Undo is available for ${UNDO_DAYS} days after a move-in.`);
+  if (Date.parse(b.createdAt) < app.now().getTime() - UNDO_DAYS * 86_400_000) throw new Error(`Undo is available for ${UNDO_DAYS} days after a move-in.`);
   const items = db.prepare('SELECT kind, native_table, native_id FROM movein_items WHERE batch_id = ? ORDER BY rowid DESC').all(id) as { kind: string; native_table: string; native_id: string }[];
   const removed: Record<string, number> = {};
   const bump = (k: string) => (removed[k] = (removed[k] ?? 0) + 1);

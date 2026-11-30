@@ -2,6 +2,46 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.63.0",
+   "date": "2026-11-30",
+   "title": "Tickers and subscription meters",
+   "items": [
+    {
+     "id": "3-63-0-the-top-bar-shows-how",
+     "kind": "new",
+     "text": "The top bar shows how much is left of each signed-in subscription that reports it (ChatGPT plan, Claude subscription, Ollama Cloud key)."
+    },
+    {
+     "id": "3-63-0-optional-tickers-along-the-bottom",
+     "kind": "new",
+     "text": "Optional tickers along the bottom of the chat, Today and Calendar: one each for news, stocks and sports.",
+     "try": [
+      "tickers"
+     ]
+    },
+    {
+     "id": "3-63-0-the-news-ticker-reads-public",
+     "kind": "new",
+     "text": "The news ticker reads public feeds from BBC, NPR, The New York Times, The Guardian, CBS, ABC, Fox, CNBC, Al Jazeera, DW, France 24, Ars Technica, The Verge, Wired."
+    },
+    {
+     "id": "3-63-0-the-stocks-ticker-shows-the",
+     "kind": "new",
+     "text": "The stocks ticker shows the major indexes, the most active stocks, the biggest gainers and losers and your own symbols (free, no key; delayed up to 15 minutes)."
+    },
+    {
+     "id": "3-63-0-each-ticker-has-its-own",
+     "kind": "new",
+     "text": "Each ticker has its own speed, pauses on hover, touch or keyboard focus, opens a headline, a stock or a game with a click, shows the time of its data."
+    },
+    {
+     "id": "3-63-0-grok-chat-replies-no-longer",
+     "kind": "fixed",
+     "text": "Grok chat replies no longer take minutes: Balanced thinking now asks Grok for a medium effort in ordinary chats (it used to think at its highest level every time)."
+    }
+   ]
+  },
+  {
    "version": "3.62.0",
    "date": "2026-11-30",
    "title": "The harness is now Noetrel",
@@ -267,52 +307,6 @@
      "id": "3-56-1-she-is-no-longer-told",
      "kind": "fixed",
      "text": "She is no longer told to correct herself for something she really did, so she stops \"confessing\" to saves that happened."
-    }
-   ]
-  },
-  {
-   "version": "3.56.0",
-   "date": "2026-11-29",
-   "title": "Pictures and videos in the chat, documents beside it",
-   "items": [
-    {
-     "id": "3-56-0-pictures-and-videos-she-makes",
-     "kind": "new",
-     "text": "Pictures and videos she makes or shares show inside the chat: a picture sized to the column, a video that plays in place, tap to see it large, with Download.",
-     "link": "#view=msgs",
-     "owner": true,
-     "try": [
-      "see-it-inside"
-     ]
-    },
-    {
-     "id": "3-56-0-documents-open-inside-the-app",
-     "kind": "new",
-     "text": "Documents open inside the app, beside the chat (a sheet at the top on a phone): web pages, Markdown, PDF, text and code, Word and other files she has read.",
-     "link": "#view=library",
-     "try": [
-      "see-it-inside"
-     ]
-    },
-    {
-     "id": "3-56-0-a-web-page-she-writes",
-     "kind": "new",
-     "text": "A web page she writes with scripts (a game, an animation, WebGL) runs in the viewer in a closed box: it can't see your Sara, your files or your sign-in."
-    },
-    {
-     "id": "3-56-0-if-the-tests-pass-on",
-     "kind": "fixed",
-     "text": "\"If the tests pass on your machine…\" and work from \"last week\" are no longer flagged as things she claims to have just done."
-    },
-    {
-     "id": "3-56-0-work-she-did-in-another",
-     "kind": "fixed",
-     "text": "Work she did in another chat or earlier (\"in our other chat about an hour ago I built …\") is no longer flagged when the thing she names is really in her Library."
-    },
-    {
-     "id": "3-56-0-linking-a-companions-discord-or",
-     "kind": "fixed",
-     "text": "Linking a companion's Discord or Telegram bot with the code from her Settings page answered \"That code is wrong or expired\" (the second copy of the message)."
     }
    ]
   }

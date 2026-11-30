@@ -753,9 +753,20 @@ nothing, high). A talk turn, a budget plan's "no thinking" and every background 
 |---|---|---|
 | Claude, API key (src/providers/anthropic.ts) | `output_config.effort`, by model (claude-traits.ts) | `output_config.format` |
 | Claude, subscription (the CLI, cli-agent.ts) | `--effort`, when `claude --help` lists it and the model has the setting (opus, sonnet, by name; the bare "haiku" not); 'none' = low | not sent (the CLI's `--json-schema` is not wired: no signed-in CLI to check its output against) |
+| Grok subscription (the CLI, cli-agent.ts) | `--reasoning-effort`, when `grok --help` lists it; 'none' = low (the Grok 4.x menus offer low, medium, high, xhigh). A model that refuses it: the same call runs again without it, and later calls to that model go without | not sent |
 | ChatGPT subscription | `reasoning.effort` | not sent |
 | Ollama | `reasoning_effort` on /v1, `think` on /api/chat | `response_format` on /v1, `format` on /api/chat |
 | Other OpenAI-compatible servers | not sent | not sent |
+
+**Balanced on Grok (T132).** Left to itself the Grok CLI runs a model at the top of its menu (`high`, the
+default of grok-4.6 and grok-4.5), and a plain chat reply on grok-4.7 took 419 seconds on the owner's
+server. So Balanced in a conversation that is not coding asks Grok for `medium` (`homeChatThink`; Grok's
+own menu calls medium "balanced effort"). Quick (low) and Thorough (high), in Settings or the chat's own
+level, always win; a coding conversation on Balanced sends nothing (the CLI's default), as before. Other
+providers are unchanged. No `--max-turns` is sent: Noetrel counts the steps of a turn itself (each of
+her tool calls through the bridge is a step of the turn), and the CLI's cap would end a reply with an
+error instead of an answer. The 24-pages-per-reply cap on `web_fetch` (src/web-guard.ts) counts the
+calls that come through the bridge like any other.
 
 A caller that passes `json` must still ask for JSON in its prompt and read the answer with care
 (`jsonIn`): most providers ignore it. The security review (`REVIEW_SCHEMA`, src/security/pass.ts) is

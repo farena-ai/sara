@@ -8,6 +8,7 @@ import { sseEvents } from '../sse.ts';
 import { USAGE_URL, type ChatGptAuth } from '../subscriptions/chatgpt.ts';
 import { parseToolArguments, ProviderError, type ChatMessage, type ChatRequest, type Provider, type ProviderConfig, type StreamEvent } from './types.ts';
 import { en } from '../i18n.ts';
+import { parseCodexEvent, parseCodexHeaders, reportQuota } from '../quota.ts';
 
 export const CHATGPT_API = 'https://api.openai.com/v1';
 const NS = 'sara';
@@ -105,6 +106,8 @@ export class ChatGptProvider implements Provider {
       }
       throw new ProviderError(FRIENDLY[code] ?? `ChatGPT returned HTTP ${res.status}: ${message}`, res.status);
     }
+    // T131: the plan's limit windows, when the reply carries them (read off this reply: no extra call).
+    reportQuota(this.config.id, 'chatgpt', parseCodexHeaders(res.headers), 'headers');
     if (!res.body) throw new ProviderError(en('ChatGPT returned no body'));
     let completed = false;
     for await (const ev of sseEvents(res.body)) {
@@ -115,6 +118,9 @@ export class ChatGptProvider implements Provider {
         continue;
       }
       switch (j.type) {
+        case 'codex.rate_limits':
+          reportQuota(this.config.id, 'chatgpt', parseCodexEvent(j), 'stream');
+          break;
         case 'response.output_text.delta':
           if (j.delta) yield { type: 'text', text: j.delta };
           break;

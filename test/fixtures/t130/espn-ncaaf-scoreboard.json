@@ -1,0 +1,361 @@
+{
+ "leagues": [
+  {
+   "abbreviation": "NCAAF"
+  }
+ ],
+ "events": [
+  {
+   "id": "401869533",
+   "name": "Texas Tech Red Raiders at Utah Utes",
+   "shortName": "TTU VS UTAH",
+   "date": "2026-12-05T01:00Z",
+   "links": [
+    {
+     "rel": [
+      "summary",
+      "desktop",
+      "event"
+     ],
+     "href": "https://www.espn.com/college-football/game/_/gameId/401869533/texas-tech-utah",
+     "text": "Gamecast"
+    }
+   ],
+   "status": {
+    "clock": 0,
+    "displayClock": "0:00",
+    "period": 0,
+    "type": {
+     "id": "1",
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "description": "Scheduled",
+     "detail": "Fri, December 4th at 8:00 PM EST",
+     "shortDetail": "12/4 - 8:00 PM EST"
+    }
+   },
+   "competitions": [
+    {
+     "id": "401869533",
+     "date": "2026-12-05T01:00Z",
+     "timeValid": true,
+     "status": {
+      "clock": 0,
+      "displayClock": "0:00",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Fri, December 4th at 8:00 PM EST",
+       "shortDetail": "12/4 - 8:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "id": "254",
+       "homeAway": "home",
+       "score": "0",
+       "records": [
+        {
+         "summary": "12-0"
+        }
+       ],
+       "team": {
+        "id": "254",
+        "abbreviation": "UTAH",
+        "displayName": "Utah Utes",
+        "shortDisplayName": "Utah",
+        "name": "Utes"
+       }
+      },
+      {
+       "id": "2641",
+       "homeAway": "away",
+       "score": "0",
+       "records": [
+        {
+         "summary": "11-1"
+        }
+       ],
+       "team": {
+        "id": "2641",
+        "abbreviation": "TTU",
+        "displayName": "Texas Tech Red Raiders",
+        "shortDisplayName": "Texas Tech",
+        "name": "Red Raiders"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401858318",
+   "name": "Wake Forest Demon Deacons at Miami Hurricanes",
+   "shortName": "WAKE VS MIA",
+   "date": "2026-12-05T17:00Z",
+   "links": [
+    {
+     "rel": [
+      "summary",
+      "desktop",
+      "event"
+     ],
+     "href": "https://www.espn.com/college-football/game/_/gameId/401858318/wake-forest-miami",
+     "text": "Gamecast"
+    }
+   ],
+   "status": {
+    "clock": 0,
+    "displayClock": "0:00",
+    "period": 0,
+    "type": {
+     "id": "1",
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "description": "Scheduled",
+     "detail": "Sat, December 5th at 12:00 PM EST",
+     "shortDetail": "12/5 - 12:00 PM EST"
+    }
+   },
+   "competitions": [
+    {
+     "id": "401858318",
+     "date": "2026-12-05T17:00Z",
+     "timeValid": true,
+     "status": {
+      "clock": 0,
+      "displayClock": "0:00",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Sat, December 5th at 12:00 PM EST",
+       "shortDetail": "12/5 - 12:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "id": "2390",
+       "homeAway": "home",
+       "score": "0",
+       "records": [
+        {
+         "summary": "11-1"
+        }
+       ],
+       "team": {
+        "id": "2390",
+        "abbreviation": "MIA",
+        "displayName": "Miami Hurricanes",
+        "shortDisplayName": "Miami",
+        "name": "Hurricanes"
+       }
+      },
+      {
+       "id": "154",
+       "homeAway": "away",
+       "score": "0",
+       "records": [
+        {
+         "summary": "11-1"
+        }
+       ],
+       "team": {
+        "id": "154",
+        "abbreviation": "WAKE",
+        "displayName": "Wake Forest Demon Deacons",
+        "shortDisplayName": "Wake Forest",
+        "name": "Demon Deacons"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401869545",
+   "name": "Texas Longhorns at Georgia Bulldogs",
+   "shortName": "TEX VS UGA",
+   "date": "2026-12-05T21:00Z",
+   "links": [
+    {
+     "rel": [
+      "summary",
+      "desktop",
+      "event"
+     ],
+     "href": "https://www.espn.com/college-football/game/_/gameId/401869545/texas-georgia",
+     "text": "Gamecast"
+    }
+   ],
+   "status": {
+    "clock": 0,
+    "displayClock": "0:00",
+    "period": 0,
+    "type": {
+     "id": "1",
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "description": "Scheduled",
+     "detail": "Sat, December 5th at 4:00 PM EST",
+     "shortDetail": "12/5 - 4:00 PM EST"
+    }
+   },
+   "competitions": [
+    {
+     "id": "401869545",
+     "date": "2026-12-05T21:00Z",
+     "timeValid": true,
+     "status": {
+      "clock": 0,
+      "displayClock": "0:00",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Sat, December 5th at 4:00 PM EST",
+       "shortDetail": "12/5 - 4:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "id": "61",
+       "homeAway": "home",
+       "score": "0",
+       "records": [
+        {
+         "summary": "11-1"
+        }
+       ],
+       "team": {
+        "id": "61",
+        "abbreviation": "UGA",
+        "displayName": "Georgia Bulldogs",
+        "shortDisplayName": "Georgia",
+        "name": "Bulldogs"
+       }
+      },
+      {
+       "id": "251",
+       "homeAway": "away",
+       "score": "0",
+       "records": [
+        {
+         "summary": "10-2"
+        }
+       ],
+       "team": {
+        "id": "251",
+        "abbreviation": "TEX",
+        "displayName": "Texas Longhorns",
+        "shortDisplayName": "Texas",
+        "name": "Longhorns"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401869534",
+   "name": "Indiana Hoosiers at UCLA Bruins",
+   "shortName": "IU VS UCLA",
+   "date": "2026-12-06T01:00Z",
+   "links": [
+    {
+     "rel": [
+      "summary",
+      "desktop",
+      "event"
+     ],
+     "href": "https://www.espn.com/college-football/game/_/gameId/401869534/indiana-ucla",
+     "text": "Gamecast"
+    }
+   ],
+   "status": {
+    "clock": 0,
+    "displayClock": "0:00",
+    "period": 0,
+    "type": {
+     "id": "1",
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "description": "Scheduled",
+     "detail": "Sat, December 5th at 8:00 PM EST",
+     "shortDetail": "12/5 - 8:00 PM EST"
+    }
+   },
+   "competitions": [
+    {
+     "id": "401869534",
+     "date": "2026-12-06T01:00Z",
+     "timeValid": true,
+     "status": {
+      "clock": 0,
+      "displayClock": "0:00",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Sat, December 5th at 8:00 PM EST",
+       "shortDetail": "12/5 - 8:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "id": "26",
+       "homeAway": "home",
+       "score": "0",
+       "records": [
+        {
+         "summary": "10-2"
+        }
+       ],
+       "team": {
+        "id": "26",
+        "abbreviation": "UCLA",
+        "displayName": "UCLA Bruins",
+        "shortDisplayName": "UCLA",
+        "name": "Bruins"
+       }
+      },
+      {
+       "id": "84",
+       "homeAway": "away",
+       "score": "0",
+       "records": [
+        {
+         "summary": "10-2"
+        }
+       ],
+       "team": {
+        "id": "84",
+        "abbreviation": "IU",
+        "displayName": "Indiana Hoosiers",
+        "shortDisplayName": "Indiana",
+        "name": "Hoosiers"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

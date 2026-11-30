@@ -471,3 +471,38 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 #pd-hooks[open] > summary { color: var(--text-1); }
 #pd-hooks > p { margin: var(--s-1) 0 var(--s-2); }
 #pd-hooks input { font-family: var(--font-mono); font-size: .88rem; }
+
+/* ---------- T131: subscription quota meters in the strip (web/quota.js) ---------- */
+:where(:root:not([data-palette="classic"])) .qm-strip:not([hidden]) { display: flex; align-items: center; gap: var(--s-15); flex: none; min-width: 0; }
+:where(:root:not([data-palette="classic"])) .qm { display: inline-flex; align-items: center; gap: var(--s-15); flex: none; height: 26px; min-height: 0; padding: 0 var(--s-2) 0 var(--s-1); border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 500; white-space: nowrap; box-shadow: none; }
+:where(:root:not([data-palette="classic"])) .qm:hover, :where(:root:not([data-palette="classic"])) .qm[aria-expanded="true"] { border-color: color-mix(in srgb, var(--line) 50%, var(--text-3)); background: var(--surface-2); color: var(--text-1); }
+:where(:root:not([data-palette="classic"])) .qm-ring { width: 18px; height: 18px; flex: none; transform: rotate(-90deg); }
+:where(:root:not([data-palette="classic"])) .qm-ring circle { fill: none; stroke-width: 2.5; }
+:where(:root:not([data-palette="classic"])) .qm-track { stroke: var(--surface-3); }
+:where(:root:not([data-palette="classic"])) .qm-arc { stroke: var(--accent-solid); stroke-linecap: round; transition: stroke-dasharray var(--dur-2) var(--ease-std); }
+:where(:root:not([data-palette="classic"])) .qm-ring.warn .qm-arc { stroke: var(--warn); }
+:where(:root:not([data-palette="classic"])) .qm-ring.low .qm-arc { stroke: var(--danger); }
+:where(:root:not([data-palette="classic"])) .qm-pct { color: var(--text-1); font-variant-numeric: tabular-nums; }
+:where(:root:not([data-palette="classic"])) .qm-low .qm-pct { color: var(--danger); }
+:where(:root:not([data-palette="classic"])) .qm-one { display: none; }
+:where(:root:not([data-palette="classic"])) .qm-pop:not([hidden]) { position: fixed; z-index: 40; display: grid; gap: var(--s-25); max-height: 70vh; overflow: auto; padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface-1); color: var(--text-1); box-shadow: var(--shadow-2); }
+:where(:root:not([data-palette="classic"])) .qm-head { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--text-3); text-transform: uppercase; }
+:where(:root:not([data-palette="classic"])) .qm-sec { display: grid; gap: var(--s-1); padding-top: var(--s-2); border-top: 1px solid var(--line); }
+:where(:root:not([data-palette="classic"])) .qm-sec:first-of-type { padding-top: 0; border-top: 0; }
+:where(:root:not([data-palette="classic"])) .qm-top { display: flex; align-items: center; gap: var(--s-2); }
+:where(:root:not([data-palette="classic"])) .qm-top .qm-ring { width: 22px; height: 22px; }
+:where(:root:not([data-palette="classic"])) .qm-big { margin-left: auto; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+:where(:root:not([data-palette="classic"])) .qm-lines { margin: 0; padding: 0 0 0 30px; list-style: none; font-size: 12.5px; color: var(--text-2); }
+:where(:root:not([data-palette="classic"])) .qm-upd { margin: 0 0 0 30px; }
+:where(:root:not([data-palette="classic"])) .qm-sec a { margin-left: 30px; }
+@media (max-width: 1100px) {
+  :where(:root:not([data-palette="classic"])) .qm .qm-name { display: none; }
+}
+/* Phones: one ring (the lowest) that opens the details; the strip shows while there is one. */
+@media (max-width: 760px) {
+  :where(:root:not([data-palette="classic"])) .qm:not(.qm-one) { display: none; }
+  :where(:root:not([data-palette="classic"])) .qm-one { display: inline-flex; height: 24px; }
+  html.v4-has-quota:where(:not([data-palette="classic"])) #main:not([hidden]) > .v4-strip { display: flex; }
+  html.v4-has-quota:where(:not([data-palette="classic"])) #main:not([hidden]) { padding-top: calc(var(--safe-t) + var(--titlebar, 0px) + var(--v4-strip-h)); }
+}
+:root[data-motion="off"] .qm-arc { transition: none; }

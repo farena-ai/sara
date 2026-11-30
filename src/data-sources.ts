@@ -232,11 +232,37 @@ export const LEAGUES: Record<string, { espn: string; odds?: string; label: strin
   ligue1: { espn: 'soccer/fra.1', odds: 'soccer_france_ligue_one', label: 'Ligue 1', tsdb: 'French Ligue 1' },
   ucl: { espn: 'soccer/uefa.champions', odds: 'soccer_uefa_champs_league', label: 'Champions League' },
 };
+/**
+ * T130: more of ESPN's free scoreboards (college sports, more soccer, the CFL) for the sports ticker.
+ * Kept apart from LEAGUES so the data and sports tools' league lists (and their size) stay as they are;
+ * leagueOf and every ESPN request know both.
+ */
+export const MORE_LEAGUES: Record<string, { espn: string; label: string }> = {
+  ncaaw: { espn: 'basketball/womens-college-basketball', label: "Women's college basketball" },
+  ncaabase: { espn: 'baseball/college-baseball', label: 'College baseball' },
+  ncaasoft: { espn: 'baseball/college-softball', label: 'College softball' },
+  ncaahockey: { espn: 'hockey/mens-college-hockey', label: "Men's college hockey" },
+  ncaawhockey: { espn: 'hockey/womens-college-hockey', label: "Women's college hockey" },
+  ncaavb: { espn: 'volleyball/womens-college-volleyball', label: "Women's college volleyball" },
+  ncaamvb: { espn: 'volleyball/mens-college-volleyball', label: "Men's college volleyball" },
+  ncaalax: { espn: 'lacrosse/mens-college-lacrosse', label: "Men's college lacrosse" },
+  ncaawlax: { espn: 'lacrosse/womens-college-lacrosse', label: "Women's college lacrosse" },
+  ncaamsoc: { espn: 'soccer/usa.ncaa.m.1', label: "Men's college soccer" },
+  ncaawsoc: { espn: 'soccer/usa.ncaa.w.1', label: "Women's college soccer" },
+  nwsl: { espn: 'soccer/usa.nwsl', label: 'NWSL' },
+  cfl: { espn: 'football/cfl', label: 'CFL' },
+  ligamx: { espn: 'soccer/mex.1', label: 'Liga MX' },
+  uel: { espn: 'soccer/uefa.europa', label: 'Europa League' },
+  efl: { espn: 'soccer/eng.2', label: 'EFL Championship' },
+  worldcup: { espn: 'soccer/fifa.world', label: 'FIFA World Cup' },
+};
+/** A league's ESPN path and name (LEAGUES first, then MORE_LEAGUES). */
+export const leagueDef = (key: string): { espn: string; label: string } => LEAGUES[key] ?? MORE_LEAGUES[key];
 const LEAGUE_WORDS: Record<string, string> = { football: 'nfl', 'premier league': 'epl', 'english premier league': 'epl', 'college football': 'ncaaf', 'college basketball': 'ncaab', 'champions league': 'ucl', 'la liga': 'laliga', 'serie a': 'seriea', 'ligue 1': 'ligue1', basketball: 'nba', baseball: 'mlb', hockey: 'nhl' };
 export function leagueOf(raw: unknown): string {
   const s = String(raw ?? '').trim().toLowerCase();
-  const key = LEAGUES[s] ? s : LEAGUE_WORDS[s] ?? s.replace(/[\s_-]+/g, '');
-  if (!LEAGUES[key]) throw new DataError('bad-input', 'sports', `I don't know the league "${String(raw ?? '').slice(0, 40)}". Leagues: ${Object.keys(LEAGUES).join(', ')}.`);
+  const key = leagueDef(s) ? s : LEAGUE_WORDS[s] ?? s.replace(/[\s_-]+/g, '');
+  if (!leagueDef(key)) throw new DataError('bad-input', 'sports', `I don't know the league "${String(raw ?? '').slice(0, 40)}". Leagues: ${Object.keys(LEAGUES).join(', ')}.`);
   return key;
 }
 
@@ -366,6 +392,34 @@ export function parseYahooSpark(json: unknown, fetchedAt: string): QuoteResult {
     quotes.push({ symbol: String(m.symbol ?? r.symbol).toUpperCase(), ...(typeof m.longName === 'string' || typeof m.shortName === 'string' ? { name: String(m.longName ?? m.shortName) } : {}), price, change: change === null ? null : round(change), changePct: prev ? round(((price - prev) / prev) * 100) : null, ...(typeof m.currency === 'string' ? { currency: m.currency } : {}), source: 'Yahoo Finance', at: t ? new Date(t * 1000).toISOString() : fetchedAt, fetchedAt });
   }
   return { quotes, missing: [] };
+}
+
+/** T130: Yahoo Finance's predefined screens (most active, day gainers, day losers). */
+export const SCREENS = { active: 'most_actives', gainers: 'day_gainers', losers: 'day_losers' } as const;
+export type Screen = keyof typeof SCREENS;
+export interface ScreenResult extends Stamp {
+  screen: Screen;
+  quotes: Quote[];
+  /** Yahoo's market state for these quotes (REGULAR while the US market is open). */
+  marketState: string;
+}
+
+/** T130: a Yahoo Finance screener answer → quotes (symbol, name, price, change, percent, trade time). */
+export function parseYahooScreener(json: unknown, fetchedAt: string): { quotes: Quote[]; marketState: string } {
+  const list = ((json as Record<string, any>)?.finance?.result?.[0]?.quotes ?? []) as Record<string, unknown>[];
+  const quotes: Quote[] = [];
+  let marketState = '';
+  for (const q of list) {
+    const price = num(q.regularMarketPrice);
+    if (!q.symbol || price === null) continue;
+    if (!marketState && typeof q.marketState === 'string') marketState = q.marketState;
+    const t = num(q.regularMarketTime);
+    const name = q.shortName ?? q.longName;
+    const change = num(q.regularMarketChange);
+    const pct = num(q.regularMarketChangePercent);
+    quotes.push({ symbol: String(q.symbol).toUpperCase(), ...(typeof name === 'string' ? { name } : {}), price, change: change === null ? null : round(change), changePct: pct === null ? null : round(pct), ...(typeof q.currency === 'string' ? { currency: q.currency } : {}), source: 'Yahoo Finance', at: t ? new Date(t * 1000).toISOString() : fetchedAt, fetchedAt });
+  }
+  return { quotes, marketState };
 }
 
 /** Nasdaq's watchlist answer (several symbols, one asset class): "$351.78" prices, "+0.28" changes, ISO trade times. */
@@ -542,7 +596,7 @@ interface CacheEntry {
   value: unknown;
 }
 
-const SYMBOL = /^[A-Z0-9][A-Z0-9.\-^=]{0,14}$/;
+const SYMBOL = /^\^?[A-Z0-9][A-Z0-9.\-^=]{0,14}$/;
 
 export class DataSources {
   readonly #deps: DataSourcesDeps;
@@ -659,13 +713,15 @@ export class DataSources {
   // ---------------------------------------------------------------- quotes
 
   /** Several symbols; batched into one request where the provider allows it. Each symbol is cached 60 s. */
-  async quotes(raw: string[], opts: { fresh?: boolean } = {}): Promise<QuoteResult> {
+  async quotes(raw: string[], opts: { fresh?: boolean; keyless?: boolean } = {}): Promise<QuoteResult> {
     const symbols = [...new Set(raw.map((s) => String(s).trim().toUpperCase().replace(/^\$/, '')).filter(Boolean))];
     if (!symbols.length) throw new DataError('bad-input', 'quote', 'Give one or more ticker symbols, like AAPL or MSFT.');
     if (symbols.length > 25) throw new DataError('bad-input', 'quote', 'At most 25 symbols at a time.');
     const bad = symbols.filter((s) => !SYMBOL.test(s));
     if (bad.length) throw new DataError('bad-input', 'quote', `"${bad[0].slice(0, 20)}" isn't a ticker symbol.`);
-    const p = this.provider('quote');
+    // T130: the ticker refreshes often, so it never spends a keyed provider's small daily allowance.
+    const chosen = this.provider('quote');
+    const p = opts.keyless && chosen.needsKey ? providerInfo(DEFAULT_PROVIDER.quote)! : chosen;
     const out: Quote[] = [];
     const need: string[] = [];
     const now = this.#now();
@@ -685,6 +741,25 @@ export class DataSources {
     const order = new Map(symbols.map((s, i) => [s, i]));
     out.sort((a, b) => (order.get(a.symbol) ?? 99) - (order.get(b.symbol) ?? 99));
     return { quotes: out, missing };
+  }
+
+  /**
+   * T130: one of Yahoo Finance's predefined screens (most active, day gainers, day losers), free and
+   * without a key. Kept 90 seconds while the US market is open, 15 minutes otherwise.
+   */
+  async screen(screen: Screen, count = 10, opts: { fresh?: boolean } = {}): Promise<ScreenResult> {
+    const id = SCREENS[screen];
+    if (!id) throw new DataError('bad-input', 'quote', 'The lists are active, gainers and losers.');
+    const n = Math.min(Math.max(1, Math.round(count) || 10), 25);
+    const p = providerInfo('yahoo') as ProviderInfo;
+    return this.#cached<ScreenResult>(`scr:${id}:${n}`, (v) => (v.marketState === 'REGULAR' ? 90_000 : 15 * 60_000), async () => {
+      const fetchedAt = new Date(this.#now()).toISOString();
+      const { body } = await this.#get(p, `https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=${id}&count=${n}`);
+      const r = parseYahooScreener(this.#json(p, body), fetchedAt);
+      if (!r.quotes.length) throw new DataError('no-answer', p.id, "Yahoo Finance's list came back empty.");
+      const latest = r.quotes.map((q) => q.at).sort().at(-1) ?? fetchedAt;
+      return { screen, quotes: r.quotes, marketState: r.marketState, source: 'Yahoo Finance', at: latest, fetchedAt };
+    }, opts.fresh);
   }
 
   /** P2: one symbol's price line for a range (Yahoo Finance chart, free, no key), kept per range (CHART_RANGES). */
@@ -852,7 +927,7 @@ export class DataSources {
     const r = await this.#cached<Games>(`s:${p.id}:${league}:${date}:${p.id === 'thesportsdb' ? (opts.team ?? '').toLowerCase() : ''}`, (v) => (v.games.some((g) => g.state === 'in') ? TTL.scoresLive : TTL.sports), async () => {
       const fetchedAt = new Date(this.#now()).toISOString();
       if (p.id === 'thesportsdb') return this.#sportsDb(p, league, opts.team, 'last', fetchedAt);
-      const { body } = await this.#get(p, `https://site.api.espn.com/apis/site/v2/sports/${LEAGUES[league].espn}/scoreboard${date ? `?dates=${date}` : ''}`);
+      const { body } = await this.#get(p, `https://site.api.espn.com/apis/site/v2/sports/${leagueDef(league).espn}/scoreboard${date ? `?dates=${date}` : ''}`);
       return { league, games: parseEspnEvents(this.#json(p, body), league), source: 'ESPN', at: fetchedAt, fetchedAt };
     }, opts.fresh);
     return opts.team ? { ...r, games: r.games.filter((g) => teamMatch(g, opts.team!)) } : r;
@@ -868,7 +943,7 @@ export class DataSources {
       const fetchedAt = new Date(this.#now()).toISOString();
       if (p.id === 'thesportsdb') return this.#sportsDb(p, league, t, 'next', fetchedAt);
       const abbr = await this.#espnTeam(p, league, t);
-      const { body } = await this.#get(p, `https://site.api.espn.com/apis/site/v2/sports/${LEAGUES[league].espn}/teams/${encodeURIComponent(abbr)}/schedule`);
+      const { body } = await this.#get(p, `https://site.api.espn.com/apis/site/v2/sports/${leagueDef(league).espn}/teams/${encodeURIComponent(abbr)}/schedule`);
       return { league, games: parseEspnEvents(this.#json(p, body), league), source: 'ESPN', at: fetchedAt, fetchedAt };
     }, opts.fresh);
     const now = this.#now();
@@ -886,7 +961,7 @@ export class DataSources {
     const league = leagueOf(leagueRaw);
     const espn = providerInfo('espn')!;
     const r = await this.#cached<{ teams: EspnTeam[] }>(`teams:${league}`, () => 24 * 3600_000, async () => {
-      const { body } = await this.#get(espn, `https://site.api.espn.com/apis/site/v2/sports/${LEAGUES[league].espn}/teams${league.startsWith('ncaa') ? '?limit=1000' : ''}`);
+      const { body } = await this.#get(espn, `https://site.api.espn.com/apis/site/v2/sports/${leagueDef(league).espn}/teams${league.startsWith('ncaa') ? '?limit=1000' : ''}`);
       return { teams: parseEspnTeams(this.#json(espn, body)) };
     });
     return r.teams;
@@ -896,7 +971,7 @@ export class DataSources {
   async team(leagueRaw: string, team: string): Promise<EspnTeam> {
     const league = leagueOf(leagueRaw);
     const hit = findTeam(await this.teams(league), team);
-    if (!hit) throw new DataError('not-found', 'espn', `ESPN has no ${LEAGUES[league].label} team called "${team.slice(0, 40)}".`);
+    if (!hit) throw new DataError('not-found', 'espn', `ESPN has no ${leagueDef(league).label} team called "${team.slice(0, 40)}".`);
     return hit;
   }
 
@@ -906,7 +981,7 @@ export class DataSources {
     const espn = providerInfo('espn')!;
     return this.#cached<Games>(`tsch:${league}:${teamId}`, () => TTL.sports, async () => {
       const fetchedAt = new Date(this.#now()).toISOString();
-      const { body } = await this.#get(espn, `https://site.api.espn.com/apis/site/v2/sports/${LEAGUES[league].espn}/teams/${encodeURIComponent(teamId)}/schedule`);
+      const { body } = await this.#get(espn, `https://site.api.espn.com/apis/site/v2/sports/${leagueDef(league).espn}/teams/${encodeURIComponent(teamId)}/schedule`);
       return { league, games: parseEspnEvents(this.#json(espn, body), league), source: 'ESPN', at: fetchedAt, fetchedAt };
     }, opts.fresh);
   }
@@ -917,7 +992,7 @@ export class DataSources {
     const espn = providerInfo('espn')!;
     return this.#cached(`news:${league}:${teamId}`, () => 30 * 60_000, async () => {
       const fetchedAt = new Date(this.#now()).toISOString();
-      const { body } = await this.#get(espn, `https://site.api.espn.com/apis/site/v2/sports/${LEAGUES[league].espn}/news?team=${encodeURIComponent(teamId)}&limit=${Math.min(Math.max(1, limit), 10)}`);
+      const { body } = await this.#get(espn, `https://site.api.espn.com/apis/site/v2/sports/${leagueDef(league).espn}/news?team=${encodeURIComponent(teamId)}&limit=${Math.min(Math.max(1, limit), 10)}`);
       const items = parseEspnNews(this.#json(espn, body));
       return { items, source: 'ESPN', at: items[0]?.published ?? fetchedAt, fetchedAt };
     });
@@ -929,7 +1004,7 @@ export class DataSources {
     const espn = providerInfo('espn')!;
     const all = await this.#cached<Stamp & { teams: Record<string, InjuryItem[]> }>(`inj:${league}`, () => 3 * 3600_000, async () => {
       const fetchedAt = new Date(this.#now()).toISOString();
-      const { body } = await this.#get(espn, `https://site.api.espn.com/apis/site/v2/sports/${LEAGUES[league].espn}/injuries`);
+      const { body } = await this.#get(espn, `https://site.api.espn.com/apis/site/v2/sports/${leagueDef(league).espn}/injuries`);
       const j = this.#json(espn, body) as { timestamp?: string };
       return { teams: parseEspnInjuries(j), source: 'ESPN', at: typeof j?.timestamp === 'string' ? j.timestamp : fetchedAt, fetchedAt };
     });
@@ -943,7 +1018,7 @@ export class DataSources {
     const base = `https://www.thesportsdb.com/api/v1/json/${encodeURIComponent(key)}`;
     const { body } = await this.#get(p, `${base}/searchteams.php?t=${encodeURIComponent(team)}`);
     const teams = ((this.#json(p, body) as { teams?: { idTeam: string; strLeague?: string }[] | null })?.teams ?? []) as { idTeam: string; strLeague?: string }[];
-    const want = LEAGUES[league].tsdb;
+    const want = LEAGUES[league]?.tsdb;
     const t = teams.find((x) => !want || x.strLeague === want) ?? teams[0];
     if (!t) throw new DataError('not-found', p.id, `TheSportsDB has no team called "${team.slice(0, 40)}".`);
     const r = await this.#get(p, `${base}/events${which}.php?id=${encodeURIComponent(t.idTeam)}`);
@@ -957,9 +1032,9 @@ export class DataSources {
     const espn = providerInfo('espn')!;
     return this.#cached<Standings>(`st:${league}`, () => TTL.sports, async () => {
       const fetchedAt = new Date(this.#now()).toISOString();
-      const { body } = await this.#get(espn, `https://site.api.espn.com/apis/v2/sports/${LEAGUES[league].espn}/standings`);
+      const { body } = await this.#get(espn, `https://site.api.espn.com/apis/v2/sports/${leagueDef(league).espn}/standings`);
       const groups = parseEspnStandings(this.#json(espn, body));
-      if (!groups.length) throw new DataError('not-found', espn.id, `ESPN has no ${LEAGUES[league].label} standings right now${p.id !== 'espn' ? '' : ' (between seasons?)'}.`);
+      if (!groups.length) throw new DataError('not-found', espn.id, `ESPN has no ${leagueDef(league).label} standings right now${p.id !== 'espn' ? '' : ' (between seasons?)'}.`);
       return { league, groups, source: 'ESPN', at: fetchedAt, fetchedAt };
     }, opts.fresh);
   }
@@ -971,7 +1046,7 @@ export class DataSources {
     const s = String(sportRaw ?? '').trim().toLowerCase();
     let sport = s;
     try {
-      sport = LEAGUES[leagueOf(s)].odds ?? s;
+      sport = LEAGUES[leagueOf(s)]?.odds ?? s;
     } catch {
       if (!/^[a-z0-9_]{3,60}$/.test(s)) throw new DataError('bad-input', 'odds', `I don't know the sport "${s.slice(0, 40)}". Use a league (nfl, nba, mlb, nhl, epl…) or The Odds API's sport key.`);
     }

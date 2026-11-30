@@ -20,6 +20,7 @@
 //   signed in (an init line with no tools, an error result with `errors`, the same words on stderr,
 //   exit code 1); FAKE_GROK_VERSION=1.0.70 checks the --disallowed-tools names the way 1.0.70 does
 //   (a name that is no tool there removes nothing and is named in a warning on stderr, never fatal).
+// FAKE_GROK_HELP replaces the --help text (T132: 1.0.70's --reasoning-effort and --max-turns).
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -68,6 +69,20 @@ if (process.env.FAKE_GROK_SIGNED_OUT === '1') {
   out({ type: 'result', subtype: 'error_during_execution', is_error: true, duration_ms: 0, duration_api_ms: 0, num_turns: 0, stop_reason: null, total_cost_usd: 0, usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, server_tool_use: { web_search_requests: 0 } }, modelUsage: {}, errors: [words], session_id: '', uuid: '00000000-0000-4000-8000-000000000003' });
   process.stderr.write(`Error: ${words}\n`);
   process.exit(1);
+}
+// T132: FAKE_GROK_NO_EFFORT=result answers a --reasoning-effort the model does not take with an error
+// result (like a refused request); =stderr stops on it before any output (like an unknown value);
+// FAKE_GROK_NO_EFFORT_MODEL limits that to one model.
+const effortAsked = process.env.FAKE_GROK_NO_EFFORT_MODEL && process.env.FAKE_GROK_NO_EFFORT_MODEL !== opt('-m') ? undefined : opt('--reasoning-effort');
+if (effortAsked && process.env.FAKE_GROK_NO_EFFORT === 'result') {
+  const words = `Model ${opt('-m') ?? 'grok'} does not support reasoning effort "${effortAsked}"`;
+  init([...tools, 'search_tool', 'use_tool'], { model: opt('-m') ?? 'grok-4.6' });
+  out({ type: 'result', subtype: 'error_during_execution', is_error: true, duration_ms: 0, num_turns: 0, errors: [words], session_id: '' });
+  process.exit(1);
+}
+if (effortAsked && process.env.FAKE_GROK_NO_EFFORT === 'stderr') {
+  process.stderr.write(`error: invalid value '${effortAsked}' for '--reasoning-effort <EFFORT>'\n`);
+  process.exit(2);
 }
 const ran: string[] = [];
 const system = opt('--system-prompt-override') ?? '';

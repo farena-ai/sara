@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Tickers and quota meters, in 3.63
+
+Optional news, stocks and sports tickers along the bottom of the chat, Today and Calendar, with your sources, leagues,
+favorite teams and speed. The top bar shows how much is left of each subscription you are signed into, where the
+provider reports it.
+
 ## Noetrel, in 3.62
 
 The harness has a name of its own: Noetrel. Your companion keeps her name, and a new install asks you to name yours

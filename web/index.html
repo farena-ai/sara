@@ -55,6 +55,7 @@
   <link rel="stylesheet" href="/v4-pages.css">
   <link rel="stylesheet" href="/offline-view.css">
   <link rel="stylesheet" href="/get-started.css">
+  <link rel="stylesheet" href="/tickers.css">
   <link rel="stylesheet" href="/refresh.css">
   <link rel="stylesheet" href="/settings3.css">
   <script type="module" src="/app.js"></script>
@@ -229,10 +230,13 @@
       <button id="v4-word" class="v4-word" type="button" title="Her page: her day, mood, character (Alt+H)"><span class="v4-orb" data-orb-size="18"></span><span class="v4-word-name">Sara</span></button>
       <div id="v4-chips" class="v4-chips" role="list" aria-label="Running now"></div>
       <span class="v4-grow"></span>
+      <!-- T131 (web/quota.js): what is left of each signed-in subscription; empty and hidden when none reports. -->
+      <div id="quota-meters" class="qm-strip" role="group" aria-label="What is left of your subscriptions" hidden></div>
       <button id="v4-cmd" class="v4-cmd" type="button" title="Jump to any page, setting, chat or project, or ask her (Ctrl+K)"><i class="ic" data-icon="search"></i><span class="v4-cmd-text">Ask or do anything…</span><kbd>Ctrl K</kbd></button>
       <button id="v4-glance-btn" class="v4-icon" type="button" aria-controls="v4-glance" aria-pressed="false" title="At a glance: spend, workers, memory and today" aria-label="At a glance"><i class="ic" data-icon="panel"></i></button>
       <button id="v4-settings" class="v4-icon" type="button" title="Settings (Ctrl+,)" aria-label="Settings"><i class="ic" data-icon="settings"></i></button>
     </header>
+    <div id="quota-pop" class="qm-pop" role="dialog" aria-label="What is left of your subscriptions" hidden></div>
     <div id="other-note" class="other-note" role="status" hidden><span id="other-note-text"></span> <button id="other-note-go" type="button" class="small"></button> <button id="other-note-x" type="button" class="ghost small" aria-label="Dismiss"><i class="ic" data-icon="close"></i></button></div>
     <aside id="sidebar">
       <div class="side-head">
@@ -741,6 +745,9 @@
         </div>
         <div id="cal-toast" class="td-toast cal-toast" role="status" hidden><span id="cal-toast-text"></span> <button id="cal-toast-undo" type="button" class="ghost small">Undo</button></div>
       </section>
+      <!-- T130: the tickers along the bottom of the chat column (below the message box; under Today and Calendar too). web/tickers.js. -->
+      <div id="ticker-dock" class="tk-dock" hidden></div>
+      <div id="tk-pop" class="tk-pop" role="dialog" aria-label="Details" hidden></div>
     </main>
     <!-- Phase 75 (stage 3): the phone's bottom bar (720 px and narrower; web/bottom-bar.js). The drawer (☰) stays for conversations. -->
     <nav id="bottom-bar" class="bottom-bar" aria-label="Places">
@@ -4059,6 +4066,7 @@
         <p id="sub-grok-code" class="small" hidden></p>
         <label id="sub-grok-search-row" class="row small" hidden><input id="sub-grok-search" type="checkbox"> Let Grok search the web itself <button type="button" class="tip" data-tip="On: a Grok model may use its own web and X search instead of Sara&#39;s, and names its sources. Never in private chats, private local mode or adult chats. What it finds counts as other people&#39;s words.">?</button></label>
       </div>
+      <label class="row small sub-quota-row"><input id="sub-quota" type="checkbox" checked> Show what is left in the top bar</label>
         </section>
         <section class="settings-page" data-page="models-providers" data-group="Models & usage" data-title="Providers and plans" data-owner-only hidden>
       <p class="muted small page-lead">Where Sara's models come from. Keys are stored encrypted on your server and never shown again. Subscriptions (Settings → Models & usage → Providers and plans → Subscriptions) add themselves here.</p>
@@ -4276,6 +4284,79 @@
       </aside>
       </div>
       <p class="small ap-sync-row"><button id="ap-sync" type="button" class="ghost">Use on all my devices</button> <span id="ap-sync-state" class="muted small" role="status"></span></p>
+        </section>
+        <!-- T130 (owner request): the news, stocks and sports tickers (web/ticker-settings.js, src/tickers.ts). -->
+        <section class="settings-page" data-page="you-tickers" data-group="You" data-title="Tickers" hidden>
+      <p class="muted small">Slim lines of headlines, prices and scores along the bottom of the chat, Today and Calendar. Each is off until you turn it on, and nothing is fetched while it is off. Each companion keeps her own choices.</p>
+      <p id="tk-private" class="small callout-warn" role="note" hidden>“Nothing leaves this computer” is on, so the tickers can’t fetch anything. They show a paused line until you turn it off.</p>
+      <div id="tk-set" class="tk-set" data-nodirty data-noauto>
+      <div class="ap-group tk-set-group" role="group" aria-labelledby="tk-g-news">
+        <div class="ap-group-h tk-set-h"><h3 id="tk-g-news">News <button type="button" class="tip" data-tip="Headlines from public news feeds, newest first. Click one to read it on the source's site in a new tab. Updated about every 10 minutes.">?</button></h3></div>
+        <div class="tk-set-body">
+        <label class="row"><input id="tk-news-on" type="checkbox"> Show the news ticker</label>
+        <label>Speed
+          <select id="tk-news-speed"><option value="slow">Slow</option><option value="medium">Medium (default)</option><option value="fast">Fast</option></select>
+        </label>
+        <fieldset class="tk-set-checks"><legend>Sources</legend><div id="tk-news-sources" class="tk-checks"></div></fieldset>
+        <fieldset class="tk-set-checks"><legend>Categories</legend><div id="tk-news-cats" class="tk-checks"></div></fieldset>
+        <p class="muted small">A source without any of the categories you picked shows its main headlines.</p>
+        <div class="tk-add-row">
+          <label>Your own feed <input id="tk-news-feed" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/feed.xml"></label>
+          <button id="tk-news-feed-add" type="button" class="ghost small">Add</button>
+        </div>
+        <ul id="tk-news-custom" class="tk-chips" aria-label="Your own feeds"></ul>
+        </div>
+      </div>
+      <div class="ap-group tk-set-group" role="group" aria-labelledby="tk-g-stocks">
+        <div class="ap-group-h tk-set-h"><h3 id="tk-g-stocks">Stocks <button type="button" class="tip" data-tip="Prices from Yahoo Finance and Nasdaq, free and with no key. They can be delayed up to 15 minutes. Updated about every 90 seconds while the US market is open, rarely when it is closed.">?</button></h3></div>
+        <div class="tk-set-body">
+        <label class="row"><input id="tk-st-on" type="checkbox"> Show the stocks ticker</label>
+        <label>Speed
+          <select id="tk-st-speed"><option value="slow">Slow</option><option value="medium">Medium (default)</option><option value="fast">Fast</option></select>
+        </label>
+        <fieldset class="tk-set-checks"><legend>Show</legend>
+          <div class="tk-checks">
+          <label class="row"><input id="tk-st-indices" type="checkbox"> Major indexes</label>
+          <label class="row"><input id="tk-st-active" type="checkbox"> Most active</label>
+          <label class="row"><input id="tk-st-gainers" type="checkbox"> Biggest gainers</label>
+          <label class="row"><input id="tk-st-losers" type="checkbox"> Biggest losers</label>
+          </div>
+        </fieldset>
+        <label>How many from each list
+          <select id="tk-st-count"><option value="3">3</option><option value="5">5 (default)</option><option value="8">8</option><option value="10">10</option></select>
+        </label>
+        <div class="tk-add-row">
+          <label>My symbols <input id="tk-st-symbol" autocomplete="off" spellcheck="false" maxlength="15"></label>
+          <button id="tk-st-symbol-add" type="button" class="ghost small">Add</button>
+        </div>
+        <ul id="tk-st-symbols" class="tk-chips" aria-label="My symbols"></ul>
+        </div>
+      </div>
+      <div class="ap-group tk-set-group" role="group" aria-labelledby="tk-g-sports">
+        <div class="ap-group-h tk-set-h"><h3 id="tk-g-sports">Sports <button type="button" class="tip" data-tip="Scores and game times from ESPN, free and with no key. Updated every minute while a game is on, less often otherwise. Click a game for the details.">?</button></h3></div>
+        <div class="tk-set-body">
+        <label class="row"><input id="tk-sp-on" type="checkbox"> Show the sports ticker</label>
+        <label>Speed
+          <select id="tk-sp-speed"><option value="slow">Slow</option><option value="medium">Medium (default)</option><option value="fast">Fast</option></select>
+        </label>
+        <label>Games
+          <select id="tk-sp-show"><option value="live">Only games on now</option><option value="today">Today’s games (default)</option><option value="upcoming">Today’s and upcoming games</option></select>
+        </label>
+        <label class="row"><input id="tk-sp-pin" type="checkbox"> Favorite teams first</label>
+        <fieldset class="tk-set-checks"><legend>Leagues</legend><div id="tk-sp-leagues" class="tk-leagues"></div></fieldset>
+        <fieldset class="tk-set-checks"><legend>Favorite teams</legend>
+          <p class="muted small">Their games are marked in your color.</p>
+          <div class="tk-add-row">
+            <label>League <select id="tk-sp-fav-league"></select></label>
+            <label>Team <input id="tk-sp-fav-q" type="search" autocomplete="off" spellcheck="false" placeholder="Search a team"></label>
+          </div>
+          <ul id="tk-sp-fav-results" class="tk-results" aria-label="Teams found"></ul>
+          <ul id="tk-sp-favs" class="tk-chips" aria-label="Favorite teams"></ul>
+        </fieldset>
+        </div>
+      </div>
+      <p class="small"><span id="tk-status" class="muted small" role="status"></span></p>
+      </div>
         </section>
         <section class="settings-page" data-page="you-briefing" data-group="You" data-title="Briefing and reminders" hidden>
       <p class="muted small page-lead">Once a day at the time you pick, Sara sends a short message with the weather and what's on your list (due to-dos and reminders). It arrives like her other messages: in chat, as a notification and on Telegram/Discord if linked. Weather comes from Open-Meteo (free, no account).</p>

@@ -1,0 +1,112 @@
+/* T130 (owner request): the tickers along the bottom of the chat column (web/tickers.js) and their
+   Settings page. One slim bar per ticker; Today and Calendar end above them. Theme tokens only.
+   One animation per bar: a transform on a doubled track (no layout work while it runs). */
+
+/* ---------- The dock ---------- */
+#chat { --tk-bar-h: 30px; }
+.tk-dock { position: relative; z-index: 21; flex: none; display: grid; border-top: 1px solid var(--line); background: var(--surface-1); color: var(--text-1); font-size: 12.5px; line-height: 1.2; }
+.tk-dock[hidden] { display: none; }
+#chat.has-tickers { --tk-h: calc(var(--tk-n, 0) * (var(--tk-bar-h) + 1px)); }
+#chat.has-tickers > dialog.today-view, #chat.has-tickers > #calendar.cal-view { bottom: var(--tk-h); }
+/* Today and Calendar hide the rest of the chat column (polish.css, calendar.css); the tickers stay. */
+html.today-open #chat > #ticker-dock, html.cal-open #chat > #ticker-dock, html.today-open #chat > #tk-pop, html.cal-open #chat > #tk-pop { visibility: visible; }
+
+/* ---------- One bar ---------- */
+.tk-bar { display: flex; align-items: stretch; height: var(--tk-bar-h); min-width: 0; }
+.tk-bar + .tk-bar { border-top: 1px solid var(--line); }
+.tk-label { flex: none; display: inline-flex; align-items: center; gap: var(--s-15); min-width: 76px; min-height: 0; height: 100%; margin: 0; padding: 0 var(--s-3); border: 0; border-right: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: inset 2px 0 0 var(--accent-solid); color: var(--accent-text); font: inherit; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; cursor: pointer; }
+.tk-label:hover { background: var(--accent-soft); }
+.tk-label:focus-visible, .tk-item:focus-visible, .tk-step:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: -2px; }
+.tk-bar.tk-paused .tk-label { color: var(--text-3); }
+.tk-label.tk-switch::after { content: '›'; font-size: 13px; font-weight: 400; color: var(--text-3); }
+/* Live (a game on, the market open): one still dot, no pulsing. */
+.tk-bar.tk-live .tk-label::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+.tk-bar[data-kind="sports"].tk-live .tk-label::before { background: var(--danger); }
+
+.tk-view { position: relative; flex: 1 1 auto; min-width: 0; height: 100%; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, black 20px, black calc(100% - 20px), transparent); mask-image: linear-gradient(90deg, transparent, black 20px, black calc(100% - 20px), transparent); }
+.tk-track { display: flex; width: max-content; height: 100%; }
+.tk-track.tk-run { animation: tk-scroll var(--tk-dur, 40s) linear infinite; will-change: transform; }
+@keyframes tk-scroll { to { transform: translate3d(-50%, 0, 0); } }
+.tk-bar:hover .tk-run, .tk-bar:focus-within .tk-run, .tk-bar.tk-paused .tk-run, .tk-bar.tk-held .tk-run { animation-play-state: paused; }
+/* Keyboard: the bar stands still and scrolls to the focused item. */
+.tk-bar.tk-manual .tk-run { animation: none; }
+.tk-bar.tk-manual .tk-view { overflow-x: auto; scrollbar-width: none; }
+.tk-bar.tk-manual .tk-view::-webkit-scrollbar { display: none; }
+.tk-list { display: flex; align-items: stretch; height: 100%; padding-right: var(--s-6); }
+.tk-list > [hidden] { display: none; }
+
+.tk-item { display: inline-flex; align-items: center; gap: var(--s-15); min-height: 0; height: 100%; margin: 0; padding: 0 var(--s-3); border: 0; border-radius: 0; background: none; color: var(--text-1); font: inherit; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.tk-item + .tk-item { box-shadow: inset 1px 0 0 var(--line); }
+.tk-item:hover { background: var(--accent-soft); }
+.tk-news:hover .tk-title { text-decoration: underline; text-underline-offset: 2px; }
+.tk-src, .tk-lg { color: var(--text-3); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.tk-group { display: inline-flex; align-items: center; align-self: center; margin: 0 var(--s-1) 0 var(--s-3); padding: 2px var(--s-2); border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-text); font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.tk-sym { font-weight: 600; }
+.tk-price, .tk-chg, .tk-score { font-variant-numeric: tabular-nums; }
+.tk-price { color: var(--text-2); }
+.tk-arrow { margin-right: 2px; font-size: 8px; vertical-align: 1px; }
+.tk-up .tk-chg { color: var(--success); }
+.tk-down .tk-chg { color: var(--danger); }
+.tk-flat .tk-chg { color: var(--text-3); }
+.tk-side { display: inline-flex; align-items: center; gap: var(--s-1); }
+.tk-side + .tk-side::before { content: '·'; margin-right: var(--s-1); color: var(--text-3); }
+.tk-score { font-weight: 700; }
+.tk-post .tk-side:not(.tk-won) { color: var(--text-2); }
+.tk-won .tk-abbr { font-weight: 700; }
+.tk-detail { color: var(--text-3); font-size: 11.5px; }
+.tk-game.tk-in .tk-detail { color: var(--danger); font-weight: 600; }
+.tk-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--danger); }
+/* A favorite team's game: the accent, as a soft fill and an underline. */
+.tk-game.tk-fav { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent-solid); }
+.tk-game.tk-fav .tk-abbr { color: var(--accent-text); }
+.tk-empty { display: inline-flex; align-items: center; height: 100%; padding: 0 var(--s-3); color: var(--text-3); white-space: nowrap; }
+
+.tk-meta { flex: none; display: inline-flex; align-items: center; max-width: 34%; padding: 0 var(--s-3); border-left: 1px solid var(--line); color: var(--text-3); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-stale .tk-meta { color: var(--warn); }
+.tk-meta[hidden] { display: none; }
+
+/* Reduced motion: one item at a time, with back and next. */
+.tk-steps { display: none; flex: none; }
+.tk-stepping .tk-steps { display: flex; }
+.tk-stepping .tk-view { -webkit-mask-image: none; mask-image: none; }
+.tk-step { min-width: 30px; min-height: 0; height: 100%; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; color: var(--text-2); font-size: 15px; cursor: pointer; }
+.tk-step:hover { background: var(--accent-soft); color: var(--text-1); }
+
+/* ---------- The detail popover (a stock or a game) ---------- */
+.tk-pop { position: fixed; z-index: 70; width: min(300px, calc(100vw - 16px)); padding: var(--s-3) var(--s-4); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface-2); box-shadow: var(--shadow-2); color: var(--text-1); font-size: 13px; }
+.tk-pop[hidden] { display: none; }
+.tk-pop p { margin: 0 0 var(--s-15); }
+.tk-pop-x { position: absolute; top: var(--s-1); right: var(--s-1); min-width: 32px; min-height: 32px; }
+.tk-pop-h { padding-right: var(--s-6); color: var(--text-2); }
+.tk-pop-h strong { color: var(--text-1); }
+.tk-pop-big { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tk-pop-big .tk-chg { font-size: 13px; }
+.tk-pop-team { display: flex; align-items: baseline; gap: var(--s-1); }
+.tk-pop-team.tk-won { font-weight: 600; }
+.tk-pop-score { margin-left: auto; font-variant-numeric: tabular-nums; }
+.tk-pop-meta { color: var(--text-3); font-size: 12px; }
+.tk-pop-fav { color: var(--accent-text); font-size: 12px; font-weight: 600; }
+.tk-pop-link { display: inline-block; margin-top: var(--s-1); color: var(--accent-text); }
+
+/* ---------- Phones: one bar at a time; its label switches to the next ---------- */
+@media (max-width: 720px) {
+  #chat { --tk-bar-h: 34px; }
+  .tk-label { min-width: 0; padding: 0 var(--s-25); }
+  .tk-meta { max-width: 24%; padding: 0 var(--s-2); }
+}
+
+/* ---------- Settings → You → Tickers ---------- */
+.tk-set { display: grid; gap: var(--s-3); }
+.tk-set-body { display: grid; gap: var(--s-3); padding: var(--s-3) var(--s-4); }
+.tk-set-checks { margin: 0; padding: 0; border: 0; min-width: 0; }
+.tk-set-checks > legend { padding: 0; margin-bottom: var(--s-15); font-size: 13px; font-weight: 600; }
+.tk-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--s-1) var(--s-3); }
+.tk-leagues { display: grid; gap: var(--s-3); }
+.tk-league-h { margin: 0 0 var(--s-1); color: var(--text-3); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.tk-add-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2); }
+.tk-add-row > label { flex: 1 1 200px; min-width: 0; }
+.tk-chips, .tk-results { display: flex; flex-wrap: wrap; gap: var(--s-15); margin: 0; padding: 0; list-style: none; }
+.tk-chips:empty, .tk-results:empty { display: none; }
+.tk-chip { display: inline-flex; align-items: center; gap: var(--s-1); max-width: 100%; padding: 2px 2px 2px var(--s-3); border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface-0); font-size: 12.5px; }
+.tk-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-chip-x { min-width: 32px; min-height: 32px; padding: 0; border-radius: var(--r-pill); }

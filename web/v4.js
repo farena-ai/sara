@@ -14,6 +14,7 @@
 // chips and cards that need them simply stay hidden.
 import { t } from './naming.js';
 import { renderMemorySlot } from './memory-map.js';
+import { initQuota, quotaKick } from './quota.js';
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 20_000;
@@ -293,7 +294,11 @@ export function v4Kick() {
   renderStrip();
   clearTimeout(ui.kick);
   ui.forceMem = true;
-  ui.kick = setTimeout(() => void refresh(), 600);
+  ui.kick = setTimeout(() => {
+    void refresh();
+    // T131: a reply is where most quota numbers come from.
+    void quotaKick();
+  }, 600);
 }
 
 // ---------- accent hue for a custom colour picked after the page loaded ----------
@@ -459,6 +464,8 @@ export function initV4(ctx) {
   syncHue();
   applyGlance();
   startField();
+  // T131: the subscription quota meters (web/quota.js).
+  initQuota({ api: ctx.api });
   void refresh();
   ui.timer = setInterval(() => void refresh(), POLL_MS);
   document.addEventListener('visibilitychange', () => {

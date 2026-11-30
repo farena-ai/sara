@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?><rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+    <channel>
+        <title><![CDATA[BBC News]]></title>
+        <description><![CDATA[BBC News - News Front Page]]></description>
+        <link>https://www.bbc.co.uk/news</link>
+        <image>
+            <url>https://news.bbcimg.co.uk/nol/shared/img/bbc_news_120x60.gif</url>
+            <title>BBC News</title>
+            <link>https://www.bbc.co.uk/news</link>
+        </image>
+        <generator>RSS for Node</generator>
+        <lastBuildDate>Mon, 30 Nov 2026 11:05:37 GMT</lastBuildDate>
+        <atom:link href="https://feeds.bbci.co.uk/news/rss.xml" rel="self" type="application/rss+xml"/>
+        <copyright><![CDATA[Copyright: (C) British Broadcasting Corporation, see https://www.bbc.co.uk/usingthebbc/terms-of-use/#15metadataandrssfeeds for terms and conditions of reuse.]]></copyright>
+        <language><![CDATA[en-gb]]></language>
+        <ttl>15</ttl>
+        <item>
+            <title><![CDATA[Watch: Spain's far right eyeing role in power for first time in 51 years]]></title>
+            <description><![CDATA[Spain's People's Party and the far-right Vox party are on track to hold a majority of seats if they agree to a coalition.]]></description>
+            <link>https://www.bbc.co.uk/news/videos/c65y190jx9gqo?at_medium=RSS&amp;at_campaign=rss</link>
+            <guid isPermaLink="false">https://www.bbc.co.uk/news/videos/c65y190jx9gqo#1</guid>
+            <pubDate>Mon, 30 Nov 2026 06:03:19 GMT</pubDate>
+            <media:thumbnail width="240" height="135" url="https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/f9d9/live/eca799e0-eca2-11f1-99b6-a35a62fa4264.jpg"/>
+        </item>
+<item>
+            <title><![CDATA[I saved my own grandchild from dying at scandal-hit maternity unit]]></title>
+            <description><![CDATA[Eight current and former staff have also spoken out, with one warning women and babies are 'still at risk'.]]></description>
+            <link>https://www.bbc.co.uk/news/articles/cmq5v8e42j4jo?at_medium=RSS&amp;at_campaign=rss</link>
+            <guid isPermaLink="false">https://www.bbc.co.uk/news/articles/cmq5v8e42j4jo#1</guid>
+            <pubDate>Mon, 30 Nov 2026 06:02:51 GMT</pubDate>
+            <media:thumbnail width="240" height="135" url="https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/08ad/live/d718f040-eca9-11f1-b49d-d3d9eece4b14.jpg"/>
+        </item>
+<item>
+            <title><![CDATA[Chancellor to advise households to consider fixing energy prices ahead of January increase]]></title>
+            <description><![CDATA[John Healey's rare intervention comes ahead of a substantial increase in the price cap in January.]]></description>
+            <link>https://www.bbc.co.uk/news/articles/cm4gnp924ed8o?at_medium=RSS&amp;at_campaign=rss</link>
+            <guid isPermaLink="false">https://www.bbc.co.uk/news/articles/cm4gnp924ed8o#1</guid>
+            <pubDate>Mon, 30 Nov 2026 09:13:09 GMT</pubDate>
+            <media:thumbnail width="240" height="135" url="https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/8c9e/live/cd15f170-ec67-11f1-a094-5fdc692f3e33.jpg"/>
+        </item>
+<item>
+            <title><![CDATA[Huw Edwards documentary does him few favours - and leaves questions for Channel 4]]></title>
+            <description><![CDATA[The BBC's media editor Katie Razzall questions the public interest in the documentary about the disgraced former presenter.]]></description>
+            <link>https://www.bbc.co.uk/news/articles/cqy7re6378k8o?at_medium=RSS&amp;at_campaign=rss</link>
+            <guid isPermaLink="false">https://www.bbc.co.uk/news/articles/cqy7re6378k8o#1</guid>
+            <pubDate>Sun, 29 Nov 2026 20:01:22 GMT</pubDate>
+            <media:thumbnail width="240" height="134" url="https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/9ee4/live/23062040-ec32-11f1-8af5-9744093ca9e9.jpg"/>
+        </item>
+<item>
+            <title><![CDATA[BBC Sound of 2027: Meet your new favourite artists]]></title>
+            <description><![CDATA[The annual list tips the musicians who could become household names in the next 12 months.]]></description>
+            <link>https://www.bbc.co.uk/news/articles/ck1wr39prelgo?at_medium=RSS&amp;at_campaign=rss</link>
+            <guid isPermaLink="false">https://www.bbc.co.uk/news/articles/ck1wr39prelgo#1</guid>
+            <pubDate>Mon, 30 Nov 2026 09:29:47 GMT</pubDate>
+            <media:thumbnail width="240" height="135" url="https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/e50c/live/5c81e220-ea82-11f1-a094-5fdc692f3e33.jpg"/>
+        </item>
+    </channel>
+</rss>
