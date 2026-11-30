@@ -33,7 +33,7 @@ test('--describe needs no server or key, and never contacts anything', async () 
   assert.equal(out[0].result.protocolVersion, '2025-06-18');
   assert.equal(out[1].result.tools.length, DESCRIBE_TOOLS.length);
   assert.equal(out[2].result.isError, true);
-  assert.match(out[2].result.content[0].text, /no Sara server behind it/);
+  assert.match(out[2].result.content[0].text, /no Noetrel server behind it/);
   assert.equal(out[3].error.code, -32601);
   assert.equal(fetched, 0);
 });

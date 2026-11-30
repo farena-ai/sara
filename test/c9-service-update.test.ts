@@ -78,7 +78,7 @@ test('Sara\'s side: with the Sara Update task, Update now downloads, checks, lea
     const done = u.status();
     assert.equal(done.state, 'updating', done.message);
     assert.equal(done.via, 'service-task');
-    assert.match(done.message, /Windows is installing Sara 2\.87\.0 for the Sara service/);
+    assert.match(done.message, /Windows is installing Noetrel 2\.87\.0 for its Windows service/);
     assert.equal(runs, 1, 'the task was started once');
     assert.deepEqual(launched, [], 'no runner from the data folder: the task runs the one in the program folder');
     const req = JSON.parse(readFileSync(join(dir, 'updates', REQUEST_FILE), 'utf8'));

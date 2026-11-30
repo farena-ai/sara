@@ -1,3 +1,5 @@
+import './env-alias.ts'; // T128: NOETREL_X also sets SARA_X, before anything reads the environment
+import { aliasHeaders } from './header-alias.ts';
 import { CalendarLinks } from './calendar-links.ts';
 import { DEFAULT_IDENTITY, gitAuthorName } from './identity.ts';
 import { asyncAutoBackupTick, beginBackupShutdown } from './backup-async.ts';
@@ -213,6 +215,7 @@ import { installCompanionSwitch } from './companion-switch.ts';
 import { ReadTogether } from './read-together.ts';
 import { createScrapbookTool, Scrapbook } from './scrapbook.ts';
 import { createMomentsTool, MomentsStore, MomentsWorker } from './moments.ts';
+import { migrateNameFirst } from './name-first.ts';
 import { migrateProviderLabels, migrateSkillSaveDefault, type Settings, SettingsStore, StartupError } from './settings.ts';
 import { AuditTrail, setAuditTrail } from './audit-trail.ts';
 import { PolicyStore, setPolicy } from './policy-profile.ts';
@@ -535,6 +538,8 @@ const settings = new SettingsStore(dataDir);
 if (settings.get().deviceApproval === undefined) settings.update({ deviceApproval: initialDeviceApproval(existingInstall) });
 // G2: longer coding turns on models with no per-use cost: on for a first start; an existing install keeps its limits and gets one offer line.
 migrateLongRuns(settings, existingInstall || hadSettings);
+// T126: a brand-new install asks for her name first (src/name-first.ts); an existing one is never asked.
+migrateNameFirst(settings, existingInstall || hadSettings);
 {
   const renamed = migrateProviderLabels(settings.get());
   if (renamed) settings.update({ providers: renamed.providers });
@@ -2385,6 +2390,7 @@ async function spaceBySignIn(req: IncomingMessage): Promise<Space | undefined> {
 // Phase 31: one front server; each request goes to the right companion (see pickCompanion).
 // Phase 71: first the person's space, then the companion inside it.
 const server = createServer((req, res) => {
+  aliasHeaders(req); // T128: x-noetrel-* is read as x-sara-* (before the companion is picked)
   const known = spaceByCredential(req);
   if (known) return void pickCompanion(known.companions, req).server.emit('request', req, res);
   if (!memberSpaces.size) return void pickCompanion(companions, req).server.emit('request', req, res);
@@ -2397,6 +2403,7 @@ const server = createServer((req, res) => {
   );
 });
 server.on('upgrade', (req, socket, head) => {
+  aliasHeaders(req);
   pickCompanion((spaceByCredential(req) ?? ownerSpace).companions, req).server.emit('upgrade', req, socket, head);
 });
 

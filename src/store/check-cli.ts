@@ -6,6 +6,7 @@
 // author's computer and Sara's install) with the smoke test under bubblewrap when it works inside the
 // unit, else under Node's permissions with the unit's PrivateNetwork as the fence (the report says
 // which), and writes result.json for the hub to read. It never reads the hub's or Sara's data.
+import '../env-alias.ts'; // T128: NOETREL_X also sets SARA_X, before anything reads the environment
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

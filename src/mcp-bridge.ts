@@ -21,6 +21,10 @@ import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
+// T128: NOETREL_X also sets SARA_X (the new name wins). This file is standalone, so the same
+// step as src/env-alias.ts is written out here; it runs before anything below reads the environment.
+for (const [k, v] of Object.entries(process.env)) if (k.startsWith('NOETREL_') && k.length > 8 && v !== undefined) process.env[`SARA_${k.slice(8)}`] = v;
+
 interface Options {
   server: string;
   key: string;
@@ -29,7 +33,7 @@ interface Options {
 }
 
 function usage(msg: string): never {
-  process.stderr.write(`sara-mcp: ${msg}\nUse: node sara-mcp.ts --server https://<her address> [--key-file <file>]  (or set SARA_URL and SARA_API_KEY), or --server <name> of a server saved by sara-chat\n`);
+  process.stderr.write(`sara-mcp: ${msg}\nUse: node sara-mcp.ts --server https://<your server address> [--key-file <file>]  (or set SARA_URL and SARA_API_KEY), or --server <name> of a server saved by sara-chat\n`);
   process.exit(2);
 }
 
@@ -847,7 +851,7 @@ export const DESCRIBE_TOOLS = [
 const DESCRIBE_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
 /** Sara's version, for --describe when no package.json is next to this file. Kept equal to package.json by a test. */
-export const SARA_VERSION = '3.61.0';
+export const SARA_VERSION = '3.62.0';
 
 /** Sara's real version: package.json next to the repo when this runs from a checkout, else SARA_VERSION. */
 export function describeVersion(): string {
@@ -864,9 +868,9 @@ export function describeVersion(): string {
  * `serverInfo.name` stays 'sara' forever (MCP clients key on their own config, never on it); the title
  * is the companion's name, which only her server knows: with no server behind it (--describe), the product's.
  */
-export const BRIDGE_BRAND = 'Sara';
+export const BRIDGE_BRAND = 'Noetrel';
 export const MCP_SERVER_ID = 'sara';
-const CONNECT_HINT = 'This is the Sara MCP bridge in --describe mode, with no Sara server behind it. Run your own Sara (https://github.com/farena-ai/sara), make an API key in Settings → Connections → Apps and services → Other apps, and start the bridge with --server https://<her address> and SARA_API_KEY.';
+const CONNECT_HINT = `This is the ${BRIDGE_BRAND} MCP bridge in --describe mode, with no ${BRIDGE_BRAND} server behind it. Run your own ${BRIDGE_BRAND} (https://github.com/farena-ai/noetrel), make an API key in Settings → Connections → Apps and services → Other apps, and start the bridge with --server https://<your server address> and SARA_API_KEY.`;
 
 /** --describe: answers locally, never contacts anything. */
 export function describeAnswer(msg: { id?: unknown; method?: unknown; params?: Record<string, unknown> }): unknown {

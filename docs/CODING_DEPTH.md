@@ -65,7 +65,7 @@ the servers found.
 
 A server starts on first use per project and language, stops after 5 minutes idle, at most four run
 at once, each request has a 15-second limit, and Node-based servers get a 1.5 GB memory limit (on
-Linux any server is stopped past it). Servers get a clean environment, never Sara's keys. Without a
+Linux any server is stopped past it). Servers get a clean environment, never Noetrel's keys. Without a
 server she says so and falls back to reading and searching. **Settings → Connections → Apps and services → GitHub → Her
 commits** lists which servers this computer has.
 

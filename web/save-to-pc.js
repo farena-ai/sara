@@ -129,7 +129,7 @@ export function fillSaveSettings(p) {
     label.append(box, ` ${t('Put her documents in a folder automatically')} `);
     const tip = el('button', 'tip', '?');
     tip.type = 'button';
-    tip.dataset.tip = t('Each new document she makes is saved there too, and a message says where. The folder stays on this computer; her server never learns it.');
+    tip.dataset.tip = t('Each new document she makes is saved there too, and a message says where. The folder stays on this computer; the server never learns it.');
     label.append(tip);
     const where = el('span', 'muted small');
     where.id = 'dk-save-where';

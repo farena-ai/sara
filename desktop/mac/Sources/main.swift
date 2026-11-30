@@ -88,7 +88,7 @@ button.choice:hover{border-color:var(--accent);background:var(--panel-2);filter:
 /// The style plus the theme the page last said and the note that these pages draw the title strip.
 var pageStyle: String { pageCSS + Shell.localPageScript }
 
-/// Her picture at the top of these pages (PageLogo.swift is made by scripts/make-app-icons.py).
+/// The product mark at the top of these pages (PageLogo.swift is made by scripts/brand-icons.py).
 let pageLogo = "<img class=logo alt='' src='\(pageLogoDataURL)'>"
 
 /// A page that only says what's happening ("Starting Sara…").
@@ -186,7 +186,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     makeWebView(store: Servers.dataStore(current), for: current?.id)
 
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    if let img = NSImage(systemSymbolName: "heart.circle", accessibilityDescription: "Sara") {
+    // The product mark as a template image (scripts/brand-icons.py), so macOS colours it for the menu bar.
+    if let img = NSImage(named: "TrayTemplate") ?? NSImage(systemSymbolName: "heart.circle", accessibilityDescription: "Sara") {
       img.isTemplate = true
       statusItem.button?.image = img
     } else { statusItem.button?.title = "S" }

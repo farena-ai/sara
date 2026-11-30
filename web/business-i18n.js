@@ -1,9 +1,13 @@
+import { withBrand } from './identity.js';
+
 let dictionary = {};
-export const t = (text, values = {}) => (dictionary[text] || text).replace(/\{(\w+)\}/g, (match, key) => String(values[key] ?? match));
+// The product's name ({brand}) is filled after the lookup, so translations keep the placeholder (src/identity.ts).
+export const t = (text, values = {}) => withBrand(dictionary[text] || text).replace(/\{(\w+)\}/g, (match, key) => String(values[key] ?? match));
 export async function initializeLanguage() {
   const language = sessionStorage.getItem('business-language') || 'en';
   if (language !== 'en') { const response = await fetch(`/i18n/${encodeURIComponent(language)}.json`); if (response.ok) dictionary = await response.json(); }
   document.documentElement.lang = language;
+  document.title = withBrand('{brand} · ') + t('Team workspace');
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
   for (const node of nodes) {

@@ -1,12 +1,12 @@
 # Compliance design
 
-Owner decision: Sara follows the law; this is not optional. This file records how the design meets
+Owner decision: Noetrel follows the law; this is not optional. This file records how the design meets
 the companion-chatbot rules we know of as of October 2026. **It is not legal advice. Get a lawyer's
 review before public release.**
 
-## Rules that apply to Sara
+## Rules that apply to Noetrel
 
-| Rule | Requirement | How Sara meets it |
+| Rule | Requirement | How Noetrel meets it |
 |---|---|---|
 | California SB 243 (companion chatbots, effective 2026-01-01) | Clear notice that the user is talking to AI where a reasonable person could be misled; protocol for suicidal ideation/self-harm including referral to crisis services; extra protections and 3-hour break reminders for known minors; annual reporting of crisis referrals (from July 2027) | Disclosure screen before first use, AI badge always visible in the UI, disclosure notice at session start and every 3 hours; crisis detection → resources (988) + care instruction to the model; counts of crisis referrals stored without message content (`/api/safety/stats`) |
 | New York companion-model law (effective 2025-11-05) | Detect and respond to suicidal ideation (referral to crisis services); notify the user that it is AI at the start of an interaction and at least every 3 hours | Same mechanisms as above |
@@ -40,7 +40,7 @@ at release.
 - While Adult mode is off, explicit intimacy levels and adult-only looks are refused, and a level
   saved earlier is held at "suggestive".
 - The first-use screen discloses mature content.
-- Cloud providers (OpenAI, Anthropic, xAI) enforce their own content rules regardless of Sara; adult
+- Cloud providers (OpenAI, Anthropic, xAI) enforce their own content rules regardless of Noetrel; adult
   content in practice runs on local/open models the owner chooses (Phase 4 routing).
 - In shared spaces (Discord/Telegram groups) adult content is limited to the owner's DMs, Discord
   channels Discord marks NSFW, and Discord channels / Telegram groups the owner lists as adult

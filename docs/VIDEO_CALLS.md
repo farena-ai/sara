@@ -70,7 +70,7 @@ call has that member's own rules, never the owner's.
 - **Classic call:** a tool that needs your OK shows its card on the call screen and she says
   *"I need your OK for that. It is on your screen."* Only a tap answers it. Talking over her, hanging
   up, or two minutes without a tap cancels it (she says so); nothing runs after the call.
-- **Live call:** her tools are offered to the voice service, which only asks; Sara's server decides
+- **Live call:** her tools are offered to the voice service, which only asks; Noetrel's server decides
   with your auto/ask/never rules and runs it. Cards work the same way: a tap, never a spoken "yes".
   A tool starts only after your words are final. Each result is noted in the chat. Commands, her
   hands on your computer and SSH stay in the chat. On a voice service without tool calling the call
@@ -102,7 +102,7 @@ now and asks her what she thinks. *Camera pictures per call* caps a call at 20, 
 ### What is sent where
 
 - The app takes a still from the camera, shrinks it to at most **512 pixels** on its long side and
-  sends it as a JPEG to **your Sara server** (the one you're using), only while the camera is on and
+  sends it as a JPEG to **your Noetrel server** (the one you're using), only while the camera is on and
   only when she can see it. Nothing is sent for a self-view.
 - **Live call (OpenAI):** the server passes it straight to the call, with a short note that it is from
   your camera. **Classic call:** the server keeps only the newest picture **in memory** for up to 30
@@ -135,9 +135,9 @@ The server refuses camera pictures (and the screen says why):
 - **iPhone app:** iOS asks for the camera the first time (the camera is used only for photos you send
   and, if you turn it on, video calls). As on Android, a video call runs in the app's page; the
   locked-screen call screen (CallKit) is for voice calls.
-- **Windows app:** the camera and microphone are allowed for your Sara server only (WebView2).
+- **Windows app:** the camera and microphone are allowed for your Noetrel server only (WebView2).
 - **Mac app:** macOS asks for the camera the first time (the microphone as before); allowed for your
-  Sara server only.
+  Noetrel server only.
 
 ## For developers
 

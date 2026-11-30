@@ -1,12 +1,12 @@
-# Host a Sara for a friend (W2.3)
+# Host a Noetrel server for a friend (W2.3)
 
-Give a friend their own Sara on your server. It is not a household membership: no shared boards, no
+Give a friend their own Noetrel on your server. It is not a household membership: no shared boards, no
 Family, no shared sign-in rules or member tools. They bring their own model and set their own spending
 limit. You see only how much they use it, and you can pause or remove it.
 
 ## For the owner
 
-1. **Settings → Household → People on this server → Host a Sara for a friend.**
+1. **Settings → Household → People on this server → Host a Noetrel server for a friend.**
 2. Type their name (a label only you see), pick how long the invite works, tick **This person is 18 or
    older**, and press **Make invite link**. Send them the link (or the QR code) privately. It works once.
 3. Their card shows **On / Paused / Closing** and their totals for the last 7 days: messages, tokens and
@@ -22,7 +22,7 @@ limit. You see only how much they use it, and you can pause or remove it.
    (OpenRouter, OpenAI, Ollama Cloud, or a model on your own computer), your API key and the model's name.
    The address must be on the internet (W5.1): a hosted Sara can't reach addresses on the server or its
    network. A model on your own computer needs an address the internet can reach (a tunnel). The owner can
-   share a model server running on the server itself by starting Sara with `SARA_HOSTED_LOCAL_MODELS=1`.
+   share a model server running on the server itself by starting Noetrel with `SARA_HOSTED_LOCAL_MODELS=1`.
 3. **Your spending limit:** dollars per day and per month (0 = no limit). At the limit, paid calls stop.
 4. **Download my data** takes everything with you at any time.
 

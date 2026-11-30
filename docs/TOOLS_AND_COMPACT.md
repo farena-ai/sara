@@ -14,7 +14,7 @@ recording stand-in model, `o200k_base` tokens of the exact request):
 | Fresh install | coding | 67 · 9,603 + 3,282 = 12,885 | 23 · 2,839 + 3,516 = 6,355 (−51 %) |
 | + GitHub, Playwright, files, memory MCP servers | everyday | 141 · 20,640 + 2,836 = 23,476 | 18 · 2,778 + 2,660 = 5,438 (−77 %) |
 | + the four servers | coding | 141 · 20,640 + 3,850 = 24,490 | 23 · 2,839 + 3,486 = 6,325 (−74 %) |
-| + the four servers, "open an issue on the Sara repo" | everyday | 141 · 20,640 + 3,077 = 23,717 | 30 · 4,489 + 2,751 = 7,240 (−69 %) |
+| + the four servers, "open an issue on the Noetrel repo" | everyday | 141 · 20,640 + 3,077 = 23,717 | 30 · 4,489 + 2,751 = 7,240 (−69 %) |
 
 On a model on this computer the everyday list starts even smaller (14 tools, ≈ 4,900 tokens in all),
 with *Smaller list on models on this computer* on.
@@ -34,7 +34,7 @@ found or run.
 - In a chat: `/tools`, `/tools all`, `/tools lean`, `/tools +github`, `/tools -github`. The ring's sheet
   in the header shows "Tools: 23 of 142 offered · ≈ 2.9k tokens a step" and *What she has*.
 - The run view records, per step, which tools were offered, which were looked up and why.
-- Other apps (`/v1`, Sara as an MCP server) and group chats keep their full lists.
+- Other apps (`/v1`, Noetrel as an MCP server) and group chats keep their full lists.
 
 ## Tidying a long chat (`/compact`)
 

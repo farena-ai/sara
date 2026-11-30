@@ -5,6 +5,7 @@
 // while her Adult mode is off (always, for a new companion), and makes her with the same code as
 // POST /api/companions (retired again if the build throws). Nobody else is touched; no memory row
 // is written; skills only through their review cards; routines are offered, never switched on.
+import { BRAND } from '../identity.ts';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -313,7 +314,7 @@ export class PackInstaller {
     const m = report.pack!;
     const p = report.persona!;
     const running = this.d.saraVersion ?? this.d.app.pluginManager?.version ?? SARA_VERSION;
-    if (!saraSatisfies(running, m.sara)) throw Object.assign(new InstallError(400, 'sara', `This companion pack needs Sara ${m.sara.replace(/^>=\s*/, '')} or newer. Update Sara first.`), { report });
+    if (!saraSatisfies(running, m.sara)) throw Object.assign(new InstallError(400, 'sara', `This companion pack needs ${BRAND} ${m.sara.replace(/^>=\s*/, '')} or newer. Update ${BRAND} first.`), { report });
     while (staged.size >= MAX_STAGED) this.cancel(staged.keys().next().value!);
     const token = randomBytes(12).toString('base64url');
     const dir = join(this.stagingRoot, token);

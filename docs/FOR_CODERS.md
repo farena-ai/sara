@@ -2,17 +2,20 @@
 
 Sara writes, runs and tests code in a workspace per project, asks before anything risky, and shows
 what actually ran. This page gets you from install to a first green test run, then to the parts coders
-use most. New to Sara altogether? [Start here](START_HERE.md) covers the same first steps in more detail.
+use most. New to Noetrel altogether? [Start here](START_HERE.md) covers the same first steps in more detail.
 
 <p align="center"><a href="https://www.youtube.com/watch?v=7i48NiAq-jw&list=PLGtrs9BqXtM8&index=4"><img src="https://i.ytimg.com/vi/7i48NiAq-jw/mqdefault.jpg" alt="Video: Coding with Sara" width="320"></a><br><sub>Prefer to watch? <a href="https://www.youtube.com/watch?v=7i48NiAq-jw&list=PLGtrs9BqXtM8&index=4">Coding with Sara</a>.</sub></p>
 
 ## The short version
 
 ```sh
-git clone https://github.com/farena-ai/sara && cd sara
+git clone https://github.com/farena-ai/noetrel && cd noetrel
 npm ci
 npm start          # http://127.0.0.1:7860; the token is in the output
 ```
+
+The old `sara` command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara`
+image keep working.
 
 Node 24+, zero runtime dependencies, no build step. Other ways to install: [docs/INSTALL.md](INSTALL.md).
 
@@ -38,7 +41,7 @@ approval/privacy rules still apply. [Recovery details](RECOVERY.md).
 
 ## Pending approvals when settings change (2.66)
 
-An Allow applies to the action in its original chat context. Before it starts, Sara checks the
+An Allow applies to the action in its original chat context. Before it starts, Noetrel checks the
 current tool permission and the chat's workspace, privacy and other execution settings again.
 Turning a tool off or changing that context stops the stale action, including team helpers and
 applying a sandbox copy. Start a new request in the intended context to continue. Valid unchanged
@@ -104,7 +107,7 @@ and the chat shows **Also active on this project** under its header when another
 chats on the same workspace ran within the last 2 hours (or is running): its title, how long ago,
 and the files it touched (`*` = this chat touched the file too). Click the title to open that
 chat. Only titles, times and paths are shown, never message text. It is a note: nothing is locked,
-merged or asked again, and editors outside Sara show up on her next step, not instantly.
+merged or asked again, and editors outside Noetrel show up on her next step, not instantly.
 
 Check results now say what they ran on. In **Settings → Skills & tools → Check her edits** and on the goal
 chip a result reads `ran on a1b2c3d + 2 changed files, current`, or `stale since 14:02: HEAD
@@ -133,7 +136,7 @@ or 1024px and up), or says it's fixed or looks right now without a screenshot or
 
 - **Keep going until it's done:** `/goal make the tests pass` (or *+ → Keep going until it's done…*), then
   pick what has to pass under *Done when*: the project's tests, its build or lint, a command you type or a
-  reviewer model. She works in rounds and **Sara runs the check after each one**, not she; a red check
+  reviewer model. She works in rounds and **Noetrel runs the check after each one**, not she; a red check
   sends the real failure into the next round, and editing a test to go green ends as *done, review it*.
   Full guide: [GOALS.md](GOALS.md).
 - **Repeats:** `/loop every 10m for 2h: check the deploy and tell me if it's red`. Every repeat has an end
@@ -157,10 +160,10 @@ word for word and *Undo* brings it back. Private chats only ever use a model on 
 
 ## Get tools from the Store (2.57–2.61)
 
-*Settings → Skills & tools → Get more* is the signed Sara Store: tool servers such as a browser (Playwright),
+*Settings → Skills & tools → Get more* is the signed Noetrel Store: tool servers such as a browser (Playwright),
 GitHub, files on this computer and current docs (Context7), plus plugins and skills. A tool server's card
 shows the exact command (and its Windows form), what it needs and what it can reach; keys go to the vault
-and nothing switches on by itself. `sara pack` checks your own plugin, skill or tool server before you
+and nothing switches on by itself. `noetrel pack` checks your own plugin, skill or tool server before you
 submit it. Guide: [Store guide](STORE.md); servers over SSH: [SSH.md](SSH.md) (connect
 from a chat with one card since 2.52.1).
 
@@ -213,8 +216,8 @@ other chat apps ([CHATS.md](CHATS.md)). The table is generated from the app's ow
 | `/remember` | Save a note in her memory | You, in your own chats |
 | `/problems` | The latest type errors in this chat’s project (check, on, off) | You, in your own chats |
 | `/help` | What you can do here | You and household members |
-| `/bug` | Report a problem to the people who make Sara | You and household members |
-| `/idea` | Suggest something to the people who make Sara | You and household members |
+| `/bug` | Report a problem to the people who make Noetrel | You and household members |
+| `/idea` | Suggest something to the people who make Noetrel | You and household members |
 <!-- appmenu:end -->
 
 ## The harness, in one list

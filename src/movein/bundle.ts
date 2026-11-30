@@ -3,6 +3,7 @@
 // inflate with its own caps, so a bundle of several gigabytes never sits in memory. The checks run
 // before anything is trusted: zip caps, clean paths, no links, a known format and version, and every
 // entry's hash against hashes.txt.
+import { BRAND } from '../identity.ts';
 import { createHash } from 'node:crypto';
 import { closeSync, createReadStream, fstatSync, openSync, readSync } from 'node:fs';
 import { createInflateRaw } from 'node:zlib';
@@ -103,7 +104,7 @@ export class Bundle {
       throw new BundleError("This bundle's manifest isn't valid JSON.");
     }
     if (m.format !== BUNDLE_FORMAT) throw new BundleError("This isn't a move-in bundle (.saramove).");
-    if (typeof m.version !== 'number' || m.version > BUNDLE_VERSION) throw new BundleError('This bundle was made by a newer collector. Update Sara first, then import it.');
+    if (typeof m.version !== 'number' || m.version > BUNDLE_VERSION) throw new BundleError(`This bundle was made by a newer collector. Update ${BRAND} first, then import it.`);
     if (!m.source || !['hermes', 'openclaw', 'custom'].includes(m.source.kind)) throw new BundleError("This bundle doesn't say which agent it came from.");
     m.items = Array.isArray(m.items) ? m.items : [];
     m.skipped = Array.isArray(m.skipped) ? m.skipped : [];
@@ -176,7 +177,7 @@ export class Bundle {
       if (!cleanPath(name)) throw new BundleError(`This bundle holds a file with an unsafe name (${name.slice(0, 80)}).`);
       // Unix links (mode S_IFLNK in the high bits of the external attributes) are never accepted.
       if (madeBy >> 8 === 3 && ((attrs >>> 16) & 0o170000) === 0o120000) throw new BundleError('This bundle holds a link, which a move-in never carries.');
-      if (method !== 0 && method !== 8) throw new BundleError('This bundle uses a kind of compression Sara does not read.');
+      if (method !== 0 && method !== 8) throw new BundleError(`This bundle uses a kind of compression ${BRAND} does not read.`);
       if (size < 0 || compressedSize < 0 || localOffset < 0) throw new BundleError(DAMAGED);
       if (size > this.limits.maxEntryBytes) throw new BundleError('One file in this bundle is bigger than 4 GB.');
       if (method === 8 && size > 1024 * 1024 && compressedSize > 0 && size / compressedSize > this.limits.maxRatio) throw new BundleError('One file in this bundle unpacks to far more than its size (a zip bomb?), so it is refused.');

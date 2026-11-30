@@ -24,6 +24,9 @@
 # system's Node.js 24+ instead (not recommended: other packages decide when it changes, and one
 # under /home can't be reached by the hardened service).
 set -euo pipefail
+# T128: every SARA_X setting may also be given as NOETREL_X (the new name wins; SARA_X keeps working).
+while IFS= read -r _t128; do export "SARA_${_t128#NOETREL_}=${!_t128}"; done < <(compgen -e | grep '^NOETREL_[A-Za-z0-9_]' || true)
+unset _t128
 
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NODE_MAJOR=24
@@ -340,6 +343,9 @@ fi
 # Admin command (sara status/update/backup/restore/logs/access) and where `sara update` pulls from.
 if [[ "$INSTANCE" == sara ]]; then
   install -m 755 "$SRC_DIR/deploy/sara" /usr/local/bin/sara
+  # T128: the same command under the product's new name. A link, so `sara` stays the real file;
+  # a noetrel that is not our link (someone else's program) is left alone.
+  if [[ ! -e /usr/local/bin/noetrel || -L /usr/local/bin/noetrel ]]; then ln -sfn sara /usr/local/bin/noetrel; fi
 else
   # A hand-made command for this instance is kept next to her settings, once.
   if [[ -f "$SI_ADMIN" ]] && ! grep -q 'Sara admin command' "$SI_ADMIN" && [[ ! -e "$ETC_DIR/$INSTANCE-command.before-install" ]]; then

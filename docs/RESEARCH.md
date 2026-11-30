@@ -154,7 +154,7 @@ from each page read, each linked, plus *What is missing*.
 ## How "every sentence links a page" is kept
 
 The model is told to cite the numbered pages, but the app does not take its word for it. After the
-model writes, Sara's server checks every sentence: it stays only when it cites a page **read in
+model writes, Noetrel's server checks every sentence: it stays only when it cites a page **read in
 this run** and shares at least one real word (5 letters or more, or a number) with that page.
 Anything else (no citation, a page that failed, a number that doesn't exist, a page that doesn't say
 it) is left out, and *What is missing* says how many sentences went. If nothing survives, you get
@@ -201,7 +201,7 @@ files keep everything.
 
 The PDF is written by Sara's own code, with no package and nothing downloaded. Western European
 text uses the PDF's built-in Helvetica. Any other text is drawn with **a font already on the
-computer Sara runs on**, and only the letters used are put into the file (a report with Greek,
+computer Noetrel runs on**, and only the letters used are put into the file (a report with Greek,
 Russian, Japanese, Korean, Hebrew and Thai came to about 60 KB on Windows 11).
 
 - **Drawn** when the computer has a font for it: Greek, Cyrillic, Armenian, Georgian, Chinese,
@@ -227,7 +227,7 @@ Russian, Japanese, Korean, Hebrew and Thai came to about 60 KB on Windows 11).
 - **Passed over, never guessed at:** fonts that are not TrueType outlines (most `.otf`, Noto Sans
   CJK, colour-only emoji fonts), damaged files, and fonts whose own licence bits forbid embedding
   or partial copies. On a server with no such font (many small Linux servers) the text is marked
-  and named as above; installing a font package (for example DejaVu) and restarting Sara is
+  and named as above; installing a font package (for example DejaVu) and restarting Noetrel is
   enough (the font folders are looked at once per start).
 - For developers: `src/pdf-fonts.ts` (`FONT_ORDER`, `SystemFonts`, `parseFace`, `subsetFace`),
   `markdownToPdf(md, title, { lang })` in `src/doc-write.ts` (Type0 / CIDFontType2, Identity-H,

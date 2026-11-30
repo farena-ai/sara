@@ -26,7 +26,7 @@ import { cleanMeta, isAdultOutfit, LOOK_STYLES, type LookMeta, outfitPrompt, OUT
 import { localDate } from '../memory-worker.ts';
 import { privateLocalOn } from '../net-guard.ts';
 import { fillNames, scrubPersona } from '../packs/scrub.ts';
-import { loadPersona, type Persona, SAFETY_BOUNDARIES, validatePersona, withOwnPronouns } from '../persona.ts';
+import { identityOf, loadPersona, type Persona, SAFETY_BOUNDARIES, validatePersona, withOwnPronouns } from '../persona.ts';
 import { cleanStyle, FACE_MODES, GREET_STYLES, personaStyle, previewOf } from '../persona-style.ts';
 import { receptionFor } from '../reception.ts';
 import { writingFor } from '../humanize.ts';
@@ -35,6 +35,7 @@ import { badgeCount } from '../shortcuts.ts';
 import { detectMinorSexualContent } from '../safety.ts';
 import { adultModeOn, type Settings } from '../settings.ts';
 import { appearanceFor, DEFAULT_LOOK_IDS, DEFAULT_LOOKS, defaultLookFor, toDefaultLookSetting } from '../default-look.ts';
+import { cleanCompanionName, namedPersona } from '../name-first.ts';
 import { applyArchetype, applyRelationship, applyTalk, ARCHETYPES, fillLife, fillLifeQuick, makeUnique, savePersona, SCENARIOS, surprise, trySamples } from '../studio.ts';
 import { ACTIVITIES, type ListId, LISTS } from '../together.ts';
 import { GROUP_TITLES, HUMOURS, initiativeToProactive, LIFE_FIELDS, NEVER_CONTROLLING, QUIET_FOCUS, QUIET_FOCUS_SAY, TRAITS } from '../traits.ts';
@@ -530,6 +531,15 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         savePersona(app, validatePersona(style ? { ...rest, style } : rest));
         return send(res, 200, view());
       }
+    }
+    // T126: the owner names her (a new install asks first, src/name-first.ts); only the name (and pronouns) change.
+    if (a === 'persona' && b === 'name' && method === 'POST') {
+      const body = await readJson(req);
+      const name = cleanCompanionName(body.name);
+      if (!name) throw new HttpError(400, 'Type a name for your companion (40 characters at most).');
+      const saved = savePersona(app, namedPersona(app.persona, name, body.pronouns));
+      app.settings.update({ companionNamed: true });
+      return send(res, 200, { persona: saved.persona, identity: identityOf(saved.persona) });
     }
     if (a === 'persona' && !b) {
       const file = join(app.dataDir, 'persona.json');

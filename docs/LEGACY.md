@@ -39,7 +39,7 @@ still waits the full waiting period, so you can cancel by signing in. One reques
 - Documents download only while the page is open and only the ones you picked.
 - Chats are not included unless you pick them; picked chats are shown with keys, passwords and email
   addresses blanked out.
-- Sealed notes are stored encrypted in Sara's vault and appear only on the open page. Adding one
+- Sealed notes are stored encrypted in Noetrel's vault and appear only on the open page. Adding one
   needs a separate confirm box. Sara never hands out her own keys (model, chat app, backup keys).
 - Giving them more (a new person, more documents, a shorter wait) needs your proof; giving them less
   never does. Every change is in the audit trail.

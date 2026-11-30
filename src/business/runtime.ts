@@ -30,6 +30,7 @@ import { SSO_BINDING_COOKIE, ssoRoutes } from './sso-routes.ts';
 import { BusinessScim } from './scim.ts';
 import { BusinessAccessError } from './policy.ts';
 import type { BusinessMutation } from './types.ts';
+import { aliasHeaders } from '../header-alias.ts';
 
 const MAX_BODY = 65_536;
 function json(res: ServerResponse, status: number, value: unknown): void {
@@ -100,6 +101,7 @@ export function createBusinessRuntime(options: { profile: BusinessProfile; origi
     const pageRoutes = createBusinessPagesRouter({ control, pages, events: workspaceEvents, body, json });
     const teamRoutes = createBusinessTeamRouter({ control, team: new BusinessTeam({ control, workspaces }), events: workspaceEvents, body, json });
     const server = createServer((req, res) => {
+      aliasHeaders(req); // T128: x-noetrel-* is read as x-sara-*
       res.setHeader('x-content-type-options', 'nosniff');
       res.setHeader('x-frame-options', 'DENY');
       res.setHeader('referrer-policy', 'no-referrer');

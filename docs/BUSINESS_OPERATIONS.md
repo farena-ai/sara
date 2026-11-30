@@ -1,6 +1,6 @@
 # Business installation operations
 
-**Business mode requires Sara 2.64.0 or later; `--business-check` requires 2.65.0 or later.** Use a separate business instance, operating-system
+**Business mode requires Noetrel 2.64.0 or later; `--business-check` requires 2.65.0 or later.** Use a separate business instance, operating-system
 identity, data root and browser hostname. This guide does not authorize converting a personal
 instance or restoring over existing data. [Business workspaces](BUSINESS.md) explains the user flow.
 

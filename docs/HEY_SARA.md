@@ -1,6 +1,6 @@
 # Hey Sara
 
-Say "Hey Sara" and talk, hands-free, in the Sara app for Windows, Mac or Android, or with
+Say "Hey Sara" and talk, hands-free, in the Noetrel app for Windows, Mac or Android, or with
 `sara wake` on a Linux desktop. A small keyword model
 on the device listens only for her words. Nothing is sent to your server until you say them, the
 recording starts after the phrase (nothing from before it is kept), and the audio is never stored:
@@ -10,7 +10,7 @@ Hey Sara is **off** until you switch it on, on each device, from that device.
 
 ## Switch it on
 
-1. Open Sara in the Windows, Mac or Android app, then **Settings → Sara → Hey Sara** (Linux: see
+1. Open Noetrel in the Windows, Mac or Android app, then **Settings → Sara → Hey Sara** (Linux: see
    below).
 2. Under **This device**, switch on **Listen for "Hey Sara"**. Windows asks once to download the
    keyword pack (about 50 MB, checked against a SHA-256 fingerprint built into Sara; a download
@@ -22,7 +22,7 @@ Hey Sara is **off** until you switch it on, on each device, from that device.
    Sara”** in the menu-bar menu (click it to stop).
 
 The Mac and Android apps carry the listening engine inside the signed app; the phone gets the 5 MB
-speech model from **your own Sara server** (checked against fingerprints built into the app), the Mac
+speech model from **your own Noetrel server** (checked against fingerprints built into the app), the Mac
 from the sherpa-onnx project (checked the same way).
 
 ## Android: battery

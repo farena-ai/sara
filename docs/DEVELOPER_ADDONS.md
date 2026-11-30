@@ -1,6 +1,6 @@
 # Developer add-ons
 
-The nineteen native packages below are **released through the signed Sara Store**, with
+The nineteen native packages below are **released through the signed Noetrel Store**, with
 Sara2.70.0 installation and registered-host checks on Windows and Linux. HTTP and Webhook
 Workbench additionally passed installation and scripted chat-approval checks against the
 current Sara2.71.0 source. Browse the

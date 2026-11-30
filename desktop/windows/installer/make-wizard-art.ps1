@@ -1,15 +1,15 @@
 # Z2 (polish): the pictures Setup shows (Inno Setup WizardImageFile / WizardSmallImageFile).
 # Before, Setup showed Inno's stock pictures (a generic computer and disc). These are made from the
-# app's own icon and theme colors, so the installer looks like the app it installs.
+# product mark (assets/brand/noetrel-round.png) and theme colors, so the installer looks like the app it installs.
 #
 #   pwsh desktop/windows/installer/make-wizard-art.ps1
 #
 # Writes wizard-large.bmp (164x314), wizard-large-2x.bmp (328x628), wizard-small.bmp (55x55) and
-# wizard-small-2x.bmp (110x110) beside this script. Run it again when the icon or the colors change
+# wizard-small-2x.bmp (110x110) beside this script. Run it again when the mark or the colors change
 # and commit the four files. No downloads, no image service: System.Drawing only.
 Add-Type -AssemblyName System.Drawing
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$icon = [System.Drawing.Image]::FromFile((Join-Path $here '..\..\..\web\icon-512.png'))
+$icon = [System.Drawing.Image]::FromFile((Join-Path $here '..\..\..\assets\brand\noetrel-round.png'))
 
 # Theme colors (web/theme.css, night): the page, the raised surface, the accent.
 $bgTop = [System.Drawing.Color]::FromArgb(255, 0x1c, 0x16, 0x30)
@@ -32,7 +32,7 @@ function New-Canvas([int]$w, [int]$h) {
   return @{ bmp = $bmp; g = $g }
 }
 
-# Her picture in a circle with a thin accent ring.
+# The round mark in a circle with a thin accent ring.
 function Add-Portrait($g, [single]$cx, [single]$cy, [single]$d, [single]$ring) {
   $path = New-Object System.Drawing.Drawing2D.GraphicsPath
   $path.AddEllipse($cx - $d / 2, $cy - $d / 2, $d, $d)
@@ -71,7 +71,7 @@ function Save-Large([int]$scale, [string]$name) {
   $small = New-Object System.Drawing.Font 'Segoe UI', (10.5 * $scale), ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
   $tb = New-Object System.Drawing.SolidBrush $text
   $mb = New-Object System.Drawing.SolidBrush $muted
-  $g.DrawString('Sara', $title, $tb, (New-Object System.Drawing.RectangleF 0, (166 * $scale), $w, (30 * $scale)), $center)
+  $g.DrawString('Noetrel', $title, $tb, (New-Object System.Drawing.RectangleF 0, (166 * $scale), $w, (30 * $scale)), $center)
   $g.DrawString("Your own AI companion`nand assistant", $small, $mb, (New-Object System.Drawing.RectangleF (8 * $scale), (198 * $scale), ($w - 16 * $scale), (40 * $scale)), $center)
   # A short accent line at the foot, like the app's active marks.
   $pen = New-Object System.Drawing.Pen $accent, (2 * $scale)

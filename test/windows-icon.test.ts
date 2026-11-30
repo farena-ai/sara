@@ -1,4 +1,4 @@
-// Leftover 12: the Windows app's icon (desktop/windows/src/sara.ico, made by scripts/make-app-icons.py)
+// Leftover 12: the Windows app's icon (desktop/windows/src/sara.ico, made by scripts/brand-icons.py)
 // carries a drawn image for every scale Windows asks for, so nothing is stretched at 125%, 150% or
 // 200%: small icons 16/20/24/32 px (title bar, tray), big ones 32/40/48/64 px (Alt+Tab, desktop),
 // and 256 px (Explorer, installer).

@@ -14,6 +14,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# T128: the public repository (renamed from farena-ai/sara, which GitHub redirects) and image.
+REPO="${SARA_RELEASE_REPO:-farena-ai/noetrel}"
+IMAGE="${SARA_IMAGE:-ghcr.io/farena-ai/noetrel}"
 STRICT=0 VERSION=""
 for a in "$@"; do
   case "$a" in
@@ -83,8 +86,8 @@ cat >> "$OUT/notes.md" <<EOF
 
 ---
 
-**Install:** see [docs/INSTALL.md](https://github.com/farena-ai/sara/blob/v$VERSION/docs/INSTALL.md).
-Docker: \`docker pull ghcr.io/farena-ai/sara:$VERSION\`. Check downloads against \`SHA256SUMS\`.
+**Install:** see [docs/INSTALL.md](https://github.com/$REPO/blob/v$VERSION/docs/INSTALL.md).
+Docker: \`docker pull $IMAGE:$VERSION\` (also \`ghcr.io/farena-ai/sara:$VERSION\`, the same image). Check downloads against \`SHA256SUMS\`.
 EOF
 
 echo
@@ -101,5 +104,5 @@ echo "Nothing was published. When everything looks right, the owner runs (from $
 ASSETS=""
 for f in "$OUT"/*; do ASSETS+=" outputs/release/$VERSION/$(basename "$f")"; done
 ASSETS="${ASSETS// outputs\/release\/$VERSION\/notes.md/}"
-echo "  git tag -a v$VERSION -m \"Sara $VERSION\" && git push origin v$VERSION"
-echo "  gh release create v$VERSION --repo farena-ai/sara --title \"Sara $VERSION\" --notes-file outputs/release/$VERSION/notes.md --verify-tag$ASSETS"
+echo "  git tag -a v$VERSION -m \"Noetrel $VERSION\" && git push origin v$VERSION"
+echo "  gh release create v$VERSION --repo $REPO --title \"Noetrel $VERSION\" --notes-file outputs/release/$VERSION/notes.md --verify-tag$ASSETS"

@@ -5,7 +5,7 @@ demo never see it. A direct link: `/#view=try`.
 
 ## What you see
 
-- About 50 short checks of what is new since Sara 3.15 (V0.3 added 3.19 to 3.24: test restores, What's
+- About 50 short checks of what is new since Noetrel 3.15 (V0.3 added 3.19 to 3.24: test restores, What's
   new, Talk with Sara, Business, shared projects, the marketplace, picture editing, Money, Family,
   Health, study cards, the browser extension, free flight status, Word comments, team recipes, the
   taskbar count, an iPhone connection, alerts into a project). Older ones: choices to tap, goals, research, ask

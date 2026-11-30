@@ -24,7 +24,7 @@ const STEPS = () => ({
   ],
   okta: [
     [t('In the Okta Admin Console open Applications, choose Create App Integration, then OIDC and Web Application.')],
-    [t('Add the redirect URL above as a sign-in redirect URI, tick Refresh Token, and assign the people or groups who may use Sara.')],
+    [t('Add the redirect URL above as a sign-in redirect URI, tick Refresh Token, and assign the people or groups who may use {brand}.')],
     [t('Copy the client ID and client secret. Issuer URL:'), ISSUERS.okta],
     [t('Optional groups: on the Sign On tab set a groups claim filter for the ID token.')],
   ],
@@ -61,7 +61,7 @@ export async function renderSsoSettings({ api, host, run, current }) {
   const preset = field(t('Provider'), t('Choose your identity provider. The setup steps below follow your choice.'), 'sso-preset', 'select');
   for (const [value, label] of PRESETS()) { const option = element('option', label); option.value = value; preset.input.append(option); }
   const issuer = field(t('Issuer URL'), t('The issuer address from your provider, exactly as its discovery document states it. HTTPS is required.'), 'sso-issuer'); issuer.input.type = 'url'; issuer.input.maxLength = 512; issuer.input.spellcheck = false;
-  const clientId = field(t('Client ID'), t('The application or client ID your provider shows for the Sara app registration.'), 'sso-client-id'); clientId.input.maxLength = 256; clientId.input.spellcheck = false;
+  const clientId = field(t('Client ID'), t('The application or client ID your provider shows for the {brand} app registration.'), 'sso-client-id'); clientId.input.maxLength = 256; clientId.input.spellcheck = false;
   const secret = field(t('Client secret'), t('Kept encrypted in the operator vault and never shown again. Leave empty to keep the saved secret.'), 'sso-client-secret'); secret.input.type = 'password'; secret.input.autocomplete = 'off'; secret.input.maxLength = 4096;
   const secretState = element('p', config.secretSaved ? t('A client secret is saved. Leave the field empty to keep it.') : t('No client secret saved yet.')); secretState.className = 'muted';
   const domains = field(t('Allowed email domains'), t('Only people whose verified email ends in one of these domains may sign in, for example example.com. Separate with commas. Empty allows any account your provider accepts.'), 'sso-domains');
@@ -73,7 +73,7 @@ export async function renderSsoSettings({ api, host, run, current }) {
   const jit = check(t('Create accounts on first sign-in (just in time)'), t('Off: a new person needs an invitation before the first company sign-in. On: anyone passing the domain and group rules gets an account.'), 'sso-jit');
   const enforce = check(t('Members must use company sign-in'), t('Refuses passkey sign-in for everyone except the break-glass account, so removing someone at your provider removes them here.'), 'sso-enforce');
   const hours = field(t('Session length (hours)'), t('A company sign-in ends after this many hours, from 1 to 168. People then sign in again.'), 'sso-session-hours'); hours.input.type = 'number'; hours.input.min = '1'; hours.input.max = '168';
-  const minutes = field(t('Session check (minutes)'), t('How often Sara asks your provider whether each signed-in person is still allowed, from 5 to 60 minutes. Needs refresh tokens.'), 'sso-check-minutes'); minutes.input.type = 'number'; minutes.input.min = '5'; minutes.input.max = '60';
+  const minutes = field(t('Session check (minutes)'), t('How often {brand} asks your provider whether each signed-in person is still allowed, from 5 to 60 minutes. Needs refresh tokens.'), 'sso-check-minutes'); minutes.input.type = 'number'; minutes.input.min = '5'; minutes.input.max = '60';
 
   const fill = value => {
     enabled.input.checked = value.enabled; preset.input.value = value.preset; issuer.input.value = value.issuer; clientId.input.value = value.clientId; secret.input.value = '';
@@ -96,7 +96,7 @@ export async function renderSsoSettings({ api, host, run, current }) {
   const trial = element('button', t('Test sign-in')); trial.type = 'button';
   const trialResult = element('button', t('Show the test result')); trialResult.type = 'button'; trialResult.hidden = true;
   const testLine = element('p'); testLine.className = 'muted'; testLine.id = 'sso-test-result';
-  const reasonText = reason => ({ domain: t('Your email domain is not in the allowed list.'), group: t('You are in none of the listed groups.'), denied: t('The provider did not finish the sign-in.'), failed: t('The provider’s answer did not pass the checks (signature, issuer, audience, expiry or nonce).'), unavailable: t('Sara could not reach the provider.') })[reason] ?? t('The test did not finish. Start it again.');
+  const reasonText = reason => ({ domain: t('Your email domain is not in the allowed list.'), group: t('You are in none of the listed groups.'), denied: t('The provider did not finish the sign-in.'), failed: t('The provider’s answer did not pass the checks (signature, issuer, audience, expiry or nonce).'), unavailable: t('{brand} could not reach the provider.') })[reason] ?? t('The test did not finish. Start it again.');
   const showTrial = result => {
     if (!result) { testLine.textContent = t('No test sign-in yet. Finish signing in in the new tab, then choose Show the test result.'); return; }
     const groups = result.groups.length ? result.groups.join(', ') : t('none');
@@ -107,7 +107,7 @@ export async function renderSsoSettings({ api, host, run, current }) {
   trial.onclick = () => run(async () => {
     const { url } = await api('/sso/start', { test: true }); if (!current()) return;
     window.open(url, '_blank', 'noopener');
-    trialResult.hidden = false; testLine.textContent = t('Sign in at your provider in the new tab. Nobody is signed in to Sara by a test.');
+    trialResult.hidden = false; testLine.textContent = t('Sign in at your provider in the new tab. Nobody is signed in to {brand} by a test.');
   }, trial);
   trialResult.onclick = () => run(async () => { const { result } = await api('/sso/test-result'); if (current()) showTrial(result); }, trialResult);
   form.onsubmit = event => { event.preventDefault(); void run(async () => {
@@ -119,8 +119,8 @@ export async function renderSsoSettings({ api, host, run, current }) {
   }, save); };
   test.onclick = () => run(async () => {
     const result = await api('/sso/test', {}); if (!current()) return;
-    status.textContent = result.ok ? t('Connection works: {keys} signing keys found.', { keys: result.keys }) + (result.endSession ? '' : ' ' + t('This provider has no sign-out address, so signing out ends only the Sara session.'))
-      : result.reason === 'incomplete' ? t('Save an issuer URL and client ID first.') : result.reason === 'issuer' ? t('The issuer URL does not match what the provider reports. Copy it exactly from the provider.') : t('Sara could not reach the provider’s discovery document or keys. Check the issuer URL and the network.');
+    status.textContent = result.ok ? t('Connection works: {keys} signing keys found.', { keys: result.keys }) + (result.endSession ? '' : ' ' + t('This provider has no sign-out address, so signing out ends only the {brand} session.'))
+      : result.reason === 'incomplete' ? t('Save an issuer URL and client ID first.') : result.reason === 'issuer' ? t('The issuer URL does not match what the provider reports. Copy it exactly from the provider.') : t('{brand} could not reach the provider’s discovery document or keys. Check the issuer URL and the network.');
   }, test);
   const actions = element('div'); actions.className = 'actions'; actions.append(save, test, trial, trialResult);
   form.append(enabled.wrapper, preset.wrapper, steps, issuer.wrapper, clientId.wrapper, secret.wrapper, secretState, domains.wrapper, claim.wrapper, admins.wrapper, members.wrapper, guests.wrapper, jit.wrapper, enforce.wrapper, hours.wrapper, minutes.wrapper, actions, status, testLine);

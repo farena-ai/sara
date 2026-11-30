@@ -54,7 +54,7 @@ Your Sara must be reachable from the internet at the address in the line (Settin
 - The chat page sends a `frame-ancestors` rule listing only your sites, no inline script, and is never
   indexed. The loader adds a button and an iframe to your page; it never reads or writes your page's
   content. It is served from your own Sara (not a CDN), so it carries no integrity hash: an update to
-  Sara updates it.
+  Noetrel updates it.
 - **What visitors asked lately** lists the last questions (kept 30 days, 200 at most) so you can improve
   your documents and rules; **Clear the list** deletes them.
 - Each person's own (a household member's receptionist is theirs). Never on the demo.

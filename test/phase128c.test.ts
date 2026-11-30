@@ -234,7 +234,7 @@ test('128c.6 N13: Sara’s own plugin on Windows shows one calm line; a third-pa
   assert.equal(own.firstParty, true);
   assert.equal(own.os, process.platform);
   const calm = notice.reviewNotices(own, { windows: true });
-  assert.equal(calm.calm, 'Runs with Node’s permission limits; no sandbox on Windows. Made and checked by the Sara team.');
+  assert.equal(calm.calm, 'Runs with Node’s permission limits; no sandbox on Windows. Made and checked by the Noetrel team.');
   assert.deepEqual(calm.warn, [], 'no amber box for Sara’s own plugin');
   assert.equal(calm.amberChip, false);
   // Honest on other systems too: it still says there is no sandbox.

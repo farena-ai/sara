@@ -16,6 +16,9 @@
 
 main() {
 set -euo pipefail
+# T128: every SARA_X setting may also be given as NOETREL_X (the new name wins; SARA_X keeps working).
+while IFS= read -r _t128; do export "SARA_${_t128#NOETREL_}=${!_t128}"; done < <(compgen -e | grep '^NOETREL_[A-Za-z0-9_]' || true)
+unset _t128
 
 REPO="${SARA_REPO:-https://github.com/farena-ai/sara.git}"
 REF="${SARA_REF:-main}"

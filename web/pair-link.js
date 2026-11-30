@@ -38,6 +38,24 @@ export function saraLink(origin, code) {
   return `sara://pair?s=${encodeURIComponent(origin)}${code ? `&c=${encodeURIComponent(code)}` : ''}`;
 }
 
+/**
+ * T128: the schemes the phone apps answer to. noetrel:// is the same link under the product's new
+ * name; links and QR codes keep using sara://, because every app version in the field reads it and
+ * only app versions from the Noetrel release on read noetrel:// (docs/ops/NOETREL_IDS.md).
+ */
+export const APP_SCHEMES = ['sara', 'noetrel'];
+
+/** A pairing link (sara://pair or noetrel://pair) as { server, code }, or null. */
+export function parsePairLink(href) {
+  const m = /^([a-z][a-z0-9+.-]*):\/\/pair(?:\/)?\?(.*)$/i.exec(String(href ?? ''));
+  if (!m || !APP_SCHEMES.includes(m[1].toLowerCase())) return null;
+  const q = new URLSearchParams(m[2]);
+  const server = q.get('s');
+  if (!server) return null;
+  const code = q.get('c')?.trim() || null;
+  return { server, code };
+}
+
 /** The page Chrome opens when the app isn't installed: /pair?noapp=1, with the code after the #. */
 export function fallbackUrl(origin, code) {
   return `${origin}/pair?noapp=1${code ? `#${encodeURIComponent(code)}` : ''}`;

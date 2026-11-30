@@ -2,7 +2,7 @@
 
 `scripts/eval-real.ts` proves the features work with a **real model**, not only with the scripted fake
 models of the tests. It runs about 40 everyday tasks through real chat turns and real tools on throwaway
-Saras, checks what happened, has a second model score each task, and writes a report.
+Noetrel servers, checks what happened, has a second model score each task, and writes a report.
 
 ```
 node scripts/eval-real.ts                      # all tasks, then the judge pass
@@ -27,7 +27,7 @@ node scripts/eval-real.ts --model gemma4:12b --judge qwen3.5:9b --out outputs/re
 
 ## How it works (one page)
 
-- **Throwaway Saras, in this process.** Each "world" is a real Sara server (`createSaraServer`) on a temporary
+- **Throwaway Noetrel servers, in this process.** Each "world" is a real Noetrel server (`createSaraServer`) on a temporary
   data folder and a free 127.0.0.1 port: `home` (almost every feature), `mail` (Google + iCloud accounts) and
   `pair` (Hank and Sam, two linked servers for support looks and remote fixes). The owner's Sara, data and
   accounts are never touched; nothing goes to the internet except Ollama on this computer.

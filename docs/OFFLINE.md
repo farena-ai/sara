@@ -119,7 +119,7 @@ are cached with the page shell: `offline-page.js`, `offline-store.js`, `offline-
 `offline-view.js`, `offline-view.css`) and shows it in the language the app last used. When the server
 answers again it goes back to the app, in the chat you were reading, and the app sends the outbox.
 
-Needs a secure page (https, or Sara on this computer): browsers only offer the encryption and the
+Needs a secure page (https, or Noetrel on this computer): browsers only offer the encryption and the
 service worker there. On a plain `http://` address from another device nothing is kept.
 
 ## Files

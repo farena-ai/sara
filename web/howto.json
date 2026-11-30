@@ -1531,7 +1531,7 @@
    "id": "slow",
    "q": "Why do her iMessage answers take a few seconds?",
    "steps": [
-    "BlueBubbles can't ring {brand}, so she checks for messages every few seconds instead.",
+    "BlueBubbles can't ring {brand}, so it checks for messages every few seconds instead.",
     "Put the Mac and {brand} on Tailscale, then press Ring on the iMessage card."
    ],
    "show": "#im-box"

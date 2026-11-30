@@ -18,20 +18,23 @@ is called (tool calling, context length), and whether it really works offline. L
 
 ## Post
 
-**Title:** `Sara: open-source companion + coding agent for local models; my own benchmark says her tools don't beat a plain 27B yet`
+**Title:** `Noetrel: open-source companion + coding agent for local models; my own benchmark says its tools don't beat a plain 27B yet`
 
-(Or plainer: `Sara: open-source companion and coding agent built for local models (MIT), with a small multi-file benchmark`.)
+(Or plainer: `Noetrel: open-source companion and coding agent built for local models (MIT), with a small multi-file benchmark`.)
 
 **Flair:** the closest available (for example "Resources" or "Other"; check the list).
 
+The old `sara` command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara`
+image keep working.
+
 **Body:**
 
-> Disclosure: I'm the author. Sara is MIT licensed and free; nothing to buy.
+> Disclosure: I'm the author. Noetrel is MIT licensed and free; nothing to buy.
 >
-> **What it is:** a self-hosted AI companion (personality you set, memory you can inspect and
+> **What it is:** a self-hosted AI companion (Sara by default; personality you set, memory you can inspect and
 > delete) who is also a coding agent with a workspace, shell, git, background jobs and a live
 > preview she tests in a headless browser. TypeScript on Node 24, zero runtime dependencies.
-> Repo: https://github.com/farena-ai/sara
+> Repo: https://github.com/farena-ai/noetrel
 >
 > **Local models:** any OpenAI-compatible server (Ollama, vLLM, llama.cpp server). Everything
 > below ran on `qwen3.8:27b-mtp-q4_K_M` (27.3B, Q4_K_M) in Ollama on one RTX 5090 (32 GB). You
@@ -40,7 +43,7 @@ is called (tool calling, context length), and whether it really works offline. L
 >
 > **Numbers** (scripts in the repo, one run each, details in docs/RESULTS.md):
 >
-> | | with her agent loop | same model, one reply, no tools |
+> | | with its agent loop | same model, one reply, no tools |
 > |---|---|---|
 > | 14 original multi-file repo tasks (bug fixes across modules, features from a README/SPEC, refactors; JS and Python; hidden tests) | **11/14** (both runs) | **12/14** (both runs) |
 > | HumanEval (164, hidden tests) | 158/164 | 161/164 |
@@ -54,7 +57,7 @@ is called (tool calling, context length), and whether it really works offline. L
 > matter; ideas welcome.
 >
 > Other evals on the same model: memory across sessions 11/12 checks, answering from documents
-> with sources 8/8, questions about her own code 8/8.
+> with sources 8/8, questions about its own code 8/8.
 >
 > **Honest limits:** live voice calls use Grok or OpenAI realtime (cloud); local text-to-speech
 > and speech-to-text run on a Linux server. Windows has no command sandbox, so every command

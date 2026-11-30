@@ -27,7 +27,7 @@ payment always stay with you. She can open the page for you.
 
 Many big retailers show a bot check ("Robot or human?", "Just a moment…") or refuse automated
 visitors. Sara never tries to get around that: the store goes on the **Couldn't check** list with
-the reason, and she offers to check it in your own browser on your computer (when the Sara desktop
+the reason, and she offers to check it in your own browser on your computer (when the Noetrel desktop
 app is connected, with your approval there) or gives you the nearby store's phone number. A price
 seen only in a search result is labelled "from search results, may be out of date". Store stock
 for a specific store is only reported when the page says so.

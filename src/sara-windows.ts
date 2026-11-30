@@ -17,6 +17,7 @@
 // The installer also uses two internal commands: `setup` (writes sara.env and sets up how she's
 // reached) and `unconfigure` (takes her out of Tailscale serve and the firewall again).
 // Settings live in sara.env next to SaraService.exe; the service reads it at every start.
+import './env-alias.ts'; // T128: NOETREL_X also sets SARA_X, before anything reads the environment
 import { netFetch } from './net-guard.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -444,8 +445,10 @@ function help(): void {
   for (const l of src.slice(1)) {
     if (!l.startsWith('//')) break;
     if (l.includes('The installer also uses')) break;
-    say(l.replace(/^\/\/ ?/, ''));
+    say(l.replace(/^\/\/ ?/, '').replace(/^(\s+)sara /, '$1noetrel '));
   }
+  // T128: the command is called noetrel now; bin\sara.cmd is the same command and keeps working.
+  say('(sara still works: it is the same command)');
 }
 
 export async function main(argv: string[]): Promise<void> {

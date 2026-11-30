@@ -1,7 +1,7 @@
 # Support link: one owner helps another (S9b)
 
 Roadmap: [ROADMAP_S.md § S9b](design/ROADMAP_S.md). Built on an S9a link ([MESSAGES.md](MESSAGES.md)):
-two owners whose Sara servers are linked can help each other. The helped owner gives a **help pass**;
+two owners whose Noetrel servers are linked can help each other. The helped owner gives a **help pass**;
 with it, the helper's Sara can **look** at the helped Sara (health, errors, logs with private things
 removed, settings without keys) and **suggest** a fix. **Nothing changes without the helped owner's
 OK**, and there is no shell, no file access and no remote computer use. Owner only (household members

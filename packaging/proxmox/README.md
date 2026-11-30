@@ -27,7 +27,7 @@ self-contained (only `pct`, `pveam`, `pvesh`), so it works from Sara's own repos
 their framework.
 
 First sign-in: the script installs with `--access lan`, so the installer in the container prints
-the owner token (the script says where to find it). From Sara 1.1 the browser also offers **Set up
+the owner token (the script says where to find it). From Noetrel 1.1 the browser also offers **Set up
 Sara** with the short setup code from her log (`pct exec <id> -- journalctl -u sara | grep 'setup
 code'`) within an hour of the start.
 

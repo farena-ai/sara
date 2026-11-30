@@ -6,6 +6,7 @@
 // every read; a list that doesn't check out is refused and the old one kept. Never in the demo, in
 // private local mode, when the network guard is offline, for a household member, with the store
 // switched off, or in tests unless SARA_STORE_URL points at a local fake.
+import { BRAND } from '../identity.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeFileAtomic } from '../fs-util.ts';
@@ -103,7 +104,7 @@ export interface BlockTarget {
   store: { all(): { id: string; name: string; version: string; approved_sha: string; status: string; status_note?: string | null }[] };
   storeBlock(id: string, note: string): Promise<void>;
 }
-export const PULLED_NOTE = 'The Sara Store pulled this: ';
+export const PULLED_NOTE = `The ${BRAND} Store pulled this: `;
 
 export interface StoreClientOptions {
   dataDir: string;

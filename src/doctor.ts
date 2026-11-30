@@ -1,6 +1,7 @@
 // Phase 8: `sara doctor`, deeper checks than the Health page: database integrity, every model
 // provider actually answers, data folder permissions, off-server copies, Node and optional installs.
 // Used by the CLI (`node src/main.ts --doctor`, `sara doctor`) and Settings → Privacy & system.
+import { BRAND } from './identity.ts';
 import { isOllamaDaemon } from './model-catalog.ts';
 import { isCloudModelName } from './model-names.ts';
 import { existsSync, statfsSync, statSync } from 'node:fs';
@@ -95,7 +96,7 @@ export async function runDoctor(d: DoctorDeps): Promise<DoctorCheck[]> {
   const s = d.settings.get();
 
   const major = Number(process.versions.node.split('.')[0]);
-  add('Node.js', major >= 24 ? 'ok' : 'fail', `${process.version}${major >= 24 ? '' : ' (Sara needs 24 or newer)'}`);
+  add('Node.js', major >= 24 ? 'ok' : 'fail', `${process.version}${major >= 24 ? '' : ' (${BRAND} needs 24 or newer)'}`);
 
   const browser = d.browser?.() ?? findBrowser(d.platform);
   add('Testing browser', browser.found ? 'ok' : 'warn', browser.found ? `${browser.name ?? 'Browser'} found at ${browser.path ?? 'configured path'}` : `not found. ${browser.how}`);

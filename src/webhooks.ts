@@ -16,6 +16,7 @@
 //
 // Owner-only: one manager on the owner's database, attached to his companions; none on the demo and
 // none in a household member's space.
+import { BRAND } from './identity.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
@@ -1291,7 +1292,7 @@ export class HookManager {
       const id = `msg_${rowId}_${randomUUID().slice(0, 8)}`;
       const ts = Math.floor(this.#now().getTime() / 1000);
       const body = JSON.stringify({ type: 'sara.hook.delivery', timestamp: new Date(ts * 1000).toISOString(), data: { hook: { id: h.id, name: h.name }, event: inc.event, deliveryId: inc.deliveryId, summary: out.summary, action: out.kind, ...(out.taskId ? { taskId: out.taskId } : {}), ...(out.error ? { error: out.error } : {}) } });
-      const r = await netFetch(u, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Sara-Webhooks/1', ...signStandard(secret, id, ts, body) }, body, redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+      const r = await netFetch(u, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': `${BRAND}-Webhooks/1`, ...signStandard(secret, id, ts, body) }, body, redirect: 'manual', signal: AbortSignal.timeout(10_000) });
       await r.body?.cancel().catch(() => undefined);
       return r.ok ? { status: r.status } : { status: r.status, error: `answered ${r.status}` };
     } catch (err) {

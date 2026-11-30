@@ -1,6 +1,6 @@
-# Sara: notes for coding agents and contributors
+# Noetrel: notes for coding agents and contributors
 
-Sara is a self-hosted AI companion and coding partner: TypeScript on Node 24, no build step, zero
+Noetrel is a self-hosted AI companion harness and coding partner: TypeScript on Node 24, no build step, zero
 runtime dependencies. Start with [README.md](README.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 and [CONTRIBUTING.md](CONTRIBUTING.md).
 

@@ -429,7 +429,7 @@ test('goal: restart. Running and checking goals come back paused (restart) on th
   for (const c of [a, b]) {
     const g = goalOf(s, c.id);
     assert.deepEqual([g.state, g.reason], ['paused', 'restart']);
-    assert.equal(s.app.store.messages(c.id).filter((m) => /Sara restarted/.test(m.content)).length, 1);
+    assert.equal(s.app.store.messages(c.id).filter((m) => /Noetrel restarted/.test(m.content)).length, 1);
   }
   s.app.script.push(writeState('green', 'r1'), text('Fixed.'));
   await s.api('POST', `/conversations/${a.id}/goal/resume`, {});

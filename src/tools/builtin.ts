@@ -4,7 +4,7 @@ import { notebookEditTool, runNotebookTool } from './notebook.ts';
 import { readNonText } from './read-any.ts';
 import { editSummary, isMultiEdit, runEdits } from './multi-edit.ts';
 import { findFilesTool } from './find-files.ts';
-import { gitAuthorName } from '../identity.ts';
+import { BRAND, gitAuthorName } from '../identity.ts';
 import { lookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
@@ -400,7 +400,7 @@ export function pinnedGet(url: URL, address: string, signal: AbortSignal): Promi
       // `agent: false`: a fresh agent of its own, never the global one, which Node points at
       // HTTP(S)_PROXY when NODE_USE_ENV_PROXY / --use-env-proxy is on; a proxy would resolve the
       // name again and undo the pin (DNS rebinding).
-      { method: 'GET', agent: false, lookup: lookupPinned as never, signal, headers: { 'user-agent': 'Sara (self-hosted companion)', accept: 'text/html,application/json,text/plain,*/*' } },
+      { method: 'GET', agent: false, lookup: lookupPinned as never, signal, headers: { 'user-agent': `${BRAND} (self-hosted companion)`, accept: 'text/html,application/json,text/plain,*/*' } },
       (res) => {
         const chunks: Buffer[] = [];
         let size = 0;

@@ -1,6 +1,6 @@
-# Packaging and releasing Sara (maintainer guide)
+# Packaging and releasing Noetrel (maintainer guide)
 
-How a Sara release gets to the places self-hosters look: GitHub Releases, the GitHub container
+How a Noetrel release gets to the places self-hosters look: GitHub Releases, the GitHub container
 registry, Homebrew, winget and the self-hosting app stores (Unraid, CasaOS, Umbrel, TrueNAS,
 Proxmox). Everything here is a **manual** step the owner runs at release time: there is no CI and
 no automatic publishing (owner rule: no GitHub Actions or paid services without permission). Every
@@ -188,8 +188,8 @@ Publish (owner):
 ## MCP directories (Glama)
 
 [Glama](https://glama.ai/mcp/servers) lists MCP servers after building a Dockerfile and checking that
-the server starts and answers `tools/list`; awesome-mcp-servers requires that listing. Sara's real MCP
-endpoint needs a running Sara and an API key, so the directory gets the bridge's describe mode:
+the server starts and answers `tools/list`; awesome-mcp-servers requires that listing. Noetrel's real MCP
+endpoint needs a running Noetrel and an API key, so the directory gets the bridge's describe mode:
 `packaging/glama/Dockerfile` (paste it into Glama's form; it copies `src/mcp-bridge.ts` and runs it
 with `--describe`). `glama.json` at the repository root names the maintainer (`farena-ai`) so the
 listing can be claimed. The tool list there is kept identical to the server's by
@@ -197,18 +197,18 @@ listing can be claimed. The tool list there is kept identical to the server's by
 
 ## Notes
 
-- **Why the container starts as root:** Sara's server starts as the container's root only to run
-  her shell commands and MCP servers as the separate `sara-tools` user, which can't read her data
-  (keys, database). Every capability except six is dropped and `no-new-privileges` is set (in
+- **Why the container starts as root:** Noetrel's server starts as the container's root only to run
+  the companion's shell commands and MCP servers as the separate `sara-tools` user, which can't read
+  the server's data (keys, database). Every capability except six is dropped and `no-new-privileges` is set (in
   `docker-compose.yml` and every template). Running the container as a plain user works too, but
-  then her commands can read her keys. TrueNAS's catalog and Umbrel reviewers may ask about this.
+  then her commands can read the server's keys. TrueNAS's catalog and Umbrel reviewers may ask about this.
 - **First sign-in in app stores (Phase 59):** a new server can be set up in the browser.
   Umbrel's template uses `SARA_SETUP=browser` (one click, because Umbrel's login guards
   `/api/claim`); every other template uses the default: the short setup code from the container
   log, which CasaOS, TrueNAS and Unraid all show in their dashboard. Never set `SARA_SETUP=browser`
   in a template without a login proxy. Threat analysis: [THREAT_MODEL.md](THREAT_MODEL.md).
 - **ARM64 (Phase 59):** the Dockerfile has nothing architecture-specific (Node comes from the
-  pinned multi-arch base image; Sara has no native npm packages). Built for real for linux/arm64 on
+  pinned multi-arch base image; Noetrel has no native npm packages). Built for real for linux/arm64 on
   an x86_64 server with Podman 4.9 + QEMU (`tonistiigi/binfmt --install arm64`, removed
   afterwards): `SARA_IMAGE=localhost/sara-p59 bash scripts/release-docker.sh --engine podman
   --platform linux/arm64` (2 min 22 s). Run on port 7880 with the usual hardening flags:

@@ -17,6 +17,7 @@
 // `<data>\updates\update-result.json`, which Sara reads when she starts again.
 //   node update-service.ts            (the task's action; no arguments are read)
 //   node update-service.ts --dry-run  checks a waiting request and says what it would run
+import './env-alias.ts'; // T128: NOETREL_X also sets SARA_X, before anything reads the environment
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';

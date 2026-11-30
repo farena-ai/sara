@@ -1,6 +1,6 @@
 # Start here: I just installed it, now what?
 
-Eight small steps, about ten minutes, from the first sign-in to a Sara that feels like yours. Nothing
+Eight small steps, about ten minutes, from the first sign-in to a Noetrel server that feels like yours. Nothing
 here needs a terminal after the install. Coming to write code with her? Read [For coders](FOR_CODERS.md)
 instead (the first three steps are the same).
 
@@ -15,16 +15,16 @@ an older installation.
 > New in R2: after the first sign-in a five-screen **guided setup** walks you through mail, calendar,
 > phone and computer, with examples and starter packs: [Getting started](GETTING_STARTED.md).
 
-> Not installed yet? [Install Sara](INSTALL.md) first (Linux, Docker, Windows, macOS or a NAS), and
+> Not installed yet? [Install Noetrel](INSTALL.md) first (Linux, Docker, Windows, macOS or a NAS), and
 > check [what computer you need](REQUIREMENTS.md).
 
 <p align="center"><a href="https://www.youtube.com/watch?v=DTAIW75y7i4&list=PLGtrs9BqXtM8&index=1"><img src="https://i.ytimg.com/vi/DTAIW75y7i4/mqdefault.jpg" alt="Video: Set up Sara, one minute" width="320"></a><br><sub>Prefer to watch? <a href="https://www.youtube.com/watch?v=DTAIW75y7i4&list=PLGtrs9BqXtM8&index=1">Set up Sara</a> in one minute.</sub></p>
 
 ## 1. Sign in
 
-Open the address the installer printed. A new server asks for the short **setup code** from her log
-(the terminal, the desktop app, or `docker compose logs sara`); she then shows your owner token once, so
-put it in your password manager. Read the short note about what Sara is, and press *I understand*.
+Open the address the installer printed. A new server asks for the short **setup code** from the server log
+(the terminal, the desktop app, or `docker compose logs sara`); it then shows your owner token once, so
+put it in your password manager. Read the short note about what Noetrel is, and press *I understand*.
 
 ## 2. Tell her your name, and what you're here for
 
@@ -107,7 +107,7 @@ Signal, WhatsApp, Matrix, iMessage and email. Each one has a setup card that say
 how long it takes and what it costs, then checks every step and ends with a test message on your phone.
 Type `/` in any of them for her commands ([Chats and commands](CHATS.md)).
 
-Two more things worth a look once you're set up: **Settings → Skills & tools → Get more**, the Sara Store
+Two more things worth a look once you're set up: **Settings → Skills & tools → Get more**, the Noetrel Store
 (plugins, skills, tool servers and companions, each through a review card; nothing switches on by itself),
 and **Settings → Sara → Hey Sara** in the Windows app, to say her name and talk hands-free
 ([Hey Sara](HEY_SARA.md)).
@@ -128,4 +128,4 @@ replies fail. In Company mode the technical checks fold away behind *Show techni
   answers in one list: [How do I…?](HOW_DO_I.md).
 - Every setting has a **?** with an example; or simply ask her how something works.
 - [Questions and answers](FAQ.md), the [how-to videos](VIDEOS.md), and
-  [report a problem from inside Sara](SUPPORT.md).
+  [report a problem from inside Noetrel](SUPPORT.md).

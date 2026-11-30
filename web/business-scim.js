@@ -4,14 +4,14 @@ import { t, attachTips } from './business-i18n.js';
 const element = (tag, text) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node; };
 const STEPS = () => [
   ['Microsoft Entra ID', [t('In the Entra admin center open Enterprise applications, New application, Create your own application (non-gallery), then Provisioning and set the mode to Automatic.'), t('Paste the SCIM address below as Tenant URL and the token as Secret Token, choose Test Connection, then assign the people and groups to provision.')]],
-  ['Okta', [t('In the Okta Admin Console open your Sara app, General, App Settings, and turn on SCIM provisioning. On the Provisioning tab use the SCIM address below, userName as the unique identifier and HTTP Header authentication with the token.')]],
+  ['Okta', [t('In the Okta Admin Console open your {brand} app, General, App Settings, and turn on SCIM provisioning. On the Provisioning tab use the SCIM address below, userName as the unique identifier and HTTP Header authentication with the token.')]],
 ];
 
 export async function renderScimSettings({ api, host, run, current }) {
   const config = await api('/scim/config'); if (!current()) return;
   const section = element('section'); section.className = 'sso-settings'; section.id = 'scim-settings';
   section.append(element('h2', t('Provisioning (SCIM)')));
-  section.append(element('p', t('Your identity provider can create, update, disable and remove accounts here automatically. Disabling someone there ends their Sara sessions at once.')));
+  section.append(element('p', t('Your identity provider can create, update, disable and remove accounts here automatically. Disabling someone there ends their {brand} sessions at once.')));
   section.append(element('p', t('Groups named in Administrator groups under Company sign-in make people organization administrators; everyone else provisioned is a member. Accounts you invited yourself are never changed.')));
   const status = element('p'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const enabledLabel = element('label'); enabledLabel.className = 'check';
@@ -21,7 +21,7 @@ export async function renderScimSettings({ api, host, run, current }) {
   const url = element('input'); url.id = 'scim-url'; url.readOnly = true; url.value = config.baseUrl; url.dataset.tip = t('Paste this address into your provider’s provisioning settings, exactly as shown.');
   urlLabel.append(url);
   const tokenLabel = element('label', t('Secret token'));
-  const token = element('input'); token.id = 'scim-token'; token.readOnly = true; token.autocomplete = 'off'; token.dataset.tip = t('Shown only once after you create it. Sara keeps only a fingerprint of it in the operator vault. Creating a new token stops the old one at once.');
+  const token = element('input'); token.id = 'scim-token'; token.readOnly = true; token.autocomplete = 'off'; token.dataset.tip = t('Shown only once after you create it. {brand} keeps only a fingerprint of it in the operator vault. Creating a new token stops the old one at once.');
   tokenLabel.append(token);
   const tokenState = element('p'); tokenState.className = 'muted';
   const counts = element('p'); counts.className = 'muted';

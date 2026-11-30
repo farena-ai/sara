@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The watch app's icon: the product mark on its navy circle. Made by scripts/brand-icons.py from assets/brand (the traced mark). Don't edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#FF7C6CF2" android:pathData="M24,2a22,22 0,1 1,0 44a22,22 0,1 1,0 -44z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M30.5,17.5c-1.2,-2.3 -3.6,-3.5 -6.6,-3.5c-3.9,0 -6.6,2.1 -6.6,5.2c0,2.9 2,4.2 5.9,5.1c2.9,0.7 3.8,1.3 3.8,2.6c0,1.4 -1.4,2.3 -3.3,2.3c-2.1,0 -3.6,-1 -4.4,-2.6l-3,1.7c1.3,2.8 4,4.2 7.3,4.2c4.2,0 7,-2.2 7,-5.6c0,-3.1 -2,-4.4 -6,-5.3c-2.8,-0.6 -3.7,-1.2 -3.7,-2.4c0,-1.2 1.1,-2 2.9,-2c1.7,0 2.9,0.7 3.7,2z" />
+    <path android:fillColor="#FF151329" android:pathData="M24,0a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z" />
+    <path android:fillColor="#FFC4B4FF" android:pathData="M10.88,14.2 L17.67,10.41 L26.11,21.89 L21.89,25.69 L17.67,20.25 L17.67,33.75 L10.88,37.59 Z M23.58,28.22 L27.84,24.42 L30.38,27.75 L30.38,14.2 L37.17,10.41 L37.17,33.75 L30.38,37.59 Z" />
 </vector>

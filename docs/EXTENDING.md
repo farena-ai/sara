@@ -1,6 +1,6 @@
-# Extending Sara
+# Extending Noetrel
 
-Sara is meant to be changed. This guide shows the six ways to add to her, each with a small,
+Noetrel is meant to be changed. This guide shows the six ways to add to it, each with a small,
 working example in [`examples/`](../examples/). Every example is checked by
 [`test/examples.test.ts`](../test/examples.test.ts), so they keep compiling and passing with
 `npm run check`.
@@ -172,10 +172,10 @@ kept). `checkGalleryFile()` in [`src/gallery.ts`](../src/gallery.ts) enforces th
 
 ## Connect an MCP server
 
-Sara has a built-in [Model Context Protocol](https://modelcontextprotocol.io) client
-([`src/tools/mcp.ts`](../src/tools/mcp.ts)) for both stdio servers (a program she starts, inside
+Noetrel has a built-in [Model Context Protocol](https://modelcontextprotocol.io) client
+([`src/tools/mcp.ts`](../src/tools/mcp.ts)) for both stdio servers (a program it starts, inside
 the sandbox where there is one) and streamable HTTP servers. Each tool the server lists becomes a
-Sara tool called `mcp_<server>_<tool>`. Tools the server marks read-only
+Noetrel tool called `mcp_<server>_<tool>`. Tools the server marks read-only
 (`annotations.readOnlyHint`) run without asking; everything else asks first. The owner can change
 either in Settings.
 
@@ -191,7 +191,7 @@ The existing two presets, saved connections and manual form remain separate supp
 Treat server read-only annotations as claims, not approval or spending guarantees. Review every
 tool in **Tools and approvals**, choose Ask or Off, save, leave, reopen and read back the saved
 permissions; repeat after new tool discovery, reconnects and updates. Generic hosted OAuth remains
-unqualified. A preview does not establish real-account access or Sara-host qualification. In
+unqualified. A preview does not establish real-account access or Noetrel-host qualification. In
 particular, use database-enforced read-only credentials for DBHub; MarkItDown is not a file/network
 sandbox; draw.io can open a browser. These investigation notes do not authorize paid calls.
 
@@ -206,20 +206,20 @@ name: hello   transport: stdio   command: node   arguments: /path/to/sara/exampl
 Any MCP server works the same way (for example the official GitHub or filesystem servers), as long
 as its program is installed on the server.
 
-**Protocol versions (C3).** Sara speaks the current revision, **2026-07-28** (stateless: no
+**Protocol versions (C3).** Noetrel speaks the current revision, **2026-07-28** (stateless: no
 handshake, no session; every request carries its version in `_meta`), and the older handshake
-revisions (2025-11-25, 2025-06-18, 2025-03-26). She first asks a server `server/discover`; a server
+revisions (2025-11-25, 2025-06-18, 2025-03-26). It first asks a server `server/discover`; a server
 that doesn't know it (most servers today, like ComfyUI or Playwright) gets the usual `initialize`
 handshake instead, with the newest version it accepts. Nothing to set: both kinds just work.
 
 ### Apps from tool servers (MCP Apps)
 
 Some servers send a small interactive panel with a result (a chart, a form, a viewer): the
-[MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) extension. Sara shows it in
+[MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) extension. Noetrel shows it in
 the web chat, under the step that made it.
 
 - **Walled off.** The panel runs in a sandboxed frame with its own blank origin: it can't read your
-  cookies, Sara's data, the chat page or Sara's API, can't open windows or submit forms, and loads
+  cookies, Noetrel's data, the chat page or Noetrel's API, can't open windows or submit forms, and loads
   nothing from the internet unless the server declared a plain `https://` address for it. Pages
   over 512 KB are refused (you get the text result only).
 - **It can only ask.** Buttons in the panel can call that same server's tools that are open to apps,
@@ -228,11 +228,11 @@ the web chat, under the step that made it.
   set to run on their own (read-only ones by default) run straight away. What happened is noted in
   the conversation.
 - **Turn off per server:** **Settings → Skills & tools → Other programs (MCP)** → edit the server →
-  untick **Show its apps in the chat**. Sara then doesn't offer apps to that server at all.
-- Apps live in memory: after Sara restarts, an old panel says it is no longer open; ask again.
+  untick **Show its apps in the chat**. Noetrel then doesn't offer apps to that server at all.
+- Apps live in memory: after Noetrel restarts, an old panel says it is no longer open; ask again.
 
-The other way round, Sara is an MCP server herself (`/mcp`, for Claude Code, Cursor, Claude
-Desktop) and speaks the OpenAI chat API (`/v1`, for SillyTavern, Open WebUI and scripts); she also
+The other way round, Noetrel is an MCP server itself (`/mcp`, for Claude Code, Cursor, Claude
+Desktop) and speaks the OpenAI chat API (`/v1`, for SillyTavern, Open WebUI and scripts); it also
 imports and exports character cards. See [OTHER_APPS.md](OTHER_APPS.md).
 
 ## Add a language

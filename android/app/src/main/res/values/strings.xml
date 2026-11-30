@@ -3,7 +3,7 @@
      -it and -pt-rBR in step with this file: test/android-strings.test.ts checks they have the
      same names and placeholders. -->
 <resources>
-    <string name="app_name" translatable="false">Sara</string>
+    <string name="app_name" translatable="false">Noetrel</string>
     <!-- The app in the system: launcher, share sheet, widget picker, assistant -->
     <string name="widget_name">Her face and mood</string>
     <string name="share_label">Send to Sara</string>

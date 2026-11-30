@@ -6,6 +6,7 @@
 // document, so renewals, purchases and Today pick it up with no extra wiring.
 //   POST /api/library/scan {pages: [data URL…], title?, learn?}   → 201 {doc} (200 {doc, already} for the same scan)
 //   GET  /api/library/scan/:id                                    → {doc, pages, text, facts, suggestions}
+import { BRAND } from './identity.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AppContext } from './chat.ts';
 import { measure, pdfImage, type PdfImage } from './documents/images.ts';
@@ -56,7 +57,7 @@ export function scanPdf(pages: ScanPage[], o: { title?: string } = {}): Buffer {
   const stream = (dict: string, data: Buffer) => Buffer.concat([Buffer.from(`<< ${dict} /Length ${data.length} >>\nstream\n`, 'latin1'), data, Buffer.from('\nendstream', 'latin1')]);
   const catalog = add('');
   const tree = add('');
-  const info = add(`<< /Producer (Sara)${o.title ? ` /Title (${pdfText(o.title)})` : ''} >>`);
+  const info = add(`<< /Producer (${BRAND})${o.title ? ` /Title (${pdfText(o.title)})` : ''} >>`);
   const kids: number[] = [];
   for (const p of pages) {
     const pic = measure(p.data);

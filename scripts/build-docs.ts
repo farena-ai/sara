@@ -2,15 +2,17 @@
 // into a static website with a sidebar, a search box (a small index searched in the browser), light
 // and dark themes, and relative links only, so it works from a folder, from file:// and on GitHub
 // Pages. No dependencies: the Markdown converter below is Sara's own.
-//   node scripts/build-docs.ts [--out outputs/site] [--repo https://github.com/farena-ai/sara]
-// Nothing is deployed. To publish on GitHub Pages later, push the folder's contents to a gh-pages
-// branch or point Pages at it (an empty .nojekyll file is included).
+//   node scripts/build-docs.ts [--out outputs/site] [--repo https://github.com/farena-ai/noetrel]
+// Nothing is deployed. The folder is the product website (noetrel.com): copy its contents to any
+// static web server, or a gh-pages branch (an empty .nojekyll file is included). The site's name is
+// BRAND (src/identity.ts); download.html links each platform's file from this version's GitHub release.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { PRIVATE } from './public-export.ts';
+import { BRAND } from '../src/identity.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -305,6 +307,46 @@ export function linker(page: Page, pages: Page[], repo: string, assets: Set<stri
   };
 }
 
+/** One line for search results and link previews (meta description, og:description). */
+export const SITE_DESCRIPTION = `${BRAND} is a self-hosted home for your AI companion: a personality you shape, memory you control, and a real coding harness that asks before risky steps.`;
+
+/**
+ * The download page. Every file is a release asset on GitHub, linked by this version's tag, so the
+ * link shows where it goes and no server of our own is needed; the site is rebuilt with each
+ * release. Asset names follow scripts/release-assets.sh: change both together.
+ */
+export function downloads(repo: string, version: string | undefined): { platform: string; label: string; href: string; note: string }[] {
+  const v = version && /^\d+\.\d+\.\d+$/.test(version) ? version : undefined;
+  const asset = (name: string) => (v ? `${repo}/releases/download/v${v}/${name}` : `${repo}/releases/latest`);
+  const slug = repo.replace(/^https:\/\/github\.com\//, '');
+  return [
+    { platform: 'Windows', label: v ? `Sara-Setup-${v}.exe` : 'Latest release', href: asset(`Sara-Setup-${v}.exe`), note: 'Windows 10 and 11: the server and the desktop app in one installer.' },
+    { platform: 'macOS', label: v ? `Sara-${v}.dmg` : 'Latest release', href: asset(`Sara-${v}.dmg`), note: 'macOS 13 Ventura or newer, Apple silicon and Intel.' },
+    { platform: 'Linux', label: 'get-sara.sh', href: `https://raw.githubusercontent.com/${slug}/main/deploy/get-sara.sh`, note: 'Debian, Ubuntu, Fedora, Arch or openSUSE, one command: curl -fsSL <this link> | sudo bash' },
+    { platform: 'Docker', label: `ghcr.io/${slug}${v ? `:${v}` : ''}`, href: `${repo}/pkgs/container/${slug.split('/').pop()}`, note: 'amd64 and ARM. Or clone the repository and run docker compose up -d.' },
+    { platform: 'Android', label: 'Google Play', href: 'https://play.google.com/store/apps/details?id=com.backstagecoding.sara', note: 'The phone app; it connects to your own server.' },
+    { platform: 'iPhone and iPad', label: 'Home-screen web app', href: 'docs/PHONE.html', note: 'Open your server in Safari, then Share → Add to Home Screen.' },
+  ];
+}
+
+function downloadBody(repo: string, version: string | undefined): string {
+  const rows = downloads(repo, version)
+    .map((d) => {
+      const out = /^https?:/.test(d.href);
+      return `<tr><th scope="row">${esc(d.platform)}</th><td><a href="${esc(d.href)}"${out ? ' rel="noopener"' : ''}>${esc(d.label)}</a><br><small>${esc(d.note)}</small></td><td><small>${esc(out ? new URL(d.href).host : 'this site')}</small></td></tr>`;
+    })
+    .join('');
+  return `<h1 id="download">Download ${esc(BRAND)}${version ? ` ${esc(version)}` : ''}</h1>
+<p>${esc(BRAND)} is free and open source (MIT). Every file comes straight from the public GitHub repository; the last column shows where each link goes.</p>
+<div class="table"><table><thead><tr><th>Platform</th><th>File</th><th>From</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p>Checksums (<code>SHA256SUMS</code>) and every other file: <a href="${esc(repo)}/releases/${version ? `tag/v${esc(version)}` : 'latest'}" rel="noopener">this release on GitHub</a>. Older versions: <a href="${esc(repo)}/releases" rel="noopener">all releases</a>.</p>
+<p>Next: the <a href="docs/INSTALL.html">install guide</a> and <a href="docs/START_HERE.html">your first ten minutes</a>.</p>`;
+}
+
+/** The home page's call to action, above the README. */
+const cta = (version: string | undefined) =>
+  `<div class="cta"><a class="button" href="download.html">Download ${esc(BRAND)}${version ? ` ${esc(version)}` : ''}</a><a class="button ghost" href="docs/INSTALL.html">Install guide</a></div>\n`;
+
 const CSS = `:root{--bg:#fbfaf8;--fg:#1f2328;--muted:#5d6670;--line:#e3e0da;--side:#f3f1ed;--accent:#b4436c;--code:#f1eee9;--mark:#ffe8a3}
 :root[data-theme=dark]{--bg:#16171b;--fg:#e6e6e6;--muted:#a0a4ab;--line:#2c2e35;--side:#1c1d22;--accent:#f08cb0;--code:#23252c;--mark:#5c4a12}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#16171b;--fg:#e6e6e6;--muted:#a0a4ab;--line:#2c2e35;--side:#1c1d22;--accent:#f08cb0;--code:#23252c;--mark:#5c4a12}}
@@ -333,6 +375,10 @@ img{max-width:100%;height:auto}hr{border:0;border-top:1px solid var(--line);marg
 .page-nav{display:flex;justify-content:space-between;gap:1em;margin-top:3em;padding-top:1em;border-top:1px solid var(--line);flex-wrap:wrap}.page-nav a{max-width:48%;text-decoration:none}.page-nav a[rel=next]{margin-left:auto;text-align:right}
 .foot{margin-top:4em;color:var(--muted);font-size:14px;border-top:1px solid var(--line);padding-top:1em}
 .menu{display:none}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 28px}
+.button{display:inline-block;padding:10px 18px;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;text-decoration:none;border:1px solid var(--accent)}
+.button:hover{filter:brightness(1.08)}.button.ghost{background:none;color:var(--accent)}
+.button.dl{display:block;margin:0 0 12px;text-align:center;padding:6px 12px}
 @media (max-width:860px){.wrap{display:block}nav.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}
 nav.side .collapsible{display:none}nav.side.open .collapsible{display:block}.menu{display:inline-block;margin-left:auto;background:none;border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:4px 10px;font:inherit}
 main{padding:20px 18px 60px}.page-nav a{max-width:100%}}`;
@@ -376,14 +422,20 @@ function pageHtml(page: Page, pages: Page[], body: string, repo: string): string
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; style-src 'self'; script-src 'self'">
-<title>${esc(page.title)} · Sara docs</title>
+<title>${esc(page.title)} · ${esc(BRAND)} docs</title>
+<meta name="description" content="${esc(SITE_DESCRIPTION)}">
+<meta property="og:site_name" content="${esc(BRAND)}">
+<meta property="og:title" content="${esc(page.title)} · ${esc(BRAND)}">
+<meta property="og:description" content="${esc(SITE_DESCRIPTION)}">
+<meta property="og:type" content="website">
 <link rel="stylesheet" href="${up}assets/site.css">
 <link rel="icon" href="${up}assets/icon.png">
 </head>
 <body data-base="${up}">
 <div class="wrap">
 <nav class="side" aria-label="Documentation">
-<div class="brand-row"><a class="brand" href="${up}index.html"><img src="${up}assets/icon.png" alt="">Sara docs</a><button class="menu" type="button" aria-label="Menu">☰</button></div>
+<div class="brand-row"><a class="brand" href="${up}index.html"><img src="${up}assets/icon.png" alt="">${esc(BRAND)} docs</a><button class="menu" type="button" aria-label="Menu">☰</button></div>
+<a class="button dl" href="${up}download.html">Download</a>
 <input class="search" type="search" placeholder="Search the docs" aria-label="Search the docs">
 <ul class="results"></ul>
 <div class="collapsible">${nav}<button class="theme" type="button">Theme</button></div>
@@ -391,7 +443,7 @@ function pageHtml(page: Page, pages: Page[], body: string, repo: string): string
 <main>
 ${body}
 ${pageNav}
-<p class="foot">Built from <a href="${repo}/blob/main/${page.src}" rel="noopener">${esc(page.src)}</a> by <code>node scripts/build-docs.ts</code>. Sara is MIT-licensed.</p>
+<p class="foot">Built from <a href="${repo}/blob/main/${page.src}" rel="noopener">${esc(page.src)}</a> by <code>node scripts/build-docs.ts</code>. ${esc(BRAND)} is MIT-licensed.</p>
 </main>
 </div>
 <script src="${up}assets/search-index.js"></script>
@@ -401,7 +453,15 @@ ${pageNav}
 `;
 }
 
-export function buildSite(opts: { root: string; out: string; repo: string; files: string[] }): { pages: number; assets: number; entries: number } {
+export function buildSite(opts: { root: string; out: string; repo: string; files: string[]; version?: string }): { pages: number; assets: number; entries: number } {
+  let version = opts.version;
+  if (version === undefined && existsSync(join(opts.root, 'package.json'))) {
+    try {
+      version = String(JSON.parse(readFileSync(join(opts.root, 'package.json'), 'utf8')).version ?? '') || undefined;
+    } catch {
+      version = undefined;
+    }
+  }
   const isPrivate = (p: string) => PRIVATE.some((re) => re.test(p));
   const pages = pickPages(opts.files, isPrivate);
   const md = new Map(pages.map((p) => [p.src, readFileSync(join(opts.root, p.src), 'utf8')]));
@@ -415,7 +475,7 @@ export function buildSite(opts: { root: string; out: string; repo: string; files
     const { html, headings } = render(md.get(page.src)!, { link });
     const file = join(opts.out, page.out);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, pageHtml(page, pages, html, opts.repo));
+    writeFileSync(file, pageHtml(page, pages, page.out === 'index.html' ? cta(version) + html : html, opts.repo));
     // One search entry per section (heading to the next heading).
     const parts = html.split(/(?=<h[1-4] id=")/);
     for (const part of parts) {
@@ -430,17 +490,22 @@ export function buildSite(opts: { root: string; out: string; repo: string; files
     mkdirSync(dirname(join(opts.out, a)), { recursive: true });
     copyFileSync(join(opts.root, a), join(opts.out, a));
   }
+  // The download page: outside the reading order (no previous/next), linked from every page's header.
+  const dl: Page = { src: 'scripts/build-docs.ts', out: 'download.html', title: `Download ${BRAND}`, group: '' };
+  const dlBody = downloadBody(opts.repo, version);
+  writeFileSync(join(opts.out, dl.out), pageHtml(dl, pages, dlBody, opts.repo));
+  index.push({ u: dl.out, p: dl.title, h: dl.title, t: textOf(dlBody).slice(0, 1500) });
   writeFileSync(join(opts.out, 'assets', 'site.css'), CSS);
   writeFileSync(join(opts.out, 'assets', 'site.js'), JS);
   writeFileSync(join(opts.out, 'assets', 'search-index.js'), `window.SARA_DOCS=${JSON.stringify(index)};\n`);
   if (existsSync(join(opts.root, 'web', 'icon-192.png'))) copyFileSync(join(opts.root, 'web', 'icon-192.png'), join(opts.out, 'assets', 'icon.png'));
   writeFileSync(join(opts.out, '.nojekyll'), '');
-  writeFileSync(join(opts.out, '404.html'), `<!doctype html><meta charset="utf-8"><title>Not found · Sara docs</title><link rel="stylesheet" href="assets/site.css"><main><h1>Page not found</h1><p><a href="index.html">Back to the docs</a></p></main>\n`);
+  writeFileSync(join(opts.out, '404.html'), `<!doctype html><meta charset="utf-8"><title>Not found · ${esc(BRAND)} docs</title><link rel="stylesheet" href="assets/site.css"><main><h1>Page not found</h1><p><a href="index.html">Back to the docs</a></p></main>\n`);
   return { pages: pages.length, assets: assets.size, entries: index.length };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { values: opt } = parseArgs({ options: { out: { type: 'string', default: join('outputs', 'site') }, repo: { type: 'string', default: 'https://github.com/farena-ai/sara' }, root: { type: 'string' } } });
+  const { values: opt } = parseArgs({ options: { out: { type: 'string', default: join('outputs', 'site') }, repo: { type: 'string', default: 'https://github.com/farena-ai/noetrel' }, root: { type: 'string' } } });
   const root = resolve(opt.root ?? ROOT);
   const out = resolve(ROOT, opt.out!);
   if (!out.startsWith(join(ROOT, 'outputs'))) throw new Error('The site goes under outputs/.');

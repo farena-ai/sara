@@ -49,7 +49,7 @@ test('Windows installer: title, Start-menu entry and setup description are BRAND
   assert.equal(/#define AppTitle "([^"]*)"/.exec(release)?.[1], BRAND);
   assert.equal(one(iss, /^AppVerName=(\S+) \{#AppVersion\}/m), BRAND);
   assert.equal(one(iss, /^VersionInfoDescription=(\S+) setup/m), BRAND);
-  assert.equal(one(iss, /Comment: "([^"]*), your companion"/), BRAND);
+  assert.equal(one(iss, /Comment: "([^"]*): your own AI companion"/), BRAND);
 });
 
 test('browser extension and the NAS store page: the name is BRAND', () => {

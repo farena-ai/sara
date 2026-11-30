@@ -13,7 +13,7 @@ have no SCIM address. Design: [ops/EC1617_DESIGN.md](ops/EC1617_DESIGN.md).
    - **Entra ID:** Enterprise applications → New application → Create your own application
      (non-gallery) → Provisioning → Automatic. Tenant URL = the SCIM address, Secret Token = the
      token → Test Connection → assign people and groups → Start provisioning.
-   - **Okta:** your Sara app → General → App Settings → enable SCIM provisioning. Provisioning tab:
+   - **Okta:** your Noetrel app → General → App Settings → enable SCIM provisioning. Provisioning tab:
      SCIM connector base URL = the SCIM address, unique identifier `userName`, actions *Push New
      Users*, *Push Profile Updates*, *Push Groups*, authentication *HTTP Header* with the token.
 

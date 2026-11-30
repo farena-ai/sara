@@ -660,7 +660,6 @@ function init() {
   addEventListener('resize', () => {
     for (const e of entries.values()) e.stage?.place();
   });
-  for (const img of doc.querySelectorAll('img.login-portrait')) register(img, { role: 'still' });
   initSetting();
   loading = loadManifest().then((m) => (schedule(), m));
 }

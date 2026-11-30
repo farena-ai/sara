@@ -3,7 +3,7 @@
 Sara's add-ons extend the existing harness rather than replacing its memory, safety, approvals or workspace controls. There are two distinct kinds:
 
 - **Native workflows** run through Sara's plugin manifest, review card and plugin process. They can provide tools, structured results and cards.
-- **MCP connections** give Sara access to a separately maintained tool server. Accounts, external applications, data access and provider charges are separate from installing Sara.
+- **MCP connections** give Sara access to a separately maintained tool server. Accounts, external applications, data access and provider charges are separate from installing Noetrel.
 
 Browse the [Sara Add-ons website](https://backstagecoding.com/sara/store/) for each entry's current qualification and publication state. A source folder, successful local test or attractive listing is not a published signed store package. New connection previews are not production-ready integrations.
 

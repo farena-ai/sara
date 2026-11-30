@@ -124,7 +124,7 @@ test('docs/STORE_LISTINGS.md: every permission justified, each store step by ste
   for (const p of [...m.permissions, ...m.optional_host_permissions]) assert.ok(doc.includes(`\`${p}\``), `justification for ${p}`);
   for (const w of ['Chrome Web Store', 'Edge Add-ons', 'Firefox Add-ons', '$5', 'Single purpose', 'Remote code', 'sara-chrome-', 'sara-edge-', 'sara-firefox-', 'sara-extension-source-', '1280x800', '440x280', 'docs/store/extension/', 'EXTENSION_PRIVACY.md', 'never publish', 'data_collection_permissions', 'Productivity']) assert.ok(doc.includes(w), w);
   const priv = readFileSync(join(ROOT, 'docs', 'EXTENSION_PRIVACY.md'), 'utf8');
-  for (const w of ['your own Sara', 'No analytics', 'password', 'Disconnect', 'children', 'Contact']) assert.ok(priv.toLowerCase().includes(w.toLowerCase()), w);
+  for (const w of ['your own Noetrel', 'No analytics', 'password', 'Disconnect', 'children', 'Contact']) assert.ok(priv.toLowerCase().includes(w.toLowerCase()), w);
   assert.doesNotMatch(priv, /backstagecoding\.com\/sara\b|\bfaren\b|FrankWeather|[A-Z]:\\Users/i, 'public-safe');
   assert.match(doc, /https:\/\/github\.com\/farena-ai\/sara\/blob\/main\/docs\/EXTENSION_PRIVACY\.md/);
 });

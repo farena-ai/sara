@@ -89,7 +89,7 @@ test('restore refuses unsafe or foreign archives', () => {
     assert.throws(() => inspectBackup(join(dir, 'junk.tar.gz')), /decompress/);
     const newer = join(dir, 'newer.tar.gz');
     writeFileSync(newer, gzipSync(writeTar([{ ...manifest, data: Buffer.from('{"format":"sara-backup","version":99}') }])));
-    assert.throws(() => inspectBackup(newer), /newer Sara/);
+    assert.throws(() => inspectBackup(newer), /newer Noetrel/);
   } finally {
     cleanup();
   }

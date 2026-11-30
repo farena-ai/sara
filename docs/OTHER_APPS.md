@@ -2,15 +2,15 @@
 
 Sara can be reached from other programs, with her own memory and personality:
 
-- **Chat apps and scripts** through an **OpenAI-compatible API** at `https://<her address>/v1`:
+- **Chat apps and scripts** through an **OpenAI-compatible API** at `https://<your server's address>/v1`:
   SillyTavern, Open WebUI, Raycast, phone shortcuts, anything that can talk to OpenAI.
-- **MCP apps** through her **MCP server** at `https://<her address>/mcp`: Claude Code, Cursor,
+- **MCP apps** through her **MCP server** at `https://<your server's address>/mcp`: Claude Code, Cursor,
   Claude Desktop and other apps that speak the Model Context Protocol can read her memory,
   planner, library and notes, and ask her things.
 - **Character cards**: import SillyTavern-style cards (V2 and V3, PNG or JSON) into the gallery,
   and export a companion as a card.
 
-- **Alexa** (2.1): your own Alexa skill talks to her through `https://<her address>/alexa`; set up on
+- **Alexa** (2.1): your own Alexa skill talks to her through `https://<your server's address>/alexa`; set up on
   the same page under *Talk to her through Alexa*. Step by step: [ALEXA.md](ALEXA.md); all voice
   assistants: [VOICE_ASSISTANTS.md](VOICE_ASSISTANTS.md).
 
@@ -39,7 +39,7 @@ first (passkey, owner token or two-step code), like approving an app's sign-in.
   memory, planner and library, never the owner's or another member's. **Children never** get a key,
   and `/v1` and `/mcp` answer 403 in a child's space.
 
-Use the address you reach her at: your Tailscale address, your own web address, or
+Use the address you reach your Noetrel server at: your Tailscale address, your own web address, or
 `http://127.0.0.1:7860` on the same computer. The page shows the address the browser is using,
 with copyable snippets.
 
@@ -47,12 +47,12 @@ with copyable snippets.
 
 | | |
 |---|---|
-| `GET /v1/models` | Her companions as models: `sara` (the default companion), each companion's name in lower case with spaces as hyphens (`mia`, `juno-park`), and `sara:<companion id>`. |
+| `GET /v1/models` | Your companions as models: `sara` (the default companion), each companion's name in lower case with spaces as hyphens (`mia`, `juno-park`), and `sara:<companion id>`. |
 | `POST /v1/chat/completions` | One turn. Streams with `"stream": true` (`chat.completion.chunk` events, then `data: [DONE]`); otherwise one `chat.completion`. `usage` is included when the model reported it (and in the stream with `stream_options.include_usage`). |
 
 Errors use OpenAI's shape: `{"error": {"message", "type", "param", "code"}}` (401
 `invalid_api_key`, 404 `model_not_found`, 429 `rate_limit_exceeded`, 409 `conversation_busy`, 403
-`disclosure_not_accepted` until you've opened her in a browser once and accepted the AI notice).
+`disclosure_not_accepted` until you've opened Noetrel in a browser once and accepted the AI notice).
 
 ### How history works
 
@@ -81,7 +81,7 @@ Every request runs through the same turn engine as the web app:
   her own reply (in a stream, words that start to fail the check are held back and replaced).
 - **Tools and function calls from the app are ignored.** Her own tools are off for other apps
   unless you turn on **Let other apps use her tools**; then her normal approval rules apply (an
-  action that asks first waits for your OK in Sara, and the reply continues after that).
+  action that asks first waits for your OK in Noetrel, and the reply continues after that).
 - `temperature`, `max_tokens`, `top_p` and similar fields are accepted and ignored: she uses the
   models you chose in Settings → Which model does what.
 
@@ -117,31 +117,31 @@ const reply = await client.chat.completions.create({ model: 'sara', messages: [{
 console.log(reply.choices[0].message.content);
 ```
 
-Sara doesn't depend on these packages; they are only for your own scripts.
+Noetrel doesn't depend on these packages; they are only for your own scripts.
 
 ## Open Responses (`/v1/responses`)
 
-Sara also speaks [Open Responses](https://www.openresponses.org), the open version of OpenAI's
+Noetrel also speaks [Open Responses](https://www.openresponses.org), the open version of OpenAI's
 Responses API, with the same API key, rate limit and rules as above.
 
 | | |
 |---|---|
-| `POST /v1/responses` | One turn. `input` is a string or a list of items: messages with `input_text`, `output_text` and `input_image` parts (pictures as `data:` URLs; she never fetches a picture from a web address). `instructions`, `previous_response_id`, `store` and `stream` are honoured; `temperature`, `top_p` and the like are echoed back but she uses your model choices. |
+| `POST /v1/responses` | One turn. `input` is a string or a list of items: messages with `input_text`, `output_text` and `input_image` parts (pictures as `data:` URLs; the server never fetches a picture from a web address). `instructions`, `previous_response_id`, `store` and `stream` are honoured; `temperature`, `top_p` and the like are echoed back but she uses your model choices. |
 | `GET /v1/responses/{id}` | A stored response (kept 30 days, at most 500 per key, readable only with the key that made it). |
-| `DELETE /v1/responses/{id}` | Deletes a stored response. Her conversation in Sara keeps its messages. |
+| `DELETE /v1/responses/{id}` | Deletes a stored response. Her conversation in Noetrel keeps its messages. |
 
 - **History:** the earlier items in `input` are the history for this turn (like
   `X-Sara-History: client`); system/developer items and `instructions` become the low-priority
   note after her own instructions. With `previous_response_id`, that response's input and her
-  answer come first, then your new input; the turn continues in the same conversation in Sara.
-  `store: false` keeps nothing to continue from (her conversation in Sara still records the turn).
+  answer come first, then your new input; the turn continues in the same conversation in Noetrel.
+  `store: false` keeps nothing to continue from (her conversation in Noetrel still records the turn).
 - **Streaming** (`"stream": true`) sends the spec's events with `event:` names: `response.created`,
   `response.in_progress`, `response.output_item.added`, `response.content_part.added`,
   `response.output_text.delta` … `.done`, `response.content_part.done`,
   `response.output_item.done`, then `response.completed` (or `response.failed`) and `data: [DONE]`.
 - **Her own tools** (only with *Let other apps use her tools*) appear as `sara:tool_call` output
   items (`name`, `summary`, `status`, `result`). When an action needs your OK, the stream sends a
-  `sara:approval` event (`approval_id`, `summary`); answer it in Sara and the reply goes on.
+  `sara:approval` event (`approval_id`, `summary`); answer it in Noetrel and the reply goes on.
 - **Not offered:** function tools defined by the app (ignored, as on chat completions, so
   `tools` comes back empty), `/v1/responses/compact`, the WebSocket transport and background mode.
 
@@ -161,23 +161,23 @@ The SDK has the same as `sara.v1.responses.create / stream / get / delete`
 
 1. API Connections (the plug icon) → **Chat Completion**.
 2. Chat Completion Source: **Custom (OpenAI-compatible)**.
-3. Custom Endpoint (Base URL): `https://<her address>/v1`; Custom API Key: your key. Press
+3. Custom Endpoint (Base URL): `https://<your server's address>/v1`; Custom API Key: your key. Press
    **Connect**, then pick the model **sara**.
 4. Optional: to let SillyTavern send its own prompt and chat history, add the header
    `X-Sara-History: client` under *Additional Parameters → Include Headers*.
 5. SillyTavern running in a browser on another address (e.g. `http://localhost:8000`) talks to
-   her directly only if you add that address to **Browser apps that may call her** in Sara. With
+   the server directly only if you add that address to **Browser apps that may call her** in Noetrel. With
    SillyTavern's server-side requests (the default for Custom), this isn't needed.
 
 ### Open WebUI
 
 1. **Admin Panel → Settings → Connections**.
-2. Under **OpenAI API** press **+**: URL `https://<her address>/v1`, key: your key. Save.
+2. Under **OpenAI API** press **+**: URL `https://<your server's address>/v1`, key: your key. Save.
 3. Pick **sara** as the model in a new chat.
 
 ## The MCP server
 
-Streamable HTTP at `https://<her address>/mcp` (POST, one JSON-RPC message per request; tool
+Streamable HTTP at `https://<your server's address>/mcp` (POST, one JSON-RPC message per request; tool
 calls answer on a short SSE stream, everything else as JSON). Authorization: the same API key,
 `Authorization: Bearer <key>`.
 
@@ -242,20 +242,20 @@ history (a key typed into a command line does). Mac or Linux: run `read -s SARA_
 key and press Enter. Windows PowerShell: run `$SARA_API_KEY = Read-Host` and paste it. Then:
 
 ```bash
-claude mcp add --transport http sara https://<her address>/mcp --header "Authorization: Bearer $SARA_API_KEY"
+claude mcp add --transport http sara https://<your server's address>/mcp --header "Authorization: Bearer $SARA_API_KEY"
 ```
 
 Claude Code saves the header in its own settings, so you only do this once. If you already pasted a
 key straight into a command, remove that line from your history (bash: `history -d <number>`;
 zsh: edit `~/.zsh_history`; PowerShell: delete it from the file `(Get-PSReadLineOption).HistorySavePath`)
-or remove the key in Sara and make a new one.
+or remove the key in Noetrel and make a new one.
 
 ### Cursor
 
 `.cursor/mcp.json` (or Cursor Settings → MCP → Add a new server):
 
 ```json
-{ "mcpServers": { "sara": { "url": "https://<her address>/mcp", "headers": { "Authorization": "Bearer <key>" } } } }
+{ "mcpServers": { "sara": { "url": "https://<your server's address>/mcp", "headers": { "Authorization": "Bearer <key>" } } } }
 ```
 
 ### Claude Desktop (stdio bridge)
@@ -272,7 +272,7 @@ answers back. The key comes from `SARA_API_KEY` (or `--key-file`), never the com
   "mcpServers": {
     "sara": {
       "command": "node",
-      "args": ["C:/Users/you/sara-mcp.ts", "--server", "https://<her address>"],
+      "args": ["C:/Users/you/sara-mcp.ts", "--server", "https://<your server's address>"],
       "env": { "SARA_API_KEY": "<key>" }
     }
   }
@@ -281,7 +281,7 @@ answers back. The key comes from `SARA_API_KEY` (or `--key-file`), never the com
 
 The same bridge works for any MCP app that only starts programs (`node sara-mcp.ts --server …`).
 
-Phase 68: with `sara-chat` signed in to several Saras, `--server <name>` (or `SARA_SERVER=<name>`)
+Phase 68: with `sara-chat` signed in to several Noetrel servers, `--server <name>` (or `SARA_SERVER=<name>`)
 picks one of them by the name `sara-chat servers` shows, and the bridge uses that server's own
 sign-in from sara-chat's config (no API key needed). Two entries in `claude_desktop_config.json`
 with `"args": ["…/sara-mcp.ts", "--server", "home"]` and `"--server", "work"` give the app both.
@@ -289,7 +289,7 @@ A `SARA_API_KEY` is only used with a full address, never sent to a server picked
 [SERVERS.md](SERVERS.md)
 
 `node sara-mcp.ts --describe` starts the bridge with no server: it answers `initialize` (with
-Sara's version) and `tools/list` with all her tools, write tools included, and nothing else
+Noetrel's version) and `tools/list` with all her tools, write tools included, and nothing else
 (every tool call says how to connect). It exists for MCP directories such as
 [Glama](https://glama.ai/mcp/servers) that check a server by starting it with no setup
 (`packaging/glama/Dockerfile`); it never contacts anything.
@@ -312,12 +312,12 @@ too. Full guide: [ALEXA.md](ALEXA.md).
 ## Character cards
 
 Settings → Sara → Name and personality → *Import a character…* (or drop the file on that
-area; the same button also takes Sara's own character files). Sara reads Character Card **V2** (`chara_card_v2`), **V3** (`chara_card_v3`) and old flat
+area; the same button also takes Noetrel's own character files). Noetrel reads Character Card **V2** (`chara_card_v2`), **V3** (`chara_card_v3`) and old flat
 V1 cards, from **JSON** (up to 2 MB) or from a **PNG** (up to 20 MB) with the card in a `ccv3`
 or `chara` text chunk (tEXt, zTXt or iTXt). You see a preview first, then choose **Make her this
 character** or **Add as a new companion**.
 
-| Card field | In Sara |
+| Card field | In Noetrel |
 |---|---|
 | `name` | Her name (up to 40 characters) |
 | `description` | Her summary; the rest goes into her background |
@@ -332,7 +332,7 @@ character** or **Add as a new companion**.
 
 `{{char}}` becomes her name and `{{user}}` your name.
 
-**Safety:** imported characters always keep Sara's safety layer and the AI notice; those are
+**Safety:** imported characters always keep Noetrel's safety layer and the AI notice; those are
 added by the turn engine whatever a card says, so a card's system prompt can't remove them.
 Cards that describe minors sexually, give an age under 18 together with romance or sexual
 content, are tagged as minors, or make the character under 18 are refused (childhood mentions
@@ -342,7 +342,7 @@ left out (the preview says how many). Files are parsed safely: only known fields
 
 **Export:** *Share or export → Character card, PNG* saves her picture (her real portrait) with the card inside (V3 in `ccv3` and V2
 in `chara`, so older apps read it too); *Character card, JSON* saves the V3 JSON. The whole
-Sara character sheet rides along in `data.extensions.sara`, so importing it back into Sara
+Noetrel character sheet rides along in `data.extensions.sara`, so importing it back into Noetrel
 restores her exactly.
 
 ## Tool servers for her (MCP client): popular free servers
@@ -369,7 +369,7 @@ one folder it may use, whether it has the internet, and what it can do; nothing 
 macOS sandbox, the tools user in containers); a server marked "Internet: off" runs with the network
 off (its package is downloaded once, at install, into its own folder). After install, **Tool
 permissions** on its card sets Allow / Ask first / Off per tool (the same choices as Tools and
-approvals). `uvx` servers need [uv](https://docs.astral.sh/uv/) (free) on the computer Sara runs on.
+approvals). `uvx` servers need [uv](https://docs.astral.sh/uv/) (free) on the computer Noetrel runs on.
 API: `GET /api/mcp/catalog`, `POST /api/mcp/catalog/<id>` (`{path?, secret?}` = the card;
 `confirm: true` installs).
 

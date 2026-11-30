@@ -1,6 +1,6 @@
 # Getting started: the guided setup, examples and starter packs
 
-After your first sign-in (and her first reply) Sara offers **Set up Sara**: seven short screens, one
+After your first sign-in (and her first reply) Noetrel offers **Set up Noetrel**: seven short screens, one
 main button each, about ten minutes. Every screen can be skipped, and where you stopped is kept.
 
 | Step | What it does | Where it goes |
@@ -21,7 +21,7 @@ A step ticks itself once the thing is really connected (nothing to mark by hand)
 step opened closes, the guide comes back at the same step. Household members get the same guide
 without steps 1–3 (the owner sets up models, imports and chat apps), and their progress is their own.
 
-Come back any time: **Today** shows *Finish setting up Sara: 2 of 7 done* with *Continue setup* (and
+Come back any time: **Today** shows *Finish setting up Noetrel: 2 of 7 done* with *Continue setup* (and
 *Hide*), and **Settings → You → About you** has *Guided setup*.
 
 ## Show me with examples
@@ -51,14 +51,14 @@ and Today's order comes back unless you changed it yourself since.
 
 ## The download page
 
-`https://<your Sara address>/download` needs no sign-in, so you can send it to anyone in your
+`https://<your Noetrel address>/download` needs no sign-in, so you can send it to anyone in your
 household. It sees what device opened it and offers the right download from the latest release:
 
-- **Windows:** the Sara app installer. The installer isn't code-signed yet, so SmartScreen says
+- **Windows:** the Noetrel app installer. The installer isn't code-signed yet, so SmartScreen says
   "Windows protected your PC": choose *More info*, then *Run anyway*.
-- **Mac:** Sara.dmg; drag Sara into Applications.
-- **Android:** the Sara app on Google Play.
-- **iPhone and iPad:** no App Store app; open your Sara address in Safari, *Share → Add to Home Screen*.
+- **Mac:** Sara.dmg (the installer keeps its file name); drag Noetrel into Applications.
+- **Android:** the Noetrel app on Google Play.
+- **iPhone and iPad:** no App Store app; open your Noetrel address in Safari, *Share → Add to Home Screen*.
 - **Linux:** the one-command installer.
 
 *Other devices* switches the instructions; *Every file of this release* opens the release page.

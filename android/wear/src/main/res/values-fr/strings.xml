@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- D2: the Wear OS app's text (docs/WEAR.md). -->
 <resources>
-    <string name="app_name">Sara</string>
+    <string name="app_name">Noetrel</string>
     <string name="tile_label">Sara aujourd\'hui</string>
     <string name="tile_description">Aujourd\'hui, ce qui vous attend, et Parler</string>
     <string name="setup_intro">Saisissez l\'adresse de votre serveur Sara, celle que vous ouvrez dans le navigateur.</string>

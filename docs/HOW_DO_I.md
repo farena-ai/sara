@@ -322,7 +322,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 **How do I turn on Hey Sara?**
 
-1. Open this page in the Sara app on your Windows PC or Android phone.
+1. Open this page in the Noetrel app on your Windows PC or Android phone.
 2. Switch on Listen for “Hey Sara”, read what it does, and allow the download and the microphone.
 3. Say “Hey Sara” and ask; the dot on her icon turns bright while she hears you.
 
@@ -402,7 +402,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Open the ⋯ menu on her row and pick Share her.
 2. Tick what goes in: her memories, your chats and keys never do.
-3. Press Check it, then Save the file or Send to the Sara Store.
+3. Press Check it, then Save the file or Send to the Noetrel Store.
 
 **How do I add a companion from a file or a character card?**
 
@@ -438,10 +438,10 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 **How do I get the old rose and violet look back?**
 
-1. Pick Sara Classic as the palette.
+1. Pick Noetrel Classic as the palette.
 2. Decoration turns the glow and moving light back on.
 
-**How do I make Sara easier to read and use?**
+**How do I make Noetrel easier to read and use?**
 
 1. Tick Accessibility mode at the top of this page.
 2. Change Reading style, Motion or Large layout one by one if you like.
@@ -525,7 +525,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 **How do I have Sara fill in a web form with my details?**
 
 1. Type your name, emails, phones and home address here.
-2. Open the form in your own browser (the Sara app on your computer, with The whole screen on).
+2. Open the form in your own browser (the Noetrel app on your computer, with The whole screen on).
 3. Ask her to fill in this form with my details.
 4. Check the card on your computer, which lists every field, then allow it.
 5. She stops before Submit: you press it.
@@ -760,7 +760,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 **How do I add another Google account?**
 
 1. Under Your accounts, press + Add an account, then Google account.
-2. In Google's account picker, choose the account and allow Sara.
+2. In Google's account picker, choose the account and allow Noetrel.
 
 **How do I remove one Google account?**
 
@@ -772,7 +772,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Press + Add an account, then Outlook or Microsoft 365.
 2. Paste its client ID and secret, then press Save.
-3. Press Sign in with Microsoft and allow Sara.
+3. Press Sign in with Microsoft and allow Noetrel.
 
 **How do I add Yahoo, iCloud or another mailbox?**
 
@@ -899,8 +899,8 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 **How do I put her on my phone?**
 
-1. Open Sara in your phone's browser and sign in.
-2. Press Install Sara as an app (or Add to Home Screen).
+1. Open Noetrel in your phone's browser and sign in.
+2. Press Install Noetrel as an app (or Add to Home Screen).
 3. Then turn on notifications.
 
 ▶ [Watch it (14 s)](media/howto/co-phone-install.webm)
@@ -1044,8 +1044,8 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 **Why do her iMessage answers take a few seconds?**
 
-1. BlueBubbles can't ring Sara, so she checks for messages every few seconds instead.
-2. Put the Mac and Sara on Tailscale, then press Ring on the iMessage card.
+1. BlueBubbles can't ring Noetrel, so it checks for messages every few seconds instead.
+2. Put the Mac and Noetrel on Tailscale, then press Ring on the iMessage card.
 
 ### Slack
 
@@ -1162,7 +1162,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 2. Press Update next to it and read what changed.
 3. Nothing updates by itself.
 
-**How do I send the Sara team my plugin?**
+**How do I send the Noetrel team my plugin?**
 
 1. Press Submit yours.
 2. Give the folder, then press Check it.
@@ -1295,7 +1295,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. In the chat, press + and pick Keep going until it’s done….
 2. Under Done when, pick the check (the project’s tests are offered first).
-3. Press Start. She works in rounds; Sara runs the check after each one.
+3. Press Start. She works in rounds; Noetrel runs the check after each one.
 
 **How do I have her check something every few minutes?**
 
@@ -1452,7 +1452,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 2. Sara restores the newest backup into a throwaway copy, checks it, starts it and deletes it; your live data is not touched.
 3. Read the result: how long it took, what it counted and how much a restore now would lose.
 
-**How do I restore Sara on a new computer?**
+**How do I restore Noetrel on a new computer?**
 
 1. Plug in the drive with your sealed copy (.sara).
 2. Under Restore on a new computer, press Look on the drives and pick it.
@@ -1485,7 +1485,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 ### Updates
 
-**How do I update Sara?**
+**How do I update Noetrel?**
 
 1. Press Check for updates.
 2. Press Update now when a new version shows.

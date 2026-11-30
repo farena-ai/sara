@@ -17,9 +17,10 @@ Sizes: **S** = an evening, **M** = a weekend.
    *Done when:* `!` lines re-include files in the same order git applies them, with tests for a
    re-included file and for a folder that stays ignored.
 
-2. **`sara doctor`: a line for the testing browser** (S)
+2. **`noetrel doctor`: a line for the testing browser** (S)
    The doctor checks the database, models and backups, but not whether the headless browser she
-   tests web apps in can start.
+   tests web apps in can start. (The old `sara` command, the `farena-ai/sara` repository address
+   and the `ghcr.io/farena-ai/sara` image keep working.)
    *Where:* `runDoctor()` in [`src/doctor.ts`](../src/doctor.ts); how the browser is found and
    started in [`src/browser.ts`](../src/browser.ts); tests in [`test/doctor.test.ts`](../test/doctor.test.ts).
    *Done when:* the doctor says "found / not found (how to install)" without starting a real browser
@@ -50,7 +51,7 @@ Sizes: **S** = an evening, **M** = a weekend.
 
 6. **Code map eval: harder questions** (M)
    With a capable model, plain search already answers every "which file…?" question, so the eval
-   can't show what the code tools add. Write 6–8 multi-step questions about Sara's own code
+   can't show what the code tools add. Write 6–8 multi-step questions about Noetrel's own code
    ("what runs between the owner's message arriving and the safety check?") with answers that need
    two or more files.
    *Where:* `QUESTIONS` in [`scripts/eval-codemap.ts`](../scripts/eval-codemap.ts).
@@ -104,7 +105,7 @@ Sizes: **S** = an evening, **M** = a weekend.
 ## Docs
 
 13. **Log files in the install guide** (S)
-    Sara keeps her own log at `<data>/logs/sara.log`, one JSON object per line, rotated at 5 MB
+    Noetrel keeps its own log at `<data>/logs/sara.log`, one JSON object per line, rotated at 5 MB
     with five old files kept. The install guide doesn't mention it.
     *Where:* [`src/log.ts`](../src/log.ts) (the facts), [docs/INSTALL.md](INSTALL.md) (where to add
     a short "Logs" section next to the systemd `journalctl` hints).

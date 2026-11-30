@@ -16,4 +16,6 @@
     <color name="sara_day_muted">#5E5469</color>
     <color name="sara_day_accent">#B8436A</color>
     <color name="sara_day_border">#E2D8E0</color>
+    <!-- The product mark's navy (assets/brand/noetrel-square.png): the launcher icon's background. -->
+    <color name="brand_bg">#151329</color>
 </resources>

@@ -556,7 +556,7 @@ mode, no Docker, WSL not installed):
 
 | Command she ran (test scripts written by the tester) | What the card showed | Choice | Real workspace |
 |---|---|---|---|
-| `sh cleanup.sh`: deletes the 6 notes, writes one file beside its folder and one in Sara's data folder | *Not isolated*; exit 0 in 0.2 s; −6; *Changed files outside the copy* (both paths); *Deleted many files* (6 of 9) | Discard | unchanged; the copy removed |
+| `sh cleanup.sh`: deletes the 6 notes, writes one file beside its folder and one in Noetrel's data folder | *Not isolated*; exit 0 in 0.2 s; −6; *Changed files outside the copy* (both paths); *Deleted many files* (6 of 9) | Discard | unchanged; the copy removed |
 | `sh add-line.sh`: one line added to README, one new file | *Not isolated*; +1 ~1; nothing unusual | Apply | exactly those 2 files written; recorded on the run step with the decision |
 
 Not measured on this PC: bubblewrap, the macOS sandbox, Docker and WSL2 (the bubblewrap tests in
@@ -780,14 +780,14 @@ not a higher score; harder multi-step questions are needed to measure the differ
 
 ## Real-model task runs (U1.1)
 
-`node scripts/eval-real.ts` ([how it works](REAL_RUNS.md)) runs 40 tasks on throwaway in-process Saras with
+`node scripts/eval-real.ts` ([how it works](REAL_RUNS.md)) runs 40 tasks on throwaway in-process Noetrel servers with
 fixture mail, calendar, web, booking mails, a recorded meeting, contracts, a fake Google and two linked servers,
 and the real model for every turn. Code checks each task first (tool called and ran ok, rows and files exist,
 facts unchanged, nothing private across servers, no refusal); then `qwen3.5:9b` scores it 1-5 with a reason.
 One model is loaded at a time (all turns, then the judge). Summary with every task:
 [2026-11-17-real-runs](results/2026-11-17-real-runs.md).
 
-| Run (2026-11-17, Sara 3.18.2 + this branch) | Checks | Judge | Time | Tokens in / out |
+| Run (2026-11-17, Noetrel 3.18.2 + this branch) | Checks | Judge | Time | Tokens in / out |
 |---|---|---|---|---|
 | Run 1, before fixes (39 tasks) | **33/39** | 4.72/5 | 13.9 min | 1,060,352 / 56,806 |
 | Run 2, after the alert, humanize and clause fixes (40 tasks; alertdest and s8-team rerun after two check fixes in the eval) | **39/40** | 4.92/5 | 12.5 min | 1,005,661 / 38,373 |
@@ -827,7 +827,7 @@ times (W0.6) and Always allow everything (W0.7: no card, still on the action tim
 judge as round 1; cost $0. Every task, run by run, is on the [benchmark page](results/index.html#everyday)
 (summaries in `docs/results/real-runs-2026-11-19-{before,after}.json`).
 
-| Run (2026-11-19, Sara 3.30.1 + this branch) | Checks | 40 U1 tasks | 13 new tasks | Judge | Time | Tokens in / out |
+| Run (2026-11-19, Noetrel 3.30.1 + this branch) | Checks | 40 U1 tasks | 13 new tasks | Judge | Time | Tokens in / out |
 |---|---|---|---|---|---|---|
 | Before fixes | **46/53** | 38/40 | 8/13 | 4.77/5 | 13.1 min | 1,561,777 / 51,512 |
 | After fixes (s5-ask rerun twice after its two fixes) | **52/53** | 39/40 | **13/13** | 4.85/5 | 12.4 min | 1,410,646 / 45,562 |

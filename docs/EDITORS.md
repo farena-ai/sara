@@ -10,11 +10,11 @@ Sara speaks ACP **protocol version 1** (schema release `schema-v1.29.1`, Novembe
 
 ## 1. Install `sara-chat` and sign in
 
-`sara acp` runs on the computer where the editor runs and connects to your Sara server.
+`sara acp` runs on the computer where the editor runs and connects to your Noetrel server.
 
 - On a computer that only talks to Sara: install the terminal client (Node 24 or newer):
   `npm install -g ./clients/cli` from a copy of Sara, then use `sara-chat acp`.
-- On the computer that runs the Sara server (installed from source or the desktop app), `sara acp`
+- On the computer that runs the Noetrel server (installed from source or the desktop app), `sara acp`
   does the same thing.
 
 Sign in once (it shows a short code; approve it in Sara, Settings → Devices and sign-in):

@@ -1,0 +1,5 @@
+#!/bin/sh
+# noetrel-chat launcher (Linux / Mac): put this folder on your PATH, or link it into ~/.local/bin.
+# The same command as sara-chat (which keeps working); T128.
+here=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+exec node "$here/../sara.ts" "$@"

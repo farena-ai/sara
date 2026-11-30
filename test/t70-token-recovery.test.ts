@@ -268,7 +268,7 @@ test('with two-step sign-in on, email and chat also need the authenticator code 
 test('way 3, a code in the linked chat: once, 15 minutes; wrong, old and reused codes refused', async () => {
   told.length = 0;
   assert.equal((await call('/api/recovery/chat/send', { body: {}, ip: freshIp() })).status, 200);
-  const codeOf = () => /Sara: ([\w-]+)\./.exec(told.at(-1)!)![1];
+  const codeOf = () => /Noetrel: ([\w-]+)\./.exec(told.at(-1)!)![1];
   const old = codeOf();
   tick(16 * 60_000);
   const totp = () => hotp(totpSecret, totpCounter(tick(30_000).getTime()));
@@ -298,7 +298,7 @@ test('way 4, a passkey: signed in with it, the owner makes a new token in Settin
   // Back in with the chat way first (two-step is on), then add a passkey as the owner would.
   told.length = 0;
   await call('/api/recovery/chat/send', { body: {}, ip: freshIp() });
-  const code = /Sara: ([\w-]+)\./.exec(told.at(-1)!)![1];
+  const code = /Noetrel: ([\w-]+)\./.exec(told.at(-1)!)![1];
   const back = await call('/api/recovery/chat/finish', { body: { code, totp: hotp(totpSecret, totpCounter(tick(30_000).getTime())) }, ip: freshIp() });
   assert.equal(back.status, 200, JSON.stringify(back.json));
   const site = { rpId: 'localhost', origin: base };

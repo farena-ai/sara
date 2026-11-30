@@ -116,11 +116,11 @@ export function commandSafety(sb: SandboxInfo, platform: NodeJS.Platform = proce
   if (sb.refuse) return { level: 'refused', text: en('Commands are turned away: your admin requires a container and none works here.') };
   switch (sb.mode) {
     case 'container':
-      return { level: 'sealed', text: en("Sealed: commands run in a container. They see only the workspace, not {brand}'s data, her vault key or your files.") };
+      return { level: 'sealed', text: en("Sealed: commands run in a container. They see only the workspace, not {brand}'s data, its vault key or your files.") };
     case 'bwrap':
-      return { level: 'sealed', text: en("Sealed: commands run in a bubblewrap box. They see only the workspace, not {brand}'s data, her vault key or your home folder.") };
+      return { level: 'sealed', text: en("Sealed: commands run in a bubblewrap box. They see only the workspace, not {brand}'s data, its vault key or your home folder.") };
     case 'seatbelt':
-      return { level: 'sealed', text: en("Sealed: the macOS sandbox. Commands can change only the workspace and can't read {brand}'s data, her vault key, your home folder or keychains.") };
+      return { level: 'sealed', text: en("Sealed: the macOS sandbox. Commands can change only the workspace and can't read {brand}'s data, its vault key, your home folder or keychains.") };
     case 'user':
       return { level: 'partial', text: en("Partly sealed: commands run as a separate account. They can't read {brand}'s data or vault key, only the workspace and what any account may read.") };
     default:

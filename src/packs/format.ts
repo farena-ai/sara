@@ -2,6 +2,7 @@
 // A pack is a folder (or a zip of one) with `sara-companion.json` at the top; nothing outside the
 // §4.1 layout is allowed. The manifest is strict: unknown fields refuse it, `v` must be 1. Pure: no
 // I/O here (checks.ts runs every rule over the files; build.ts and card.ts make them).
+import { BRAND } from '../identity.ts';
 import { MINOR_TAGS } from '../character-cards.ts';
 import type { PackageFile, PackageLimits } from '../packages.ts';
 import { compareSemver, ID_RE, parseSemver } from '../plugins/manifest.ts';
@@ -139,8 +140,8 @@ export function parsePackManifest(raw: unknown, o: { personaName?: string } = {}
     }
   }
   const m = obj(v, PACK_FILE, ['format', 'v', 'id', 'version', 'sara', 'name', 'summary', 'author', 'license', 'remix', 'rating', 'romance', 'language', 'tags', 'includes', 'skills', 'routines', 'suggests', 'needs', 'made'], ['format', 'v', 'id', 'version', 'sara', 'name', 'summary', 'author', 'license', 'remix', 'rating', 'romance', 'language', 'tags', 'includes']);
-  if (m.format !== PACK_FORMAT) bad("This isn't a Sara companion pack.");
-  if (m.v !== 1) bad('This companion pack is from a newer Sara. Update Sara first.');
+  if (m.format !== PACK_FORMAT) bad(`This isn't a ${BRAND} companion pack.`);
+  if (m.v !== 1) bad(`This companion pack is from a newer ${BRAND}. Update ${BRAND} first.`);
   const id = typeof m.id === 'string' && ID_RE.test(m.id) ? m.id : bad('id must be lowercase letters, digits and dashes (at most 48).');
   const version = typeof m.version === 'string' && m.version.length <= 40 && parseSemver(m.version) ? m.version : bad('version must be a version like 1.2.0.');
   const sara = isRange(m.sara) ? m.sara : bad('sara must be a version range like >=2.60.0.');

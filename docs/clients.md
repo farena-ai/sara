@@ -1,6 +1,6 @@
-# Sara in your terminal and in VS Code
+# Noetrel in your terminal and in VS Code
 
-Two small clients talk to your own Sara server with the same API as the web app, so it is the
+Two small clients talk to your own Noetrel server with the same API as the web app, so it is the
 same companion: same memory, same personality, same conversations. Both sign in with a **device
 code** (no owner token typed anywhere) and are listed under **Settings → Connections → Devices
 and sign-in**, where signing one out ends it.
@@ -25,9 +25,10 @@ issued for.
 
 ## Terminal: `sara-chat`
 
-The server's admin command on Linux, Windows and macOS installs is already called `sara`
-(`sara status`, `sara update`…), so the client is **`sara-chat`**. It needs Node.js 24 or newer
-and nothing else.
+The server's admin command on Linux, Windows and macOS installs is called `noetrel`
+(`noetrel status`, `noetrel update`…), so the client is **`sara-chat`**. It needs Node.js 24 or newer
+and nothing else. The old `sara` command, the `farena-ai/sara` repository address and the
+`ghcr.io/farena-ai/sara` image keep working.
 
 ### Install
 

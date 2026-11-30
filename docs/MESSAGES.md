@@ -1,7 +1,7 @@
 # Messages between linked servers (S9a)
 
 Roadmap: [ROADMAP_S.md § S9](design/ROADMAP_S.md). Private instant messages between the **people** who
-own two or more Sara servers: one-to-one chats and communities (small groups). **The agents are not
+own two or more Noetrel servers: one-to-one chats and communities (small groups). **The agents are not
 involved**: Sara never reads them, and they never reach her memory, her chats, a model, a tool, search,
 memory exports or logs. Owner only (household members and kid mode never; not on the demo).
 

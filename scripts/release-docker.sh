@@ -8,8 +8,9 @@
 #   bash scripts/release-docker.sh --all           # build linux/amd64 AND linux/arm64 (local only,
 #                                                  # nothing pushed)
 #   bash scripts/release-docker.sh --push          # build linux/amd64 + linux/arm64 and PUSH one
-#                                                  # multi-arch manifest: ghcr.io/farena-ai/sara:<version>
-#                                                  # and :latest
+#                                                  # multi-arch manifest under both names (T128):
+#                                                  # ghcr.io/farena-ai/noetrel:<version> and :latest,
+#                                                  # and the same digest as ghcr.io/farena-ai/sara
 #   bash scripts/release-docker.sh --dry-run ...   # print the commands, run nothing
 #   --engine docker|podman                         # default: docker when it has buildx, else podman
 #
@@ -22,15 +23,19 @@
 # Building the other architecture needs QEMU: Docker Desktop has it; on Linux register it (until
 # the next reboot) with: docker run --privileged --rm tonistiigi/binfmt --install arm64 (or podman).
 #
-# After the first push, make the package public on GitHub (Packages → sara → Package settings →
-# Change visibility) and link it to the farena-ai/sara repository, so anyone can pull it without
-# signing in.
+# After the first push, make the package public on GitHub (Packages → noetrel → Package settings →
+# Change visibility) and link it to the farena-ai/noetrel repository, so anyone can pull it without
+# signing in. ghcr.io/farena-ai/sara is pushed too and stays public: every existing install, compose
+# file and NAS template pulls that name (docs/ops/NOETREL_IDS.md).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Native tools (docker, git) on Windows git-bash need a C:/-style path.
 if command -v cygpath >/dev/null; then ROOT="$(cygpath -m "$ROOT")"; fi
-IMAGE="${SARA_IMAGE:-ghcr.io/farena-ai/sara}"
+IMAGE="${SARA_IMAGE:-ghcr.io/farena-ai/noetrel}"
+# T128: the old name gets the same image (same digest) on every push; empty = only $IMAGE.
+OLD_IMAGE="${SARA_IMAGE_OLD-ghcr.io/farena-ai/sara}"
+[[ "$OLD_IMAGE" == "$IMAGE" ]] && OLD_IMAGE=""
 PLATFORMS_ALL="linux/amd64,linux/arm64"
 PUSH=0 DRY=0 ALL=0 PLATFORM="" LATEST=1 ENGINE=""
 
@@ -118,8 +123,11 @@ podman_manifest_build() { # <manifest name> <platforms>
 if [[ $PUSH == 1 ]]; then
   [[ -z "$PLATFORM" ]] || { echo "--push always builds $PLATFORMS_ALL; leave out --platform." >&2; exit 2; }
   need_qemu "$PLATFORMS_ALL"
-  TAGS=("$IMAGE:$VERSION")
-  [[ $LATEST == 1 ]] && TAGS+=("$IMAGE:latest")
+  TAGS=()
+  for i in "$IMAGE" ${OLD_IMAGE:+"$OLD_IMAGE"}; do
+    TAGS+=("$i:$VERSION")
+    [[ $LATEST == 1 ]] && TAGS+=("$i:latest")
+  done
   if [[ $ENGINE == docker ]]; then
     # A builder that can build for other platforms (the default "docker" driver can't push
     # multi-platform images); created once, reused after.
@@ -138,7 +146,7 @@ if [[ $PUSH == 1 ]]; then
     INSPECT="podman manifest inspect docker://$IMAGE:$VERSION"
   fi
   if [[ $DRY == 1 ]]; then echo "(dry run: nothing was built or pushed)"; else
-    echo "Pushed $IMAGE:$VERSION$([[ $LATEST == 1 ]] && echo " and $IMAGE:latest") for $PLATFORMS_ALL."
+    echo "Pushed ${TAGS[*]} for $PLATFORMS_ALL (one digest)."
     echo "Its multi-arch digest (for Umbrel and update-packaging.ts --image-digest): $INSPECT"
   fi
 else

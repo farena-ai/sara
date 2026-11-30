@@ -207,7 +207,7 @@ test('share: a photo (form) and a link (JSON base64 too) go to the Library and a
   const r = await fetch(`${base}/api/shortcuts/share`, { method: 'POST', headers: sc(token), body: fd });
   assert.equal(r.status, 201);
   assert.match(r.headers.get('content-type')!, /text\/plain/);
-  assert.match(await r.text(), /Saved to Sara: receipt\.png/);
+  assert.match(await r.text(), /Saved to Noetrel: receipt\.png/);
   assert.match(r.headers.get('x-sara-url')!, /^http:\/\/127\.0\.0\.1:\d+\/#c=[\w-]+&draft=.+&docs=\d+$/);
   // JSON with a base64 file and a note; and a link that the share sheet sent as a small text file.
   const j = await (await fetch(`${base}/api/shortcuts/share`, { method: 'POST', headers: { ...sc(token), 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ text: 'for the trip', files: [{ name: 'list.txt', type: 'text/plain', data: Buffer.from('passport\nsocks\n'.repeat(400)).toString('base64') }] }) })).json();
@@ -287,7 +287,7 @@ test('widget: plain lines (next reminder, watches, what waits); badge count for 
     assert.match(r.headers.get('content-type')!, /text\/plain/);
     const lines = (await r.text()).split('\n');
     assert.match(lines[0]!, /^Next: Water the plants, Sun 3:30/);
-    assert.deepEqual(lines.slice(1), ['Watches on: 1', 'Waiting for you in Sara: 2']);
+    assert.deepEqual(lines.slice(1), ['Watches on: 1', 'Waiting for you in Noetrel: 2']);
     assert.deepEqual((await (await fetch(`${base}/api/phone/badge`, { headers: owner })).json()).count, 2);
     assert.equal((await fetch(`${base}/api/phone/badge`)).status, 401);
     // Every web push carries the badge number.

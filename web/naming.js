@@ -42,6 +42,8 @@ const NAME_RE = /\b(Sara|she|her|hers|herself|She|Her|Hers|Herself)\b|\{brand\}/
 export const LANGS = { en: 'English', es: 'Español', fr: 'Français', de: 'Deutsch', 'pt-BR': 'Português (Brasil)', it: 'Italiano' };
 
 let identity = { name: 'Sara', pronouns: 'she' };
+// T126: true once the signed-in owner's companion is known; until then the tab shows the product.
+let known = false;
 let lang = 'en';
 let dict = {};
 const originalText = new WeakMap();
@@ -149,8 +151,10 @@ function applyAll() {
   walk(document.body);
   const open = document.querySelector(LATER);
   if (open?.open) namedAt.set(open, round);
-  document.title = identity.name;
-  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', identity.name);
+  // T126: signed out, or before she has a name (a new install): the product's name.
+  const title = known ? identity.name : withBrand('{brand}');
+  document.title = title;
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', title);
   watch();
 }
 
@@ -191,6 +195,7 @@ function ensureObserver() {
 export function setIdentity(next) {
   if (!next?.name) return;
   identity = { name: next.name, pronouns: next.pronouns ?? 'she' };
+  known = true;
   ensureObserver();
   applyAll();
   // V4a: parts that build her name in code (her panel's title) redraw at once.

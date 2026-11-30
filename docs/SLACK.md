@@ -2,11 +2,11 @@
 
 Talk to her in **Slack**: in her DMs, and in the channels you choose when someone mentions her. You
 create a small Slack app of your own from a manifest the Slack card shows; it's free and takes about 10
-minutes. There is no Sara account, relay or hub in between, and **no public address**: Slack's *Socket
+minutes. There is no Noetrel account, relay or hub in between, and **no public address**: Slack's *Socket
 Mode* lets Sara connect out to Slack over a WebSocket, so nothing on the internet has to reach Sara. The
 design is [ops/EC1_DESIGN.md](ops/EC1_DESIGN.md).
 
-Slack comes with Sara as a plugin and stays **off until you add it**. It passes every bridge test against a
+Slack comes with Noetrel as a plugin and stays **off until you add it**. It passes every bridge test against a
 stand-in Slack (DMs, threads, channels, files, the progress message and the Allow / Deny buttons); the
 first chat with a real Slack workspace is still to come, so its card says *Not yet tried for real*.
 
@@ -32,7 +32,7 @@ it can reach (slack.com only). Each step turns ✓ only when Sara has checked it
    Install to Workspace → Allow* → copy the *Bot User OAuth Token* (`xoxb-…`). Paste both and press
    *Save and check*. Sara checks the shapes first (a token in the wrong box is caught before anything is
    sent), then asks Slack (`auth.test` with the bot token, `apps.connections.open` with the app-level
-   token). Both are kept encrypted in Sara's vault and never shown again; a token Slack refuses isn't
+   token). Both are kept encrypted in Noetrel's vault and never shown again; a token Slack refuses isn't
    kept.
 3. **Link your Slack account.** Press *Link my Slack* and send her `link` and the code in her DM in Slack
    (Apps → her app → Messages). `/sara link` and the code works too.

@@ -1,8 +1,9 @@
-// Publishes a release to the PUBLIC repository (github.com/farena-ai/sara), which has its own clean
+// Publishes a release to the PUBLIC repository (github.com/farena-ai/noetrel, renamed from farena-ai/sara
+// in T128; GitHub redirects the old name), which has its own clean
 // history: development happens in a private repository, and each release's public copy (made and
 // checked by scripts/public-export.ts) becomes one commit + tag there. Nothing is pushed unless
 // --push is given; without it the commit is made locally in outputs/public-repo for a look.
-//   node scripts/publish-public.ts [--push] [--readme-only] [--repo farena-ai/sara]
+//   node scripts/publish-public.ts [--push] [--readme-only] [--repo farena-ai/noetrel]
 // --readme-only updates six existing READMEs on public main without a release or tag.
 // Author identity: the GitHub no-reply address in SARA_PUBLIC_EMAIL (e.g.
 // 12345+name@users.noreply.github.com) and SARA_PUBLIC_NAME; a personal address is refused.
@@ -14,7 +15,7 @@ import { parseArgs } from 'node:util';
 import { assertReadmeChanges, assertReadmeOutput, readmeProtectedRefs, stagePublicReadmes } from './public-readme.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const { values: opt } = parseArgs({ options: { 'readme-only': { type: 'boolean', default: false }, push: { type: 'boolean', default: false }, repo: { type: 'string', default: 'farena-ai/sara' } } });
+const { values: opt } = parseArgs({ options: { 'readme-only': { type: 'boolean', default: false }, push: { type: 'boolean', default: false }, repo: { type: 'string', default: 'farena-ai/noetrel' } } });
 const readmeOnly = opt['readme-only'];
 const name = process.env.SARA_PUBLIC_NAME?.trim();
 const email = process.env.SARA_PUBLIC_EMAIL?.trim();
@@ -41,6 +42,8 @@ if (!existsSync(join(repoDir, '.git'))) {
     run('git', ['clone', '--quiet', `https://github.com/${opt.repo}.git`, repoDir]);
   } catch (error) {
     if (readmeOnly) throw new Error('README-only publishing requires an existing public repository; clone failed.', { cause: error });
+    // T128: the public repository exists; a failed clone (not renamed yet?) never starts a new history to push.
+    if (opt.push) throw new Error(`Couldn't clone https://github.com/${opt.repo}.git. Rename farena-ai/sara to it on GitHub first (docs/ops/NOETREL_IDS.md), or pass --repo.`, { cause: error });
     run('git', ['init', '--quiet', '-b', 'main', repoDir]);
     run('git', ['remote', 'add', 'origin', `https://github.com/${opt.repo}.git`], repoDir);
   }

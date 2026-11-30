@@ -1,24 +1,24 @@
-# The add-on kit: make, test and pack a Sara add-on (W3.1)
+# The add-on kit: make, test and pack a Noetrel add-on (W3.1)
 
 The add-on kit is part of the SDK package `@farena-ai/sara-sdk` (in this repository at
 `packages/sara-sdk`). It gives you:
 
 - **Typed helpers**: `defineTool`, `defineSetting`, `definePage` and `defineAddon`. You describe the
-  add-on in code and the kit writes the manifest (`sara-plugin.json`) that Sara reads. The helpers
-  refuse anything Sara would refuse, in the same words, while you write.
+  add-on in code and the kit writes the manifest (`sara-plugin.json`) that Noetrel reads. The helpers
+  refuse anything Noetrel would refuse, in the same words, while you write.
 - **A template**: `sara-addon create my-addon` makes a working add-on folder with tests.
 - **A test harness**: `sara-addon test` runs your add-on in its own permission-limited process and runs
-  your tests against it. `sara-addon test --sara <checkout>` runs the same tests in a throwaway Sara
+  your tests against it. `sara-addon test --sara <checkout>` runs the same tests in a throwaway Noetrel
   with your add-on installed the way an owner installs it.
 - **Pack**: `sara-addon pack` checks the folder against the store's rules and writes the store bundle
-  and a listing file. It sends nothing. Submitting to the Sara Store is your own step, later, on your Sara.
+  and a listing file. It sends nothing. Submitting to the Noetrel Store is your own step, later, on your Noetrel server.
 
-An add-on is a Sara plugin, so everything in [PLUGINS.md](PLUGINS.md) still applies: the folder, the
+An add-on is a Noetrel plugin, so everything in [PLUGINS.md](PLUGINS.md) still applies: the folder, the
 manifest fields, the JSON channel, the fence, the review card. The kit is just an easier way to write one.
 
 ## The 10-minute tutorial
 
-You need Node 22.18 or later (Node 24 is what Sara uses), and for steps 5 and 6 a Sara source folder
+You need Node 22.18 or later (Node 24 is what Noetrel uses), and for steps 5 and 6 a Noetrel source folder
 (a clone of this repository with `npm ci` done). Until the package is on npm, run the CLI from the
 source folder. These are the commands we ran, in this order, on Windows (Node 24.20), on 2026-11-19.
 
@@ -36,7 +36,7 @@ cd my-addon
 
 You get `main.mjs` (the add-on), `sara-plugin.json` (made from it), `tests/`, `shots/`, `CHANGES.md`,
 `README.md` and the kit's runtime: `sara-addon.mjs`, `sara-addon.d.mts` (types for your editor) and
-`sara-plugin.mjs` (the channel helper). The folder is complete as it is: Sara reads an add-on only
+`sara-plugin.mjs` (the channel helper). The folder is complete as it is: Noetrel reads an add-on only
 from its own folder and never runs `npm install` for it.
 
 **2. Run its tests (1 minute).**
@@ -89,7 +89,7 @@ test('goodbye is warm by default', async () => {
 **4. Test again (1 minute).** `sara-addon test` rebuilds `sara-plugin.json` from your code first
 (`sara-addon build` does only that), then runs the tests: `# pass 4`.
 
-**5. Test it inside Sara (1 minute).**
+**5. Test it inside Noetrel (1 minute).**
 
 ```bash
 sara-addon test --sara ~/sara
@@ -101,10 +101,10 @@ Sara 3.31.0 (throwaway, in this process): installed my-addon 0.1.0 through the r
 # pass 4
 ```
 
-This boots a throwaway Sara from that source folder in the test process: a fresh data folder, the
+This boots a throwaway Noetrel from that source folder in the test process: a fresh data folder, the
 real PluginManager staging your folder, the review, the install, your `tests/fakes.json` settings,
-switching it on for the companion, and your tools running as registered Sara tools. It never touches
-a running Sara or its data, and it makes no network calls.
+switching it on for the companion, and your tools running as registered Noetrel tools. It never touches
+a running Noetrel or its data, and it makes no network calls.
 
 **6. Look at it, and take a screenshot (2 minutes).**
 
@@ -131,20 +131,21 @@ Wrote out/my-addon-0.1.0.sarapack.zip and out/my-addon-0.1.0.listing.json.
 Ready for the store. Nothing was sent.
 ```
 
-Without a screenshot, pack says *Add at least one screenshot* and is not ready. `--sara` adds Sara's
+Without a screenshot, pack says *Add at least one screenshot* and is not ready. `--sara` adds Noetrel's
 own `sara pack` checks (with the fenced smoke test) to the listing; without it the kit runs its own
 copy of the store rules.
 
 **8. Offer it (the owner's step, later).** Nothing in the kit sends anything. To offer the add-on on
-the Sara Store, run `sara submit <folder> --name "Your name"` on your own Sara (or Get more → Submit
-yours). The Sara team reviews it before anything is listed ([STORE.md](STORE.md)).
+the Noetrel Store, run `sara submit <folder> --name "Your name"` on your own Noetrel server (or Get more → Submit
+yours). The Noetrel team reviews it before anything is listed ([STORE.md](STORE.md)). The old `sara`
+command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara` image keep working.
 
 ## Reference
 
 ### `defineTool({ name, description, parameters, permission, cost, run })`
 
-A tool she can use, registered in Sara as `<id>__<name>` (`my_addon__greet`). `parameters` is a small
-JSON schema (`type`, `properties`, `required`, `enum`); Sara checks the arguments before your code
+A tool she can use, registered in Noetrel as `<id>__<name>` (`my_addon__greet`). `parameters` is a small
+JSON schema (`type`, `properties`, `required`, `enum`); Noetrel checks the arguments before your code
 sees them. `permission` is `ask` (the default; the owner approves each call) or `auto` (capped at ask
 until the owner changes it in Settings → Tools). `run(args, sara)` returns text or
 `{ content, card }`. `cost` is US dollars per call (or `null`: it costs money, the amount is unknown).
@@ -160,9 +161,9 @@ given to the add-on at start and never shown again. The values reach your code a
 
 A page is a card the add-on shows: under the tool's step (return it as `card`) or posted with
 `sara.card(...)`. `render(data)` returns `{ lines, title?, image?, link?, buttons? }`; `page.card(data)`
-clips it to Sara's card limits (title 120, 8 lines of 200, one https link, one picture from the folder,
+clips it to Noetrel's card limits (title 120, 8 lines of 200, one https link, one picture from the folder,
 up to 3 buttons). A button calls one of the add-on's own tools with `args`. Cards are shown as text:
-no HTML or script from an add-on ever runs in Sara's page.
+no HTML or script from an add-on ever runs in Noetrel's page.
 
 ### `defineAddon({ id, name, version, description, … })`
 
@@ -171,7 +172,7 @@ The whole add-on: `tools`, `settings`, `pages`, `hooks` (`turn.before`, `tool.be
 `network`, `callTools`, `files`, `model`, `memory`, `i18n`, `init`, plus `author`, `license`,
 `homepage`, `sara` (default `>=2.68.0`) and `main` (default `main.mjs`). The permissions in the
 manifest come from what you use: tools add `tools`, pages add `cards`, settings add `settings`,
-schedules add the `schedule` hook. Inside Sara, `defineAddon` starts the add-on; during
+schedules add the `schedule` hook. Inside Noetrel, `defineAddon` starts the add-on; during
 `sara-addon build` it hands over the manifest instead.
 
 In TypeScript projects the same helpers and types come from `@farena-ai/sara-sdk/addon`.
@@ -185,7 +186,7 @@ In TypeScript projects the same helpers and types come from `@farena-ai/sara-sdk
 ### Tests and fakes
 
 `tests/harness.mjs` (written by `create`) has `callTool(name, args)` → `{ content, card, error }`,
-`runHook(hook, data)`, `runSchedule(id)` and `sent()` (what the add-on asked Sara for). The quick host
+`runHook(hook, data)`, `runSchedule(id)` and `sent()` (what the add-on asked Noetrel for). The quick host
 answers the add-on's own calls from `tests/fakes.json`:
 
 | Field | Answers |
@@ -196,7 +197,7 @@ answers the add-on's own calls from `tests/fakes.json`:
 | `model` | the text `sara.model()` answers (`null`: refused) |
 | `notes` | what `sara.notes()` returns |
 
-The quick host enforces the same limits as Sara where it can: Node's permission flags (only the
+The quick host enforces the same limits as Noetrel where it can: Node's permission flags (only the
 add-on folder and a scratch data folder), no global `fetch`, the network list, https only, the
 argument check, the 30-second tool limit and the hook time limits. Hooks and schedules run only in
 the quick host; `--sara` runs tools.
@@ -207,8 +208,8 @@ the quick host; `--sara` runs tools.
 |---|---|
 | `sara-addon create <name> [--dir <parent>] [--author "…"]` | a new add-on folder (refuses an existing one) |
 | `sara-addon build [folder] [--check]` | `sara-plugin.json` from the code (`--check`: exit 1 when it is out of date) |
-| `sara-addon test [folder] [--sara <checkout>]` | the tests against the quick host or a throwaway Sara |
-| `sara-addon dev [folder] --sara <checkout> [--port <n>]` | the throwaway Sara in your browser until Ctrl+C |
+| `sara-addon test [folder] [--sara <checkout>]` | the tests against the quick host or a throwaway Noetrel |
+| `sara-addon dev [folder] --sara <checkout> [--port <n>]` | the throwaway Noetrel in your browser until Ctrl+C |
 | `sara-addon pack [folder] [--sara <checkout>] [--out <folder>]` | the store bundle and the listing file |
 | `sara-addon update [folder]` | refreshes the kit's runtime files in the folder |
 
@@ -216,12 +217,12 @@ the quick host; `--sara` runs tools.
 
 ### What pack writes
 
-- `out/<id>-<version>.sarapack.zip`: the add-on as Sara's store reads it (everything except `tests/`,
+- `out/<id>-<version>.sarapack.zip`: the add-on as Noetrel's store reads it (everything except `tests/`,
   `out/`, `node_modules/` and editor files). `sara pack` and `sara submit` take it as it is.
 - `out/<id>-<version>.listing.json` (`format: sara-addon-listing/1`): id, name, version, description,
-  author, licence, homepage, the Sara range, the tools (with their registered names), the settings with
+  author, licence, homepage, the Noetrel range, the tools (with their registered names), the settings with
   their tips, the permissions in plain words, this version's lines from `CHANGES.md`, the screenshots
-  (size, sha256), the bundle (size, sha256), `contentSha` (the fingerprint Sara pins at install), every
+  (size, sha256), the bundle (size, sha256), `contentSha` (the fingerprint Noetrel pins at install), every
   check, `ready`, and with `--sara` the host's own report.
 
 ## Design (one page)
@@ -236,7 +237,7 @@ the quick host; `--sara` runs tools.
   functions. `create` writes those same functions into the add-on as `sara-addon.mjs`
   (runtime-source.ts serializes them with `Function#toString`), so what you test is what runs.
   `checkManifest` mirrors the host reader; a test compares the two on good and bad manifests.
-- **Pages are cards.** Plugins have no pages of their own and no plugin HTML runs in Sara, so a page is
+- **Pages are cards.** Plugins have no pages of their own and no plugin HTML runs in Noetrel, so a page is
   a named card renderer with the card limits and own-tool buttons checked.
 - **Two hosts, one test API.** The add-on's tests talk to a loopback bridge (bearer token, 127.0.0.1)
   with `callTool`/`runHook`/`runSchedule`/`sent`. Behind it is either the quick host (the JSON channel in
@@ -250,9 +251,9 @@ the quick host; `--sara` runs tools.
 
 ## Limits
 
-- The quick host's fence is Node's permission model, not a sandbox; Sara on Windows is the same (see
-  PLUGINS.md §5). On Linux with bubblewrap, Sara fences add-ons more tightly than the quick host does.
-- `--sara` and `dev` need a Sara source folder with `src/addons/kit-host.ts` (this version and later).
+- The quick host's fence is Node's permission model, not a sandbox; Noetrel on Windows is the same (see
+  PLUGINS.md §5). On Linux with bubblewrap, Noetrel fences add-ons more tightly than the quick host does.
+- `--sara` and `dev` need a Noetrel source folder with `src/addons/kit-host.ts` (this version and later).
   Bridges, sockets (`connect`), webhooks and jobs (`permissions.run`) are not simulated by either host
   (`--sara` runs tools only); test those on a real install.
 - The Plugins page of the `dev` server shows *Not available* under the store shelf: the throwaway has

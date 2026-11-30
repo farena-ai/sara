@@ -2,11 +2,11 @@
 
 Text her from **Messages on your iPhone**, iPad or Mac, in blue bubbles, to an **Apple ID of her own**
 (for example `sara.frank@icloud.com`). It works through **BlueBubbles**, a free, open-source app that
-runs on **a Mac of yours** and works the Messages app for Sara. There is no Sara account, relay or hub
+runs on **a Mac of yours** and works the Messages app for Sara. There is no Noetrel account, relay or hub
 in between: the iMessage plugin talks to BlueBubbles directly, on this computer, your home network or
 your Tailscale network. The design is [design/BRIDGES4.md](design/BRIDGES4.md) §4 and §7.1.
 
-iMessage comes with Sara as a plugin and stays **off until you add it**.
+iMessage comes with Noetrel as a plugin and stays **off until you add it**.
 
 ## Before you start
 
@@ -40,9 +40,9 @@ turns ✓ only when Sara has checked it.
    display is off*.
 4. **Install BlueBubbles** from its GitHub releases page (right-click → *Open*, it's unsigned), give it
    *Full Disk Access*, continue without notifications, type a **server password** and press the
-   floppy-disk icon. Paste the password into the card: it goes to Sara's encrypted vault and is never
+   floppy-disk icon. Paste the password into the card: it goes to Noetrel's encrypted vault and is never
    shown again.
-5. **Tell Sara where BlueBubbles is**: `127.0.0.1:1234` when Sara runs on the same Mac; otherwise the
+5. **Tell Sara where BlueBubbles is**: `127.0.0.1:1234` when Noetrel runs on the same Mac; otherwise the
    Mac's address on your home network (switch on *BlueBubbles runs on another computer on my
    network*) or its Tailscale name. The check shows the BlueBubbles version, macOS, the Apple ID it is
    signed in with and whether the Private API is on.
@@ -113,5 +113,5 @@ asleep, a message that didn't send (it stays in the app), a green-bubble number,
 ## Not in this release
 
 SMS through the Mac, FaceTime, her voice out, message effects, leaving groups (do it from Messages on
-the Mac), *Reply yes or no* approvals by text, and iMessage through the Sara Mac app (a later slice
+the Mac), *Reply yes or no* approvals by text, and iMessage through the Noetrel Mac app (a later slice
 with its own design note).

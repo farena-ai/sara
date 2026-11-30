@@ -1,5 +1,6 @@
 // Planner: tasks, projects, places, reminders, notes, Today, briefing, review, leave-by, story.
 // Moved from src/server.ts unchanged (wave 3); shared state comes from the RouteCtx (src/routes/context.ts).
+import { BRAND } from '../identity.ts';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { briefingSettings, defaultUnits, geocode } from '../briefing.ts';
@@ -385,7 +386,7 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
         const body = await readJson(req);
         const q = String(body.address ?? '').trim();
         if (!q || q.length > 200) throw new HttpError(400, 'Type an address or place name (up to 200 characters).');
-        const r = await netFetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ format: 'jsonv2', limit: '5', q })}`, { headers: { 'user-agent': 'Sara self-hosted companion (place reminders)', accept: 'application/json' }, signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
+        const r = await netFetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ format: 'jsonv2', limit: '5', q })}`, { headers: { 'user-agent': `${BRAND} self-hosted companion (place reminders)`, accept: 'application/json' }, signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
         if (!r?.ok) throw new HttpError(502, 'Could not reach OpenStreetMap to look that up. Try again, or save the place from the phone app.');
         const found = ((await r.json()) as { display_name?: string; lat?: string; lon?: string }[]).map((x) => ({ label: String(x.display_name ?? '').slice(0, 160), lat: Number(x.lat), lon: Number(x.lon) })).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon));
         return send(res, 200, { found });

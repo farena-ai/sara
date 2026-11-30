@@ -146,7 +146,7 @@ test('T117 chat export file: checked on the way in (newer versions, no id, priva
     const e = buildChatExport(c, app.store.messages(c.id), { redactor: app.redactor, companion: 'Sara', now: NOW });
     assert.throws(() => readChatExport({ ...e, version: 99 }, NOW), /newer/);
     assert.throws(() => readChatExport({ ...e, chat: { ...e.chat, id: '' } }, NOW), /no chat id/);
-    assert.throws(() => readChatExport({ format: 'other' }, NOW), /Not a Sara chat export/);
+    assert.throws(() => readChatExport({ format: 'other' }, NOW), /Not a Noetrel chat export/);
     const { chat: _c, ...noChatPrivate } = e;
     assert.equal(readChatExport({ ...noChatPrivate, chat: { ...e.chat, private: undefined } }, NOW).chat.private, true, 'only an explicit false is not private');
     app.store.deleteConversation(c.id);

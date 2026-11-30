@@ -17,7 +17,11 @@ import { hostname, homedir, platform } from 'node:os';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { createInterface, type Interface } from 'node:readline';
 
-export const VERSION = '1.61.0';
+// T128: NOETREL_X also sets SARA_X (the new name wins). This package ships on its own, so the same
+// step as src/env-alias.ts is written out here; it runs before anything below reads the environment.
+for (const [k, v] of Object.entries(process.env)) if (k.startsWith('NOETREL_') && k.length > 8 && v !== undefined) process.env[`SARA_${k.slice(8)}`] = v;
+
+export const VERSION = '1.62.0';
 
 // ---------- output ----------
 export interface Io {
@@ -524,6 +528,9 @@ Options: --server <name> (use that server for this command only)  --new  --conve
 While she replies, Ctrl+C stops her reply. At the prompt, Ctrl+C or /quit leaves.
 In chat: /new starts a new conversation, /quit leaves.`;
 
+/** T128: the help under the command's new name, noetrel-chat; sara-chat is the same command and keeps working. */
+export const helpText = (): string => `${HELP.replace(/\bsara-chat\b/g, 'noetrel-chat')}\n(sara-chat still works: it is the same command.)`;
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function login(serverArg: string | undefined, io: Io, dir = configDir(), opts: { name?: string; maxWaitMs?: number; label?: string } = {}): Promise<number> {
@@ -699,7 +706,7 @@ export async function main(argv: string[], io: Io, dir = configDir(), rl?: Inter
   const { cmd, rest, flags } = parseArgs(argv);
   if (flags['no-color']) io.color = false;
   if (flags.version) return (io.out(`${VERSION}\n`), 0);
-  if (flags.help || cmd === 'help') return (io.out(`${HELP}\n`), 0);
+  if (flags.help || cmd === 'help') return (io.out(`${helpText()}\n`), 0);
   try {
     if (cmd === 'servers') return await servers(rest, flags, io, dir);
     if (cmd === 'login') return await login(rest[0] ?? (flags.server ? String(flags.server) : undefined), io, dir, typeof flags.name === 'string' ? { label: flags.name } : {});
@@ -856,7 +863,7 @@ export function lineAsker(rl: Interface): (q: string) => Promise<string | undefi
   return ask;
 }
 
-const isMain = process.argv[1] && /sara(-chat)?(\.ts|\.mjs|\.js)?$/.test(process.argv[1].replace(/\\/g, '/').split('/').pop() ?? '') && import.meta.url.endsWith('/sara.ts');
+const isMain = process.argv[1] && /(?:sara|noetrel)(-chat)?(\.ts|\.mjs|\.js)?$/.test(process.argv[1].replace(/\\/g, '/').split('/').pop() ?? '') && import.meta.url.endsWith('/sara.ts');
 if (isMain && process.argv[2] === 'acp') {
   // EC14: the editor agent (Agent Client Protocol over stdio): clients/cli/acp.ts.
   // Not awaited at the top level: acp.ts imports this file, which has to finish loading first.

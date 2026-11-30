@@ -21,6 +21,7 @@
 // - Owner-only: never in household members' spaces, the demo, the OpenAI-compatible API, MCP or any
 //   other app's turn (src/chat.ts filters ssh_* tools out of those). Private local mode: only
 //   servers on this computer (loopback), like every other connection (src/net-guard.ts).
+import { BRAND } from './identity.ts';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -233,7 +234,7 @@ export const vaultKeyOf = (id: string) => `${VAULT_PREFIX}${id}`;
 
 /** The warning she gives before keeping a password (also shown next to the checkbox). */
 export const SAVE_PASSWORD_WARNING = en(
-  'Keeping the password is a security risk: anyone who gets into {brand} (or a copy of her data and master key) could sign in to that server with it, everywhere that password works. A key is safer: it only opens this one server for her and you can revoke it any time. Save the password only if you really need it.',
+  'Keeping the password is a security risk: anyone who gets into {brand} (or a copy of its data and master key) could sign in to that server with it, everywhere that password works. A key is safer: it only opens this one server for her and you can revoke it any time. Save the password only if you really need it.',
 );
 
 export function cleanHost(input: unknown): string {
@@ -754,16 +755,16 @@ export class SshManager {
     if (input.privateKey?.trim()) text = input.privateKey.replace(/\r\n/g, '\n').trim() + '\n';
     else if (input.keyPath?.trim()) {
       const p = input.keyPath.trim();
-      if (!isAbsolute(p)) throw new SshError('Give the full path of the key file on the Sara server, like /home/alex/.ssh/id_ed25519.', 'BAD_PATH');
+      if (!isAbsolute(p)) throw new SshError(`Give the full path of the key file on the ${BRAND} server, like /home/alex/.ssh/id_ed25519.`, 'BAD_PATH');
       let st;
       try {
         st = statSync(p);
       } catch {
-        throw new SshError('There is no file at that path on the Sara server.', 'BAD_PATH');
+        throw new SshError(`There is no file at that path on the ${BRAND} server.`, 'BAD_PATH');
       }
       if (!st.isFile() || st.size > 20_000) throw new SshError('That isn’t a private key file.', 'BAD_KEY');
       text = readFileSync(p, 'utf8').replace(/\r\n/g, '\n').trim() + '\n';
-    } else throw new SshError('Paste the private key, or give the path of the key file on the Sara server.', 'BAD_KEY');
+    } else throw new SshError(`Paste the private key, or give the path of the key file on the ${BRAND} server.`, 'BAD_KEY');
     if (!PEM_KEY.test(text) || text.length > 20_000) throw new SshError('That doesn’t look like an SSH private key (it starts with -----BEGIN OPENSSH and a few more words).', 'BAD_KEY');
     this.#mk('keys');
     const path = this.keyFile(id, 'imported');
@@ -1427,7 +1428,7 @@ export function pasteCommand(publicLine: string): string {
 export function keyAnnouncement(a: { name: string; host: string; user: string; keyPath: string; publicLine: string; works: boolean; passwordSaved: boolean }): string {
   return [
     `I made my own SSH key for ${a.name} (${a.user}@${a.host}) and added it to ~/.ssh/authorized_keys there.`,
-    `The private key is on the Sara server at ${a.keyPath} (the public half next to it, ${a.keyPath}.pub). The line I installed is: ${a.publicLine}`,
+    `The private key is on the ${BRAND} server at ${a.keyPath} (the public half next to it, ${a.keyPath}.pub). The line I installed is: ${a.publicLine}`,
     a.works ? 'I checked it: signing in with the key works, so I’ll use the key from now on.' : 'But signing in with the key didn’t work when I checked, so look at the server’s SSH settings (PubkeyAuthentication).',
     a.passwordSaved ? 'You asked me to keep the password, so it is saved encrypted with my other secrets; you can forget it with one click in Settings → Skills & tools → Servers over SSH.' : 'I did NOT keep the password.',
   ].join(' ');

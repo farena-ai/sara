@@ -153,7 +153,8 @@ export function verifyStandard(raw: Buffer, h: Headers, secret: string, nowS: nu
 
 /** Header token (Home Assistant `rest_command`, scripts): `X-Sara-Token` equals the hook's token. */
 export function verifyHeader(h: Headers, token: string): Verdict {
-  const got = header(h, 'x-sara-token');
+  // T128: X-Noetrel-Token is the same header under the product's new name.
+  const got = header(h, 'x-sara-token') ?? header(h, 'x-noetrel-token');
   const deliveryId = header(h, 'x-request-id')?.slice(0, 200);
   if (!got) return { ok: false, why: 'no X-Sara-Token header' };
   return safeEqual(got.trim(), token) ? { ok: true, ...(deliveryId ? { deliveryId } : {}) } : { ok: false, why: 'the token does not match' };

@@ -27,15 +27,15 @@ const MIRA: Identity = { name: 'Mira', pronouns: 'he' };
 const MIRA_THEY: Identity = { name: 'Mira', pronouns: 'they' };
 const SARA: Identity = { ...DEFAULT_IDENTITY };
 
-test('T107 · the brand constant and the default name are both "Sara" today, and {brand} is filled after her name', () => {
-  assert.equal(BRAND, 'Sara');
+test('T107 · the brand constant is Noetrel (T126) and the default name is Sara, and {brand} is filled after her name', () => {
+  assert.equal(BRAND, 'Noetrel');
   assert.equal(DEFAULT_IDENTITY.name, 'Sara');
   // Product words keep the product's name for a renamed companion, in English and in a translation.
-  assert.equal(tr('Open {brand}, then Settings → {bridge}.', 'en', { bridge: 'Telegram' }, MIRA), 'Open Sara, then Settings → Telegram.');
-  assert.match(tr('Get back in to {brand}', 'es', undefined, MIRA), /Sara/);
+  assert.equal(tr('Open {brand}, then Settings → {bridge}.', 'en', { bridge: 'Telegram' }, MIRA), 'Open Noetrel, then Settings → Telegram.');
+  assert.match(tr('Get back in to {brand}', 'es', undefined, MIRA), /Noetrel/);
   assert.doesNotMatch(tr('Get back in to {brand}', 'es', undefined, MIRA), /Mira|\{brand\}/);
   // {brand} is always the product: a caller's value can't replace it.
-  assert.equal(tr('In {brand}', 'en', { brand: 'X' }), 'In Sara');
+  assert.equal(tr('In {brand}', 'en', { brand: 'X' }), 'In Noetrel');
 });
 
 // ---------------- bug 2: server text that leaves the page ----------------
@@ -71,9 +71,9 @@ test('T107 · bug 2: the parents’ worry message names the kid’s own companio
 test('T107 · bug 2: Siri answers name her where it is her and the app where it is the app', () => {
   const s = { language: 'en' } as never;
   assert.equal(trOwner(SC_LINES.empty, s, undefined, MIRA), 'Say what you want to ask Mira.');
-  assert.equal(trOwner(SC_LINES.saved, s, { names: 'a.pdf' }, MIRA), 'Saved to Sara: a.pdf. Open Sara to go on.');
-  assert.equal(trOwner(SC_LINES.waiting, s, { what: 'send it' }, MIRA), 'I need your OK in Sara for that: send it');
-  assert.equal(trOwner(SC_LINES.saved, s, { names: 'a.pdf' }, SARA), 'Saved to Sara: a.pdf. Open Sara to go on.');
+  assert.equal(trOwner(SC_LINES.saved, s, { names: 'a.pdf' }, MIRA), 'Saved to Noetrel: a.pdf. Open Noetrel to go on.');
+  assert.equal(trOwner(SC_LINES.waiting, s, { what: 'send it' }, MIRA), 'I need your OK in Noetrel for that: send it');
+  assert.equal(trOwner(SC_LINES.saved, s, { names: 'a.pdf' }, SARA), 'Saved to Noetrel: a.pdf. Open Noetrel to go on.');
 });
 
 test('T107 · bug 2: the printed recovery sheet says the product where it means it and her name where it means her', () => {
@@ -81,8 +81,8 @@ test('T107 · bug 2: the printed recovery sheet says the product where it means 
   const pdf = (who?: Identity) => carrySheetPdf({ ...base, ...(who ? { who } : {}) }).toString('latin1');
   const m = pdf(MIRA);
   assert.match(m, /Mira shows these words only once\. If you make a new sheet, he uses a new key/);
-  assert.match(m, /Install Sara on the new computer and open it\./);
-  assert.match(m, /\/Producer \(Sara\)/);
+  assert.match(m, /Install Noetrel on the new computer and open it\./);
+  assert.match(m, /\/Producer \(Noetrel\)/);
   assert.doesNotMatch(m, /Mira checks the backup/);
   const s = pdf();
   assert.match(s, /Sara shows these words only once\. If you make a new sheet, she uses a new key/);
@@ -166,10 +166,10 @@ test('T107 · bug 4: with her name hidden the public card shows the product’s 
   const app = { persona, settings: { get: () => ({ a2a: { enabled: true, showName } }) } } as never;
   const srv = new A2AServer({ db: new DatabaseSync(':memory:'), auth: {} as never, app, version: '3.58.0' });
   const req = { headers: { host: 'x' } } as never;
-  assert.equal(srv.cardName(), 'Sara assistant');
-  assert.equal(publicCard(srv.cardOpts(req)).name, 'Sara assistant');
+  assert.equal(srv.cardName(), 'Noetrel assistant');
+  assert.equal(publicCard(srv.cardOpts(req)).name, 'Noetrel assistant');
   const ask = (extendedCard(srv.cardOpts(req), []).skills as Any[])[0].description as string;
-  assert.equal(ask, 'Ask the Sara assistant a question or give it a small task.');
+  assert.equal(ask, 'Ask the Noetrel assistant a question or give it a small task.');
   showName = true;
   assert.equal(publicCard(srv.cardOpts(req)).name, 'Mira');
   assert.equal((extendedCard(srv.cardOpts(req), []).skills as Any[])[0].description, 'Ask Mira a question or give her a small task.');

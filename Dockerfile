@@ -15,9 +15,9 @@ FROM node:${NODE_VERSION}-slim@${NODE_DIGEST}
 ARG SARA_VERSION=dev
 LABEL org.opencontainers.image.title="Sara" \
       org.opencontainers.image.description="A self-hosted AI companion and coding partner." \
-      org.opencontainers.image.source="https://github.com/farena-ai/sara" \
+      org.opencontainers.image.source="https://github.com/farena-ai/noetrel" \
       org.opencontainers.image.url="https://sara.backstagecoding.com" \
-      org.opencontainers.image.documentation="https://github.com/farena-ai/sara/blob/main/docs/INSTALL.md" \
+      org.opencontainers.image.documentation="https://github.com/farena-ai/noetrel/blob/main/docs/INSTALL.md" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.vendor="Frank Arena and Backstage Coding" \
       org.opencontainers.image.version="${SARA_VERSION}"

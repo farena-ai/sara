@@ -182,10 +182,10 @@ struct WebView: UIViewRepresentable {
 
         private var serverHost: String? { model.server.flatMap { URL(string: $0)?.host } }
 
-        // Links to other sites open in Safari; sara:// links are handled here.
+        // Links to other sites open in Safari; sara:// (and noetrel://, T128) links are handled here.
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { return decisionHandler(.allow) }
-            if scheme == "sara" {
+            if scheme == "sara" || scheme == "noetrel" {
                 model.handle(url: url)
                 return decisionHandler(.cancel)
             }

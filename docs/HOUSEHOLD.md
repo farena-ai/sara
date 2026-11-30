@@ -1,7 +1,7 @@
-# Household mode: more than one person on one Sara
+# Household mode: more than one person on one Noetrel server
 
-Sara 2.0 lets the owner of a server invite other adults (a partner, a flatmate, a grown-up child) to
-use the same Sara server. Each person gets **their own space**: their own companions, conversations,
+Noetrel 2.0 lets the owner of a server invite other adults (a partner, a flatmate, a grown-up child) to
+use the same Noetrel server. Each person gets **their own space**: their own companions, conversations,
 memories, planner, notes, library, moments, scrapbook, looks, devices, API keys and notifications.
 The owner keeps running the server and pays for the models; the owner **can't read** anyone else's
 space.
@@ -21,7 +21,7 @@ space.
 
 | | The owner | A member |
 |---|---|---|
-| Who | The person who installed Sara (today's single owner, nothing changes for them) | An adult the owner invited |
+| Who | The person who installed Noetrel (today's single owner, nothing changes for them) | An adult the owner invited |
 | Signs in with | The owner token, passkeys, two-step, paired devices (as before) | Their own member token (shown once when they join), then passkeys, two-step and paired devices of their own |
 | Companions | Their own, as before | Their own (a fresh Sara to start with; up to 8) |
 | Models | Sets up providers, keys and subscriptions | Uses the models the owner picked for them; never sees a key |

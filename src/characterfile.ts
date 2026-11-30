@@ -1,6 +1,7 @@
 // Phase 21: a whole character in one file, to keep, share or move to another server: name,
 // pronouns, personality and the rest of the character sheet, her look (all the pictures), and
 // her voice choice. No keys, no memories, no conversations: only who she is.
+import { BRAND } from './identity.ts';
 import { DEFAULT_VOICE, type VoiceSettings } from './voice.ts';
 import { LOOK_PATHS } from './look.ts';
 import { validatePersona, type Persona } from './persona.ts';
@@ -71,7 +72,7 @@ export interface ParsedCharacter {
 export function parseCharacter(raw: unknown): ParsedCharacter {
   const f = raw as Partial<CharacterFile> | null;
   if (!f || typeof f !== 'object' || f.format !== CHARACTER_FORMAT) throw new Error("This isn't a {brand} character file.");
-  if (f.version !== 1) throw new Error('This character file is from a newer Sara: update this server first.');
+  if (f.version !== 1) throw new Error(`This character file is from a newer ${BRAND}: update this server first.`);
   const persona = validatePersona(f.persona); // adult only, the same checks as the editor
   let look: Record<string, Buffer> | undefined;
   if (f.look !== undefined) {

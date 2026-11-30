@@ -3,11 +3,12 @@
 // TrueNAS, Proxmox) must agree on image, port and version; update-packaging must fill checksums
 // correctly; and no release script may publish anything unless asked to (--push).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { FILES, fillPackaging, fillTemplates, IMAGE, parseSums, parseYaml, PORT, type Role, WINGET_ID } from '../scripts/update-packaging.ts';
+import { CASKS, FILES, fillPackaging, fillTemplates, IMAGE, parseSums, parseYaml, PORT, REPO, type Role, WINGET_ID, WINGET_ID_NEW, WINGET_SETS } from '../scripts/update-packaging.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -53,7 +54,7 @@ test('Dockerfile: pinned Node as deploy/install.sh, OCI labels, health check, da
   assert.match(df, /^FROM node:\$\{NODE_VERSION\}-slim@\$\{NODE_DIGEST\}$/m);
   const code = df.split(/\r?\n/).filter((l) => !/^\s*#/.test(l)).join('\n');
   assert.doesNotMatch(code, /\b(amd64|x86_64|arm64|aarch64|x64)\b/, 'no Dockerfile instruction is tied to one architecture');
-  assert.match(df, /org\.opencontainers\.image\.source="https:\/\/github\.com\/farena-ai\/sara"/);
+  assert.match(df, /org\.opencontainers\.image\.source="https:\/\/github\.com\/farena-ai\/noetrel"/, 'T128: the image links to the renamed repository');
   assert.match(df, /org\.opencontainers\.image\.licenses="MIT"/);
   assert.match(df, /org\.opencontainers\.image\.version="\$\{SARA_VERSION\}"/);
   assert.match(df, /HEALTHCHECK[\s\S]*\/api\/health/);
@@ -102,7 +103,9 @@ test('the templates agree on image, port and version', () => {
   assert.equal(wl.License, 'MIT');
   assert.equal(wi.InstallerType, 'inno');
   assert.equal(wi.Installers.length, 1);
-  assert.equal(wi.Installers[0].InstallerUrl, `https://github.com/farena-ai/sara/releases/download/v${wv.PackageVersion}/Sara-Setup-${wv.PackageVersion}.exe`);
+  // T128: the old repository name until the next release fills the renamed one (GitHub redirects it).
+  const wver = String(wv.PackageVersion);
+  assert.ok([`https://github.com/farena-ai/sara/releases/download/v${wver}/Sara-Setup-${wver}.exe`, `https://github.com/${REPO}/releases/download/v${wver}/Sara-Setup-${wver}.exe`].includes(wi.Installers[0].InstallerUrl), wi.Installers[0].InstallerUrl);
   assert.match(read(FILES.wingetInstaller), /^\s*InstallerSha256: [0-9A-Fa-f]{64}$/m);
   for (const sw of ['/VERYSILENT', '/CURRENTUSER', '/MODE=user']) assert.ok(wi.InstallerSwitches.Silent.split(' ').includes(sw), `silent switch ${sw}`);
   // The silent install matches the Inno Setup script (per-user mode needs /CURRENTUSER).
@@ -118,7 +121,7 @@ test('the templates agree on image, port and version', () => {
   assert.ok(ca.services.sara.volumes.some((v: Obj) => v.target === '/data'));
   assert.match(ca['x-casaos'].id, /^[a-z0-9_-]+(\.[a-z0-9_-]+)+$/);
   assert.ok(['Media', 'Productivity', 'Home', 'Networking', 'AI', 'Finance', 'Social', 'Developer', 'Others'].includes(ca['x-casaos'].category));
-  assert.equal(ca['x-casaos'].title.en_US, 'Sara');
+  assert.equal(ca['x-casaos'].title.en_US, 'Noetrel');
   versions.casaos = ca['x-casaos'].version;
 
   const ua = yaml(FILES.umbrelApp);
@@ -183,10 +186,12 @@ test('update-packaging fills versions and checksums from SHA256SUMS', () => {
   const wi = parseYaml(out.wingetInstaller) as Obj;
   assert.equal(wi.PackageVersion, '1.0.0');
   assert.equal(wi.Installers[0].InstallerSha256, exe.toUpperCase());
-  assert.equal(wi.Installers[0].InstallerUrl, 'https://github.com/farena-ai/sara/releases/download/v1.0.0/Sara-Setup-1.0.0.exe');
+  assert.equal(wi.Installers[0].InstallerUrl, 'https://github.com/farena-ai/noetrel/releases/download/v1.0.0/Sara-Setup-1.0.0.exe');
   assert.equal(wi.ReleaseDate, '2027-01-15');
   assert.equal((parseYaml(out.wingetVersion) as Obj).PackageVersion, '1.0.0');
-  assert.equal((parseYaml(out.wingetLocale) as Obj).ReleaseNotesUrl, 'https://github.com/farena-ai/sara/releases/tag/v1.0.0');
+  assert.equal((parseYaml(out.wingetLocale) as Obj).ReleaseNotesUrl, 'https://github.com/farena-ai/noetrel/releases/tag/v1.0.0');
+  assert.match(out.cask, /^\s*url "https:\/\/github\.com\/farena-ai\/noetrel\/releases\/download\/v#\{version\}\/Sara-#\{version\}\.dmg",$/m);
+  assert.match(out.cask, /^\s*verified: "github\.com\/farena-ai\/noetrel\/"$/m);
   const ca = parseYaml(out.casaos) as Obj;
   assert.equal(ca.services.sara.image, `${IMAGE}:1.0.0`);
   assert.equal(ca['x-casaos'].version, '1.0.0');
@@ -303,4 +308,57 @@ test('packaging docs exist and the install guide lists the other ways to install
   for (const w of ['Docker image', 'Homebrew', 'winget', 'Unraid', 'CasaOS', 'Umbrel', 'TrueNAS', 'Proxmox']) assert.ok(section.includes(w), `lists ${w}`);
   assert.match(section, /Available now/);
   assert.match(section, /Waiting for review/);
+});
+
+test('T128: the Noetrel winget package and Homebrew cask sit next to the Sara ones and get the same release', () => {
+  // Same installer, same ProductCode, same switches: only the id, name and moniker differ.
+  const strip = (t: string) => t.split(/\r?\n/).filter((l) => !/^#/.test(l) && !/^(PackageIdentifier|PackageName|Moniker): /.test(l)).join('\n');
+  for (const [i, set] of WINGET_SETS.entries()) {
+    for (const r of set.roles) assert.equal((yaml(FILES[r]) as Obj).PackageIdentifier, set.id, FILES[r]);
+    if (i === 0) continue;
+    WINGET_SETS[0].roles.forEach((old, k) => assert.equal(strip(read(FILES[set.roles[k]])), strip(read(FILES[old])), `${FILES[set.roles[k]]} matches ${FILES[old]}`));
+  }
+  assert.equal(WINGET_ID_NEW, 'BackstageCoding.Noetrel');
+  assert.equal((yaml(FILES.wingetNewLocale) as Obj).Moniker, 'noetrel');
+  const cask = read(FILES.caskNew);
+  assert.match(cask, /^cask "noetrel" do$/m);
+  assert.match(cask, /^\s*conflicts_with cask: "sara"$/m, 'one Mac app: the two casks never install it twice');
+  const body = (t: string) => t.split(/\r?\n/).filter((l) => !/^#|^cask "|^\s*name "|^\s*conflicts_with /.test(l)).join('\n');
+  assert.equal(body(cask), body(read(FILES.cask)), 'the same DMG, app and uninstall steps as the sara cask');
+
+  const sums = parseSums(`${'a'.repeat(64)}  Sara-2.0.0.dmg\n${'b'.repeat(64)}  Sara-Setup-2.0.0.exe\n`);
+  const out = fillPackaging(texts(), { version: '2.0.0', sums, date: '2027-04-01' });
+  for (const { role } of CASKS) {
+    assert.match(out[role], /^\s*version "2\.0\.0"$/m, role);
+    assert.ok(out[role].includes(`url "https://github.com/${REPO}/releases/download/v#{version}/`), role);
+  }
+  for (const set of WINGET_SETS) {
+    const wi = parseYaml(out[set.roles[1]]) as Obj;
+    assert.equal(wi.PackageIdentifier, set.id);
+    assert.equal(wi.PackageVersion, '2.0.0');
+    assert.equal(wi.Installers[0].InstallerUrl, `https://github.com/${REPO}/releases/download/v2.0.0/Sara-Setup-2.0.0.exe`);
+    assert.equal(wi.Installers[0].InstallerSha256, 'B'.repeat(64));
+  }
+  // The app templates keep pulling ghcr.io/farena-ai/sara (pushed with the same digest as noetrel);
+  // a template that moves to the new name is filled the same way.
+  assert.equal((parseYaml(out.truenas) as Obj).services.sara.image, `${IMAGE}:2.0.0`);
+  const moved = { ...texts(), truenas: texts().truenas.replace('ghcr.io/farena-ai/sara:', 'ghcr.io/farena-ai/noetrel:') };
+  assert.equal((parseYaml(fillTemplates(moved, { version: '2.0.1', date: '2027-04-02' }).truenas) as Obj).services.sara.image, 'ghcr.io/farena-ai/noetrel:2.0.1');
+});
+
+const BASH = ['C:/Program Files/Git/bin/bash.exe', '/bin/bash', '/usr/bin/bash'].find((b) => existsSync(b));
+test('T128: release-docker --push (dry run) pushes one image under both names; release-assets names the renamed repository', { skip: BASH ? false : 'bash not found' }, () => {
+  for (const engine of ['podman', 'docker']) {
+    const r = spawnSync(BASH!, ['scripts/release-docker.sh', '--push', '--dry-run', '--engine', engine], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, SARA_IMAGE: '', SARA_IMAGE_OLD: 'ghcr.io/farena-ai/sara' } });
+    assert.equal(r.status, 0, r.stderr);
+    const v = /^\s*"version": "([^"]+)"/m.exec(read('package.json'))![1];
+    for (const ref of [`ghcr.io/farena-ai/noetrel:${v}`, 'ghcr.io/farena-ai/noetrel:latest', `ghcr.io/farena-ai/sara:${v}`, 'ghcr.io/farena-ai/sara:latest']) {
+      assert.ok(engine === 'podman' ? r.stdout.includes(`docker://${ref}
+`) : r.stdout.includes(`--tag ${ref} `), `${engine} pushes ${ref}`);
+    }
+    assert.match(r.stdout, /dry run: nothing was built or pushed/);
+  }
+  const assets = read('scripts/release-assets.sh');
+  assert.match(assets, /^REPO="\$\{SARA_RELEASE_REPO:-farena-ai\/noetrel\}"$/m);
+  assert.match(assets, /gh release create v\$VERSION --repo \$REPO --title \\"Noetrel \$VERSION\\"/);
 });

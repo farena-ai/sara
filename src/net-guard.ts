@@ -74,7 +74,8 @@ export const privateLocalOn = (): boolean => privateOn;
 export const LOCAL_ALLOWS = ['updates', 'model-downloads'] as const;
 export type LocalAllow = (typeof LOCAL_ALLOWS)[number];
 const ALLOW_PREFIXES: Record<LocalAllow, readonly string[]> = {
-  updates: ['https://github.com/farena-ai/sara/releases/', 'https://api.github.com/repos/farena-ai/sara/releases/'],
+  // T128: the repository was renamed to farena-ai/noetrel (the old addresses redirect there).
+  updates: ['https://github.com/farena-ai/sara/releases/', 'https://api.github.com/repos/farena-ai/sara/releases/', 'https://github.com/farena-ai/noetrel/releases/', 'https://api.github.com/repos/farena-ai/noetrel/releases/'],
   'model-downloads': [],
 };
 let allows = new Set<LocalAllow>();

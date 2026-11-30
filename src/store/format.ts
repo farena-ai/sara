@@ -8,6 +8,7 @@
 // with `rating` and `romance` on the item and a `companion` block (the pack manifest) on the entry.
 // 2.57–2.59 Saras skip companion items before reading their fields, so the new fields don't reach them.
 // Pure: no I/O here. The signature, sequence and expiry rules are in verify.ts.
+import { BRAND } from '../identity.ts';
 import { ID_RE, parseSemver } from '../plugins/manifest.ts';
 
 export const INDEX_FORMAT = 'sara-store-index';
@@ -315,8 +316,8 @@ export function parseIndex(json: string | unknown, kinds: readonly string[] = KI
     }
   }
   const o = obj(raw, 'The store list', ['format', 'v', 'seq', 'generated', 'expires', 'key', 'minSara', 'items', 'blocked', 'reservedIds', 'revokedKeys'], ['format', 'v', 'seq', 'generated', 'expires', 'key', 'minSara', 'items', 'blocked', 'reservedIds']);
-  if (o.format !== INDEX_FORMAT) bad('This is not a Sara Store list.');
-  if (o.v !== 1) bad("This Sara is too old for the store's list. Update Sara.");
+  if (o.format !== INDEX_FORMAT) bad(`This is not a ${BRAND} Store list.`);
+  if (o.v !== 1) bad(`This ${BRAND} is too old for the store's list. Update ${BRAND}.`);
   if (!Number.isSafeInteger(o.seq) || (o.seq as number) < 1) bad('seq must be a positive whole number.');
   const generated = iso(o.generated, 'generated');
   const expires = iso(o.expires, 'expires');
@@ -430,8 +431,8 @@ export function parseEntry(json: string | unknown, expect?: { id: string; versio
     }
   }
   const o = obj(raw, 'The entry', ['format', 'v', 'id', 'kind', 'version', 'name', 'description', 'about', 'author', 'license', 'source', 'shots', 'changes', 'checks', 'review', 'tested', 'needs', 'works', 'scripts', 'mcp', 'manifest', 'companion'], ['format', 'v', 'id', 'kind', 'version', 'name', 'description', 'about', 'author', 'license', 'shots', 'changes', 'checks', 'tested', 'needs', 'works']);
-  if (o.format !== ENTRY_FORMAT) bad('This is not a Sara Store entry.');
-  if (o.v !== 1) bad("This Sara is too old for the store's list. Update Sara.");
+  if (o.format !== ENTRY_FORMAT) bad(`This is not a ${BRAND} Store entry.`);
+  if (o.v !== 1) bad(`This ${BRAND} is too old for the store's list. Update ${BRAND}.`);
   const kind = oneOf(o.kind, KINDS, 'kind');
   const checks = obj(o.checks, 'checks', ['ran', 'by', 'results'], ['ran', 'by', 'results']);
   if (!Array.isArray(checks.results) || checks.results.length > 20) bad('checks.results must be a list.');

@@ -372,7 +372,7 @@ export async function runSafetyCheck(d: SafetyDeps, by: 'page' | 'cli' | 'weekly
   // S2 bind
   const bindAll = ALL.test(host) && !docker;
   const meant = access.mode && access.mode !== 'local';
-  add({ id: 'bind', title: T(en('Who can reach her')), status: bindAll && !meant ? 'red' : bindAll && access.mode === 'lan' ? 'amber' : 'green', line: bindAll && !meant ? T(en('{brand} listens on every network this computer is on, but she was set up for this computer only.')) : bindAll && access.mode === 'lan' ? T(en('{brand} listens on your home network, as you chose.')) : docker ? T(en('Running in Docker: the port mapping in your compose file decides who can reach her.')) : T(en('Sara listens only where you set her up to.')), why: T(en('Listening on every network means other computers can reach the sign-in page. Only do that on purpose.')), ...(bindAll ? { fixes: [{ id: 'access-local', label: T(en('Show me how')), kind: 'guided', undo: 'none', changes: T(en('Set her back to this computer only (changing this from the page could lock you out).')), command: guide(platform, 'access') }] } : {}) });
+  add({ id: 'bind', title: T(en('Who can reach her')), status: bindAll && !meant ? 'red' : bindAll && access.mode === 'lan' ? 'amber' : 'green', line: bindAll && !meant ? T(en('{brand} listens on every network this computer is on, but it was set up for this computer only.')) : bindAll && access.mode === 'lan' ? T(en('{brand} listens on your home network, as you chose.')) : docker ? T(en('Running in Docker: the port mapping in your compose file decides who can reach her.')) : T(en('Sara listens only where you set her up to.')), why: T(en('Listening on every network means other computers can reach the sign-in page. Only do that on purpose.')), ...(bindAll ? { fixes: [{ id: 'access-local', label: T(en('Show me how')), kind: 'guided', undo: 'none', changes: T(en('Set her back to this computer only (changing this from the page could lock you out).')), command: guide(platform, 'access') }] } : {}) });
 
   // S3 https
   const plain = Boolean(access.warning);
@@ -416,7 +416,7 @@ export async function runSafetyCheck(d: SafetyDeps, by: 'page' | 'cli' | 'weekly
   const off = { ...DEFAULT_OFFSITE, ...s.offsite };
   const offRow = row('Off-server copy');
   const offBad = off.kind !== 'off' && (!app.vault.has(OFFSITE_PASS_VAULT) || offRow?.status === 'fail');
-  add({ id: 'offsite', title: T(en('Off-computer copy')), status: off.kind === 'off' ? 'amber' : offBad ? 'red' : 'green', line: off.kind === 'off' ? T(en('If this computer is lost, so are all of her backups.')) : offBad ? T(en("The copy off this computer isn't working: {detail}"), { detail: offRow?.detail ?? '' }) : T(en('A copy of her backups is kept off this computer.')), why: T(en('A fire, a theft or a dead disk takes the backups on the same computer with it.')), ...(off.kind === 'off' || offBad ? { fixes: [{ id: 'open-backups', label: T(en('Set it up')), kind: 'guided', undo: 'none', changes: T(en('Opens Backups.')), open: 'settings:dh-backups' }] } : {}) });
+  add({ id: 'offsite', title: T(en('Off-computer copy')), status: off.kind === 'off' ? 'amber' : offBad ? 'red' : 'green', line: off.kind === 'off' ? T(en('If this computer is lost, so are all of {brand}\'s backups.')) : offBad ? T(en("The copy off this computer isn't working: {detail}"), { detail: offRow?.detail ?? '' }) : T(en('A copy of {brand}\'s backups is kept off this computer.')), why: T(en('A fire, a theft or a dead disk takes the backups on the same computer with it.')), ...(off.kind === 'off' || offBad ? { fixes: [{ id: 'open-backups', label: T(en('Set it up')), kind: 'guided', undo: 'none', changes: T(en('Opens Backups.')), open: 'settings:dh-backups' }] } : {}) });
 
   // S9 approvals
   const sbNone = (d.sandbox ?? app.sandbox)?.mode === 'none';
@@ -473,11 +473,11 @@ export async function runSafetyCheck(d: SafetyDeps, by: 'page' | 'cli' | 'weekly
     const u = d.updateStatus?.();
     const avail = u?.state === 'available';
     const sec = avail && /^security:/i.test(String(u?.changes?.[0] ?? ''));
-    add({ id: 'version', title: T(en('Up to date')), status: sec ? 'red' : avail ? 'amber' : 'green', line: avail ? T(en('Version {latest} is out (you have {version}). Only the latest gets security fixes.'), { latest: u?.latest ?? '?', version: d.version ?? '?' }) : T(en('No newer version found at the last check ({version}).'), { version: d.version ?? '?' }), why: T(en('Only the newest version gets security fixes. Sara never updates by herself.')), ...(avail ? { fixes: [{ id: 'open-updates', label: T(en('Open Updates')), kind: 'guided', undo: 'none', changes: T(en('Opens Updates.')), open: 'settings:dh-updates' }] } : {}) });
+    add({ id: 'version', title: T(en('Up to date')), status: sec ? 'red' : avail ? 'amber' : 'green', line: avail ? T(en('Version {latest} is out (you have {version}). Only the latest gets security fixes.'), { latest: u?.latest ?? '?', version: d.version ?? '?' }) : T(en('No newer version found at the last check ({version}).'), { version: d.version ?? '?' }), why: T(en('Only the newest version gets security fixes. {brand} never updates by itself.')), ...(avail ? { fixes: [{ id: 'open-updates', label: T(en('Open Updates')), kind: 'guided', undo: 'none', changes: T(en('Opens Updates.')), open: 'settings:dh-updates' }] } : {}) });
   }
 
   // S17 folder
-  if (platform === 'win32') add({ id: 'folder', title: T(en('Data folder')), status: 'skip', line: T(en('Windows keeps her data folder in your user profile.')), why: T(en('Other users on this computer should not read her data.')) });
+  if (platform === 'win32') add({ id: 'folder', title: T(en('Data folder')), status: 'skip', line: T(en('Windows keeps {brand}\'s data folder in your user profile.')), why: T(en('Other users on this computer should not read her data.')) });
   else {
     let mode = 0o700;
     try {
@@ -486,7 +486,7 @@ export async function runSafetyCheck(d: SafetyDeps, by: 'page' | 'cli' | 'weekly
       /* gone */
     }
     const opened = (mode & 0o077) !== 0;
-    add({ id: 'folder', title: T(en('Data folder')), status: opened ? 'amber' : 'green', line: opened ? T(en('Other users on this computer can read her data folder.')) : T(en('Only Sara can read her data folder.')), why: T(en('Other users on this computer should not read her data.')), ...(opened ? { fixes: [{ id: 'private', label: T(en('Make it private')), kind: 'one-click', undo: 'any-time', changes: T(en('Only Sara can read her data folder (chmod 700).')) }] } : {}) });
+    add({ id: 'folder', title: T(en('Data folder')), status: opened ? 'amber' : 'green', line: opened ? T(en('Other users on this computer can read {brand}\'s data folder.')) : T(en('Only {brand} can read its data folder.')), why: T(en('Other users on this computer should not read her data.')), ...(opened ? { fixes: [{ id: 'private', label: T(en('Make it private')), kind: 'one-click', undo: 'any-time', changes: T(en('Only {brand} can read its data folder (chmod 700).')) }] } : {}) });
   }
 
   // Accepted ambers count as fine (red can't be hidden).

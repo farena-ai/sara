@@ -41,7 +41,7 @@ export function freshnessLine(s) {
   else if (s.checkedAt) parts.push(t('Checked {when}.', { when: when(s.checkedAt) }));
   const n = s.items?.length ?? 0;
   if (n) parts.push(n === 1 ? t('1 add-on in the store.') : t('{n} add-ons in the store.', { n }));
-  if (s.failures >= 3) parts.push(t('{brand} couldn’t check the store’s list, so she kept the last good one.'));
+  if (s.failures >= 3) parts.push(t('{brand} couldn’t check the store’s list, so it kept the last good one.'));
   if (s.tooOld) parts.push(t('The store needs a newer {brand}. Update {brand}.'));
   return parts.join(' ');
 }

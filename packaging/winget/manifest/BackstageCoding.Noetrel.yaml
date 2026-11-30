@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.10.0.schema.json
+# Version manifest (T128: the package under the product's new name; BackstageCoding.Sara stays). scripts/update-packaging.ts fills PackageVersion.
+PackageIdentifier: BackstageCoding.Noetrel
+PackageVersion: 3.61.0
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.10.0

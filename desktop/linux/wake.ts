@@ -7,6 +7,7 @@
 // spotter's audio stays in that process; only after it prints her label does this record the
 // question (pw-record / parecord / arecord), send it to /api/wake/turn and play her pieces in order.
 // The terminal line and a desktop notification say when it listens; Ctrl+C switches it off.
+import '../../src/env-alias.ts'; // T128: NOETREL_X also sets SARA_X, before anything reads the environment
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';

@@ -1,14 +1,14 @@
-# Plugins: writing one for Sara
+# Plugins: writing one for Noetrel
 
 A **plugin** is a folder with a manifest (`sara-plugin.json`) and JavaScript code. The owner adds it
 in **Settings → Skills & tools → Plugins** from a .zip, a git address or a folder on the server, reads its
 review card, and switches it on per companion. It runs **in its own process**, with only the
-permissions its manifest declares and the owner approved, and talks to Sara over **a small JSON
+permissions its manifest declares and the owner approved, and talks to Noetrel over **a small JSON
 channel** on stdin/stdout. It can hook into turns, run on a schedule or on an event, and add tools,
 cards, settings (each with a **?** tip) and chat bridges.
 
-MCP servers stay as they are (tools from other programs). Plugins are the Sara-native path: they
-also get hooks, cards, settings, schedules and bridges, without forking Sara.
+MCP servers stay as they are (tools from other programs). Plugins are the Noetrel-native path: they
+also get hooks, cards, settings, schedules and bridges, without forking Noetrel.
 
 ### Workflow candidates (in development, after 2.68)
 
@@ -53,7 +53,7 @@ demo forecasts). The design is `docs/design/STAPLES.md` §6.
 ```
 weather-alerts/
   sara-plugin.json    the manifest (required, at the top)
-  main.mjs            the code (ESM, run by Sara's own Node 24)
+  main.mjs            the code (ESM, run by Noetrel's own Node 24)
   sara-plugin.mjs     the optional helper (copy it from examples/plugins/)
   icon.png …          anything else it needs (pictures for its cards)
 ```
@@ -108,7 +108,7 @@ There is no `npm install`; use no dependencies or vendor them into the folder.
 | `main` | a `.mjs`/`.js` file inside the folder |
 | `permissions.hooks` | `turn.before`, `tool.before`, `tool.after`, `reply.after`, `schedule`, `event:planner`, `event:job`, `event:webhook`, `event:board` |
 | `permissions.tools` | tools it **adds** (`[a-z][a-z0-9_]*`, up to 20); registered as `<id>__<name>` with hyphens as underscores (`weather_alerts__check`) |
-| `permissions.callTools` | Sara tools it may **call** (each call asks the owner) |
+| `permissions.callTools` | Noetrel tools it may **call** (each call asks the owner) |
 | `permissions.network` | exact public host names (port 443 implied), or `*.example.com` (one level). No IP literals, no private names (`localhost`, `.local`, `.lan`, `.internal`, `.home.arpa` …), no bare `*` |
 | `permissions.files` | `read`: `plugin-data`, `workspace` (the main workspace, read only) or `none`; `write`: `plugin-data` or `none` |
 | `permissions.settings` / `cards` | `true` to declare settings / show cards |
@@ -141,22 +141,23 @@ a bad host, bad semver or a `sara` range this server doesn't satisfy, each with 
 Household members never see plugins: every `/api/plugins` route is owner-only. The demo server has
 plugins off.
 
-**From the Sara Store (2.57).** When a .zip's files are exactly the ones of a version in the Sara
-Store's signed list, the review card adds one line: *From the Sara Store · Made by the Sara team* (or
-*Reviewed by the Sara team* / *Not reviewed by people yet*). Any other file gets no line. If the store
+**From the Noetrel Store (2.57).** When a .zip's files are exactly the ones of a version in the Noetrel
+Store's signed list, the review card adds one line: *From the Noetrel Store · Made by the Noetrel team* (or
+*Reviewed by the Noetrel team* / *Not reviewed by people yet*). Any other file gets no line. If the store
 later pulls that version, the plugin is switched off on every companion with the chip *Pulled from the
-Sara Store: …* and nothing is deleted. See [STORE.md](STORE.md).
+Noetrel Store: …* and nothing is deleted. See [STORE.md](STORE.md).
 
 **Getting it from the store and sending yours (2.58).** **Settings → Skills & tools → Get more** installs a
-store plugin through this same review card (origin *Sara Store*); updates show the permission diff and
-are never applied on their own. To offer yours, run `sara pack <folder>`: the manifest and permission
+store plugin through this same review card (origin *Noetrel Store*); updates show the permission diff and
+are never applied on their own. To offer yours, run `noetrel pack <folder>`: the manifest and permission
 checks, a key scan, the fenced smoke test (no network, fake keys, every tool must answer `ready`), the
-screenshots and `CHANGES.md`. Then `sara submit <folder>` or **Submit yours** in Get more. See
-[STORE.md](STORE.md).
+screenshots and `CHANGES.md`. Then `noetrel submit <folder>` or **Submit yours** in Get more. See
+[STORE.md](STORE.md). The old `sara` command, the `farena-ai/sara` repository address and the
+`ghcr.io/farena-ai/sara` image keep working.
 
 ## 4. Hook points
 
-Sara's own hooks (budget, plan check, sandbox gate, security, recall, the run recorder) run first;
+Noetrel's own hooks (budget, plan check, sandbox gate, security, recall, the run recorder) run first;
 plugins run after them, all at once, each with its own time limit. A plugin that is too slow,
 crashes or answers bad JSON is skipped and the turn goes on; the step line says so ("Weather alerts
 didn't answer in time (skipped)") and the plugin's log keeps it.
@@ -164,7 +165,7 @@ didn't answer in time (skipped)") and the plugin's log keeps it.
 | Hook | When | The plugin gets | It may answer | Time limit |
 |---|---|---|---|---|
 | `turn.before` | once per turn, after the safety checks, before the first model call | `{ text, channel, companion, time }` (the text scrubbed of secrets) | `{ note }` (≤ 1,000 characters), shown to the model inside `<untrusted source="plugin <id>">` as data, not instructions | 1.5 s |
-| `tool.before` | before each step that may run | `{ tool, args, permission }` (`auto` or `ask`: what Sara already decided) | `{ decision: "deny", reason }` or `{ decision: "ask", reason }` (turn an automatic step into a card). **Never** allow | 1 s |
+| `tool.before` | before each step that may run | `{ tool, args, permission }` (`auto` or `ask`: what Noetrel already decided) | `{ decision: "deny", reason }` or `{ decision: "ask", reason }` (turn an automatic step into a card). **Never** allow | 1 s |
 | `tool.after` | after each step | `{ tool, status, result }` (scrubbed, ≤ 16 KB) | `{ card }` shown under the step | 3 s |
 | `reply.after` | once, after the final reply (past the safety checks) | `{ reply, channel }` | `{ card }` and/or `{ note }` posted as *From Weather alerts* (never as her) | 5 s |
 | `schedule` | at the manifest's times | `{ schedule }` | calls over the channel | 60 s |
@@ -184,7 +185,7 @@ node --permission --allow-fs-read=<plugin dir> --allow-fs-read=<its data dir> --
      --allow-fs-write=<its data dir> --max-old-space-size=128 --no-addons src/plugins/plugin-host.mjs <main>
 ```
 
-No `--allow-child-process`, no `--allow-worker`, no `--allow-addons`; a minimal environment (no Sara
+No `--allow-child-process`, no `--allow-worker`, no `--allow-addons`; a minimal environment (no Noetrel
 variables, no tokens); the working folder is its data folder (`<data>/plugin-data/<id>/<companion>/`).
 `plugin-host.mjs` turns `console.*` into log messages and removes the global `fetch`, then loads
 `main`.
@@ -194,18 +195,18 @@ against malicious code", symbolic links are followed outside granted paths, and 
 network permission). So the fence is layered:
 
 - **Linux with bubblewrap**: inside the same kind of bubblewrap profile as commands, with no network
-  namespace to the outside (`--unshare-all`, no `--share-net`), only its folders bound; Sara's data
+  namespace to the outside (`--unshare-all`, no `--share-net`), only its folders bound; Noetrel's data
   folder isn't there.
 - **macOS**: inside a generated Seatbelt profile that denies the network and every file but its own.
 - **Windows, or Linux without bubblewrap**: Node permissions only, so the plugin is not fenced in. The review card and the Plugins
   page say **Not fenced in**, and installing needs the *I trust this plugin's author* tick. (A real
-  Windows fence is a BACKLOG research item.) From 2.61.2 Sara's **own** plugins (the server proves it:
+  Windows fence is a BACKLOG research item.) From 2.61.2 Noetrel's **own** plugins (the server proves it:
   `Review.firstParty`, and the fingerprint is checked at install as always) show one plain line
-  instead: "Runs with Node's permission limits; no sandbox on Windows. Made and checked by the Sara
+  instead: "Runs with Node's permission limits; no sandbox on Windows. Made and checked by the Noetrel
   team." Every other plugin, an update that asks for more, a pulled version or a scan finding the
   manifest doesn't declare keeps the amber lines (`web/plugin-notice.js`). The Plugins page itself
   shows the amber note only once a plugin from a .zip, git or a folder is installed.
-- **Network only through Sara**: `sara.fetch(url)` goes over the channel; Sara checks the manifest's
+- **Network only through Noetrel**: `sara.fetch(url)` goes over the channel; Noetrel checks the manifest's
   host list (exact match or one `*.` level), https on port 443 only, public addresses only (the
   name is resolved once and the connection pinned to it), every redirect re-checked, a 1 MB answer
   cap, 30 requests a minute, and private local mode ("Nothing leaves this computer") refuses all.
@@ -214,12 +215,12 @@ Crashes restart after 1 s, 5 s, 30 s; **3 crashes in 10 minutes** and the plugin
 a notification. On Linux it is also killed above 256 MB of memory or 30 s of busy CPU in a minute.
 Switching it off stops the process (it can't start children of its own).
 
-A plugin can't read Sara's data folder (`owner.json`, the vault, the databases) or other people's
+A plugin can't read Noetrel's data folder (`owner.json`, the vault, the databases) or other people's
 data; it gets only its own settings and its own secrets.
 
 ## 6. The JSON channel (version 1)
 
-Newline-delimited JSON over stdin (Sara → plugin) and stdout (plugin → Sara). Every message has
+Newline-delimited JSON over stdin (Noetrel → plugin) and stdout (plugin → Noetrel). Every message has
 `"v": 1` and a `type`; requests carry an `id`, unique per direction, and are answered with
 `{"type": "result", "id": …}` or `{"type": "error", "id": …, "error": "…"}`.
 
@@ -244,7 +245,7 @@ Calls a plugin may make (`op`):
 | op | Fields → answer | Rules |
 |---|---|---|
 | `fetch` | `url` → `status`, `contentType`, `body`, `truncated` | GET only in v1; the network rules above |
-| `tool` | `name`, `args` → `ok`, `content` | only names in `callTools`; **every call asks the owner** on the Plugins page (*Allow once* / *Don't*, at most 10 minutes); only while a request from Sara (tool, button, hook, schedule, event) is running: the approval ends with that request, a late *Allow* is *expired* and runs nothing; a tool set to *never* is refused |
+| `tool` | `name`, `args` → `ok`, `content` | only names in `callTools`; **every call asks the owner** on the Plugins page (*Allow once* / *Don't*, at most 10 minutes); only while a request from Noetrel (tool, button, hook, schedule, event) is running: the approval ends with that request, a late *Allow* is *expired* and runs nothing; a tool set to *never* is refused |
 | `notify` | `text` (≤ 300) → `ok` | a notification and a labelled note in her own chat (*From Sara*) |
 | `card` | `card` → `ok` | needs `cards`; posted labelled in her own chat (*From Sara*) |
 | `model` | `prompt`, `maxTokens` → `text` | needs `model`; counted against `callsPerDay`/`tokensPerDay` (the budget ledger, `plugin:<id>`) |
@@ -258,7 +259,7 @@ flight**; unknown types are dropped; a line that isn't JSON is dropped and logge
 
 ### Jobs (`permissions.run`, H_EXEC)
 
-`"run": { "programs": ["node"], "sources": ["data"], "network": false }` lets a plugin ask Sara to
+`"run": { "programs": ["node"], "sources": ["data"], "network": false }` lets a plugin ask Noetrel to
 run a program for it. Each `job.run` waits for the owner (*Allow once* / *Don't*, at most 2 minutes,
 and only while the request that asked is running), then runs in a **disposable copy** of the
 plugin's own files (`from`, a folder in its data folder) or of the main workspace (source
@@ -308,8 +309,8 @@ plugin({
   are checked against the tool's schema (`type`, `required`, property types, `enum`) before the call
   reaches the plugin. Plugin tools are only offered in the owner's own conversations: never to
   other apps (`/v1`, MCP), peers, webhooks, partner or private conversations.
-- **Cards** are data in Sara's card schema: `title` (≤ 120), up to 8 `lines` (≤ 200 each), one
-  `image` from the plugin's own folder (png, jpg, gif, webp; served by Sara), one https `link`, up to
+- **Cards** are data in Noetrel's card schema: `title` (≤ 120), up to 8 `lines` (≤ 200 each), one
+  `image` from the plugin's own folder (png, jpg, gif, webp; served by Noetrel), one https `link`, up to
   3 `buttons` (`{ label, tool, args }`, each calling one of the plugin's own tools when the owner
   clicks). Everything is shown as text: **no plugin HTML or script ever runs in the page.**
 - **Settings** show on the plugin's *Settings and log* window per companion, each with its **?** tip
@@ -335,14 +336,14 @@ both:
 - `"bridgeFiles": true` in `permissions` (only with at least one entry in `bridges`; the add card says
   *Can send and receive pictures and files in its chats*), and
 - the opt-in in its `ready` message: `"bridge": {"files": true, "edit": true, "maxBytes": 20000000}`
-  (`edit` lets Sara edit her progress message in place; `maxBytes` is capped at 20 MB).
+  (`edit` lets Noetrel edit her progress message in place; `maxBytes` is capped at 20 MB).
 
 Files travel in chunks: `{"type": "bridge.file", "bridge", "chatId", "fileId", "seq", "last", "data"}`
 with `data` base64 and at most 512 KB per chunk, in order, complete within 60 s. The first chunk
 also carries `name`, `mime` and `size`. Then `bridge.inbound` names them:
 `{"files": [{"fileId": "…"}], "text": "caption"}` (up to 5). Pictures are checked like any other
 upload (type by magic bytes, the minors check); pictures from other people follow *Look at pictures
-other people send* (off by default). Outbound, Sara sends `bridge.send` with
+other people send* (off by default). Outbound, Noetrel sends `bridge.send` with
 `files: [{fileId, name, mime, size}]` followed by the `bridge.file` chunks. Without the permission or
 the opt-in she sends one text line instead (*I kept that in the app …*). The SDK's
 `sara.sendFile({ bridge, chatId, from, text, name, mime, data })` does the chunking for you.
@@ -365,9 +366,9 @@ more fields in `ready.bridge`:
 |---|---|
 | `places: true` | `bridge.inbound` may say `chat: {kind: 'group', title, members?, ownerIn?}`: a group is a room. She answers there only when called (`addressed`, `replyToHer`, or her name with *Answer when her name is said*), only in groups he is in or switched on by hand; with *Owners can use her tools in groups* his calls are `work-room`. Group lines go in as `[name]: text`. |
 | `link: true` | Owner linking with a code (below). |
-| `typing: true` | Sara sends `{type:'bridge.typing', chatId, on}` around a turn. |
+| `typing: true` | Noetrel sends `{type:'bridge.typing', chatId, on}` around a turn. |
 | `react: true`, `ack: 'react' \| 'line' \| 'none'` | A steer or queued message is acknowledged with `{type:'bridge.react', chatId, messageId, emoji:'👀'}` instead of a line. |
-| `log: true` | The plugin may send group lines one way as `{type:'bridge.log', chatId, messageId, fromId, from, who, text, replyTo?, at?, edited?, deleted?}`; Sara keeps them only where *Keep up with this room* reads. |
+| `log: true` | The plugin may send group lines one way as `{type:'bridge.log', chatId, messageId, fromId, from, who, text, replyTo?, at?, edited?, deleted?}`; Noetrel keeps them only where *Keep up with this room* reads. |
 | `oneMessage: true` | Notices, lines, the reply and her files go out as **one** `bridge.send` (for email). |
 | `threads: true` | Reserved for email threads (part B). |
 | `editLimit`, `editEveryMs` | The progress message's budget: at most `editLimit − 2` live edits (the last says *… and more steps*), one spare, then the final line; edits at least `editEveryMs` apart (≥ 3 s). Signal says 9 and 15000. |
@@ -377,16 +378,16 @@ more fields in `ready.bridge`:
 lower-cased address), `chat`, `addressed`, `replyToHer`, `replyTo`, `lang` (the sender's language),
 `identity` (the sender's safety number or key fingerprint, compared with the pinned one) and, for
 email, `auth: {result: 'aligned' | 'unaligned' | 'none', authserv}`. `bridge.send` grows `replyTo`
-(quote it), `thread` and `subject`. Other one-way plugin → Sara lines (their own budget, 600 a
+(quote it), `thread` and `subject`. Other one-way plugin → Noetrel lines (their own budget, 600 a
 minute, no answer): `bridge.sent {ref?, messageId}`, `bridge.status {state: connecting | ok | paused
 | error, detail}` (the status chip) and `bridge.skip {reason, from}` (the *Ignored today* counts,
-ids only). Sara → plugin: `bridge.trust {chatId}` (the owner pressed *It's me*), `bridge.leave
+ids only). Noetrel → plugin: `bridge.trust {chatId}` (the owner pressed *It's me*), `bridge.leave
 {chatId}` (*Leave this group*) and the request `bridge.test` (answer `{steps: [{label, ok, fix?}]}`,
 ≤ 10, 30 s; *Test* on the settings page).
 
 **Owner linking.** *Link my …* on the plugin's settings gives a 6-digit code for 10 minutes (5 wrong
 tries and it's gone). The owner sends `/link 123456` (an email subject `Link 123456`) from his own
-account; Sara takes it before the pairing check, adds the chat to `ownerChats` and the sender to
+account; Noetrel takes it before the pairing check, adds the chat to `ownerChats` and the sender to
 `ownerIds`, and pins `identity` when the plugin gave one. A later message from him with another
 identity pauses his owner powers on that bridge (partner turn, no tools, one line) until he presses
 *It's me* (or *Unlink*). With `auth` present the link and every owner turn need `aligned`. Typing
@@ -397,40 +398,40 @@ private chat (*I only chat with the person who runs me here.*), then nothing; sk
 
 **Sender checks and threads (email, 2.50.0 part B).** A bridge whose messages carry `auth` is a
 sender-check bridge: `auth: {headers: [{authserv, result: 'aligned'|'unaligned'|'none', method}]}`
-lists every Authentication-Results reading, top first. Sara uses the topmost one carrying the
+lists every Authentication-Results reading, top first. Noetrel uses the topmost one carrying the
 provider id learned at linking (`bridge.authserv`; *Check my sender* re-learns it), so a header a
 sender wrote into the mail is ignored. On such a bridge the allow-list (`bridge.allow`: addresses
 and `@domains`) means nobody when empty, and partners must pass the check too. Before reading a
 message a plugin may ask `call op:'bridge.who' {bridge, chatId, fromId, auth, subject}` → `{who:
-'owner'|'partner'|'link'|'none', reason?}`; Sara counts the skip itself (the helper:
+'owner'|'partner'|'link'|'none', reason?}`; Noetrel counts the skip itself (the helper:
 `sara.bridgeWho(…)`). With `threads` in `ready`, `thread: {id, subject?}` on `bridge.inbound` makes
 one session per thread (`bridge_threads`), and her one-message reply carries `thread` and
 `replyTo` (the message she answers). `forwarded: '<text>'` on `bridge.inbound` is someone else's
-text: Sara fences it (`FORWARDED`), saves the message with `meta.untrusted`, and every tool that
+text: Noetrel fences it (`FORWARDED`), saves the message with `meta.untrusted`, and every tool that
 would run on its own asks first in that turn. An `email` bridge also refuses the owner's own
 mailbox in its settings (`address`/`username` equal to a linked address, the Google account or the
 email MCP server's address).
 
 ### Sockets (`permissions.connect`, 2.50.0)
 
-A plugin never opens a socket (on a fenced host it can't). Sara holds it:
+A plugin never opens a socket (on a fenced host it can't). Noetrel holds it:
 
 ```json
 "connect": [{ "id": "daemon", "host": "setting:daemon", "ports": "setting", "where": "local", "tls": "none" }]
 ```
 
 - `host` is always `setting:<key>`, one of its own text settings: the owner types the address and
-  Sara reads it when the socket opens. A host the plugin names in `net.open` is ignored (logged).
+  Noetrel reads it when the socket opens. A host the plugin names in `net.open` is ignored (logged).
 - `where: "local"`: loopback only; private addresses (RFC 1918, fc00::/7, a Docker network) only
   when its `onOtherMachine` switch (which must start off) is on; public addresses never.
   `where: "public"`: public addresses only. `tls: "none"` only with `local`.
 - `ports`: a list (≤ 6), or `"setting"` (local only: the port comes from the same setting).
-- `tls: "required"`: implicit TLS, or on 143 and 587 Sara does STARTTLS herself (IMAP `a0 STARTTLS`,
+- `tls: "required"`: implicit TLS, or on 143 and 587 Noetrel does STARTTLS itself (IMAP `a0 STARTTLS`,
   SMTP `EHLO` + `STARTTLS`) and hands over only the encrypted socket (`tls.starttls`, `greeting`).
   Certificates are always checked against the host; nothing turns that off.
 - The name is resolved once and the socket pinned to the first address; every address must pass.
 - Calls: `net.open {endpoint, port?}` → `{socket, tls?, greeting?}`; `net.write {socket, data}`
-  (base64, ≤ 256 KB; its own budget of 600 writes and 16 MB a minute); `net.close {socket}`. Sara
+  (base64, ≤ 256 KB; its own budget of 600 writes and 16 MB a minute); `net.close {socket}`. Noetrel
   sends `{type:'net.data', socket, data}` and `{type:'net.closed', socket, reason}`.
 - Caps: 4 sockets; reads pause while the plugin is more than 4 MB behind; idle sockets close after
   35 minutes; every open and close is in its log. Private local mode refuses `net.open` and closes
@@ -443,12 +444,12 @@ A plugin never opens a socket (on a fenced host it can't). Sara holds it:
 - Tests only: a loopback stand-in for a `public` mail endpoint needs `SARA_TEST_ALLOW_LOOPBACK_MAIL=1`
   (or `netTestLoopback` under `node --test`); see docs/EMAIL_BRIDGE.md. Never on by default.
 
-### Plugins that come with Sara (origin `builtin`)
+### Plugins that come with Noetrel (origin `builtin`)
 
-`plugins/` at the top of Sara holds the first-party plugins (Signal and Email). `GET
+`plugins/` at the top of Noetrel holds the first-party plugins (Signal and Email). `GET
 /api/plugins/builtin` lists them; `POST /api/plugins/install {builtin: 'signal'}` stages one and
-shows **the same review card** with *Comes with Sara · made by the Sara team*. Nothing installs or
-switches on by itself; on an unfenced host the trust tick is still required. When Sara ships a newer
+shows **the same review card** with *Comes with Noetrel · made by the Noetrel team*. Nothing installs or
+switches on by itself; on an unfenced host the trust tick is still required. When Noetrel ships a newer
 version, the shelf shows *Update available* and *Check for updates* re-reads the bundled folder.
 The chat-app plugins (Email, Signal, WhatsApp, Matrix, iMessage) are set up on their own page, so their
 rows say *Set up in Apps and services → …* and open it.
@@ -456,7 +457,7 @@ Their `sara-plugin.mjs` is the same file as `examples/plugins/sara-plugin.mjs`.
 
 ## 9. Testing your plugin
 
-- Run Sara with a scratch data folder, add your plugin from *A folder on this server*, read the
+- Run Noetrel with a scratch data folder, add your plugin from *A folder on this server*, read the
   card, switch it on and watch *Settings and log*.
 - The log shows every hook, tool, call, refusal, crash and timeout, scrubbed of secrets.
 - `test/phase98.test.ts` has the patterns (a fake model, a real plugin process) and the hostile

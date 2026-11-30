@@ -520,7 +520,11 @@ case "${1:-help}" in
       log "Installing again later picks it up. To delete it too: sudo rm -rf $DATA_DIR /etc/$NAME && sudo userdel $NAME"
     fi
     rm -f "/usr/local/bin/$NAME"
+    # T128: the noetrel link to this command (only our own link, never someone else's file).
+    if [[ "$NAME" == sara && -L /usr/local/bin/noetrel && "$(readlink /usr/local/bin/noetrel)" == sara ]]; then rm -f /usr/local/bin/noetrel; fi
     ;;
-  help|-h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//' | sed "s/^  sara /  $NAME /; s|(default: /var/lib/sara/|(default: /var/lib/$NAME/|" ;;
+  # T128: the default instance's command is called noetrel now (sara is the same command and keeps working).
+  #   (the three spaces "noetrel" adds come out of the gap after the command, so the columns stay)
+  help|-h|--help) CMD="$NAME"; [[ "$NAME" == sara ]] && CMD=noetrel; sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//' | sed "s/^  sara /  $CMD /; s|(default: /var/lib/sara/|(default: /var/lib/$NAME/|" | { if [[ "$CMD" == noetrel ]]; then sed -E 's/^(  noetrel [^ ]+( [^ ]+)*)   (  +)/\1\3/'; else cat; fi; }; [[ "$NAME" != sara ]] || echo "(sara still works: it is the same command)" ;;
   *) die "Unknown command: $1 (try: $NAME help)" ;;
 esac

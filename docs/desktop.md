@@ -1,9 +1,9 @@
-# Sara for Mac and Windows (Phase 33)
+# Noetrel for Mac and Windows (Phase 33)
 
-Native apps around your own Sara server. They use the system's web view (WebKit on a Mac, Microsoft
+Native apps around your own Noetrel server. They use the system's web view (WebKit on a Mac, Microsoft
 Edge WebView2 on Windows), so there is no bundled browser. The Windows app is about 0.5 MB. Since
-Phase 46d the Mac app also carries Sara's server and its own Node (the DMG is about 105 MB), so the
-same download either sets her up on that Mac or connects to a Sara elsewhere (docs/INSTALL.md → Mac).
+Phase 46d the Mac app also carries Noetrel's server and its own Node (the DMG is about 105 MB), so the
+same download either sets Noetrel up on that Mac or connects to a Noetrel server elsewhere (docs/INSTALL.md → Mac).
 Since Phase 55 the Windows installer offers the same two choices (below).
 
 What they add over a browser tab:
@@ -18,7 +18,7 @@ What they add over a browser tab:
 | Microphone for calls and voice messages | ✓ (asks once) | ✓ |
 | Camera on video calls, if you turn it on (Phase 69; [VIDEO_CALLS.md](VIDEO_CALLS.md)) | ✓ (asks once) | ✓ |
 | Settings → Connections → This computer | ✓ | ✓ |
-| Several Sara servers, each signed in, switched from a menu (Phase 68) | ✓ (macOS 14+) | ✓ |
+| Several Noetrel servers, each signed in, switched from a menu (Phase 68) | ✓ (macOS 14+) | ✓ |
 | The app updates itself from the signed release notice (N5 on a Mac) | ✓ | ✓ |
 | Your own tabs, files (read only), approved commands, save to this computer (N5 on a Mac) | ✓ | ✓ |
 
@@ -27,33 +27,35 @@ What they add over a browser tab:
 The tray icon's menu (Windows) and the menu bar icon's menu (Mac) list the same things in the
 same order:
 
-| Windows tray | Mac menu bar (and the Sara menu) | What it does |
+| Windows tray | Mac menu bar (and the Noetrel menu) | What it does |
 |---|---|---|
-| **Open Sara** (bold: what a click on the icon does) | Open Sara | Shows the window |
+| **Open Noetrel** (bold: what a click on the icon does) | Open Noetrel | Shows the window |
 | Settings… | Settings… (⌘,) | Opens Settings in the window |
-| Your Saras ▸ | Your Saras ▸ | The saved Sara servers (✓ the one in use), *Add a Sara…*; Mac also *Remove …* |
-| | Sara on this Mac ▸ | Only on a Mac that carries her server: how she's doing, Start/Stop, Back up now, Open data folder, Change how you reach her…, New owner key…, the `sara` command, Connect to a Sara somewhere else instead…, Uninstall… |
+| Your Noetrel servers ▸ | Your Noetrel servers ▸ | The saved Noetrel servers (✓ the one in use), *Add a Noetrel server…*; Mac also *Remove …* |
+| | Noetrel on this Mac ▸ | Only on a Mac that carries the server: how it's doing, Start/Stop, Back up now, Open data folder, Change how you reach it…, New owner key…, the `noetrel` command, Connect to a Noetrel server somewhere else instead…, Uninstall… |
 | Start with Windows ✓ | Open at login ✓ | Start quietly when you sign in |
-| Help | Help (also the Help menu, ⌘?) | Opens Sara's help in the window |
-| Quit Sara | Quit Sara (⌘Q) | Quits (her server, if it runs here, keeps running) |
+| Help | Help (also the Help menu, ⌘?) | Opens Noetrel's help in the window |
+| Quit Noetrel | Quit Noetrel (⌘Q) | Quits (the server, if it runs here, keeps running) |
 
-Settings… and Help are greyed out until the app has a Sara. The Mac's View menu also has *Zoom
+Settings… and Help are greyed out until the app has a Noetrel server. The Mac's View menu also has *Zoom
 In / Zoom Out / Actual Size* (⌘+ / ⌘- / ⌘0, remembered). The Windows menu has no server items
-(start, stop, logs): with her server on the same PC, `sara status` and `sara logs` do that.
+(start, stop, logs): with the server on the same PC, `noetrel status` and `noetrel logs` do that.
+(The old `sara` command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara`
+image keep working.)
 
-The app's own pages (*Connect to your Sara*, *Add a Sara*, *Can't reach your Sara*, and on a Mac
-the first-launch choice and *Starting Sara…*) use the web app's colours and follow the system's
-light or dark mode, with her picture at the top, like the phone apps' setup screens. The app
-icons on every platform are made from one picture by `scripts/make-app-icons.py` (Windows `.ico`
-with a closer crop of her face at tray sizes, the macOS rounded-square `AppIcon.png`, Android's
-adaptive icon).
+The app's own pages (*Connect to your Noetrel server*, *Add a Noetrel server*, *Can't reach your Noetrel server*, and on a Mac
+the first-launch choice and *Starting Noetrel…*) use the web app's colours and follow the system's
+light or dark mode, with the product mark at the top, like the phone apps' setup screens. The mark
+on those pages and the app icons on every platform are made from `assets/brand/` by
+`scripts/brand-icons.py` (Windows `.ico` with a closer view of the mark at tray sizes, the macOS
+rounded-square `AppIcon.png` and menu bar template, Android's adaptive icon).
 
 ## Several servers (Phase 68)
 
-Both apps keep a list of Sara servers, each with its own sign-in (Windows: its own WebView2
+Both apps keep a list of Noetrel servers, each with its own sign-in (Windows: its own WebView2
 profile; Mac: its own WebKit data store), and switch without signing out: the tray icon's list
-(Windows: *Your Saras ▸*) or the menu bar's *Your Saras ▸* menu (Mac), and the **⇄** button in the app's top bar
-once there are two. *Add a Sara…* replaces *Connect to a different Sara…* (which used to sign out
+(Windows: *Your Noetrel servers ▸*) or the menu bar's *Your Noetrel servers ▸* menu (Mac), and the **⇄** button in the app's top bar
+once there are two. *Add a Noetrel server…* replaces *Connect to a different Sara…* (which used to sign out
 of the old server); *Remove* signs out of one server only. The server used before 1.8 becomes the
 first in the list, still signed in. Notifications, the microphone and files you pick go to the
 server in use only, and the desktop apps notify for that server only (U2.11: the Windows app also
@@ -63,44 +65,44 @@ taskbar button). Details for every app:
 
 ## Two ways to use the apps (Phase 55)
 
-The first question, worded the same on both systems: **Run Sara on this computer** (Mac: *this
-Mac*; her server and the app) or **Connect to a Sara somewhere else** (the app only, for a Sara on
+The first question, worded the same on both systems: **Run Noetrel on this computer** (Mac: *this
+Mac*; the server and the app) or **Connect to a Noetrel server somewhere else** (the app only, for a Noetrel server on
 another computer or server). Remote mode shows everything on that server live, exactly like a local
 install: every conversation, notifications, calls bringing the window up, the microphone, opening a
 conversation from a notification, start at sign-in. Addresses without `https://` or `http://` get
 HTTPS, except `localhost`, `*.local` and IP addresses (a home network, Tailscale's `100.x`), which get
 HTTP (the Windows installer, the Windows app and the Mac app use the same rule).
 
-- **Windows:** `Sara-Setup.exe`'s first page. *Connect to a Sara somewhere else* installs only
+- **Windows:** `Sara-Setup.exe`'s first page. *Connect to a Noetrel server somewhere else* installs only
   `Sara.exe` for you (`%LOCALAPPDATA%\Programs\Sara`, Start menu entry, Settings → Apps entry; no
-  administrator, no Node, no server files, no service, no `sara` command on the PATH, no data folder,
-  no firewall rule), asks *Where is your Sara?* and writes the address to
-  `%LOCALAPPDATA%\Sara\desktop.ini`, so the first start opens her sign-in with a code. Setup starts
-  without administrator rights so this question comes first; *Run Sara on this computer* → *as a
+  administrator, no Node, no server files, no service, no `noetrel` command on the PATH, no data folder,
+  no firewall rule), asks *Where is your Noetrel server?* and writes the address to
+  `%LOCALAPPDATA%\Sara\desktop.ini`, so the first start opens the server's sign-in with a code. Setup starts
+  without administrator rights so this question comes first; *Run Noetrel on this computer* → *as a
   Windows service* starts Setup again as administrator (`/ALLUSERS /MODE=service`). Updates keep the
-  mode (the first page pre-selects what's installed); running Setup again and choosing *Run Sara on
-  this computer* turns an app-only install into a full one. The other way round, uninstall first (her
+  mode (the first page pre-selects what's installed); running Setup again and choosing *Run Noetrel on
+  this computer* turns an app-only install into a full one. The other way round, uninstall first (the
   data stays). Uninstalling an app-only install removes the app, its settings and its sign-in here;
   no server's data is touched. Silent: `Sara-Setup.exe /VERYSILENT /MODE=remote
   /SERVER=sara.example.com`.
-- **The Windows app** (any install): tray menu → *Your Saras ▸* → *Add a Sara…* and the list of saved servers
+- **The Windows app** (any install): tray menu → *Your Noetrel servers ▸* → *Add a Noetrel server…* and the list of saved servers
   (Phase 68: each in its own web view profile, so no server receives another's sign-in; before 1.8
   this was *Connect to a different Sara…*, which signed out of the old one), and a *Can't reach your
-  Sara* page with the address, *Try again*, *Add a Sara* and the other saved servers (it tries
+  Noetrel server* page with the address, *Try again*, *Add a Noetrel server* and the other saved servers (it tries
   again by itself every 30 seconds). There are no server items (start, stop, logs) in its
-  menu; with her server on the same PC, `sara status` and `sara logs` do that.
+  menu; with the server on the same PC, `noetrel status` and `noetrel logs` do that.
 - **Mac:** the first launch shows the two choices. The menu bar switches later without
-  reinstalling: *Your Saras ▸* has the saved servers (Phase 68) and *Add a Sara…*; *Sara on this
-  Mac ▸* has *Set up Sara on this Mac…* when connected elsewhere, and when she runs on the Mac,
-  *Connect to a Sara somewhere else instead…* (after a confirm:
-  she stops and her LaunchAgent is unregistered; her data stays in
-  `~/Library/Application Support/Sara` until `sara uninstall --delete-data`, and *Set up Sara on this
-  Mac…* brings her back as she was).
+  reinstalling: *Your Noetrel servers ▸* has the saved servers (Phase 68) and *Add a Noetrel server…*; *Noetrel on this
+  Mac ▸* has *Set up Noetrel on this Mac…* when connected elsewhere, and when Noetrel runs on the Mac,
+  *Connect to a Noetrel server somewhere else instead…* (after a confirm:
+  the server stops and its LaunchAgent is unregistered; its data stays in
+  `~/Library/Application Support/Sara` until `noetrel uninstall --delete-data`, and *Set up Noetrel on this
+  Mac…* brings it back as it was).
 
 ## How the app updates
 
-Sara's server updates itself (Settings → Updates). **The Windows app updates itself too**, which
-matters most for the app-only install (*Connect to a Sara somewhere else*): nothing else ever
+Noetrel's server updates itself (Settings → Updates). **The Windows app updates itself too**, which
+matters most for the app-only install (*Connect to a Noetrel server somewhere else*): nothing else ever
 updated it, so an app could stay on an old version for months while its server moved on.
 
 - **What it trusts.** The app reads the same signed update notice as the server
@@ -121,7 +123,7 @@ updated it, so an app could stay on an old version for months while its server m
   the background to `%LOCALAPPDATA%\Sara\updates`, checked against the notice's SHA-256 and
   installed when you quit the app, or at a quiet moment (the window is closed to the tray and nobody
   has used the computer for 20 minutes). Never while Sara is using the computer (computer use). Off:
-  the tray menu and the window say *Sara app 3.4.6 is ready* with **Update now** and **Later**.
+  the tray menu and the window say *Noetrel app 3.4.6 is ready* with **Update now** and **Later**.
 - **Installing.** A copy of `Sara.exe` in the updates folder (the watcher, `Sara.exe --apply-update`)
   waits for the app to close, checks the SHA-256 once more, runs Setup silently in the mode it was
   installed (`/VERYSILENT /MODE=remote`, the same server), puts the app's server settings back as
@@ -133,13 +135,13 @@ updated it, so an app could stay on an old version for months while its server m
   starts again and says so in plain words with the download page. A version that failed is not tried
   by itself again for a while (1 hour, then 2, 4… up to 2 days), so it never loops; **Update now** (or
   the server's **Update it**) tries again at once.
-- **Settings → Devices** shows, for each signed-in Sara app, its version and whether it is older
+- **Settings → Devices** shows, for each signed-in Noetrel app, its version and whether it is older
   than the server, with **Update it**: the app updates the next time it checks in (its page checks in
   every 5 minutes while it runs). The owner sees their own apps and their household members' apps;
   a member sees only their own (`/api/app-updates`, a member route). Apps from before this feature
   don't check in and aren't listed: update them once by hand (download Sara-Setup and run it).
-- **With Sara's server on the same PC** (*Run Sara on this computer*), the server's own update
-  installs the app with her (Settings → Updates; the service install uses the Sara Update task). The
+- **With Noetrel's server on the same PC** (*Run Noetrel on this computer*), the server's own update
+  installs the app with it (Settings → Updates; the service install uses the Sara Update task). The
   app then only points there.
 - **The Mac app (N5)** does the same with the notice's `darwin` file (`Sara-<version>.dmg`):
   `desktop/mac/Sources/AppUpdate.swift` checks the Ed25519 signature with CryptoKit (the same release key),
@@ -149,8 +151,8 @@ updated it, so an app could stay on an old version for months while its server m
   app): it waits for the app to close, checks the SHA-256 again, mounts the image read-only, checks the
   new `Sara.app`'s signature (and that its Team ID is this app's when this one has one), copies it next to
   the old one, swaps it in, checks its version and starts it again. A failure puts the old app back and
-  says so at the next start, with the download page. The menu bar and the Sara menu have **Update Sara
-  app** (its title says when a new app is ready). A Mac that runs Sara's server (*Sara on this Mac*) keeps
+  says so at the next start, with the download page. The menu bar and the Noetrel menu have **Update Noetrel
+  app** (its title says when a new app is ready). A Mac that runs Noetrel's server (*Noetrel on this Mac*) keeps
   updating the whole app from Settings → Updates; a copy that can't replace itself (in a disk image, App
   Translocation, a read-only folder) only says where to download it. Test copies (a DEBUG build with
   another bundle id) take `SARA_UPDATE_NOTICE_URL`, `SARA_UPDATE_ASSET_BASE` (`http://127.0.0.1:<port>/`
@@ -158,7 +160,7 @@ updated it, so an app could stay on an old version for months while its server m
 - **Testing it** (never with the real key or a real install): `SARA_TEST_INSTALL=1
   SARA_APP_VERSION=3.4.4 bash desktop/windows/build-installer.sh` builds a test-hooks app in an
   installer of its own (`outputs/windows-updtest`: another AppId, `%LOCALAPPDATA%\Programs\SaraUpdTest`,
-  data in `%LOCALAPPDATA%\SaraUpdTest\data`, so a real Sara on the PC is never touched). Run that app
+  data in `%LOCALAPPDATA%\SaraUpdTest\data`, so a real Noetrel on the PC is never touched). Run that app
   with `SARA_DESKTOP_TEST_DIR` set to that data folder and `SARA_UPDATE_NOTICE_URL`,
   `SARA_UPDATE_ASSET_BASE` (an `http://127.0.0.1:<port>/` test server) and `SARA_UPDATE_KEY` (a test
   public key); release builds don't contain these. `test/app-update-native.test.ts` checks the
@@ -166,13 +168,13 @@ updated it, so an app could stay on an old version for months while its server m
   The whole install/update/uninstall matrix on a real PC: `node scripts/check-windows-install.ts`
   (docs/CHECKS.md → Windows install and update matrix).
 
-## One Sara in Settings → Apps (3.18.x, HANKFIX)
+## One Noetrel in Settings → Apps (3.18.x, HANKFIX)
 
-An update or reinstall always lands on the install that is already there; Sara never ends up listed
+An update or reinstall always lands on the install that is already there; Noetrel never ends up listed
 twice.
 
 - **Which install:** Setup installs for all users (the service: `HKLM\…\Uninstall\{AppId}_is1`,
-  `C:\Program Files\Sara`) or for this user (the app only, or her server while signed in: the same key
+  `C:\Program Files\Sara`) or for this user (the app only, or the server while signed in: the same key
   under `HKCU`, `%LOCALAPPDATA%\Programs\Sara`). Very old apps listed themselves as `SaraDesktop`
   (HKCU) too.
 - **Every launcher names the scope.** The server's update runner (`src/update-apply.ts`) takes the scope
@@ -182,26 +184,26 @@ twice.
   scope that is there: a silent run on a service PC starts again elevated as the service, and a run in
   the other scope stops with *Uninstall that first* (`PrepareToInstall`), as before.
 - **No second entry from a downloaded Sara.exe:** the app only installs itself (`installIfNeeded`) when
-  Setup hasn't installed Sara (`setupInstalled`). Setup removes an old `SaraDesktop` entry wherever it
+  Setup hasn't installed Noetrel (`setupInstalled`). Setup removes an old `SaraDesktop` entry wherever it
   pointed (and its `Sara.exe` when that was in another folder).
 - **Cleanup on start** (`removeDuplicateInstalls` in `main.cpp`; `duplicateInstalls` in
   `src/update-apply.ts` is the same rule, unit-tested): when the release (or the TestInstall) AppId is
   listed in both scopes, the copy that isn't running is stale. A per-user stale copy is removed silently
-  with its own uninstaller and `/KEEPDATA` (her data, the app's sign-in and the running app stay; no
+  with its own uninstaller and `/KEEPDATA` (the data, the app's sign-in and the running app stay; no
   firewall/Tailscale changes); an all-users stale copy needs an administrator, so the person is told once,
   in one line, to remove it in Settings → Apps. A stale `SaraDesktop` entry is removed. One toast says
   what happened. A copy that runs from neither folder (portable) changes nothing.
 - **Tests:** `test/hankfix-install.test.ts` (registry parsing, scope choice, duplicate detection, the
   launchers' switches); no real installs in tests. A live check uses only the TestInstall build
-  (`SARA_TEST_INSTALL=1`, AppId `8C1D7E52…`, *Sara update test*), never the real Sara on the PC.
+  (`SARA_TEST_INSTALL=1`, AppId `8C1D7E52…`, *Noetrel update test*), never the real Noetrel on the PC.
 
 ## Private: everything on this computer (Phase 67)
 
-In *Run Sara on this computer* mode both installers ask one more thing: **Private: everything on
+In *Run Noetrel on this computer* mode both installers ask one more thing: **Private: everything on
 this computer** or **Use cloud models too** (Windows: the page *Where may Sara's AI run?*, after the
 port; Mac: the *Where her AI runs* tick box in the setup sheet; not asked on updates or in *Connect to
-a Sara somewhere else*). Private writes `SARA_PRIVATE_LOCAL=start` to her settings file (`sara.env`
-on Windows, `service/server.env` on a Mac): *Nothing leaves this computer* is then on from her first
+a Noetrel server somewhere else*). Private writes `SARA_PRIVATE_LOCAL=start` to the settings file (`sara.env`
+on Windows, `service/server.env` on a Mac): *Nothing leaves this computer* is then on from the first
 start until the owner turns it off. Silent Windows install: `/PRIVATE=1`. The installer passes it on
 as `sara setup … --private start|off`.
 
@@ -212,10 +214,10 @@ switch guarantees and what it can't (her commands on Windows, the web view's own
 itself): [PRIVATE_LOCAL.md](PRIVATE_LOCAL.md). Servers can set `SARA_PRIVATE_LOCAL=1` (always on) or
 `SARA_PRIVATE_LOCAL=start` themselves.
 
-## Sara on this Mac (Phase 46d)
+## Noetrel on this Mac (Phase 46d)
 
-On first launch the Mac app asks *Run Sara on this Mac* (how you reach her, the port) or *Connect to
-a Sara somewhere else*. How it works:
+On first launch the Mac app asks *Run Noetrel on this Mac* (how you reach it, the port) or *Connect to
+a Noetrel server somewhere else*. How it works:
 
 - `Contents/Resources/server` (src, web, persona, package.json, LICENSE) and
   `Contents/Resources/node` (one universal `node`, lipo'd from the official arm64 and x64 builds of
@@ -232,15 +234,15 @@ a Sara somewhere else*. How it works:
   stops it and registers the agent with the same data and settings; `sara setup --mode daemon` says
   the option was removed and uses the agent. The supervisor refuses to run as root.
 - Upgrades: when the app's server version differs from `service/version`, the app restarts the
-  supervisor (SIGHUP → exit 1 → launchd starts the new copy), which backs her data up to
+  supervisor (SIGHUP → exit 1 → launchd starts the new copy), which backs the data up to
   `backups/before-<version>-….tar.gz` before the new server starts.
-- If Sara's switch in System Settings → General → Login Items is off, the agent answers "Operation
+- If the app's switch in System Settings → General → Login Items is off, the agent answers "Operation
   not permitted" with status *requires approval*; the app opens Login Items and waits.
-- `Sara --cli <command>` is the `sara` command (installed from *Sara on this Mac ▸ Install command line tool…* into `~/.local/bin`).
+- `Sara --cli <command>` is the `noetrel` command (installed from *Noetrel on this Mac ▸ Install command line tool…* into `~/.local/bin`).
 
 ## Signing in
 
-1. Choose *Connect to a Sara somewhere else* (the Windows installer's first page or the Mac app's
+1. Choose *Connect to a Noetrel server somewhere else* (the Windows installer's first page or the Mac app's
    first launch) and type your server address (for example `sara.example.com`).
 2. On a device where you're already signed in: Settings → Devices and sign-in → **Add a phone or
    computer**, and type the code in the app.
@@ -251,12 +253,12 @@ Devices and sign-in like any other device, or remove the server in the app (Phas
 
 ## Without a connection (works offline)
 
-When her server can't be reached, the app shows the chats and notes it kept, read-only, under
+When the server can't be reached, the app shows the chats and notes it kept, read-only, under
 "Offline — showing what this device kept (as of 10:42)", and what you write waits as *Waiting to
-send* until she answers again (sent once, in order: "Back online — sent 2 messages"). In the apps
+send* until the server answers again (sent once, in order: "Back online — sent 2 messages"). In the apps
 *Keep a copy on this device for offline* is on by default (Settings → Connections → Devices and
 sign-in); the copy is encrypted by the app's web view and deleted when you sign out. The app's own
-"Can't reach your Sara" page only appears when the page was never loaded on this computer; otherwise
+"Can't reach your Noetrel server" page only appears when the page was never loaded on this computer; otherwise
 the page's offline page shows the kept copy. See [OFFLINE.md](OFFLINE.md).
 
 ## Building
@@ -278,7 +280,7 @@ compiles `desktop/windows/installer/sara.iss`.
 ### Sara's hands (Phase 87, computer use CU1)
 
 Both apps carry Sara's hands (docs/design/COMPUTER_USE.md): Windows in `desktop/windows/src/hands.cpp`
-(WinHTTP WebSocket, DPAPI, the Sara browser launched with `CreateProcess` and the DevTools pipe on
+(WinHTTP WebSocket, DPAPI, the Noetrel browser launched with `CreateProcess` and the DevTools pipe on
 the C runtime's inherited handles 3 and 4; `winhttp` is linked in `CMakeLists.txt`), Mac in
 `desktop/mac/Sources/Hands.swift` (`URLSessionWebSocketTask`, Keychain, `posix_spawn` with the pipe
 on fds 3 and 4). Both bundle `desktop/shared/page-agent.js` (Windows: RCDATA `IDR_PAGEAGENT` in
@@ -288,11 +290,11 @@ on fds 3 and 4). Both bundle `desktop/shared/page-agent.js` (Windows: RCDATA `ID
   time explains what it does, then asks for proof it's you, like letting in an app). The page asks
   the server for a `hands` token and gives it to the app, which keeps it (DPAPI / Keychain) and never
   gives it back. **Screenshots only to models on this computer** keeps pictures on local models.
-- The Sara browser is Edge (Windows) or Chrome, then Edge, then Chromium (Mac), visible, with its own
-  profile per Sara (`%LOCALAPPDATA%\Sara\hands-browser\<server id>` /
+- The Noetrel browser is Edge (Windows) or Chrome, then Edge, then Chromium (Mac), visible, with its own
+  profile per Noetrel server (`%LOCALAPPDATA%\Sara\hands-browser\<server id>` /
   `~/Library/Application Support/<bundle id>/hands-browser/<server id>`), never the user's.
 - The tray / menu bar menu has **Stop Sara on this computer** and **Don't let Sara use this
-  computer** while it's on. Quitting the app closes the connection and the Sara browser.
+  computer** while it's on. Quitting the app closes the connection and the Noetrel browser.
 - Check an app's hands: `node scripts/hands-conformance.ts --server <url> --token-file <owner token
   file> --device <computer name>` (75 checks since Phase 89: the command set, refusals on the device, logs, pictures,
   deadlines, acting, the dev tunnel). For a Mac reached over SSH, forward the server and a fixture port with `ssh -R` and pass
@@ -300,20 +302,20 @@ on fds 3 and 4). Both bundle `desktop/shared/page-agent.js` (Windows: RCDATA `ID
 - **The state in plain words** (Settings → Computer use → This computer): *Connected: Sara can use
   this computer*, *Connecting…*, or *Not connected: <why>* with **Try again**. *Why* is the app's own
   last error (`handsError`): signed out, refused, can't reach the server, or *the web server in front
-  of this Sara blocks the connection (WebSocket)* when a reverse proxy drops the upgrade (Sara answers
+  of this Noetrel server blocks the connection (WebSocket)* when a reverse proxy drops the upgrade (Noetrel answers
   426; fix the proxy as in docs/INSTALL.md, *Behind a proxy*). The page checks again every 3 seconds
   while open. The apps reconnect at once after sleep, a network change and Try again (`handsRetry`).
-- **A Sara on another server** (hosted, e.g. `https://sara.example.com`): the app there counts as
+- **A Noetrel on another server** (hosted, e.g. `https://sara.example.com`): the app there counts as
   another device, so switching it on waits for the owner's OK (a code in the app; *Approve a device?*
   on her other devices and in Today's *Needs you*; or Telegram/Discord). Nothing else differs: the
   hands connect to the same address the app shows.
 - Testing the Windows app next to an installed one: build with `-DSARA_TEST_HOOKS=ON` and start it
-  with `SARA_DESKTOP_TEST_DIR` (its own data folder, profile, lock and Sara browser profile). On the
+  with `SARA_DESKTOP_TEST_DIR` (its own data folder, profile, lock and Noetrel browser profile). On the
   Mac, a copy with another bundle id has its own preferences, WebKit data and Keychain item.
 
 ### Sara's hands act (Phase 88, computer use CU2)
 
-- She clicks, types, chooses, presses keys from a short list, scrolls and uploads in the Sara browser
+- She clicks, types, chooses, presses keys from a short list, scrolls and uploads in the Noetrel browser
   only, through the shared page agent (`find` by ref, label or picture point) and real DevTools
   input. The app refuses on its own: password fields, key- or token-shaped text, keys not on the list,
   more than 2,000 characters, more than 4 actions a second or 120 a minute, uploads from anywhere but
@@ -327,7 +329,7 @@ on fds 3 and 4). Both bundle `desktop/shared/page-agent.js` (Windows: RCDATA `ID
 - **What Sara did on this computer** (tray / menu bar) opens `hands-log.txt` in the app's data folder:
   one line per action, no pictures, 30 days.
 - The apps renew their hands token over the connection when under 30 days are left
-  (`handsExpires` / `hands.<server>.expires`). The menus show "Connected to Sara at <host>".
+  (`handsExpires` / `hands.<server>.expires`). The menus show "Connected to Noetrel at <host>".
 - Test hooks: Windows `-DSARA_TEST_HOOKS=ON` builds label the window and badge **TEST**, accept
   `WM_APP` messages to the badge window for "the person moved the mouse" / Resume, and
   `SARA_TEST_BADGE_VISIBLE=1` lets a screenshot see the badge. Mac `SARA_DEBUG=1` builds with another
@@ -343,10 +345,10 @@ on fds 3 and 4). Both bundle `desktop/shared/page-agent.js` (Windows: RCDATA `ID
 
 - When she opens her job's app (`pc_browser_open` with `app_port`), the app opens a listener on
   **127.0.0.1 only** on this computer (the same port number when it's free here) and carries each
-  connection of the Sara browser as a stream over the hands connection to the dev server on her
-  server. The page runs at a real `http://127.0.0.1:<port>`: storage, cookies and hot reload work.
+  connection of the Noetrel browser as a stream over the hands connection to the dev server on the
+  Noetrel server. The page runs at a real `http://127.0.0.1:<port>`: storage, cookies and hot reload work.
 - The server decides what is reachable: only a port a process of her running job listens on, never
-  Sara's own. The app keeps at most 4 tunnels and 64 connections each, and closes all of them on
+  Noetrel's own. The app keeps at most 4 tunnels and 64 connections each, and closes all of them on
   `c.untunnel`, **Stop** and when the connection drops. Windows: `DevTunnels` (Winsock) in
   `hands.cpp`; Mac: `HandsTunnels` (BSD sockets) in `Hands.swift`.
 - Settings → Computer use → **Dev tunnels** lists open tunnels (**Close**) and has **Try the dev
@@ -357,16 +359,16 @@ on fds 3 and 4). Both bundle `desktop/shared/page-agent.js` (Windows: RCDATA `ID
 ### Saved logins (Phase 90, computer use CU4)
 
 - Only on this computer. Windows: a DPAPI (current user) file `%LOCALAPPDATA%\Sara\logins.dat`
-  (sealed JSON: name, exact sites, username, password, the Sara server it belongs to, dates); test
+  (sealed JSON: name, exact sites, username, password, the Noetrel server it belongs to, dates); test
   builds keep it in their own data folder. Mac: one Keychain generic-password item per login (service
-  "Sara logins", `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, never synced; DEBUG test copies use
-  "Sara logins (TEST)"). Each login belongs to the Sara server it was saved through.
+  "Noetrel logins", `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, never synced; DEBUG test copies use
+  "Noetrel logins (TEST)"). Each login belongs to the Noetrel server it was saved through.
 - `b.login` fills one only when the tab's current origin is exactly a saved one (scheme, host, port),
   through `Input.insertText` on the DevTools pipe after a real click and a focus check by the page
   agent (`loginFields` / `focusLogin`, which never return values); it answers filled / not found /
   site doesn't match. `b.saveLogin` opens the app's own window (**Save a login for Sara?**: the
   warning, Name / Username / Password, an unticked **I understand**, Save stays off until it's
-  ticked, **Use what I just typed** when the person signed in on that site in the Sara browser in the
+  ticked, **Use what I just typed** when the person signed in on that site in the Noetrel browser in the
   last 10 minutes: caught by a DevTools binding in an isolated world, memory only). `b.yourTurn`
   shows **Your turn** with **Continue**. Both wait up to 10 minutes. `b.logins` / `b.forgetLogin`
   list and remove (names, sites, dates only). The hello and an `ev logins` after each change carry
@@ -422,16 +424,16 @@ on fds 3 and 4). Both bundle `desktop/shared/page-agent.js` (Windows: RCDATA `ID
 - Windows (`desktop/windows/src/hands-screen.cpp`): pictures with GDI (`BitBlt` + `CAPTUREBLT` for a
   screen or an area, `PrintWindow(PW_RENDERFULLCONTENT)` for one window), element lists with UI Automation
   (control view, depth 8, 300 items, `IsPassword` fields never read), JPEG through WIC. The app's own
-  windows are set to `WDA_EXCLUDEFROMCAPTURE` while a picture is taken; any other Sara window is blacked
+  windows are set to `WDA_EXCLUDEFROMCAPTURE` while a picture is taken; any other Noetrel window is blacked
   out. A locked screen or the screen saver answers "can't see it now" instead of a black picture.
 - Mac (`desktop/mac/Sources/HandsScreen.swift`): ScreenCaptureKit (`SCScreenshotManager`, macOS 14+, the
-  Sara app left out with `SCContentFilter`), `CGWindowListCopyWindowInfo`, Accessibility (`AXUIElement`,
+  Noetrel app left out with `SCContentFilter`), `CGWindowListCopyWindowInfo`, Accessibility (`AXUIElement`,
   `AXSecureTextField` never read). Both need the person's permission in System Settings → Privacy &
   Security (**Screen Recording**, **Accessibility**); without it the op answers `perm_missing` with the
   steps. The page shows the two steps with **Open System Settings** (`handsOpenPerm`) and a tick per
   permission (`handsPerms` in the prefs, polled every 2 s).
 - Blocklist (both apps, the same list as `src/hands-desktop.ts`): password managers (KeePass/KeePassXC,
-  1Password, Bitwarden, …), security settings, banking, any title with a Sara token, plus **Also hide these
+  1Password, Bitwarden, …), security settings, banking, any title with a Noetrel token, plus **Also hide these
   windows** (`handsBlockExtra` / `hands.<server>.blockExtra`, one per line). Blocked windows are black in
   pictures, absent from element lists and listed by `d.windows` only as `{hidden: kind}`.
 - Test copies: Windows test builds take `handsDesktop=1` in their own `desktop.ini`; Mac test copies take
@@ -460,7 +462,7 @@ profile, opened by her: `pc_browser_*`) and, separately, can look at **yours**:
   read; key-shaped text is masked. Windows: `desktop/windows/src/hands-files.cpp`; the shared rules and
   the reference device: `src/hands-files.ts`. Test builds read `SARA_FILES_TEST_ROOT` (its `Desktop`,
   `Documents`, `Downloads` folders) instead of the person's real folders. Mac: see below.
-- An app that is too old for these says so in `pc_devices` (update the Sara app to the server's version
+- An app that is too old for these says so in `pc_devices` (update the Noetrel app to the server's version
   from the releases page), and a switch that is off is named exactly.
 - The companion's name: every computer-use text from the server uses it ("Fred’s browser"); the app's
   badge shows the name each request carries ("Fred is working in Fred’s browser"). The download
@@ -468,7 +470,7 @@ profile, opened by her: `pc_browser_*`) and, separately, can look at **yours**:
 
 ### Commands on this computer (3.5, PC tools)
 
-Off by default. In the Sara app: Settings → Computer use → **Let her run commands on this computer**
+Off by default. In the Noetrel app: Settings → Computer use → **Let her run commands on this computer**
 (needs *Let Sara use this computer*). Then she can:
 
 - **run one command** (`pc_run`): PowerShell (default) or cmd, in a folder you name or your home
@@ -499,7 +501,7 @@ Household members' companions never get these tools; private chats can use them 
 here and its output goes to the model that chat uses). An app older than 3.5 doesn't offer commands:
 she says to update it. On a Mac the commands are zsh (see below).
 
-To use this computer's Ollama or LM Studio from a Sara server elsewhere, add it as a model provider
+To use this computer's Ollama or LM Studio from a Noetrel server elsewhere, add it as a model provider
 (*Ollama on my computer*, over Tailscale or your home network): see
 [CHOOSING_A_MODEL.md](CHOOSING_A_MODEL.md).
 
@@ -512,7 +514,7 @@ To use this computer's Ollama or LM Studio from a Sara server elsewhere, add it 
   text is masked. The server is told only the root names (`Desktop`, `Folder 2`, `C:`), never the paths.
 - **Your own browser:** `pc_my_tabs` lists your tabs; `pc_look` / `pc_click` / `pc_type` work in your browser
   window that is in front through UI Automation. Payment, account and sign-in pages always ask; password fields
-  are never typed into; banking and password manager windows stay blocked; Sara's own server and sign-in pages are
+  are never typed into; banking and password manager windows stay blocked; Noetrel's own server and sign-in pages are
   refused. `pc_my_tabs` with `switch` (op `d.tabswitch`) brings another of your tabs to the front, approved on the PC.
   Browser windows are listed 20 levels deep (apps 8), so page links and fields are in the element list.
 - **Before the approval card** the target window may be behind other windows (inspect only).
@@ -587,7 +589,7 @@ input. **Keep working when I walk away** is off by default and holds system/disp
 for the task. It does not unlock the computer, defeat a security lock policy or force a re-lock.
 
 The computer refuses secure/password fields, elevated windows, locked/secure desktops, protected or
-Sara windows, Sara's own browser origin, uncheckable browser addresses, unsafe system keys and
+Noetrel windows, Noetrel's own browser origin, uncheckable browser addresses, unsafe system keys and
 unencrypted non-loopback connections. Terminal/system-settings and Explorer/Finder input are also
 conservatively refused. Installed apps are named by Start-menu shortcut on Windows or bundle ID on
 Mac; arbitrary paths and commands are not accepted. After an approval, the actual target must again
@@ -689,7 +691,7 @@ that changes something. The Windows app's desktop rules (`src/hands-screen.cpp`)
   "Remove …?" confirmation, which may be its own small window: its owner window's address decides) the Remove
   button works; deleting files stays refused everywhere. Your browser's passwords, payment methods, autofill,
   sync, profile/account and security pages stay refused (`internalPage`).
-- **The address bar:** while it is being edited, only one address may be typed in (never Sara's own server, never
+- **The address bar:** while it is being edited, only one address may be typed in (never Noetrel's own server, never
   a blocked page) and then Enter; before, an address bar being edited refused every action.
 - **The Settings app** on its Apps (Installed apps, Startup, Default apps) and Storage pages, told apart by the
   page's header, always asking. Accounts, sign-in, privacy, Windows Security, BitLocker, firewall, family and
@@ -700,7 +702,7 @@ that changes something. The Windows app's desktop rules (`src/hands-screen.cpp`)
   you to allow this change — press Yes" and waits. Commands still never ask for administrator rights themselves
   (no `-Verb RunAs`); programs that need them (`winget uninstall`, installers) show Windows' own prompt.
 
-When she can't, she says exactly what is missing: a switch (its name and where: the Sara app → Settings →
+When she can't, she says exactly what is missing: a switch (its name and where: the Noetrel app → Settings →
 Computer use), an older app (update), or which hard limit (passwords, banking, password managers, the
 administrator prompt or an administrator window, a locked computer). Words like remove, uninstall, clean, fix,
 delete or disable about something on the computer (or a check-up number like "#3") bring her the desktop and
@@ -757,35 +759,35 @@ calendar.google.com) asked again. Now the person can let her finish the task:
 - **Made-up tool names** (`pc_read_text`, `pc_browser_scroll_down`): a close name runs the real tool with a note
   in its result (`src/tool-alias.ts`); otherwise the error lists the tools of that family.
 
-### Sara-Setup.exe: her server and the app together (Phase 46c)
+### Sara-Setup.exe: the server and the app together (Phase 46c)
 
 What the Windows installer puts on the computer (details for owners: docs/INSTALL.md → Windows):
 
 | | Service (default) | Only while signed in |
 |---|---|---|
 | Program | `C:\Program Files\Sara` | `%LOCALAPPDATA%\Programs\Sara` |
-| Her data | `C:\ProgramData\Sara` (service account, administrators, SYSTEM only) | `%LOCALAPPDATA%\Sara\data` |
+| Data | `C:\ProgramData\Sara` (service account, administrators, SYSTEM only) | `%LOCALAPPDATA%\Sara\data` |
 | Starts | service **Sara**, `NT SERVICE\Sara`, delayed automatic start, restart on failure | HKCU Run entry "Sara server" |
-| `sara` command | on the system PATH (run it as administrator) | on your PATH |
+| `noetrel` command | on the system PATH (run it as administrator) | on your PATH |
 
 Inside the program folder: `Sara.exe` (this app), `SaraService.exe`, `node\node.exe`, `server\`
-(her code), `bin\sara.cmd`, and `sara.env` (her settings: `SARA_DATA`, `SARA_PORT`, `SARA_HOST`,
-`SARA_ACCESS`, `SARA_PUBLIC_URL`, …; changed by `sara access`, read at every start).
+(the server's code), `bin\sara.cmd`, and `sara.env` (its settings: `SARA_DATA`, `SARA_PORT`, `SARA_HOST`,
+`SARA_ACCESS`, `SARA_PUBLIC_URL`, …; changed by `noetrel access`, read at every start).
 
 `SaraService.exe` (desktop/windows/src/service.cpp) is a small service host: as the Windows service
 (`--service`) or in the signed-in session (`--run`) it starts `node\node.exe server\src\main.ts`
-with the variables from `sara.env`, starts her again with a growing pause (2 s … 60 s) if she stops by
-herself, keeps everything she starts in a job object (it all ends with her), and stops her cleanly by
-closing her stdin (`SARA_STOP_ON_STDIN_END=1` makes the server shut down as on SIGTERM; she's killed
-only after 20 s). Its own lines and her error output go to `<data>\logs\service.log`; her normal log
-is `<data>\logs\sara.log`. Her normal output (where the owner token is printed) is not kept: the
+with the variables from `sara.env`, starts the server again with a growing pause (2 s … 60 s) if it stops by
+itself, keeps everything the server starts in a job object (it all ends with the server), and stops it cleanly by
+closing its stdin (`SARA_STOP_ON_STDIN_END=1` makes the server shut down as on SIGTERM; it's killed
+only after 20 s). Its own lines and the server's error output go to `<data>\logs\service.log`; the server's normal log
+is `<data>\logs\sara.log`. The server's normal output (where the owner token is printed) is not kept: the
 installer reads the token from `<data>\first-token.txt`. Other switches: `--start`, `--stop`,
 `--state`, `--install-service`, `--remove-service`, `--port-free N`, `--lan-ip`.
 
 When the app sits next to `SaraService.exe` it doesn't install itself and its *Uninstall* opens the
 installer's uninstaller. The installer pre-sets the app's server address to
 `http://127.0.0.1:<port>` (`%LOCALAPPDATA%\Sara\desktop.ini`, only when it was empty or already a
-local address) and *Open Sara* passes `--server http://127.0.0.1:<port>`. A stand-alone `Sara.exe`
+local address) and *Open Noetrel* passes `--server http://127.0.0.1:<port>`. A stand-alone `Sara.exe`
 that installed itself into the same folder is taken over (its own uninstall entry is removed). The
 stand-alone app's uninstall now keeps a `data` folder it finds in `%LOCALAPPDATA%\Sara` (a server's
 data) and removes only its own files.
@@ -836,9 +838,9 @@ Only the signed-in owner can download them (`GET /api/desktop-apps/windows|mac`)
 
 ## Installing
 
-- **Windows, with her server on the same PC:** run `Sara-Setup.exe` (above, and docs/INSTALL.md →
-  Windows) and choose *Run Sara on this computer*. It installs the app too.
-- **Windows, for a Sara somewhere else:** run `Sara-Setup.exe` and choose *Connect to a Sara
+- **Windows, with the server on the same PC:** run `Sara-Setup.exe` (above, and docs/INSTALL.md →
+  Windows) and choose *Run Noetrel on this computer*. It installs the app too.
+- **Windows, for a Noetrel server somewhere else:** run `Sara-Setup.exe` and choose *Connect to a Noetrel server
   somewhere else* (the app only, no administrator).
 - **Windows, app only, without the installer:** open `Sara.exe`. It copies itself to `%LOCALAPPDATA%\Programs\Sara`, adds a Start
   menu entry, appears in Settings → Apps (with Uninstall) and starts. No administrator rights.
@@ -878,9 +880,9 @@ The apps tell the page they can host its header in the title bar; the page answe
 - `{type:'theme', theme:'night'|'day'|'system'}` and `{type:'backdrop', backdrop:'mica'|'vibrancy'|'solid'}`
   are accepted only from the owner's own server. The theme message also carries `frame:'#rrggbb'`,
   the colour of the page's top edge (V4's status strip, or the page background on the sign-in page
-  and in Sara Classic); the Windows app paints its top resize band, the place under the caption
+  and in Noetrel Classic); the Windows app paints its top resize band, the place under the caption
   buttons and the caption in it and keeps it in `desktop.ini` (`frameDay` / `frameNight`). Without
-  it (an older server), and on the app's own setup / offline pages, the app uses Sara Classic's
+  it (an older server), and on the app's own setup / offline pages, the app uses Noetrel Classic's
   `#faf7f5` / `#0f0d17`.
 - Windows: dark title bar (DWM immersive dark mode), optional Mica, WebView2 non-client regions for CSS
   `app-region: drag`, native caption buttons with snap layouts. Falls back to the normal title bar on
@@ -969,11 +971,11 @@ The apps tell the page they can host its header in the title bar; the page answe
   `getPrefs().quickAskShortcut(s)`, `setPref({key:'quickAskShortcut', value})`, `SaraDesktop.call('quickAsk')`.
 - **Window:** `desktop/shared/quick-ask.html`, served by the app at `<server in use>/__sara_desktop/quick-ask`
   so it shares the main window's sign-in; only that view bypasses the service worker. A new conversation
-  per question (follow-ups stay in it); *Open in Sara* continues it in the main window. It never accepts
-  the AI notice for you: until the notice is accepted it shows the notice and *Open Sara*; the session
+  per question (follow-ups stay in it); *Open in Noetrel* continues it in the main window. It never accepts
+  the AI notice for you: until the notice is accepted it shows the notice and *Open Noetrel*; the session
   notice is shown above the question. Off on the demo.
 - **Tray / menu bar:** her face and mood at the top, *Ask Sara…*, then *Now*: approvals waiting (Allow /
-  Deny / Open in Sara) and running jobs. Refreshed every 45 s, when the menu opens and on job/turn events.
+  Deny / Open in Noetrel) and running jobs. Refreshed every 45 s, when the menu opens and on job/turn events.
 
 ## The keyboard goes to the page (3.5.1)
 
@@ -984,7 +986,7 @@ lost while the page still showed its caret. The Windows app passes it on with
 `MoveFocus(PROGRAMMATIC)`: on `WM_SETFOCUS`, after `WM_ACTIVATE` / `WM_ACTIVATEAPP`, when the web view
 is created, after every hands op (its cards and pictures, `Host::onFocusBack`), when the badge hides,
 and when a key still lands on the frame (that key is lost, the next ones arrive). Only when the frame
-itself (or nothing) has the keyboard and the window is Sara's main window or quick ask, in front or
+itself (or nothing) has the keyboard and the window is Noetrel's main window or quick ask, in front or
 the active window of its thread. Quick ask does the same for its own web view.
 
 ## Quick ask anywhere: selected text, this window, voice
@@ -998,15 +1000,15 @@ Windows app (`desktop/windows/src/quick-context.cpp`, `voice-pill.cpp`, glue in 
   shortcut's keys are let go, with every clipboard format saved before and put back right after. If any
   format can't be put back byte for byte (GDI handles other than a DIB-backed bitmap or EMF, over
   64 MB), there is no Ctrl+C. Never for a password field (UI Automation `IsPassword`, `ES_PASSWORD` /
-  `EM_GETPASSWORDCHAR` on Edit-based controls, checked again just before the copy), Sara's other
+  `EM_GETPASSWORDCHAR` on Edit-based controls, checked again just before the copy), Noetrel's other
   windows (approval cards, the badge), or a window hidden from her hands' rules (`sarascreen::hiddenKindOf`: password managers,
   banking, security settings, the person's own list). Key-shaped text is masked; at most 8,000
   characters. The page shows a chip `From Notepad: “…”` with ✕; on Send the question carries it as
   `Selected in Notepad:` and a fenced block. The log says the app, the length and how it was read,
   never the text. Tray: *Quick ask includes selected text* (`quickAskSelection`, on); `quickAskCopy=0`
-  in `desktop.ini` keeps it to UI Automation only. 3.5.1: with Sara's own main window in front, the
-  text selected in her page (or in its message box, never a password field) is read with
-  `ExecuteScript` (400 ms limit), masked and capped the same way, and shown as `From Sara: “…”`.
+  in `desktop.ini` keeps it to UI Automation only. 3.5.1: with Noetrel's own main window in front, the
+  text selected in its page (or in its message box, never a password field) is read with
+  `ExecuteScript` (400 ms limit), masked and capped the same way, and shown as `From Noetrel: “…”`.
   When it looked and nothing was selected, the page says `Nothing selected in Notepad` in a muted
   line (context `looked: true`). Note: an app that copies (the fallback) may show the
   selection in Windows' clipboard history (Win+V).
@@ -1031,17 +1033,17 @@ Windows app (`desktop/windows/src/quick-context.cpp`, `voice-pill.cpp`, glue in 
 - **Mac (U2.7, `desktop/mac/Sources/QuickContext.swift`):** selected text and this window. When the shortcut
   is pressed the focused element of the app in front is asked for `kAXSelectedTextAttribute` (Accessibility
   permission, the one her hands use; without it nothing is read and there is no copy-and-paste fallback);
-  never a password field (`AXSecureTextField`), never Sara's own windows, never a window her hands' rules hide
+  never a password field (`AXSecureTextField`), never Noetrel's own windows, never a window her hands' rules hide
   (`HandsScreen.blockedKind`); masked, at most 8,000 characters, never logged. The context goes in
   `saraQuick.show({context})`; `{a:'window'}` takes one picture of that window with `HandsScreen.shot`
   (ScreenCaptureKit, secure fields boxed out; macOS 14+ and Screen Recording) and answers
   `saraQuick.picture`. Menu bar → *Quick ask shortcut ▸ Include selected text* (`quickAskSelection`, on).
   Not on the Mac yet: push-to-talk (held shortcut), the voice pill, *Speak her replies*, and reading a
-  selection inside Sara's own window.
+  selection inside Noetrel's own window.
 - **Checked on Windows 11 (test build, throwaway server with a fake model and fake speech API):** text
   selected in Notepad became the chip through UI Automation; with `SARA_QA_FORCE_COPY=1` (test builds
   only) the Ctrl+C path read it and the clipboard (text, a bitmap and a private format) came back
-  unchanged; a WinForms password box was skipped on both paths; Sara's own window was skipped; the
+  unchanged; a WinForms password box was skipped on both paths; Noetrel's own window was skipped; the
   window picture arrived (1107×1018) and the server stored the question with the selection and the
   photo; push-to-talk held 3 s went through transcription, her reply and her voice with the pill
   showing; Esc while holding sent nothing; *Speak her replies* off / on spoke 0 / 1 times. The fake
@@ -1054,7 +1056,7 @@ Settings → This computer → **Offer help when an error shows on screen** (off
 the Windows or Mac app looks at the window in front every few seconds, on this computer only: its title, the
 program's name and the names of its controls (labels, messages, buttons). It never reads password
 fields, text you typed, or windows hidden from Sara (password managers, banking, your own list in
-Computer use), and never her own windows.
+Computer use), and never Noetrel's own windows.
 
 When a dialog shows an error ("Could not save…", "Access is denied", in six languages), a window says
 it is not responding, or a form message ("Email is required") stays for about 15 seconds, a small
@@ -1080,10 +1082,10 @@ The port is `desktop/mac/Sources/ScreenWatch.swift` (same word lists and numbers
 
 - **Notifications:** Windows toasts (app ID `BackstageCoding.Sara`, set on the Start-menu shortcut by the
   installer and the app) and Mac `UNUserNotificationCenter`. Approvals waiting show the command with Allow /
-  Deny / Open in Sara; reminders have Done / Snooze 10 min. Allow / Deny call the same approval route as the
+  Deny / Open in Noetrel; reminders have Done / Snooze 10 min. Allow / Deny call the same approval route as the
   chat card, and only for an approval this app showed, on the server in use, that is still waiting; anything
   else just opens the conversation. Off on the demo, when signed out, with notifications switched off, and
-  while Sara's window or quick ask is in front. The page's own notifications go through the app
+  while Noetrel's window or quick ask is in front. The page's own notifications go through the app
   (`SaraDesktop.notify`, WebView2 `NotificationReceived`), so nothing shows twice.
 - **Files:** Explorer → Send to → Sara (made on first start, a tray switch removes it) and `Sara.exe <files>`
   (a second start hands the paths to the running app, at most 10 files); the Mac Dock icon (50 MB each).
@@ -1095,18 +1097,18 @@ The port is `desktop/mac/Sources/ScreenWatch.swift` (same word lists and numbers
 ## Drop files in, save her documents out
 
 **Drop anywhere** (`web/drop.js`, `web/drop-files.js`, in the page, so the browser, the Windows app
-and the Mac app all get it): dragging files, folders, pictures, text or a link over her window shows
+and the Mac app all get it): dragging files, folders, pictures, text or a link over the window shows
 a full-window "Drop to give these to Sara" with the limits (5 documents and 4 photos per message, the
 Library's size limit per document; non-PDFs over 100 MB need to be PDFs). Folders give their files
 (up to 20, a few levels deep, hidden files and folders left out; files she can't read are skipped
-quietly). Text and links go into the message box at the cursor. Nothing is ever sent by a drop. Her
+quietly). Text and links go into the message box at the cursor. Nothing is ever sent by a drop. The page's
 own drags (a conversation onto a project, a document card) don't open the overlay. The limits come
 from `GET /api/library/settings` (`maxBytes`, `maxOtherBytes`; members see theirs).
 
 **Quick ask** (Windows): files dropped on it go to the main window's message box like Send To
 (`chrome.webview.postMessageWithAdditionalObjects` → the app reads the paths → the same route as
 `Sara.exe <files>`). A folder from Send To, `Sara.exe <folder>` or the quick ask gives its top-level
-files (up to 10). Mac: the quick ask says to drop them on her main window (WKWebView can't hand
+files (up to 10). Mac: the quick ask says to drop them on the main window (WKWebView can't hand
 dropped files to the app); drops on the main window work there as in a browser.
 
 **Save to my PC** (Windows app, `desktop/windows/src/save-files.cpp`): on document cards, files she
@@ -1176,12 +1178,12 @@ On the Linux computer you want Sara to use, install Chrome or Chromium and keep 
 open in your own desktop session. Use the installed Node 24; do **not** use sudo:
 
 ```sh
-sara hands --server https://sara.example.com
+noetrel hands --server https://sara.example.com
 # From a source checkout with Node 24:
 node desktop/linux/cli.ts --server https://sara.example.com
 ```
 
-Confirm browser use locally, then enter the displayed code at `/device` on your Sara server in your
+Confirm browser use locally, then enter the displayed code at `/device` on your Noetrel server in your
 normal browser. That signed-in page names computer control explicitly and asks for fresh owner-token,
 two-step or passkey confirmation. It issues a separate revocable `hands` token; no owner token is
 stored on the computer. Settings → Devices can revoke it. HTTPS is required except for loopback.
@@ -1201,7 +1203,7 @@ work or whole-desktop takeover protection. Matching of Sara's injected browser e
 and event-specific with a one-second expiry; indistinguishable simultaneous input remains a limitation.
 
 The hands token and saved logins prefer the Linux Secret Service (GNOME Keyring/KWallet) over D-Bus.
-Unlock your default keyring before starting. If it is unavailable, Sara warns and uses an
+Unlock your default keyring before starting. If it is unavailable, Noetrel warns and uses an
 **unencrypted 0600 file inside a 0700 user-owned folder**. This fallback protects against other users,
 not disk access or someone using your account. Save consent says so, requires you to type
 `I understand`, and hides username/password entry. Secrets are filled locally on exact matching
@@ -1213,15 +1215,15 @@ connector/browser is running before removing that profile's stale lock file.
 Optional local flags:
 
 ```sh
-sara hands --server https://sara.example.com --checks --local-only
-sara hands --server https://sara.example.com --manager bitwarden
-sara hands --server https://sara.example.com --manager 1password
-sara hands --server https://sara.example.com --manager keepassxc --keepass-db /path/to/logins.kdbx
+noetrel hands --server https://sara.example.com --checks --local-only
+noetrel hands --server https://sara.example.com --manager bitwarden
+noetrel hands --server https://sara.example.com --manager 1password
+noetrel hands --server https://sara.example.com --manager keepassxc --keepass-db /path/to/logins.kdbx
 ```
 
 Each manager remains off unless explicitly requested and confirmed locally, and must have its CLI
 installed. You unlock it in its own CLI prompt in this terminal; secrets are captured locally, never
-printed or sent to Sara. No manager is unlocked by detection. Existing idle, Stop, disconnect and
+printed or sent to the server. No manager is unlocked by detection. Existing idle, Stop, disconnect and
 turn-end relocking rules apply. Manager desktop-app/extension integration and TOTP filling are not
 implemented. Live unlock/fill with real Linux managers still requires owner testing.
 

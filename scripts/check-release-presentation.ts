@@ -3,7 +3,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const READMES = ['README.md', 'README.es.md', 'README.fr.md', 'README.de.md', 'README.pt-BR.md', 'README.it.md'];
-const REPO = 'https://github.com/farena-ai/sara';
+// T128: the public repository was renamed farena-ai/sara → farena-ai/noetrel (GitHub redirects the
+// old address), so a README may link to either name.
+const REPOS = ['https://github.com/farena-ai/noetrel', 'https://github.com/farena-ai/sara'];
 const START = '<!-- sara:recent-releases:start -->';
 const END = '<!-- sara:recent-releases:end -->';
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
@@ -86,14 +88,14 @@ export function checkReleasePresentation(root: string, version?: string): void {
     const rows = visibleMarkdown(text.slice(start + START.length, end)).split(/\r?\n/).filter((line) => /^\s*\|/.test(line));
     const firstCell = rows[2]?.split('|')[1]?.trim().replace(/^\*\*(.*)\*\*$/, '$1');
     const firstRelease = firstCell?.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-    if (!/^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(rows[1] ?? '') || firstRelease?.[1] !== release || firstRelease?.[2] !== `${REPO}/releases/tag/v${release}`) {
+    if (!/^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(rows[1] ?? '') || firstRelease?.[1] !== release || !REPOS.some((repo) => firstRelease?.[2] === `${repo}/releases/tag/v${release}`)) {
       fail(file, 'first release row must match the version and exact public release tag');
     }
 
     const actions = links(intro);
-    if (!actions.has(`${REPO}/releases/latest`)) fail(file, 'introductory download action is missing');
+    if (!REPOS.some((repo) => actions.has(`${repo}/releases/latest`))) fail(file, 'introductory download action is missing');
     if (!actions.has('docs/INSTALL.md')) fail(file, 'introductory install action is missing');
-    if (!actions.has(REPO)) fail(file, 'introductory public repository/star action is missing');
+    if (!REPOS.some((repo) => actions.has(repo))) fail(file, 'introductory public repository/star action is missing');
   }
 }
 

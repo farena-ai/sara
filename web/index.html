@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>Sara</title>
+  <title>Noetrel</title>
   <meta name="theme-color" content="#0f0d17">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Sara">
+  <meta name="apple-mobile-web-app-title" content="Noetrel">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" href="/app-icon.png?s=64" sizes="64x64" type="image/png">
@@ -74,14 +74,14 @@
   <!-- Sign in -->
   <section id="login" class="screen card-screen" hidden>
     <form id="login-form" class="card">
-      <img class="login-portrait" src="/sara-avatar.jpg" alt="">
-      <h1>Sara</h1>
+      <img class="login-portrait" src="/brand-round.png" alt="">
+      <h1>{brand}</h1>
       <!-- Phase 59: first sign-in in the browser on a new server (src/claim.ts) -->
       <div id="claim" class="claim" hidden>
         <!-- Phase 114 (PL1c, F10): one main button; the token sign-in folds under "I already have a token". -->
         <h2>Welcome! Let's set things up</h2>
         <p id="claim-intro" class="muted">This server has no owner yet. Set it up now to become its owner.</p>
-        <label id="claim-code-row" class="claim-code-row">Setup code <button type="button" class="tip" data-tip="The 8-character code (like ABCD-1234) Sara shows at every start: in her terminal, the desktop app or docker logs. It works only on a new server, for a while after she starts, from your home network.">?</button>
+        <label id="claim-code-row" class="claim-code-row">Setup code <button type="button" class="tip" data-tip="The 8-character code (like ABCD-1234) {brand} shows at every start: in its terminal, the desktop app or docker logs. It works only on a new server, for a while after it starts, from your home network.">?</button>
           <input id="claim-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABCD-1234"></label>
         <details id="claim-help" class="login-help muted small">
           <summary>Where do I find the setup code?</summary>
@@ -104,11 +104,11 @@
       <input id="login-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code from your authenticator app" hidden>
       <details id="login-help" class="login-help muted small">
         <summary>Where do I find it?</summary>
-        <p>On the server, run the line for how you installed her, then copy the long code it shows:</p>
+        <p>On the server, run the line for how you installed {brand}, then copy the long code it shows:</p>
         <p>Windows or Mac installer: its last page showed it (with a Copy button).</p>
         <p>Linux installer: <code>sudo journalctl -u sara | grep -A1 'owner token'</code></p>
         <p>Docker: <code>docker compose logs sara | grep -A1 'owner token'</code></p>
-        <p>Lost it? Make a new one: Linux <code>sudo sara reset-token</code>; Windows or Mac <code>sara reset-token</code> (on Windows in a terminal opened as administrator when she runs as a service); Docker <code>docker compose exec sara node src/main.ts --reset-token</code>, then <code>docker compose restart sara</code>.</p>
+        <p>Lost it? Make a new one: Linux <code>sudo sara reset-token</code>; Windows or Mac <code>sara reset-token</code> (on Windows in a terminal opened as administrator when {brand} runs as a service); Docker <code>docker compose exec sara node src/main.ts --reset-token</code>, then <code>docker compose restart sara</code>.</p>
       </details>
       <button type="submit">Sign in</button>
       <button id="login-passkey" type="button" class="ghost" hidden>Sign in with a passkey</button>
@@ -162,11 +162,11 @@
   <!-- Phase 59: the owner token after setting up in the browser, shown once -->
   <section id="claimed" class="screen card-screen" hidden>
     <div class="card">
-      <h1 id="claimed-title">You're Sara's owner</h1>
+      <h1 id="claimed-title">You're the owner</h1>
       <p id="claimed-text">This is your owner token. It is shown only now: save it in your password manager. You need it to sign in on another device, or here again after signing out.</p>
       <code id="claimed-token" class="claimed-token" data-raw></code>
       <button id="claimed-copy" type="button" class="ghost small">Copy</button>
-      <label class="claimed-saved"><input id="claimed-saved" type="checkbox"> I saved it <button type="button" class="tip" data-tip="Sara keeps only a fingerprint of the token, so nobody can show it to you again. Lost it? Make a new one in Settings → Devices and sign-in while you're signed in, or with sara reset-token on the server.">?</button></label>
+      <label class="claimed-saved"><input id="claimed-saved" type="checkbox"> I saved it <button type="button" class="tip" data-tip="{brand} keeps only a fingerprint of the token, so nobody can show it to you again. Lost it? Make a new one in Settings → Devices and sign-in while you're signed in, or with sara reset-token on the server.">?</button></label>
       <button id="claimed-done" type="button" disabled>Continue</button>
     </div>
   </section>
@@ -200,13 +200,25 @@
       <h1>Before you start</h1>
       <p><strong id="disclosure-text"></strong></p>
       <ul class="muted">
-        <li>Sara is a fictional adult character who talks like a person but is software. If you sincerely ask whether she is an AI, she will tell you.</li>
+        <li>Your companion is a fictional adult character who talks like a person but is software. If you sincerely ask whether she is an AI, she will tell you.</li>
         <li class="web-only">Adult content is off unless you turn on adult mode in Settings (web browser only, 18+). Sexual content involving minors is always blocked.</li>
         <li class="app-only">Sexual content involving minors is always blocked.</li>
         <li>AI companions are not a substitute for professional help. If you are in crisis, call or text 988 (US) or your local emergency number.</li>
       </ul>
       <button id="disclosure-accept">I understand</button>
     </div>
+  </section>
+
+  <!-- T126: a new install names her first (src/name-first.ts); no default name is shown before this. -->
+  <section id="naming" class="screen card-screen" hidden>
+    <form id="naming-form" class="card" novalidate>
+      <h1>Name your companion</h1>
+      <p class="muted">What would you like to call your companion? You can change it later in Settings.</p>
+      <label for="naming-name">Name</label>
+      <input id="naming-name" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" required>
+      <p id="naming-error" class="error" role="alert"></p>
+      <button id="naming-go" type="submit">Continue</button>
+    </form>
   </section>
 
   <!-- App -->
@@ -3840,7 +3852,7 @@
         <details id="pl-leave-box" class="pl-leave-box">
           <summary>What would leave this computer (paused while it's on)</summary>
           <ul id="pl-leave" class="pl-leave"></ul>
-          <p class="muted small">Phones and computers on your home network or Tailscale can still open {brand} here, if you set it up that way: they connect in, Sara doesn't reach out. On Windows her commands can't be fully cut off from the internet; see the guide.</p>
+          <p class="muted small">Phones and computers on your home network or Tailscale can still open {brand} here, if you set it up that way: they connect in, {brand} doesn't reach out. On Windows her commands can't be fully cut off from the internet; see the guide.</p>
         </details>
       </div>
       <h3>A model on this computer <button type="button" class="tip" data-tip="Sara uses Ollama, a free program that runs AI models on your own computer. She finds it by herself, suggests a model that fits your graphics card or memory, and downloads it when you press the button.">?</button></h3>
@@ -5326,7 +5338,7 @@
       <div id="ph-install" class="kit-card ios-install" hidden></div>
       <div id="push-web">
       <h3>Notifications</h3>
-      <p class="muted small">Get her reminders and messages on this device even when {brand} isn't open. On iPhone, first add {brand} to your Home Screen (Share → Add to Home Screen) and open her from there.</p>
+      <p class="muted small">Get her reminders and messages on this device even when {brand} isn't open. On iPhone, first add {brand} to your Home Screen (Share → Add to Home Screen) and open it from there.</p>
       <p class="small"><button id="push-on" type="button" class="ghost">Turn on for this device</button> <button id="push-off" type="button" class="ghost" hidden>Turn off for this device</button> <button id="push-test" type="button" class="ghost" hidden>Send a test</button> <span id="push-status" class="muted"></span></p>
       </div>
       <label class="row"><input id="push-preview" type="checkbox"> Show the message text in notifications (turn off if others see your lock screen)</label>
@@ -6010,7 +6022,7 @@
       <div id="hh-charts" class="hh-charts"></div>
       <h3>Recent problems</h3>
       <ul id="log-problems" class="log-list"></ul>
-      <p class="small"><label>Log level <button type="button" class="tip" data-tip="How much she writes to her log. Info is the default; Debug adds detail when tracking down a problem (bigger log); Warnings or Errors only keep it short. Secrets stay hidden. SARA_LOG_LEVEL on the server, if set, wins.">?</button> <select id="log-level"><option value="debug">Debug (most detail)</option><option value="info">Info (default)</option><option value="warn">Warnings and errors</option><option value="error">Errors only</option></select></label> <span id="log-level-env" class="muted small" hidden></span></p>
+      <p class="small"><label>Log level <button type="button" class="tip" data-tip="How much {brand} writes to its log. Info is the default; Debug adds detail when tracking down a problem (bigger log); Warnings or Errors only keep it short. Secrets stay hidden. SARA_LOG_LEVEL on the server, if set, wins.">?</button> <select id="log-level"><option value="debug">Debug (most detail)</option><option value="info">Info (default)</option><option value="warn">Warnings and errors</option><option value="error">Errors only</option></select></label> <span id="log-level-env" class="muted small" hidden></span></p>
       <p class="small"><a id="log-download" href="/api/logs/download" download>Download the log</a> <span class="muted small">Secrets are hidden in it. Useful when asking for help.</span></p>
         </section>
         <section class="settings-page" data-page="dh-quality" data-group="Privacy & system" data-title="How she did" data-host="dh-health" data-owner-only hidden>
@@ -6111,11 +6123,11 @@
       </div>
       <p id="reach-away-moved" class="small">Use {brand} away from home (Tailscale) is under Apps and services now. <button id="reach-away-open" type="button" class="ghost small">Open Tailscale</button></p>
       <div id="offline-box" class="offline-box" data-nodirty data-noauto>
-        <h3>Offline on this device <button type="button" class="tip" data-tip="When her server can't be reached, this device shows the chats and notes it kept, read-only, and keeps what you write to send when the connection is back.">?</button></h3>
+        <h3>Offline on this device <button type="button" class="tip" data-tip="When the server can't be reached, this device shows the chats and notes it kept, read-only, and keeps what you write to send when the connection is back.">?</button></h3>
         <label class="row"><input id="offline-keep" type="checkbox" data-nodirty> Keep a copy on this device for offline</label>
         <label class="row"><input id="offline-private" type="checkbox" data-nodirty> Also keep private chats</label>
         <p id="offline-note" class="muted small">The last 30 chats (their last 200 messages) and your notes, encrypted by this browser. Off-the-record chats are never kept. Signing out deletes the copy.</p>
-        <p class="offans-head"><strong>Answers while offline</strong> <button type="button" class="tip" data-tip="In the Android app, a small model on the phone can give short answers while her server is away. They are marked Offline answer and added to the chat when you are back online.">?</button></p>
+        <p class="offans-head"><strong>Answers while offline</strong> <button type="button" class="tip" data-tip="In the Android app, a small model on the phone can give short answers while the server is away. They are marked Offline answer and added to the chat when you are back online.">?</button></p>
         <label class="row"><input id="offans-on" type="checkbox" data-nodirty> Short answers from a small model on this phone while the server is away</label>
         <p id="offans-state" class="muted small" role="status"></p>
         <p class="offans-acts"><button id="offans-get" type="button" class="small" data-nodirty>Download the model (490 MB)</button> <button id="offans-del" type="button" class="ghost small" data-nodirty hidden>Remove the model</button></p>
@@ -6178,7 +6190,7 @@
       <div class="add-row web-only" id="pk-add-row"><label>Name it <input id="pk-label" maxlength="60" placeholder="e.g. My iPhone" data-nodirty></label><button id="pk-add" type="button" class="ghost">Add a passkey</button></div>
       <p id="pk-status" class="small" role="status"></p>
       <h3>Two-step sign-in</h3>
-      <p class="muted small">When it's on, signing in with the owner token also asks for a 6-digit code from an authenticator app (Google Authenticator, 1Password, Apple Passwords…). Passkeys and new-device codes don't need it. Lost your phone? Where she runs, <code data-admin="resetToken">sudo sara reset-token</code> turns it off.</p>
+      <p class="muted small">When it's on, signing in with the owner token also asks for a 6-digit code from an authenticator app (Google Authenticator, 1Password, Apple Passwords…). Passkeys and new-device codes don't need it. Lost your phone? Where {brand} runs, <code data-admin="resetToken">sudo sara reset-token</code> turns it off.</p>
       <p id="ts-state" class="small"></p>
       <p><button id="ts-start" type="button" class="ghost">Turn on two-step sign-in</button></p>
       <div id="ts-setup" class="ts-setup" hidden>
@@ -6233,7 +6245,7 @@
       </div>
 </section>
         <section class="settings-page" data-page="dh-backups" data-group="Privacy & system" data-title="Backups" data-owner-only hidden>
-      <p class="muted small">A backup has everything needed to rebuild {brand} on a new server, including your keys, so keep downloaded copies private. Restore one where she runs with <code data-admin="restore">sudo sara restore &lt;file&gt;</code>.</p>
+      <p class="muted small">A backup has everything needed to rebuild {brand} on a new server, including your keys, so keep downloaded copies private. Restore one where {brand} runs with <code data-admin="restore">sudo sara restore &lt;file&gt;</code>.</p>
       <label class="row"><input id="bk-auto" type="checkbox"> Back up automatically every day, keep <input id="bk-keep" type="number" min="1" max="60" class="tiny" aria-label="Days of backups to keep"> days</label>
       <p class="small"><button id="bk-now" type="button" class="ghost">Back up now</button> <span id="bk-status" class="muted"></span></p>
       <ul id="bk-list" class="backups"></ul>
@@ -6283,7 +6295,7 @@
       </div>
       <h3>Backups you keep for friends <button type="button" class="tip" data-tip="A linked friend can send their sealed backups here. You can't open them; you can hand one back on a drive if they lose their computer.">?</button></h3>
       <div id="cy-hold" class="cy-box" data-noauto data-nodirty></div>
-      <h3>Restore on a new computer <button type="button" class="tip" data-tip="Bring {brand} back from a sealed copy: pick the .sara file, type the 18 words from your sheet, Sara checks it in a throwaway folder, then restores it when she restarts.">?</button></h3>
+      <h3>Restore on a new computer <button type="button" class="tip" data-tip="Bring {brand} back from a sealed copy: pick the .sara file, type the 18 words from your sheet, {brand} checks it in a throwaway folder, then restores it when it restarts.">?</button></h3>
       <div id="cy-restore" class="cy-box" data-noauto data-nodirty></div>
         </section>
         <section class="settings-page" data-page="dh-data" data-group="Privacy & system" data-title="Move in and export" data-owner-only hidden>
@@ -6405,7 +6417,7 @@
       <p id="mi-map-note" class="muted small" role="status"></p>
         </section>
         <section class="settings-page" data-page="dh-updates" data-group="Privacy & system" data-title="Updates" data-owner-only hidden>
-      <p class="muted small page-lead">New versions bring fixes and new things to do. Updating makes a backup first, then installs and restarts {brand} (about a minute; conversations in progress stop). If the new version doesn't start properly, Sara goes back to the version she had by herself.</p>
+      <p class="muted small page-lead">New versions bring fixes and new things to do. Updating makes a backup first, then installs and restarts {brand} (about a minute; conversations in progress stop). If the new version doesn't start properly, {brand} goes back to the version it had by itself.</p>
       <p><strong id="up-version"></strong></p>
       <p id="up-message" class="small" role="status"></p>
       <p id="up-auto" class="muted small" hidden></p>
@@ -6413,9 +6425,9 @@
       <p class="actions-left"><button id="up-check" type="button" class="ghost">Check for updates</button> <button id="up-go" type="button" hidden>Update now</button></p>
       <p class="small"><a id="up-whatsnew" href="https://github.com/farena-ai/sara/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">What's new in each version ↗</a></p>
       <p id="up-download-row" hidden><a id="up-download" class="button" target="_blank" rel="noopener noreferrer" href="https://github.com/farena-ai/sara/releases/latest">Download the new version</a></p>
-      <p id="up-manual" class="muted small" hidden><span data-admin-when="known">To update her: <code data-admin="update">sudo sara update</code>.</span><span data-admin-when="unknown">This server updates from the command line. On the server run <code>sudo sara update</code> (Docker: <code>docker compose pull &amp;&amp; docker compose up -d</code>).</span></p>
+      <p id="up-manual" class="muted small" hidden><span data-admin-when="known">To update {brand}: <code data-admin="update">sudo sara update</code>.</span><span data-admin-when="unknown">This server updates from the command line. On the server run <code>sudo sara update</code> (Docker: <code>docker compose pull &amp;&amp; docker compose up -d</code>).</span></p>
       <!-- T3: her own code changes (web/self-code.js, docs/SELF_CODE.md). -->
-      <h3 id="cc-head">Code changes <button type="button" class="tip" data-tip="She can fix her own code: in a separate copy, tested, shown on one card. Nothing changes until you approve it; if she doesn't start properly, she goes back by herself.">?</button></h3>
+      <h3 id="cc-head">Code changes <button type="button" class="tip" data-tip="She can fix {brand}'s code: in a separate copy, tested, shown on one card. Nothing changes until you approve it; if it doesn't start properly, {brand} goes back by itself.">?</button></h3>
       <div id="cc-host" class="cc-host" data-nodirty data-noauto>
         <!-- U5.30: the switch for the root helper (Linux server installs; web/self-code.js). -->
         <div id="cc-switch" class="cc-switch" hidden>
@@ -6780,7 +6792,7 @@
       <h2 id="wn-title">What's new</h2>
       <p id="wn-lead" class="muted small"></p>
       <div id="wn-list" class="wn-list"></div>
-      <label class="row wn-auto"><input id="wn-auto" type="checkbox" checked> Show this after each update <button type="button" class="tip" data-tip="On: after {brand} updates, this page opens once the next time you open her. Off: only from Help → What's new.">?</button></label>
+      <label class="row wn-auto"><input id="wn-auto" type="checkbox" checked> Show this after each update <button type="button" class="tip" data-tip="On: after {brand} updates, this page opens once the next time you open it. Off: only from Help → What's new.">?</button></label>
       <p class="wn-actions"><button id="wn-ok" type="button">Got it</button></p>
     </div>
   </dialog>

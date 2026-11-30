@@ -12,7 +12,7 @@ Open **Settings → Privacy & system → Move in and export → Move in from ano
 
 - **Old assistant on this computer.** Sara looks for it by herself and shows, for example,
   *Found Hermes Agent on this computer — Memories: 10 · Skills: 17 · Past chats: 107*. Press
-  **Bring everything**. Sara packs a read-only copy (a few seconds; a progress line shows how far she
+  **Bring everything**. Noetrel packs a read-only copy (a few seconds; a progress line shows how far she
   is), then shows one review: *Everything she brings* counts her personality, notes, past chats,
   skills, scheduled jobs, settings, hooks and plugins. Every card that is safe to decide is already
   decided (her first personality draft, settings, hooks and plugins without a warning); cards with
@@ -109,7 +109,7 @@ you confirm it and press Import.
 - **Model providers** are matched to Sara's own list; pick another from the list if the match is
   wrong. Keys never move: a confirmed provider arrives with an empty key, and the report says where
   to paste yours (*Settings → Models & usage*). Subscription sign-ins (ChatGPT, Claude) become Sara's own
-  sign-in; you sign in again. Models on the old computer are only added if Sara's server can reach
+  sign-in; you sign in again. Models on the old computer are only added if Noetrel's server can reach
   them.
 - **Voice** switches to the same service and voice when Sara has it (paste that service's key in
   *Settings → Voice*). **Time zone** is used only when Sara has none yet.
@@ -123,7 +123,7 @@ you confirm it and press Import.
   keys is flagged for you. **Ask her to read it** lets her model read the code (your own hardware
   only, unless you allowed other models); every claim must quote the code.
 - **Integrations** (a Spotify or calendar plugin, say) become a rebuild plan. After the move-in, the
-  report has **Rebuild as a Sara plugin**: a coding conversation with the plan and the old code as
+  report has **Rebuild as a Noetrel plugin**: a coding conversation with the plan and the old code as
   text. Nothing starts until you say so, and the finished plugin goes through the plugin review.
 
 If the old agent left copies or backups of the same database, Sara maps it once and lists the copies
@@ -152,7 +152,7 @@ bundle now**. It is as private as a diary, so delete your own copy too.
 - **No Python on the old computer.** The one line uses Node instead when Python is missing. With
   neither, install Python from python.org.
 - **The page keeps waiting.** Check that the line ran without an error on the old computer and that
-  the old computer can open your Sara's address in a browser. A line older than 30 minutes no
+  the old computer can open your Noetrel's address in a browser. A line older than 30 minutes no
   longer works: press **Make a new line**.
 - **A folder was too big.** The plan says *skipped because too large* and names it. Run by hand
   with `--include-large` to bring it.

@@ -6,6 +6,7 @@
 // record (The Odds API's own headers; Alpha Vantage's daily allowance; any 429). Every answer
 // carries the source's name and the time of the data; a source that doesn't answer is said
 // plainly (DataError), never guessed. Places and shopping (E2) plug in as further kinds later.
+import { BRAND } from './identity.ts';
 import { netFetch, isPrivateLocalError } from './net-guard.ts';
 
 export type DataKind = 'quote' | 'sports' | 'odds';
@@ -612,7 +613,7 @@ export class DataSources {
     this.calls.set(p.id, (this.calls.get(p.id) ?? 0) + 1);
     let res: Response;
     try {
-      res = await f(url, { ...init, headers: { 'user-agent': 'Mozilla/5.0 (Sara assistant)', accept: 'application/json,text/csv,*/*', ...((init.headers as Record<string, string>) ?? {}) }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      res = await f(url, { ...init, headers: { 'user-agent': `Mozilla/5.0 (${BRAND} assistant)`, accept: 'application/json,text/csv,*/*', ...((init.headers as Record<string, string>) ?? {}) }, signal: AbortSignal.timeout(TIMEOUT_MS) });
     } catch (err) {
       if (isPrivateLocalError(err)) throw new DataError('private-local', p.id, 'Private local mode is on ("Nothing leaves this computer"), so live data is off.');
       const why = (err as Error).name === 'TimeoutError' ? 'no answer in 10 seconds' : 'no connection';
@@ -752,7 +753,7 @@ export class DataSources {
   async #yahooCrumb(): Promise<{ crumb: string; cookie: string }> {
     if (this.#crumb && this.#now() - this.#crumb.at < 60 * 60_000) return this.#crumb;
     const f = this.#deps.fetch ?? netFetch;
-    const ua = { 'user-agent': 'Mozilla/5.0 (Sara assistant)' };
+    const ua = { 'user-agent': `Mozilla/5.0 (${BRAND} assistant)` };
     const first = await f('https://fc.yahoo.com/', { headers: ua, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
     const cookie = (first.headers.getSetCookie?.() ?? [first.headers.get('set-cookie') ?? '']).map((c) => c.split(';')[0]).filter(Boolean).join('; ');
     if (!cookie) throw new DataError('no-answer', 'yahoo', "Yahoo Finance didn't hand out its session cookie.");

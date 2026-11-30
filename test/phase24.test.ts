@@ -171,7 +171,7 @@ test('two-step sign-in: set up with a code, then the token needs a code; Bearer 
   // Another device signed in before two-step: it gets signed out when two-step goes on.
   const other = cookieOf(await call('/api/login', { token }));
   const start = await (await call('/api/two-step/start', { token }, owner)).json();
-  assert.match(start.url, /^otpauth:\/\/totp\/Sara:/);
+  assert.match(start.url, /^otpauth:\/\/totp\/Noetrel:/);
   assert.match(start.qr, /^data:image\/svg\+xml;base64,/);
   assert.equal((await call('/api/two-step/confirm', { code: '000000' }, owner)).status, 400);
   const now = () => clock.now.getTime();

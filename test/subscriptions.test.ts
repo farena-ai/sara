@@ -96,7 +96,7 @@ test('ChatGPT sign-in: registration, PKCE, ID token checks, refresh rotation, si
   };
   const q = await start();
   assert.equal(q.get('client_id'), 'dynamic_agent_client');
-  assert.equal(q.get('agent_name_hint'), 'Sara');
+  assert.equal(q.get('agent_name_hint'), 'Noetrel');
   assert.match(q.get('ext_agent_host_id') ?? '', /^urn:uuid:[0-9a-f-]{36}$/);
   assert.equal(q.get('redirect_uri'), 'http://127.0.0.1:1455/auth/callback');
   assert.equal(q.get('resource'), 'https://api.openai.com/v1');

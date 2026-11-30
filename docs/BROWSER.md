@@ -5,7 +5,7 @@ Sara uses a web browser in two places:
 - **Her own browser tools** (`browser_open`, `browser_click`, `browser_screenshot`, …): she opens the
   web apps she builds (and public pages when web tools are on), clicks through them and takes
   pictures. Each conversation gets a throwaway profile; all traffic goes through Sara's guard.
-- **The Browser (Playwright) add-on** from the Sara Store: Microsoft's Playwright tool server
+- **The Browser (Playwright) add-on** from the Noetrel Store: Microsoft's Playwright tool server
   (`@playwright/mcp`, pinned version), for coders who want Playwright's tools.
 
 Both use **one browser**, and nobody has to install anything for it.
@@ -35,7 +35,7 @@ needed). The download comes from Playwright's own servers (`cdn.playwright.dev`,
 `playwright.download.prss.microsoft.com`), with npm for the `playwright-core` package. It never uses or needs a system Node: Sara's own Node runs it, and the
 add-on's `npx` also runs on Sara's Node, so the add-on card's "It needs: node" is always met.
 
-After the download Sara checks it:
+After the download Noetrel checks it:
 
 1. **Linux: libraries.** `ldd` on the browser lists any shared library the system lacks.
 2. **A launch test.** Sara starts it headless with a throwaway profile, opens `about:blank` over the
@@ -102,7 +102,7 @@ choose a browser (`--browser`, `--executable-path`, `--cdp-endpoint`, `--extensi
 - with Edge/Chrome on a desktop: `--browser msedge` or `--browser chrome`;
 - always `--isolated` (a fresh in-memory profile each time) unless the owner set a profile.
 
-The signed Store recipe still lists `app:Google Chrome` (older Saras need it); Saras with this change hide that requirement and the old "install Chrome there first" note because
+The signed Store recipe still lists `app:Google Chrome` (older Noetrel servers need it); Noetrel servers with this change hide that requirement and the old "install Chrome there first" note because
 they get the browser themselves.
 
 ## Docker image

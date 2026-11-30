@@ -33,7 +33,7 @@ The Google Play release stays on hold: nothing here is uploaded anywhere.
 - **Saving files**: `web/phone-save.js` (loaded only when `SaraPhone.saveFile` exists) sends links with
   a `download` attribute to the app: this server's addresses to `SaraPhone.saveFile(url, name)` (the
   app downloads with its own sign-in), `blob:`/`data:` exports to `SaraPhone.saveData(base64, name,
-  type)` (25 MB cap; bigger shows "Open Sara in your browser to save it"). It covers links in the
+  type)` (25 MB cap; bigger shows "Open Noetrel in your browser to save it"). It covers links in the
   page and links the page clicks without adding them (`a.click()` exports). The app also catches a
   download the page didn't route (a server reply sent as an attachment). Other sites are left alone.
   The picture viewer keeps its own *Save* (Pictures/Sara).

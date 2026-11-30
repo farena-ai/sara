@@ -43,7 +43,7 @@ export function createTeam({ api, run, host }) {
       const form = element('form'); form.id = 'tm-add';
       const subject = input('tm-subject'); const sender = input('tm-sender', 'text', 320); const body = element('textarea'); body.id = 'tm-body'; body.rows = 3; body.maxLength = 32000;
       form.append(field(t('Subject'), subject, t('A short title the team will recognize, such as the customer and the question.')),
-        field(t('From'), sender, t('Who wrote in: a name or an email address. Sara does not send mail from here.')),
+        field(t('From'), sender, t('Who wrote in: a name or an email address. {brand} does not send mail from here.')),
         field(t('Message'), body, t('Paste the message the team should handle. It stays in this workspace.')));
       const add = element('button', t('Add to the team inbox'), 'primary'); add.type = 'submit'; form.append(add);
       form.onsubmit = event => { event.preventDefault(); void run(async () => { await api(`/workspaces/${workspace}/inbox`, { subject: subject.value, sender: sender.value, body: body.value }); form.reset(); await loadInbox(); }); };

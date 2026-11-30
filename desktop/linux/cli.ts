@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Invoked directly by `sara hands`, in the desktop user's session. Never run as a service/root.
+import '../../src/env-alias.ts'; // T128: NOETREL_X also sets SARA_X, before anything reads the environment
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, constants, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

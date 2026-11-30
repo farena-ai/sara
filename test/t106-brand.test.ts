@@ -1,5 +1,5 @@
 // T106: the product's name ({brand} in built-in words, BRAND in src/identity.ts) is never the companion's
-// name. With a companion called Mira (she, he or they), brand words still say Sara and her words say
+// name. With a companion called Mira (she, he or they), brand words still say Noetrel and her words say
 // Mira, in English and in translations, in the browser (web/naming.js, web/help-i18n.js) and on the
 // server (tr, personalize). A different BRAND shows in brand words only. Owners whose companion is
 // still called Sara see the same words as before.
@@ -24,46 +24,46 @@ const MIRAS: Identity[] = [
 ];
 after(() => useBrand());
 
-test('BRAND is Sara today, and the two keys exist in every translation', () => {
-  assert.equal(BRAND, 'Sara');
+test('BRAND is Noetrel (T126), and the two keys exist in every translation', () => {
+  assert.equal(BRAND, 'Noetrel');
   for (const l of ['es', 'fr', 'de', 'pt-BR', 'it']) {
     assert.match(dict(l)[APP], /\{brand\}/, `${l}: the product stays a placeholder`);
     assert.match(dict(l)[HER], /\bSara\b/, `${l}: her name is still written Sara`);
   }
 });
 
-test('server: with Mira (she, he, they) brand words say Sara and hers say Mira, in en, es, fr and de', () => {
+test('server: with Mira (she, he, they) brand words say Noetrel and hers say Mira, in en, es, fr and de', () => {
   for (const who of MIRAS) {
-    assert.equal(tr(APP, 'en', undefined, who), 'A new version of Sara is ready: open Settings → Updates');
+    assert.equal(tr(APP, 'en', undefined, who), 'A new version of Noetrel is ready: open Settings → Updates');
     assert.equal(tr(HER, 'en', undefined, who), 'What Mira remembers');
-    assert.equal(tr(APP, 'es', undefined, who), 'Hay una versión nueva de Sara: abre Ajustes → Actualizaciones');
+    assert.equal(tr(APP, 'es', undefined, who), 'Hay una versión nueva de Noetrel: abre Ajustes → Actualizaciones');
     assert.equal(tr(HER, 'es', undefined, who), 'Lo que Mira recuerda');
-    assert.equal(tr(APP, 'fr', undefined, who), 'Une nouvelle version de Sara est prête : ouvrez Réglages → Mises à jour');
+    assert.equal(tr(APP, 'fr', undefined, who), 'Une nouvelle version de Noetrel est prête : ouvrez Réglages → Mises à jour');
     assert.equal(tr(HER, 'fr', undefined, who), 'Ce dont Mira se souvient');
-    assert.equal(tr(APP, 'de', undefined, who), 'Eine neue Version von Sara ist bereit: Einstellungen → Updates öffnen');
+    assert.equal(tr(APP, 'de', undefined, who), 'Eine neue Version von Noetrel ist bereit: Einstellungen → Updates öffnen');
     assert.equal(tr(HER, 'de', undefined, who), 'Woran Mira sich erinnert');
   }
-  // Mixed sentences: the app stays Sara, she is Mira.
-  assert.equal(personalize('Install the {brand} app for Windows or Mac and switch on "Let Sara use this computer" in it.', MIRAS[1]), 'Install the Sara app for Windows or Mac and switch on "Let Mira use this computer" in it.');
+  // Mixed sentences: the app stays Noetrel, she is Mira.
+  assert.equal(personalize('Install the {brand} app for Windows or Mac and switch on "Let Sara use this computer" in it.', MIRAS[1]), 'Install the Noetrel app for Windows or Mac and switch on "Let Mira use this computer" in it.');
   assert.equal(
     personalizeTranslation('Sara is using the {brand} browser on your computer.', 'Sara utilise le navigateur de {brand} sur ton ordinateur.', MIRAS[1], 'fr'),
-    'Mira utilise le navigateur de Sara sur ton ordinateur.',
+    'Mira utilise le navigateur de Noetrel sur ton ordinateur.',
   );
   // No guessing any more: a bare "Sara" in built-in words is her name, even next to "app".
   assert.equal(swapName('Sara app', 'Mira'), 'Mira app');
 });
 
-test('server: a companion still called Sara sees the same words as before', () => {
+test('server: a companion still called Sara is Sara in her words, and the app is Noetrel', () => {
   const sara: Identity = { name: 'Sara', pronouns: 'she' };
   for (const l of ['en', 'es', 'fr', 'de', 'pt-BR', 'it']) {
     const plain = l === 'en' ? APP : dict(l)[APP];
-    const before = plain.split('{brand}').join('Sara');
+    const before = plain.split('{brand}').join(BRAND);
     assert.equal(tr(APP, l), before, `${l} without an identity`);
     assert.equal(tr(APP, l, undefined, sara), before, `${l} for Sara`);
     assert.doesNotMatch(tr(APP, l, undefined, sara), /\{brand\}/);
   }
   // Values are filled after the brand, so text from the owner that holds "{brand}" stays as written.
-  assert.equal(tr('Restart {brand}: {x}', 'en', { x: 'my {brand} note' }), 'Restart Sara: my {brand} note');
+  assert.equal(tr('Restart {brand}: {x}', 'en', { x: 'my {brand} note' }), 'Restart Noetrel: my {brand} note');
 });
 
 test('server: another BRAND shows in brand words only, never in hers or as her name', () => {
@@ -79,14 +79,14 @@ test('server: another BRAND shows in brand words only, never in hers or as her n
   } finally {
     useBrand();
   }
-  assert.equal(withBrand('{brand} Classic'), 'Sara Classic');
+  assert.equal(withBrand('{brand} Classic'), 'Noetrel Classic');
 });
 
 test('server: an error naming the product reads right everywhere and keeps its key for the app', () => {
   let body = '';
   const res = { writeHead() {}, end(b: string) { body = b; } } as unknown as Parameters<typeof send>[0];
   send(res, 400, { error: 'Restart {brand} to open it again.' });
-  assert.deepEqual(JSON.parse(body), { error: 'Restart Sara to open it again.', errorKey: 'Restart {brand} to open it again.' });
+  assert.deepEqual(JSON.parse(body), { error: 'Restart Noetrel to open it again.', errorKey: 'Restart {brand} to open it again.' });
   send(res, 200, { text: 'Restart {brand}' });
   assert.deepEqual(JSON.parse(body), { text: 'Restart {brand}' }, 'other replies are left for the app to show');
 });
@@ -208,14 +208,14 @@ test('browser (naming.js): Mira is named in her words only, in en, es and fr; an
   for (const who of MIRAS) {
     n.setIdentity(who);
     await n.setLanguage('en');
-    assert.equal(app.text, 'A new version of Sara is ready: open Settings → Updates');
+    assert.equal(app.text, 'A new version of Noetrel is ready: open Settings → Updates');
     assert.equal(her.text, 'What Mira remembers');
-    assert.equal(n.t('Download {brand} {latest}', { latest: '9.9.9' }), 'Download Sara 9.9.9');
+    assert.equal(n.t('Download {brand} {latest}', { latest: '9.9.9' }), 'Download Noetrel 9.9.9');
     await n.setLanguage('es');
-    assert.equal(app.text, 'Hay una versión nueva de Sara: abre Ajustes → Actualizaciones');
+    assert.equal(app.text, 'Hay una versión nueva de Noetrel: abre Ajustes → Actualizaciones');
     assert.equal(her.text, 'Lo que Mira recuerda');
     await n.setLanguage('fr');
-    assert.equal(app.text, 'Une nouvelle version de Sara est prête : ouvrez Réglages → Mises à jour');
+    assert.equal(app.text, 'Une nouvelle version de Noetrel est prête : ouvrez Réglages → Mises à jour');
     assert.equal(her.text, 'Ce dont Mira se souvient');
   }
   useBrand('Kithra');
@@ -231,7 +231,7 @@ test('browser (naming.js): Mira is named in her words only, in en, es and fr; an
   }
   n.setIdentity({ name: 'Sara', pronouns: 'she' });
   await n.setLanguage('en');
-  assert.equal(app.text, 'A new version of Sara is ready: open Settings → Updates', 'the default owner sees what he saw before');
+  assert.equal(app.text, 'A new version of Noetrel is ready: open Settings → Updates', 'the default owner sees what he saw before');
 });
 
 test('browser (help-i18n.js): the guide fills {brand} for everyone and names Mira only in her words', async () => {
@@ -239,15 +239,15 @@ test('browser (help-i18n.js): the guide fills {brand} for everyone and names Mir
   let page = standIn('en', {});
   await load('help-i18n.js');
   await settle();
-  assert.equal(page.app.text, 'A new version of Sara is ready: open Settings → Updates');
+  assert.equal(page.app.text, 'A new version of Noetrel is ready: open Settings → Updates');
   assert.equal(page.her.text, HER);
-  assert.equal((globalThis as { document: { title: string } }).document.title, 'Help · Sara');
+  assert.equal((globalThis as { document: { title: string } }).document.title, 'Help · Noetrel');
   // Signed in with Mira, in French and German.
   for (const lang of ['fr', 'de']) {
     page = standIn(lang, { identity: { name: 'Mira', pronouns: 'he' } });
     await load('help-i18n.js');
     await settle();
-    assert.equal(page.app.text, lang === 'fr' ? 'Une nouvelle version de Sara est prête : ouvrez Réglages → Mises à jour' : 'Eine neue Version von Sara ist bereit: Einstellungen → Updates öffnen');
+    assert.equal(page.app.text, lang === 'fr' ? 'Une nouvelle version de Noetrel est prête : ouvrez Réglages → Mises à jour' : 'Eine neue Version von Noetrel ist bereit: Einstellungen → Updates öffnen');
     assert.equal(page.her.text, lang === 'fr' ? 'Ce dont Mira se souvient' : 'Woran Mira sich erinnert');
   }
 });

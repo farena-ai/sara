@@ -10,7 +10,7 @@ Settings → Abilities → **Servers over SSH** (owner only).
 
 ## How it works
 
-Sara doesn't speak the SSH protocol herself. She runs the **OpenSSH client that comes with the
+Noetrel doesn't speak the SSH protocol itself. It runs the **OpenSSH client that comes with the
 operating system** (`ssh`, `ssh-keygen`, `ssh-keyscan`): built into macOS and Windows 10/11, and the
 `openssh-client` package on Linux (installed almost everywhere; the Docker image includes it). The
 programs are started with an argument list, never through a shell, and always with the same safe
@@ -24,7 +24,7 @@ options:
 | `BatchMode=yes` | With a key, nothing can stop and wait for a typed answer |
 | `ForwardAgent=no`, `ForwardX11=no`, `ClearAllForwardings=yes` | Nothing is forwarded either way |
 | `ControlMaster=no`, `ControlPath=none`, `PermitLocalCommand=no` | No shared connections, no local commands |
-| `ConnectTimeout=15`, `ServerAliveInterval=15` | A dead server doesn't hang her |
+| `ConnectTimeout=15`, `ServerAliveInterval=15` | A dead server doesn't hang Noetrel |
 
 The command you approve is passed to the server as one argument and run by the server's shell, as
 with `ssh server 'command'`. Output is shown with the exit code (long output keeps its start and
@@ -34,7 +34,7 @@ end, about 16,000 characters).
 
 1. **Address and user name.** Type them under *Connect a server*, or paste what your host gave you:
    `example.com`, `alex@example.com:2222`, `ssh -p 2222 alex@example.com`, or your cPanel link
-   (`https://example.com:2083`). The port is optional: *Port: Sara finds it*. Or ask her in chat
+   (`https://example.com:2083`). The port is optional: *Port: Noetrel finds it*. Or ask her in chat
    ("connect my server example.com, user alex"): she looks at it and sends you **one link** to that
    server's last step.
 2. **Sara looks** (a short checklist, nothing secret is sent):
@@ -48,46 +48,46 @@ end, about 16,000 characters).
    - looks for **cPanel** on port 2083 (an anonymous HTTPS look at the certificate and the
      `Server: cpsrvd` header);
    - makes **her own key** (ed25519) now, so every path has her public line. It is made once and
-     kept until you press *Replace Sara's key*; a failed try never deletes it.
-3. **The ID card, then the way in.** *Is this really your server?* Sara remembers the host key and
+     kept until you press *Replace Noetrel's key*; a failed try never deletes it.
+3. **The ID card, then the way in.** *Is this really your server?* Noetrel remembers the host key and
    refuses the server if it ever changes (trust on first use, as OpenSSH does; *How can I check it?*
-   says how to compare it if you can). Right after your yes, **Sara quietly tries her own key**
+   says how to compare it if you can). Right after your yes, **Noetrel quietly tries its own key**
    (the same BatchMode sign-in as *Test connection*): if someone already added it (an admin, an
-   earlier try), she says *Connected* and there is no way in to pick. She tries it again whenever
-   you reopen a server that isn't connected yet (*Reconnect*, the chat's link) and when she looks
+   earlier try), it says *Connected* and there is no way in to pick. It tries it again whenever
+   you reopen a server that isn't connected yet (*Reconnect*, the chat's link) and when it looks
    at it again. A miss records nothing on the card. Otherwise the recommended way is **one box
    with one big button** (*Easiest way for this server*), the others a short *Other ways* list:
 
-| Sara found | Recommended | Also offered |
+| Noetrel found | Recommended | Also offered |
 |---|---|---|
 | cPanel on 2083, a cPanel user | **Use a cPanel token** | copy and paste; the password if the server takes one |
-| cPanel on 2083, user `root` (or `id -u` said 0) | **Add Sara's key yourself** (WHM steps), or the password once if the server takes one | copy and paste; **never** a cPanel token |
+| cPanel on 2083, user `root` (or `id -u` said 0) | **Add Noetrel's key yourself** (WHM steps), or the password once if the server takes one | copy and paste; **never** a cPanel token |
 | No cPanel, passwords allowed | **Type the password once** | copy and paste |
-| No cPanel, keys only | **Add Sara's key yourself** | a cPanel token |
+| No cPanel, keys only | **Add Noetrel's key yourself** | a cPanel token |
 | No SSH port | the fix-it box: the ports tried, *Find the port*, *Set the port* | — |
 
 **root and cPanel (3.4.1).** cPanel API tokens belong to cPanel accounts; root signs in to WHM. So
-for user `root`, or any user whose last test showed uid 0, Sara never recommends or offers the token
+for user `root`, or any user whose last test showed uid 0, Noetrel never recommends or offers the token
 path, and the server refuses a token for root before any request (*A cPanel token doesn't work for
-root*, with *Add Sara's key yourself*). The paste path shows the WHM steps instead: **WHM →
+root*, with *Add Noetrel's key yourself*). The paste path shows the WHM steps instead: **WHM →
 Security Center → Manage root's SSH Keys → Import Key**, then **Authorize**, plus the one-line
 terminal command.
 
 ### (a) A cPanel token
 
 In cPanel: **Security → Manage API Tokens → Create**, name it `sara`, set the expiry to tomorrow,
-**Create**, **Copy**, paste it into the *cPanel token* box and press **Install my key**. Sara then
+**Create**, **Copy**, paste it into the *cPanel token* box and press **Install my key**. Noetrel then
 calls exactly four cPanel functions over HTTPS on port 2083, with the token only in the
 `Authorization: cpanel <user>:<token>` header (never in a URL): `Tokens::list` (is the token for
-this user?), `SSH::importkey` (her public line as `sara-<id>`), `SSH::authkey` with
+this user?), `SSH::importkey` (its public line as `sara-<id>`), `SSH::authkey` with
 `action=authorize` (the step that's easy to miss by hand), and, unless you untick it,
 `Tokens::revoke` for the token called `sara`. Any other function is refused in code before a
 request. The certificate must be valid **for the name**; if it is for another name (common on
-shared servers: `server123.host.com`), no token is sent and Sara offers that name instead. The token
+shared servers: `server123.host.com`), no token is sent and Noetrel offers that name instead. The token
 is never written to disk, the vault, a log, the chat or an error text. There is no WHM / root
 token path (see *root and cPanel* above). Something pasted that doesn't look like a token (32
 capital letters and digits) gets *That doesn't look like a cPanel token* with a button for *Add
-Sara's key yourself*.
+Noetrel's key yourself*.
 
 `SARA_CPANEL_PORT` changes cPanel's port (default 2083) for a host that moved it.
 
@@ -96,9 +96,9 @@ Sara's key yourself*.
 Only offered when the server lists `password` or `keyboard-interactive`. One try per press (cPHulk
 and CSF block an address after repeated failures). See *The password rule* below.
 
-### (c) Add Sara's key yourself
+### (c) Add Noetrel's key yourself
 
-Her public key with a **Copy** button and the clicks for your host: cPanel (*SSH Access → Manage
+Noetrel's public key with a **Copy** button and the clicks for your host: cPanel (*SSH Access → Manage
 SSH Keys → Import Key*, then **Manage → Authorize**), SiteGround (*Devs → SSH Keys Manager*, port
 18765), Hostinger (*Advanced → SSH Access*, port 65002), or one line for a terminal or web console:
 
@@ -106,7 +106,7 @@ SSH Keys → Import Key*, then **Manage → Authorize**), SiteGround (*Devs → 
 mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo 'ssh-ed25519 AAAA… sara@home-20261101' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
 ```
 
-Then **I've added it: check now**. While this way is open Sara also checks by herself every 5
+Then **I've added it: check now**. While this way is open Noetrel also checks by itself every 5
 seconds for 4 minutes (the quiet try: a miss records nothing), and at once when you come back to
 the page, so adding the key in another window and coming back just works.
 
@@ -124,7 +124,7 @@ words.
 | `HOSTKEY_CHANGED` | Stop: a different ID card (a hard stop until you trust the new one) |
 | `PASSWORD_OFF` | This server doesn't accept passwords at all |
 | `WRONG_PASSWORD` | The server said no to that password |
-| `KEY_NOT_ACCEPTED` | The server doesn't accept Sara's key yet (on cPanel: **Authorize**) |
+| `KEY_NOT_ACCEPTED` | The server doesn't accept Noetrel's key yet (on cPanel: **Authorize**) |
 | `WRONG_USER` | No cPanel user by that name, or the token isn't for it |
 | `NO_SHELL` | The key works, but shell access is off (WHM → Manage Shell Access) |
 | `JAILED` | Connected, with a limited shell (a note, not a failure) |
@@ -136,10 +136,10 @@ words.
 
 *Test connection* (a checklist: name, port, same ID card, her key, a command runs, jailed or not),
 *Reconnect*, and under **More**: *Edit* (name, user, port without removing; a new port keeps the ID
-card only if the server shows the same one there), *Replace Sara's key* (a new key installed with
-the current one, checked, then the old line removed: no password needed), *Clean up old Sara keys*
-(when the test finds more than one `sara@<instance>-` line: removes only her stale lines and
-cPanel's matching `sara-*.pub` files), *Forget the password*, *Remove Sara's key*, *Remove server*.
+card only if the server shows the same one there), *Replace Noetrel's key* (a new key installed with
+the current one, checked, then the old line removed: no password needed), *Clean up old Noetrel keys*
+(when the test finds more than one `sara@<instance>-` line: removes only Noetrel's stale lines and
+cPanel's matching `sara-*.pub` files), *Forget the password*, *Remove Noetrel's key*, *Remove server*.
 
 ## The password rule
 
@@ -158,20 +158,20 @@ cPanel's matching `sara-*.pub` files), *Forget the password*, *Remove Sara's key
   newline is fixed, and the line is added only if it isn't there yet. Then she signs in with the key
   to check it works.
 - She tells you plainly, in the chat that added the server and on the settings page: that she made
-  an SSH key for that server, the full path of the private key on the Sara server, the public key
+  an SSH key for that server, the full path of the private key on the Noetrel server, the public key
   line she installed, that she uses the key from now on, and that she **did not keep the password**.
 - **Saving the password** happens only if you ask for it in so many words. She first warns that it
-  is a security risk (anyone who gets into Sara, or a copy of her data with its master key, could
+  is a security risk (anyone who gets into Noetrel, or a copy of its data with its master key, could
   sign in to that server with it, and anywhere else that password works; a key opens only this one
   server and can be revoked), and asks for an explicit yes. Then you tick *Save the password for
   future sessions*, tick *I understand the risk* and confirm once more. It is stored **encrypted**
-  in her vault (`secrets.enc`, AES-256-GCM, like her API keys) and *Forget the password* removes
+  in Noetrel's vault (`secrets.enc`, AES-256-GCM, like your API keys) and *Forget the password* removes
   it with one click. A saved password is used only when she has no key for that server.
 
 ## Using a key you already have
 
 Paste a private key the server already accepts (the text file that starts with `-----BEGIN OPENSSH`), or give
-the full path of a key file **on the computer Sara runs on**. She copies it to
+the full path of a key file **on the computer Noetrel runs on**. She copies it to
 `<data>/ssh/keys/<id>_imported` (`0600`) and signs in with it to check. Keys protected by a
 passphrase can't be used (she would have to keep the passphrase): that includes keys cPanel's
 *Generate a New Key* made; use the cPanel token or copy and paste instead.
@@ -213,7 +213,7 @@ otherwise someone may be between you and the server. She never works around it.
 | A saved password (only if you asked) | the encrypted vault `secrets.enc`, name `ssh:password:<id>` |
 | The one-time password helper | `<data>/ssh/tmp/r-*` for the few seconds of the sign-in, then deleted |
 
-The data folder is in her backups, so her keys are too (like her API keys). Data export
+The data folder is in Noetrel's backups, so these keys are too (like your API keys). Data export
 (Settings → Data) doesn't include them.
 
 ## Who can use it

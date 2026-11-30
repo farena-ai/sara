@@ -3,6 +3,7 @@
 // without the web page, and listed without any secret. The token is read from stdin (never an
 // argument, so it is not in the shell history or the process list), stored under her own vault
 // name, and never printed. A token another companion already has is refused, naming her.
+import { BRAND } from './identity.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppContext } from './chat.ts';
@@ -123,7 +124,7 @@ export async function runCompanionCli(args: string[], d: CompanionCliDeps): Prom
       }
       throw err;
     }
-    d.out(`${kind === 'discord' ? 'Discord' : 'Telegram'} is set for ${c.name} and switched on. Restart Sara (or turn it off and on in her Settings) so her bot starts; then link it from her Settings page.`);
+    d.out(`${kind === 'discord' ? 'Discord' : 'Telegram'} is set for ${c.name} and switched on. Restart ${BRAND} (or turn it off and on in her Settings) so her bot starts; then link it from her Settings page.`);
     return 0;
   }
   const sec = pluginSecrets(d.root, kind);

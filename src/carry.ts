@@ -2,6 +2,7 @@
 // on a printed sheet), sealed copies to drives/folders and to a linked Sara on a schedule with
 // retention, what this server holds for linked friends, and the guided restore on a new computer
 // (open with the sheet → checks-only drill → staged → applied at the next start).
+import { BRAND } from './identity.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -219,7 +220,7 @@ const folderOf = (t: CarryTarget) => join(t.path!, CARRY_FOLDER);
 function readme(dir: string): void {
   const f = join(dir, 'README.txt');
   if (existsSync(f)) return;
-  writeFileSync(f, 'Sealed Sara backups (.sara files).\r\n\r\nThey open only with the recovery sheet you printed. To restore on a new computer: install Sara, then Settings -> Privacy & system -> Backups -> Restore on a new computer, and type the 18 words from the sheet.\r\n');
+  writeFileSync(f, `Sealed ${BRAND} backups (.sara files).\r\n\r\nThey open only with the recovery sheet you printed. To restore on a new computer: install ${BRAND}, then Settings -> Privacy & system -> Backups -> Restore on a new computer, and type the 18 words from the sheet.\r\n`);
 }
 
 /** Seals `file` (a local backup) and puts it in the target; records the result. */

@@ -7,6 +7,7 @@
 //   node src/main.ts --preflight [--json] [--offline]     (Docker: docker compose run --rm sara node src/main.ts --preflight)
 //
 // Read-only: it never creates the data folder. Plain English like the rest of the command line.
+import { BRAND } from './identity.ts';
 import { accessSync, constants, existsSync, readFileSync, statfsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { arch as osArch, release, totalmem } from 'node:os';
@@ -78,11 +79,11 @@ export function portInUseCard(port: number, where: 'docker' | 'windows' | 'mac' 
   const fix = where === 'docker'
     ? `In docker-compose.yml change "ports:" to "${next}:7860" (or start with -p ${next}:7860), then docker compose up -d. To see what holds ${port}: docker ps.`
     : where === 'windows'
-      ? `See what uses it: netstat -ano | findstr :${port}. Close that program, or start Sara on another port: set SARA_PORT=${next} (installer: choose another port).`
+      ? `See what uses it: netstat -ano | findstr :${port}. Close that program, or start ${BRAND} on another port: set SARA_PORT=${next} (installer: choose another port).`
       : where === 'linux'
         ? `See what uses it: sudo ss -ltnp 'sport = :${port}'. Stop that program, or install on another port: --port ${next}.`
-        : `See what uses it: lsof -i :${port}. Stop that program, or start Sara on another port: SARA_PORT=${next} node src/main.ts.`;
-  return { id: 'ports', status: 'fail', title: `Port ${port} is already in use`, why: `Another program (maybe another Sara) is listening on port ${port}, so Sara can't use it.`, fix };
+        : `See what uses it: lsof -i :${port}. Stop that program, or start ${BRAND} on another port: SARA_PORT=${next} node src/main.ts.`;
+  return { id: 'ports', status: 'fail', title: `Port ${port} is already in use`, why: `Another program (maybe another ${BRAND}) is listening on port ${port}, so ${BRAND} can't use it.`, fix };
 }
 
 export function preflight(f: PfFacts): PfCard[] {
@@ -92,32 +93,32 @@ export function preflight(f: PfFacts): PfCard[] {
   // CPU
   if (f.arch === 'x64' || f.arch === 'arm64') cards.push(ok('arch', `CPU: ${f.arch}`));
   else if (f.arch === 'arm' && f.platform === 'linux') {
-    cards.push({ id: 'arch', status: 'fail', title: 'This is a 32-bit system', why: 'Sara needs a 64-bit system (Node.js 24 has no 32-bit ARM build). A Raspberry Pi 3, 4 or 5 can run 64-bit.', fix: 'Write "Raspberry Pi OS (64-bit)" to the card with Raspberry Pi Imager (Choose OS → Raspberry Pi OS (other)), boot it, then run the installer again.' });
-  } else cards.push({ id: 'arch', status: 'fail', title: `Unsupported CPU: ${f.arch}`, why: 'Sara runs on 64-bit Intel/AMD (x86_64) and 64-bit ARM computers.', fix: 'Install her on a 64-bit computer or server instead (any PC from the last 15 years, a Raspberry Pi 4/5 with 64-bit Raspberry Pi OS, or a small cloud server).' });
+    cards.push({ id: 'arch', status: 'fail', title: 'This is a 32-bit system', why: `${BRAND} needs a 64-bit system (Node.js 24 has no 32-bit ARM build). A Raspberry Pi 3, 4 or 5 can run 64-bit.`, fix: 'Write "Raspberry Pi OS (64-bit)" to the card with Raspberry Pi Imager (Choose OS → Raspberry Pi OS (other)), boot it, then run the installer again.' });
+  } else cards.push({ id: 'arch', status: 'fail', title: `Unsupported CPU: ${f.arch}`, why: `${BRAND} runs on 64-bit Intel/AMD (x86_64) and 64-bit ARM computers.`, fix: 'Install it on a 64-bit computer or server instead (any PC from the last 15 years, a Raspberry Pi 4/5 with 64-bit Raspberry Pi OS, or a small cloud server).' });
 
   // OS version
   cards.push(osCard(f));
 
   // Memory
   const ram = mb(f.totalMem);
-  if (ram < LIMITS.ramFailMb) cards.push({ id: 'ram', status: 'fail', title: 'Not enough memory', why: `This machine has ${ram} MB of memory; Sara needs at least ${LIMITS.ramFailMb} MB (2 GB or more is comfortable).`, fix: f.platform === 'linux' ? 'Use a machine with at least 1 GB of memory (a Raspberry Pi 4/5 with 2 GB or more, or a bigger cloud plan).' : 'Use a computer with at least 2 GB of memory.' });
-  else if (ram < LIMITS.ramWarnMb) cards.push({ id: 'ram', status: 'warn', title: 'Memory is tight', why: `This machine has ${ram} MB of memory. Sara runs, but big imports and local voice may be slow or stop.`, fix: f.platform === 'linux' ? 'Add 2 GB of swap: sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile (and add "/swapfile none swap sw 0 0" to /etc/fstab).' : 'Close other big programs while she works, or use a computer with more memory.' });
+  if (ram < LIMITS.ramFailMb) cards.push({ id: 'ram', status: 'fail', title: 'Not enough memory', why: `This machine has ${ram} MB of memory; ${BRAND} needs at least ${LIMITS.ramFailMb} MB (2 GB or more is comfortable).`, fix: f.platform === 'linux' ? 'Use a machine with at least 1 GB of memory (a Raspberry Pi 4/5 with 2 GB or more, or a bigger cloud plan).' : 'Use a computer with at least 2 GB of memory.' });
+  else if (ram < LIMITS.ramWarnMb) cards.push({ id: 'ram', status: 'warn', title: 'Memory is tight', why: `This machine has ${ram} MB of memory. ${BRAND} runs, but big imports and local voice may be slow or stop.`, fix: f.platform === 'linux' ? 'Add 2 GB of swap: sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile (and add "/swapfile none swap sw 0 0" to /etc/fstab).' : 'Close other big programs while she works, or use a computer with more memory.' });
   else cards.push(ok('ram', `Memory: ${gb(f.totalMem)} GB`));
 
   // Disk
   if (f.freeBytes === null) cards.push({ id: 'disk', status: 'warn', title: 'Free disk space unknown', why: `Couldn't read the free space for ${f.dataDir}.`, fix: `Check by hand that at least ${LIMITS.diskFailMb / 1024} GB is free there (df -h, or File Explorer).` });
-  else if (mb(f.freeBytes) < LIMITS.diskFailMb) cards.push({ id: 'disk', status: 'fail', title: 'Not enough free disk space', why: `${f.dataDir} has ${gb(f.freeBytes)} GB free; Sara needs at least ${LIMITS.diskFailMb / 1024} GB (${LIMITS.diskWarnMb / 1024} GB with local voice and backups).`, fix: diskFix(where) });
+  else if (mb(f.freeBytes) < LIMITS.diskFailMb) cards.push({ id: 'disk', status: 'fail', title: 'Not enough free disk space', why: `${f.dataDir} has ${gb(f.freeBytes)} GB free; ${BRAND} needs at least ${LIMITS.diskFailMb / 1024} GB (${LIMITS.diskWarnMb / 1024} GB with local voice and backups).`, fix: diskFix(where) });
   else if (mb(f.freeBytes) < LIMITS.diskWarnMb) cards.push({ id: 'disk', status: 'warn', title: 'Disk space is low', why: `${f.dataDir} has ${gb(f.freeBytes)} GB free: enough to start, but backups and local voice need about ${LIMITS.diskWarnMb / 1024} GB.`, fix: diskFix(where) });
   else cards.push(ok('disk', `Disk: ${gb(f.freeBytes)} GB free`));
 
   // Existing install
   cards.push(f.existing === 'sara'
-    ? ok('existing', 'Sara is already installed here', 'This updates her; her data stays where it is.')
+    ? ok('existing', `${BRAND} is already installed here`, 'This updates it; its data stays where it is.')
     : ok('existing', 'No earlier install found'));
 
   // Port (her own running server on it is an update, not a clash)
   if (f.portBusy === true && f.existing !== 'sara') cards.push(portInUseCard(f.port, where));
-  else if (f.portBusy === null) cards.push({ id: 'ports', status: 'warn', title: `Couldn't check port ${f.port}`, why: 'The check itself failed.', fix: `If Sara doesn't start, see what uses the port (${where === 'windows' ? `netstat -ano | findstr :${f.port}` : `ss -ltnp 'sport = :${f.port}'`}) and pick another one.` });
+  else if (f.portBusy === null) cards.push({ id: 'ports', status: 'warn', title: `Couldn't check port ${f.port}`, why: 'The check itself failed.', fix: `If ${BRAND} doesn't start, see what uses the port (${where === 'windows' ? `netstat -ano | findstr :${f.port}` : `ss -ltnp 'sport = :${f.port}'`}) and pick another one.` });
   else cards.push(ok('ports', `Port ${f.port} is free`));
 
   // Permissions (the data folder, or its nearest existing parent, must be writable)
@@ -127,8 +128,8 @@ export function preflight(f: PfFacts): PfCard[] {
       : where === 'windows'
         ? `Choose a data folder you own (for example under your user folder), or run the installer as administrator for an all-users install.`
         : `Run it with sudo, or make the folder yours: sudo chown -R "$USER" ${f.dataDir}`;
-    cards.push({ id: 'permissions', status: 'fail', title: "Can't write to the data folder", why: `Sara keeps your data in ${f.dataDir}, and this user can't write there.`, fix });
-  } else if (f.writable === null) cards.push({ id: 'permissions', status: 'warn', title: "Couldn't check the data folder", why: `Couldn't test writing to ${f.dataDir}.`, fix: 'If Sara stops at start with "permission denied", make that folder writable for her user.' });
+    cards.push({ id: 'permissions', status: 'fail', title: "Can't write to the data folder", why: `${BRAND} keeps your data in ${f.dataDir}, and this user can't write there.`, fix });
+  } else if (f.writable === null) cards.push({ id: 'permissions', status: 'warn', title: "Couldn't check the data folder", why: `Couldn't test writing to ${f.dataDir}.`, fix: `If ${BRAND} stops at start with "permission denied", make that folder writable for its user.` });
   else cards.push(ok('permissions', `Data folder is writable (${f.dataDir})`));
 
   // Network
@@ -138,7 +139,7 @@ export function preflight(f: PfFacts): PfCard[] {
     if (!down.length) cards.push(ok('network', 'Internet reachable'));
     else cards.push({
       id: 'network', status: f.needNetwork ? 'fail' : 'warn', title: `Can't reach ${down.join(', ')}`,
-      why: f.needNetwork ? 'The installer downloads Node.js and Sara\'s parts from there.' : 'Sara runs without the internet (local models), but cloud models, updates and web search need it.',
+      why: f.needNetwork ? `The installer downloads Node.js and ${BRAND}'s parts from there.` : `${BRAND} runs without the internet (local models), but cloud models, updates and web search need it.`,
       fix: 'Check the connection and DNS (try: curl -I https://registry.npmjs.org). Behind a proxy: export https_proxy=http://<proxy>:<port> before running it.',
     });
   }
@@ -149,17 +150,17 @@ function osCard(f: PfFacts): PfCard {
   const name = f.osName || `${f.osId} ${f.osVersion}`;
   if (f.platform === 'win32') {
     const build = Number(f.osVersion.split('.')[2] ?? 0);
-    return build >= LIMITS.minWindowsBuild ? ok('os', `Windows build ${build}`) : { id: 'os', status: 'fail', title: 'Windows is too old', why: `This is Windows build ${build}; Sara needs Windows 10 version 1809 (build ${LIMITS.minWindowsBuild}) or newer.`, fix: 'Open Settings → Windows Update and install the updates (or the newest feature update), then run Setup again.' };
+    return build >= LIMITS.minWindowsBuild ? ok('os', `Windows build ${build}`) : { id: 'os', status: 'fail', title: 'Windows is too old', why: `This is Windows build ${build}; ${BRAND} needs Windows 10 version 1809 (build ${LIMITS.minWindowsBuild}) or newer.`, fix: 'Open Settings → Windows Update and install the updates (or the newest feature update), then run Setup again.' };
   }
   if (f.platform === 'darwin') {
     const major = Number(f.osVersion.split('.')[0] ?? 0);
-    return major >= LIMITS.minDarwin ? ok('os', `macOS (Darwin ${f.osVersion})`) : { id: 'os', status: 'fail', title: 'macOS is too old', why: 'Sara needs macOS 13 Ventura or newer.', fix: 'Apple menu → System Settings → General → Software Update, then try again.' };
+    return major >= LIMITS.minDarwin ? ok('os', `macOS (Darwin ${f.osVersion})`) : { id: 'os', status: 'fail', title: 'macOS is too old', why: `${BRAND} needs macOS 13 Ventura or newer.`, fix: 'Apple menu → System Settings → General → Software Update, then try again.' };
   }
-  if (f.platform !== 'linux') return { id: 'os', status: 'warn', title: `Untested system: ${f.platform}`, why: 'Sara is tested on Linux, Windows and macOS.', fix: 'If something fails, use Docker Compose (docs/INSTALL.md, "Docker Compose").' };
-  if (f.glibc === '') return { id: 'os', status: 'fail', title: `${name} isn't supported by the native installer`, why: 'It uses musl instead of glibc, and Sara\'s Node.js build needs glibc.', fix: 'Use Docker Compose on this machine (docs/INSTALL.md, "Docker Compose"), or a Debian/Ubuntu/Fedora system.' };
+  if (f.platform !== 'linux') return { id: 'os', status: 'warn', title: `Untested system: ${f.platform}`, why: `${BRAND} is tested on Linux, Windows and macOS.`, fix: 'If something fails, use Docker Compose (docs/INSTALL.md, "Docker Compose").' };
+  if (f.glibc === '') return { id: 'os', status: 'fail', title: `${name} isn't supported by the native installer`, why: `It uses musl instead of glibc, and ${BRAND}'s Node.js build needs glibc.`, fix: 'Use Docker Compose on this machine (docs/INSTALL.md, "Docker Compose"), or a Debian/Ubuntu/Fedora system.' };
   if (f.glibc && verLess(f.glibc, LIMITS.minGlibc)) return { id: 'os', status: 'fail', title: `${name} is too old`, why: `Its C library (glibc ${f.glibc}) is older than the ${LIMITS.minGlibc} that Node.js 24 needs.`, fix: 'Upgrade the system (Ubuntu: sudo do-release-upgrade) or use a current release (Ubuntu 24.04, Debian 12), then run the installer again.' };
   const min = MIN_OS[f.osId];
-  if (min !== undefined && Number.parseFloat(f.osVersion) < min) return { id: 'os', status: 'warn', title: `${name} is older than the tested releases`, why: `Sara is tested on ${f.osId} ${min} and newer; older ones usually work but aren't checked.`, fix: 'If something fails, upgrade the system or use Docker Compose.' };
+  if (min !== undefined && Number.parseFloat(f.osVersion) < min) return { id: 'os', status: 'warn', title: `${name} is older than the tested releases`, why: `${BRAND} is tested on ${f.osId} ${min} and newer; older ones usually work but aren't checked.`, fix: 'If something fails, upgrade the system or use Docker Compose.' };
   return ok('os', name);
 }
 

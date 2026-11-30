@@ -94,7 +94,7 @@ test('docs site: builds pages, a search index and the GitHub Pages files', (t) =
   assert.equal(r.pages, 6);
   const index = readFileSync(join(out, 'index.html'), 'utf8');
   assert.match(index, /href="docs\/INSTALL\.html">install<\/a>/);
-  assert.match(index, /<title>Hello &amp; &lt;Docs&gt; · Sara docs<\/title>/);
+  assert.match(index, /<title>Hello &amp; &lt;Docs&gt; · Noetrel docs<\/title>/);
   assert.doesNotMatch(index, /rel="prev"/);
   assert.match(index, /<nav class="page-nav" aria-label="Page navigation"><a rel="next" href="docs\/INSTALL\.html">Next: Install →<\/a><\/nav>/);
   assert.match(index, /<script src="assets\/site\.js"><\/script>/);

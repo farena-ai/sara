@@ -1,20 +1,21 @@
-# Sara on Kubernetes
+# Noetrel on Kubernetes
 
 For people who already run a cluster. Everyone else: the [install script or Docker Compose](INSTALL.md)
 is simpler. The chart is in `deploy/helm/sara` and uses the published image
-`ghcr.io/farena-ai/sara`.
+`ghcr.io/farena-ai/noetrel`. The old `sara` command, the `farena-ai/sara` repository address and the
+`ghcr.io/farena-ai/sara` image keep working.
 
 ## One replica only
 
-Sara is **single-replica**. Her data (a SQLite database, the encrypted vault, uploads, add-ons) lives
+Noetrel is **single-replica**. Its data (a SQLite database, the encrypted vault, uploads, add-ons) lives
 on one volume that one process owns. Two pods on the same volume would corrupt it, and two pods with
-separate volumes would be two different Saras. So the chart:
+separate volumes would be two different Noetrel servers. So the chart:
 
 - always sets `replicas: 1` (there is no value to change it, and no autoscaler);
 - uses the `Recreate` strategy, so an upgrade stops the old pod before the new one starts;
 - asks for a `ReadWriteOnce` volume (10 GiB by default), kept when the release is uninstalled.
 
-Do not put her behind a second replica, a HorizontalPodAutoscaler or a `ReadWriteMany` share.
+Do not put it behind a second replica, a HorizontalPodAutoscaler or a `ReadWriteMany` share.
 Expect a short break during upgrades.
 
 ## Install
@@ -49,20 +50,20 @@ annotations in `values.yaml`).
 | `env` | `[]` | Extra plain environment variables. |
 | `resources` | 250m CPU, 512 MiB requested; 2 GiB limit | Local models need far more; run them elsewhere (Ollama) and point Settings at them. |
 
-Never put provider keys in values or Secrets for her: enter them in Sara, which keeps them in her
+Never put provider keys in values or Secrets: enter them in Noetrel, which keeps them in its
 encrypted vault on the volume. A Secret is for server settings such as `SARA_BUSINESS_ORIGIN`.
 
 ## Security
 
 The pod runs as user 1000 (non-root), with a read-only root filesystem, no privilege escalation, all
 capabilities dropped, the default seccomp profile and no service-account token. `/tmp` is an
-in-memory scratch folder; the volume is the only place she keeps anything.
+in-memory scratch folder; the volume is the only place it keeps anything.
 
 ### Tool isolation
 
-Run as an ordinary user, her shell commands and MCP servers run as that same user and could read her
-data. The image's stronger mode starts as root only to run them as a separate `sara-tools` user that
-can't read her keys (as `docker-compose.yml` does). If you allow her tools and want that, override:
+Run as an ordinary user, the companion's shell commands and MCP servers run as that same user and could
+read the server's data. The image's stronger mode starts as root only to run them as a separate `sara-tools`
+user that can't read the server's keys (as `docker-compose.yml` does). If you allow her tools and want that, override:
 
 ```yaml
 podSecurityContext:
@@ -85,6 +86,6 @@ Liveness and readiness probes call `/api/health` on port 7860. For a business pr
 (`SARA_PROFILE=business`), the health check needs the business origin's host; use the image's own
 `HEALTHCHECK` logic or point the probes at a TCP check.
 
-Back up the volume (her memories, vault and settings) with your cluster's snapshot tool, or use
-Sara's own backups (Settings → Privacy & system). Restoring means: scale to zero, restore the volume,
+Back up the volume (memories, vault and settings) with your cluster's snapshot tool, or use
+Noetrel's own backups (Settings → Privacy & system). Restoring means: scale to zero, restore the volume,
 start again.

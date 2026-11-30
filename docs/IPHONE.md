@@ -1,11 +1,11 @@
-# Sara on an iPhone (without the App Store)
+# Noetrel on an iPhone (without the App Store)
 
-The Sara iPhone app is not in the App Store and isn't submitted. An iPhone gets Sara two ways
+The Noetrel iPhone app is not in the App Store and isn't submitted. An iPhone gets Noetrel two ways
 that need no store at all:
 
-1. **The installed web app.** In Safari, open your Sara address, tap **Share** → **Add to Home
-   Screen** → **Add**, and open Sara from the new icon. There (iOS 16.4 and later) she can send
-   notifications and show a badge on her icon. Sara shows this guide on an iPhone that has her
+1. **The installed web app.** In Safari, open your Noetrel address, tap **Share** → **Add to Home
+   Screen** → **Add**, and open Noetrel from the new icon. There (iOS 16.4 and later) it can send
+   notifications and show a badge on its icon. Noetrel shows this guide on an iPhone that has it
    open in a Safari tab (Settings → Connections → Phone and notifications, and iPhone Shortcuts).
 2. **Apple Shortcuts** for what a web app on an iPhone can't do: **Share to Sara** in the share
    sheet, **Ask Sara** with Siri, and a widget.
@@ -16,7 +16,7 @@ that need no store at all:
 |---|---|---|
 | Notifications | Yes, after *Turn on for this device* (tap it in the Home Screen app) | — |
 | Badge on the icon | Yes: approvals, inbox cards and errands waiting for you, plus unread Messages | — |
-| Buttons on notifications (Approve, Snooze) | No (iOS doesn't show them): a tap opens the item in Sara | — |
+| Buttons on notifications (Approve, Snooze) | No (iOS doesn't show them): a tap opens the item in Noetrel | — |
 | Share sheet | No (iOS has no share target for web apps) | **Share to Sara** |
 | Siri | No | **Ask Sara** ("Hey Siri, Ask Sara") |
 | Widget | No | A Shortcuts widget: one tap shows the lines |
@@ -27,20 +27,20 @@ Settings → Connections → **iPhone Shortcuts** → *Make a token*. Each iPhon
 
 - shown once (as text and a QR code), only its hash is kept; listed under Devices and sign-in too;
 - scoped: **Share** and/or **Ask** (Ask also allows the widget); it works only on the three
-  routes below, never on the rest of Sara's API, your chats, settings or files;
+  routes below, never on the rest of Noetrel's API, your chats, settings or files;
 - per person: household members make their own, and a token only reaches its own space;
 - removed from the page (or Devices), it stops at once; up to 10 per person;
 - sent only as a header (`Authorization: Bearer sara_sc.…`), never in an address;
 - rate limited per token (share 10 a minute, ask 6 a minute, widget 20 a minute; and an hourly cap),
   and wrong tokens count against the sender's address;
-- in private local mode ("Nothing leaves this computer") the routes refuse: nothing reaches Sara
+- in private local mode ("Nothing leaves this computer") the routes refuse: nothing reaches Noetrel
   from other devices.
 
 ## The routes
 
 | Route | Body | Answer |
 |---|---|---|
-| `POST /api/shortcuts/share` | a form (`file`/`files`, `text`, `url`, `title`) or JSON (`files: [{name, type, data}]` in base64) | "Saved to Sara: receipt.png. Open Sara to go on." (`x-sara-url` header: the chat) |
+| `POST /api/shortcuts/share` | a form (`file`/`files`, `text`, `url`, `title`) or JSON (`files: [{name, type, data}]` in base64) | "Saved to Sara: receipt.png. Open Noetrel to go on." (`x-sara-url` header: the chat) |
 | `POST /api/shortcuts/ask` | JSON `{text}`, a form field `text` or plain text | her answer, at most two sentences; a task that takes longer than 20 seconds answers "I'm on it. I'll notify you when it's done." and goes on in the iPhone's own **Siri** chat |
 | `GET /api/shortcuts/widget` | — | plain lines: the next reminder, watches on, what waits for you |
 
@@ -64,12 +64,12 @@ In short:
 
 ## Ready-made shortcuts (optional, for the owner)
 
-Shortcut files can't be imported on today's iOS unless Apple signed them, so Sara doesn't ship
+Shortcut files can't be imported on today's iOS unless Apple signed them, so Noetrel doesn't ship
 `.shortcut` files. What works is an **iCloud link** with **import questions**. Once, on your iPhone:
 
 1. Build *Share to Sara* and *Ask Sara* from the steps (with your own token, to test them).
 2. In each shortcut: ⓘ → **Setup** → *Add New Question* for the URL of *Get Contents of URL*
-   ("Your Sara address + /api/shortcuts/share") and for the Authorization header value
+   ("Your Noetrel address + /api/shortcuts/share") and for the Authorization header value
    ("Bearer and your token from Settings → Connections → Phone and notifications → iPhone Shortcuts"). Import questions
    clear those fields when shared, so your token doesn't go with it.
 3. Share → **Copy iCloud Link**. Open the link once to check it says *Set Up Shortcut*.
@@ -88,9 +88,9 @@ on the Windows development PC.
 
 ## On the phone itself (3.19+, U2.10)
 
-- **Connect the Sara phone app** (Settings → Connections → Phone and notifications) speaks to the
-  device it is shown on: on an iPhone it says to add Sara to the Home Screen (or that she is already
-  there), never "Get the Sara app on your Android phone"; its code button says *Show a code for another
+- **Connect the Noetrel phone app** (Settings → Connections → Phone and notifications) speaks to the
+  device it is shown on: on an iPhone it says to add Noetrel to the Home Screen (or that it is already
+  there), never "Get the Noetrel app on your Android phone"; its code button says *Show a code for another
   phone*. On a computer it shows Google Play for Android and one line for iPhone.
 - The newer screens (goals, errands, trips, meetings, Messages, research, the document studio, Ask
   everything, Make it sound human, People, Team, Try these and Settings) give every button and field at

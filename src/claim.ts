@@ -119,17 +119,17 @@ export class FirstClaim {
     if (!st.open) {
       const message =
         st.closed === 'expired'
-          ? en('Setup in the browser has timed out. Restart {brand} to open it again (with a new setup code), or sign in with the owner token from her log.')
+          ? en('Setup in the browser has timed out. Restart {brand} to open it again (with a new setup code), or sign in with the owner token from its log.')
           : st.closed === 'locked'
-            ? en('Too many wrong setup codes. Restart {brand} for a new code, or sign in with the owner token from her log.')
+            ? en('Too many wrong setup codes. Restart {brand} for a new code, or sign in with the owner token from its log.')
             : en('This server already has an owner. Sign in with the owner token.');
       return { ok: false, status: 404, message };
     }
-    if (!isPrivateAddress(ip)) return { ok: false, status: 403, message: en('Setup in the browser only works from this machine or your home network. Sign in with the owner token from her log instead.') };
+    if (!isPrivateAddress(ip)) return { ok: false, status: 403, message: en('Setup in the browser only works from this machine or your home network. Sign in with the owner token from {brand}\'s log instead.') };
     if (this.mode === 'browser' && (code === undefined || code === null || code === '')) return { ok: true };
     const given = normalizeClaimCode(String(code ?? ''));
     const ok = given.length === CLAIM_CODE_LENGTH && timingSafeEqual(createHash('sha256').update(given).digest(), this.#hash!);
-    return ok ? { ok: true } : { ok: false, status: 401, message: en('That setup code is wrong. It is in her log, next to the words "setup code".'), wrongCode: true };
+    return ok ? { ok: true } : { ok: false, status: 401, message: en('That setup code is wrong. It is in {brand}\'s log, next to the words "setup code".'), wrongCode: true };
   }
 
   /** A wrong code: counts toward the limit for everyone together. */

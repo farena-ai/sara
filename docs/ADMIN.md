@@ -1,4 +1,4 @@
-# Running Sara for other people (admin guide)
+# Running Noetrel for other people (admin guide)
 
 For the owner of a household server, or the administrator of a business instance. The owner is the
 admin of a household server. Public summary: [SECURITY_OVERVIEW.md](SECURITY_OVERVIEW.md).

@@ -33,6 +33,7 @@ import { cleanHostConfig, cleanHostDir, dockerTransport, hostFor, readHosts, reg
 import { call, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
 
 const SH = process.platform === 'win32' ? windowsShell().file : '/bin/sh';
+const SETSID = process.platform === 'linux' ? ['/usr/bin/setsid', '/bin/setsid'].find((p) => existsSync(p)) : undefined;
 const HAVE_SH = process.platform !== 'win32' || /bash\.exe$/i.test(SH);
 /** A Windows folder as the POSIX shell there names it (C:\x → /c/x). */
 const posix = (p: string) => (process.platform === 'win32' ? p.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_m, d: string) => `/${d.toLowerCase()}`) : p);
@@ -63,7 +64,9 @@ function setup(t: { after: (fn: () => void | Promise<void>) => void }, ws = 'pro
     label: 'test box',
     argv: (cmdline) => {
       calls.push(cmdline);
-      return { file: SH, args: ['-c', cmdline], env: { PATH: process.env.PATH ?? '', ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}), HOME: home } };
+      // Like a real ssh session, the stand-in machine runs in a session of its own (Linux: setsid), so
+      // a stop that ends its process group there never reaches this test process.
+      return { ...(SETSID ? { file: SETSID, args: [SH, '-c', cmdline] } : { file: SH, args: ['-c', cmdline] }), env: { PATH: process.env.PATH ?? '', ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}), HOME: home } };
     },
   });
   registerWorkspaceHosts(dir, { transport });
@@ -226,7 +229,7 @@ test('G15: a coding chat reads, edits, runs the tests and commits there, and the
   const steps = evs.filter((e): e is Extract<ChatEvent, { type: 'tool_call' }> => e.type === 'tool_call').map((e) => e.summary);
   assert.deepEqual(steps.map((x) => x.endsWith(' · on test box')), [false, true, true, true], JSON.stringify(steps));
   assert.match(results[2]!.output, /^\[exit code 0, [\d.]+s, on test box\]/);
-  assert.match(results[2]!.output, /ℹ fail 0/);
+  assert.match(results[2]!.output, /(ℹ|#) fail 0/);
   assert.match(readFileSync(join(r.there, 'src', 'calc.js'), 'utf8'), /^exports\.add = \(a, b\) => a \+ b;/);
   const log = execFileSync('git', ['log', '--format=%s%n%an', '-n', '1'], { cwd: r.there, encoding: 'utf8' });
   assert.match(log, /^Fix add\n/, 'committed there');

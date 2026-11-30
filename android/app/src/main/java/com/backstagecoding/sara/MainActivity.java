@@ -175,7 +175,8 @@ public class MainActivity extends Activity {
     static boolean isPairLink(Uri u) {
         String scheme = u.getScheme();
         String host = u.getHost();
-        if ("sara".equals(scheme)) return "pair".equals(host);
+        // T128: noetrel://pair is the same link under the product's new name.
+        if ("sara".equals(scheme) || "noetrel".equals(scheme)) return "pair".equals(host);
         String path = u.getPath();
         return "https".equals(scheme) && "backstagecoding.com".equalsIgnoreCase(host) && path != null && (path.equals("/sara/pair") || path.equals("/sara/pair/"));
     }

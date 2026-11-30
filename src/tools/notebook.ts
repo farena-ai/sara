@@ -264,10 +264,18 @@ export const runNotebookTool: Tool = {
     // Double quotes work in sh and cmd.exe alike; names with quote or expansion characters are refused.
     if (/["$`%!\r\n]/.test(rel)) throw new ToolError('Rename the notebook first: its name has quote or $ % ! characters.');
     const timeoutS = Math.min(1800, Math.max(1, num(args, 'timeout_seconds', 600)));
-    const command = `jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=${timeoutS} "${rel}"`;
+    // The Jupyter that was found (commands on Linux run with a cleaned PATH that may not have its folder).
+    const exe = jupyterOnPath();
+    const jupyter = exe && !/["$`%!\r\n]/.test(exe) ? `"${exe}"` : 'jupyter';
+    const command = `${jupyter} nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=${timeoutS} "${rel}"`;
+    const before = await readFile(file, 'utf8').catch(() => '');
     const r = await runCommand(command, ctx.workspaceDir, ctx.sandbox, { timeoutMs: (timeoutS + 60) * 1000, signal: ctx.signal });
     const status = r.timedOut ? `timed out after ${timeoutS + 60}s` : `exit code ${r.exitCode ?? 'none'}`;
-    const parsed = parseNotebook(await readFile(file, 'utf8').catch(() => ''));
+    const after = await readFile(file, 'utf8').catch(() => '');
+    // The outputs already in the file are not this run's: when Jupyter didn't write it, say so and nothing else.
+    if (after === before) return `[${status}] ${shown} was not changed: Jupyter did not save a run of it, so its outputs are the old ones.
+${clip(r.output.trimEnd(), 8000) || '(no output)'}`;
+    const parsed = parseNotebook(after);
     await noteSeen(ctx, file);
     if (!parsed) return `[${status}] ${shown} could not be read back after the run.\n${clip(r.output.trimEnd(), 8000)}`;
     const code = parsed.nb.cells.map((c, i) => ({ c, n: i + 1 })).filter((x) => x.c.cell_type === 'code');

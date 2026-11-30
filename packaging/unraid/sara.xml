@@ -13,9 +13,9 @@
   <Support>https://github.com/farena-ai/sara/issues</Support>
   <Project>https://sara.backstagecoding.com/</Project>
   <ReadMe>https://github.com/farena-ai/sara/blob/main/docs/INSTALL.md</ReadMe>
-  <Overview>Sara is a self-hosted AI companion and coding partner: chat, memory, a planner, coding tools, photos and voice, all on your own server. You choose the AI model (local with Ollama, or your own provider account); your data and keys stay in her data folder.&#xD;
+  <Overview>Noetrel is a self-hosted home for your AI companion (Sara by default, or any name you give her) and a coding partner: chat, memory, a planner, coding tools, photos and voice, all on your own server. You choose the AI model (local with Ollama, or your own provider account); your data and keys stay in its data folder.&#xD;
 &#xD;
-First start: open the WebUI within an hour and set Sara up in the browser with the 8-character setup code from the container's log (click the icon, then Logs; look for &quot;setup code&quot;). She then shows your owner token once: keep it in your password manager. Missed the hour? Restart the container for a new code. Lost the token later? docker exec Sara node src/main.ts --reset-token (then restart the container).&#xD;
+First start: open the WebUI within an hour and set Noetrel up in the browser with the 8-character setup code from the container's log (click the icon, then Logs; look for &quot;setup code&quot;). It then shows your owner token once: keep it in your password manager. Missed the hour? Restart the container for a new code. Lost the token later? docker exec Sara node src/main.ts --reset-token (then restart the container).&#xD;
 &#xD;
 Plain HTTP is fine on your home network; for access from outside, put an HTTPS reverse proxy in front and set Secure cookies and Trust proxy to 1.</Overview>
   <Category>Productivity: Tools:Utilities</Category>
@@ -28,8 +28,8 @@ Plain HTTP is fine on your home network; for access from outside, put an HTTPS r
   <Screenshot>https://raw.githubusercontent.com/farena-ai/unraid-templates/main/screenshots/sara-1.png</Screenshot>
   <Screenshot>https://raw.githubusercontent.com/farena-ai/unraid-templates/main/screenshots/sara-2.png</Screenshot>
   <Screenshot>https://raw.githubusercontent.com/farena-ai/unraid-templates/main/screenshots/sara-3.png</Screenshot>
-  <Requires>An AI model: Ollama (another container or machine) or an account with an AI provider. About 300 MB of memory for Sara herself.</Requires>
-  <Config Name="Web UI port" Target="7860" Default="7860" Mode="tcp" Description="Sara's web address port." Type="Port" Display="always" Required="true" Mask="false">7860</Config>
+  <Requires>An AI model: Ollama (another container or machine) or an account with an AI provider. About 300 MB of memory for Noetrel itself.</Requires>
+  <Config Name="Web UI port" Target="7860" Default="7860" Mode="tcp" Description="Noetrel's web address port." Type="Port" Display="always" Required="true" Mask="false">7860</Config>
   <Config Name="Data" Target="/data" Default="/mnt/user/appdata/sara" Mode="rw" Description="Her data: database, memories, keys (encrypted), photos and backups. Back it up." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/sara</Config>
   <Config Name="Secure cookies" Target="SARA_SECURE_COOKIES" Default="0" Mode="" Description="1 when you reach her through HTTPS (a reverse proxy)." Type="Variable" Display="advanced" Required="false" Mask="false">0</Config>
   <Config Name="Trust proxy" Target="SARA_TRUST_PROXY" Default="0" Mode="" Description="1 when a reverse proxy in front of her sets X-Forwarded-For." Type="Variable" Display="advanced" Required="false" Mask="false">0</Config>

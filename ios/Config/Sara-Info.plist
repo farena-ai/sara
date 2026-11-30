@@ -10,6 +10,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>sara</string>
+				<string>noetrel</string>
 			</array>
 		</dict>
 	</array>
@@ -17,7 +18,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>To save a place for reminders like "when I get to the store". Your location stays on this iPhone.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>To remind you when you arrive at or leave a place you saved, even when Sara is closed. Your location stays on this iPhone: Sara only tells your server "arrived at Store".</string>
+	<string>To remind you when you arrive at or leave a place you saved, even when Noetrel is closed. Your location stays on this iPhone: Noetrel only tells your server "arrived at Store".</string>
 	<!-- Live calls keep going with the screen locked (Phase 18). They are CallKit calls (no PushKit, so no voip mode). -->
 	<key>UIBackgroundModes</key>
 	<array>

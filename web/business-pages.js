@@ -18,7 +18,7 @@ export function createPages({ api, run, host, ask }) {
   const aside = element('aside', undefined, 'tp-aside');
   const search = element('label', t('Search pages')); const query = element('input'); query.id = 'tp-search'; query.type = 'search'; query.maxLength = 200; query.dataset.tip = t('Finds pages whose title or text contains these words.'); search.append(query);
   const create = button(t('New page'), () => edit(null)); create.id = 'tp-new';
-  const draft = button(t('Draft a page with Sara'), () => ask(null, t('Draft a team page about: '))); draft.id = 'tp-draft';
+  const draft = button(t('Draft a page with the assistant'), () => ask(null, t('Draft a team page about: '))); draft.id = 'tp-draft';
   const mentions = element('div', undefined, 'tp-mentions'); mentions.id = 'tp-mentions';
   const list = element('div', undefined, 'tp-list'); list.id = 'tp-list';
   aside.append(element('h2', t('Team pages')), search, create, draft, mentions, list);
@@ -60,7 +60,7 @@ export function createPages({ api, run, host, ask }) {
     if (can.edit()) actions.append(button(t('Edit'), () => edit(page)));
     actions.append(button(t('History'), () => run(history)));
     for (const [format, label] of [['md', t('Export Markdown')], ['pdf', t('Export PDF')]]) { const a = element('a', label, 'button'); a.href = `/api/business${base()}/${page.id}/export?format=${format}`; a.setAttribute('download', ''); actions.append(a); }
-    actions.append(button(t('Ask Sara about this page'), () => ask(page, t('Summarize this page and its open comments.'))));
+    actions.append(button(t('Ask the assistant about this page'), () => ask(page, t('Summarize this page and its open comments.'))));
     if (can.remove()) actions.append(button(t('Delete page'), () => run(remove), 'danger'));
     const body = element('div', page.body, 'tp-body'); body.id = 'tp-body';
     const thread = element('section', undefined, 'tp-comments'); thread.append(element('h3', t('Comments')));
@@ -97,7 +97,7 @@ export function createPages({ api, run, host, ask }) {
     const save = element('button', current ? t('Save changes') : t('Create page'), 'primary'); save.type = 'submit';
     const cancel = button(t('Cancel'), () => (page ? run(() => open(page.id)) : main.replaceChildren()));
     form.append(element('h2', current ? t('Edit page') : t('New page')), titleLabel, bodyLabel, save, cancel);
-    if (initial) form.insertBefore(element('p', t('Sara drafted this. Nothing is saved until you choose Create page.'), 'step-guidance'), titleLabel);
+    if (initial) form.insertBefore(element('p', t('The assistant drafted this. Nothing is saved until you choose Create page.'), 'step-guidance'), titleLabel);
     form.onsubmit = event => { event.preventDefault(); void run(async () => {
       const saved = current ? await api(`/workspaces/${workspace}/pages/${current.id}`, { title: title.value, body: body.value, revision: current.revision }) : await api(base(), { title: title.value, body: body.value });
       await open(saved.id);

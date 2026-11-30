@@ -89,8 +89,8 @@ done…** and **+ → Repeat this…**. The table is generated from the same lis
 | `/remember` | Save a note in her memory | You, in your own chats |
 | `/problems` | The latest type errors in this chat’s project (check, on, off) | You, in your own chats |
 | `/help` | What you can do here | You and household members |
-| `/bug` | Report a problem to the people who make Sara | You and household members |
-| `/idea` | Suggest something to the people who make Sara | You and household members |
+| `/bug` | Report a problem to the people who make Noetrel | You and household members |
+| `/idea` | Suggest something to the people who make Noetrel | You and household members |
 <!-- appmenu:end -->
 
 **Who is who is checked by Sara every time.** The menus only decide what people see: Telegram and
@@ -147,7 +147,7 @@ couldn't be), the list of commands with who may use each, and **Register menus n
 
 ### Owner to-do: register the menus on your real bots
 
-1. Update Sara, then open **Settings → Connections → Apps and services → Telegram** and **→ Discord** and check that
+1. Update Noetrel, then open **Settings → Connections → Apps and services → Telegram** and **→ Discord** and check that
    each card says *Menu set … ago*. If it says *Couldn't set the command menu*, press **Register
    menus now** and read the reason (usually the bot isn't connected).
 2. **Telegram:** open the chat with your bot on your phone and type `/`: the list should appear.
@@ -377,7 +377,7 @@ this computer); nothing starts until you confirm it.
 
 ## Signal, and long jobs on chat plugins (2.50.0)
 
-Signal comes with Sara as a plugin (Settings → Connections → Apps and services → Signal): see [SIGNAL.md](SIGNAL.md). It
+Signal comes with Noetrel as a plugin (Settings → Connections → Apps and services → Signal): see [SIGNAL.md](SIGNAL.md). It
 uses the same commands, sessions, channel project (*Signal*), keep-up, pictures and files, steer and
 queue as Telegram, with these differences: you link your chat with `/link` and a code from the
 plugin's settings, your safety number is remembered (a changed one pauses her tools there until you
@@ -401,7 +401,7 @@ reach her.
 
 ## WhatsApp (2.55.0)
 
-WhatsApp comes with Sara as a plugin (Settings → Connections → Apps and services → WhatsApp), off until you add it: see
+WhatsApp comes with Noetrel as a plugin (Settings → Connections → Apps and services → WhatsApp), off until you add it: see
 [WHATSAPP.md](WHATSAPP.md). It uses Meta's official WhatsApp Business service with your own Meta
 account and number, through a guided ten-step setup that checks each step. It uses the same
 commands, sessions and `/link` as Signal, with these differences: Meta only lets her write first
@@ -411,7 +411,7 @@ you list other numbers; no groups or voice replies.
 
 ## Matrix (2.55.1)
 
-Matrix comes with Sara as a plugin (Settings → Connections → Apps and services → Matrix), off until you add it: see
+Matrix comes with Noetrel as a plugin (Settings → Connections → Apps and services → Matrix), off until you add it: see
 [MATRIX.md](MATRIX.md). She has a Matrix account of her own and talks with you in a room **without
 end-to-end encryption** from Element or any Matrix app; in an encrypted room she says once that she
 can't read it. Her password is used once to log her in and never kept. Commands work typed or with her
@@ -421,7 +421,7 @@ when mentioned. Sessions file into the *Matrix* project.
 
 ## Slack (EC1, not yet tried for real)
 
-Slack comes with Sara as a plugin (Settings → Connections → Apps and services → Slack), off until you add it: see
+Slack comes with Noetrel as a plugin (Settings → Connections → Apps and services → Slack), off until you add it: see
 [SLACK.md](SLACK.md). You create a small Slack app of your own from a manifest the card shows; it uses
 Socket Mode, so Sara needs no public address. Her DM is your own chat (tools, files both ways, a progress
 message with ⏹); her requests for your OK come as **Allow / Deny** buttons only you can answer. A thread in
@@ -431,7 +431,7 @@ commands work. Sessions file into the *Slack* project.
 
 ## Microsoft Teams (EC7, not yet tried for real)
 
-Microsoft Teams comes with Sara as a plugin (Settings → Connections → Apps and services → Microsoft Teams), off until you add
+Microsoft Teams comes with Noetrel as a plugin (Settings → Connections → Apps and services → Microsoft Teams), off until you add
 it: see [TEAMS.md](TEAMS.md). You make a free Azure Bot and upload a Teams app package the card builds.
 Teams must reach Sara at a public https address (your domain, or the Tailscale Funnel door or a tunnel;
 the card says which); Sara checks Microsoft's signature on every call. Her personal chat is your own chat
@@ -442,7 +442,7 @@ Sessions file into the *Teams* project.
 
 ## Mattermost (T119, not yet tried for real)
 
-Mattermost comes with Sara as a plugin (Settings → Skills & tools → Plugins → *Comes with Sara* → Add
+Mattermost comes with Noetrel as a plugin (Settings → Skills & tools → Plugins → *Comes with Sara* → Add
 Mattermost), off until you add it. She uses **a bot account of her own** on your Mattermost server
 (System Console → Integrations → Bot Accounts; never your own account), and Sara keeps an outbound
 WebSocket to the server, so the server never has to reach Sara. On the plugin's card: *Her Mattermost
@@ -461,7 +461,7 @@ in a direct message. Mattermost eats unknown `/commands`, so say her name first:
 
 ## Google Chat (T119, not yet tried for real)
 
-Google Chat comes with Sara as a plugin (Settings → Skills & tools → Plugins → *Comes with Sara* → Add
+Google Chat comes with Noetrel as a plugin (Settings → Skills & tools → Plugins → *Comes with Sara* → Add
 Google Chat), off until you add it. You make a Chat app in **your own Google Cloud project** (free; the
 Chat app needs a Google Workspace account) with a **service account of her own**. Google Chat calls
 Sara: Sara needs a public https address (your own domain, or Tailscale Funnel), and checks Google's
@@ -498,7 +498,7 @@ across on that page. An admin can pin work mode on for a whole business server. 
 
 ## iMessage (2.55.2)
 
-iMessage comes with Sara as a plugin (Settings → Connections → Apps and services → iMessage), off until you add it: see
+iMessage comes with Noetrel as a plugin (Settings → Connections → Apps and services → iMessage), off until you add it: see
 [IMESSAGE.md](IMESSAGE.md). It needs **a Mac of yours** running BlueBubbles, signed in to Messages with
 **an Apple ID of her own** (Sara refuses to run on your own Apple ID). BlueBubbles rings Sara when a
 message comes (an unsigned "doorbell" that only carries ids; the plugin fetches each message itself),

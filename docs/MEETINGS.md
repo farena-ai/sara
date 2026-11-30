@@ -9,7 +9,7 @@ attendees that waits for you to press *Send*. Three ways in, all in the Library 
 
 - **Record this computer** (the Windows and Mac apps): your microphone and the computer's sound, so a Zoom,
   Teams or Meet call on this computer is captured without a bot joining it.
-- **A meeting room** in Sara, for people in the same room (or on another call with a Sara device on
+- **A meeting room** in Sara, for people in the same room (or on another call with a Noetrel server device on
   speaker).
 - **Notes from a recording**: a recorded call or meeting (WAV, MP3, M4A, MP4, WebM, OGG), for example
   a Discord voice call you recorded, or a memo from your phone.
@@ -44,9 +44,9 @@ first. With **Settings → Voice → Meetings → Remind me to tell everyone** o
 shows the line to say (*"I'm recording this call so my assistant can take notes. Is that OK?"*) and
 Sara says it out loud when the recording starts; say it on the call yourself, since your microphone
 is what the others hear. **Stop and write the notes** hands the file to the page, which sends it to
-your Sara server in parts and asks the app to delete its copy (leftovers are deleted after a week).
+your Noetrel server in parts and asks the app to delete its copy (leftovers are deleted after a week).
 **On a Mac** (U2.7) it is the same card: the microphone (left) and the Mac's own sound through
-ScreenCaptureKit (right; the Sara app's own sound is left out) in `~/Library/Application Support/<app>/meetings`.
+ScreenCaptureKit (right; the Noetrel app's own sound is left out) in `~/Library/Application Support/<app>/meetings`.
 macOS asks once for the microphone and once for **Screen & System Audio Recording** (System Settings → Privacy
 & Security). Without that second permission only your microphone is recorded and the card says how to allow
 it. Phones don't record this way; use a recording or a room there.
@@ -77,7 +77,7 @@ Lines are named **Speaker 1**, **Speaker 2**… and carry their time in the reco
 
 ## Hearing: on this computer first
 
-Meetings are heard with the hearing engine on your Sara server whenever it's installed, even if chat
+Meetings are heard with the hearing engine on your Noetrel server whenever it's installed, even if chat
 uses a cloud speech service. A cloud engine (your Speech API or Grok voice) hears meetings only when
 **Settings → Voice → Meetings → Let a cloud engine hear meetings** is on; otherwise *Meetings…* says
 why it can't start. Private local mode still allows only the engine on this computer. Long
@@ -87,7 +87,7 @@ turned into WAV there first), so up to 3 hours works with any engine.
 ## In the room
 
 Each device listens hands-free like a call (it notices when someone starts and stops talking). What
-was said goes to your Sara server, is turned into text with your hearing engine (*Settings → Voice →
+was said goes to your Noetrel server, is turned into text with your hearing engine (*Settings → Voice →
 Speech to text*) and shows up as a line, named by the device. If someone calls her by name ("Sara,
 what did we decide about the place?"), she answers in a sentence or two from what was said, and that
 device speaks it. She answers one thing at a time, at most 20 times in a meeting, and she doesn't use
@@ -176,7 +176,7 @@ Sara does not join Discord voice channels yet. Since March 2026 Discord requires
 connection, bots included, to use its end-to-end encryption (DAVE, built on MLS) on top of its voice
 gateway, UDP transport encryption and Opus audio. Doing that well means either a large amount of
 cryptography code in Sara or native add-on libraries that would have to be built for every platform
-Sara runs on. Until that is decided, record the call (Discord's own clients, OBS or a recording bot
+Noetrel runs on. Until that is decided, record the call (Discord's own clients, OBS or a recording bot
 you trust) with everyone's agreement and use **Notes from a recording**. Sara's Discord chat bridge
 (text, voice notes, files) is not affected.
 

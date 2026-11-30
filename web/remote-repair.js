@@ -203,7 +203,7 @@ function askForm(link, name, draft) {
   acts.append(go);
   if (draft) acts.append(btn(t('Not now'), 'ghost small', act(() => call(`/requests/${draft.id}`, { method: 'DELETE' }))));
   const nodes = [
-    el('p', 'small', t('{name}’s {brand} can then read your {brand}’s health and problem list (private things removed) and suggest fixes that your {brand} checks and runs herself: fixes from her own list, learning a skill, a few settings, and code changes she writes and tests herself. No commands, files, passwords or remote control.', { name })),
+    el('p', 'small', t('{name}’s {brand} can then read your {brand}’s health and problem list (private things removed) and suggest fixes that your {brand} checks and runs itself: fixes from its own list, learning a skill, a few settings, and code changes it writes and tests itself. No commands, files, passwords or remote control.', { name })),
     el('p', 'small muted', t('Code changes always ask you on their own. Stop and Revoke work at any time; each step can be undone here.')),
     what,
     hours,
@@ -376,7 +376,7 @@ async function lookPanel(link, name, pass) {
     const p = document.querySelector('#msgs-panel');
     if (p) p.hidden = true;
   }, t('Sent. {name}’s {brand} checks every step and {name} approves it.', { name })));
-  nodes.push(note, el('p', 'small muted', pass.scope === 'look' ? t('This pass is for looking only: {name} can give a new one that allows fixing.', { name }) : t('Only fixes from the list, learning a skill, a few settings and code change requests. {name}’s {brand} checks each step again and runs it herself.', { name })), send);
+  nodes.push(note, el('p', 'small muted', pass.scope === 'look' ? t('This pass is for looking only: {name} can give a new one that allows fixing.', { name }) : t('Only fixes from the list, learning a skill, a few settings and code change requests. {name}’s {brand} checks each step again and runs it itself.', { name })), send);
   paint();
   panel(...nodes);
 }

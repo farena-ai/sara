@@ -8,6 +8,7 @@
 // Microsoft account). It runs inside the same sandbox as her commands (bubblewrap on Linux), and
 // all its traffic goes through a guard (src/browser-guard.ts) that lets it reach only previews,
 // plus public sites when web access is allowed. It closes after the turn or 5 idle minutes.
+import { BRAND } from './identity.ts';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { chownSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,9 +38,9 @@ export interface BrowserInfo {
 }
 
 const HOW: Record<string, string> = {
-  linux: 'Sara downloads one herself the first time she needs it (Chromium headless shell, about 110 MB, into her own data folder; no system packages, no root). An administrator can also put one in /opt/sara-browser with deploy/install-browser.sh.',
-  win32: 'Microsoft Edge comes with Windows; if it was removed, install it again from microsoft.com/edge and restart Sara.',
-  darwin: 'Install Google Chrome, Microsoft Edge or Chromium into Applications, then restart Sara.',
+  linux: `${BRAND} downloads one by itself the first time it is needed (Chromium headless shell, about 110 MB, into its own data folder; no system packages, no root). An administrator can also put one in /opt/sara-browser with deploy/install-browser.sh.`,
+  win32: `Microsoft Edge comes with Windows; if it was removed, install it again from microsoft.com/edge and restart ${BRAND}.`,
+  darwin: `Install Google Chrome, Microsoft Edge or Chromium into Applications, then restart ${BRAND}.`,
 };
 
 /** Finds a browser for testing (SARA_BROWSER overrides; Sara's own download comes last). */

@@ -1,6 +1,6 @@
 # Code of conduct
 
-Sara is built by people with different backgrounds, skills and opinions. This page says how we
+Noetrel is built by people with different backgrounds, skills and opinions. This page says how we
 treat each other in this project: in issues, pull requests, discussions and anywhere else we talk
 about it.
 
@@ -25,7 +25,7 @@ about it.
 - Sharing sexual content involving minors, in any form. This is reported to the authorities.
 - Repeatedly pushing a point after people have asked you to stop.
 
-Sara is a companion app and some people use her for adult conversation on their own servers. That
+Noetrel is a companion app and some people use it for adult conversation on their own servers. That
 is their private business. This project's shared spaces stay professional: keep adult content out
 of issues, pull requests, screenshots and test data.
 

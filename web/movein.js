@@ -1604,7 +1604,7 @@ const KIND_NAME = {
 const KIND_TIP = {
   provider: () => t('A model service the old agent used. Confirm adds it to {brand} with an empty key: paste your own key in Settings → Models & usage. Pick another kind if the match is wrong.'),
   'sign-in': () => t('The old agent signed in to a subscription. Confirm adds Sara\'s own sign-in for it; you sign in again with your account.'),
-  local: () => t('Models on the old computer or your home network. Sara adds them only if her server can reach that address.'),
+  local: () => t('Models on the old computer or your home network. Sara adds them only if the server can reach that address.'),
   voice: () => t('Her old voice. Confirm switches Sara to the same service and voice when she has it; paste that service\'s key in Settings → Voice.'),
   channel: () => t('Where you talked to the old agent. Sara never connects a channel by herself: confirm puts the reconnect steps in your report. Stop the old bot first, or both of us will answer.'),
   peer: () => t('Another agent the old one talked to. It is never connected by a move-in: add it again in Settings → Other agents with a new key.'),
@@ -1756,7 +1756,7 @@ function configCard(p) {
     for (const x of p.steps) ol.append(el('li', '', x));
     c.append(ol);
   }
-  if (p.reach === 'yes') c.append(el('p', 'small mi-staged', t('✓ Sara reaches this address from her server.')));
+  if (p.reach === 'yes') c.append(el('p', 'small mi-staged', t('✓ Sara reaches this address from the server.')));
   c.append(decisionRow(p, 'config'));
   const go = pageButton(p.page, t('Open in Settings'));
   if (go) c.append(go);

@@ -50,7 +50,7 @@ async function events(res: Response) {
 test('serves the web UI with security headers and blocks path traversal', async () => {
   const res = await call('/');
   assert.equal(res.status, 200);
-  assert.match(await res.text(), /<title>Sara<\/title>/);
+  assert.match(await res.text(), /<title>Noetrel<\/title>/);
   assert.match(res.headers.get('content-security-policy') ?? '', /default-src 'self'/);
   const trav = await call('/..%2f..%2fpackage.json');
   assert.doesNotMatch(await trav.text(), /"devDependencies"/);

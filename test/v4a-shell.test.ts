@@ -149,7 +149,7 @@ test('V4a name: her chosen name everywhere she is named (header, sidebar, compos
   // re-walks the page and a MutationObserver follows every later change, attributes included.
   for (const sel of ['#sidebar', '.brand-name', '.side-her', '#chat-head', '#composer', '#input', '#v4-strip', '.v4-word-name', '#v4-glance', '#cmdbar']) assert.ok(!raw.includes(`'${sel}'`), `${sel} is not raw`);
   assert.match(naming, /const ATTRS = \['placeholder', 'title', 'aria-label'/, 'the composer placeholder and tooltips follow');
-  assert.match(naming, /document\.title = identity\.name;/, 'the page title');
+  assert.match(naming, /const title = known \? identity\.name : withBrand\('\{brand\}'\);\s*document\.title = title;/, 'the page title (the product until she is known, T126)');
   assert.ok(naming.includes("document.dispatchEvent?.(new CustomEvent('sara-identity'"), 'a rename tells the parts that build her name in code');
   assert.match(web('her-panel.js'), /addEventListener\('sara-identity', \(\) => \{\s*renderHer\(\);\s*renderConv\(\);/, 'her panel title (and its conversation facts) follow a rename');
   assert.match(naming, /observer\.observe\(document\.body, \{ childList: true, subtree: true, characterData: true, attributes: true/);

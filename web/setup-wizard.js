@@ -639,7 +639,9 @@ export function initSetupWizard(c) {
         if (su.who === 'gallery') {
           if (!su.gallery) return ($('#su-error').textContent = t('Pick a character (or choose Keep).'));
           const g = (await galleryList()).find((x) => x.id === su.gallery);
-          const r = await api('/character/import', { method: 'POST', body: { file: g.file, look: false, voice: false } });
+          let r = await api('/character/import', { method: 'POST', body: { file: g.file, look: false, voice: false } });
+          // T126: the name the owner just gave her stays; the character brings its personality.
+          if (state.keepName && r.persona?.name !== state.keepName) r = await api('/persona/name', { method: 'POST', body: { name: state.keepName } });
           setIdentity(r.persona);
           su.changed = true;
         }

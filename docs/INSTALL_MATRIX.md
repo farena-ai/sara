@@ -21,7 +21,7 @@ the existing install (data kept), and the preflight port card.
 ## Windows
 
 <!-- windows -->
-Windows 11 Pro (build 26300), 2026-11-19: the **TestInstall** build of this commit's `sara.iss` ("Sara update test":
+Windows 11 Pro (build 26300), 2026-11-19: the **TestInstall** build of this commit's `sara.iss` ("Noetrel update test":
 its own AppId, folders and data, never the real Sara), compiled with ISCC over a staged 2.65 package whose server
 files were refreshed from this worktree. Silent per-user installs (`/CURRENTUSER /MODE=user /PORT=8795`) driven by
 a script; the real Sara's uninstall entries were read before and after and did not change. Windows Sandbox is not

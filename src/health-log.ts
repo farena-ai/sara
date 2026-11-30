@@ -13,6 +13,7 @@
 // Chat lines that logged something are marked `meta.health` and stay out of memory and Ask about
 // anything; the Ask "health" source only answers in a private chat with "include health" on.
 // Reading tools answer only to a local model unless the person allowed a cloud model for health.
+import { BRAND } from './identity.ts';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -343,7 +344,7 @@ export class HealthLog {
     const stamp = (iso: string) => iso.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const esc = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
     const end = new Date(Date.parse(a.when) + 3_600_000).toISOString();
-    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sara//Health//EN', 'BEGIN:VEVENT', `UID:health-${a.id}-${stamp(a.at)}@sara`, `DTSTAMP:${stamp(this.#now().toISOString())}`, `DTSTART:${stamp(a.when)}`, `DTEND:${stamp(end)}`, `SUMMARY:${esc(a.title)}`, ...(a.where ? [`LOCATION:${esc(a.where)}`] : []), ...(a.questions.length ? [`DESCRIPTION:${esc(a.questions.map((q) => `- ${q}`).join('\n'))}`] : []), 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${BRAND}//Health//EN`, 'BEGIN:VEVENT', `UID:health-${a.id}-${stamp(a.at)}@sara`, `DTSTAMP:${stamp(this.#now().toISOString())}`, `DTSTART:${stamp(a.when)}`, `DTEND:${stamp(end)}`, `SUMMARY:${esc(a.title)}`, ...(a.where ? [`LOCATION:${esc(a.where)}`] : []), ...(a.questions.length ? [`DESCRIPTION:${esc(a.questions.map((q) => `- ${q}`).join('\n'))}`] : []), 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
   }
 
   // ---------------------------------------------------------------- symptoms, mood, sleep, measurements

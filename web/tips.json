@@ -1198,7 +1198,7 @@
       "care"
     ],
     "os-bucket": [
-      "The bucket name you made for Sara's backups.",
+      "The bucket name you made for {brand}'s backups.",
       "care"
     ],
     "os-region": [
@@ -2404,7 +2404,7 @@
       "move-in"
     ],
     "dh-updates": [
-      "Get the newest version. A backup is made first, and Sara goes back by herself if the update doesn’t start.",
+      "Get the newest version. A backup is made first, and {brand} goes back by itself if the update doesn’t start.",
       "care"
     ],
     "dh-usage": [

@@ -9,22 +9,25 @@ the rules there change often.
 
 - **Rule 6, new projects:** projects **younger than three months** (counted from their first
   public presence, such as the first git commit or a social media post) may only be shared in the
-  current **"New Project Megathread"** (a new one each Friday), as a top-level comment. Sara's
-  first commit is dated 2026-10-24, so until at least **2027-01-24** she goes in the megathread,
-  not as her own post. A separate post before then will be removed.
+  current **"New Project Megathread"** (a new one each Friday), as a top-level comment. Noetrel's
+  first commit is dated 2026-10-24, so until at least **2027-01-24** it goes in the megathread,
+  not as its own post. A separate post before then will be removed.
 - **AI involvement:** the subreddit's bot removes most new posts until the poster replies to it
   saying how AI was involved (even "not at all"). Answer honestly and specifically.
-- Posts must be about self-hosting; mobile apps only as companions to a self-hosted backend (Sara
+- Posts must be about self-hosting; mobile apps only as companions to a self-hosted backend (Noetrel
   fits); no affiliate links or hosting ads; content in English.
 
-## Megathread comment (use now, while Sara is under three months old)
+## Megathread comment (use now, while Noetrel is under three months old)
 
-> **Sara: a self-hosted AI companion that's also a coding partner (MIT, Node, zero runtime
-> dependencies)**
+The old `sara` command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara`
+image keep working.
+
+> **Noetrel: a self-hosted AI companion (Sara by default) that's also a coding partner (MIT, Node,
+> zero runtime dependencies)**
 >
-> GitHub: https://github.com/farena-ai/sara · Demo: https://demo.sara.backstagecoding.com
+> GitHub: https://github.com/farena-ai/noetrel · Demo: https://demo.sara.backstagecoding.com
 >
-> Sara runs on your own Linux server (one-line installer or Docker), or on Windows/macOS with a
+> Noetrel runs on your own Linux server (one-line installer or Docker), or on Windows/macOS with a
 > desktop installer. One owner per server; chats, memories and keys stay in one folder there,
 > with daily backups and one-command restore.
 >
@@ -37,7 +40,7 @@ the rules there change often.
 > - A safety layer that can't be switched off (AI disclosure, crisis resources, approvals).
 >
 > Results I ran myself, with scripts in the repo (qwen3.8 27B on one RTX 5090): 14 small
-> multi-file coding tasks with hidden tests, 11/14 with her tools vs 12/14 for the same model
+> multi-file coding tasks with hidden tests, 11/14 with its tools vs 12/14 for the same model
 > with every file pasted in and no tools; HumanEval 158/164 vs 161/164. So the tools don't add
 > points on these small sets yet; details and caveats in docs/RESULTS.md.
 >
@@ -51,7 +54,7 @@ the rules there change often.
 
 ## Full post (only after the three-month mark, i.e. 2027-01-24 or later)
 
-**Title:** `Sara: self-hosted AI companion and coding partner (MIT, local models, zero dependencies)`
+**Title:** `Noetrel: self-hosted AI companion and coding partner (MIT, local models, zero dependencies)`
 
 **Flair:** the one for a project release (check the current list).
 

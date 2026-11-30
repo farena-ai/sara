@@ -92,7 +92,7 @@ short JSON note (`type: "sara.hook.delivery"`: the webhook, the event, the summa
 to an `https` address, signed the Standard Webhooks way with its own `whsec_` secret (shown once).
 Only public addresses: not this computer, the home network, Tailscale or link-local addresses
 (checked again for every name it resolves to); no redirects are followed; one try. For local
-testing only, start Sara with `SARA_HOOKS_LOCAL_TARGETS=1` to allow `http://127.0.0.1:<port>`.
+testing only, start Noetrel with `SARA_HOOKS_LOCAL_TARGETS=1` to allow `http://127.0.0.1:<port>`.
 
 ## Limits and the log
 

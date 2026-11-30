@@ -1,11 +1,11 @@
 # WhatsApp (2.55.0)
 
 Text her on WhatsApp. Sara uses Meta's **official** WhatsApp Business service (the Cloud API) with a
-Meta account and a phone number **you** own. There is no Sara account, relay or hub in between:
+Meta account and a phone number **you** own. There is no Noetrel account, relay or hub in between:
 Meta calls your Sara directly, and Sara calls Meta directly. The design is
 [design/WHATSAPP.md](design/WHATSAPP.md).
 
-WhatsApp comes with Sara as a plugin and stays **off until you add it**. Unofficial WhatsApp Web
+WhatsApp comes with Noetrel as a plugin and stays **off until you add it**. Unofficial WhatsApp Web
 clients are refused: Meta bans the numbers they use.
 
 ## Before you start: Meta's rules
@@ -42,7 +42,7 @@ shows the Meta screen you need and *This screen looks different?* if Meta has mo
    number and the code WhatsApp sends you.
 5. **Make a key that doesn't expire**: Business settings → System users → Add (sara, Admin) → Assign
    assets (the app and the WhatsApp account, Full control) → Generate token → expiry *Never* →
-   `whatsapp_business_messaging` and `whatsapp_business_management`. The key goes into Sara's vault
+   `whatsapp_business_messaging` and `whatsapp_business_management`. The key goes into Noetrel's vault
    and is never shown again.
 6. **Copy the app's secret**: App settings → Basic → App secret. Sara uses it to check that every
    message really comes from Meta (`X-Hub-Signature-256`). It stays in the vault; the WhatsApp

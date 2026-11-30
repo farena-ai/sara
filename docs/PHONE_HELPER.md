@@ -9,7 +9,7 @@ why, with **Allow once** and **Deny**. Nothing is taken in the background or wit
 ## Switch it on (each device separately)
 
 1. Sign the phone in to Sara (Settings → Devices and sign-in → *Add a phone or computer*, scan the
-   code), in the Sara app or the phone's browser.
+   code), in the Noetrel app or the phone's browser.
 2. **On that phone**, open Settings → Devices and sign-in → *Phone as a helper* and tick **Sara may
    ask this device for its camera, location or screen**.
 

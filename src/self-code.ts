@@ -119,8 +119,8 @@ export function installInfo(o: { root: string; env?: NodeJS.ProcessEnv; platform
   const base = { root: o.root, git, mode } as const;
   const no = (kind: InstallKind, why: string): InstallInfo => ({ kind, level3: false, why, ...base });
   const ch = detectChannel({ env, platform, root: o.root, exists });
-  if (ch === 'docker') return no('container', en("She runs from a container image here: a change to her code would be lost the next time the image is pulled or the container is made again. She can send the problem to the {brand} developers instead."));
-  if (ch === 'homebrew' || ch === 'winget') return no('package', en('A package manager installed her here and owns these files: it would undo a change at its next upgrade. She can send the problem to the {brand} developers instead.'));
+  if (ch === 'docker') return no('container', en("{brand} runs from a container image here: a change to its code would be lost the next time the image is pulled or the container is made again. She can send the problem to the {brand} developers instead."));
+  if (ch === 'homebrew' || ch === 'winget') return no('package', en('A package manager installed {brand} here and owns these files: it would undo a change at its next upgrade. She can send the problem to the {brand} developers instead.'));
   if (ch === 'desktop-app' || (platform === 'win32' && (env.SARA_MODE === 'user' || env.SARA_MODE === 'service' || env.SARA_INSTALLED === '1'))) return no(platform === 'darwin' ? 'desktop-mac' : 'desktop-windows', en("This is the desktop app: apps are repaired by reinstalling or going back to the previous version, never by changing their code. She can send the problem to the {brand} developers instead."));
   if (ch === 'installer' && platform === 'linux') {
     // rootapply: the root helper applies an approved change to the read-only copy (deploy/lib-selfcode.sh).
@@ -128,8 +128,8 @@ export function installInfo(o: { root: string; env?: NodeJS.ProcessEnv; platform
     if (h?.on && h.src) return { kind: 'server', level3: true, root: o.root, git: false, mode: 'root-helper', from: h.src };
     if (h) return no('server', en("Code changes from Sara are off on this server. The switch above turns them back on (unless the administrator locked it; on the server: sudo sara selfcode on). She can send the problem to the {brand} developers instead."));
   }
-  if (ch === 'installer') return no('server', en('This server runs her from a read-only copy that the installer made (only sudo sara update changes it), so she cannot change her own code here. She can send the problem to the {brand} developers instead.'));
-  if (!writable(o.root) || !writable(join(o.root, 'src'))) return no('source', en("Her source folder isn't writable by the account she runs as, so she cannot change her own code here. She can send the problem to the {brand} developers instead."));
+  if (ch === 'installer') return no('server', en('This server runs {brand} from a read-only copy that the installer made (only sudo sara update changes it), so she cannot change its code here. She can send the problem to the {brand} developers instead.'));
+  if (!writable(o.root) || !writable(join(o.root, 'src'))) return no('source', en("{brand}'s source folder isn't writable by the account it runs as, so she cannot change its code here. She can send the problem to the {brand} developers instead."));
   return { kind: 'source', level3: true, ...base };
 }
 
@@ -695,7 +695,7 @@ export class SelfCode {
 
   #assertAvailable(): InstallInfo {
     const i = this.info();
-    if (!i.level3) throw new SelfCodeError(409, i.why ?? en('She cannot change her own code on this install.'));
+    if (!i.level3) throw new SelfCodeError(409, i.why ?? en('She cannot change {brand}\'s code on this install.'));
     return i;
   }
 
@@ -885,7 +885,7 @@ export class SelfCode {
     const id = this.#insert(request);
     try {
       this.#recheck(patch);
-      if (!this.fits(patch)) throw new SelfCodeError(409, en('Her code changed since this was prepared, so it no longer fits. Ask her again.'));
+      if (!this.fits(patch)) throw new SelfCodeError(409, en('{brand}\'s code changed since this was prepared, so it no longer fits. Ask her again.'));
     } catch (err) {
       this.#set(id, { status: 'refused', note: (err as Error).message });
       this.#audit('adopt', 'refused', id, (err as Error).message);
@@ -903,7 +903,7 @@ export class SelfCode {
       if (existsSync(wd)) removeWorkdir(this.#d.root, wd);
       makeWorkdir(this.#d.root, wd, { git: info.git, ...(info.from ? { from: info.from } : {}) });
       if (!applyPatchTo(wd, patch).ok) {
-        this.#set(id, { status: 'failed', note: en('Her code changed since this was prepared, so it no longer fits. Ask her again.') });
+        this.#set(id, { status: 'failed', note: en('{brand}\'s code changed since this was prepared, so it no longer fits. Ask her again.') });
         return this.get(id)!;
       }
       const deadline = Date.now() + this.settings().minutes * 60_000;
@@ -998,9 +998,9 @@ export class SelfCode {
       throw err;
     }
     if (!applyPatchTo(this.#d.root, patch, { dryRun: true }).ok) {
-      this.#set(id, { status: 'failed', note: en('Her code changed since this was prepared, so it no longer fits. Ask her again.') });
+      this.#set(id, { status: 'failed', note: en('{brand}\'s code changed since this was prepared, so it no longer fits. Ask her again.') });
       this.#audit('apply', 'failed', id);
-      throw new SelfCodeError(409, en('Her code changed since this was prepared, so it no longer fits. Ask her again.'));
+      throw new SelfCodeError(409, en('{brand}\'s code changed since this was prepared, so it no longer fits. Ask her again.'));
     }
     const snap = this.#snapshot(String(id), files.map((f) => f.path));
     applyPatchTo(this.#d.root, patch);
@@ -1175,7 +1175,7 @@ export class SelfCode {
           continue;
         }
         if (applyPatchTo(wd, this.#patch(id)).ok) ok.push(id);
-        else park(id, en('It no longer fits her code after the update to {version}.'), { version });
+        else park(id, en('It no longer fits {brand}\'s code after the update to {version}.'), { version });
       }
       if (!ok.length) return;
       const changed = [...new Set(ok.flatMap((id) => patchPaths(this.#patch(id))))];

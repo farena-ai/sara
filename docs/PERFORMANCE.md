@@ -26,7 +26,7 @@ the decoration plainly.
 | Cause | Measured | Change |
 |---|---|---|
 | Glass blur (`backdrop-filter`) on the header, sidebar, composer and her panel, over a page that moves (her orbs, the light field, streaming text) | Firefox: every change re-blurred the panels, ~60 ms a frame; removing the blur rules took frames from 63 ms to 6 ms | **Settings → Appearance → Glass blur**: *Auto* (default) is off in Firefox and on elsewhere; *On* / *Off* pick it. Off keeps the colors with slightly more solid panels (`web/smooth.js` `glassPlan`, `html[data-glass]` in `web/polish.css`). |
-| Three window-sized aurora layers drifting at full frame rate under the glass, beside the V4 light field | Firefox idle: 69 ms frames; with the aurora still: 6 ms | V4 palettes hold the aurora still; the light field (a quarter-size canvas) is the one moving layer, at 10 frames a second (15 while she works). Sara Classic keeps its drift. |
+| Three window-sized aurora layers drifting at full frame rate under the glass, beside the V4 light field | Firefox idle: 69 ms frames; with the aurora still: 6 ms | V4 palettes hold the aurora still; the light field (a quarter-size canvas) is the one moving layer, at 10 frames a second (15 while she works). Noetrel Classic keeps its drift. |
 | Page-wide `:has()` selectors (`html:has(dialog:modal)`, `body:has(#today[open])`) | Chromium: every DOM change re-checked them and invalidated every button and icon (13,500 button invalidations in 8 s of streaming); style work 2.6 s of 8 s | `html.modal-open` (set by `watchModal`) and `html.today-open` classes instead. Style work: 0.7 s of 8 s. |
 | A face orb per reply, each animating at 30 fps; a layout read per orb per frame; her state written to `<html>` on every activity event; a recolour (computed style read) on every `<html>` attribute change | Firefox: 40 ms frames from the orbs alone | Only the newest reply's face and the header orbs move (earlier faces hold a still frame); sizes come from a `ResizeObserver`; state and labels are written only when they change; recolour once a frame, only for colour attributes. |
 | A layout read (`scrollHeight`) after every streamed token, and an unconditional jump to the bottom | One forced layout per token | The reply renders once a frame; one read before and one scroll after, and only when he was at the bottom (`streamFrame`). Scrolling up to read now stays put while she streams. |
@@ -39,7 +39,7 @@ the decoration plainly.
 There is no disconnect overlay in the web app: the fog was a modal window's blurred backdrop
 (`dialog::backdrop` with `blur(6px)`) drawn over a page that was already slow, so the window took
 200-500 ms to show and to close, and the blur re-rendered with every change underneath. With glass blur
-off (Firefox by default) the backdrop is the plain scrim, and the Sara Classic aurora pauses while a
+off (Firefox by default) the backdrop is the plain scrim, and the Noetrel Classic aurora pauses while a
 window is open (`html.modal-open`, no page-wide `:has()`).
 
 ## Sending in a long chat (LAGFIX, 2026-11-20)

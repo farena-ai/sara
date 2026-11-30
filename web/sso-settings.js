@@ -24,7 +24,7 @@ export function ssoReasonText(reason) {
     state: t('The sign-in took too long or was started in another window. Start again.'),
     denied: t('The provider did not allow the sign-in (cancelled, or this account may not use the app).'),
     failed: t('The provider’s answer did not pass {brand}’s checks. Use Test sign-in in Settings for details.'),
-    unavailable: t('Sara could not reach the provider. Check the issuer URL and that the provider is running.'),
+    unavailable: t('{brand} could not reach the provider. Check the issuer URL and that the provider is running.'),
     no_account: t('This account is not linked to anyone here. Ask the owner to add your email in Settings → Connections → Devices and sign-in.'),
     group: t('This account is not in a group that may sign in as this person.'),
     disabled: t('This account is paused on this server.'),
@@ -40,7 +40,7 @@ export function ssoReasonText(reason) {
     nonce: t('The sign-in answer was replayed or mixed up. Start again.'),
     client: t('The provider refused the client ID or secret: copy them again.'),
     discovery: t('The provider’s discovery document could not be read: check the issuer URL.'),
-    network: t('Sara could not reach the provider. Check the issuer URL and that the provider is running.'),
+    network: t('{brand} could not reach the provider. Check the issuer URL and that the provider is running.'),
     incomplete: t('Fill in the issuer URL, client ID, client secret and this server’s address first.'),
   })[reason] ?? t('Sign-in did not work. Use your token or passkey.');
 }

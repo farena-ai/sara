@@ -45,7 +45,7 @@ computer.
 
 ## What the switch guarantees
 
-While it's on, **Sara's server only connects to this computer**: `127.0.0.0/8`, `::1` (and
+While it's on, **Noetrel's server only connects to this computer**: `127.0.0.0/8`, `::1` (and
 `::ffff:127.x.y.z`) and the name `localhost`. Every other address fails with "Blocked by private
 local mode" before anything is sent.
 
@@ -113,12 +113,12 @@ computer; otherwise it's skipped (it only ever adds protection).
   and most programs follow, but a program that ignores them can still connect. The same goes for
   add-on programs (MCP over stdio) on Windows and on Linux without bubblewrap. Leave *Allow internet
   access for shell commands* off, and approve commands yourself, if that matters to you.
-- **Other programs on the computer.** The switch covers Sara's server. Ollama itself, the operating
+- **Other programs on the computer.** The switch covers Noetrel's server. Ollama itself, the operating
   system (updates, time, telemetry), your web browser, the desktop app's web view (WebView2 or WebKit
   may check for their own updates) and anything else you run are outside Sara. To be sure nothing
   leaves, use your firewall or disconnect the computer.
 - **Coming in is still possible.** Phones and computers on your home network or Tailscale can still
-  open Sara on this computer if you set her up that way (*How you'll reach her*): they connect in,
+  open Noetrel on this computer if you set her up that way (*How you'll reach her*): they connect in,
   Sara doesn't reach out. Tailscale itself talks to its own servers; choose *Just this computer* for
   none of that.
 - **`localhost` is trusted as named.** The name `localhost` is allowed as written; the computer's

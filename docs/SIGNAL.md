@@ -1,6 +1,6 @@
 # Signal
 
-Text Sara on Signal the way you text her on Telegram. Signal comes with Sara as a plugin: it talks to
+Text Sara on Signal the way you text her on Telegram. Signal comes with Noetrel as a plugin: it talks to
 **your own signal-cli** (a free program that runs a Signal account on a computer), and Sara holds
 the connection to it. Design: [design/BRIDGES3.md](design/BRIDGES3.md) §4.
 
@@ -8,7 +8,7 @@ the connection to it. Design: [design/BRIDGES3.md](design/BRIDGES3.md) §4.
 
 1. **A number for her** that can get an SMS or a call (a spare SIM, a prepaid or VoIP number you
    own). Your own number works only for a quick try in Note to Self mode (below).
-2. **signal-cli** (github.com/AsamK/signal-cli; it needs Java 25) on the machine that runs Sara, kept
+2. **signal-cli** (github.com/AsamK/signal-cli; it needs Java 25) on the machine that runs Noetrel, kept
    up to date: releases older than about three months stop working with Signal's servers.
 3. Either install Signal on a spare phone with her number and run `signal-cli link -n Sara` (scan the
    code in that phone's *Linked devices*), or register the number with `signal-cli -a +… register`

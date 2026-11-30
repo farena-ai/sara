@@ -1,6 +1,6 @@
 # Audit trail and policy (admin guide)
 
-For the person who runs a Sara server for a household or a small team: the owner is the admin.
+For the person who runs a Noetrel server for a household or a small team: the owner is the admin.
 Design and limits: [ops/EC45_DESIGN.md](ops/EC45_DESIGN.md).
 
 ## The audit trail
@@ -40,7 +40,7 @@ companion and every household member. They only make things stricter:
 | Keep adult mode off | Turns it off everywhere now; it can't be turned on. |
 | No internet for her commands | Shell commands run without network. |
 | Keep private local mode on | *Nothing leaves this computer* can't be turned off (if it is off now, the safety check-up says so). |
-| Sara Store | *Signed Store items only* (no community items) or *No installs*. |
+| Noetrel Store | *Signed Store items only* (no community items) or *No installs*. |
 | Audit trail retention | Fixes how long the trail is kept. |
 | Turn off shared links | No one can share a conversation as a link, and existing links stop opening while it is on. See [SHARING.md](SHARING.md). |
 | Legal hold (EC17) | Keeps the whole-server legal hold on: nothing can be deleted until the pin goes. See [DATA_RIGHTS.md](DATA_RIGHTS.md). |

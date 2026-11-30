@@ -3,7 +3,7 @@
 `sara-chat run` gives Sara one task on the folder you are in and exits when she is done, without
 asking anything. It is for scripts, git hooks and CI. It uses the same link as editors and
 `sara-chat code`: her file tools and commands run **on this computer, in this folder**; her memory,
-personality and the conversation stay on your Sara server. Nothing is copied into the server's
+personality and the conversation stay on your Noetrel server. Nothing is copied into the server's
 workspaces.
 
 ```sh
@@ -74,7 +74,7 @@ One object per line. The fields are stable; new fields may be added.
 ## Signing in
 
 On the computer that runs it, either sign in once as that user (`sara-chat login
-https://your-sara-address`, approve the code in Settings → Devices and sign-in), or set
+https://your-server-address`, approve the code in Settings → Devices and sign-in), or set
 `SARA_URL` and `SARA_TOKEN` (a device token from such a sign-in; signing that device out in
 Settings ends it). Accept the AI disclosure once in the app or with `sara-chat` before the first
 headless run. Runs use the owner's account; household members can't use this.
@@ -82,8 +82,9 @@ headless run. Runs use the owner's account; household members can't use this.
 ## GitHub Actions on a self-hosted runner
 
 This example runs on **your own runner** (no paid CI). Put it in your project as
-`.github/workflows/sara.yml` only if you want it; nothing in Sara's own repository runs it.
-`SARA_URL` is a repository variable and `SARA_TOKEN` a repository secret.
+`.github/workflows/sara.yml` only if you want it; nothing in Noetrel's own repository runs it.
+`SARA_URL` is a repository variable and `SARA_TOKEN` a repository secret. The old `sara` command, the
+`farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara` image keep working.
 
 ```yaml
 name: Sara fixes failing tests
@@ -107,7 +108,7 @@ jobs:
       - name: Get the sara-chat client
         uses: actions/checkout@v4
         with:
-          repository: farena-ai/sara
+          repository: farena-ai/noetrel
           path: .sara-client
           sparse-checkout: clients/cli
       - uses: actions/setup-node@v4

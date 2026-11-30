@@ -5,7 +5,9 @@
 //   node scripts/update-packaging.ts [version] [--sums outputs/release/<v>/SHA256SUMS]
 //        [--image-digest sha256:<64 hex>] [--date YYYY-MM-DD] [--check]
 // It rewrites the files under packaging/ in place and also copies the submission-ready files to
-// outputs/release/<v>/homebrew/sara.rb and outputs/release/<v>/winget/manifests/b/BackstageCoding/Sara/<v>/.
+// outputs/release/<v>/homebrew/{sara,noetrel}.rb and outputs/release/<v>/winget/manifests/b/BackstageCoding/
+// {Sara,Noetrel}/<v>/. T128: the product is called Noetrel now; the packages exist under both names
+// (BackstageCoding.Noetrel next to BackstageCoding.Sara, cask noetrel next to sara), same installers.
 // --check only reports what would change; without a release folder (no SHA256SUMS yet) it checks
 // the version drift of the files that need no checksum and says which ones it skipped. A missing
 // installer checksum is an error when writing (the cask and winget manifests must never ship a
@@ -17,15 +19,24 @@ import { parseArgs } from 'node:util';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
+/** The image the app templates pull. ghcr.io/farena-ai/noetrel is the same image (same digest, T128). */
 export const IMAGE = 'ghcr.io/farena-ai/sara';
 export const PORT = 7860;
 export const WINGET_ID = 'BackstageCoding.Sara';
+/** T128: the same package under the product's new name. */
+export const WINGET_ID_NEW = 'BackstageCoding.Noetrel';
+/** T128: the public repository the releases are on (renamed from farena-ai/sara; GitHub redirects the old name). */
+export const REPO = 'farena-ai/noetrel';
 /** The packaging files, by role (paths relative to the repository). */
 export const FILES = {
   cask: 'packaging/homebrew/sara.rb',
   wingetVersion: `packaging/winget/manifest/${WINGET_ID}.yaml`,
   wingetInstaller: `packaging/winget/manifest/${WINGET_ID}.installer.yaml`,
   wingetLocale: `packaging/winget/manifest/${WINGET_ID}.locale.en-US.yaml`,
+  caskNew: 'packaging/homebrew/noetrel.rb',
+  wingetNewVersion: `packaging/winget/manifest/${WINGET_ID_NEW}.yaml`,
+  wingetNewInstaller: `packaging/winget/manifest/${WINGET_ID_NEW}.installer.yaml`,
+  wingetNewLocale: `packaging/winget/manifest/${WINGET_ID_NEW}.locale.en-US.yaml`,
   casaos: 'packaging/casaos/docker-compose.yml',
   umbrelApp: 'packaging/umbrel/umbrel-app.yml',
   umbrelCompose: 'packaging/umbrel/docker-compose.yml',
@@ -33,7 +44,17 @@ export const FILES = {
   proxmox: 'packaging/proxmox/sara.sh',
 } as const;
 /** Roles whose fill needs the release's installer checksums. */
-export const CHECKSUM_ROLES: Role[] = ['cask', 'wingetVersion', 'wingetInstaller', 'wingetLocale'];
+export const CHECKSUM_ROLES: Role[] = ['cask', 'wingetVersion', 'wingetInstaller', 'wingetLocale', 'caskNew', 'wingetNewVersion', 'wingetNewInstaller', 'wingetNewLocale'];
+/** The winget packages: id, folder under manifests/b/BackstageCoding/, and the [version, installer, locale] roles. */
+export const WINGET_SETS = [
+  { id: WINGET_ID, folder: 'Sara', roles: ['wingetVersion', 'wingetInstaller', 'wingetLocale'] },
+  { id: WINGET_ID_NEW, folder: 'Noetrel', roles: ['wingetNewVersion', 'wingetNewInstaller', 'wingetNewLocale'] },
+] as const;
+/** The Homebrew casks: role and file name in the tap's Casks/ folder. */
+export const CASKS = [
+  { role: 'cask', file: 'sara.rb' },
+  { role: 'caskNew', file: 'noetrel.rb' },
+] as const;
 export type Role = keyof typeof FILES;
 
 export const dmgName = (v: string) => `Sara-${v}.dmg`;
@@ -65,7 +86,8 @@ function replaceOne(text: string, re: RegExp, by: string, what: string): string 
   return text.replace(re, by);
 }
 
-const imageRe = /(image: ghcr\.io\/farena-ai\/sara):[^\s@"']+(@sha256:[0-9a-f]{64})?/;
+// Either name of the image (T128: a template may move to ghcr.io/farena-ai/noetrel; it is the same image).
+const imageRe = /(image: ghcr\.io\/farena-ai\/(?:sara|noetrel)):[^\s@"']+(@sha256:[0-9a-f]{64})?/;
 
 function checkOptions(o: { version: string; date: string; imageDigest?: string }): void {
   if (!/^\d+\.\d+\.\d+([-.][0-9A-Za-z.]+)?$/.test(o.version)) throw new Error(`Not a version: ${o.version}`);
@@ -109,20 +131,26 @@ export function fillPackaging(texts: Record<Role, string>, o: FillOptions): Reco
   if (!exe) throw new Error(`No checksum for ${exeName(v)} in SHA256SUMS.`);
   const out = fillTemplates(texts, o);
 
-  let c = out.cask;
-  c = replaceOne(c, /^(\s*version )"[^"]*"/m, `$1"${v}"`, FILES.cask);
-  c = replaceOne(c, /^(\s*sha256 )"[^"]*"/m, `$1"${dmg}"`, FILES.cask);
-  out.cask = c;
-
-  for (const r of ['wingetVersion', 'wingetInstaller', 'wingetLocale'] as const) {
-    out[r] = replaceOne(out[r], /^PackageVersion: .*$/m, `PackageVersion: ${v}`, FILES[r]);
+  for (const { role } of CASKS) {
+    let c = out[role];
+    c = replaceOne(c, /^(\s*version )"[^"]*"/m, `$1"${v}"`, FILES[role]);
+    c = replaceOne(c, /^(\s*sha256 )"[^"]*"/m, `$1"${dmg}"`, FILES[role]);
+    // T128: the releases' own repository (the old name redirects, but a cask names the real one).
+    c = replaceOne(c, /^(\s*url "https:\/\/github\.com\/)farena-ai\/(?:sara|noetrel)(\/releases\/)/m, `$1${REPO}$2`, FILES[role]);
+    c = replaceOne(c, /^(\s*verified: "github\.com\/)farena-ai\/(?:sara|noetrel)\/"/m, `$1${REPO}/"`, FILES[role]);
+    out[role] = c;
   }
-  let wi = out.wingetInstaller;
-  wi = replaceOne(wi, /^(\s*InstallerUrl: ).*$/m, `$1https://github.com/farena-ai/sara/releases/download/v${v}/${exeName(v)}`, FILES.wingetInstaller);
-  wi = replaceOne(wi, /^(\s*InstallerSha256: ).*$/m, `$1${exe.toUpperCase()}`, FILES.wingetInstaller);
-  wi = replaceOne(wi, /^ReleaseDate: .*$/m, `ReleaseDate: ${o.date}`, FILES.wingetInstaller);
-  out.wingetInstaller = wi;
-  out.wingetLocale = replaceOne(out.wingetLocale, /^ReleaseNotesUrl: .*$/m, `ReleaseNotesUrl: https://github.com/farena-ai/sara/releases/tag/v${v}`, FILES.wingetLocale);
+
+  for (const { roles } of WINGET_SETS) {
+    const [, ri, rl] = roles;
+    for (const r of roles) out[r] = replaceOne(out[r], /^PackageVersion: .*$/m, `PackageVersion: ${v}`, FILES[r]);
+    let wi = out[ri];
+    wi = replaceOne(wi, /^(\s*InstallerUrl: ).*$/m, `$1https://github.com/${REPO}/releases/download/v${v}/${exeName(v)}`, FILES[ri]);
+    wi = replaceOne(wi, /^(\s*InstallerSha256: ).*$/m, `$1${exe.toUpperCase()}`, FILES[ri]);
+    wi = replaceOne(wi, /^ReleaseDate: .*$/m, `ReleaseDate: ${o.date}`, FILES[ri]);
+    out[ri] = wi;
+    out[rl] = replaceOne(out[rl], /^ReleaseNotesUrl: .*$/m, `ReleaseNotesUrl: https://github.com/${REPO}/releases/tag/v${v}`, FILES[rl]);
+  }
   return out;
 }
 
@@ -336,12 +364,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!opt.check) {
     const rel = join(ROOT, 'outputs', 'release', version);
     mkdirSync(join(rel, 'homebrew'), { recursive: true });
-    writeFileSync(join(rel, 'homebrew', 'sara.rb'), filled.cask);
-    const wdir = join(rel, 'winget', 'manifests', 'b', 'BackstageCoding', 'Sara', version);
-    mkdirSync(wdir, { recursive: true });
-    for (const r of ['wingetVersion', 'wingetInstaller', 'wingetLocale'] as const) writeFileSync(join(wdir, FILES[r].split('/').pop()!), filled[r]);
-    console.log(`\nSubmission copies: outputs/release/${version}/homebrew/sara.rb and outputs/release/${version}/winget/manifests/b/BackstageCoding/Sara/${version}/`);
-    console.log(`Check the winget manifests on Windows: winget validate --manifest outputs/release/${version}/winget/manifests/b/BackstageCoding/Sara/${version}`);
+    for (const { role, file } of CASKS) writeFileSync(join(rel, 'homebrew', file), filled[role]);
+    for (const set of WINGET_SETS) {
+      const wdir = join(rel, 'winget', 'manifests', 'b', 'BackstageCoding', set.folder, version);
+      mkdirSync(wdir, { recursive: true });
+      for (const r of set.roles) writeFileSync(join(wdir, FILES[r].split('/').pop()!), filled[r]);
+    }
+    console.log(`\nSubmission copies: outputs/release/${version}/homebrew/ (${CASKS.map((c) => c.file).join(', ')}) and outputs/release/${version}/winget/manifests/b/BackstageCoding/{${WINGET_SETS.map((w) => w.folder).join(',')}}/${version}/`);
+    for (const set of WINGET_SETS) console.log(`Check the winget manifests on Windows: winget validate --manifest outputs/release/${version}/winget/manifests/b/BackstageCoding/${set.folder}/${version}`);
     if (!opt['image-digest']) console.log('No --image-digest: the Umbrel compose has the tag only (Umbrel wants @sha256:<digest> pinned before submitting).');
   }
 }

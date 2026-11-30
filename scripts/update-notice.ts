@@ -32,6 +32,8 @@ if (cmd === 'verify' && arg) {
   const asset = (name: string): NoticeAsset | undefined => {
     const f = join(dir, name);
     if (!existsSync(f)) return undefined;
+    // T128: keep the farena-ai/sara address even after the rename (GitHub redirects it): every
+    // Windows/macOS app and server already in the field only trusts a notice with that prefix.
     return { name, url: `https://github.com/farena-ai/sara/releases/download/v${v}/${name}`, sha256: createHash('sha256').update(readFileSync(f)).digest('hex'), size: statSync(f).size };
   };
   const assets: Record<string, NoticeAsset> = {};

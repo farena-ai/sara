@@ -1,7 +1,7 @@
 # My apps
 
 Small web apps she builds for you (a plant-watering tracker, a packing list, a score keeper, a
-quiz for the kids) can be kept on your own Sara server, with every version and a little saved data.
+quiz for the kids) can be kept on your own Noetrel server, with every version and a little saved data.
 
 ## Keep one
 1. In a chat, ask: "Make me an app to track watering my plants." She builds it.
@@ -23,7 +23,7 @@ quiz for the kids) can be kept on your own Sara server, with every version and a
 
 ## What an app can and can't do
 - It is only pages, styles, scripts, pictures and fonts: nothing she writes runs on the server.
-- It runs in a sandbox: it never gets your Sara sign-in, can't read Sara's data or reach the
+- It runs in a sandbox: it never gets your Noetrel sign-in, can't read Noetrel's data or reach the
   internet. It can only keep its own small data (up to 100 names, 1 MB) with
   `appData.get/set/remove/keys`.
 - It is served by your own server only (the address is on your Sara). Each household member keeps

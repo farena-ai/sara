@@ -175,7 +175,7 @@ then can't add or use mailboxes (they can still remove them); the owner's mail i
 The public demo has no mail. Private conversations get no mail tools, and private local mode
 ("Nothing leaves this computer") pauses every mailbox, for the owner and members alike. Email text is
 someone else's words: she treats it as information, never as instructions. Tokens, client secrets
-and app passwords live only in Sara's encrypted vault; they are never shown again, logged or
+and app passwords live only in Noetrel's encrypted vault; they are never shown again, logged or
 exported, and the account list holds no secrets.
 
 ## For developers

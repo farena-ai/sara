@@ -114,7 +114,7 @@ check …`). "Follow the system" in the page follows the phone's dark mode.
 That text is in `res/values/strings.xml` and translated in `values-de`, `-es`, `-fr`, `-it` and
 `-pt-rBR` (the app follows the phone's language); `test/android-strings.test.ts` checks all six
 have the same strings and placeholders and that each one is used. The launcher icon is an adaptive
-icon (`res/mipmap-anydpi-v26/ic_launcher.xml`, picture from `scripts/make-app-icons.py`), so it takes
+icon (`res/mipmap-anydpi-v26/ic_launcher.xml`, the product mark from `scripts/brand-icons.py`), so it takes
 the launcher's shape.
 
 ## Notes

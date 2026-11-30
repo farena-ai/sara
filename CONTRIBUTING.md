@@ -1,6 +1,6 @@
-# Contributing to Sara
+# Contributing to Noetrel
 
-Thank you for helping. Sara is a self-hosted AI companion and coding partner written in plain
+Thank you for helping. Noetrel is a self-hosted AI companion harness and coding partner written in plain
 TypeScript on Node 24, with no build step and no runtime dependencies. This page covers how to set
 up, the rules the code follows, and how to send a change.
 
@@ -14,15 +14,18 @@ You need **Node 24 or newer** and git. Python 3 is needed for the Python starter
 coding benchmark.
 
 ```sh
-git clone https://github.com/farena-ai/sara.git
-cd sara
+git clone https://github.com/farena-ai/noetrel.git
+cd noetrel
 npm ci                 # dev tools only (TypeScript, Node types): nothing ships at run time
 npm run dev            # http://127.0.0.1:7860, restarts when you save
 npm run check          # typecheck + all tests: must pass before every pull request
 ```
 
+The old `sara` command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara`
+image keep working.
+
 The first start prints a one-time owner token. Development data goes to `./data` (gitignored);
-set `SARA_DATA=/some/folder` to keep a separate copy, and `SARA_PORT` for another port. To try her
+set `SARA_DATA=/some/folder` to keep a separate copy, and `SARA_PORT` for another port. To try it
 for real you need a model: [Ollama](https://ollama.com) on your computer is the easiest
 (the setup guide finds Ollama on the same computer by itself; or use Settings → Models → Model
 providers → Add or update a provider → Template **Ollama on the server**, `http://127.0.0.1:11434/v1`).
@@ -31,11 +34,11 @@ providers → Add or update a provider → Template **Ollama on the server**, `h
 Line Tools (`xcode-select --install`); without them `/usr/bin/git` and `/usr/bin/python3` are only
 stubs (the git and Python tests then skip). Run the tests in a normal terminal: inside a
 coding-agent sandbox (no network or DNS, limited folders, no child processes or ports) the git,
-Python, preview and browser tests can fail for reasons outside Sara.
+Python, preview and browser tests can fail for reasons outside Noetrel.
 
 ## The rules
 
-These are what keep Sara small, safe and easy to install. Pull requests that break them can't be
+These are what keep Noetrel small, safe and easy to install. Pull requests that break them can't be
 merged, however good the feature.
 
 1. **No build step.** Node runs the `.ts` files directly (type stripping). Use only erasable syntax:
@@ -46,7 +49,7 @@ merged, however good the feature.
    bundler. Dev dependencies need a very good reason.
 3. **Written from scratch.** Don't copy code from other projects (including other AI assistants or
    agent frameworks). Using a public specification, a standard algorithm or official API docs is
-   fine; note anything Sara downloads or calls in [docs/CREDITS.md](docs/CREDITS.md).
+   fine; note anything Noetrel downloads or calls in [docs/CREDITS.md](docs/CREDITS.md).
 4. **Tests are required.** Every change in behaviour comes with a test in `test/` (Node's built-in
    test runner). Use the scripted fake model in `test/helpers.ts` (`makeApp`, `text`, `call`) so
    tests never need a real model or the network. Never weaken or delete a test to make a change

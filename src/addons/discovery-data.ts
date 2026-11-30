@@ -2061,7 +2061,7 @@ export const discoveryData ={
         "notion"
       ],
       "setup": [
-        "Choose a dedicated working folder with non-sensitive test documents, not a whole disk or Sara's data folder.",
+        "Choose a dedicated working folder with non-sensitive test documents, not a whole disk or the app's data folder.",
         "Review Files on this computer and grant only that folder; writes still require approval.",
         "Read the MarkItDown prerequisite and qualification record before preparing its runtime. Do not run a server merely because it appears in this checklist.",
         "Keep documents in Sara's library or provide selected text explicitly; current-chat-only attachments and conversation history are not automatically available to plugins.",

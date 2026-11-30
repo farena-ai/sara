@@ -10,7 +10,7 @@ normative `a2a.proto`), written from the specification with no SDK. She works in
 Everything is in **Settings → Connections → Apps and services → Other agents**. A2A is off until you switch on
 *Let other agents reach her*.
 
-## Sara as a server (other agents ask her)
+## Noetrel as a server (other agents ask her)
 
 | | |
 |---|---|
@@ -57,7 +57,7 @@ asked first. Her turn runs with an **OutsidePolicy** (src/chat.ts):
 When a limit is reached, the agent gets `REJECTED` with the reason. Tasks are counted in
 `budget_ledger` under the source `a2a:<peer>`.
 
-## Sara as a client (she asks other agents)
+## Noetrel as a client (she asks other agents)
 
 1. **Add an agent she can ask:** paste its address or card URL. She fetches the card through
    src/net-guard.ts (SSRF rules apply; in private local mode only this computer, or your home

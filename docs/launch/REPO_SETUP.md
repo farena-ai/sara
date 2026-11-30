@@ -1,8 +1,9 @@
 # Setting up the GitHub repository page
 
-What to set on `github.com/farena-ai/sara` when it goes public. The parts the `gh` command can do
+What to set on `github.com/farena-ai/noetrel` when it goes public. The parts the `gh` command can do
 are in [`scripts/repo-setup.sh`](../../scripts/repo-setup.sh): it **only prints** the commands
-unless you run it with `--apply`.
+unless you run it with `--apply`. The old `sara` command, the `farena-ai/sara` repository address
+and the `ghcr.io/farena-ai/sara` image keep working.
 
 ```sh
 gh auth login                          # once, as the owner of farena-ai
@@ -16,9 +17,9 @@ few clicks each, described below.
 
 ## About box (the gear next to "About" on the repository page)
 
-**Description** (273 characters; the limit is 350):
+**Description** (294 characters; the limit is 350):
 
-> Sara: a self-hosted AI companion with a personality you choose, who is also a real coding
+> Noetrel: a self-hosted AI companion (Sara by default) with a personality you choose, who is also a real coding
 > partner. Chats, remembers, plans, reads your documents, and builds and tests software in a
 > sandbox, on your own server, with any model, local or cloud. MIT, zero runtime dependencies.
 
@@ -37,15 +38,14 @@ Tick **Releases**, untick **Packages** until the Docker image is published, unti
 
 Settings → General → **Social preview** → *Edit* → *Upload an image* →
 [`docs/images/brand/sara-social-preview.jpg`](../images/brand/sara-social-preview.jpg) (1280×640,
-under 1 MB: Sara with the wordmark, the tagline and github.com/farena-ai/sara, matching the README
-hero). GitHub has no API for this, so it is a one-time upload by the owner. The older
-[`docs/social-preview.png`](../social-preview.png) stays as the alternative.
+under 1 MB: the Noetrel mark with the wordmark and the tagline, matching the README hero). GitHub has
+no API for this, so it is a one-time upload by the owner. [`docs/social-preview.png`](../social-preview.png)
+is the same picture as a PNG.
 
-To change it, edit [`social-preview.html`](social-preview.html) and take a new screenshot at
-1280×640, for example:
+To change it, edit `scripts/brand-icons.py` (the lockup at the end) and run it again:
 
 ```sh
-msedge --headless=new --hide-scrollbars --window-size=1280,640 --screenshot=docs/social-preview.png docs/launch/social-preview.html
+uv run --with pillow python scripts/brand-icons.py
 ```
 
 ## Features (Settings → General → Features)
@@ -104,7 +104,7 @@ the Markdown file as the source and close the issue when the item is done.
 
 ## Public roadmap board (Projects)
 
-Your profile → Projects → **New project** → *Board*, name **Sara roadmap**, visibility
+Your profile → Projects → **New project** → *Board*, name **Noetrel roadmap**, visibility
 **Public**, then link it to the repository (repository → Projects → *Link a project*).
 
 Fields:

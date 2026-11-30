@@ -1,11 +1,11 @@
 # Backups and the monthly test restore
 
-A backup only counts once it has been restored. Sara makes a backup every day (Settings → Privacy &
+A backup only counts once it has been restored. Noetrel makes a backup every day (Settings → Privacy &
 system → Backups), can copy it off the server ([RECOVERY.md](RECOVERY.md) has the restore drill and
-the readiness page), and since U5.31 she **tests a restore by herself once a month**.
+the readiness page), and since U5.31 it **tests a restore by itself once a month**.
 
-Every database in the data folder is copied as a safe snapshot while Sara runs (since X0: not only the
-main one, but Messages, the health log, the journal, photos, shares and the rest too). Files in her
+Every database in the data folder is copied as a safe snapshot while Noetrel runs (since X0: not only the
+main one, but Messages, the health log, the journal, photos, shares and the rest too). Files in the
 workspaces are copied as files.
 
 ## What you see
@@ -13,7 +13,7 @@ workspaces are copied as files.
 **Settings → Privacy & system → Backups → Test restores**
 
 - **Test a restore every month** (on by default). Once a month, at a quiet hour (3 to 6 AM in your
-  time zone), on her hourly maintenance check.
+  time zone), on its hourly maintenance check.
 - **Also test the newest off-server copy** (shown once off-server copies work). The copy is
   downloaded, unlocked with your passphrase and checked the same way.
 - **Test a restore now** runs it at once (one at a time).
@@ -30,8 +30,8 @@ free disk space) is not a failure.
    into `<data>/tmp/restore-offsite-…` and decrypts it there).
 2. Checks free disk space first: it needs about three times the backup's size. Otherwise it is
    skipped with the reason.
-3. Restores it into a throwaway folder inside her own data folder (`<data>/tmp/restore-drill-…`),
-   never over the live data and never in the system temp folder (the copy holds her keys).
+3. Restores it into a throwaway folder inside its own data folder (`<data>/tmp/restore-drill-…`),
+   never over the live data and never in the system temp folder (the copy holds the keys).
 4. Checks it read-only:
    - every file the backup lists came back, and each one's SHA-256 matches the list stored in the
      backup itself (`sara-backup-sums.json`, written by every backup since U5.31);
@@ -64,23 +64,23 @@ Settings (`settings.json`): `restoreTest: { on: true, everyDays: 30, hour: 3, of
 
 1. **Recovery sheet.** Press *Make my recovery sheet*: 18 words and a QR code appear. Download the
    sheet (PDF) and print it, or write the words down in order, then tick *I printed it* and press
-   *Done*. Sara never shows the words again. Anyone with the sheet and a copy can open the copy, so
+   *Done*. Noetrel never shows the words again. Anyone with the sheet and a copy can open the copy, so
    keep it like a passport. *Make a new sheet* gives a new key from then on; copies made before still
    need the old sheet.
 2. **Carry copies.** Pick where: a drive (this computer's own disk is marked as not safe), a linked
-   friend's Sara (Messages → link a server first) or *Another folder…* (on a server: a mounted
+   friend's Noetrel server (Messages → link a server first) or *Another folder…* (on a server: a mounted
    drive). Choose every day or every week and how many to keep. Copies go to `Sara backups/` on the
-   drive as `.sara` files with a short README. Sara copies the newest daily backup on her hourly
+   drive as `.sara` files with a short README. Noetrel copies the newest daily backup on its hourly
    check; *Copy now* makes a fresh one. An unplugged drive shows "Waiting for the drive" and is
    filled when it comes back.
 3. **Backups you keep for friends.** Tick *Keep sealed backups for <name>* (up to 20 GB by default).
    You see what you hold, can download a copy (to hand it back on a drive) or remove it. You hold
-   only sealed bytes: the key never leaves your friend's Sara.
-4. **Restore on a new computer.** Install Sara, open Backups, press *Look on the drives* (or choose
+   only sealed bytes: the key never leaves your friend's Noetrel server.
+4. **Restore on a new computer.** Install Noetrel, open Backups, press *Look on the drives* (or choose
    the `.sara` file), type the 18 words (or paste what your phone read from the QR code) and press
-   *Check the backup*: Sara opens it in a throwaway folder and runs the test-restore checks. Then
-   *Restore this backup* and restart Sara: the restore runs at the start, and what was there before
-   is kept in `before-restore-<time>/`. From the command line (Sara stopped):
+   *Check the backup*: Noetrel opens it in a throwaway folder and runs the test-restore checks. Then
+   *Restore this backup* and restart Noetrel: the restore runs at the start, and what was there before
+   is kept in `before-restore-<time>/`. From the command line (Noetrel stopped):
    `SARA_BACKUP_KEY="<the 18 words>" node src/main.ts --restore <file.sara>`.
 
 What you get when something is wrong: "The sheet has 18 words; you typed 17", "\"zzz\" is not one of

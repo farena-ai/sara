@@ -1,6 +1,6 @@
 # Use Sara away from home
 
-Sara runs on your own computer. At home, your phone can reach her over the same Wi-Fi only when
+Noetrel runs on your own computer. At home, your phone can reach her over the same Wi-Fi only when
 she listens on your home network. When you are out, the phone needs a private way back to that
 computer. Sara uses **Tailscale** for that: a free app from another company (Tailscale Inc.) that
 links your own devices privately. Nothing on your computer is opened to the internet, and nobody
@@ -69,7 +69,7 @@ device again and turns her address back on.
   new-device approval and sign-in work as usual.
 - **Installed with the Windows or Mac installer and chose Tailscale there?** Then it is already
   set up and the page shows the address; the installer's `sara access` command manages it.
-- **Home network only (no Tailscale):** start Sara with `SARA_HOST=0.0.0.0` (or `sara access lan`
+- **Home network only (no Tailscale):** start Noetrel with `SARA_HOST=0.0.0.0` (or `sara access lan`
   on Windows) and the pairing QR uses this computer's home-network address. That address works
   only on the same Wi-Fi and has no HTTPS, so the microphone may not work in the phone browser.
 - **Your own domain** (`SARA_PUBLIC_URL=https://…`, see [INSTALL.md](INSTALL.md)) is used too.

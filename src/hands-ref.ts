@@ -34,6 +34,7 @@
 //   `checkupConsent` stand-in for the computer's card says yes (every time, at every level).
 //
 // Run by hand: node src/hands-ref.ts --server http://127.0.0.1:7881 --token-file <file> [--name X] [--visible] [--local-only]
+import './env-alias.ts'; // T128: NOETREL_X also sets SARA_X, before anything reads the environment
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';

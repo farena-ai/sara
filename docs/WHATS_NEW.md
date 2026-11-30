@@ -1,7 +1,7 @@
 # What's new after each update (U5.32)
 
 ROADMAP_U U5.32 ("what changed" page). After the server (or an app) updates, the first time each person
-opens Sara a **What's new in 3.x** page shows the releases since the last version they saw, in plain
+opens Noetrel a **What's new in 3.x** page shows the releases since the last version they saw, in plain
 words, with a link to the place each change lives.
 
 ## What existed (reused, not duplicated)

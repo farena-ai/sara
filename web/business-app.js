@@ -269,7 +269,7 @@ async function loadMessages(toLatest = false) {
   const atEnd = messages.scrollHeight - messages.clientHeight - messages.scrollTop < 48;
   const anchor = [...messages.children].find(node => node.getBoundingClientRect().bottom > top);
   const anchorId = anchor?.dataset.messageId; const offset = anchor ? anchor.getBoundingClientRect().top - top : 0; const position = messages.scrollTop;
-  messages.replaceChildren(...rows.map(row => { const article = document.createElement('article'); article.className = 'message'; article.dataset.messageId = row.id; const heading = document.createElement('strong'); heading.textContent = row.role === 'assistant' ? t('Sara · AI assistant') : row.actorId === self.principal.identityId ? self.identity.name : t('Colleague'); const body = document.createElement('p'); body.textContent = row.body; article.append(heading, body); if (row.role === 'assistant' && writable()) { const save = document.createElement('button'); save.type = 'button'; save.textContent = t('Save as a page'); save.onclick = () => run(async () => { await openPages(); pages.openDraft(row.body); }); article.append(save); } return article; }));
+  messages.replaceChildren(...rows.map(row => { const article = document.createElement('article'); article.className = 'message'; article.dataset.messageId = row.id; const heading = document.createElement('strong'); heading.textContent = row.role === 'assistant' ? t('{brand} · AI assistant') : row.actorId === self.principal.identityId ? self.identity.name : t('Colleague'); const body = document.createElement('p'); body.textContent = row.body; article.append(heading, body); if (row.role === 'assistant' && writable()) { const save = document.createElement('button'); save.type = 'button'; save.textContent = t('Save as a page'); save.onclick = () => run(async () => { await openPages(); pages.openDraft(row.body); }); article.append(save); } return article; }));
   if (toLatest || atEnd) messages.scrollTop = messages.scrollHeight;
   else { messages.scrollTop = position; const retained = [...messages.children].find(node => node.dataset.messageId === anchorId); if (retained) messages.scrollTop += retained.getBoundingClientRect().top - top - offset; }
 }
@@ -375,7 +375,7 @@ $('join-team').onclick = () => { $('auth').hidden = false; $('auth').querySelect
 for (const kind of ['content', 'documents']) $(`tab-${kind}`).onclick = () => showPanel(kind);
 function renderPageContext() {
   $('page-context').hidden = $('page-context-clear').hidden = !contextPages.length;
-  text('page-context', contextPages.length ? t('Sara will read this team page and its open comments: {title}', { title: contextPages.map(page => page.title).join(', ') }) : '');
+  text('page-context', contextPages.length ? t('The assistant will read this team page and its open comments: {title}', { title: contextPages.map(page => page.title).join(', ') }) : '');
 }
 async function openPages() {
   saveDraft(); showPanel('pages');
@@ -384,7 +384,7 @@ async function openPages() {
 }
 function askAboutPage(page, prompt) {
   showPanel('content');
-  if (!conversation) { notice(t('Start or choose a shared conversation first, then ask Sara again.')); return; }
+  if (!conversation) { notice(t('Start or choose a shared conversation first, then ask the assistant again.')); return; }
   contextPages = page ? [{ id: page.id, title: page.title }] : []; renderPageContext();
   if (!$('draft').disabled) { $('draft').value = prompt; saveDraft(); $('draft').focus(); }
 }
@@ -411,17 +411,17 @@ authentication.onmessage = () => { if (backgroundRefresh) void run(() => boot(tr
 addEventListener('focus', () => { if (backgroundRefresh && self) void run(() => boot(true)); });
 // EC2: company sign-in (OpenID Connect). The provider sends the browser back with ?sso=<reason> on refusal.
 const SSO_REASONS = {
-  denied: () => t('Your organization’s sign-in service refused or cancelled the sign-in. Try again, or ask your IT administrator whether you are assigned to Sara.'),
+  denied: () => t('Your organization’s sign-in service refused or cancelled the sign-in. Try again, or ask your IT administrator whether you are assigned to {brand}.'),
   state: () => t('That sign-in took too long or was started in another browser or tab. Start again from this page.'),
-  failed: () => t('Sara could not verify the answer from your organization’s sign-in service, so nobody was signed in. Ask an administrator to use Test connection under Company sign-in.'),
+  failed: () => t('{brand} could not verify the answer from your organization’s sign-in service, so nobody was signed in. Ask an administrator to use Test connection under Company sign-in.'),
   domain: () => t('The email domain of this account is not allowed here. Use your work account, or ask an organization administrator.'),
-  group: () => t('This account is not in a group allowed to use Sara. Ask your IT administrator to add you.'),
-  no_account: () => t('No Sara account is linked to this company account yet. Ask an administrator for an invitation, then choose Join with your company account.'),
+  group: () => t('This account is not in a group allowed to use {brand}. Ask your IT administrator to add you.'),
+  no_account: () => t('No {brand} account is linked to this company account yet. Ask an administrator for an invitation, then choose Join with your company account.'),
   adult: () => t('Your first company sign-in creates an account. Confirm that you are 18 or older under Set up, join or recover access, then sign in again.'),
   disabled: () => t('This account is disabled here. Ask an organization administrator.'),
   invite: () => t('This invitation is unavailable, expired or already used. Ask for a new one.'),
   unavailable: () => t('Company sign-in is unavailable right now. Try again later, or sign in with your passkey.'),
-  linked: () => t('That company account belongs to another Sara account, or yours is already linked to a different one.'),
+  linked: () => t('That company account belongs to another {brand} account, or yours is already linked to a different one.'),
 };
 async function companySignIn(body) { const { url } = await api('/sso/start', body); location.assign(url); }
 $('sso-signin').onclick = event => run(() => companySignIn({ confirm18: $('adult').checked }), event.currentTarget);

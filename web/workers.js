@@ -278,7 +278,7 @@ async function fillReport(body) {
     l.append(s, ctl);
     return l;
   };
-  when.append(lab(t('Day'), day, t('The day it comes, in your time zone.')), lab(t('From'), hour, t('The earliest hour it comes that day. If {brand} was off, it comes the next time she is on.')));
+  when.append(lab(t('Day'), day, t('The day it comes, in your time zone.')), lab(t('From'), hour, t('The earliest hour it comes that day. If {brand} was off, it comes the next time it is on.')));
   const where = el('p', 'muted small wr-report-where', t('Goes to: {where}', { where: report.postsTo }));
   const change = btn(t('Change where it goes'), 'linkish small', () => {
     $('#team')?.close?.();

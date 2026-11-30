@@ -6,6 +6,7 @@
 // computer) on a loopback port until /api/health answers. Then it is stopped and deleted.
 // The live server only spawns `node src/restore-drill.ts <backup> <workdir>` and reads one JSON
 // line, so a large restore never blocks its event loop.
+import './env-alias.ts'; // T128: NOETREL_X also sets SARA_X, before anything reads the environment
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statfsSync, statSync } from 'node:fs';

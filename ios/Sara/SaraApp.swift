@@ -93,13 +93,14 @@ struct LookBackground: View {
     }
 }
 
-/// Her picture in the accent ring, with "AI companion" beside it (as on Today).
+/// The product mark (LaunchFace, made by scripts/brand-icons.py) in the accent ring, with "AI companion"
+/// beside it: the setup screen comes before any companion is yours.
 struct FaceBadge: View {
     let look: Look
 
     var body: some View {
         HStack(spacing: 14) {
-            Image("Face")
+            Image("LaunchFace")
                 .resizable()
                 .scaledToFill()
                 .frame(width: 64, height: 64)

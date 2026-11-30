@@ -8,7 +8,7 @@ traps, for you to write the text yourself in your own words.
 
 Rules checked on 2026-10-27 ([showhn.html](https://news.ycombinator.com/showhn.html)):
 
-- Show HN is for something people can **try**: Sara qualifies (install it, or the demo).
+- Show HN is for something people can **try**: Noetrel qualifies (install it, or the demo).
 - It must be your own work, and you must be around to answer in the thread.
 - No marketing language; plain, factual, personal. Backstory and technical detail go down well.
 - Make it easy to try without sign-ups: link the demo and the one-line install.
@@ -18,17 +18,19 @@ Rules checked on 2026-10-27 ([showhn.html](https://news.ycombinator.com/showhn.h
 
 ## Title (pick one, keep it plain; 80 characters max)
 
-- `Show HN: Sara – a self-hosted AI companion that can also write and test code`
-- `Show HN: Sara – self-hosted AI companion and coding agent, zero dependencies, MIT`
+- `Show HN: Noetrel – a self-hosted AI companion that can also write and test code`
+- `Show HN: Noetrel – self-hosted AI companion and coding agent, zero deps, MIT`
 
 ## URL
 
-`https://github.com/farena-ai/sara` (the repository; the README has the demo link and the video).
+`https://github.com/farena-ai/noetrel` (the repository; the README has the demo link and the video).
+The old `sara` command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara`
+image keep working.
 
 ## What to cover in your text (in this order)
 
-1. **One sentence: what it is.** A self-hosted AI companion with a personality you set, who is
-   also a coding partner with real tools; runs on your own server or PC; MIT.
+1. **One sentence: what it is.** A self-hosted AI companion (Sara by default) with a personality
+   you set, who is also a coding partner with real tools; runs on your own server or PC; MIT.
 2. **Why you built it** (your own story, a few sentences): what you wanted that companion apps and
    coding agents didn't give you together.
 3. **What's different**, as facts:
@@ -43,12 +45,12 @@ Rules checked on 2026-10-27 ([showhn.html](https://news.ycombinator.com/showhn.h
    - Phone apps, Telegram/Discord, a VS Code panel, an OpenAI-compatible API and an MCP server.
 4. **Honest numbers** (link [docs/RESULTS.md](../RESULTS.md)); give the caveats with them:
    - On 14 small, original multi-file repository tasks (bugs across modules, features from a
-     spec, refactors; hidden tests), her agent loop solved **11/14** and the same model answering
+     spec, refactors; hidden tests), its agent loop solved **11/14** and the same model answering
      in one reply with every file pasted in and no tools solved **12/14** (qwen3.8 27B, local; the
-     same scores in two runs each). So her tools didn't add points; say so. The misses in both
+     same scores in two runs each). So its tools didn't add points; say so. The misses in both
      modes were rules written only in a README/SPEC that no test checked. Small set, one model: a
      sanity check, not a leaderboard.
-   - HumanEval through her agent loop: 158/164; the same model with no tools: 161/164. The tools
+   - HumanEval through its agent loop: 158/164; the same model with no tools: 161/164. The tools
      don't help there: the problems are short and probably in the model's training data.
    - 493 automated tests (486 run on Windows; 7 Linux-only sandbox tests).
 5. **What's not done / known limits** (HN respects this): Windows has no command sandbox (so
@@ -71,8 +73,8 @@ Rules checked on 2026-10-27 ([showhn.html](https://news.ycombinator.com/showhn.h
 
 ## Answers worth preparing (facts only)
 
-- *"Why not build on Open WebUI / SillyTavern / an agent framework?"* Sara is one small codebase
-  with no runtime dependencies; she can still be used from SillyTavern and Open WebUI through her
+- *"Why not build on Open WebUI / SillyTavern / an agent framework?"* Noetrel is one small codebase
+  with no runtime dependencies; it can still be used from SillyTavern and Open WebUI through its
   OpenAI-compatible API ([OTHER_APPS.md](../OTHER_APPS.md)).
 - *"Is the companion part safe?"* Point to [COMPLIANCE.md](../COMPLIANCE.md) and
   [THREAT_MODEL.md](../THREAT_MODEL.md); the safety layer is in code, not a prompt.

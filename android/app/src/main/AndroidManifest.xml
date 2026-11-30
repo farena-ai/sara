@@ -48,6 +48,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="sara" android:host="pair" />
+                <!-- T128: the same link under the product's new name -->
+                <data android:scheme="noetrel" android:host="pair" />
             </intent-filter>
             <!-- The same pairing link on the web, https://backstagecoding.com/sara/pair#s=<server>&c=<code>
                  (after # so the code never reaches the website),

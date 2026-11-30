@@ -38,7 +38,7 @@ The card then says why and shows the steps to do it yourself, with a link to the
 
 - **Docker on Windows and macOS**: install Docker Desktop yourself (it needs its licence accepted and
   often a restart), start it, then press **Check again**.
-- **Linux without administrator rights**: if Sara runs as an ordinary user and `sudo` would ask for a
+- **Linux without administrator rights**: if Noetrel runs as an ordinary user and `sudo` would ask for a
   password, Sara shows the exact commands to run in a terminal. uv and Node.js can still go into your
   own `~/.local` folder; tool servers in the Linux sandbox may not see programs there.
 - **No winget, no Homebrew, an unsupported system or processor**: the vendor's page.

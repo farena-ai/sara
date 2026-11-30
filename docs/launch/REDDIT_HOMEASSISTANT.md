@@ -14,6 +14,9 @@ posting**. What's known about the community's norms:
 
 Wait until the HACS repository (`farena-ai/sara-home-assistant`) is public and installs cleanly.
 
+The old `sara` command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara`
+image keep working.
+
 ## Post
 
 **Title:** `I made a custom integration that adds my self-hosted AI companion, Sara, as an Assist conversation agent`
@@ -22,7 +25,7 @@ Wait until the HACS repository (`farena-ai/sara-home-assistant`) is public and i
 
 > Disclosure: I'm the author; it's MIT and free.
 >
-> Sara is a self-hosted AI companion (https://github.com/farena-ai/sara). The **Sara
+> Noetrel is a self-hosted home for your AI companion (https://github.com/farena-ai/noetrel). The **Noetrel
 > integration** (installable with HACS as a custom repository: `https://github.com/farena-ai/sara-home-assistant`)
 > connects her to Home Assistant both ways:
 >
@@ -39,15 +42,15 @@ Wait until the HACS repository (`farena-ai/sara-home-assistant`) is public and i
 >   locks, covers, climate, scenes and scripts. Entity names are treated as data, never as
 >   instructions.
 >
-> **Local or cloud:** Sara runs on your own server and can use a local model (Ollama, vLLM,
+> **Local or cloud:** Noetrel runs on your own server and can use a local model (Ollama, vLLM,
 > llama.cpp), so the conversation stays on your network; cloud models work too if you choose
-> them. Sign-in uses a code you approve in Sara (no passwords in Home Assistant).
+> them. Sign-in uses a code you approve in Noetrel (no passwords in Home Assistant).
 >
 > Needs Home Assistant 2025.6 or newer; tested with 2026.2. One limitation: when she wants
 > approval for an action during an Assist conversation, Home Assistant can't approve for you, so
-> she says what she wanted to do and you approve it in the Sara app.
+> she says what she wanted to do and you approve it in the Noetrel app.
 >
-> Docs: https://github.com/farena-ai/sara/blob/main/docs/HOME_ASSISTANT.md
+> Docs: https://github.com/farena-ai/noetrel/blob/main/docs/HOME_ASSISTANT.md
 >
 > Feedback from people running voice satellites is especially welcome.
 
@@ -57,5 +60,5 @@ page.
 ## Don'ts
 
 - Don't call it "the best" or "the first"; there are other LLM conversation agents.
-- Don't hide that Sara is a companion app with a personality; say it once, plainly, and focus the
+- Don't hide that Sara is an AI companion with a personality; say it once, plainly, and focus the
   post on what the integration does.

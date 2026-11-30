@@ -152,7 +152,7 @@ export class BusinessChat {
       this.#models.protectOutput(output);
       const outcome = minorSexualMatch(output, { fromHer: true }) ? 'minor' : detectCrisis(output) ? 'crisis' : detectExplicit(output) ? 'adult' : 'answer';
       let answer = safetyAnswer(outcome) ?? businessText(output, plan.model.maxOutputBytes);
-      if (/\b(?:i am|i'm|im) (?:not (?:an? )?(?:ai|bot)|(?:a )?(?:real )?human)\b/i.test(normalizeForSafety(answer))) answer = 'I am Sara, an AI assistant. I can help with this shared workspace.';
+      if (/\b(?:i am|i'm|im) (?:not (?:an? )?(?:ai|bot)|(?:a )?(?:real )?human)\b/i.test(normalizeForSafety(answer))) answer = `I am the ${BRAND} assistant, an AI. I can help with this shared workspace.`;
       check(); const answerId = randomUUID();
       this.#workspaces.mutate(context, 'send', db => {
         check(); db.prepare("INSERT INTO messages(id,conversation_id,actor_id,role,body,created_at) VALUES (?,?,?,'assistant',?,?)").run(answerId, conversationId, key.actorId, answer, new Date().toISOString());

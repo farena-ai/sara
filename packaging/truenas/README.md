@@ -14,7 +14,7 @@ path (a dataset you create first). Available now: nothing has to be submitted an
    8-character setup code from the app's logs (*Apps → sara → Workloads → logs icon*, next to
    "setup code"), then shows your owner token once to save. Missed the hour? Restart the app for a
    new code. The owner token printed in the same log works too. (Setup in the browser comes with
-   Sara 1.1; with 1.0.0, use the owner token from the log.)
+   Noetrel 1.1; with 1.0.0, use the owner token from the log.)
 
 Docs: [Installing Custom Apps](https://apps.truenas.com/managing-apps/installing-custom-apps/).
 

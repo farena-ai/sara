@@ -1,5 +1,12 @@
 # Brand pictures: where they come from
 
+- **Hero and social previews (since the Noetrel name):** `sara-hero.webp` (1600×640),
+  `sara-social-preview.jpg` and `docs/social-preview.png` (1280×640) are made by
+  `scripts/brand-icons.py` from the owner's logo (`assets/brand/`): the lavender mark and the
+  **Noetrel** wordmark in Inter (SIL Open Font License) on the logo's navy, with *Your companion.
+  Your coding partner. Your server.* and *Self-hosted AI companion & agent harness*. The notes below
+  are about the section illustrations, which are still the earlier art.
+
 - **Art:** OpenAI GPT Image 2 (requested `high`) through the Hermes `openai-codex` image plugin,
   made 2026-11-07 from a written prompt plus two crops of the earlier Sara art as references, so she
   keeps her look: wavy auburn hair, light freckles, cream cable-knit sweater, warm plum, rose and

@@ -1,6 +1,6 @@
 # Sign in with your provider (OpenID Connect)
 
-Let the people on your Sara server sign in with an account you already run or use: **authentik**,
+Let the people on your Noetrel server sign in with an account you already run or use: **authentik**,
 **Keycloak**, **Pocket ID**, **Authelia**, **Google**, **Microsoft Entra ID**, **Okta** or any other
 OpenID Connect provider. It works on every server: personal, household and (with its own page)
 business. Your owner token, passkeys and pairing codes always keep working, so a broken provider

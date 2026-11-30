@@ -7,7 +7,7 @@ short canon facts ("the inn burned down"). Each linked chat sees the current can
 so the story carries from the web to your DM and into the room. Messages themselves are never
 copied between chats.
 
-Status: released in Sara 2.70.0 (slices R1B1, R1B2 and R1B3 of `docs/ops/R1B_DESIGN.md`).
+Status: released in Noetrel 2.70.0 (slices R1B1, R1B2 and R1B3 of `docs/ops/R1B_DESIGN.md`).
 Household-member scenes (R1B4) and multi-companion group chats are not part of it.
 
 ## Where

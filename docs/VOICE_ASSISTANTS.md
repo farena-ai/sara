@@ -1,6 +1,6 @@
 # Her voice in the home: Alexa, Google, Siri, your phone's assistant and presence
 
-Sara 2.1 can be reached through the voice assistants already in your home, and can notice what
+Noetrel 2.1 can be reached through the voice assistants already in your home, and can notice what
 happens there through Home Assistant. Each way is optional and set up on its own.
 
 | Way in | What you get | Set up | Works today |
@@ -38,7 +38,7 @@ she says "one moment", and if she needs longer she says so and keeps the answer 
 
 ## Android: Sara as your phone's assistant
 
-1. Install the Sara Android app and sign in ([PHONE.md](PHONE.md)).
+1. Install the Noetrel Android app and sign in ([PHONE.md](PHONE.md)).
 2. Phone settings → **Apps → Default apps → Digital assistant app → Default digital assistant app**
    → **Sara** → OK. (Android shows its usual note that an assistant app may read the screen; Sara
    doesn't ask for the screen and reads nothing from it.)
@@ -70,7 +70,7 @@ were shut down in 2023), so a Nest speaker can't send what you say to Sara. What
 The iPhone app has an **Ask Sara** App Intent: say **"Ask Sara"** (or "Talk to Sara"), Siri asks
 "What do you want to tell her?", and her reply comes back as Siri's answer. It is also an action
 in the **Shortcuts** app (with a Message field), so it fits in your own shortcuts and automations.
-It uses the server the app is using now and that server's sign-in (with several Saras, switch in
+It uses the server the app is using now and that server's sign-in (with several Noetrel servers, switch in
 the app first), and talks in a conversation of her own called **Siri**. Status: built and compiled
 for the iPhone simulator; it reaches iPhones with the next App Store update of the app.
 

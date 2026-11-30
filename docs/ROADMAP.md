@@ -1,6 +1,6 @@
 # Roadmap
 
-Sara was built in phases, each one released, tested and documented before the next began. Every
+Noetrel (formerly called Sara) was built in phases, each one released, tested and documented before the next began. Every
 version's details are in the [changelog](../CHANGELOG.md).
 
 ## Project continuity and conversational attunement in 2.67.0
@@ -107,6 +107,11 @@ steps need a Linux host with bubblewrap). See [Appearance](APPEARANCE.md) and
 Give Sara a goal like "get this charge refunded" or "book an oil change this week" and she plans it,
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
+
+## Noetrel, in 3.62
+
+The harness has a name of its own: Noetrel. Your companion keeps her name, and a new install asks you to name yours
+first. Everything that worked with the old name still works.
 
 ## A skill's own model, workspaces anywhere, in 3.61
 

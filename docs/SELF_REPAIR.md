@@ -7,7 +7,7 @@ Roadmap: [ROADMAP_T](design/ROADMAP_T.md) T1 (repair engine, level 1 "fix the se
 Sara checks herself every 15 minutes, and whenever you ask ("something is broken", "fix yourself", "check
 yourself"). She looks at her health checks, the full check (doctor), the "Check everything" self-test, the
 health history, recent failed replies and tools, model services, sign-ins, add-ons, background jobs and
-errands, the database, disk space, settings, and the Sara apps on your computers.
+errands, the database, disk space, settings, and the Noetrel apps on your computers.
 
 **Level 1: fix the setup.** These she can fix:
 
@@ -20,7 +20,7 @@ errands, the database, disk space, settings, and the Sara apps on your computers
 | The database reports damage or has lots of empty space | makes a backup first, then rebuilds the indexes and compacts it | restore that backup under Privacy & system → Backups |
 | The disk is almost full | clears her own caches older than a day (downloads, imports, throwaway copies she can make again) | — |
 | A setting has a value that can't work | puts it back to its default and shows which value it was | puts the old value back |
-| A Sara app's update failed | asks the app to install again with its own updater (it keeps the previous version and goes back by itself) | — |
+| A Noetrel app's update failed | asks the app to install again with its own updater (it keeps the previous version and goes back by itself) | — |
 | You were signed out of a mailbox | only asks you to sign in again: she never types passwords | — |
 
 Every fix is *check → copy of what was there → change → check again*. If health is worse afterwards (or the
@@ -54,7 +54,7 @@ friends (Messages) it goes to. After that, a fix that worked here (a small fix, 
 code change you applied) is offered once to each ticked friend's Sara. What goes: the *kind* of problem
 (for example "the add-on weather stopped" or "a background job ran too long", never which job or what it
 was called), the shape of the evidence with numbers, times and quoted values masked, which built-in fix
-worked, and your Sara's version. For a code change: the change itself, the file names and which tests passed
+worked, and your Noetrel's version. For a code change: the change itself, the file names and which tests passed
 (never their output), and only when nothing in it looks private. Never your chats, names, settings values,
 request texts or paths. Fixes she ran because a friend sent them are never passed on, and nothing goes out in
 private local mode.
@@ -65,7 +65,7 @@ version for code). Nothing runs by itself: *Fix it the same way* runs her own fi
 first, checked again, Undo in What she fixed); *Prepare and test it here* checks a shared code change against
 her own rules (never safety, limits, kid mode, approvals, audit or the vault; never weaker tests), runs her
 tests, and then it waits for your OK under Updates → Code changes like any code change (restart, health
-check, goes back by itself, Undo). *Send to the Sara developers* shows exactly what would be sent (private
+check, goes back by itself, Undo). *Send to the Noetrel developers* shows exactly what would be sent (private
 things removed) before anything goes.
 
 ## Design (one page)

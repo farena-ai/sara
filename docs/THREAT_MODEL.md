@@ -1,6 +1,6 @@
 # Threat model
 
-What Sara protects, from whom, and how. It was first written for Phase 24 (0.24.0) after a full
+What Noetrel protects, from whom, and how. It was first written for Phase 24 (0.24.0) after a full
 security review (sign-in, demo, sandbox and tools, credentials and personal data, phone apps and
 web front-end), and updated for 1.0 (Phases 46-54: the installers for Linux, Windows and macOS,
 history import, device sign-in for apps, previews and the testing browser, the code map). Keep it
@@ -18,7 +18,7 @@ it is marked **(1.0)**.
 | Third-party credentials: GitHub token, Home Assistant token, Google OAuth tokens, provider API keys, subscription sign-ins (ChatGPT, Claude, Grok), APNs key, bridge tokens | The encrypted vault (AES-256-GCM, master key `0600` in the data folder or `SARA_MASTER_KEY`); agent sign-ins under `agents/` | Access to the owner's other accounts |
 | The owner's sign-in: owner token (stored as a hash), session secret, passkeys, two-step secret | `owner.json` (`0600`) | Whoever has these *is* the owner |
 | Backups | `backups/` and the off-site copy | They hold everything above, including the vault key unless a passphrase is set |
-| The server itself | **Linux:** Sara runs as the unprivileged `sara` user. **Docker:** as an unprivileged user in the container. **Windows service:** as its own limited account `NT SERVICE\Sara` (not SYSTEM). **Windows "only while I'm signed in"** and **macOS:** as the signed-in owner's own account | Sara never has root or administrator rights. In the Windows signed-in mode and on macOS the server process can read everything that user can (their documents, browser profiles, keys), so a compromise of Sara there is a compromise of that account; the command sandbox (macOS) and approvals (Windows) are what stand between her tools and those files |
+| The server itself | **Linux:** Noetrel runs as the unprivileged `sara` user. **Docker:** as an unprivileged user in the container. **Windows service:** as its own limited account `NT SERVICE\Sara` (not SYSTEM). **Windows "only while I'm signed in"** and **macOS:** as the signed-in owner's own account | Sara never has root or administrator rights. In the Windows signed-in mode and on macOS the server process can read everything that user can (their documents, browser profiles, keys), so a compromise of Sara there is a compromise of that account; the command sandbox (macOS) and approvals (Windows) are what stand between her tools and those files |
 
 ## Who might attack, and what they can do
 
@@ -30,7 +30,7 @@ it is marked **(1.0)**.
    injection). The model itself is treated as untrusted when it asks for tools.
 5. **A hostile repository** that the owner asks Sara to work on: its git config, hooks and links.
 6. **The `sara` user itself**, if the app is ever compromised. It must not be able to become root.
-7. **A malicious app or site on the owner's phone** talking to the Sara app.
+7. **A malicious app or site on the owner's phone** talking to the Noetrel app.
 
 Out of scope: someone with root on the server, and someone who has the owner's unlocked computer and
 owner token. Model providers see what is sent to them; private conversations are sent only to a
@@ -134,15 +134,15 @@ What runs in a preview is code she (or a repository) wrote, so it is treated as 
   it, ends after 12 hours, when the job ends, or when revoked, and answers 404 otherwise.
 - The port must be listened on by a process of that job's own process tree, checked with the
   operating system (`/proc` on Linux, netstat + the process list on Windows, lsof on macOS); what
-  the job prints is only a hint. Sara's own port is refused; only 127.0.0.1 is ever contacted.
+  the job prints is only a hint. Noetrel's own port is refused; only 127.0.0.1 is ever contacted.
   **(1.0)** Only IPv4 loopback listeners owned by the job are proxied (not `::1`, not a listener on
   another address that happens to answer on loopback).
 - Every response carries `Content-Security-Policy: sandbox allow-scripts allow-forms allow-popups
   allow-modals allow-downloads` (no `allow-same-origin`): the page has an opaque origin, so its
-  scripts can't read Sara's cookies or storage and its requests to `/api` carry no session
+  scripts can't read Noetrel's cookies or storage and its requests to `/api` carry no session
   (SameSite=Strict) and can't be read (no CORS). The chat shows it in an `<iframe sandbox>`
   without `allow-same-origin` too. `frame-ancestors 'self'` + `X-Frame-Options: SAMEORIGIN`: only
-  Sara's own page can frame it. CORP is `cross-origin` and CORS `*` without credentials, because
+  Noetrel's own page can frame it. CORP is `cross-origin` and CORS `*` without credentials, because
   the opaque page loads even its own files cross-origin.
 - Requests to the app are rebuilt: an allow-list of headers (no cookies, authorization, origin,
   referer or forwarding headers), `Host: 127.0.0.1:<port>`, bodies up to 10 MB sent with an exact
@@ -154,7 +154,7 @@ What runs in a preview is code she (or a repository) wrote, so it is treated as 
   `document.cookie` and `localStorage` throw `SecurityError`, `fetch('/api/session')` fails.
 - The testing browser runs per conversation with a throwaway profile (Edge: InPrivate, no
   sync/sign-in/extensions), inside the command sandbox on Linux, and every request goes through a
-  proxy in Sara (`--proxy-bypass-list=<-loopback>`, WebRTC limited to proxied traffic) that
+  proxy in Noetrel (`--proxy-bypass-list=<-loopback>`, WebRTC limited to proxied traffic) that
   allows previews only, plus public addresses on ports 80/443 when web tools are allowed and the
   conversation isn't private. There is no "run JavaScript" tool: checks are fixed assertions.
 - Remaining: the DevTools port of the testing browser listens on 127.0.0.1 while it runs (closed
@@ -166,10 +166,10 @@ A kept app is the same kind of untrusted code as a preview, kept on the server (
 - Only static files are kept (an allowlist of page, style, script, picture, font and data types;
   no dotfiles, no `..`, at most 60 files / 4 MB). Nothing the model wrote runs on the server.
 - Served only under `/myapp/<space>/<128-bit random token>/`; the token is the only key (cookies
-  and `Authorization` are never read there) and is not a Sara credential. `<space>` only tells the
+  and `Authorization` are never read there) and is not a Noetrel server credential. `<space>` only tells the
   front server which person's space to ask; that space checks the token and answers 404 otherwise.
 - Every response carries `Content-Security-Policy: sandbox …` without `allow-same-origin`, plus
-  `connect-src 'self'`: the page has an opaque origin (no Sara cookies, storage or API) and can't
+  `connect-src 'self'`: the page has an opaque origin (no Noetrel cookies, storage or API) and can't
   send its data to other sites. No Set-Cookie, `Referrer-Policy: no-referrer`, `no-store`.
 - Its data store (`_data/<name>`, 100 names, 64 KB each, 1 MB in all) is per app: the open link
   reads and writes, a share link (expiring, revocable at once) only reads. Undo never touches it;
@@ -180,7 +180,7 @@ A kept app is the same kind of untrusted code as a preview, kept on the server (
   source only). The chat card stores only the view's number; the address is fetched with the session.
 
 ### 5. A hostile repository
-- Every git command Sara runs herself has hooks, fsmonitor, pagers, external diff and text
+- Every git command Noetrel runs itself has hooks, fsmonitor, pagers, external diff and text
   conversion, credential helpers, proxy commands and the `ext::` protocol switched off on the
   command line (`GIT_SAFE`), which overrides any config file. `-C` must stay inside the workspace.
 - The file tools can't write `.git/`, `.gitconfig` or `.gitmodules`; changing those takes the shell
@@ -194,16 +194,18 @@ A kept app is the same kind of untrusted code as a preview, kept on the server (
   command's environment. It is never written to disk, a URL or the repository. Push runs with
   `--no-verify`.
 - Delegating to Claude Code or Grok (which run without their own step-by-step prompts) is only
-  available under bubblewrap. Grok's config keeps only Sara's own MCP server.
+  available under bubblewrap. Grok's config keeps only Noetrel's own MCP server.
 
 ### 6. The `sara` user trying to become root
 - Updates run through a root-owned path unit (`sara-updater.path`). Root reads only a plain
   request file (never a link), writes its status into `/var/lib/sara-updater` (root-owned,
   readable by the `sara` group), and makes backup and restore temporary files in root-only
   folders. The source checkout `/opt/sara-src` and the code in `/opt/sara` are owned by root.
-- `deploy/install.sh` installs no system packages. `get-sara.sh` and `sara access domain` install
+- `deploy/install.sh` installs no system packages. `get-sara.sh` and `noetrel access domain` install
   only git, curl, ca-certificates, bubblewrap, bzip2 and Caddy, from the distribution, after
-  asking. The system Node.js is never used (unless `SARA_USE_SYSTEM_NODE=1`) or changed.
+  asking. The system Node.js is never used (unless `SARA_USE_SYSTEM_NODE=1`) or changed. (The old
+  `sara` command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara` image
+  keep working.)
 
 ### 7. The phone apps
 - The Android and iPhone apps are wrappers around the owner's own server. They only load that
@@ -276,7 +278,7 @@ provider sees each member's messages like the owner's; private local mode is ser
   Command tools ask first unless the owner sets them to *Allowed*, and say when no sandbox is
   active. Use bubblewrap on a Linux server.
 - **Docker (`user` mode):** containers can't use bubblewrap, so commands and MCP servers run as a
-  separate `sara-tools` user that can't read Sara's data, but they see the container's whole file
+  separate `sara-tools` user that can't read Noetrel's data, but they see the container's whole file
   system and network.
 - Backups kept on the server contain the vault key (they have to, to restore it), so they are as
   sensitive as the data folder. The off-site copy is encrypted with the owner's passphrase.
@@ -294,14 +296,14 @@ provider sees each member's messages like the owner's; private local mode is ser
   rollback (a broken commit rolls back by itself).
 - Soak: `deploy/soak/` walks the demo every 5 minutes for a week (no model calls).
 
-## Installers and how she runs (Phase 46)
+## Installers and how it runs (Phase 46)
 
-- **Linux:** `get-sara.sh` runs as root once. `sara access` (root) edits only Sara's own site block
-  in Caddy (`/etc/caddy/Caddyfile`, between Sara's markers) and Sara's entry in `tailscale serve`;
-  switching away removes only those. Downloads are pinned and checksum-verified. `sara access lan`
+- **Linux:** `get-sara.sh` runs as root once. `noetrel access` (root) edits only Noetrel's own site block
+  in Caddy (`/etc/caddy/Caddyfile`, between Noetrel's markers) and Noetrel's entry in `tailscale serve`;
+  switching away removes only those. Downloads are pinned and checksum-verified. `noetrel access lan`
   serves plain HTTP on the home network on purpose, with a warning.
 - **Windows service:** the service runs as `NT SERVICE\Sara`, a virtual account with no password
-  and no administrator rights. Her data in `C:\ProgramData\Sara` is readable only by that account,
+  and no administrator rights. Its data in `C:\ProgramData\Sara` is readable only by that account,
   administrators and SYSTEM. The program in `C:\Program Files\Sara` is writable only by
   administrators. The firewall rule for "My home network" is limited to private networks.
 - **Windows "only while I'm signed in":** no administrator; the server runs as the signed-in user
@@ -311,7 +313,7 @@ provider sees each member's messages like the owner's; private local mode is ser
   signed-in user. **(Phase 55)** The LaunchDaemon ("from startup", started as root and switching to
   the app's owner) was removed, and with it the root code path and its signature check; the
   supervisor refuses to run as root, and an update unregisters an old daemon and moves to the agent. Commands run under `sandbox-exec`: only
-  the workspace is writable, and the owner's home folder and her data folder are hidden.
+  the workspace is writable, and the owner's home folder and Noetrel's data folder are hidden.
   **(1.0)** The sandbox profile allows only a short list of system services (instead of all of
   them) and also hides `/Volumes` (other disks and mounted shares).
 - The first owner token is shown once by the installer (on Windows silent installs, in
@@ -321,7 +323,7 @@ provider sees each member's messages like the owner's; private local mode is ser
 
 - The ChatGPT or Claude export is an untrusted zip of up to 500 MB, uploaded by the signed-in
   owner (not available on the demo). It is streamed to a temporary file and read on the server by
-  Sara's own zip reader with limits (number of entries, size of each entry, total unpacked size),
+  Noetrel's own zip reader with limits (number of entries, size of each entry, total unpacked size),
   so a zip bomb stops with a plain error instead of filling the disk or memory. The file is
   deleted after the import.
 - Imported conversations are stored as archived conversations marked as another assistant's. What
@@ -329,7 +331,7 @@ provider sees each member's messages like the owner's; private local mode is ser
   exact-quote rule as everything else she remembers; the other assistant's text is never taken as
   instructions.
 - The text is sent to the background model the owner chose (a local model keeps it on the
-  server). Sara doesn't contact OpenAI or Anthropic for the import.
+  server). Noetrel doesn't contact OpenAI or Anthropic for the import.
 
 ## Device sign-in for apps (Phase 52)
 
@@ -357,10 +359,10 @@ route in `src/server.ts`, tests in `test/claim.test.ts`.
 
 **How each platform protects an app (checked October 2026):**
 
-| Platform | Login in front of the app? | What that means for Sara |
+| Platform | Login in front of the app? | What that means for Noetrel |
 |---|---|---|
 | Umbrel | Yes. Its app proxy asks for the Umbrel login (and Umbrel two-step, when on) before a request reaches the app, unless the app opts out; `PROXY_AUTH_WHITELIST` / `PROXY_AUTH_BLACKLIST` pick paths ([umbrel-apps packaging guide](https://github.com/getumbrel/umbrel-apps/tree/master/.agents/skills/umbrel-package-app): "Umbrel auth can also protect an app before the user has created the app's own account during first-run setup") | Setup can be one click, because Umbrel already checked who is asking |
-| CasaOS / ZimaOS, TrueNAS SCALE, Unraid, plain Docker | No. The app's port is published straight onto the network | Anyone on the network reaches Sara's sign-in page first; something only the owner can see must be asked for. All four show container logs in their web dashboard, so the owner can read a short code there without a terminal |
+| CasaOS / ZimaOS, TrueNAS SCALE, Unraid, plain Docker | No. The app's port is published straight onto the network | Anyone on the network reaches Noetrel's sign-in page first; something only the owner can see must be asked for. All four show container logs in their web dashboard, so the owner can read a short code there without a terminal |
 
 **Design.** A brand-new server (its `owner.json` was just made, `setupPending`) can be claimed in the
 browser only while all of these hold:
@@ -379,7 +381,7 @@ browser only while all of these hold:
 4. **A same-site JSON request** (the usual `Origin` = `Host` check), counted by the sign-in limiter.
 5. **The proof, by mode:**
    - **`code` (default, every install that doesn't say otherwise):** the 8-character setup code
-     Sara prints in her log at each start (30-symbol alphabet, about 39 bits; only its hash is
+     Noetrel prints in its log at each start (30-symbol alphabet, about 39 bits; only its hash is
      kept, in memory). Wrong codes count per address (10 per 15 minutes, as for sign-in) **and**
      for everyone together: after 10 wrong codes in total setup closes until the next start, so
      guessing from many addresses can't work (10 guesses at 2^39 is about 2 in 10^11). Reading the
@@ -396,11 +398,11 @@ owner file has no `setupPending`. The log notes that it happened and from which 
 **What is left (accepted):**
 
 - **Umbrel, other apps:** another app installed on the same Umbrel shares its Docker network and
-  could call Sara's container directly, past the app proxy, during the window. Umbrel's own
+  could call Noetrel's container directly, past the app proxy, during the window. Umbrel's own
   guidance treats that network as untrusted, and every Umbrel app with a first-run account page has
   the same exposure; installed apps are code the owner chose to run with access to that network
-  anyway. If an app claimed Sara first, the owner sees "already has an owner" and recovers with
-  `sara reset-token` (a restart opens nothing: reset tokens never reopen setup).
+  anyway. If an app claimed Noetrel first, the owner sees "already has an owner" and recovers with
+  `noetrel reset-token` (a restart opens nothing: reset tokens never reopen setup).
 - **Umbrel, login turned off:** umbrelOS 2.0 lets the owner turn off "Require Umbrel login" per
   app. Turned off before setup, browser mode has only the window and the private-address rule;
   set it up before turning the login off. (The Umbrel README says so.)
@@ -439,7 +441,7 @@ New entry points: `/v1/*` (OpenAI-compatible), `/mcp` (MCP, Streamable HTTP), th
   redactor), partner chats, private or adult-channel conversations, raw imported history,
   single-chat documents, and nothing explicit while Adult mode is off. Write tools exist only when
   the owner allows changes, follow her tool permissions, and anything that asks first waits as an
-  approval card in Sara (`remember_fact` always asks).
+  approval card in Noetrel (`remember_fact` always asks).
 - **Prompt injection through MCP/API:** the content an app sends is the owner's own input (the
   key is theirs), but it may carry injected text from elsewhere. It gets no more power than the
   owner typing it: same tools (off by default), same approvals.
@@ -457,7 +459,7 @@ New entry points: `/v1/*` (OpenAI-compatible), `/mcp` (MCP, Streamable HTTP), th
 
 ## Alexa endpoint, voice assistants and presence (Phase 72)
 
-New entry point: **`POST /alexa`**, reachable without a Sara sign-in (Amazon calls it). See
+New entry point: **`POST /alexa`**, reachable without a Noetrel sign-in (Amazon calls it). See
 docs/ALEXA.md.
 
 - **Forged requests:** nothing is read until the request passes Amazon's checks
@@ -497,7 +499,7 @@ docs/ALEXA.md.
   mode is on (and the certificate fetch couldn't leave anyway).
 - **Android assistant:** an `ACTION_ASSIST` intent filter on the existing activity; it opens the
   app as before (the page's own sign-in applies) and starts a voice or text turn. Android tells the
-  user an assistant may read the screen; Sara reads nothing from it.
+  user an assistant may read the screen; Noetrel reads nothing from it.
 - **Siri (iPhone):** the App Intent sends one message with the in-use server's own cookie (never
   another server's) to `/api/conversations/<its Siri conversation>/messages`; nothing new on the
   server.
@@ -511,23 +513,23 @@ docs/ALEXA.md.
 
 ## Your other servers over SSH (Phase 73)
 
-New outbound capability: Sara signs in to servers the owner names and runs commands there
-(docs/SSH.md). What it adds to protect: her private keys (`<data>/ssh/keys/`, `0600`), the approved
+New outbound capability: Noetrel signs in to servers the owner names and runs commands there
+(docs/SSH.md). What it adds to protect: its private keys (`<data>/ssh/keys/`, `0600`), the approved
 host keys, and, only if the owner asked, a server password in the vault.
 
-- **No home-made protocol code.** The system OpenSSH client does the cryptography; Sara starts
+- **No home-made protocol code.** The system OpenSSH client does the cryptography; Noetrel starts
   `ssh`, `ssh-keygen` and `ssh-keyscan` with argument arrays (`spawn`, `shell: false`, stdin
   closed) and a fixed option set: `-F none` (the owner's ssh config can't add proxies or
   forwarding), `StrictHostKeyChecking=yes` against a per-server known_hosts file bound by
   `HostKeyAlias=sara-<id>` and `HostKeyAlgorithms` to the one approved key, `IdentitiesOnly=yes`
-  with her key only, `IdentityAgent=none`, `BatchMode=yes` for key sign-ins, no agent/X11/port
+  with its key only, `IdentityAgent=none`, `BatchMode=yes` for key sign-ins, no agent/X11/port
   forwarding (`ClearAllForwardings=yes`), no control sockets, no `LocalCommand`, timeouts. The
   environment is a short allowlist (no `SSH_AUTH_SOCK`). Names, users and ports are validated (no
   leading `-`), and the host follows `--`.
 - **Host key trust.** Trust on first use, shown to the owner as a SHA256 fingerprint with the
   command to compare it on the server; nothing is sent to the server before the owner trusts it,
   and the trust call must name the same fingerprint that is waiting (no race to a different key).
-  A changed key makes `ssh` fail; Sara records the new fingerprint as pending, refuses every
+  A changed key makes `ssh` fail; Noetrel records the new fingerprint as pending, refuses every
   further call before starting `ssh`, and only the owner's explicit trust of the new fingerprint
   continues. The model has no tool that trusts a host key.
 - **The password.** Accepted only from the owner's settings page (owner session, same-origin JSON),
@@ -540,7 +542,7 @@ host keys, and, only if the owner asked, a server password in the vault.
   removes it from any output too. A password typed into the chat is replaced with `[REDACTED]`
   before the message is stored or sent to a model (`redactTypedPassword`; values of 6+ characters
   with a digit or symbol after a password word, in six languages).
-- **Her key on the server.** Installed with a fixed POSIX script that only appends her exact public
+- **Its key on the server.** Installed with a fixed POSIX script that only appends its exact public
   line once (`grep -qxF`), sets `~/.ssh` 700 and `authorized_keys` 600; revoked by removing that
   exact line (`grep -vxF`, rewritten in place). The line is checked against a strict pattern (key
   type, base64, a comment of safe characters) before it is put between single quotes, so it can't
@@ -553,7 +555,7 @@ host keys, and, only if the owner asked, a server password in the vault.
   owner set `ssh_run` to run on its own (`Tool.asksFirst`, checked in `chat.ts`). Adding a server,
   forgetting a password, revoking a key and removing a server always ask.
 - **File copies (T46).** `ssh_upload` and `ssh_download` copy one file with the system `scp` and
-  the same fixed options as `ssh` (approved host key only, her key, nothing forwarded). The local
+  the same fixed options as `ssh` (approved host key only, its key, nothing forwarded). The local
   side goes through `resolveInside` (no path or link out of the workspace; `assertWritable` on the
   way down). The server path allows plain characters only, so an old scp that hands it to a shell
   has nothing to expand. 20 MB each way; a download is sized first and lands in a temp folder. Both
@@ -566,9 +568,9 @@ host keys, and, only if the owner asked, a server password in the vault.
   channels and private chats, even when the owner allows her tools for other apps; the MCP server's
   fixed tool list has none. Private local mode refuses any host that isn't literally loopback
   before a scan or connection (a LAN server is another computer).
-- **Accepted:** a command runs with the rights of the user the owner gave her; her keys have no
-  passphrase (she can't type one unattended), so whoever can read the data folder (root, or a copy
-  of a backup) can use them: revoke per server from the settings page. Her keys are in backups like
+- **Accepted:** a command runs with the rights of the user the owner gave Noetrel; its keys have no
+  passphrase (nobody is there to type one), so whoever can read the data folder (root, or a copy
+  of a backup) can use them: revoke per server from the settings page. Its keys are in backups like
   the vault.
 
 ## Desktop apps (Phase 33)

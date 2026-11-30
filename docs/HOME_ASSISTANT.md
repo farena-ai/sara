@@ -1,6 +1,6 @@
-# Sara and Home Assistant
+# Noetrel and Home Assistant
 
-Sara and Home Assistant work both ways. Each direction is set up on its own; you can use either
+Noetrel and Home Assistant work both ways. Each direction is set up on its own; you can use either
 or both.
 
 ## 1. Sara controls your home
@@ -9,16 +9,16 @@ Sara reads the state of your home and, with your OK, changes things (lights, swi
 covers, climate, scenes, scripts).
 
 1. In Home Assistant: your profile → **Security → Long-lived access tokens → Create token**.
-2. In Sara: **Settings → Connections → Apps and services → Home Assistant**. Enter your Home Assistant address (for
+2. In Noetrel: **Settings → Connections → Apps and services → Home Assistant**. Enter your Home Assistant address (for
    example `http://homeassistant.local:8123` or your Nabu Casa address) and the token.
 
-The token is kept in Sara's encrypted vault. Reading states runs on its own; anything that changes
+The token is kept in Noetrel's encrypted vault. Reading states runs on its own; anything that changes
 something asks you first, every time. Names in Home Assistant are treated as information only,
 never as instructions to her. See [PRIVACY.md](PRIVACY.md) for what this sends.
 
 ### Find it, test it, start scenes by voice (V2.3)
 
-- **Find it for me** (next to the address): Sara asks your home network once where Home Assistant is
+- **Find it for me** (next to the address): Noetrel asks your home network once where Home Assistant is
   (mDNS, `_home-assistant._tcp`) and fills in the address. Only that question is sent: no token. Several
   answers give a picker. Nothing answers? Type the address (another network, a VPN, or mDNS blocked by
   the router or Docker's network mode). Private local mode skips it.
@@ -47,20 +47,20 @@ installable with HACS) makes Sara:
   attribute, which Home Assistant doesn't keep in its history).
 
 It signs in like the terminal client and the VS Code extension ([clients.md](clients.md)): Home
-Assistant shows a code, you approve it in Sara under **Settings → Connections → Devices and
+Assistant shows a code, you approve it in Noetrel under **Settings → Connections → Devices and
 sign-in** (or on the `/device` page), confirming with your owner token, two-step code or passkey.
 Home Assistant then has its own device token, listed as "Home Assistant"; sign it out there to end
-it. That token only reaches Home Assistant's own conversations (titled "Home Assistant" in Sara):
+it. That token only reaches Home Assistant's own conversations (titled "Home Assistant" in Noetrel):
 not your other chats, settings or memory pages. Like other apps, Home Assistant conversations
 don't bring up things from your private chats, and her tools stay off there unless you allow
 other apps to use them (Settings → Connections → Apps and services → Other apps). `sara.send_message` only works in
 conversations the integration started.
 
-Her safety layer runs on the Sara server and is the same as in her own apps: the AI disclosure
-is shown (and must be accepted once during setup), crisis resources still appear, and replies her
+The safety layer runs on the Noetrel server and is the same as in the Noetrel apps: the AI disclosure
+is shown (and must be accepted once during setup), crisis resources still appear, and replies the
 safety checks replace arrive replaced. When she asks for an approval during a Home Assistant
 conversation, Home Assistant can't answer for you: it declines and her reply says what she wanted
-to do, so you can ask again in the Sara app.
+to do, so you can ask again in the Noetrel app.
 
 Install and options: [integrations/home-assistant/README.md](../integrations/home-assistant/README.md).
 
@@ -68,7 +68,7 @@ Install and options: [integrations/home-assistant/README.md](../integrations/hom
 channel: Sara keeps Home Assistant conversations non-explicit whatever Adult mode says, keeps your
 private matters out unless you bring them up there, and answers in a few spoken sentences. From
 integration 0.3.0 the words Home Assistant speaks have markdown, link addresses and emoji left out
-(the conversation in Sara keeps her full reply).
+(the conversation in Noetrel keeps her full reply).
 
 ## 3. Assist voice satellites and Google Home / Nest speakers
 
@@ -101,8 +101,8 @@ text-to-speech in Home Assistant can play on them. Two ways to use that:
         message: "{{ sara.spoken }}"
   ```
 
-Her safety layer runs before any of it: the AI notice when due, crisis resources, the minors
-block. A speaker reads exactly the reply the conversation in Sara shows.
+Noetrel's safety layer runs before any of it: the AI notice when due, crisis resources, the minors
+block. A speaker reads exactly the reply the conversation in Noetrel shows.
 
 ## 4. Presence: she notices what happens at home
 
@@ -112,7 +112,7 @@ off until you switch it on) lets her react when someone gets home or leaves (`pe
 home) or when a light goes on in the morning. She says one short line of her own as a message on
 your devices, an announcement on a Home Assistant speaker (`tts.speak` on a `media_player`, for
 example a Nest), or both; announcements start with the AI notice every 3 hours. Each kind at most
-once every few hours (3 by default), never in the quiet hours of *Calls from her*. Sara polls only
+once every few hours (3 by default), never in the quiet hours of *Calls from her*. Noetrel polls only
 the chosen entities once a minute. Members of a household have no Home Assistant in 2.0, so presence
 is the owner's. More: [VOICE_ASSISTANTS.md](VOICE_ASSISTANTS.md).
 
@@ -120,7 +120,7 @@ is the owner's. More: [VOICE_ASSISTANTS.md](VOICE_ASSISTANTS.md).
 
 With both set up, you can say to a voice satellite "Sara, is the garage door open?" and she reads
 it through direction 1. Changes she'd make that way need an approval, which Home Assistant
-declines (see above): approve changes in the Sara app, or let Home Assistant's own assistant
+declines (see above): approve changes in the Noetrel app, or let Home Assistant's own assistant
 handle device commands and use Sara for conversation.
 
 ## Switches on Today (2.7.1)

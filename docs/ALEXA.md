@@ -9,7 +9,7 @@ Sara answers it herself, with her own memory and character. There is no Amazon o
 software in Sara for this: her server checks every request's signature by Amazon's published rules
 before it reads a word.
 
-> Needs: a Sara server reachable from the internet over **HTTPS with a certificate from a trusted
+> Needs: a Noetrel server reachable from the internet over **HTTPS with a certificate from a trusted
 > authority** (your own domain behind a reverse proxy, Tailscale Funnel, or Cloudflare Tunnel). Amazon
 > won't call a plain `http://` address, a self-signed certificate or a private Tailscale-only
 > address. Not on the demo server, and paused while **Nothing leaves this computer** (private
@@ -90,7 +90,7 @@ continue in the app.
   sentences (no lists, links or emoji).
 - **Your private, imported and group chats never reach her Alexa turns** (the same rule as other
   apps: docs/OTHER_APPS.md). Her tools are off there unless you allow other apps to use them; an
-  action that needs your OK waits in the Sara app.
+  action that needs your OK waits in the Noetrel app.
 
 ### Time
 

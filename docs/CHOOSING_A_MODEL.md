@@ -1,6 +1,6 @@
 # Choosing a model
 
-Sara doesn't come with a model: she uses one you connect. This page helps you pick. You can change
+Noetrel doesn't come with a model: your companion uses one you connect. This page helps you pick. You can change
 it any time, and you can use a different model for each job.
 
 ## The three ways to give her a model
@@ -9,7 +9,7 @@ it any time, and you can use a different model for each job.
 |---|---|---|---|
 | **On your own computer** (Ollama, vLLM, llama.cpp, LM Studio) | The model runs on a GPU you own | Privacy (nothing leaves your hardware), private conversations, adult content | The hardware and electricity |
 | **In the cloud with an API key** (OpenAI, Anthropic, xAI, OpenRouter, Ollama Cloud) | You pay the provider per use | The strongest models, no GPU needed | Per token: see [COSTS.md](COSTS.md) |
-| **A subscription you already pay for** (ChatGPT plan, Claude Pro/Max, SuperGrok / X Premium+) | Sara signs in with your plan | Using what you already pay for | Counts toward your plan's limits |
+| **A subscription you already pay for** (ChatGPT plan, Claude Pro/Max, SuperGrok / X Premium+) | Noetrel signs in with your plan | Using what you already pay for | Counts toward your plan's limits |
 
 The setup guide finds Ollama on the same computer by itself. **Settings → Models & usage → On this
 computer** suggests a model from the table below for that computer's graphics card (or Mac memory)
@@ -44,18 +44,18 @@ memory, minus what macOS and your other apps need (roughly: a 32 GB Mac for a 14
 Good to know:
 
 - Models whose name ends in `-cloud` on Ollama (Ollama Cloud) run on Ollama's servers, not yours,
-  even through your local Ollama. Sara treats them as cloud models (not for private
+  even through your local Ollama. Noetrel treats them as cloud models (not for private
   conversations).
 - Pick models that support **tool calling** for coding and anything that uses her tools. Most
   recent models do; Ollama's model pages say so.
-- Ollama on another computer (a gaming PC at home, for example) works too: point Sara at it with
+- Ollama on another computer (a gaming PC at home, for example) works too: point Noetrel at it with
   the *Ollama on my computer* template in Settings → Models & usage → Providers and plans. Use Tailscale or
   your home network, not the open internet.
 
 ## How much of the chat she keeps in mind (the context window)
 
 Every model can read a limited amount at once: its **context window**, counted in tokens (a token
-is about ¾ of an English word). Since 3.4.1 Sara sets how much of a conversation she rereads each
+is about ¾ of an English word). Since 3.4.1 Noetrel sets how much of a conversation she rereads each
 turn from the model that conversation actually uses. Settings → Models & usage → Default model → Long
 conversations → *How much of the chat she keeps in mind*:
 
@@ -71,10 +71,10 @@ The line under the setting says it in plain numbers for your default model ("Wit
 keeps about 96,000 words of this chat in mind (the model holds about 786,000)"). The ring in the
 chat header and `/status` measure against the same number for the conversation's own model.
 
-How she works it out: the window, minus room for her reply (up to 16,000 tokens), minus about
-12,000 tokens for everything she sends besides the chat (her instructions, the tool list, notes and
+How Noetrel works it out: the window, minus room for her reply (up to 16,000 tokens), minus about
+12,000 tokens for everything it sends besides the chat (her instructions, the tool list, notes and
 skills), times 0.85 as a safety margin; then the cost guard above; at most about a million tokens.
-Characters are counted at about 4 per token (fewer for Chinese, Japanese and Korean, which she
+Characters are counted at about 4 per token (fewer for Chinese, Japanese and Korean, which it
 measures from the chat itself). When a backup model with a smaller window takes over for a reply,
 that reply gets a shorter history.
 
@@ -103,7 +103,7 @@ Where the window comes from, best first:
    | DeepSeek V3 / V4 | 163,840 / 1,048,576 |
    | Kimi K2 / K3, GLM 4.6-5.1 / 5.2+, MiniMax M2 / M3 | 262,144 / 1,048,576, 200,000 / 1,048,576, 196,608 / 1,000,000 |
 
-3. **Anything else:** the old default, about 12,000 tokens (48,000 characters). Sara never guesses
+3. **Anything else:** the old default, about 12,000 tokens (48,000 characters). Noetrel never guesses
    a bigger window for a model it doesn't know.
 
 ### Ollama on your own computer: num_ctx
@@ -111,7 +111,7 @@ Where the window comes from, best first:
 Ollama loads a model with a small context unless the request asks for more (4,096 tokens on
 machines with less than 24 GB of graphics memory), and it **silently cuts off** anything longer.
 Its OpenAI-compatible endpoint can't ask for more, which is a quiet reason long chats used to go
-wrong with local models. Sara now sends Ollama's own `num_ctx` option (through `/api/chat`) with
+wrong with local models. Noetrel now sends Ollama's own `num_ctx` option (through `/api/chat`) with
 every call. How much depends on **where that Ollama runs the model** (see below). On a graphics
 card: **32,768 tokens** by default (65,536 with 24 GB of graphics memory or more, 131,072 from
 48 GB; never past the model's own maximum); *full window* asks for the model's maximum, bounded by
@@ -122,7 +122,7 @@ pick a smaller size. Cloud models through your Ollama already get their full win
 ### Ollama without a graphics card (or on another computer)
 
 A model running on the processor reads every word of the prompt slowly: with a 32k context a
-4-billion-parameter model on an 8-core server takes several minutes per reply. So Sara asks each
+4-billion-parameter model on an 8-core server takes several minutes per reply. So Noetrel asks each
 Ollama where it runs the model (Ollama's own list of loaded models, `/api/ps`: how much of the
 model sits in graphics memory), and remembers it per Ollama and model:
 
@@ -130,12 +130,12 @@ model sits in graphics memory), and remembers it per Ollama and model:
   default, at most 16,384 with *full window*. The conversation she keeps in mind shrinks to what
   fits (about 3,000 words), everywhere: the reply, the ring, `/status` and tidying.
 - **On a graphics card:** the sizes above. When that card is nearly full (other models loaded,
-  less than 2 GB free), she doesn't ask for more than the model already has or Ollama's own
+  less than 2 GB free), Noetrel doesn't ask for more than the model already has or Ollama's own
   default, so the model isn't pushed off the card or crashed.
-- **Not known yet:** an Ollama on the computer Sara runs on has that computer's graphics card (none
+- **Not known yet:** an Ollama on the computer Noetrel runs on has that computer's graphics card (none
   = processor). An Ollama on **another computer** (over Tailscale, for example) counts as small
-  (8k) until its list says the model runs on a graphics card; Sara's own card never stands in for
-  another computer's.
+  (8k) until its list says the model runs on a graphics card; the card in Noetrel's own computer
+  never stands in for another computer's.
 
 If a reply still hasn't started after 45 seconds on the processor (90 seconds anywhere else), the
 chat says so plainly, with **Fix it** (Which model does what), **Keep waiting** and **Stop**. For
@@ -144,7 +144,7 @@ card) is the better pick; a small local model stays fine for quick chores.
 
 ### Is my model right for this computer?
 
-Sara checks the talking model against the computer it runs on and says so plainly in **Settings →
+Noetrel checks the talking model against the computer it runs on and says so plainly in **Settings →
 Models & usage → Default model** and in **Privacy & system → Health → Run full check** ("Chat model speed"):
 
 - **Slow here:** a model on your own Ollama that runs on the processor (Ollama's `/api/ps` shows
@@ -178,20 +178,20 @@ computer. Each reply shows "(Auto)" and why. New installs start on Auto. Details
 ## Cloud models
 
 Any current model from OpenAI, Anthropic or xAI works well for chat, coding and tools. The
-cheaper "mini", "flash" or small models are fine for background jobs. Sara ships with list prices
+cheaper "mini", "flash" or small models are fine for background jobs. Noetrel ships with list prices
 for a few of them (checked on the providers' pricing pages on 2026-10-27; see [COSTS.md](COSTS.md)),
 and the Usage and costs page lets you add your own.
 
-Cloud providers apply their own content rules whatever Sara's settings say: adult content
+Cloud providers apply their own content rules whatever Noetrel's settings say: adult content
 usually needs a model on your own hardware or a provider that allows it.
 
 ## Model lists stay current by themselves
 
-You never have to type a model name or hunt for a new one. Sara keeps every provider's model list
+You never have to type a model name or hunt for a new one. Noetrel keeps every provider's model list
 (Ollama, Ollama Cloud, OpenAI, Anthropic, xAI, OpenRouter, ChatGPT plan, Claude, Grok, any
 OpenAI-compatible service) up to date:
 
-- **Once a day** she checks each list by herself (*Settings → Models & usage → Providers and plans → Keep the
+- **Once a day** it checks each list by itself (*Settings → Models & usage → Providers and plans → Keep the
   model list up to date*, on by default). **↻ Refresh** next to any model picker, on the *Default
   model* page and on each provider card checks right away. Adding a provider or changing its key
   checks it too.
@@ -211,12 +211,12 @@ An Ollama on the server or on your computer that is signed in to ollama.com (`ol
 that computer) can run Ollama Cloud models. With **Include all Ollama Cloud models** on (the
 default when that Ollama already has a cloud model), the pickers list the whole Ollama Cloud
 catalog, not only the cloud models already added there. The ones not added yet sit in the
-**Ollama Cloud (added when you pick one)** group. Pick one anywhere and Sara adds it to that
+**Ollama Cloud (added when you pick one)** group. Pick one anywhere and Noetrel adds it to that
 Ollama (`ollama pull`, a tiny download) right before its first use. If that Ollama isn't signed
 in, you get a plain message saying to run `ollama signin`.
 
 When Ollama Cloud retires a model, it is hidden. **Remove retired cloud models from Ollama** (off
-by default) also removes it from that Ollama. Sara never removes models downloaded to your own
+by default) also removes it from that Ollama. Noetrel never removes models downloaded to your own
 computer.
 
 ## What each job is
@@ -230,13 +230,13 @@ only; nothing is sent anywhere). Each job also has *Test* (does it work, how fas
 |---|---|---|
 | **Talking** | Everyday conversation. The most important one | The model whose replies you like best |
 | **Coding** | Coding-mode conversations: files, commands, git | A model that's good with code and tools |
-| **Looking at pictures** | Photos and screenshots you send, and scanned pages in her library. When the model she's talking on can't see (Sara checks Ollama's and OpenRouter's model lists), this model reads the picture into text for her and you're told which model read it | A model that can see: `gemma4`, a "vl" or "vision" model, GPT, Claude or Grok (not a subscription app: they get text only). A model its provider's list marks as text only is skipped for the next one that can see, and this row says which |
+| **Looking at pictures** | Photos and screenshots you send, and scanned pages in her library. When the model she's talking on can't see (Noetrel checks Ollama's and OpenRouter's model lists), this model reads the picture into text for her and you're told which model read it | A model that can see: `gemma4`, a "vl" or "vision" model, GPT, Claude or Grok (not a subscription app: they get text only). A model its provider's list marks as text only is skipped for the next one that can see, and this row says which |
 | **Planning** | Morning briefing, weekly review, plans for her team | A careful, strong model |
 | **Writing** | Her diary, her life story, character writing | A model with a nice way with words |
 | **Web research** | When you ask her to look something up | Good with tools and sources |
 | **Quick replies** | Short messages she sends by herself, notes about finished jobs | A small, fast model |
 | **Memory and summaries** (the "background model") | Noting what matters from your conversations, summaries, learning from your library and imported history, other behind-the-scenes work | A fast, cheap model is fine. It runs often, so a local model saves money |
-| **Meaning search** (under *More jobs*) | Lets her memory, library and code map find things said in other words | An **embedding model**: `ollama pull bge-m3` (works in many languages, about 1.2 GB) or `ollama pull nomic-embed-text` (smaller, English; runs fine on a CPU). She sets this job herself, once, when one is on this computer; turn it off here and it stays off. If the chat model runs in the same Ollama, let Ollama keep two models loaded (`OLLAMA_MAX_LOADED_MODELS=2` or more): with one, every message swaps the chat model out and back, and she stops using meaning after three slow turns. Off: she searches by words only |
+| **Meaning search** (under *More jobs*) | Lets her memory, library and code map find things said in other words | An **embedding model**: `ollama pull bge-m3` (works in many languages, about 1.2 GB) or `ollama pull nomic-embed-text` (smaller, English; runs fine on a CPU). Noetrel sets this job itself, once, when one is on this computer; turn it off here and it stays off. If the chat model runs in the same Ollama, let Ollama keep two models loaded (`OLLAMA_MAX_LOADED_MODELS=2` or more): with one, every message swaps the chat model out and back, and she stops using meaning after three slow turns. Off: she searches by words only |
 | **Private conversations** | The model for conversations marked private | A model on your own hardware (not an Ollama cloud model) |
 | **Adult** | Used when a conversation turns explicit, only with Adult mode on | One that allows it; cloud models often refuse |
 | **Safety check** (optional) | A local model that double-checks messages for crisis or content involving minors, on top of the built-in checks | A small local model |

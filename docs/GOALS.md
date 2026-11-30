@@ -14,7 +14,7 @@ yours only, both start only when you press **Start**, and after a restart both c
 | See them | The strip above the chat box | The strip, and Planner → **Repeats** |
 | Settings | Settings → Skills & tools → **Keep going and repeats** | the same page |
 
-### How far she may go (Sara 2.61.2)
+### How far she may go (Noetrel 2.61.2)
 
 The settings page offers three choices instead of a wall of numbers. Each card says its limits in words.
 

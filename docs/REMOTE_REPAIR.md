@@ -2,7 +2,7 @@
 
 Roadmap: [ROADMAP_T.md § T5](design/ROADMAP_T.md). Built on the support link ([SUPPORT_LINK.md](SUPPORT_LINK.md))
 and the messages link ([MESSAGES.md](MESSAGES.md)): no second link and no second code. If Hank and Sam have
-linked their Sara servers, Hank can ask Sam's Sara to fix something on his server. **Hank's own Sara checks
+linked their Noetrel servers, Hank can ask Sam's Sara to fix something on his server. **Hank's own Sara checks
 and runs every step herself**, through her own self-repair ([SELF_REPAIR.md](SELF_REPAIR.md)) and her own code
 changes ([SELF_CODE.md](SELF_CODE.md)), with Hank's OK. Owner only: household members and kid mode never
 (on either side); not on the demo.

@@ -174,7 +174,7 @@ test('1–2 the manifest is strict, and kindOf tells a companion pack from the o
   assert.equal(parsePackManifest(ex, { personaName: 'Juniper' }).id, 'juniper');
   const bad = (patch: Record<string, unknown>, re: RegExp, personaName?: string) => assert.throws(() => parsePackManifest({ ...ex, ...patch }, personaName ? { personaName } : {}), re);
   bad({ secret: 1 }, /unknown field “secret”/);
-  bad({ v: 2 }, /newer Sara/);
+  bad({ v: 2 }, /newer Noetrel/);
   bad({}, /must be the same/, 'Rowan');
   bad({ version: 'one' }, /version must be/);
   bad({ sara: 'latest' }, /version range/);
@@ -506,7 +506,7 @@ test('26–30 updates: the three-way diff, his edits kept, Go back, a failing up
 test('17b a pack for a newer Sara is refused with the version, before anything is staged', async () => {
   const { PackInstaller, PackInstalls } = await import('../src/packs/install.ts');
   const old = new PackInstaller({ app: mainApp, companions, rootDir: dir, installs: new PackInstalls(mainApp.store.db), saraVersion: '2.59.0' });
-  assert.throws(() => old.preview(packFilesOf({ persona: { name: 'Newer' }, manifest: { id: 'newer', name: 'Newer' } }), { origin: 'file' }), /needs Sara 2\.60\.0 or newer/);
+  assert.throws(() => old.preview(packFilesOf({ persona: { name: 'Newer' }, manifest: { id: 'newer', name: 'Newer' } }), { origin: 'file' }), /needs Noetrel 2\.60\.0 or newer/);
 });
 
 test('20 holdExplicit holds explicit lines (and only those)', () => {
@@ -646,7 +646,7 @@ test('25, 31–35 a store round trip on a TEST-signed local shelf: listed, Add h
     const conv = her.store.createConversation({});
     const evs: Any[] = [];
     for await (const ev of runTurn(her, conv.id, 'hello')) evs.push(ev);
-    assert.match(evs.find((e) => e.type === 'error').message, /was pulled from the Sara Store/);
+    assert.match(evs.find((e) => e.type === 'error').message, /was pulled from the Noetrel Store/);
     assert.equal((await call('POST', `/api/packs/${ins.json.companion}/strip`, {})).status, 200);
     assert.ok(!existsSync(join(her.dataDir, 'pack', 'paused.json')));
     // Explicit items show once Adult mode is on for one of his companions.

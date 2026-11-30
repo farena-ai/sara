@@ -109,7 +109,7 @@ export function callerOf(req: IncomingMessage, auth: OwnerAuth): Caller | undefi
   return { id, label: auth.deviceLabelOf(id) ?? DEFAULT_APP_NAME, kind, ...(scopes ? { scopes } : {}) };
 }
 
-export const CORS_HEADERS = 'authorization, content-type, x-sara-conversation, x-sara-history, x-sara-companion, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id, last-event-id, openai-organization, openai-project, x-stainless-arch, x-stainless-lang, x-stainless-os, x-stainless-package-version, x-stainless-runtime, x-stainless-runtime-version, x-stainless-retry-count, x-stainless-timeout';
+export const CORS_HEADERS = 'authorization, content-type, x-sara-conversation, x-sara-history, x-sara-companion, x-noetrel-conversation, x-noetrel-history, x-noetrel-companion, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id, last-event-id, openai-organization, openai-project, x-stainless-arch, x-stainless-lang, x-stainless-os, x-stainless-package-version, x-stainless-runtime, x-stainless-runtime-version, x-stainless-retry-count, x-stainless-timeout';
 
 /**
  * CORS for browser apps on other addresses (off by default). Same-site requests and requests

@@ -1,56 +1,58 @@
-# Sara on your phone
+# Noetrel on your phone
 
 You can talk to Sara from your phone anywhere: same companion, same conversations. This page goes
 from nothing to a working phone, step by step.
 
 ## What you need first
 
-**A secure (HTTPS) address for your Sara.** Phones need HTTPS for sign-in to stay private on the
+**A secure (HTTPS) address for your Noetrel server.** Phones need HTTPS for sign-in to stay private on the
 way, and browsers only allow notifications, the microphone and "Add to Home Screen" on HTTPS
 pages. You have two easy choices:
 
-- **Tailscale** (recommended): a free app that makes a private network of your own devices. Sara
+- **Tailscale** (recommended): a free app that makes a private network of your own devices. Your server
   gets an address like `https://my-server.tail1234.ts.net` that only your own devices can open,
   from anywhere, with nothing to open on your router. Install Tailscale on the server and on your
-  phone, sign in to the same account on both, then on the server run `sudo sara access tailscale`
-  (Windows: `sara access tailscale`; Mac: menu bar → *Sara on this Mac → Change how you reach her…*). If it says
+  phone, sign in to the same account on both, then on the server run `sudo noetrel access tailscale`
+  (Windows: `noetrel access tailscale`; Mac: menu bar → *Noetrel on this Mac → Change how you reach it…*).
+  (The old `sara` command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara`
+  image keep working.) If it says
   HTTPS certificates are off, press **Enable HTTPS** once at https://login.tailscale.com/admin/dns.
 - **Your own web address** (like `sara.example.com`): point it at your server, open ports 80 and
-  443, and run `sudo sara access domain --domain sara.example.com --email you@example.com` on a
-  Linux server. See [INSTALL.md, section 2](INSTALL.md#2-reach-her-securely-https).
+  443, and run `sudo noetrel access domain --domain sara.example.com --email you@example.com` on a
+  Linux server. See [INSTALL.md, section 2](INSTALL.md#2-reach-noetrel-securely-https).
 
 ("My home network" works on your home Wi-Fi without HTTPS, but sign-in travels as plain text,
 notifications won't work, and it doesn't work away from home.)
 
-## Step 1: get Sara on the phone
+## Step 1: get Noetrel on the phone
 
-- **The web app (works now, iPhone and Android):** open your Sara address in the phone's browser
+- **The web app (works now, iPhone and Android):** open your Noetrel address in the phone's browser
   (Safari on iPhone, Chrome on Android). Then *Share → Add to Home Screen* (iPhone) or *menu → Add
   to Home screen / Install app* (Android). It opens like an app. (An iPhone icon added before 2.7.1
   leaves an empty strip at the bottom: remove it and add it again.)
-- **The Sara app:** for Android it's on [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara); the iPhone app is coming to the
+- **The Noetrel app:** for Android it's on [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara); the iPhone app is coming to the
   App Store as soon as Apple approves it (until then, use the web app on iPhone). The app adds a
   home-screen widget, notifications from the app itself, and calls from her. The Android app can
   also be built from source ([android/README.md](../android/README.md)).
 
 ## Step 2: sign in without typing the token
 
-1. On your computer, signed in to Sara, open **Settings → Connections → Phone and notifications**
-   (the **Connect the Sara phone app** card at the top) or **Settings → Connections → Devices and
-   sign-in → Add a phone or computer**. Ctrl K → *Connect the Sara phone app* gets you there too.
+1. On your computer, signed in to Noetrel, open **Settings → Connections → Phone and notifications**
+   (the **Connect the Noetrel phone app** card at the top) or **Settings → Connections → Devices and
+   sign-in → Add a phone or computer**. Ctrl K → *Connect the Noetrel phone app* gets you there too.
 2. Press **Show the code to scan**. A QR code and a short code appear (they last 10 minutes and
    work once).
 3. On the phone, point the camera at the QR code and tap the link. The link is
-   `https://backstagecoding.com/sara/pair#s=<her address>&c=<code>`: on Android it opens the Sara
+   `https://backstagecoding.com/sara/pair#s=<server address>&c=<code>`: on Android it opens the Noetrel
    app, which asks once and then signs in by itself. (Without the app, that page links to Google
    Play.) You can also type the address and the short code in the app.
 4. That's it: the phone is signed in and shows up in the list on Devices and sign-in, where you
    can sign it out any time.
 
-**The QR only holds an address the phone can really open** (3.3.0). Sara picks it herself: her
+**The QR only holds an address the phone can really open** (3.3.0). Noetrel picks it itself: the server's
 Tailscale address when Tailscale is on, the https address set by the installer or by you, the
 address your browser uses when it isn't this computer's own, or this computer's home-network
-address when Sara listens there. She never puts `127.0.0.1` or `localhost` in it: that is the
+address when Noetrel listens there. It never puts `127.0.0.1` or `localhost` in it: that is the
 computer itself, which a phone can't open. When there is no such address yet, the card says
 **"Your phone can't reach this computer yet"** with **Set up access**, which opens
 [Use Sara away from home](AWAY_FROM_HOME.md).
@@ -59,16 +61,16 @@ computer itself, which a phone can't open. When there is no such address yet, th
 
 ## Step 3: notifications
 
-1. In Sara on the phone, open **Settings → Connections → Phone and notifications** and turn
+1. In Noetrel on the phone, open **Settings → Connections → Phone and notifications** and turn
    notifications on. Allow them when the phone asks.
 2. On iPhone, notifications only work from the Home Screen web app (iOS 16.4 or newer), not from
    a Safari tab.
 3. To hide message text on the lock screen, use the phone's own settings (iPhone: Settings →
    Notifications → Sara → Show Previews → When Unlocked).
 
-## Several Saras (Phase 68)
+## Several Noetrel servers (Phase 68)
 
-The Sara app keeps more than one server, each signed in: scan the QR code of another server's
+The Noetrel app keeps more than one server, each signed in: scan the QR code of another server's
 *Add a phone or computer* and choose **Add** (or **⇄** at the top → **Add a server**). Switch from
 **⇄**; notifications come from all of them and tapping one opens the right server. Removing one
 signs the phone out of that server only. [SERVERS.md](SERVERS.md)
@@ -86,7 +88,7 @@ signs the phone out of that server only. [SERVERS.md](SERVERS.md)
 
 ## Without a connection
 
-With no signal (or while her server restarts), the app shows the recent chats and notes it kept,
+With no signal (or while the server restarts), the app shows the recent chats and notes it kept,
 read-only, and keeps what you write as *Waiting to send* bubbles (edit or delete them) until it can
 send them, once each. On by default in the phone app; in a phone browser turn on *Keep a copy on this
 device for offline* in Settings → Connections → Devices and sign-in (an installed web app has it on).
@@ -101,7 +103,7 @@ another app, so it opens by press or gesture, not by voice. [VOICE_ASSISTANTS.md
 
 ## iPhone without the App Store (R4)
 
-The iPhone app isn't in the App Store. Add Sara to the Home Screen from Safari for notifications and
+The iPhone app isn't in the App Store. Add Noetrel to the Home Screen from Safari for notifications and
 the badge, and use Apple Shortcuts for the share sheet, Siri and a widget: Settings → Connections →
 **iPhone Shortcuts**. [IPHONE.md](IPHONE.md)
 
@@ -119,11 +121,11 @@ reply. It uses the server the app is on now. It comes with the next iPhone app u
 ## When something doesn't work
 
 - **The address doesn't open on the phone:** with Tailscale, the Tailscale app must be on and
-  signed in to the same account as the server. Check `sudo sara access` on the server for the
+  signed in to the same account as the server. Check `sudo noetrel access` on the server for the
   address.
 - **The QR code says it expired:** codes last 10 minutes. Press *Add a phone or computer* again.
 - **No notifications:** check that notifications are allowed for Sara (or the browser) in the
-  phone's settings, and on iPhone that you opened Sara from the Home Screen.
+  phone's settings, and on iPhone that you opened Noetrel from the Home Screen.
 
 More: [INSTALL.md](INSTALL.md), [FAQ.md](FAQ.md).
 
@@ -131,9 +133,9 @@ More: [INSTALL.md](INSTALL.md), [FAQ.md](FAQ.md).
 
 - **Share to Sara:** in any app, *Share → Sara*. Photos, PDFs, Office files, tables and links go to her
   Library, and a new chat opens with a ready message such as "Here's a photo of a receipt. Please
-  add it as an expense." Check it and press Send. On Android this works from the Sara app and from
+  add it as an expense." Check it and press Send. On Android this works from the Noetrel app and from
   the installed web app (Chrome: *Install app* first). On iPhone the web app can't receive shares
-  (Apple doesn't support share targets); use the Sara iPhone app when it is out. Files she can't read
+  (Apple doesn't support share targets); use the Noetrel iPhone app when it is out. Files she can't read
   are left out. Up to 10 files at a time.
 - **Buttons on notifications:** *Approve* / *Decline* on a plain approval, *Snooze 1 h* on a reminder,
   *Reply* on her messages (you type in the notification where the phone supports it; otherwise it
@@ -143,7 +145,7 @@ More: [INSTALL.md](INSTALL.md), [FAQ.md](FAQ.md).
   notification itself needs no sign-in cookie.
   **Approvals for computer use happen on the computer itself, never from the phone.** Cards for her
   hands on a PC or her browser, and cards with a choice to make (goes against a decision, sandbox,
-  install check, spending), show no Approve button; open Sara for those.
+  install check, spending), show no Approve button; open Noetrel for those.
 - **Home-screen widget (Android app):** her face and mood, her last message, the next reminder, how
   many watches are on, and **Talk** (opens the app listening). It refreshes every 30 minutes and when
   the app checks for messages.

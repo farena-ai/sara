@@ -1,4 +1,4 @@
-# Translating Sara
+# Translating Noetrel
 
 The web app (and so the phone and desktop apps, which load the same pages) speaks English plus
 Spanish (`es`), French (`fr`), German (`de`), Portuguese (Brazil) (`pt-BR`) and Italian (`it`).
@@ -67,7 +67,7 @@ Two ways, depending on where the text ends up:
   English (you can move them).
 - **Keep markup** in help page items (`<strong>`, `<em>`, `<a href>`, `<code>`) and the `<_/>`
   marker (it stands for a code sample that isn't translated).
-- **Keep untranslated:** product names (Sara, Grok, Ollama, ChatGPT, Claude, GitHub, Telegram,
+- **Keep untranslated:** product names (Noetrel, Grok, Ollama, ChatGPT, Claude, GitHub, Telegram,
   Discord…), commands, code, file names, settings that are typed in English, and the companion's
   name.
 - **Safety and legal texts keep their exact meaning:** the AI disclosure, the crisis resources

@@ -13,7 +13,7 @@ import { clearTodayCache } from './today.ts';
 import { mailAccountsForState } from './mail/accounts.ts';
 import { netFetch, privateLocalOn } from './net-guard.ts';
 import { createReadStream, existsSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { appLanguage, en, trOwner } from './i18n.ts';
+import { appLanguage, disclosureUnnamed, en, trOwner } from './i18n.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { qrSvg } from './qr.ts';
@@ -51,7 +51,8 @@ import { suggestNextAsk } from './next-ask.ts';
 import { nextSession, parseCommand, runCommand, type BridgeAdapter } from './bridges/commands.ts';
 import { roomChip, roomOfConversation, roomsByKey } from './bridges/rooms.ts';
 import { cameraState, FRAME_MAX_BYTES, SAFETY_PAUSE_MS, VideoSessions, videoSettings } from './video.ts';
-import { DISCLOSURE_TEXT, disclosureText } from './safety.ts';
+import { disclosureText } from './safety.ts';
+import { needsName } from './name-first.ts';
 import { personalize } from './identity.ts';
 import { stripTypeScriptTypes } from 'node:module';
 import { identityOf } from './persona.ts';
@@ -96,6 +97,7 @@ import { createGetStartedRoutes } from './routes/get-started.ts';
 import { createEasyStartRoutes } from './routes/easy-start.ts';
 import { featureRoutes } from './features/index.ts';
 import { DOOR_COMPANION, tailnodes } from './tailscale-nodes.ts';
+import { aliasHeaders } from './header-alias.ts';
 import { sharedReleases } from './download.ts';
 import { createWorkProfileRoutes } from './routes/work-profile.ts';
 import { compactNow, foldView, listFolds } from './compact.ts';
@@ -1650,7 +1652,7 @@ export function createSaraServer(opts: ServerOptions): Server {
       return send(res, 200, {
         authenticated: authed,
         // The companion's name is private to the owner; the sign-in page stays generic.
-        disclosure: authed ? disclosureText(app.persona.name, appLanguage(app.settings.get())) : DISCLOSURE_TEXT.replace(/^Sara is/, 'This is'),
+        disclosure: !authed ? disclosureUnnamed('en') : needsName(app.settings.get()) ? disclosureUnnamed(appLanguage(app.settings.get())) : disclosureText(app.persona.name, appLanguage(app.settings.get())),
         disclosureAccepted: authed ? (opts.demo ? demoAccepted.has(visitorKey(req)) : Boolean(app.settings.get().disclosureAcceptedAt)) : false,
         ...(opts.demo ? { demo: true } : {}),
         // 3.49.1: the sign-in page says why this device was signed out.
@@ -1675,6 +1677,8 @@ export function createSaraServer(opts: ServerOptions): Server {
           return st && (st.open || st.closed) ? { claim: st } : {};
         })(),
         ...(authed ? { identity: identityOf(app.persona) } : {}),
+        // T126: a new install's owner names her first (src/name-first.ts); members never see this.
+        ...(authed && !opts.demo && !opts.member && needsName(app.settings.get()) ? { needsName: true } : {}),
         // 3.5.2: which picture is her face, for the desktop apps' icons (src/app-face.ts).
         ...(authed && !opts.demo ? { face: { ...appFaceOf(app), icon: '/app-icon.png', iconVersion: appIconInfo(app).version } } : {}),
         // Feature 4: whose offline copy this page may keep (per server and per person on it).
@@ -3032,6 +3036,7 @@ export function createSaraServer(opts: ServerOptions): Server {
   }
 
   const server = createServer(async (req, res) => {
+    aliasHeaders(req); // T128: x-noetrel-* is read as x-sara-*
     operations.track(req, res);
     const method = req.method ?? 'GET';
     // C15: a foreign Host straight to this computer (DNS rebinding) is not answered; a signed-in
@@ -3159,6 +3164,7 @@ export function createSaraServer(opts: ServerOptions): Server {
   const liveUpgrade = createLiveUpgrade(ctx);
   const handsUpgrade = createHandsUpgrade(ctx);
   server.on('upgrade', (req, socket, head) => {
+    aliasHeaders(req);
     if (!gate.hostOk(req)) return void socket.destroy();
     socket.once('close', gate.track(req, () => socket.destroy()));
     const path = (req.url ?? '').split('?')[0];

@@ -2,10 +2,10 @@
 
 Talk to her in **Microsoft Teams**: in her personal chat, and in the channels and group chats you choose
 when someone mentions her. You make a free **Azure Bot** in your own Microsoft 365 organization and
-upload a small **Teams app package** that Sara builds for it. There is no Sara account, relay or hub in
+upload a small **Teams app package** that Sara builds for it. There is no Noetrel account, relay or hub in
 between. The design is [ops/EC7_DESIGN.md](ops/EC7_DESIGN.md).
 
-Teams comes with Sara as a plugin and stays **off until you add it**. It passes every bridge test against a
+Teams comes with Noetrel as a plugin and stays **off until you add it**. It passes every bridge test against a
 stand-in Teams (personal chat, channels, files, the progress card and the Allow / Deny Adaptive Card); the
 first chat with a real Teams organization is still to come, so its card says *Not yet tried for real*.
 
@@ -43,7 +43,7 @@ step that says what it can reach. Each step turns ✓ only when Sara has checked
 2. **Copy three values and paste them.** On the bot: *Settings → Configuration* → copy *Microsoft App ID*
    and *App Tenant ID*; *Manage Password → Certificates & secrets → New client secret → Add* → copy the
    **Value** (not the *Secret ID*; Azure shows the value only once). Paste the three and press **Save and
-   check**: Sara asks Microsoft for a token. The secret goes to Sara's vault and never comes back to the
+   check**: Sara asks Microsoft for a token. The secret goes to Noetrel's vault and never comes back to the
    page; a refused secret isn't kept.
 3. **Give Teams a way in** (the two cases above).
 4. **Paste the messaging endpoint and add Teams.** *Configuration → Messaging endpoint* → paste the

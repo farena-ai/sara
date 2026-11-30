@@ -11,11 +11,11 @@ which doesn't count).
 ## First sign-in: in the browser, no logs (Phase 59)
 
 The Umbrel App Store requires that an app can be set up from the browser, without SSH or reading
-logs. The compose sets `SARA_SETUP=browser`: on a new install Sara shows **Set up Sara**, one click
+logs. The compose sets `SARA_SETUP=browser`: on a new install Noetrel shows **Set up Sara**, one click
 makes the Umbrel user her owner, and she shows the owner token once to save (for phones and other
 devices). That is safe only because Umbrel's login stays **on** for the web app and for
 `/api/claim` (`PROXY_AUTH_BLACKLIST`), so nobody reaches the button without the Umbrel password.
-The phone apps, other apps (`/v1`, `/mcp`) and Sara's sign-in API can't send Umbrel's cookie, so
+The phone apps, other apps (`/v1`, `/mcp`) and Noetrel's sign-in API can't send Umbrel's cookie, so
 `PROXY_AUTH_WHITELIST` lets `/api/*`, `/v1/*` and `/mcp` through to Sara's own sign-in. Details and
 what is left: [THREAT_MODEL.md](../../docs/THREAT_MODEL.md), "First sign-in in the browser".
 
@@ -39,7 +39,7 @@ address to get around the sign-in limit.
 
 ## Submit (owner)
 
-Needs a Sara release with Phase 59 (browser setup) pushed as a multi-arch image; 1.0.0 has neither,
+Needs a Noetrel release with Phase 59 (browser setup) pushed as a multi-arch image; 1.0.0 has neither,
 so this is for 1.1:
 
 1. `bash scripts/release-docker.sh --push`, then

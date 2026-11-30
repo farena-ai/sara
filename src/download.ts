@@ -2,6 +2,7 @@
 // release of the public repository, mapped to one installer per system (web/download-os.js), cached
 // for an hour so visitors never hit GitHub's rate limit; when GitHub can't be reached the page still
 // links the releases page. Only public release facts leave here (names, links, sizes, version).
+import { BRAND } from './identity.ts';
 import { netFetch } from './net-guard.ts';
 import { RELEASE_API } from './updates.ts';
 import { releaseAssets, RELEASES_PAGE } from '../web/download-os.js';
@@ -28,7 +29,7 @@ export function createReleaseCache(o: { fetch?: Fetcher; now?: () => number; url
   async function load(): Promise<ReleaseInfo> {
     const at = new Date(now()).toISOString();
     try {
-      const res = await (o.fetch ?? (netFetch as Fetcher))(o.url ?? RELEASE_API, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'Sara-download-page' }, signal: AbortSignal.timeout(8000) });
+      const res = await (o.fetch ?? (netFetch as Fetcher))(o.url ?? RELEASE_API, { headers: { accept: 'application/vnd.github+json', 'user-agent': `${BRAND}-download-page` }, signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
       const info = { ok: true, assets: releaseAssets(await res.json()), checkedAt: at };
       cached = { info, until: now() + RELEASE_CACHE_MS };

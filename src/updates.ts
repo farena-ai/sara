@@ -20,6 +20,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { BRAND } from './identity.ts';
 import type { UpdatePlan } from './update-apply.ts';
 import { REQUEST_FILE, TASK_FULL } from './update-service.ts';
 import { assetKey, NOTICE_KEYS, NOTICE_URL, noticeUrlFor, verifyNotice, type NoticePayload } from './update-notice.ts';
@@ -68,7 +69,7 @@ export const windowsServiceTask: ServiceTask = {
   present: () => schtasks(['/query', '/tn', TASK_FULL]).status === 0,
   run: async () => {
     const r = schtasks(['/run', '/tn', TASK_FULL]);
-    if (r.status !== 0) throw new Error(`Windows didn't start the Sara Update task (${(r.stderr || r.stdout || '').trim().split(/\r?\n/)[0] || `exit ${r.status}`}). Nothing was installed.`);
+    if (r.status !== 0) throw new Error(`Windows didn't start the ${BRAND} Update task (${(r.stderr || r.stdout || '').trim().split(/\r?\n/)[0] || `exit ${r.status}`}). Nothing was installed.`);
   },
 };
 
@@ -224,13 +225,13 @@ export class Updater {
       const base = { at, version, latest: p.version, downloadUrl: DOWNLOAD_PAGE, ...info, auto: !why, ...(why ? { autoWhy: why } : {}), ...via, ...(changes.length ? { changes } : {}) };
       this.#last =
         compareVersions(p.version, version) > 0
-          ? { state: 'available', message: why ? `Sara ${p.version} is available. ${why}` : `Sara ${p.version} is available. Update downloads it, checks it, installs it and restarts Sara; if she doesn't start properly she goes back to ${version}.`, ...base }
-          : { state: 'current', message: `Sara ${version} is the newest version.`, ...base, auto: false };
+          ? { state: 'available', message: why ? `${BRAND} ${p.version} is available. ${why}` : `${BRAND} ${p.version} is available. Update downloads it, checks it, installs it and restarts ${BRAND}; if it doesn't start properly it goes back to ${version}.`, ...base }
+          : { state: 'current', message: `${BRAND} ${version} is the newest version.`, ...base, auto: false };
       return { ...this.#last };
     }
     let rel: { tag_name?: unknown; name?: unknown; html_url?: unknown; body?: unknown; draft?: unknown; prerelease?: unknown };
     try {
-      const res = await f(this.#o.releaseUrl ?? RELEASE_API, { headers: { accept: 'application/vnd.github+json', 'user-agent': `sara/${version}` }, signal: AbortSignal.timeout(15_000) });
+      const res = await f(this.#o.releaseUrl ?? RELEASE_API, { headers: { accept: 'application/vnd.github+json', 'user-agent': `${BRAND}/${version}` }, signal: AbortSignal.timeout(15_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       rel = (await res.json()) as typeof rel;
       if (typeof rel?.tag_name !== 'string' || !rel.tag_name) throw new Error('no version in the answer');
@@ -241,11 +242,11 @@ export class Updater {
     const latest = String(rel.tag_name).replace(/^v/i, '');
     const page = typeof rel.html_url === 'string' && /^https:\/\/github\.com\//.test(rel.html_url) ? rel.html_url : DOWNLOAD_PAGE;
     const changes = typeof rel.body === 'string' ? rel.body.split(/\r?\n/).map((l) => l.replace(/^\s*[-*•]\s+/, '').replace(/^#+\s*/, '').trim()).filter(Boolean).slice(0, 12) : [];
-    const fallback = { trusted: false, auto: false, ...(n.fetched ? { autoWhy: `The update notice wasn't trusted (${n.reason}), so Sara doesn't install it by herself.` } : {}) };
+    const fallback = { trusted: false, auto: false, ...(n.fetched ? { autoWhy: `The update notice wasn't trusted (${n.reason}), so ${BRAND} doesn't install it by itself.` } : {}) };
     if (compareVersions(latest, version) > 0) {
-      this.#last = { state: 'available', message: `Sara ${latest} is available. Download it and run the installer: it updates Sara in place and keeps your data.`, at, version, latest, downloadUrl: page, ...fallback, ...(changes.length ? { changes } : {}) };
+      this.#last = { state: 'available', message: `${BRAND} ${latest} is available. Download it and run the installer: it updates ${BRAND} in place and keeps your data.`, at, version, latest, downloadUrl: page, ...fallback, ...(changes.length ? { changes } : {}) };
     } else {
-      this.#last = { state: 'current', message: `Sara ${version} is the newest version.`, at, version, latest, downloadUrl: page, ...fallback };
+      this.#last = { state: 'current', message: `${BRAND} ${version} is the newest version.`, at, version, latest, downloadUrl: page, ...fallback };
     }
     return { ...this.#last };
   }
@@ -256,7 +257,7 @@ export class Updater {
     if (s.state === 'available' && s.auto && this.#notice) {
       if (this.#bg) return { ...this.#last };
       const p = this.#notice;
-      this.#last = { ...s, state: 'downloading', message: `Downloading Sara ${p.version}…`, at: now.toISOString() };
+      this.#last = { ...s, state: 'downloading', message: `Downloading ${BRAND} ${p.version}…`, at: now.toISOString() };
       this.#bg = this.#prepare(p)
         .catch((err: Error) => {
           this.#last = { ...s, state: 'failed', auto: false, message: err.message, at: new Date().toISOString() };
@@ -264,7 +265,7 @@ export class Updater {
         .finally(() => (this.#bg = undefined));
       return { ...this.#last };
     }
-    if (s.state === 'available') return { ...s, message: `Download Sara ${s.latest} from ${s.downloadUrl} and run it: the installer updates Sara in place and keeps your data.` };
+    if (s.state === 'available') return { ...s, message: `Download ${BRAND} ${s.latest} from ${s.downloadUrl} and run it: the installer updates ${BRAND} in place and keeps your data.` };
     return s;
   }
 
@@ -293,7 +294,7 @@ export class Updater {
     this.#notice = undefined;
     let raw: unknown;
     try {
-      const res = await f(NOTICE_URL, { headers: { 'user-agent': `sara/${this.#o.version ?? '0.0.0'}` }, signal: AbortSignal.timeout(15_000) });
+      const res = await f(NOTICE_URL, { headers: { 'user-agent': `${BRAND}/${this.#o.version ?? '0.0.0'}` }, signal: AbortSignal.timeout(15_000) });
       if (!res.ok) return { ok: false, reason: `HTTP ${res.status}`, fetched: false };
       raw = await res.json();
     } catch {
@@ -335,8 +336,8 @@ export class Updater {
     if (!p.assets[assetKey(plat, this.#o.arch ?? process.arch)]) return 'There is no installer for this computer in the release: download it from the release page.';
     if (plat === 'win32' && env.SARA_MODE === 'service')
       return this.#serviceTask.present() ? '' : '{brand} runs as a Windows service. Run the newest {brand}-Setup once as administrator: it sets up the {brand} Update task, and from then on Update now works here.';
-    if (plat === 'win32' && env.SARA_MODE !== 'user') return 'This Sara was not installed with Sara-Setup: download the installer from the release page.';
-    if (plat === 'darwin' && !/\.app$/.test(this.#appDir)) return 'This Sara is not the Mac app: download it from the release page.';
+    if (plat === 'win32' && env.SARA_MODE !== 'user') return `This ${BRAND} was not installed with its Setup: download the installer from the release page.`;
+    if (plat === 'darwin' && !/\.app$/.test(this.#appDir)) return `This ${BRAND} is not the Mac app: download it from the release page.`;
     return '';
   }
 
@@ -355,7 +356,7 @@ export class Updater {
 
   /** What's new: the GitHub release's notes (best effort). */
   async #changes(f: typeof fetch, version: string): Promise<string[]> {
-    const res = await f(this.#o.releaseUrl ?? RELEASE_API, { headers: { accept: 'application/vnd.github+json', 'user-agent': `sara/${version}` }, signal: AbortSignal.timeout(15_000) });
+    const res = await f(this.#o.releaseUrl ?? RELEASE_API, { headers: { accept: 'application/vnd.github+json', 'user-agent': `${BRAND}/${version}` }, signal: AbortSignal.timeout(15_000) });
     const rel = (await res.json()) as { body?: unknown };
     return typeof rel.body === 'string' ? rel.body.split(/\r?\n/).map((l) => l.replace(/^\s*[-*•]\s+/, '').replace(/^#+\s*/, '').trim()).filter(Boolean).slice(0, 12) : [];
   }
@@ -364,7 +365,7 @@ export class Updater {
   async #fetchFile(url: string, dest: string, expect: string | (() => Promise<string>)): Promise<void> {
     const f = this.#o.fetch ?? netFetch;
     mkdirSync(dirname(dest), { recursive: true });
-    const res = await f(url, { headers: { 'user-agent': `sara/${this.#o.version ?? '0.0.0'}` }, signal: AbortSignal.timeout(30 * 60_000) });
+    const res = await f(url, { headers: { 'user-agent': `${BRAND}/${this.#o.version ?? '0.0.0'}` }, signal: AbortSignal.timeout(30 * 60_000) });
     if (!res.ok) throw new Error(`Couldn't download ${url.split('/').pop()} (HTTP ${res.status}). Nothing was installed.`);
     writeFileSync(`${dest}.part`, Buffer.from(await res.arrayBuffer()));
     const want = typeof expect === 'string' ? expect : await expect();
@@ -387,7 +388,7 @@ export class Updater {
     }
     const sums = await (await f(releaseFile(v, 'SHA256SUMS'), { signal: AbortSignal.timeout(15_000) })).text();
     const line = sums.split(/\r?\n/).find((l) => l.trim().split(/\s+\*?/)[1] === name);
-    if (!line) throw new Error(`Couldn't get Sara ${v}'s installer to keep for going back, so the update didn't start.`);
+    if (!line) throw new Error(`Couldn't get ${BRAND} ${v}'s installer to keep for going back, so the update didn't start.`);
     return line.trim().split(/\s+/)[0];
   }
 
@@ -409,7 +410,7 @@ export class Updater {
         rmSync(join(this.#dir, REQUEST_FILE), { force: true });
         throw err;
       });
-      this.#last = { ...this.#last, state: 'updating', via: 'service-task', message: `Windows is installing Sara ${p.version} for the Sara service. Sara restarts in a minute or two; if she doesn't start properly she goes back to ${from}.`, at: new Date().toISOString() };
+      this.#last = { ...this.#last, state: 'updating', via: 'service-task', message: `Windows is installing ${BRAND} ${p.version} for its Windows service. ${BRAND} restarts in a minute or two; if it doesn't start properly it goes back to ${from}.`, at: new Date().toISOString() };
       return;
     }
     let previous = join(keep, 'Sara.app');
@@ -418,7 +419,7 @@ export class Updater {
       previous = join(keep, name);
       if (!existsSync(previous)) {
         await this.#fetchFile(releaseFile(from, name), previous, () => this.#releaseSha(from, name)).catch((err: Error) => {
-          throw new Error(/didn't match/.test(err.message) ? err.message : `Couldn't get Sara ${from}'s installer to keep for going back, so the update didn't start.`);
+          throw new Error(/didn't match/.test(err.message) ? err.message : `Couldn't get ${BRAND} ${from}'s installer to keep for going back, so the update didn't start.`);
         });
       }
     }
@@ -448,7 +449,7 @@ export class Updater {
     const planFile = join(this.#dir, 'plan.json');
     writeFileSync(planFile, `${JSON.stringify(plan, null, 2)}\n`);
     await (this.#o.launch ?? ((f) => launchRunner(node!, join(runner, 'update-apply.ts'), f)))(planFile);
-    this.#last = { ...this.#last, state: 'updating', message: `Installing Sara ${p.version}. Sara restarts in about a minute; if she doesn't start properly she goes back to ${from}.`, at: new Date().toISOString() };
+    this.#last = { ...this.#last, state: 'updating', message: `Installing ${BRAND} ${p.version}. ${BRAND} restarts in about a minute; if it doesn't start properly it goes back to ${from}.`, at: new Date().toISOString() };
   }
 
   /** Release mode: the runner's last outcome (after the restart) when it is newer than the last check. */

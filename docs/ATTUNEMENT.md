@@ -1,6 +1,6 @@
 # Recent cues and follow-ups
 
-Status: released in Sara 2.67.0. See the changelog and release notes for the version actually
+Status: released in Noetrel 2.67.0. See the changelog and release notes for the version actually
 installed.
 
 Sara can respond to explicit tiredness, frustration with a task and conflict directed at her.

@@ -130,7 +130,7 @@ test('discovery: the card is 404 when off; when on it lists no skills and no nam
   assert.equal((await rpc(B, 'GetTask', { id: 'x' })).status, 404);
   B.app.settings.update({ a2a: { enabled: true, operator: 'Alex' } });
   const card = (await (await fetch(`${B.base}/.well-known/agent-card.json`)).json()) as Record<string, any>;
-  assert.equal(card.name, 'Sara assistant', 'T107: her name hidden: the product’s neutral wording');
+  assert.equal(card.name, 'Noetrel assistant', 'T107: her name hidden: the product’s neutral wording');
   assert.deepEqual(card.skills, []);
   assert.equal(card.capabilities.streaming, true);
   assert.equal(card.capabilities.pushNotifications, false);
@@ -211,8 +211,8 @@ test('tasks: blocking send with disclosure and AI metadata, returnImmediately, g
   const task = r.body.result!.task;
   assert.equal(task.status.state, 'TASK_STATE_COMPLETED');
   const answer = task.artifacts[0].parts[0].text as string;
-  assert.match(answer, /^This is the Sara assistant, an AI, answering for Alex\.\n\nParis is the capital of France\.$/);
-  assert.deepEqual(task.artifacts[0].metadata, { ai: true, agent: 'Sara assistant', operator: 'Alex' });
+  assert.match(answer, /^This is the Noetrel assistant, an AI, answering for Alex\.\n\nParis is the capital of France\.$/);
+  assert.deepEqual(task.artifacts[0].metadata, { ai: true, agent: 'Noetrel assistant', operator: 'Alex' });
   assert.deepEqual(task.history.map((m: any) => m.role), ['ROLE_USER', 'ROLE_AGENT']);
   // The conversation is on the a2a channel in the Agents project, wrapped as untrusted for the model.
   const conv = B.app.store.getConversation(B.a2a.store.task(task.id)!.conversationId!)!;
@@ -460,7 +460,7 @@ test('safety: the minors block refuses (REJECTED); crisis words get the resource
 
 test('client: adding Sara B from its card, a2a_send asks with the exact text, a private quote is refused, streaming reaches COMPLETED with the answer', async () => {
   const review = await A.client.fetchCard(`${B.base}/`);
-  assert.equal(review.name, 'Sara assistant');
+  assert.equal(review.name, 'Noetrel assistant');
   assert.equal(review.iface.binding, 'JSONRPC');
   assert.equal(review.streaming, true);
   assert.equal(review.signature, 'none');
@@ -597,7 +597,7 @@ test('owner routes: the Agents page data, a key for an agent shown once, policy,
   const page = await api('/api/agents');
   assert.ok(page.json.peers.some((p: any) => p.label === 'Research Bot' && p.direction === 'in' && p.today && p.expiresAt));
   assert.ok(!JSON.stringify(page.json).includes(made.json.token), 'shown once');
-  assert.equal(page.json.card.name, 'Sara assistant');
+  assert.equal(page.json.card.name, 'Noetrel assistant');
   const id = made.json.peer.id;
   assert.equal((await api(`/api/agents/${id}/policy`, 'PUT', { policy: { tools: [] } })).json.peer.policy.tools.length, 0);
   const rot = await api(`/api/agents/${id}/key`, 'POST', {});

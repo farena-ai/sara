@@ -51,6 +51,8 @@ export interface Settings {
   myDay?: import('./my-day.ts').MyDay;
   /** When the owner accepted the AI and content disclosure (ISO time). */
   disclosureAcceptedAt?: string;
+  /** T126: false on a new install until the owner names her (src/name-first.ts); missing means named. */
+  companionNamed?: boolean;
   /** The first-run setup guide was finished or skipped (Phase 10). */
   setupDone?: boolean;
   /**

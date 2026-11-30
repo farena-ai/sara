@@ -1,12 +1,12 @@
 # Awesome-list submissions
 
-Exact entries and pull-request text for the lists where Sara fits, with each list's inclusion
+Exact entries and pull-request text for the lists where Noetrel fits, with each list's inclusion
 rules as read on 2026-10-27. Submit **one list at a time, by hand, from your own account**, and
 only after the repository is public. Several lists say outright that self-promotion is checked
 or that submissions must come from a person, not a bot or an LLM: write the PR text yourself
 (the drafts below are starting points) and say that you're the author.
 
-| List | Does Sara qualify now? | When |
+| List | Does Noetrel qualify now? | When |
 |---|---|---|
 | [awesome-selfhosted](https://github.com/awesome-selfhosted/awesome-selfhosted-data) | **No, not yet**: the first *release* must be more than 4 months old | 4 months after the 1.0 GitHub release |
 | [awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) | Yes (public repo with an installable MCP server) | At release |
@@ -24,16 +24,16 @@ commit), actively maintained, working install instructions, an open-source licen
 PR, submitted by a human (the template has a checkbox for "not a machine/LLM"). Description
 shorter than 250 characters, sentence case. The site lists the software under the **first** tag.
 
-**Sara doesn't qualify until four months after her first public release** (the 1.0 GitHub
+**Noetrel doesn't qualify until four months after its first public release** (the 1.0 GitHub
 release). Put a reminder in your calendar for that date.
 
-**File to add:** `software/sara.yml`
+**File to add:** `software/noetrel.yml`
 
 ```yaml
-name: "Sara"
+name: "Noetrel"
 website_url: "https://sara.backstagecoding.com"
-source_code_url: "https://github.com/farena-ai/sara"
-description: "AI companion with a personality you choose and a memory you can edit, who can also write, run and test code in a workspace. Planner, documents, voice, phone apps. Works with local or cloud models."
+source_code_url: "https://github.com/farena-ai/noetrel"
+description: "AI companion (Sara by default) with a personality you choose and a memory you can edit, who can also write, run and test code in a workspace. Planner, documents, voice, phone apps. Works with local or cloud models."
 licenses:
   - MIT
 platforms:
@@ -45,16 +45,19 @@ depends_3rdparty: false
 demo_url: "https://demo.sara.backstagecoding.com"
 ```
 
-(`depends_3rdparty: false` because she runs fully on local models; cloud models are optional.
+(`depends_3rdparty: false` because it runs fully on local models; cloud models are optional.
 Check the description is still under 250 characters after any edit.)
 
-**PR title:** `add Sara`
+The old `sara` command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara`
+image keep working.
+
+**PR title:** `add Noetrel`
 
 **PR text (draft; rewrite in your words):**
 
-> Adds Sara, a self-hosted AI companion that is also a coding assistant (MIT, Node.js, Docker).
+> Adds Noetrel, a self-hosted AI companion that is also a coding assistant (MIT, Node.js, Docker).
 > First release: <date of the 1.0 release> (more than 4 months ago). Install instructions:
-> https://github.com/farena-ai/sara/blob/main/docs/INSTALL.md. Works fully offline with local
+> https://github.com/farena-ai/noetrel/blob/main/docs/INSTALL.md. Works fully offline with local
 > models (Ollama, vLLM, llama.cpp), so `depends_3rdparty` is false.
 >
 > - [x] one item
@@ -77,18 +80,18 @@ Legend used in entries: 📇 TypeScript/JavaScript, 🏠 local service, 🍎 mac
 **Line to add:**
 
 ```markdown
-- [farena-ai/sara](https://github.com/farena-ai/sara) 📇 🏠 🍎 🪟 🐧 - Self-hosted AI companion whose `/mcp` endpoint lets Claude Code, Cursor and other MCP clients search her long-term memory, document library and notes, read today's plan and tasks, and ask her questions. Read-only unless you allow changes, which then need your approval.
+- [farena-ai/noetrel](https://github.com/farena-ai/noetrel) 📇 🏠 🍎 🪟 🐧 - Self-hosted AI companion whose `/mcp` endpoint lets Claude Code, Cursor and other MCP clients search her long-term memory, document library and notes, read today's plan and tasks, and ask her questions. Read-only unless you allow changes, which then need your approval.
 ```
 
-**PR title:** `Add Sara (self-hosted companion with memory and library over MCP)`
+**PR title:** `Add Noetrel (self-hosted companion with memory and library over MCP)`
 
 **PR text (draft):**
 
-> Adds Sara under Knowledge & Memory. Sara is a self-hosted AI companion (MIT, TypeScript, runs
-> on Linux, macOS and Windows). Her MCP server (`https://<your server>/mcp`, plus a small stdio
+> Adds Noetrel under Knowledge & Memory: a self-hosted home for your AI companion, Sara by default
+> (MIT, TypeScript, runs on Linux, macOS and Windows). Its MCP server (`https://<your server>/mcp`, plus a small stdio
 > bridge for clients that only speak stdio) exposes her memory, library and notes search, today's
 > plan and tasks, and an "ask Sara" tool. Setup:
-> https://github.com/farena-ai/sara/blob/main/docs/OTHER_APPS.md. I'm the author.
+> https://github.com/farena-ai/noetrel/blob/main/docs/OTHER_APPS.md. I'm the author.
 
 ## awesome-local-llm (rafska)
 
@@ -101,15 +104,15 @@ stars badge in front.
 **Line to add:**
 
 ```markdown
-- <img src="https://img.shields.io/github/stars/farena-ai/sara?style=social" height="17" align="texttop"/> [Sara](https://github.com/farena-ai/sara) - self-hosted AI companion and coding agent for local models (Ollama, vLLM, llama.cpp), with editable memory, documents, voice and phone apps
+- <img src="https://img.shields.io/github/stars/farena-ai/noetrel?style=social" height="17" align="texttop"/> [Noetrel](https://github.com/farena-ai/noetrel) - self-hosted AI companion and coding agent for local models (Ollama, vLLM, llama.cpp), with editable memory, documents, voice and phone apps
 ```
 
 **PR text (draft):**
 
-> Adds Sara, a self-hosted companion and coding agent built for local models (any
+> Adds Noetrel, a self-hosted companion and coding agent built for local models (any
 > OpenAI-compatible server: Ollama, vLLM, llama.cpp). MIT, zero runtime dependencies. Its
 > published benchmarks were run on a local 27B model:
-> https://github.com/farena-ai/sara/blob/main/docs/RESULTS.md. I'm the author.
+> https://github.com/farena-ai/noetrel/blob/main/docs/RESULTS.md. I'm the author.
 
 ## awesome-local-ai (janhq)
 
@@ -121,7 +124,7 @@ updated often, so a PR may wait.
 **Line to add:**
 
 ```markdown
-- [Sara](https://github.com/farena-ai/sara) - Self-hosted AI companion and coding partner that runs on local models, with memory you can edit, documents, voice and phone apps.
+- [Noetrel](https://github.com/farena-ai/noetrel) - Self-hosted AI companion and coding partner that runs on local models, with memory you can edit, documents, voice and phone apps.
 ```
 
 **PR text:** as for awesome-local-llm.
@@ -136,7 +139,7 @@ updated often, so a PR may wait.
 **Line to add:**
 
 ```markdown
-- [Sara](https://github.com/farena-ai/sara) - Self-hosted companion with a personality you set, editable long-term memory, proactive messages, a planner, documents, live voice calls and a sandboxed coding workspace; web, Android, iPhone, desktop, Telegram and Discord. MIT. `TypeScript` · `Cross-platform` · `ready`.
+- [Noetrel](https://github.com/farena-ai/noetrel) - Self-hosted companion with a personality you set, editable long-term memory, proactive messages, a planner, documents, live voice calls and a sandboxed coding workspace; web, Android, iPhone, desktop, Telegram and Discord. MIT. `TypeScript` · `Cross-platform` · `ready`.
 ```
 
 ## awesome-home-assistant (frenck)
@@ -149,7 +152,7 @@ project's owner are flagged as self-promotion and need a reason in the PR text; 
 must not start with the name or mention "Home Assistant", and ends with a period; add it as the
 last item in its category; one link per PR.
 
-**Sara doesn't qualify yet:** `farena-ai/sara-home-assistant` (the HACS repository) must be 6 months old
+**Noetrel doesn't qualify yet:** `farena-ai/sara-home-assistant` (the HACS repository) must be 6 months old
 first. Ideally someone other than you suggests it once people use it.
 
 **Section:** `Custom Integrations`.
@@ -157,12 +160,12 @@ first. Ideally someone other than you suggests it once people use it.
 **Line to add (then):**
 
 ```markdown
-- [Sara](https://github.com/farena-ai/sara-home-assistant) - Self-hosted AI companion as an Assist conversation agent, with a send-message action, notes and a last-reply sensor.
+- [Noetrel](https://github.com/farena-ai/sara-home-assistant) - Self-hosted AI companion as an Assist conversation agent, with a send-message action, notes and a last-reply sensor.
 ```
 
 **PR text (draft):**
 
-> Adds the Sara integration (HACS-installable custom integration, MIT). It makes a self-hosted
-> Sara server an Assist conversation agent and adds `sara.send_message`, `notify.sara_note` and a
+> Adds the Noetrel integration (HACS-installable custom integration, MIT). It makes a self-hosted
+> Noetrel server an Assist conversation agent and adds `sara.send_message`, `notify.sara_note` and a
 > last-reply sensor. I'm the author, so this is flagged as self-promotion: it's included because
 > <reason, e.g. number of users, issues answered, how long it's been maintained>.

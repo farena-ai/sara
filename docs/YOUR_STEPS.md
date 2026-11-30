@@ -17,20 +17,20 @@ Each one says when it applies, so skip anything that isn't you.
 | When | What to do |
 |---|---|
 | Installing | The installer isn't code-signed yet, so Windows may say "Windows protected your PC". Click **More info → Run anyway**. |
-| Letting Sara use this computer | In the Sara app: Settings → **Computer use** → switch on **Let Sara use this computer**. If Sara runs on another computer or a server, approve the request there when it asks. |
+| Letting Sara use this computer | In the Noetrel app: Settings → **Computer use** → switch on **Let Sara use this computer**. If Noetrel runs on another computer or a server, approve the request there when it asks. |
 
 ## Mac
 
 | When | What to do |
 |---|---|
-| Running Sara on this Mac | If macOS asks, turn on **Sara** under System Settings → General → Login Items → *Allow in the Background*. |
+| Running Noetrel on this Mac | If macOS asks, turn on **Sara** under System Settings → General → Login Items → *Allow in the Background*. |
 | Letting Sara use this Mac | Allow **Sara** under System Settings → Privacy & Security → **Screen Recording** and **Accessibility** (and Input Monitoring if asked), then quit and reopen Sara. |
 
 ## Linux server (you run your own server)
 
 | When | What to do |
 |---|---|
-| Your own web server (Apache, nginx, cPanel) sits in front of Sara | Let WebSockets through, or voice calls and the Windows/Mac app's computer use can't connect. **Apache 2.4.47+:** add `upgrade=websocket` to the end of the `ProxyPass "/" "http://127.0.0.1:7860/" …` line. **cPanel:** that line lives in your include under `/etc/apache2/conf.d/userdata/ssl/2_4/<user>/<domain>/`; then run `/scripts/rebuildhttpdconf && systemctl reload httpd`. **nginx:** add the `Upgrade` and `Connection` lines from [INSTALL.md](INSTALL.md#2-reach-her-securely-https). Caddy and `tailscale serve` already do this. |
+| Your own web server (Apache, nginx, cPanel) sits in front of Sara | Let WebSockets through, or voice calls and the Windows/Mac app's computer use can't connect. **Apache 2.4.47+:** add `upgrade=websocket` to the end of the `ProxyPass "/" "http://127.0.0.1:7860/" …` line. **cPanel:** that line lives in your include under `/etc/apache2/conf.d/userdata/ssl/2_4/<user>/<domain>/`; then run `/scripts/rebuildhttpdconf && systemctl reload httpd`. **nginx:** add the `Upgrade` and `Connection` lines from [INSTALL.md](INSTALL.md#2-reach-noetrel-securely-https). Caddy and `tailscale serve` already do this. |
 | The browser add-on's card says **Needs your server admin** | Sara usually fetches what her browser needs by herself. If she can't, the card shows the exact command with a Copy button, for example `sudo dnf install -y alsa-lib at-spi2-atk at-spi2-core mesa-libgbm` (AlmaLinux/RHEL) or `sudo apt-get install -y libasound2 libatk-bridge2.0-0 libatspi2.0-0 libgbm1` (Debian/Ubuntu). More: [BROWSER.md](BROWSER.md). |
 | An add-on says it needs a newer **Python** | Only if an add-on you use asks for it. Install a newer Python *next to* the system one (`sudo dnf install -y python3.12` on AlmaLinux/RHEL 8). Never replace or remove the system `python3`: the system and cPanel depend on it. |
 | Sara asks for **bubblewrap** (the safe box her tools run in) | `sudo dnf install -y bubblewrap` or `sudo apt-get install -y bubblewrap`. The one-command installer offers this for you. |

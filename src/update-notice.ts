@@ -7,6 +7,8 @@
 import { createHash, createPublicKey, sign, verify, type KeyObject } from 'node:crypto';
 
 export const NOTICE_FORMAT = 'sara-update-notice/1';
+/** T128: the release repository's names: farena-ai/sara (renamed on GitHub, which redirects it) and farena-ai/noetrel. */
+export const RELEASE_REPOS = ['farena-ai/sara', 'farena-ai/noetrel'] as const;
 export const NOTICE_URL = 'https://github.com/farena-ai/sara/releases/latest/download/update-notice.json';
 /** One release's own notice (for the previous installer a rollback needs). */
 export const noticeUrlFor = (version: string): string => `https://github.com/farena-ai/sara/releases/download/v${version}/update-notice.json`;
@@ -102,9 +104,11 @@ export function verifyNotice(raw: unknown, o: { keys?: Record<string, string>; s
   if (typeof p.date !== 'string' || !Number.isFinite(Date.parse(p.date))) return { ok: false, reason: 'the notice has no date' };
   if (typeof p.security !== 'boolean') return { ok: false, reason: 'the notice has no security flag' };
   if (!p.assets || typeof p.assets !== 'object') return { ok: false, reason: 'the notice lists no files' };
-  const prefix = `https://github.com/farena-ai/sara/releases/download/v${p.version}/`;
+  // T128: notices are signed with farena-ai/sara addresses (every app in the field checks those);
+  // the renamed repository's own addresses are accepted too, for when every client reads them.
+  const prefixes = RELEASE_REPOS.map((r) => `https://github.com/${r}/releases/download/v${p.version}/`);
   for (const a of Object.values(p.assets)) {
-    if (!a || typeof a.name !== 'string' || !/^[\w.-]+$/.test(a.name) || a.url !== prefix + a.name) return { ok: false, reason: 'a file in the notice is not on the release page' };
+    if (!a || typeof a.name !== 'string' || !/^[\w.-]+$/.test(a.name) || !prefixes.some((prefix) => a.url === prefix + a.name)) return { ok: false, reason: 'a file in the notice is not on the release page' };
     if (typeof a.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(a.sha256)) return { ok: false, reason: 'a file in the notice has no SHA-256' };
   }
   if (o.seen && cmp(p.version, o.seen) < 0) return { ok: false, reason: `the notice (${p.version}) is older than one already seen (${o.seen})` };

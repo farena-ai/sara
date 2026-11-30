@@ -1,4 +1,4 @@
-# Sara on a Wear OS watch
+# Noetrel on a Wear OS watch
 
 A tile on your watch: the rest of today's reminders, how many things wait on you, and a **Talk**
 button to ask her something by voice. Anything that needs your OK (an order, a mail, a payment) is
@@ -8,10 +8,10 @@ Wear OS only. An Apple Watch app needs Apple's paid developer program, so there 
 
 ## Set it up
 
-1. Install Sara's watch app on the watch (see *Build it* below; it is not in an app store).
+1. Install Noetrel's watch app on the watch (see *Build it* below; it is not in an app store).
 2. Open **Sara** on the watch. Type your server's address (the one you open in your browser, like
    `sara.example.com` or `192.168.1.20:7860`) and tap **Get a code**.
-3. The watch shows a code like `K7P-42Q`. In Sara on your phone or computer, open
+3. The watch shows a code like `K7P-42Q`. In Noetrel on your phone or computer, open
    **Settings → Connections → Phone and notifications → Wear OS watch**, type the code, optionally a
    name for the watch, and press **Pair the watch**.
 4. A few seconds later the watch says *Paired*. Add the tile: swipe on the watch face, then tap
@@ -33,7 +33,7 @@ A code works once, for 10 minutes. Only type a code that your own watch shows.
 ## Privacy and removing a watch
 
 - The watch gets its own token (shown nowhere, kept only on the watch). It may only ask her and read
-  the glance: no chats, files, settings or sharing. Sara keeps only a fingerprint of it.
+  the glance: no chats, files, settings or sharing. Noetrel keeps only a fingerprint of it.
 - Remove a watch in the same Settings section (or under Devices and sign-in): it stops at once.
   Household members pair their own watches for their own space.
 - Private local mode refuses new pairings and answers no watch until it is off.

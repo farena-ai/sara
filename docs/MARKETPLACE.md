@@ -1,7 +1,7 @@
 # Shared by friends: the community marketplace (U4.27)
 
 People in a Messages community, or two linked friends, share useful things with each other: skills,
-prompt or workflow templates, automations, team recipes and links to Sara Store add-ons. Each Sara
+prompt or workflow templates, automations, team recipes and links to Noetrel Store add-ons. Each Sara
 checks every item itself before anything is installed, shows exactly what installing does, and asks.
 
 Where: **Settings → Skills & tools → Get more → Shared by friends** (owner only).

@@ -5,6 +5,15 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.62.0 (2026-11-30): The harness is now Noetrel
+
+- New: the harness is now called Noetrel; your companion keeps her name. On a new install you name your companion first, and the app, server and updates are called "it", never "she".
+- New: the product icon is the Noetrel mark on every platform. It is used in the web app (tab icon, home-screen and installed-app icons, notification badge), Windows (app, tray, installer), Mac (app, menu bar), Android (launcher, notifications, watch), iPhone, the browser extension, VS Code and Home Assistant, and on the screens before a companion is yours (sign-in and setup, the phones' launch screen, the desktop app's own pages); once signed in, her face shows where it did
+- New: the README picture and the social preview show the Noetrel mark and name
+- New: the new name works everywhere the old one did, and the old names keep working. Every `SARA_X` setting can also be given as `NOETREL_X`, the `noetrel` command (Linux and Windows) and `noetrel-chat` sit next to `sara` and `sara-chat`, the phone apps open `noetrel://` links, and the server accepts `x-noetrel-*` headers. The old names keep working; nothing changes for an existing install.
+- New: the container image is also published as `ghcr.io/farena-ai/noetrel` (the same image as `ghcr.io/farena-ai/sara`, which stays and keeps getting every release).
+- Fixed: running a notebook when Jupyter could not save it no longer reports the notebook's old outputs as this run's; she now says it was not changed and shows why, and she runs the Jupyter that was found even where commands get a shorter PATH.
+
 ## 3.61.0 (2026-11-30): A skill's own model, workspaces anywhere
 
 - New: a skill can run on a model of its own: say "make deploy-site run on Claude" (or "/learn … and use gpt-5 for it"), or pick it under Model on the skill's page; she switches for the skill's steps, then the chat goes back to its own model.

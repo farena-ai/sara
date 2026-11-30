@@ -2,7 +2,7 @@
 
 ## Common questions
 
-**What happens if Sara stops during a job or message send?**
+**What happens if Noetrel stops during a job or message send?**
 Open Settings → Privacy & system → Health → Readiness and recovery. Jobs offer review of a fresh restart; teams remain held
 until explicit recovery. An uncertain native message stays unknown instead of being blindly sent
 again. Check the destination first. See [Recovery](RECOVERY.md) for supported paths and limits.
@@ -14,20 +14,20 @@ Search at the top of Settings. Results show descriptions and breadcrumbs; openin
 The main button guides an owner to connect a model, then try a message. Optional setup stays collapsed until a completed first reply; expand it whenever you want. Configuration means a model is selected, not that it is currently reachable.
 
 **Is Sara a real person?**
-No. Sara is software: an AI companion. The app always shows an "AI companion" badge, repeats the
+No. Noetrel is software: an AI companion. The app always shows an "AI companion" badge, repeats the
 notice regularly, and she tells you she's an AI whenever you sincerely ask. See
 [DISCLOSURES.md](DISCLOSURES.md).
 
 **Does it cost anything?**
-Sara is free (MIT license). You pay for the model she uses, if it's a cloud model, and for the
-computer she runs on. [COSTS.md](COSTS.md) explains how to work out your own numbers.
+Noetrel is free (MIT license). You pay for the model your companion uses, if it's a cloud model, and for the
+computer Noetrel runs on. [COSTS.md](COSTS.md) explains how to work out your own numbers.
 
 **Which model should I use?**
 [CHOOSING_A_MODEL.md](CHOOSING_A_MODEL.md) has concrete picks for your GPU, cloud options and what
 each job is.
 
 **What computer do I need?**
-For Sara with a cloud model, a small server or a spare computer with 2 GB of memory is enough.
+For Noetrel with a cloud model, a small server or a spare computer with 2 GB of memory is enough.
 Running models yourself needs a GPU. Details: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 **Does anything I say leave my server?**
@@ -44,11 +44,11 @@ On the server: `sudo sara reset-token` (Windows: `sara reset-token`; Mac: `sara 
 *New owner key…* in the menu bar). It prints a new one and signs every browser out. On a Mac,
 `sara token` shows the first token if it was never used.
 
-**How do I back her up, or move her to another computer?**
-She backs up every day by herself (the last 7 are kept). For a copy somewhere else, set up the
+**How do I back it up, or move it to another computer?**
+Noetrel backs up every day by itself (the last 7 are kept). For a copy somewhere else, set up the
 off-server copy in Settings → Privacy & system → Backups. Moving: [MOVING.md](MOVING.md).
 
-**How do I update her?**
+**How do I update Noetrel?**
 Linux: `sudo sara update` or Settings → Privacy & system → Updates. Windows and Mac: run the newer
 installer (Updates links the download). Only the latest version gets fixes
 ([SECURITY.md](../SECURITY.md#supported-versions)).
@@ -72,8 +72,8 @@ her own settings.
 
 ## Glossary
 
-**Owner token** (the Mac app calls it the **owner key**): the long password printed when Sara is
-installed. Whoever has it is the owner. Sara keeps only a scrambled copy (a hash). Keep it in a
+**Owner token** (the Mac app calls it the **owner key**): the long password printed when Noetrel is
+installed. Whoever has it is the owner. Noetrel keeps only a scrambled copy (a hash). Keep it in a
 password manager.
 
 **Device code / pairing code**: a short code (10 minutes, one use) to sign in a phone, computer or

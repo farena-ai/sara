@@ -48,7 +48,7 @@
   #define AppRunName "Sara update test server"
 #else
   #define AppGuid "6F0B2C1E-7A51-4C8B-9E2D-3B5A0C9D4E17"
-  #define AppTitle "Sara"
+  #define AppTitle "Noetrel"
   #define AppFolder "Sara"
   #define AppData "{localappdata}\Sara"
   #define AppAumid "BackstageCoding.Sara"
@@ -67,13 +67,13 @@ AppId={{6F0B2C1E-7A51-4C8B-9E2D-3B5A0C9D4E17}
 #endif
 AppName={#AppTitle}
 AppVersion={#AppVersion}
-AppVerName=Sara {#AppVersion}
+AppVerName=Noetrel {#AppVersion}
 AppPublisher=Backstage Coding
 AppPublisherURL=https://github.com/farena-ai/sara
 AppSupportURL=https://github.com/farena-ai/sara
 AppUpdatesURL=https://github.com/farena-ai/sara/releases/latest
 VersionInfoVersion={#AppVersion}
-VersionInfoDescription=Sara setup (server and desktop app)
+VersionInfoDescription=Noetrel setup (server and desktop app)
 DefaultDirName={autopf}\{#AppFolder}
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -109,13 +109,17 @@ RestartApplications=no
 SetupLogging=yes
 
 [Messages]
-FinishedHeadingLabel=Sara is installed
-FinishedLabelNoIcons=Sara is installed.
-FinishedLabel=Sara is installed. Open her from the Start menu any time.
+FinishedHeadingLabel=Noetrel is installed
+FinishedLabelNoIcons=Noetrel is installed.
+FinishedLabel=Noetrel is installed. Open it from the Start menu any time.
 
 [InstallDelete]
 ; A clean copy of the server files on every update (her data lives elsewhere and is never touched).
 Type: filesandordirs; Name: "{app}\server"
+#ifndef TestInstall
+; The Start-menu entry from before the product was renamed (its file name was the old title).
+Type: files; Name: "{autoprograms}\Sara.lnk"
+#endif
 
 [Files]
 ; The app: in both modes. Everything else only when her server runs on this computer.
@@ -124,12 +128,13 @@ Source: "{#Stage}\SaraService.exe"; DestDir: "{app}"; Flags: ignoreversion; Chec
 Source: "{#Stage}\SaraService.exe"; Flags: dontcopy
 Source: "{#Stage}\node\node.exe"; DestDir: "{app}\node"; Flags: ignoreversion; Check: not IsRemote
 Source: "{#Stage}\bin\sara.cmd"; DestDir: "{app}\bin"; Flags: ignoreversion; Check: not IsRemote
+Source: "{#Stage}\bin\noetrel.cmd"; DestDir: "{app}\bin"; Flags: ignoreversion; Check: not IsRemote
 Source: "{#Stage}\server\*"; DestDir: "{app}\server"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: not IsRemote
 
 [Icons]
 ; Phase 75 stage 3: the shortcut says it is Sara (the AUMID the app sets for itself) and names the
 ; COM class that takes clicks on her notifications (desktop/windows/src/main.cpp, kToastClsid).
-Name: "{autoprograms}\{#AppTitle}"; Filename: "{app}\Sara.exe"; Comment: "Sara, your companion"; AppUserModelID: "{#AppAumid}"; AppUserModelToastActivatorCLSID: "{#AppToastClsid}"
+Name: "{autoprograms}\{#AppTitle}"; Filename: "{app}\Sara.exe"; Comment: "Noetrel: your own AI companion"; AppUserModelID: "{#AppAumid}"; AppUserModelToastActivatorCLSID: "{#AppToastClsid}"
 
 [Registry]
 ; "Only while I'm signed in": her server starts when this user signs in.
@@ -139,7 +144,7 @@ Root: HKCU; Subkey: "Software\Classes\AppUserModelId\{#AppAumid}"; Flags: uninsd
 Root: HKCU; Subkey: "Software\Classes\CLSID\{{{#AppToastClsid}}"; Flags: uninsdeletekey dontcreatekey
 
 [Run]
-Filename: "{app}\Sara.exe"; Parameters: "{code:OpenParams}"; Description: "Open Sara"; Flags: postinstall nowait skipifsilent runasoriginaluser
+Filename: "{app}\Sara.exe"; Parameters: "{code:OpenParams}"; Description: "Open Noetrel"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [UninstallDelete]
 ; Phase 75 stage 3: the app's "Send to → Sara" entry in Explorer.

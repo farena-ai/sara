@@ -15,7 +15,7 @@ never publish and never make accounts: uploading is yours. The extension itself 
     node scripts/pack-extension.ts
 
 Writes `outputs/extension/` (gitignored), with `<v>` = the version in `package.json` (e.g. 3.24.0;
-stores need a higher version for every update, which each Sara release gives):
+stores need a higher version for every update, which each Noetrel release gives):
 
 - `sara-chrome-<v>.zip`, `sara-edge-<v>.zip` (same files; background service worker),
   `sara-firefox-<v>.zip` (background script, add-on id `sara-extension@backstagecoding.com`,
@@ -35,13 +35,13 @@ Pictures (committed, private paperwork folder) in **`docs/store/extension/`**:
 | `promo-1400x560.png` | 1400x560 | Chrome marquee, Edge large promo tile (both optional) |
 | `logo-300.png` | 300x300 | Edge store logo |
 
-They come from a throwaway Sara with made-up data (a plant-care page, "Alex Rivera", `sara.example.com`).
+They come from a throwaway Noetrel server with made-up data (a plant-care page, "Alex Rivera", `sara.example.com`).
 
 ## Texts for every store (English; other languages in `listing/<locale>.txt`)
 
-- **Name:** Sara: your own AI in the browser
-- **Summary (≤132):** Ask Sara about the page you are on, save it to her Library, or let her fill a
-  form after you approve it.
+- **Name:** Noetrel: your own AI in the browser
+- **Summary (≤132):** Ask your companion about the page you are on, save it to her Library, or let her
+  fill a form after you approve it.
 - **Description:** paste `listing/en.txt` → *Description*.
 - **Category:** Chrome: **Productivity → Workflow & Planning** (or *Tools*). Edge: **Productivity**.
   Firefox: **Other** (AMO has no Productivity group; add *Search Tools* only if you want a second).
@@ -51,7 +51,7 @@ They come from a throwaway Sara with made-up data (a plant-care page, "Alex Rive
   (works once this branch is in the public repo: publish the public copy first, or paste the file's
   text where a store accepts text instead of a URL.)
 - **Language:** English default; add es, fr, de, pt-BR, it from `listing/`.
-- **Single purpose:** Sara connects the browser to the user's own, self-hosted Sara AI companion so the
+- **Single purpose:** Noetrel connects the browser to the user's own, self-hosted Noetrel server and AI companion so the
   user can ask about, summarize or save the page they are on, or have a form on it filled with their own
   details after approving each value.
 - **Remote code:** No. All code is in the package; no remote scripts, no `eval`.
@@ -62,18 +62,18 @@ They come from a throwaway Sara with made-up data (a plant-care page, "Alex Rive
 |---|---|---|
 | `activeTab` | Read the tab you are on, only when you click the toolbar button or a right-click entry. | No standing access to any site; the grant ends when you leave the tab. |
 | `scripting` | Inject the page helpers (`lib/extract.js`, `lib/fields.js`, `lib/teach.js`) into that tab after the click: one reads the readable text, one lists form fields and types approved values, one records or replays the steps of Watch me do this. | `activeTab` alone can't run code in the page; no content scripts are declared, so nothing runs on pages by itself. |
-| `storage` | Keep your Sara's address, the device token and your "off on this site" list, plus a hand-over from the right-click menu to the popup. | Nothing is synced; it stays in this browser. |
+| `storage` | Keep your Noetrel's address, the device token and your "off on this site" list, plus a hand-over from the right-click menu to the popup. | Nothing is synced; it stays in this browser. |
 | `contextMenus` | The two right-click entries: "Ask Sara about the selection" and "Save this page to Sara's Library". | No other way to add them. |
-| `http://*/*`, `https://*/*` (optional host permission) | Asked once at pairing **for your Sara's address only** (e.g. `https://sara.example.com/*`), so the extension can call your own server. It is never asked for any other site. | Your server's address is yours to choose, so it can't be listed in advance; it is optional, so nothing is granted at install (checked live in a fresh profile). |
+| `http://*/*`, `https://*/*` (optional host permission) | Asked once at pairing **for your Noetrel's address only** (e.g. `https://sara.example.com/*`), so the extension can call your own server. It is never asked for any other site. | Your server's address is yours to choose, so it can't be listed in advance; it is optional, so nothing is granted at install (checked live in a fresh profile). |
 
 Reviewer note (paste into Chrome's *Justification* / Edge's *Notes for certification* / AMO's *Notes to
 reviewer*):
 
-> Sara is a self-hosted AI companion (open source, https://github.com/farena-ai/sara). To try the extension
-> you need your own Sara: `git clone https://github.com/farena-ai/sara && cd sara && docker compose up -d`
+> Noetrel is a self-hosted home for your AI companion (open source, https://github.com/farena-ai/noetrel). To try the extension
+> you need your own Noetrel server: `git clone https://github.com/farena-ai/noetrel && cd noetrel && docker compose up -d`
 > (or the Windows installer from the latest release), open it at http://localhost:7860 and finish the short
 > setup. Then click the extension, type `localhost:7860`, press Connect, allow the address, and approve the
-> shown code in Sara (Settings → Connections → Devices and sign-in). The extension talks only to that
+> shown code in Noetrel (Settings → Connections → Devices and sign-in). The extension talks only to that
 > server, reads a page only when clicked (Watch me do this: only the steps in that tab until Stop, reviewed
 > before sending), never fills or records passwords, cards or codes, and never submits forms.
 > No analytics, no remote code. Source zip with build steps attached (AMO).
@@ -87,8 +87,8 @@ reviewer*):
 | Personally identifiable information | **Yes** | Name, email, address from the user's My details are typed into a form after approval. |
 | Health information | No | |
 | Financial and payment information | No | Card fields are never filled. |
-| Authentication information | **Yes** | The device token for the user's own Sara, kept in extension storage. Passwords are never read or filled. |
-| Personal communications | **Yes** | The question the user types to their own Sara. |
+| Authentication information | **Yes** | The device token for the user's own Noetrel server, kept in extension storage. Passwords are never read or filled. |
+| Personal communications | **Yes** | The question the user types to their own Noetrel server. |
 | Location | No | |
 | Web history | **Yes** | The address and title of the page the user clicks on (one page, on click). |
 | User activity | **Yes** | Only after the user presses Watch me do this, in that one tab until Stop: what they clicked and typed (never password, card, code or ID values), reviewed by the user before it is sent. No keystroke-by-keystroke logs, no scrolling or mouse movement. |
@@ -102,7 +102,7 @@ to the single purpose; not used for creditworthiness or lending.
 
 **Firefox:** the manifest already declares `data_collection_permissions` (required:
 `websiteContent`, `browsingActivity`, `websiteActivity` for Watch me do this); Firefox shows them at install. In the AMO form, answer that the
-add-on sends data only to a server the user chooses (their own Sara), link the privacy policy, and pick
+add-on sends data only to a server the user chooses (their own Noetrel server), link the privacy policy, and pick
 **Firefox** (desktop) only: Firefox for Android has no right-click menus and is untested.
 
 ## Chrome Web Store, step by step
@@ -158,7 +158,7 @@ payment details. The agents then add the store links to EXTENSION.md and the REA
 - `web-ext lint` (Mozilla's linter, run from a scratch folder) on the Firefox zip: 0 errors, 0 warnings,
   0 notices.
 - Live, in Playwright Chromium with the unzipped Chrome store build in a **fresh profile**: no host
-  access granted at install; Connect calls the browser's permission prompt for the Sara address and does
+  access granted at install; Connect calls the browser's permission prompt for the Noetrel address and does
   nothing until it is answered (headless shows no prompt, so it waits; no code is fetched and nothing is
   granted silently); without the toolbar click the page can't be read. Pairing, ask, summarize, save,
   fill after approval (password left empty, form never sent) and a **household member** pairing with

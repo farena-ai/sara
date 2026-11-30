@@ -2,7 +2,7 @@
 
 *Settings → You → Appearance* sets how the app looks on each device. Since 2.77.0 the default is a
 calm, dense, precise look made for long work sessions; the earlier rose and violet look is kept
-as *Sara Classic*. The defaults below are the owner's choice (unreleased, branch `hermes/v3`).
+as *Noetrel Classic*. The defaults below are the owner's choice (unreleased, branch `hermes/v3`).
 
 The page has three groups, *Theme*, *Layout and text* and *Chat behaviour*, with a live preview on the
 right (on a computer) that follows every change at once. **Reset to defaults** puts this device back to
@@ -10,9 +10,9 @@ the defaults below (it asks first); Ctrl+K → *Reset the look to the defaults* 
 
 | Setting | What it does | Default |
 |---|---|---|
-| **Palette** | Graphite, Midnight, Slate, Nord, Solarized, Paper, Ember, High contrast, or Sara Classic (the cards). A palette is a full preset: picking one also sets its colour back to the default (Violet; Sara Classic its rose), and you can change the colour after. | Graphite |
+| **Palette** | Graphite, Midnight, Slate, Nord, Solarized, Paper, Ember, High contrast, or Noetrel Classic (the cards). A palette is a full preset: picking one also sets its colour back to the default (Violet; Noetrel Classic its rose), and you can change the colour after. | Graphite |
 | **Night or Day** | Night, Day or *Follow the system*. Every palette has both. | Follow the system |
-| **Colour** | The swatches: the palette's own colour (*Theme colour*), eight presets, or any colour you pick (+). Sara adjusts its shade so text on it stays readable. | Violet (Sara Classic: its rose) |
+| **Colour** | The swatches: the palette's own colour (*Theme colour*), eight presets, or any colour you pick (+). Sara adjusts its shade so text on it stays readable. | Violet (Noetrel Classic: its rose) |
 | **Decoration** | *Full*: soft glass on the sidebar, header and windows, a faint glow on the main button and a very slow, faint light behind the app. *Reduced*: flat. Your system's *Reduce transparency* turns it off; High contrast stays solid. | Full |
 | **Glass blur** | The frosted blur behind the header, sidebar, message box and windows. *Auto* keeps it on, except in Firefox, where blurring the moving page made long chats slow (see [Performance](PERFORMANCE.md)). *Off* keeps the same colors with solid panels. | Auto |
 | **Her picture** | The presence orb, *Her portrait, animated* (she breathes, blinks, glances, moves her lips while she speaks and shows what she is doing and her mood), *Her portrait, still*, *Your picture* (the one uploaded on her page) or *A 3D model (.vrm)*. This device only. | Presence orb |
@@ -23,7 +23,7 @@ the defaults below (it asks first); Ctrl+K → *Reset the look to the defaults* 
 | **Sessions shown** | How many sessions each project lists before *See more*. | 5 |
 | **Use on all my devices** | A new device starts with the same look. Each device can still change it. | |
 
-Defaults apply to every choice you never made on a device; anything you picked stays. Sara Classic
+Defaults apply to every choice you never made on a device; anything you picked stays. Noetrel Classic
 keeps its own earlier defaults (Night, its rose colour, decoration on, her large picture), so it looks
 exactly as before for anyone who picks it.
 
@@ -31,18 +31,18 @@ Every palette meets WCAG AA contrast for text and the accent colour (checked by
 `test/v1-theme.test.ts`). The look is applied before the page first paints, so there is no flash,
 and *Reduce motion* in your system settings is respected.
 
-Outside Sara Classic each chat turn shows who wrote it, when, and how long she took; the header
+Outside Noetrel Classic each chat turn shows who wrote it, when, and how long she took; the header
 shows one *model · workspace* chip with a small meter of how full the conversation is; the sidebar
 starts with *Go to* (Today, Planner, Library, Add-ons…), then your projects, then the conversations;
 Settings opens on *All settings* (every page under its group, one click away) with *Settings › group ›
-page* above each page; usage and a run's model calls are tables. Sara Classic keeps its earlier layout.
+page* above each page; usage and a run's model calls are tables. Noetrel Classic keeps its earlier layout.
 
 When you first open 2.77.0 after using an earlier version, a one-time notice offers
-**Switch back to Sara Classic**. You can change palettes any time.
+**Switch back to Noetrel Classic**. You can change palettes any time.
 
 ## Her picture
 
-*Her picture* chooses how she appears in the new look (Sara Classic keeps its own portrait). A
+*Her picture* chooses how she appears in the new look (Noetrel Classic keeps its own portrait). A
 picture shows round with a thin ring that follows what she is doing (listening, thinking, speaking).
 
 - **Presence orb** (default): the glass orb.
@@ -107,8 +107,8 @@ own landmarks within half a percent). Both sets together are about 2.6 MB.
 The app is written for "Sara" (she/her). When you rename her or pick other pronouns, every built-in
 word about her follows, in all six languages, on every screen, in the help page, notifications,
 the installed app's name and her own character sheet; text you or she wrote is never rewritten.
-"Sara" stays where it names the product (*the Sara app for Windows*, *Sara Store*, *Update Sara*,
-*Sara 3.3.0*, *Sara Classic*). How it works, for translators and developers:
+"Sara" stays where it names the product (*the Noetrel app for Windows*, *Noetrel Store*, *Update Noetrel*,
+*Noetrel 3.3.0*, *Noetrel Classic*). How it works, for translators and developers:
 
 - `src/identity.ts` is the one place that knows her name and pronouns (shared by the server and the
   page). English: `personalize()` rewrites the name and she/her/hers/herself. Other languages:
@@ -128,9 +128,9 @@ the installed app's name and her own character sheet; text you or she wrote is n
 
 ## The 2026 refresh (P4)
 
-Every theme except Sara Classic got a quiet update: your messages in a soft bubble, wider code blocks
+Every theme except Noetrel Classic got a quiet update: your messages in a soft bubble, wider code blocks
 with a Copy bar, one visible focus ring on every control, one height and corner for fields, softer card
 edges, a gentle opening motion for small windows, a picture on an empty chat and shimmering placeholders
 while panels load. Nothing moved and no setting changed. Want the old look? Settings → You → Appearance →
-Sara Classic. High contrast keeps solid lines, and Reduce motion (or the accessibility switch) turns the
+Noetrel Classic. High contrast keeps solid lines, and Reduce motion (or the accessibility switch) turns the
 motion off. Details: `docs/design/P4_VISUAL.md`.

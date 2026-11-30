@@ -2,7 +2,7 @@
 
 A companion pack is one file (`name.sara-companion.zip`) that holds a companion: her character, her
 personality dials, her look, her voice choice, her first message and a few starter skills. You can give
-one to a friend, keep one as a backup of how she was, or add one from the Sara Store
+one to a friend, keep one as a backup of how she was, or add one from the Noetrel Store
 (**Settings → Skills & tools → Get more → Companions**).
 
 A pack never holds anything about you or your life with her: no memories, no chats, no people you told
@@ -24,13 +24,13 @@ Open **Settings → Sara → Companions** and press **Share her** on her row.
 - Pick the rating (For everyone, Mature themes, Explicit 18+), whether she is romantic, a licence and
   your name on it (a nickname is fine).
 - Press **Check it**. Every check runs on your own Sara (until then the button reads *Save the file:
-  check it first*). Then **Save the file**, or **Send to the Sara
+  check it first*). Then **Save the file**, or **Send to the Noetrel
   Store** (the store asks for a little more: a square cover picture and a rights row for every picture).
 
 ## Add one
 
 Press **From a file…** on the Companions page and pick a pack, a character card (a PNG, a JSON file or a
-CHARX file, versions 1 to 3) or a Sara character file. You see her card first: who she is, what she can
+CHARX file, versions 1 to 3) or a Noetrel server character file. You see her card first: who she is, what she can
 do, every line of her character (**Read all of her**), where she comes from and her licence.
 
 **Add her** always makes a **new** companion. Nobody you have now changes. If you already have a
@@ -73,14 +73,14 @@ card. A card that describes a character under 18 with romance or sexual content 
   in a sexual way, is refused when it's made and again when it's added. There is no override.
 - Her safety rules and the AI notice always apply, whatever the pack says. Lines like "never say you are
   an AI" are refused.
-- A real person needs that person's written yes, and real-person packs never go on the Sara Store.
-- If the Sara team pulls a store pack, she is paused: her chats stay readable, and **⋯** offers
+- A real person needs that person's written yes, and real-person packs never go on the Noetrel Store.
+- If the Noetrel team pulls a store pack, she is paused: her chats stay readable, and **⋯** offers
   **Remove what the pack added**. A minors reason removes her pictures at once and can't be kept.
 
 ## The starter companions
 
 Juniper (a cozy friend), Rowan (a calm mentor), Vesper (a ship's AI) and Jax (a cheerful hacker) are on
-the Sara Store as the first companions. They come without pictures for now: **Make her look** in
+the Noetrel Store as the first companions. They come without pictures for now: **Make her look** in
 Settings → Sara → Look builds one with your own image key.
 
 ## Household members

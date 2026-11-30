@@ -392,9 +392,10 @@ async function boot() {
   if (session.role === 'owner') void checkDevicePrompts();
   if (session.role === 'member' && session.member?.status !== 'active') return showPaused(session.member);
   const langChanged = await applyLanguage(session.language, session.appLanguage);
-  setIdentity(session.identity);
+  // T126: not named yet: no default name anywhere (the tab title shows the product).
+  setIdentity(session.needsName ? { ...session.identity, name: '' } : session.identity);
   // Phase 68: the apps name this server after her (until renamed) and show the server switcher.
-  void serversSignedIn(session.identity?.name);
+  if (!session.needsName) void serversSignedIn(session.identity?.name);
   // Phase 67: the header shows when nothing may leave this computer.
   setPrivateBadge(Boolean(session.privateLocal));
   void loadCompanions();
@@ -402,6 +403,11 @@ async function boot() {
     // The AI notice is written by the server in the owner's language: fetch it again if that just changed.
     if (langChanged) $('#disclosure-text').textContent = (await api('/session').catch(() => session)).disclosure;
     return show('disclosure');
+  }
+  // T126: a new install's owner names her before anything else (src/name-first.ts).
+  if (session.needsName) {
+    show('naming');
+    return void $('#naming-name').focus();
   }
   show('main');
   // Phone apps: the owner is signed in, so the app can save its widget sign-in and set up
@@ -584,17 +590,17 @@ function showClaim(c) {
   $('#claim-code-row').hidden = $('#claim-help').hidden = browser || !c.open;
   $('#claim-go').hidden = !c.open;
   $('#claim-intro').textContent = browser
-    ? t('This server has no owner yet. Your server already checked who you are, so one click makes you her owner.')
-    : t('This server has no owner yet. Enter the setup code Sara showed when she started to become her owner.');
+    ? t('This server has no owner yet. Your server already checked who you are, so one click makes you its owner.')
+    : t('This server has no owner yet. Enter the setup code {brand} showed when it started to become its owner.');
   $('#claim-closed').hidden = c.open;
-  $('#claim-closed').textContent = c.closed === 'locked' ? t('Too many wrong setup codes. Restart {brand} for a new code, or sign in with the owner token from her log.') : t('Setup in the browser has timed out. Restart {brand} to open it again (with a new setup code), or sign in with the owner token from her log.');
+  $('#claim-closed').textContent = c.closed === 'locked' ? t('Too many wrong setup codes. Restart {brand} for a new code, or sign in with the owner token from its log.') : t('Setup in the browser has timed out. Restart {brand} to open it again (with a new setup code), or sign in with the owner token from its log.');
   $('#login-intro').textContent = t('Already have the owner token? Enter it here.');
 }
 async function claimServer() {
   $('#login-error').textContent = '';
   const code = $('#claim-code-row').hidden ? undefined : $('#claim-code').value.trim();
   if (code === '') {
-    $('#login-error').textContent = t('Enter the setup code from her log.');
+    $('#login-error').textContent = t('Enter the setup code from {brand}\'s log.');
     return $('#claim-code').focus();
   }
   try {
@@ -633,6 +639,28 @@ $('#claimed-done').addEventListener('click', async () => {
 
 $('#disclosure-accept').addEventListener('click', async () => {
   await api('/disclosure/accept', { method: 'POST', body: {} });
+  await boot();
+});
+
+// T126: the name she is called from now on (the setup guide keeps it, web/setup-wizard.js).
+$('#naming-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('#naming-name').value.trim();
+  $('#naming-error').textContent = '';
+  if (!name) {
+    $('#naming-error').textContent = t('Type a name for your companion.');
+    return $('#naming-name').focus();
+  }
+  $('#naming-go').disabled = true;
+  try {
+    await api('/persona/name', { method: 'POST', body: { name } });
+    state.keepName = name;
+  } catch (err) {
+    $('#naming-error').textContent = err.message;
+    return;
+  } finally {
+    $('#naming-go').disabled = false;
+  }
   await boot();
 });
 
@@ -12199,7 +12227,7 @@ async function loadUpdates() {
     upTimer = setTimeout(loadUpdates, 3000);
     return;
   }
-  $('#up-version').textContent = `${t('Sara')} ${u.version}${u.revision ? ` (${u.revision})` : ''}`;
+  $('#up-version').textContent = `${t('{brand}')} ${u.version}${u.revision ? ` (${u.revision})` : ''}`;
   // 2.18: the sidebar's "Update available" link follows what this page shows; a new version reloads.
   upx.available = Boolean(u.available);
   upx.status = u.status;
@@ -12222,7 +12250,7 @@ async function loadUpdates() {
   const auto = release && Boolean(st.auto);
   if (release && !auto) $('#up-go').hidden = true;
   // The Windows service install: Windows installs the update with the Sara Update task (no download page).
-  const via = st.via === 'service-task' ? t('{brand} runs as a Windows service: Windows installs the update for her with the {brand} Update task, so no administrator prompt is needed here.') : st.via === 'service-setup' ? t('{brand} runs as a Windows service. Run the newest {brand}-Setup once as administrator: it sets up the {brand} Update task, and from then on Update now works here.') : '';
+  const via = st.via === 'service-task' ? t('{brand} runs as a Windows service: Windows installs the update for it with the {brand} Update task, so no administrator prompt is needed here.') : st.via === 'service-setup' ? t('{brand} runs as a Windows service. Run the newest {brand}-Setup once as administrator: it sets up the {brand} Update task, and from then on Update now works here.') : '';
   $('#up-auto').hidden = !release || !(via || st.autoWhy) || !(st.state === 'available' || (via && st.state === 'updating'));
   $('#up-auto').textContent = via || (st.autoWhy ?? '');
   $('#up-download-row').hidden = !release || auto || !['available', 'failed', 'rolledback'].includes(st.state) || !st.downloadUrl;
@@ -12247,7 +12275,7 @@ async function requestUpdate(action) {
 }
 $('#up-check').addEventListener('click', () => requestUpdate('check'));
 $('#up-go').addEventListener('click', () => {
-  if (!confirm(t('Update now? {brand} makes a backup, installs the new version and restarts (about a minute). If it does not start properly she goes back to this version.'))) return;
+  if (!confirm(t('Update now? {brand} makes a backup, installs the new version and restarts (about a minute). If it does not start properly it goes back to this version.'))) return;
   watchForNewVersion(20 * 60_000);
   void requestUpdate('update').then((ok) => {
     if (ok) return;
@@ -14951,7 +14979,7 @@ function lookChanged() {
   state.lookVersion = v;
   $('#my-face').src = `/sara-portrait.jpg?v=${v}`;
   $('#look-now-img').src = `/sara-portrait.jpg?v=${v}`;
-  for (const img of document.querySelectorAll('img.avatar, img.login-portrait')) img.src = `/sara-avatar.jpg?v=${v}`;
+  for (const img of document.querySelectorAll('img.avatar')) img.src = `/sara-avatar.jpg?v=${v}`;
   setLookVersion(v);
   // 3.52 Alive look: her videos follow the new look (400 ms crossfade), and so do the tab and home-screen icons.
   void faceBroker.refresh().then((m) => setIconTag(m?.iconTag ?? v), () => setIconTag(v));
@@ -15326,7 +15354,7 @@ function appUpdText(st) {
   if (st.state === 'downloading') return t('Downloading {brand} app {version}…', v);
   if (st.state === 'ready') return t('{brand} app {version} is ready.', v);
   if (st.state === 'installing') return t('Installing {brand} app {version}…', v);
-  if (st.state === 'available' && st.how === 'server') return t('{brand} {version} is out. {brand}’s server on this computer brings the new app with her: Settings → Updates.', v);
+  if (st.state === 'available' && st.how === 'server') return t('{brand} {version} is out. {brand}’s server on this computer brings the new app with it: Settings → Updates.', v);
   if (st.state === 'available' && st.how === 'manual') return t('{brand} app {version} is out. This copy wasn’t installed with {brand}-Setup: download it from the download page.', v);
   if (st.state === 'available') return t('{brand} app {version} is out.', v);
   if (st.state === 'failed') return t('The app update didn’t work: {why}', { why: st.message || '' });

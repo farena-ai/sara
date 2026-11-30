@@ -26,13 +26,13 @@ function words(which) {
     windows: {
       lead: t('The {brand} app for Windows: Sara on this computer, in its own window.'),
       button: t('Download for Windows'),
-      steps: [t('Open the file you downloaded ({brand}-Setup).'), t('If Windows says "Windows protected your PC", choose More info, then Run anyway.'), t('{brand} opens when it is installed. Sign in, or let the guide set her up.')],
+      steps: [t('Open the file you downloaded ({brand}-Setup).'), t('If Windows says "Windows protected your PC", choose More info, then Run anyway.'), t('{brand} opens when it is installed. Sign in, or let the guide set it up.')],
       note: t('The installer is not code-signed yet, so Windows SmartScreen warns about it. It is the same file as on the release page, with its checksum in SHA256SUMS.'),
     },
     mac: {
       lead: t('The {brand} app for Mac: Sara on this computer, in the menu bar and her own window.'),
       button: t('Download for Mac'),
-      steps: [t('Open the file you downloaded ({brand}.dmg).'), t('Drag {brand} into Applications.'), t('Open {brand} from Applications. Sign in, or let the guide set her up.')],
+      steps: [t('Open the file you downloaded ({brand}.dmg).'), t('Drag {brand} into Applications.'), t('Open {brand} from Applications. Sign in, or let the guide set it up.')],
       note: '',
     },
     linux: {

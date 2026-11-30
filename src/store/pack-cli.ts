@@ -6,6 +6,7 @@
 //     (node src/main.ts submit …, as the sara user: it needs the vault for the author key) packs it,
 //     shows the report, the permission lines and exactly what is sent, asks "Send? (y/N)" and
 //     uploads it to the Sara team's desk. `--github` only prints the optional GitHub steps.
+import '../env-alias.ts'; // T128: NOETREL_X also sets SARA_X, before anything reads the environment
 import { writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { resolve } from 'node:path';

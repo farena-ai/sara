@@ -132,7 +132,7 @@ import type { SandboxInfo } from './tools/sandbox.ts';
 import { type ApprovalDetail, type Prepared, type Tool } from './tools/types.ts';
 import { resolveInside, workspaceDir, workspacesBase } from './tools/workspace.ts';
 import type { Vault } from './vault.ts';
-import { personalize } from './identity.ts';
+import { BRAND, personalize } from './identity.ts';
 import { metered } from './usage.ts';
 import { cutOtherSpeakers, GROUP_TOOLS, guestLine, guestOf, isGroupChannel, otherLine, ownerLine, stripLeadTag } from './group.ts';
 import { type Card } from './cards.ts';
@@ -2540,7 +2540,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // Phase 127 (PACKS.md §11.2): a companion whose pack the Sara Store pulled is paused (her chats stay readable).
   const pulled = packPaused(app.dataDir);
   if (pulled) {
-    yield { type: 'error', message: `${app.persona.name} was pulled from the Sara Store: ${pulled.reason || 'no reason given'}. Settings → Sara → Companions has the ways out.` };
+    yield { type: 'error', message: `${app.persona.name} was pulled from the ${BRAND} Store: ${pulled.reason || 'no reason given'}. Settings → Sara → Companions has the ways out.` };
     return;
   }
   const now = app.now();

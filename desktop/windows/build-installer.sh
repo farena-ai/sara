@@ -98,6 +98,8 @@ if bash "$HERE/build-voice-helper.sh" "$STAGE/server/voice-helper"; then HELPER=
 bash "$HERE/sign.sh" "$STAGE/Sara.exe" "$STAGE/SaraService.exe" "${HELPER[@]}"
 # Batch files want Windows line endings.
 sed 's/\r$//; s/$/\r/' "$HERE/installer/sara.cmd" > "$STAGE/bin/sara.cmd"
+# T128: the same command under the product's new name; sara.cmd stays and keeps working.
+cp "$STAGE/bin/sara.cmd" "$STAGE/bin/noetrel.cmd"
 
 # 5. The installer
 # V0.6: with Azure signing set up, Inno Setup signs Setup AND its uninstaller (unins000.exe, which it

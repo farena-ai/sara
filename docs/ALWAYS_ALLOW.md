@@ -13,7 +13,7 @@ Where: **Settings → Connections → Computer use → Always allow everything**
 2. Press **Turn on…** and read the one-time warning.
 3. Confirm it's you: your owner token, the current two-step code, or a passkey (the same step-up as
    making an API key). From a remote device the owner approves it first (new-device approval).
-4. On your computer, the Sara app (Windows or Mac) shows its own card once with **Always allow everything**:
+4. On your computer, the Noetrel app (Windows or Mac) shows its own card once with **Always allow everything**:
    press it there. A phone can never relax what a computer allows; after that one press the computer asks
    nothing until the switch ends (it ends with its time, or the next time the switch is turned on it
    is a new stretch and the computer asks once again).

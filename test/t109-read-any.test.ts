@@ -3,6 +3,7 @@
 // cells, other binaries as type/size/hex), look_at rendering a workspace .html/.svg in the testing
 // browser, and the notebook tools (notebook_edit, run_notebook with Jupyter on PATH).
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -209,7 +210,8 @@ test('G8 run_notebook: offered only when Jupyter is on PATH; asks like shell; a 
   assert.equal(runNotebookTool.defaultPermission, 'ask');
   assert.equal(runNotebookTool.runsCommands, true, 'the normal command approval');
   const oldPath = process.env.PATH;
-  const bin = join(dir, 'fakebin');
+  // Inside the workspace: a command sandbox (Linux) sees the workspace, not other temp folders.
+  const bin = join(ws, '.fakebin');
   mkdirSync(bin, { recursive: true });
   t.after(() => {
     process.env.PATH = oldPath;
@@ -235,6 +237,11 @@ process.stdout.write('[NbConvertApp] Writing ' + f + '\\n');
   process.env.PATH = `${bin}${delimiter}${oldPath}`;
   resetJupyterLookup();
   assert.equal(runNotebookTool.isAvailable!(), true);
+  // A temp folder mounted noexec (hardened Linux servers) can't run the stand-in; a real Jupyter lives elsewhere.
+  if (process.platform !== 'win32' && spawnSync(join(bin, 'jupyter'), ['--version']).error) {
+    t.skip('the temp folder does not allow running programs here (noexec)');
+    return;
+  }
   writeFileSync(join(ws, 'run.ipynb'), `${JSON.stringify(NB, null, 1)}\n`);
   const out = await runNotebookTool.run({ path: 'run.ipynb' }, ctxOf());
   assert.match(out, /run\.ipynb: 2 of 2 code cells ran, 1 failed/);
@@ -242,6 +249,13 @@ process.stdout.write('[NbConvertApp] Writing ' + f + '\\n');
   const nb = assertValidNbformat4(join(ws, 'run.ipynb'));
   assert.deepEqual(nb.cells[1].outputs?.[0].text, ['ran 1\n']);
   assert.match(await read({ path: 'run.ipynb', page: '2' }), /ran 1/);
+  // A Jupyter that fails without saving: the old outputs are never reported as this run's.
+  writeFileSync(join(bin, 'jupyter'), '#!/bin/sh\necho "No kernel" >&2\nexit 1\n');
+  chmodSync(join(bin, 'jupyter'), 0o755);
+  writeFileSync(join(bin, 'jupyter.cmd'), '@echo No kernel 1>&2\r\n@exit /b 1\r\n');
+  const again = await runNotebookTool.run({ path: 'run.ipynb' }, ctxOf());
+  assert.match(again, /run\.ipynb was not changed: Jupyter did not save a run of it/);
+  assert.doesNotMatch(again, /code cells ran/);
 });
 
 // ---------- look_at: the testing browser, served from the workspace ----------

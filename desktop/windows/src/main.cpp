@@ -555,16 +555,21 @@ static void stampShortcut(const std::wstring& lnk, const std::wstring& target) {
   PropVariantClear(&v);
   if (stampLink(link.Get())) file->Save(lnk.c_str(), TRUE);
 }
+// The shortcut's file name is what the Start menu shows: the product's name (sara.iss AppTitle).
+// Shortcuts and taskbar pins made before the rename keep the old name, so both are looked for.
+static const wchar_t* const kLinkNames[] = {L"\\Noetrel.lnk", L"\\Sara.lnk"};
 static void stampShortcuts() {
   std::wstring exe = exePath();
-  for (auto id : {FOLDERID_Programs, FOLDERID_CommonPrograms}) {
+  for (auto name : kLinkNames) {
+    for (auto id : {FOLDERID_Programs, FOLDERID_CommonPrograms}) {
+      wchar_t* p = nullptr;
+      if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &p))) stampShortcut(std::wstring(p) + name, exe);  // the common one only with the rights to
+      CoTaskMemFree(p);
+    }
     wchar_t* p = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &p))) stampShortcut(std::wstring(p) + L"\\Sara.lnk", exe);  // the common one only with the rights to
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &p))) stampShortcut(std::wstring(p) + L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar" + name, exe);
     CoTaskMemFree(p);
   }
-  wchar_t* p = nullptr;
-  if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &p))) stampShortcut(std::wstring(p) + L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\Sara.lnk", exe);
-  CoTaskMemFree(p);
 }
 
 // ---------- Phase 75 stage 3: "Send to → Sara" in Explorer ----------
@@ -624,12 +629,12 @@ static bool installIfNeeded() {
   if (!CopyFileW(self.c_str(), target.c_str(), FALSE)) return false;  // e.g. the installed one is running: just run from here
   // Start menu shortcut.
   if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Programs, 0, nullptr, &p))) {
-    std::wstring lnk = std::wstring(p) + L"\\Sara.lnk";
+    std::wstring lnk = std::wstring(p) + kLinkNames[0];
     CoTaskMemFree(p);
     ComPtr<IShellLinkW> link;
     if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link)))) {
       link->SetPath(target.c_str());
-      link->SetDescription(L"Sara, your companion");
+      link->SetDescription(L"Noetrel: your own AI companion");
       link->SetIconLocation(target.c_str(), 0);
       stampLink(link.Get());  // Phase 75 stage 3: toasts and taskbar pins know it's Sara
       ComPtr<IPersistFile> file;
@@ -641,7 +646,7 @@ static bool installIfNeeded() {
   HKEY k;
   if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SaraDesktop", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) == ERROR_SUCCESS) {
     auto put = [&](const wchar_t* name, const std::wstring& v) { RegSetValueExW(k, name, 0, REG_SZ, (const BYTE*)v.c_str(), (DWORD)((v.size() + 1) * sizeof(wchar_t))); };
-    put(L"DisplayName", L"Sara");
+    put(L"DisplayName", L"Noetrel");
     put(L"DisplayVersion", kVersion);
     put(L"Publisher", L"Backstage Coding");
     put(L"DisplayIcon", target);
@@ -686,7 +691,7 @@ static void uninstall() {
   saratoast::unregisterApp(aumid(), toastClsidText());
   wchar_t* p = nullptr;
   if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Programs, 0, nullptr, &p))) {
-    DeleteFileW((std::wstring(p) + L"\\Sara.lnk").c_str());
+    for (auto name : kLinkNames) DeleteFileW((std::wstring(p) + name).c_str());
     CoTaskMemFree(p);
   }
   // The app's own folder and its data are removed once this process has exited.
@@ -1696,14 +1701,16 @@ static void setShortcutIcons(const std::wstring& ico) {
     if (GetEnvironmentVariableW(L"SARA_TEST_SHORTCUT", t, MAX_PATH) > 0) links.push_back(t);
 #endif
   } else {
-    for (auto id : {FOLDERID_Programs, FOLDERID_CommonPrograms, FOLDERID_Desktop}) {
+    for (auto name : kLinkNames) {
+      for (auto id : {FOLDERID_Programs, FOLDERID_CommonPrograms, FOLDERID_Desktop}) {
+        wchar_t* p = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &p))) links.push_back(std::wstring(p) + name);
+        CoTaskMemFree(p);
+      }
       wchar_t* p = nullptr;
-      if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &p))) links.push_back(std::wstring(p) + L"\\Sara.lnk");
+      if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &p))) links.push_back(std::wstring(p) + L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar" + name);
       CoTaskMemFree(p);
     }
-    wchar_t* p = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &p))) links.push_back(std::wstring(p) + L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\Sara.lnk");
-    CoTaskMemFree(p);
   }
   std::wstring exe = exePath();
   std::wstring want = ico.empty() ? exe : ico;
@@ -3521,7 +3528,7 @@ static std::wstring pageHead() {
   return std::wstring(L"<!doctype html><html class='") + (g_day ? L"day" : L"night") + L"' style='--tb:" + std::to_wstring(g_customFrame ? kTitlebarDip : 0) + L"px'><head>" + kPageStyle +
          L"<script>chrome.webview.postMessage({type:'shell',titlebar:true})</script></head>";
 }
-/** Her picture at the top of these pages (page-logo.h is made by scripts/make-app-icons.py). */
+/** The product mark at the top of these pages (page-logo.h is made by scripts/brand-icons.py). */
 static std::wstring logoHtml() { return std::wstring(L"<img class=logo alt='' src='") + kLogoDataUrl + L"'>"; }
 
 static std::wstring htmlEscape(const std::wstring& s) {

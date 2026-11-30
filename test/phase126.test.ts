@@ -552,7 +552,7 @@ test('30 · a tool that asks: the turn waits as today, the answer says open; not
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.equal(r.json.open, true);
   assert.equal(r.json.needsOk, true);
-  assert.equal(r.json.spoken.at(-1).text, 'She needs your OK in Sara.');
+  assert.equal(r.json.spoken.at(-1).text, 'She needs your OK in Noetrel.');
   // Still waiting on screen: nothing ran.
   assert.ok(!g.app.store.messages(r.json.conversationId).some((m) => /deleted/.test(m.content)));
   assert.equal(g.app.stopTurn?.(r.json.conversationId), true, 'the turn is still waiting for his OK');

@@ -29,6 +29,7 @@ import { checkReach, type ReachCheck } from './reach.ts';
 import { pickServePort } from './sara-windows.ts';
 import { ADMIN_LINKS, findTailscaled } from './tailscale-setup.ts';
 import { findTailscale } from './tailscale.ts';
+import { aliasHeaders } from './header-alias.ts';
 
 /** Set on a request that came in through a companion's own door: the companion it belongs to. */
 export const DOOR_COMPANION = Symbol.for('sara.tailscale.door');
@@ -431,6 +432,7 @@ export class TailscaleNodes {
     if (have) return have;
     const onRequest = (req: IncomingMessage, res: ServerResponse) => {
       (req as unknown as Record<symbol, string>)[DOOR_COMPANION] = o.id;
+      aliasHeaders(req); // T128: first, so an x-noetrel-companion can't override her door below
       req.headers['x-sara-companion'] = o.id;
       if (this.#front) return this.#front.request(req, res);
       res.statusCode = 503;
@@ -438,6 +440,7 @@ export class TailscaleNodes {
     };
     const onUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
       (req as unknown as Record<symbol, string>)[DOOR_COMPANION] = o.id;
+      aliasHeaders(req);
       req.headers['x-sara-companion'] = o.id;
       if (this.#front) return this.#front.upgrade(req, socket, head);
       (socket as Socket).destroy();

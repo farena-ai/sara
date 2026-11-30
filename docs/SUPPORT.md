@@ -1,6 +1,6 @@
-# Getting help: report a problem from inside Sara
+# Getting help: report a problem from inside Noetrel
 
-Something broke, or you'd like Sara to do something new? You can tell the people who make Sara
+Something broke, or you'd like Noetrel to do something new? You can tell the people who make Noetrel
 without leaving the app, without a GitHub account, and see our answer in the app.
 
 ## Report a problem or suggest something
@@ -23,17 +23,17 @@ The form has four fields:
 
 ### Diagnostics (optional)
 
-Press **Add diagnostics** and Sara builds them **on your own server** and shows them to you **in full**,
+Press **Add diagnostics** and Noetrel builds them **on your own server** and shows them to you **in full**,
 each part with its own tick box:
 
-- version and platform (Sara's version, Windows/Mac/Linux, how she was installed, the app language);
+- version and platform (Noetrel's version, Windows/Mac/Linux, how it was installed, the app language);
 - the error (when you came from *Report this*);
 - the steps of the failed reply: the names of the tools she used and whether each worked, never what
   they read or wrote;
 - which settings are on, as a list of setting names with on/off or a count, never their values;
-- the last 200 lines of her log (owners only; household members never send the server's log).
+- the last 200 lines of the server log (owners only; household members never send the server's log).
 
-Before you see them, and again before anything is sent, Sara replaces keys and tokens (the ones you
+Before you see them, and again before anything is sent, Noetrel replaces keys and tokens (the ones you
 saved, and anything shaped like a key), email addresses, internet addresses and the names of your
 folders (only a file name is kept: `~/…/notes.txt`). Untick any part you'd rather keep. Nothing is
 sent until you press **Send**.
@@ -65,20 +65,20 @@ public address). `/bug <what happened>` sends a quick report **without diagnosti
 
 **Help → My reports** lists what you sent: its number (like `SARA-1234`), its status (*New*, *Looked at*,
 *Being worked on*, *Waiting for you*, *Fixed*, *Closed*), the version that fixes it, and our replies.
-You can answer under each one. Sara asks for news only while *My reports* is open; it doesn't check in
+You can answer under each one. Noetrel asks for news only while *My reports* is open; it doesn't check in
 the background. Replies show as plain text.
 
 Each person on a household server has their own reports, kept in their own space.
 
 ## The anonymous daily check-in
 
-Once a day Sara sends a tiny anonymous check-in so we can support you and plan features: a random
-install ID made on your server, the version, the kind of computer (Windows, Mac or Linux), how she was
+Once a day Noetrel sends a tiny anonymous check-in so we can support you and plan features: a random
+install ID made on your server, the version, the kind of computer (Windows, Mac or Linux), how it was
 installed, the app language, how many companions and household members there are, which features are
 switched on, and whether your models run locally or in the cloud. No names, chats, memories, file
 paths, addresses, model names or keys. We don't keep your IP address.
 
-- The first time you open Sara you see a short notice about it, with **Show what's sent** and
+- The first time you open Noetrel you see a short notice about it, with **Show what's sent** and
   **Turn off**. Nothing is sent before that notice has been shown.
 - **Settings → Privacy & system → Privacy**: the **Anonymous daily check-in** switch, **Show what's
   sent** (the exact text the next check-in would send) and **Reset the install ID** (a new random ID,

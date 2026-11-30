@@ -17,7 +17,7 @@ export interface Identity {
  * product reads it from here, so a rename of the product changes this one line (docs/ops/RENAME.md).
  * Owners still name their companion whatever they like; the default companion name is separate.
  */
-export const BRAND = 'Sara';
+export const BRAND = 'Noetrel';
 
 export const DEFAULT_IDENTITY: Identity = { name: 'Sara', pronouns: 'she' };
 

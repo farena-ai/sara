@@ -203,7 +203,7 @@ function card(c) {
   }
   const row = el('p', 'actions-left cc-actions');
   if (c.status === 'proposed') {
-    row.append(button(t('Approve and apply'), '', () => void act(c.id, 'apply', t('Apply this change and restart {brand}? She checks that she starts properly and goes back by herself if not.'))), ' ');
+    row.append(button(t('Approve and apply'), '', () => void act(c.id, 'apply', t('Apply this change and restart {brand}? It checks that it starts properly and goes back by itself if not.'))), ' ');
     row.append(button(t('Discard'), 'ghost', () => void act(c.id, 'discard')));
   } else if (c.status === 'applied') {
     row.append(button(t('Undo'), 'ghost', () => void act(c.id, 'undo', t('Take this change out and restart {brand}?'))));

@@ -27,7 +27,7 @@ leaves this computer** ([PRIVATE_LOCAL.md](PRIVATE_LOCAL.md)).
 
 <img src="screenshots/today.webp" alt="Today, further down: Your day as one timeline (the release review at 4 PM, the flaky date test at 6 PM, no screens after nine at 8:45 PM), Needs you with nothing waiting, She remembered and Work" width="760">
 
-Where Sara opens: her face, mood and a greeting, then *Your day* as one timeline (events, reminders and to-dos with the weather), *Needs you* (approvals, failed work, overdue items and mail), *With her*, *Work* and *Home & more*. Empty tiles fold away and *Customise* moves, resizes or hides any of them. On a phone it opens with a *Now* card ([TODAY.md](TODAY.md)).
+Where Noetrel opens: her face, mood and a greeting, then *Your day* as one timeline (events, reminders and to-dos with the weather), *Needs you* (approvals, failed work, overdue items and mail), *With her*, *Work* and *Home & more*. Empty tiles fold away and *Customise* moves, resizes or hides any of them. On a phone it opens with a *Now* card ([TODAY.md](TODAY.md)).
 
 ### Planner
 
@@ -72,8 +72,9 @@ Live calls you can interrupt (Grok or OpenAI realtime voice), video calls with h
 that follows her mood, and an animated portrait that talks, lip-synced with nine mouth shapes. Talk to
 her on an Echo with your own Alexa skill, make her your Android assistant or hear her on Google Home
 speakers ([VOICE_ASSISTANTS.md](VOICE_ASSISTANTS.md)). Local hearing and voices run on your Linux
-server or, since 2.59, on Windows (`sara voice install`), or come from your subscription. Say "Hey Sara"
-to talk hands-free in the Windows app ([HEY_SARA.md](HEY_SARA.md)).
+server or, since 2.59, on Windows (`noetrel voice install`), or come from your subscription. Say "Hey Sara"
+to talk hands-free in the Windows app ([HEY_SARA.md](HEY_SARA.md)). The old `sara` command, the
+`farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara` image keep working.
 
 ### On your phone
 
@@ -126,18 +127,18 @@ call, switch companion, switch theme.
 
 ## For both
 
-The same Sara on every device, help on every page, and a safety layer that is always on.
+The same Noetrel on every device, help on every page, and a safety layer that is always on.
 
 ### Everywhere
 
-<img src="screenshots/everywhere.webp" alt="Sara on a phone answering a book-club question from her library: Thursday 19 November at 7 pm at Priya's place, citing p. 2" width="260">
+<img src="screenshots/everywhere.webp" alt="Noetrel on a phone answering a book-club question from her library: Thursday 19 November at 7 pm at Priya's place, citing p. 2" width="260">
 
 Web app and installable PWA, Android and iPhone apps ([android/](../android/README.md),
 [ios/](../ios/README.md)), desktop apps for Windows and macOS with the page drawn into the title bar,
-quick ask on a shortcut, notifications with Allow / Deny and *Send to → Sara* for files
+quick ask on a shortcut, notifications with Allow / Deny and *Send to → Noetrel* for files
 ([desktop.md](desktop.md)), Telegram and Discord bridges, `sara-chat` in any terminal and a
 VS Code panel ([clients.md](clients.md)), Gmail and Google Calendar on your own Google app,
-Home Assistant, off-the-record conversations that are never saved, several Saras in one app
+Home Assistant, off-the-record conversations that are never saved, several Noetrel servers in one app
 ([SERVERS.md](SERVERS.md)), a shared server for your household with a space for each adult
 ([HOUSEHOLD.md](HOUSEHOLD.md)), and other apps with her own memory and personality: an
 OpenAI-compatible API (SillyTavern, Open WebUI, scripts), an MCP server (Claude Code, Cursor, Claude
@@ -170,6 +171,6 @@ layer runs in code around every model call and **cannot be switched off**: AI di
 and regularly after, an honest answer whenever she's sincerely asked if she's an AI, crisis resources,
 and a hard block on sexual content involving minors ([COMPLIANCE.md](COMPLIANCE.md),
 [THREAT_MODEL.md](THREAT_MODEL.md)). Daily backups (plus encrypted off-server copies),
-one-command restore and update, and `sara doctor` keep her healthy.
+one-command restore and update, and `noetrel doctor` keep it healthy.
 
 Back to the [README](../README.md).

@@ -14,7 +14,7 @@ import { isIP } from 'node:net';
 import type { AppContext } from '../chat.ts';
 import { HttpError } from '../http.ts';
 import { en } from '../i18n.ts';
-import { DEFAULT_IDENTITY } from '../identity.ts';
+import { BRAND, DEFAULT_IDENTITY } from '../identity.ts';
 import { isLanHost, isLoopbackHost, outboundAllowed, privateLocalOn } from '../net-guard.ts';
 import type { PluginManager } from './manager.ts';
 
@@ -177,7 +177,7 @@ export async function probeBlueBubbles(raw: unknown, o: { onOtherMachine?: boole
     };
     // A home BlueBubbles usually has a self-signed certificate. The probe sends no password and reads
     // nothing but the reply's shape, so it does not verify the certificate; the plugin itself does.
-    const req = (tls ? httpsRequest : httpRequest)(url, { method: 'GET', headers: { 'user-agent': 'Sara-setup/1.0', host: `${host}:${port}` }, ...(tls ? { rejectUnauthorized: false, servername: isIP(host) ? undefined : host } : {}) }, (res) => {
+    const req = (tls ? httpsRequest : httpRequest)(url, { method: 'GET', headers: { 'user-agent': `${BRAND}-setup/1.0`, host: `${host}:${port}` }, ...(tls ? { rejectUnauthorized: false, servername: isIP(host) ? undefined : host } : {}) }, (res) => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (c: string) => {

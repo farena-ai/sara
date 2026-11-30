@@ -649,7 +649,7 @@ test('restart: a leftover bridge_progress row gets the "Interrupted" edit at sta
   bridge.stop();
   const e = tg.calls('editMessageText')[0];
   assert.equal(e.body.message_id, 321);
-  assert.equal(e.body.text, '⏹ Interrupted (Sara restarted)');
+  assert.equal(e.body.text, '⏹ Interrupted (Noetrel restarted)');
   assert.deepEqual(takeLeftoverProgress(app, 'telegram'), [], 'removed');
 });
 

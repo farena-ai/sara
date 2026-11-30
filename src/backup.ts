@@ -2,6 +2,7 @@
 // (VACUUM INTO, safe while Sara runs), settings, character, vault + master key, MCP config and
 // workspaces. Undo snapshots and temp files are left out. Zero dependencies: a small ustar/pax
 // writer and reader on top of node:zlib.
+import { BRAND } from './identity.ts';
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, join, posix, relative, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -304,15 +305,15 @@ export function inspectBackup(file: string): { manifest: BackupManifest; entries
   try {
     tar = gunzipSync(packed, { maxOutputLength: limit });
   } catch (err) {
-    if ((err as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') throw new Error('Not a Sara backup (it unpacks to far more than any backup could).');
-    throw new Error('Not a Sara backup (could not decompress).');
+    if ((err as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') throw new Error(`Not a ${BRAND} backup (it unpacks to far more than any backup could).`);
+    throw new Error(`Not a ${BRAND} backup (could not decompress).`);
   }
   const entries = readTar(tar);
   const m = entries.find((e) => e.path === 'sara-backup.json');
-  if (!m) throw new Error('Not a Sara backup (no sara-backup.json).');
+  if (!m) throw new Error(`Not a ${BRAND} backup (no sara-backup.json).`);
   const manifest = JSON.parse(m.data.toString()) as BackupManifest;
-  if (manifest.format !== BACKUP_FORMAT) throw new Error('Not a Sara backup.');
-  if (manifest.version > BACKUP_VERSION) throw new Error(`This backup is from a newer Sara (format ${manifest.version}). Update Sara first.`);
+  if (manifest.format !== BACKUP_FORMAT) throw new Error(`Not a ${BRAND} backup.`);
+  if (manifest.version > BACKUP_VERSION) throw new Error(`This backup is from a newer ${BRAND} (format ${manifest.version}). Update ${BRAND} first.`);
   for (const e of entries) {
     const norm = posix.normalize(e.path);
     if (norm.startsWith('../') || norm === '..' || posix.isAbsolute(norm) || /^[a-zA-Z]:/.test(norm) || norm.includes('\\')) throw new Error(`Unsafe path in backup: ${e.path}`);

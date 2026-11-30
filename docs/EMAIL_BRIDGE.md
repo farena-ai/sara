@@ -27,7 +27,7 @@ iCloud and more) is a different feature: Settings → Connections → Apps and s
 | **Outlook.com / Hotmail** | Not for her own mailbox: Microsoft switched app passwords off for IMAP/SMTP. (Your own Outlook mailbox works through the Microsoft sign-in: [EMAIL.md](EMAIL.md).) | — |
 | **More providers** | Yahoo, AOL, Zoho, GMX, WEB.DE and Proton Mail Bridge servers and app-password steps: the table in [EMAIL.md](EMAIL.md) and `src/mail/presets.ts`. | Type them yourself (*Other*) |
 
-Your normal password won't work. The app password goes **only into Sara's encrypted vault**
+Your normal password won't work. The app password goes **only into Noetrel's encrypted vault**
 (`plugin:email:password`): it is never shown again, never in settings, logs or exports.
 
 ## Setting it up

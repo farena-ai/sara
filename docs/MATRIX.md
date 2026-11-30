@@ -1,16 +1,16 @@
 # Matrix (2.55.1)
 
 Talk to her in **Element** (or any Matrix app) through a Matrix account of **her own**, for example
-`@sara-frank:matrix.org`. It's free and takes about 15 minutes. There is no Sara account, relay or hub
+`@sara-frank:matrix.org`. It's free and takes about 15 minutes. There is no Noetrel account, relay or hub
 in between: the Matrix plugin talks to her homeserver directly, through connections Sara holds for it.
 The design is [design/BRIDGES4.md](design/BRIDGES4.md) §6–§7.
 
-Matrix comes with Sara as a plugin and stays **off until you add it**.
+Matrix comes with Noetrel as a plugin and stays **off until you add it**.
 
 ## Before you start: rooms with her are not end-to-end encrypted
 
 Sara can only read rooms with **encryption off**. Reading encrypted rooms needs a whole cryptography
-library (Olm/Megolm), which Sara doesn't have. So whoever runs the homeservers (matrix.org, or yours)
+library (Olm/Megolm), which Noetrel server doesn't have. So whoever runs the homeservers (matrix.org, or yours)
 can read your room with her. For private chats use [Signal](SIGNAL.md). The card asks you to tick
 *I understand and want to continue* first.
 
@@ -93,6 +93,6 @@ computer). Her server keeps your messages; she reads them when it's off.
 
 `test/fixtures/matrix/hs.mjs` is a stand-in Matrix homeserver (HTTPS on a test certificate) used by
 `test/phase122b.test.ts`. For a live check:
-`node test/fixtures/matrix/hs.mjs --port 7894 --control 7895 --dir <folder>`, then run Sara with
+`node test/fixtures/matrix/hs.mjs --port 7894 --control 7895 --dir <folder>`, then run Noetrel with
 `SARA_TEST_ALLOW_LOOPBACK_MAIL=1 SARA_TEST_MAIL_CA=<folder>/ca.pem` and *Her homeserver* set to
 `localhost:7894`. The control port takes `POST /invite`, `/say`, `/image`, `/encrypt` and `/state`.

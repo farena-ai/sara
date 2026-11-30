@@ -140,7 +140,7 @@ on a phone it is a sheet at the top of the chat, and **Hide text** folds it away
 
 ### A web page together
 
-Use the **Web page** tab, paste the address of an article and press **Open**. Sara's server fetches
+Use the **Web page** tab, paste the address of an article and press **Open**. Noetrel's server fetches
 it once (same limits as a feed: https, public addresses only, 10 seconds, 2 MB), only when you press
 **Open** (or **Resume**), and shows its text in passages; scripts, menus and pictures are left out.
 Share a passage or follow your place as with a document. Its text is strangers' words: she is told
@@ -152,7 +152,7 @@ keeps only the address and your place. A YouTube link pasted here opens in the *
 In the Library press **Watch a video together** (or use the **Video** tab), paste a YouTube link
 (watch, youtu.be, shorts, live or embed; a `t=` start time is kept) and press **Open**.
 
-- Sara's server reads the video's public captions **once**, only when you press **Open** (or
+- Noetrel's server reads the video's public captions **once**, only when you press **Open** (or
   **Resume**), through the same guarded fetch as a web page (https, public addresses, 10 seconds a
   request; the watch page may be up to 4 MB): the caption tracks listed in the public watch page,
   fetched plainly. No API key, no sign-in, no cookies, nothing paid, and never another app's name or
@@ -193,7 +193,7 @@ In the Library press **Read a feed together** (or use the **Feed** tab of an ope
 view). Paste the address of a public RSS or Atom feed (a blog, a news site, a podcast's show notes)
 and press **Open**.
 
-- Sara's server fetches that one feed **once**, only when you press **Open** or **Reload**: never in
+- Noetrel's server fetches that one feed **once**, only when you press **Open** or **Reload**: never in
   the background, never while she writes a reply. Nothing is remembered: not the address, not the
   items (closing the view, **Stop** or a restart drops them).
 - The list shows each item's title, date and site as plain text, with a link that opens only when you

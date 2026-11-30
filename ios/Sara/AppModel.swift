@@ -150,7 +150,8 @@ final class AppModel: ObservableObject {
     /// sara://pair?s=<server>[&c=<code>] (from the pairing page, or without a code from the sign-in
     /// page; always asks first, so a link can't quietly switch servers), sara://open?c=<conversation> (widget), sara://setup.
     func handle(url: URL) {
-        guard url.scheme == "sara" else { return }
+        // T128: noetrel:// is the same link under the product's new name (sara:// keeps working).
+        guard let scheme = url.scheme?.lowercased(), scheme == "sara" || scheme == "noetrel" else { return }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func q(_ name: String) -> String? { items.first { $0.name == name }?.value }
         switch url.host {

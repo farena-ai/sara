@@ -27,10 +27,10 @@ set -Eeuo pipefail
 
 # Filled in at release by scripts/update-packaging.ts (the release's version and the SHA256 of its
 # get-sara.sh from SHA256SUMS).
-SARA_VERSION="3.60.0"
+SARA_VERSION="3.61.0"
 GET_SARA_SHA256="53158b96fd80b1898bb7296f37f9a731bc4fff33c8ab09c7a65753759c2e8634"
 
-APP="Sara"
+APP="Noetrel"
 var_hostname="${var_hostname:-sara}"
 var_cpu="${var_cpu:-2}"
 var_ram="${var_ram:-2048}"
@@ -96,7 +96,7 @@ pct create "$CTID" "${var_tmpl_store}:vztmpl/${TEMPLATE}" \
   --net0 "name=eth0,bridge=${var_bridge},${var_net}" \
   --unprivileged "$var_unprivileged" --features nesting=1,keyctl=1 \
   --onboot 1 --tags "ai;sara" \
-  --description "Sara, a self-hosted AI companion: https://github.com/farena-ai/sara" >/dev/null
+  --description "Noetrel, a self-hosted AI companion harness: https://github.com/farena-ai/noetrel" >/dev/null
 pct start "$CTID"
 for _ in $(seq 1 30); do pct exec "$CTID" -- getent hosts deb.debian.org >/dev/null 2>&1 && break; sleep 2; done
 pct exec "$CTID" -- getent hosts deb.debian.org >/dev/null 2>&1 || die "Container $CTID has no network (check var_bridge/var_net)."
@@ -106,7 +106,7 @@ msg_info "Updating Debian and installing curl"
 pct exec "$CTID" -- bash -c "export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get -y -qq dist-upgrade >/dev/null && apt-get install -y -qq curl ca-certificates >/dev/null"
 msg_ok "Debian is up to date"
 
-msg_info "Downloading Sara's installer ($var_ref)"
+msg_info "Downloading the Noetrel installer ($var_ref)"
 # Downloaded and checked here on the host, then copied in: it runs as root in the container.
 GET_TMP="$(mktemp)"
 trap 'rm -f "$GET_TMP"' EXIT
@@ -119,20 +119,20 @@ else
 fi
 pct push "$CTID" "$GET_TMP" /root/get-sara.sh --perms 0700
 
-msg_info "Installing Sara (a few minutes)"
+msg_info "Installing Noetrel (a few minutes)"
 # Tailscale needs signing in first, so that choice installs as "local" and is switched after.
 INSTALL_ACCESS="$var_access"; [[ "$var_access" == tailscale ]] && INSTALL_ACCESS=local
 # Every value is quoted for the container's shell (printf %q), never pasted in as it is.
 printf -v INSTALL_CMD 'SARA_REF=%q bash /root/get-sara.sh --yes --access %q --port %q' "$var_ref" "$INSTALL_ACCESS" "$var_port"
 pct exec "$CTID" -- bash -c "$INSTALL_CMD"
-msg_ok "Installed Sara"
+msg_ok "Installed Noetrel"
 
 IP="$(pct exec "$CTID" -- hostname -I | awk '{print $1}')"
 echo
 msg_ok "Completed successfully!"
 case "$var_access" in
   lan) echo "  Open:  ${GN}http://${IP}:${var_port}${CL}  (plain HTTP; use it only on your home network)" ;;
-  local) echo "  Sara listens on the container's localhost; reach her with: ssh -L ${var_port}:localhost:${var_port} root@${IP}" ;;
+  local) echo "  Noetrel listens on the container's localhost; reach it with: ssh -L ${var_port}:localhost:${var_port} root@${IP}" ;;
   tailscale) echo "  Install Tailscale in the container (https://tailscale.com/download/linux), sign in with: pct exec $CTID -- tailscale up"
              echo "  then switch: pct exec $CTID -- sara access tailscale   (unprivileged LXC also needs /dev/net/tun passed through)" ;;
 esac

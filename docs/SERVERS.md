@@ -1,8 +1,8 @@
-# Several Saras in one app (Phase 68)
+# Several Noetrel servers in one app (Phase 68)
 
-Every Sara app keeps a **list of Sara servers**, each with **its own sign-in**, and switches
-between them from a menu without signing out. Useful when you have a Sara at home and one at
-work, or several Saras on one computer or server (1.6.1: each on its own port or address, for
+Every Noetrel app keeps a **list of Noetrel servers**, each with **its own sign-in**, and switches
+between them from a menu without signing out. Useful when you have a Noetrel server at home and one at
+work, or several Noetrel servers on one computer or server (1.6.1: each on its own port or address, for
 example `http://192.168.1.20:7860` and `http://192.168.1.20:7862`).
 
 One server is **in use** at a time in each window. Removing a server signs that app out of that
@@ -30,7 +30,7 @@ Where each sign-in lives:
 | `sara-chat`, MCP bridge | `config.json` in sara-chat's config folder (readable by you only, 0600) | Same file (device tokens) |
 
 A sign-in is only ever sent to the exact address it came from (scheme, host and port), so two
-Saras on one host never see each other's sign-in, and a server can't read another server's data
+Noetrel servers on one host never see each other's sign-in, and a server can't read another server's data
 through the app.
 
 **Updating from one server:** nothing to do. The server the app used before becomes the first
@@ -40,22 +40,22 @@ in the list, still signed in.
 
 ### Windows and Mac apps
 
-- **Add:** tray icon (Windows) or menu bar icon (Mac) → *Your Saras* → **Add a Sara…**, or in the
+- **Add:** tray icon (Windows) or menu bar icon (Mac) → *Your Noetrel servers* → **Add a Noetrel server…**, or in the
   app: the **⇄** button at the top (shown once you have two) → **Add a server**, or Settings →
-  Connections → This computer → **Your Saras…**. Type the address, then sign in with a code from
+  Connections → This computer → **Your Noetrel servers…**. Type the address, then sign in with a code from
   that server's Settings → Devices and sign-in → **Add a phone or computer**.
 - **Switch:** the tray/menu bar list (✓ = in use), or **⇄** → **Switch**. The "Can't reach your
-  Sara" page also lists the other servers.
-- **Remove:** **⇄** → **Remove** (Mac: also *Your Saras → Remove …*). The app signs out on that
+  Noetrel server" page also lists the other servers.
+- **Remove:** **⇄** → **Remove** (Mac: also *Your Noetrel servers → Remove …*). The app signs out on that
   server and clears its sign-in here.
 - **Rename:** **⇄** → **Rename**.
 - On a Mac with macOS 13, the app keeps one server (several need macOS 14).
 - **Windows: messages from every server (U2.11).** The app asks each server not in use for its unread
   messages about every 2 minutes, with that server's own sign-in (a hidden web view in its own profile,
-  closed after each ask). The ⇄ list and the tray's *Your Saras ▸* show each server's count, the ⇄ button
+  closed after each ask). The ⇄ list and the tray's *Your Noetrel servers ▸* show each server's count, the ⇄ button
   the other servers' total, and a new message there brings a notification that names the server;
   clicking it switches to that server's Messages. Approvals and reminders still come from the server in use.
-- **Windows: the count on the taskbar button (U2.8).** A small red count (1–9, then 9+) over Sara's
+- **Windows: the count on the taskbar button (U2.8).** A small red count (1–9, then 9+) over Noetrel's
   taskbar button: unread messages on all your servers together, the same count as the sidebar pill.
   It goes away at 0, screen readers hear "3 unread messages", and a server whose Messages popup is
   turned off (Settings → Messages) adds nothing.
@@ -63,9 +63,9 @@ in the list, still signed in.
 ### Phone apps (Android, iPhone)
 
 - **Add:** scan the QR code from *Add a phone or computer* on the other server and choose **Open
-  in the Sara app**: the app asks **Add this Sara?** (Cancel is the default; only add links you
+  in the Noetrel app**: the app asks **Add this Noetrel server?** (Cancel is the default; only add links you
   made yourself). Or **⇄** → **Add a server** / Settings → Connections → Phone and notifications
-  → **Your Saras…**, then type the address and the code.
+  → **Your Noetrel servers…**, then type the address and the code.
 - **Switch, rename, remove:** the **⇄** button at the top of the chat (shown once you have two).
 - **Notifications come from every server:** Android checks each saved server (about every 15
   minutes, each with its own sign-in; *Instant notifications* follow the server in use). The
@@ -100,11 +100,11 @@ with `SARA_API_KEY`; an API key is never sent to a server picked by name.
 
 ## What on your computer follows the selected server
 
-There is no background "remote control" connection from a server into your computer. What a Sara
+There is no background "remote control" connection from a server into your computer. What a Noetrel server
 can use on your computer is what an app sends it while you use it, and that always goes to the
 **server in use** only:
 
-| App | What she can use here | Indicator |
+| App | What it can use here | Indicator |
 |---|---|---|
 | Windows / Mac app | Notifications, the microphone in calls, files you pick or download | **⇄** dialog: *"<name> (the server in use) can use this computer …"*; the tray/menu bar tooltip names the server |
 | Phone apps | Microphone, camera, location for place reminders, photos you share | **⇄** dialog |

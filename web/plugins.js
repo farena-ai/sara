@@ -312,7 +312,7 @@ function pluginCard(p) {
   if (p.status === 'crashed') chips.append(chip(t('Switched off: it kept crashing'), 'bad'));
   if (p.status === 'disabled' && p.statusNote === 'changed') chips.append(chip(t('Switched off: its files changed'), 'bad'));
   // Phase 124: the Sara Store pulled it (the store's reason, shown as plain text).
-  if (p.status === 'disabled' && String(p.statusNote ?? '').startsWith(STORE_PULLED)) chips.append(chip(t('Pulled from the {brand} Store: {reason}', { reason: p.statusNote.slice(STORE_PULLED.length) }), 'bad'));
+  if (p.status === 'disabled' && STORE_PULLED.test(String(p.statusNote ?? ''))) chips.append(chip(t('Pulled from the {brand} Store: {reason}', { reason: p.statusNote.replace(STORE_PULLED, '') }), 'bad'));
   if (p.origin === 'builtin') chips.append(chip(t('Comes with {brand}'), 'muted'));
   else if (p.origin === 'candidate') chips.append(chip(t('Local workflow candidate'), 'warn'));
   else if (p.author) chips.append(chip(t('By {who}', { who: p.author }), 'muted'));
@@ -437,7 +437,8 @@ const STORE_STRIP = {
   community: () => t('From the {brand} Store · Not reviewed by people yet'),
 };
 /** Phase 124: how a plugin's note starts when the store switched it off (src/store/client.ts PULLED_NOTE). */
-const STORE_PULLED = 'The Sara Store pulled this: ';
+// Any product name: notes saved before the rename say "The Sara Store" (T126).
+const STORE_PULLED = /^The \S+ Store pulled this: /;
 
 /** The review card for the staged plugin (install, or an update: short when nothing new is asked). */
 export function reviewCard(r, opts = {}) {

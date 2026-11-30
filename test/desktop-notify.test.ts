@@ -40,14 +40,16 @@ test('Windows: the AUMID is set on the process and on the shortcuts, with the to
   // The release values sit in sara.iss's #else branch (TestInstall, the app's update test, has its own).
   assert.match(iss(), /Name: "\{autoprograms\}\\\{#AppTitle\}";.*AppUserModelID: "\{#AppAumid\}"; AppUserModelToastActivatorCLSID: "\{#AppToastClsid\}"/);
   const release = iss().split('#else')[1].split('#endif')[0];
-  assert.match(release, /#define AppTitle "Sara"\n/);
+  assert.match(release, /#define AppTitle "Noetrel"\n/);
   assert.match(release, /#define AppAumid "BackstageCoding\.Sara"\n/);
   assert.ok(release.includes(`#define AppToastClsid "${clsid}"`));
   // The app's own Start-menu shortcut (self-install) and older shortcuts / taskbar pins get both too.
   assert.match(c, /PKEY_AppUserModel_ID/);
   assert.match(c, /PKEY_AppUserModel_ToastActivatorCLSID/);
   assert.match(fn(c, 'static bool installIfNeeded()', 'static void uninstall()'), /stampLink\(link\.Get\(\)\);/);
-  assert.match(c, /User Pinned\\\\TaskBar\\\\Sara\.lnk/);
+  // Shortcuts and pins from before the rename keep the old file name: both are stamped.
+  assert.match(c, /kLinkNames\[\] = \{L"\\\\Noetrel\.lnk", L"\\\\Sara\.lnk"\}/);
+  assert.match(c, /User Pinned\\\\TaskBar" \+ name/);
   // Registration (per user) and the COM class that takes clicks, also when Sara wasn't running.
   const t = toast();
   assert.match(t, /Software\\\\Classes\\\\AppUserModelId\\\\/);

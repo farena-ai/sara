@@ -6,8 +6,8 @@ engagement bait ("RT if…"), no claims you can't back with the repo. Each post 
 characters. Post from your own account; reply to questions in the thread.
 
 **1/** (attach the 60–90 s video)
-> I made Sara: an AI companion you run on your own computer, who can also build and test
-> software with you.
+> I made Noetrel: an AI companion (Sara by default) you run on your own computer, who can also
+> build and test software with you.
 >
 > Open source (MIT), zero runtime dependencies, works with local models.
 
@@ -27,7 +27,7 @@ characters. Post from your own account; reply to questions in the thread.
 
 **5/**
 > I measured it, and the tools don't win yet: on 14 small multi-file repo tasks with hidden
-> tests, 11/14 with her tools vs 12/14 for the same local model with everything pasted in.
+> tests, 11/14 with its tools vs 12/14 for the same local model with everything pasted in.
 > HumanEval: 158 vs 161/164. Method and caveats are in the repo.
 
 **6/**
@@ -39,10 +39,13 @@ characters. Post from your own account; reply to questions in the thread.
 > OpenAI-compatible API and an MCP server.
 
 **8/**
-> Code, install and results: github.com/farena-ai/sara
+> Code, install and results: github.com/farena-ai/noetrel
 > Try the demo: demo.sara.backstagecoding.com
 >
 > Feedback and issues welcome.
+
+(Not part of the post: the old `sara` command, the `farena-ai/sara` repository address and the
+`ghcr.io/farena-ai/sara` image keep working.)
 
 ## Before posting
 

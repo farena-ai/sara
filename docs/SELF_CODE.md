@@ -19,7 +19,7 @@ checks (typecheck, related tests, the full test suite when it fits in the time, 
   back less healthy, she puts the old files back, restarts and tells you.
 - **Undo**: takes an applied change out the same way (copy, restart, health check).
 - **Discard**: forgets a change that wasn't applied.
-- **Send this fix to the Sara developers** (off until you tick it): shows exactly what would be sent
+- **Send this fix to the Noetrel developers** (off until you tick it): shows exactly what would be sent
   (the problem, her summary, the diff and the check results, with emails, keys, home folders and
   addresses removed), and sends it only when you press **Send**.
 
@@ -71,7 +71,7 @@ the same way `sudo sara update` does:
    longer fits the new version or breaks a rule is **parked** (the card says so); if she doesn't start
    properly with them, they are all taken out and parked.
 
-The source checkout itself is never changed, so another Sara on the same server never gets this
+The source checkout itself is never changed, so another Noetrel server on the same server never gets this
 Sara's changes. For the server's administrator:
 
 ```sh

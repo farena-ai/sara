@@ -1,6 +1,6 @@
 # Posting guide (owner): what to post, where, and in what order
 
-Written 2026-10-28 for Sara 1.4.0. Post **one place per day or two**, from your own account, and
+Written 2026-10-28 for Noetrel 1.4.0. Post **one place per day or two**, from your own account, and
 stay around for an hour or two afterwards to answer comments. Every subreddit wants the author to
 say it's their own project; each post below does that in the first line.
 
@@ -34,32 +34,35 @@ doesn't sound like you. Where a community asks how AI was involved, the honest a
 
 ## 1. r/LocalLLaMA
 
+The old `sara` command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara`
+image keep working.
+
 **Flair:** "Resources" (or the closest: "Other").
 
 **Title:**
 
 ```
-Sara: open-source companion + coding agent built for local models (MIT), with honest benchmarks
+Noetrel: open-source companion + coding agent built for local models (MIT), with honest benchmarks
 ```
 
 **Body:**
 
 ```markdown
-Disclosure: I'm the author. Sara is MIT licensed and free; there's nothing to buy.
+Disclosure: I'm the author. Noetrel is MIT licensed and free; there's nothing to buy.
 
-**What it is:** a self-hosted AI companion (a personality you set, a memory you can see and edit) who is also a coding agent: a workspace per project with files, shell and git, background jobs, and a live preview she tests in a headless browser. TypeScript on Node 24, zero runtime dependencies. Repo: https://github.com/farena-ai/sara · demo: https://demo.sara.backstagecoding.com
+**What it is:** a self-hosted AI companion (Sara by default; a personality you set, a memory you can see and edit) who is also a coding agent: a workspace per project with files, shell and git, background jobs, and a live preview she tests in a headless browser. TypeScript on Node 24, zero runtime dependencies. Repo: https://github.com/farena-ai/noetrel · demo: https://demo.sara.backstagecoding.com
 
 **Local models:** any OpenAI-compatible server (Ollama, vLLM, llama.cpp). Each job can have its own model (a small fast one for memory notes, a bigger one for coding), and `nomic-embed-text` handles document search. Everything below ran on `qwen3.8:27b-mtp-q4_K_M` in Ollama on one RTX 5090.
 
 **Numbers** (scripts in the repo; method and per-item results in docs/RESULTS.md):
 
-| | her agent loop | same model, one reply, no tools |
+| | its agent loop | same model, one reply, no tools |
 |---|---|---|
 | 14 small multi-file repo tasks (hidden tests) | 11/14 | 12/14 |
 | 3 bigger projects (22–36 files, hidden tests) | 2/3, then 3/3 | 3/3 |
 | HumanEval (164) | 158/164 | 161/164 |
 
-So, honestly: her tools don't beat the plain model on these yet. The tasks still fit in one prompt, which is exactly where pasting everything in wins. The bigger-project run did catch a real bug in Sara (her secret scrubber hid lines like `const token = bearer(req)`, and the model wrote "[REDACTED]" back into the file), which is fixed. Next is projects that are too big to paste.
+So, honestly: its tools don't beat the plain model on these yet. The tasks still fit in one prompt, which is exactly where pasting everything in wins. The bigger-project run did catch a real bug in Noetrel (its secret scrubber hid lines like `const token = bearer(req)`, and the model wrote "[REDACTED]" back into the file), which is fixed. Next is projects that are too big to paste.
 
 **A local model as a fact-checker:** she checks her own claims ("I saved the file", "I sent it") against what her tools actually did, in six languages. On 240 held-out replies, the built-in check catches 38% of false claims; with `qwen3.5:9b` running locally as a judge it catches 88% at 95% precision, in about 130 ms per call.
 
@@ -89,7 +92,7 @@ I made a custom integration that adds my self-hosted AI companion, Sara, as an A
 ```markdown
 Disclosure: I'm the author; it's MIT and free.
 
-Sara is a self-hosted AI companion (https://github.com/farena-ai/sara). The **Sara integration** (HACS → ⋮ → Custom repositories → `https://github.com/farena-ai/sara-home-assistant`, type Integration) connects her to Home Assistant both ways:
+Noetrel is a self-hosted home for your AI companion, Sara by default (https://github.com/farena-ai/noetrel). The **Noetrel integration** (HACS → ⋮ → Custom repositories → `https://github.com/farena-ai/sara-home-assistant`, type Integration) connects her to Home Assistant both ways:
 
 **Home Assistant → Sara**
 - A **conversation agent** for Assist and voice satellites ("talk to Sara").
@@ -100,11 +103,11 @@ Sara is a self-hosted AI companion (https://github.com/farena-ai/sara). The **Sa
 **Sara → Home Assistant**
 - With a long-lived token she can read states and, **with your OK each time**, switch lights, locks, covers, climate, scenes and scripts. Entity names are treated as data, never as instructions.
 
-**Local or cloud:** Sara runs on your own server and can use a local model (Ollama, vLLM, llama.cpp), so conversations stay on your network; cloud models work too if you choose them. Sign-in uses a code you approve in Sara, with its own limited access.
+**Local or cloud:** Noetrel runs on your own server and can use a local model (Ollama, vLLM, llama.cpp), so conversations stay on your network; cloud models work too if you choose them. Sign-in uses a code you approve in Noetrel, with its own limited access.
 
-The integration passes HACS's and Home Assistant's own validation (hassfest), and the server also comes as a Docker image for amd64 and arm64 (Raspberry Pi 4/5). One limitation: when she wants approval for an action during an Assist conversation, Home Assistant can't approve it for you, so she says what she wanted to do and you approve it in the Sara app.
+The integration passes HACS's and Home Assistant's own validation (hassfest), and the server also comes as a Docker image for amd64 and arm64 (Raspberry Pi 4/5). One limitation: when she wants approval for an action during an Assist conversation, Home Assistant can't approve it for you, so she says what she wanted to do and you approve it in the Noetrel app.
 
-Docs: https://github.com/farena-ai/sara/blob/main/docs/HOME_ASSISTANT.md
+Docs: https://github.com/farena-ai/noetrel/blob/main/docs/HOME_ASSISTANT.md
 
 Coming next: Alexa and Google Home. Feedback from people running voice satellites is especially welcome.
 ```
@@ -126,9 +129,9 @@ Until **2027-01-24**, posts about projects younger than three months are removed
 Their bot may ask how AI was involved: answer with the text at the end of this guide.
 
 ```markdown
-**Sara: a self-hosted AI companion that's also a coding partner** (MIT, Node 24, zero runtime dependencies)
+**Noetrel: a self-hosted AI companion (Sara by default) that's also a coding partner** (MIT, Node 24, zero runtime dependencies)
 
-GitHub: https://github.com/farena-ai/sara · Demo: https://demo.sara.backstagecoding.com
+GitHub: https://github.com/farena-ai/noetrel · Demo: https://demo.sara.backstagecoding.com
 
 Disclosure: I'm the author; it's free.
 
@@ -152,7 +155,7 @@ r/LocalLLaMA table above and the test count (658 automated tests).
 
 Say it in your own words; the facts are:
 
-> I designed Sara and directed the work; most of the code was written by AI coding agents working
+> I designed Noetrel and directed the work; most of the code was written by AI coding agents working
 > from my roadmap, and every change goes through an automated test suite (658 tests) and my review
 > before release. The safety rules (AI disclosure, crisis resources, the block on sexual content
 > involving minors) are written in code and tested, not left to the model.

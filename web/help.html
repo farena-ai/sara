@@ -16,7 +16,7 @@
 <body class="help">
 <div class="wrap">
 <nav aria-label="Guides">
-  <div class="brand"><img src="/sara-avatar.jpg" alt="">{brand} help</div>
+  <div class="brand"><img class="brand-mark" src="/brand-mark.png" alt="">{brand} help</div>
   <a href="#beginner">I just installed it, now what?</a>
   <a href="#coder">I'm here to code</a>
   <a href="#start">Getting started</a>
@@ -81,7 +81,7 @@
 <p>Seven small steps, about ten minutes. Each one is also a card under <em>Getting started</em> on <em>Today</em> that ticks itself off.</p>
 <p>Prefer to watch? <a href="https://www.youtube.com/watch?v=DTAIW75y7i4&amp;list=PLGtrs9BqXtM8&amp;index=1" target="_blank" rel="noopener">Set up {brand}</a>, one minute.</p>
 <ol>
-  <li><strong>Sign in</strong> with the setup code from her log or your owner token, and read the short note about what Sara is.</li>
+  <li><strong>Sign in</strong> with the setup code from {brand}'s log or your owner token, and read the short note about what {brand} is.</li>
   <li><strong>Tell her your name</strong> and pick <em>Company</em> (or <em>Both</em>) when she asks what you will mostly do together.</li>
   <li><strong>Keep Sara, pick a ready-made character or make your own.</strong> You can change all of it later in <em>Settings → Sara</em>.</li>
   <li><strong>Connect a brain.</strong> She suggests a model for this computer and checks that it answers (<em>Connected ✓</em>). No graphics card? <em>My subscription</em> uses a plan you already pay for. See <a href="#brain">Choosing a brain</a>.</li>
@@ -105,7 +105,7 @@
 
 <h2 id="start">Getting started</h2>
 <ol>
-  <li><strong>Sign in.</strong> Use the owner token your server printed when it was installed (on the server: <code>sudo sara reset-token</code> makes a new one). A brand-new server can also be set up in the browser: open her page and type the short setup code from her log (on Umbrel no code is needed); she then shows you your owner token once to save. New phones and computers don't need it: in <em>Settings → Connections → Devices and sign-in</em> press <em>Add a phone or computer</em> and scan the code.</li>
+  <li><strong>Sign in.</strong> Use the owner token your server printed when it was installed (on the server: <code>sudo sara reset-token</code> makes a new one). A brand-new server can also be set up in the browser: open its page and type the short setup code from its log (on Umbrel no code is needed); it then shows you your owner token once to save. New phones and computers don't need it: in <em>Settings → Connections → Devices and sign-in</em> press <em>Add a phone or computer</em> and scan the code.</li>
   <li><strong>Connect a brain</strong> (the AI model she thinks with). See <a href="#brain">Choosing a brain</a>.</li>
   <li><strong>Say hello.</strong> Just type. Ask a question, tell her about your day, or ask her to plan something.</li>
   <li><strong>Make her yours</strong> in <em>Settings → Sara</em>: name, personality, look and voice.</li>
@@ -360,7 +360,7 @@
 <h4 id="howto-co-imessage">iMessage</h4>
 <details class="howto-q" id="howto-co-imessage-connect"><summary>How do I text her from my iPhone?</summary><ol><li>You need a Mac that stays on. Tick the box about Apple and BlueBubbles and press Start.</li><li>Give her an Apple ID and a user on the Mac, sign her in to Messages and install BlueBubbles.</li><li>Paste the BlueBubbles password, press Ring, then send the code from Link my iMessage to her address.</li></ol></details>
 <details class="howto-q" id="howto-co-imessage-own"><summary>Why won't she run on my own Apple ID?</summary><ol><li>On your Apple ID she would see all your chats and her answers would go out as you.</li><li>Make a separate Apple ID for her and sign it in to Messages as a separate user on the Mac.</li></ol></details>
-<details class="howto-q" id="howto-co-imessage-slow"><summary>Why do her iMessage answers take a few seconds?</summary><ol><li>BlueBubbles can't ring {brand}, so she checks for messages every few seconds instead.</li><li>Put the Mac and {brand} on Tailscale, then press Ring on the iMessage card.</li></ol></details>
+<details class="howto-q" id="howto-co-imessage-slow"><summary>Why do her iMessage answers take a few seconds?</summary><ol><li>BlueBubbles can't ring {brand}, so it checks for messages every few seconds instead.</li><li>Put the Mac and {brand} on Tailscale, then press Ring on the iMessage card.</li></ol></details>
 <h4 id="howto-co-slack">Slack</h4>
 <details class="howto-q" id="howto-co-slack-connect"><summary>How do I talk to her in Slack?</summary><ol><li>Press Start on the Slack card, then copy the app manifest it shows.</li><li>At api.slack.com/apps, create an app from that manifest, make the two tokens and paste them into the card.</li><li>Press Link my Slack and send her the code in a Slack DM.</li></ol></details>
 <details class="howto-q" id="howto-co-slack-channel"><summary>How do I let her answer in a Slack channel?</summary><ol><li>In the channel, type /invite and her name.</li><li>In Settings → Connections → Apps and services → Slack, press Answer here next to that channel.</li><li>Mention her in the channel; she answers in a thread.</li></ol></details>
@@ -562,12 +562,12 @@
 
 <h2 id="private-local">Nothing leaves this computer</h2>
 <p>In <em>Settings → Models & usage → On this computer</em> Sara finds Ollama on this computer (or shows where to get it), looks at your graphics card or memory and suggests a model that fits. <strong>Download this model</strong> shows its progress; when it's done she uses it for talking and background work.</p>
-<p>The switch <strong>Nothing leaves this computer</strong> makes {brand} connect only to this computer. It's checked in her code at one place every request goes through, so a setting you forgot can't send anything out. Turning it on needs a model on this computer; turning it off asks first. A 🔒 in the top bar shows when it's on.</p>
+<p>The switch <strong>Nothing leaves this computer</strong> makes {brand} connect only to this computer. It's checked in {brand}'s code at one place every request goes through, so a setting you forgot can't send anything out. Turning it on needs a model on this computer; turning it off asks first. A 🔒 in the top bar shows when it's on.</p>
 <ul>
   <li>Paused while it's on: cloud models and subscriptions, web search, Telegram and Discord, Gmail and Calendar, GitHub, notifications to phones, off-server backups, pictures of her, cloud voices and calls, update checks, and sending reports to the developer (reports are still kept here).</li>
   <li>Downloading a model needs the internet: turn it off for the download, then on again.</li>
   <li><strong>Allowed while it's on:</strong> two things can be let out, each by itself and off until you tick it: update checks ({brand}'s release page on GitHub) and model downloads for Ollama on this computer. What they send shows in <em>What left this server</em>.</li>
-  <li>Phones on your home network or Tailscale can still open {brand} here: they connect in, she doesn't reach out.</li>
+  <li>Phones on your home network or Tailscale can still open {brand} here: they connect in, it doesn't reach out.</li>
   <li>On Windows, programs she runs for coding can't be fully cut off from the internet; they are told not to use it. Your browser and the system itself are outside {brand}.</li>
 </ul>
 
@@ -672,7 +672,7 @@
   <li>Sign her in to Messages and stop the Mac from sleeping.</li>
   <li>Install BlueBubbles, give it Full Disk Access, set a server password, and paste it into the card.</li>
   <li>Tell Sara where BlueBubbles is: <code>127.0.0.1:1234</code> on the same Mac, else the Mac's address at home or on Tailscale.</li>
-  <li>Press <em>Ring</em>: BlueBubbles rings {brand} whenever a message comes. If it can't, she checks every few seconds instead.</li>
+  <li>Press <em>Ring</em>: BlueBubbles rings {brand} whenever a message comes. If it can't, {brand} checks every few seconds instead.</li>
   <li>Press <em>Link my iMessage</em> and send <code>/link</code> and the code to her address from your iPhone.</li>
   <li>Press <em>Test</em>.</li>
 </ol>
@@ -1385,7 +1385,7 @@
 <h2 id="care">Backups, updates and health</h2>
 <ul>
   <li><strong>Backups</strong> run every day on the server. Add an <strong>off-server copy</strong> (a folder or S3-compatible storage like Backblaze B2), encrypted with your passphrase, in <em>Settings → Privacy &amp; system → Backups</em>.</li>
-  <li><strong>Updates:</strong> <em>Settings → Privacy &amp; system → Updates</em> checks for a new version and installs it. A backup is made first, and if the new version doesn't start, Sara goes back to the one she had by herself. On the server: <code>sudo sara update</code>.</li>
+  <li><strong>Updates:</strong> <em>Settings → Privacy &amp; system → Updates</em> checks for a new version and installs it. A backup is made first, and if the new version doesn't start, {brand} goes back to the one it had by itself. On the server: <code>sudo sara update</code>.</li>
   <li><strong>Health</strong> shows whether everything is working, and why not.</li>
   <li>Restore a backup on the server: <code>sudo sara restore &lt;file&gt;</code>.</li>
 </ul>
@@ -1434,7 +1434,7 @@
 </ul>
 
 <h2 id="credits">License and credits</h2>
-<p>{brand} is open source under the MIT license. Her code is written for this project, with no outside code libraries.</p>
+<p>{brand} is open source under the MIT license. Its code is written for this project, with no outside code libraries.</p>
 <ul>
   <li><strong>Weather:</strong> weather data by <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).</li>
   <li><strong>Places and travel times:</strong> map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL), via Nominatim and FOSSGIS routing.</li>

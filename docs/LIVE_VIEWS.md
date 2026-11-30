@@ -20,8 +20,8 @@ Library → **My apps…** → **Live views in chats** lists every live view, wh
 **Open the chat** and **Remove**. Removing one stops it in every chat at once.
 
 ## What a live view can and can't do
-- It runs in a sandbox, like My apps: it never gets your Sara sign-in, can't read the chat page,
-  Sara's data or storage, and can't reach the internet.
+- It runs in a sandbox, like My apps: it never gets your Noetrel sign-in, can't read the chat page,
+  Noetrel's data or storage, and can't reach the internet.
 - It can only read its own list, tick its own rows, and (for a small page she wrote) save its own
   data. A list over Planner to-dos can only tick the to-dos it shows.
 - Each household member's live views stay in their own space.

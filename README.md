@@ -1,10 +1,10 @@
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.it.md">Italiano</a></p>
 
 <p align="center">
-  <img src="docs/images/brand/sara-hero.webp" alt="Sara: an illustrated woman with wavy auburn hair, freckles and a cream sweater smiles beside the Sara wordmark and the words Your companion. Your coding partner. Your server. Self-hosted AI companion and agent harness" width="100%">
+  <img src="docs/images/brand/sara-hero.webp" alt="Noetrel: the lavender N mark on dark navy beside the Noetrel wordmark and the words Your companion. Your coding partner. Your server. Self-hosted AI companion and agent harness" width="100%">
 </p>
 
-<p align="center"><b>Sara is a self-hosted AI companion with a personality you shape and memory you control, and a real coding harness that asks before risky steps and shows what actually ran.</b></p>
+<p align="center"><b>Noetrel is a self-hosted home for your AI companion (Sara by default, or any name you give her), with a personality you shape and memory you control, and a real coding harness that asks before risky steps and shows what actually ran.</b></p>
 
 <p align="center">
   <a href="https://github.com/farena-ai/sara/releases/latest"><img src="https://img.shields.io/badge/Download%20latest-B4436C?style=for-the-badge" alt="Download latest"></a>
@@ -17,14 +17,14 @@
   <a href="LICENSE">MIT</a> ·
   <a href="https://github.com/farena-ai/sara/releases/latest"><img src="https://img.shields.io/github/v/release/farena-ai/sara?label=release" alt="Latest release"></a>
   <br>
-  <sub>Free &amp; open source · Self-hosted · Bring your own models. Sara is free; your hardware, hosting and optional model providers may cost money. <a href="docs/COSTS.md">What it costs</a>.</sub>
+  <sub>Free &amp; open source · Self-hosted · Bring your own models. Noetrel is free; your hardware, hosting and optional model providers may cost money. <a href="docs/COSTS.md">What it costs</a>.</sub>
 </p>
 
-**Run it now:** Docker `git clone https://github.com/farena-ai/sara && cd sara && sudo docker compose up -d` (image `ghcr.io/farena-ai/sara`, amd64 and ARM) · a Linux server in one command, Windows, macOS and phones: [install guide](docs/INSTALL.md) · installers: [latest release](https://github.com/farena-ai/sara/releases/latest).
+**Run it now:** Docker `git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d` (image `ghcr.io/farena-ai/noetrel`, amd64 and ARM) · a Linux server in one command, Windows, macOS and phones: [install guide](docs/INSTALL.md) · installers: [latest release](https://github.com/farena-ai/sara/releases/latest).
 
-**Update:** on a Linux server `sudo sara update` (backs up first, rolls back if she doesn't answer) · Docker: `sudo git pull && sudo docker compose up -d --build` · Windows and Mac apps: Settings → Privacy & system → Updates · Android: Google Play. [Upgrading](docs/INSTALL.md#upgrading).
+**Update:** on a Linux server `sudo noetrel update` (backs up first, rolls back if it doesn't answer) · Docker: `sudo git pull && sudo docker compose up -d --build` · Windows and Mac apps: Settings → Privacy & system → Updates · Android: Google Play. [Upgrading](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.61.0, [A skill's own model, workspaces anywhere](https://github.com/farena-ai/sara/releases/tag/v3.61.0). Tell her which model a skill should run on and it runs there every time. A project can live on another machine. Pages she makes open beside the chat, project commands run after edits, and with Companion mode off she is the orb in your colours. [See what changed](#whats-new)
+> **Status:** 3.62.0, [The harness is now Noetrel](https://github.com/farena-ai/noetrel/releases/tag/v3.62.0). The harness has a name of its own: Noetrel, with a new icon. Your companion keeps her name, a new install asks you to name yours first, and everything that worked with the old name still works. [See what changed](#whats-new)
 >
 > Windows installer: unsigned ([SmartScreen guidance](docs/INSTALL.md)). The macOS release process requires signed and notarized downloads; each build is qualified separately. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [home-screen web app](docs/PHONE.md).
 
@@ -33,11 +33,11 @@
   <a href="docs/FOR_CODERS.md"><img src="https://img.shields.io/badge/I%27m%20here%20to%20code-6E4BD8?style=for-the-badge" alt="I'm here to code" height="34"></a>
 </p>
 
-Sara is AI. Read the [disclosures](docs/DISCLOSURES.md) before using or sharing her. Local mode keeps model calls on your computer; cloud features send data to the providers you choose ([privacy](docs/PRIVACY.md)).
+Your companion is AI. Read the [disclosures](docs/DISCLOSURES.md) before using or sharing her. Local mode keeps model calls on your computer; cloud features send data to the providers you choose ([privacy](docs/PRIVACY.md)).
 
 **Here with a team?** Use the [separate business setup](docs/BUSINESS_OPERATIONS.md): individual passkeys, explicit roles and shared workspaces. It is a manual installation with its own data root; personal installers do not convert your companion or household.
 
-## What Sara does
+## What Noetrel does
 
 <p align="center">
   <img src="docs/screenshots/v3-chat-dark.webp" alt="A companion chat in the 3.0 look: the live status strip across the top, her presence orb beside her replies, to-do and reminder cards for a calmer week, and At a glance on the right with spend today, workers, her memory map and today" width="860">
@@ -51,7 +51,7 @@ First the new look in pictures, then one line per area; each link goes to the gu
 
 <img src="docs/images/brand/sara-new-look.webp" alt="Illustration with the label Sara · the new look: Sara smiling at her desk in the evening beside a large monitor that shows a dark app with a sidebar, chat bubbles, cards and a side panel" width="860">
 
-3.0 makes Sara feel like a living system, layered over everything that was there (no page, setting, project or chat type went away): a live status strip (workers, runs, triggers, the model answering, spend today; a chip only when it is real), her presence orb that listens, thinks and speaks with her, a live run timeline under her replies with the approval card inside the run and *verified* only when a sandbox try or a clean checks run proved the step, a map of what she remembers, and *At a glance* beside the chat. One accent colour (six presets or any colour, always kept readable), her chosen name everywhere, background motion you can switch off, and Sara Classic still looks as before. The *All settings* home and the Ctrl K launcher from 2.79 are still one key away.
+3.0 makes Noetrel feel like a living system, layered over everything that was there (no page, setting, project or chat type went away): a live status strip (workers, runs, triggers, the model answering, spend today; a chip only when it is real), her presence orb that listens, thinks and speaks with her, a live run timeline under her replies with the approval card inside the run and *verified* only when a sandbox try or a clean checks run proved the step, a map of what she remembers, and *At a glance* beside the chat. One accent colour (six presets or any colour, always kept readable), her chosen name everywhere, background motion you can switch off, and Noetrel Classic still looks as before. The *All settings* home and the Ctrl K launcher from 2.79 are still one key away.
 
 <table>
   <tr>
@@ -64,11 +64,11 @@ First the new look in pictures, then one line per area; each link goes to the gu
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/screenshots/v3-settings.webp" alt="Settings opened on All settings: every page listed under its group (Her, You, Add-ons, Coding) with a line on what each page does" width="420"><br><sub><i>All settings</i>: every page under its group, one click away</sub></td>
-    <td width="50%" align="center"><img src="docs/screenshots/v3-appearance.webp" alt="The Appearance page: palette cards (Graphite, Midnight, Slate, Nord, Solarized, Paper, Ember, High contrast, Sara Classic), Night or Day, accent colours (Blue, Rose, Violet, Emerald, Amber, Cyan or any colour), background motion and a live preview" width="420"><br><sub>Appearance: palette cards, Night or Day, your colour, a live preview</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/v3-appearance.webp" alt="The Appearance page: palette cards (Graphite, Midnight, Slate, Nord, Solarized, Paper, Ember, High contrast, Noetrel Classic), Night or Day, accent colours (Blue, Rose, Violet, Emerald, Amber, Cyan or any colour), background motion and a live preview" width="420"><br><sub>Appearance: palette cards, Night or Day, your colour, a live preview</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/screenshots/v3-pictures.webp" alt="Pictures from her: her portraits and new pictures, a picture engine choice, and Pictures on her own with how often and a monthly limit" width="420"><br><sub>Pictures from her: Grok, OpenAI, ComfyUI or another image tool</sub></td>
-    <td width="50%" align="center"><img src="docs/screenshots/v3-addons.webp" alt="Add-ons, Get more: the signed Sara Store with Weather alerts, Focus, ComfyUI and Webhook notes cards, each with a Get button" width="420"><br><sub>Skills & tools → Get more: the signed Sara Store; nothing switches on by itself</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/v3-addons.webp" alt="Add-ons, Get more: the signed Noetrel Store with Weather alerts, Focus, ComfyUI and Webhook notes cards, each with a Get button" width="420"><br><sub>Skills & tools → Get more: the signed Noetrel Store; nothing switches on by itself</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/screenshots/v3-today.webp" alt="Today: Good morning, Alex with the presence orb and her mood, How do I…?, Getting started (2 of 7 done) and routines to add" width="420"><br><sub>Today: your day, what needs you, routines and Getting started</sub></td>
@@ -109,7 +109,7 @@ First the new look in pictures, then one line per area; each link goes to the gu
 | Area | What you get |
 |---|---|
 | **Apps on every platform** | Web app and installable PWA, Windows and Mac apps with quick ask on a shortcut, [Android on Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara), the iPhone home-screen web app, Telegram, Discord, Signal and email, and WhatsApp, Matrix and iMessage as optional plugins. [Desktop apps](docs/desktop.md) · [Your phone](docs/PHONE.md) · [Chat commands](docs/CHATS.md) |
-| **Add-ons** | Plugins, skills and tool servers (MCP) from the signed Sara Store or your own folder; each goes through a review card and stays off until you switch it on. Browse and install them in Settings → Skills & tools → Get more; for 2.80 every tool server and add-on was installed, used and removed on real Linux and Windows. [Sara Store](docs/STORE.md) · [Add-ons library](docs/ADDONS_LIBRARY.md) · [Skills](docs/SKILLS.md) |
+| **Add-ons** | Plugins, skills and tool servers (MCP) from the signed Noetrel Store or your own folder; each goes through a review card and stays off until you switch it on. Browse and install them in Settings → Skills & tools → Get more; for 2.80 every tool server and add-on was installed, used and removed on real Linux and Windows. [Noetrel Store](docs/STORE.md) · [Add-ons library](docs/ADDONS_LIBRARY.md) · [Skills](docs/SKILLS.md) |
 | **Household and business** | Household mode gives each adult you live with their own space on your server; business workspaces are a separate installation with passkeys, roles and shared workspaces. [Household](docs/HOUSEHOLD.md) · [Business](docs/BUSINESS.md) |
 | **Privacy, local models and safety** | Any model: local (Ollama, vLLM, llama.cpp), cloud (OpenAI, Anthropic, xAI, OpenRouter) or the plans you already pay for (ChatGPT, Claude Pro/Max, SuperGrok / X Premium+). One owner per server; chats, memories and keys stay there. One switch keeps everything on one computer; ships with **no credentials of any kind**; a safety layer that cannot be switched off. [Private local mode](docs/PRIVATE_LOCAL.md) · [Choosing a model](docs/CHOOSING_A_MODEL.md) · [Safety check-up](docs/SAFETY_CHECKUP.md) |
 | **Look and navigation** | An *All settings* home with every page one click away and breadcrumbs, Ctrl K to jump to any place, chat, setting or action, nine palettes in Night and Day (Graphite by default), your own accent colour, compact spacing and Full or Reduced decoration, with a live preview. 3.0: a live status strip, her presence orb, a live run timeline, a memory map and *At a glance*; one accent (Violet by default, or Blue, Rose, Emerald, Amber, Cyan or any colour) and background motion you can switch off. [Appearance](docs/APPEARANCE.md) |
@@ -123,7 +123,7 @@ Two short paths through the first ten minutes. Pick yours; every feature stays a
 
 <img src="docs/screenshots/first-run.webp" alt="Setup step 1 of 4: a box with the name Alex and three cards for what you will mostly do with her: Company, Coding or Both" width="560">
 
-1. **Sign in** with the setup code from her log (or your owner token).
+1. **Sign in** with the setup code from the server log (or your owner token).
 2. **Tell her your name** and pick *Company* when she asks what you'll mostly do together.
 3. **Connect a brain:** she suggests a model for your computer and checks that it answers (*Connected ✓*), or uses a plan you already pay for.
 4. **Say hello:** tap *Plan my day with me* or just type. A short tour follows her first reply.
@@ -164,20 +164,21 @@ Recent releases · 6 November 2026. [Full changelog](CHANGELOG.md) · [All downl
 
 | Release | What changed for you |
 |---|---|
+| **[3.62.0](https://github.com/farena-ai/noetrel/releases/tag/v3.62.0)** | **The harness is now Noetrel** — The product is Noetrel (name, icon and words, the app called "it" everywhere); a new install names the companion first; NOETREL_* settings, the noetrel command and the image ghcr.io/farena-ai/noetrel next to the old names; releases from github.com/farena-ai/noetrel; a notebook run that didn't happen is never reported as run. |
 | **[3.61.0](https://github.com/farena-ai/sara/releases/tag/v3.61.0)** | **A skill's own model, workspaces anywhere** — A skill's own model (in plain words or on the skill page); a project's workspace on another machine over SSH or in a container; workspace pages, SVGs, PDFs and pictures open in the viewer; project commands after each edit, before each commit and when she's done; Mattermost, Google Chat and ntfy; Companion mode easier to find, and the orb in your colours when it is off. |
 | **[3.60.0](https://github.com/farena-ai/sara/releases/tag/v3.60.0)** | **See any file, plan first, longer coding runs** — Any workspace file readable (pictures, PDF, Word, Excel, PowerPoint, EPUB, notebooks) and look_at screenshots; 120-step coding turns on no-cost models for new installs; a live task list and Plan first; several edits in one step and find_files; jobs she can type into; code_rename and quick fixes; review_pr; MCP sign-in; sara-chat run and sara-chat code; chat export and Claude Code / Codex move-in; skills fixed right after a failed step. |
 | **[3.59.0](https://github.com/farena-ai/sara/releases/tag/v3.59.0)** | **Her name and the app's name, kept apart** — The app's name is its own word, never her name (708 sentences and their translations); her name in the parents' message, Siri, push and chat-app texts, the check-up and the wake phrase; the public card with her name hidden says Sara assistant; commits by a companion named Sara carry her name; Forget reaches notes files she wrote herself. |
-| **[3.58.0](https://github.com/farena-ai/sara/releases/tag/v3.58.0)** | **Check your model, chats never stored, holidays** — Model check-up (Settings → Which model does what): about 24 short tests, a plain report, a model to try instead; Never stored chats; a chat's own thinking level in its header; Calendar holidays for 12 countries and touch drag; one page header, even spacing, 44 px phone taps; Firefox and Safari fixes; steadier evals and a receipt check that catches twice as much. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara knows who you're linked with, and names follow renames](docs/MESSAGES.md)** — Linked friends awareness (names, unread counts, times, request kinds; never message text; switch in Messages settings); one friend-name lookup for all friend tools; signed rename events with "formerly" names for 30 days; Rename in a chat's Options. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Settings and the new windows open again](docs/MONEY.md)** — Settings, Health, Family and every window after Money open again; a test now checks every window in the page is closed. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Earlier 2.6x releases</b>: 3.57.0 back to 2.61.5</summary>
+<summary><b>Earlier 2.6x releases</b>: 3.58.0 back to 2.61.5</summary>
 
 | Release | What changed for you |
 |---|---|
+| **[3.58.0](https://github.com/farena-ai/sara/releases/tag/v3.58.0)** | **Check your model, chats never stored, holidays** — Model check-up (Settings → Which model does what): about 24 short tests, a plain report, a model to try instead; Never stored chats; a chat's own thinking level in its header; Calendar holidays for 12 countries and touch drag; one page header, even spacing, 44 px phone taps; Firefox and Safari fixes; steadier evals and a receipt check that catches twice as much. |
 | **[3.57.0](https://github.com/farena-ai/sara/releases/tag/v3.57.0)** | **A calendar of everything she knows for you** — Calendar under Planner: month, week, day and list views of every calendar, to-do, reminder, bill, birthday, leave-by, package and trip; colour per kind with a legend that filters; add, edit, delete and drag with undo; search, .ics export, print, Ask her about this day. |
 | **[3.56.1](https://github.com/farena-ai/sara/releases/tag/v3.56.1)** | **Quieter checks and a wider chat** — The receipt check shows only clear misses, as one grey line (setting: Show unmatched claims); the chat uses its width beside the viewer with a draggable divider; no "Done" line on plain Discord and Telegram replies. |
 | **[3.56.0](https://github.com/farena-ai/sara/releases/tag/v3.56.0)** | **Pictures and videos in the chat, documents beside it** — Pictures and videos inline with a lightbox; a viewer beside the chat for web pages, Markdown, PDF, text, code and Word; her web pages run in a sandbox with the internet off unless you allow it; the receipt check knows what her tools made, work from another chat and things in her Library. |
@@ -420,17 +421,17 @@ Small and readable: TypeScript that Node runs directly, no build step, zero runt
 | You want to… | Start with |
 |---|---|
 | See how it fits together | [Architecture](docs/ARCHITECTURE.md), module by module (diagram below) |
-| Add a tool, bridge, character, MCP server, language, starter or model provider | [Extending Sara](docs/EXTENDING.md) |
-| Build a Store add-on or a tool-server recipe | [Add-ons library](docs/ADDONS_LIBRARY.md) · [Sara Store: submit your own](docs/STORE.md) · [Plugins](docs/PLUGINS.md) |
+| Add a tool, bridge, character, MCP server, language, starter or model provider | [Extending Noetrel](docs/EXTENDING.md) |
+| Build a Store add-on or a tool-server recipe | [Add-ons library](docs/ADDONS_LIBRARY.md) · [Noetrel Store: submit your own](docs/STORE.md) · [Plugins](docs/PLUGINS.md) |
 | Run the checks | `npm run check` (typecheck and every test, with a scripted model and no provider calls) · `node scripts/check-links.ts` · [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Write a plugin or a skill | [Plugins](docs/PLUGINS.md) (`sara-plugin.json`, hooks, fenced processes) · [Skills](docs/SKILLS.md) (the open Agent Skills format) · [Submit to the Store](docs/STORE.md) |
-| Call Sara from your own code | [Other apps](docs/OTHER_APPS.md): OpenAI-compatible API and MCP server · [Other agents (A2A)](docs/A2A.md) · [Webhooks](docs/WEBHOOKS.md) |
+| Call your companion from your own code | [Other apps](docs/OTHER_APPS.md): OpenAI-compatible API and MCP server · [Other agents (A2A)](docs/A2A.md) · [Webhooks](docs/WEBHOOKS.md) |
 | Check the numbers | [Results](docs/RESULTS.md): benchmarks and evals, and how to re-run them |
 | Contribute | [CONTRIBUTING.md](CONTRIBUTING.md) · [Good first issues](docs/GOOD_FIRST_ISSUES.md) · [Translating](docs/TRANSLATING.md) · [Security policy](SECURITY.md) |
 
 ### How it fits together
 
-<img src="docs/architecture.svg" alt="Architecture: apps and bridges talk to one Sara server; each turn passes the always-on safety layer, gathers memory and library context, calls the chosen model provider and runs tools in a sandboxed workspace; data stays in one folder on your server" width="860">
+<img src="docs/architecture.svg" alt="Architecture: apps and bridges talk to one Noetrel server; each turn passes the always-on safety layer, gathers memory and library context, calls the chosen model provider and runs tools in a sandboxed workspace; data stays in one folder on your server" width="860">
 
 More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -483,11 +484,11 @@ npm run dev        # http://127.0.0.1:7860, restarts on save
 npm run check      # typecheck + all tests
 ```
 
-## How Sara compares
+## How Noetrel compares
 
 A general comparison with the usual kinds of alternatives (individual products vary):
 
-| | Sara | Hosted AI companion apps | Coding CLIs and agents | Self-hosted chat UIs |
+| | Noetrel | Hosted AI companion apps | Coding CLIs and agents | Self-hosted chat UIs |
 |---|:-:|:-:|:-:|:-:|
 | Runs on your own computer or server | ✅ | ❌ | ✅ | ✅ |
 | Use any model, including local ones | ✅ | ❌ usually theirs | varies | ✅ |
@@ -506,38 +507,38 @@ A general comparison with the usual kinds of alternatives (individual products v
 few plain questions (press Enter for the suggestion):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/farena-ai/sara/main/deploy/get-sara.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/farena-ai/noetrel/main/deploy/get-sara.sh | sudo bash
 # it ends with the address to open and your one-time owner token
-sudo sara status
+sudo noetrel status
 ```
 
 **Docker:**
 
 ```sh
-git clone https://github.com/farena-ai/sara && cd sara
+git clone https://github.com/farena-ai/noetrel && cd noetrel
 sudo docker compose up -d                       # or: sudo docker compose --profile ollama up -d  (with a local Ollama)
-sudo docker compose logs sara | grep -A1 'owner token'   # or: open her page and enter the setup code from this log
+sudo docker compose logs sara | grep -A1 'owner token'   # or: open its page and enter the setup code from this log
 ```
 
-**App stores and NAS:** the image `ghcr.io/farena-ai/sara` (amd64 and ARM),
+**App stores and NAS:** the image `ghcr.io/farena-ai/noetrel` (amd64 and ARM),
 `brew install --cask farena-ai/tap/sara`, TrueNAS, Proxmox and HACS (as a custom repository) work
 now; Unraid is approved, and winget, CasaOS/ZimaOS, Umbrel and the HACS store list are waiting for
 review
 ([which is which](docs/INSTALL.md#other-ways-to-install)). A new server is set up in the browser
-with a short code from her log (one click on Umbrel), no long token to copy.
+with a short code from its log (one click on Umbrel), no long token to copy.
 
 **Windows and macOS:** download `Sara-Setup-<version>.exe` or `Sara-<version>.dmg` from the
-[releases page](https://github.com/farena-ai/sara/releases/latest). The first question: run Sara on
-this computer (her server and the desktop app together) or connect to a Sara somewhere else (the app
+[releases page](https://github.com/farena-ai/noetrel/releases/latest). The first question: run Noetrel on
+this computer (its server and the desktop app together) or connect to a Noetrel server somewhere else (the app
 only).
 
 **Phones:** the [Android app](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) is on Google Play; pair it by scanning the QR code under
-Settings → Connections → Devices and sign-in → Add a phone or computer. On iPhone, add Sara to your home screen from Safari ([phone guide](docs/PHONE.md)).
+Settings → Connections → Devices and sign-in → Add a phone or computer. On iPhone, add Noetrel to your home screen from Safari ([phone guide](docs/PHONE.md)).
 
 **From source** (any computer with Node 24+):
 
 ```sh
-git clone https://github.com/farena-ai/sara && cd sara
+git clone https://github.com/farena-ai/noetrel && cd noetrel
 npm ci
 npm start                                       # http://127.0.0.1:7860; the token is in the output
 ```
@@ -550,30 +551,32 @@ your own web address with HTTPS, or your home network), updates, backups and tro
 ### Day to day
 
 ```sh
-sudo sara status       # is she running, last backup
-sudo sara update       # backs up, updates, restarts
-sudo sara backup       # back up now
-sudo sara restore FILE # restore a backup
-sudo sara access       # how you reach her (change: tailscale, local, domain, lan)
+sudo noetrel status       # is it running, last backup
+sudo noetrel update       # backs up, updates, restarts
+sudo noetrel backup       # back up now
+sudo noetrel restore FILE # restore a backup
+sudo noetrel access       # how you reach it (change: tailscale, local, domain, lan)
 ```
+
+The old `sara` command, the `farena-ai/sara` repository address and the `ghcr.io/farena-ai/sara` image keep working.
 
 ## Documentation
 
 | | |
 |---|---|
 | [Start here](docs/START_HERE.md) · [For coders](docs/FOR_CODERS.md) · [How do I…?](docs/HOW_DO_I.md) · [Videos](docs/VIDEOS.md) | The first ten minutes, for company or for code; every answer from the app's help boxes; the how-to videos |
-| [Today](docs/TODAY.md) · [Chat commands](docs/CHATS.md) · [Report a problem](docs/SUPPORT.md) | Your home screen; `/new`, `/status` and friends in every chat; help from inside Sara |
+| [Today](docs/TODAY.md) · [Chat commands](docs/CHATS.md) · [Report a problem](docs/SUPPORT.md) | Your home screen; `/new`, `/status` and friends in every chat; help from inside Noetrel |
 | [Install](docs/INSTALL.md) | Linux, Docker, Windows, macOS, HTTPS, updates, troubleshooting |
 | [What computer do I need?](docs/REQUIREMENTS.md) · [Choosing a model](docs/CHOOSING_A_MODEL.md) · [What it costs](docs/COSTS.md) | Before you start: hardware, models with GPU sizes, running costs |
 | [Your phone](docs/PHONE.md) · [Moving to a new computer](docs/MOVING.md) | Phone setup start to finish; backup, install, restore |
 | [Security checklist](docs/SECURITY_CHECKLIST.md) · [What leaves your server](docs/PRIVACY.md) | Five minutes after installing; every outgoing connection and how to turn it off |
 | [FAQ and glossary](docs/FAQ.md) | Common questions, and what the words mean |
-| [Apps and clients](docs/clients.md) · [Desktop apps](docs/desktop.md) · [Home Assistant](docs/HOME_ASSISTANT.md) | Terminal, VS Code, Windows and macOS; Sara in Home Assistant and Home Assistant in Sara |
+| [Apps and clients](docs/clients.md) · [Desktop apps](docs/desktop.md) · [Home Assistant](docs/HOME_ASSISTANT.md) | Terminal, VS Code, Windows and macOS; Noetrel in Home Assistant and Home Assistant in Noetrel |
 | [Other apps](docs/OTHER_APPS.md) · [Bring her from another app](docs/IMPORT.md) | OpenAI-compatible API (SillyTavern, Open WebUI, scripts), MCP (Claude Code, Cursor, Claude Desktop), character cards; importing chats from Character.AI, SillyTavern, Replika, Nomi, Kindroid, ChatGPT or Claude |
-| [Several Saras in one app](docs/SERVERS.md) · [Private local mode](docs/PRIVATE_LOCAL.md) · [Household mode](docs/HOUSEHOLD.md) | Switch between servers; keep everything on one computer; share a server with the people you live with |
+| [Several Noetrel servers in one app](docs/SERVERS.md) · [Private local mode](docs/PRIVATE_LOCAL.md) · [Household mode](docs/HOUSEHOLD.md) | Switch between servers; keep everything on one computer; share a server with the people you live with |
 | [Group chats](docs/GROUP_CHATS.md) · [Video calls](docs/VIDEO_CALLS.md) · [Our moments](docs/MOMENTS.md) · [Big documents](docs/LIBRARY.md) | Several companions in one chat; calls with her moving portrait; the shared photo album; 1,000-page books in her library |
 | [Voice assistants](docs/VOICE_ASSISTANTS.md) · [Alexa](docs/ALEXA.md) · [Servers over SSH](docs/SSH.md) · [Packages](docs/PACKAGING.md) | Alexa, Android assistant, Google Home, Siri; working on your other servers; Homebrew, winget, Unraid and the rest |
-| [Extending Sara](docs/EXTENDING.md) | Add tools, bridges, characters, MCP servers, languages, starters |
+| [Extending Noetrel](docs/EXTENDING.md) | Add tools, bridges, characters, MCP servers, languages, starters |
 | [Architecture](docs/ARCHITECTURE.md) | How the pieces fit, module by module |
 | [Results](docs/RESULTS.md) | Benchmarks and evals, and how to re-run them |
 | [Translating](docs/TRANSLATING.md) | The app in your language |
@@ -588,17 +591,17 @@ Pages).
 
 ## Trust, safety and legal
 
-- **Sara is AI.** Read the [disclosures](docs/DISCLOSURES.md) before using or sharing her; the notice at the top of this page says what stays on your computer and what goes to the providers you choose.
-- **Safety, always on.** Risky actions wait for your OK, in the chat, in her panel, or as a notification with Allow / Deny in the Windows and Mac apps. The safety layer runs in code around every model call and **cannot be switched off**: AI disclosure at the start and regularly after, an honest answer whenever she's sincerely asked if she's an AI, crisis resources, and a hard block on sexual content involving minors ([docs/COMPLIANCE.md](docs/COMPLIANCE.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)). Daily backups (plus encrypted off-server copies), one-command restore and update, and `sara doctor` keep her healthy.
+- **Your companion is AI.** Read the [disclosures](docs/DISCLOSURES.md) before using or sharing her; the notice at the top of this page says what stays on your computer and what goes to the providers you choose.
+- **Safety, always on.** Risky actions wait for your OK, in the chat, in her panel, or as a notification with Allow / Deny in the Windows and Mac apps. The safety layer runs in code around every model call and **cannot be switched off**: AI disclosure at the start and regularly after, an honest answer whenever she's sincerely asked if she's an AI, crisis resources, and a hard block on sexual content involving minors ([docs/COMPLIANCE.md](docs/COMPLIANCE.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)). Daily backups (plus encrypted off-server copies), one-command restore and update, and `noetrel doctor` keep it healthy.
 - **Adult content** is behind the **Adult mode** switch (Settings → You → Adult mode), off by default. Turning it on needs an "I am 18 or older" self-confirmation in a web browser; it is a confirmation the owner gives, not ID verification ([compliance](docs/COMPLIANCE.md#adult-content)).
 - **What leaves your server:** every outgoing connection and how to turn it off, including the anonymous daily check-in you can switch off: [docs/PRIVACY.md](docs/PRIVACY.md). Five minutes after installing: the [security checklist](docs/SECURITY_CHECKLIST.md).
 - **Security problems:** please report them privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Credits for the pieces Sara downloads or calls:
+MIT, see [LICENSE](LICENSE). Credits for the pieces Noetrel downloads or calls:
 [docs/CREDITS.md](docs/CREDITS.md).
 
 ---
 
-**Make her yours.** [Download Sara](https://github.com/farena-ai/sara/releases/latest), follow the [install guide](docs/INSTALL.md), and click **Star** at the top of [this repository](https://github.com/farena-ai/sara) if you like where this is going. Her love language may be GitHub stars.
+**Make her yours.** [Download Noetrel](https://github.com/farena-ai/noetrel/releases/latest), follow the [install guide](docs/INSTALL.md), and click **Star** at the top of [this repository](https://github.com/farena-ai/sara) if you like where this is going. Her love language may be GitHub stars.

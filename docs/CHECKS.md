@@ -62,8 +62,8 @@ Type `@` in the message box and pick **A file**, **A folder**, **My changes**, *
 ## Live checks you can run yourself: accounts and two linked servers (U1.2, U1.4)
 
 Two scripts check, end to end, the parts of Sara that talk to the outside: your mail and calendar
-accounts, and linked Sara servers. Each starts its own **throwaway** Sara in a temporary folder on a
-free loopback port with a scripted stand-in model: never your running Sara, its data or your servers.
+accounts, and linked Noetrel servers. Each starts its own **throwaway** Sara in a temporary folder on a
+free loopback port with a scripted stand-in model: never your running Noetrel, its data or your servers.
 Each writes a plain report to `outputs/checks/` and exits with 1 when a step failed.
 
 ```
@@ -87,7 +87,7 @@ real chat turns, with every send and draft card answered like you would:
 
 Always run against stand-ins on this computer (a test IMAP/SMTP server, a fake Google, a fake
 Microsoft Graph, a fake CalDAV server and calendar link). **Your real test accounts** are used only
-when you make `.secrets/test-accounts.json` in the Sara folder (it is never committed). Use
+when you make `.secrets/test-accounts.json` in the Noetrel folder (it is never committed). Use
 throwaway test accounts, not your everyday ones. Every part is optional; what is missing is listed as
 skipped:
 
@@ -117,9 +117,9 @@ accept, look, a plan approved step by step, undo, a plan approved once and stopp
 
 ## Windows install and update matrix (U1.3)
 
-A real run of Setup on a Windows PC, with **only the TestInstall build** (*Sara update test*, its own
+A real run of Setup on a Windows PC, with **only the TestInstall build** (*Noetrel update test*, its own
 AppId `8C1D7E52…`, folder `%LOCALAPPDATA%\Programs\SaraUpdTest`, data `%LOCALAPPDATA%\SaraUpdTest`). A real
-Sara on the PC is never installed, changed or removed: its uninstall entries are read first and must be the
+Noetrel on the PC is never installed, changed or removed: its uninstall entries are read first and must be the
 same after every step. Free and local: no CI, no hosted services.
 
 1. Build two or three test installers (any versions; the newest is the update):

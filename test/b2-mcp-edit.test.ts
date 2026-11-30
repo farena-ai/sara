@@ -84,7 +84,7 @@ test('B2 fix 5: editing a recipe server keeps vault values unless changed', asyn
 test('B2 fix 6: a Store server cannot be switched to an HTTP server pointing at ComfyUI\'s web page', async () => {
   const res = await call('/api/mcp/comfyui', 'PUT', { transport: 'http', url: 'http://192.0.2.10:8188/', enabled: false });
   assert.equal(res.status, 400);
-  assert.match((await res.json()).error, /came from the Sara Store: change its settings/);
+  assert.match((await res.json()).error, /came from the Noetrel Store: change its settings/);
   const cfg = (app.settings.get().mcpServers ?? []).find((s) => s.name === 'comfyui')!;
   assert.equal(cfg.transport, 'stdio');
 });

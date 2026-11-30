@@ -277,7 +277,7 @@ test('updates on Windows/macOS: newer release → the download page; Update answ
   assert.deepEqual([st.state, st.latest, st.downloadUrl], ['available', '0.47.0', 'https://github.com/farena-ai/sara/releases/tag/v0.47.0']);
   assert.deepEqual(st.changes, ["What's new", 'Works with other bots', 'Faster start']);
   const up = (await (await api('/api/update', { action: 'update' })).json()).status;
-  assert.match(up.message, /^Download Sara 0\.47\.0 from https:\/\/github\.com\/farena-ai\/sara\/releases\/tag\/v0\.47\.0/);
+  assert.match(up.message, /^Download Noetrel 0\.47\.0 from https:\/\/github\.com\/farena-ai\/sara\/releases\/tag\/v0\.47\.0/);
   assert.ok(!existsSync(join(sdir, 'update-request')), 'no request file for a root helper');
   release = { status: 200, body: { tag_name: 'v0.46.0', html_url: 'https://evil.example/x' } };
   const cur = (await (await api('/api/update', { action: 'check' })).json()).status;
