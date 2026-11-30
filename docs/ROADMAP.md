@@ -108,6 +108,11 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Meters for every subscription, in 3.65
+
+Every subscription you signed in to now has its meter in the top bar, with a plain reason when a service does not
+report usage, and you choose which ones show. The stocks ticker can show the change in dollars, percent or both.
+
 ## A thinking switch, in 3.64
 
 Pick how hard the model thinks right next to the model you chose: quick answers, the model's own balance, or deep

@@ -9,7 +9,14 @@
 //   - Ollama Cloud (API key): GET https://ollama.com/api/balance, a free account endpoint (no model
 //     call, 10 a minute allowed), at most once every five minutes while someone looks at the meters.
 //   - Grok: the Grok program reports nothing about what is left (only an error once the pool is used
-//     up), so there is no Grok meter.
+//     up): T134 gives it a muted meter that says so, with a link to the account page.
+// T134: every signed-in subscription has a meter from the start (muted until numbers come), and each
+// reply says once in the server log which usage fields it carried (names only, never values or
+// tokens), so a real server shows what really arrives. Researched 2026-11 (no extra calls added):
+// the Claude program has no usage command for scripts (`claude auth status` is the account only;
+// /usage is an interactive screen on an undocumented endpoint); the Codex program's /status asks a
+// private chatgpt.com endpoint with its own client, not the Sign in with ChatGPT API Sara uses;
+// `grok usage` prints a session's token counts, not the pool.
 // Pure parsers (tested with recorded shapes in test/t131-quota.test.ts) and a small board that keeps
 // the latest reading per provider, saved to <data>/quota-meters.json so a restart keeps it.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -39,7 +46,7 @@ export interface QuotaReading {
   purchasedUsd?: number;
 }
 
-export type QuotaKind = 'chatgpt' | 'claude' | 'ollama-cloud';
+export type QuotaKind = 'chatgpt' | 'claude' | 'grok' | 'ollama-cloud';
 
 const num = (v: unknown): number | undefined => {
   const n = typeof v === 'string' ? Number(v.trim()) : typeof v === 'number' ? v : NaN;
@@ -282,4 +289,64 @@ export function quotaBoard(): QuotaBoard | undefined {
 /** From a provider: windows it just reported (ignored when empty or when no board is set). */
 export function reportQuota(providerId: string, kind: QuotaKind, windows: QuotaWindow[], source: QuotaSource): void {
   if (windows.length) board?.note(providerId, kind, windows, source);
+}
+
+// ---------------------------------------------------------------------------------------------
+// T134: which usage fields a reply carried (a log line per change, and "heard" for the meters)
+// ---------------------------------------------------------------------------------------------
+
+/** When each provider last finished a reply (ms) and which usage fields it carried. In memory only. */
+const heard = new Map<string, { at: number; fields: string }>();
+
+/** Names of the rate-limit headers a reply carried (the Codex family and OpenAI's per-minute ones). */
+export function usageHeaderNames(h: HeaderLike): string[] {
+  const names: string[] = [];
+  if (typeof (h as Headers).forEach === 'function' && typeof (h as Headers).get === 'function') (h as Headers).forEach((_v, k) => names.push(k.toLowerCase()));
+  else names.push(...Object.keys(h).map((k) => k.toLowerCase()));
+  return names.filter((k) => /^x-(codex|ratelimit)-/.test(k)).sort();
+}
+
+const USAGE_KEY = /limit|quota|usage|utiliz|remaining|credit|balance|reset/i;
+/**
+ * Key paths in one stream line that look like usage (for the log: names only). A Grok program line
+ * `{ type: 'result', usage: { input_tokens: 5 } }` gives `result.usage` and `result.usage.input_tokens`.
+ */
+export function usageKeyPaths(line: unknown, depth = 3): string[] {
+  const out: string[] = [];
+  const t = (line as { type?: unknown } | null)?.type;
+  const type = typeof t === 'string' ? t : 'line';
+  const walk = (v: unknown, path: string, d: number, inside: boolean) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v) || d > depth) return;
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+      if (d === 1 && (k === 'type' || k === 'uuid' || k === 'session_id')) continue;
+      const hit = inside || USAGE_KEY.test(k);
+      if (hit) out.push(`${path}.${k}`);
+      walk(x, `${path}.${k}`, d + 1, hit);
+    }
+  };
+  walk(line, type, 1, USAGE_KEY.test(type));
+  return out;
+}
+
+/**
+ * A reply finished: the usage fields it carried (names only). The first reply and every change in
+ * what arrives write one info line to the server log; the meters learn that the provider has spoken.
+ */
+export function noteUsageFields(providerId: string, kind: QuotaKind, fields: Iterable<string>, now = Date.now(), log: (s: string) => void = console.log): void {
+  const list = [...new Set(fields)].sort().slice(0, 40).join(', ');
+  const prev = heard.get(providerId);
+  heard.set(providerId, { at: now, fields: list });
+  if (prev && prev.fields === list) return;
+  try {
+    log(`[quota] ${kind} reply from ${providerId} carried usage fields: ${list || 'none'}`);
+  } catch {
+    /* a log line never breaks a reply */
+  }
+}
+
+/** When a provider last finished a reply (and so could have reported), if it has since the start. */
+export const lastHeard = (providerId: string): number | undefined => heard.get(providerId)?.at;
+/** Test hook. */
+export function resetHeard(): void {
+  heard.clear();
 }

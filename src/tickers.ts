@@ -100,7 +100,11 @@ export interface StocksTicker {
   symbols: string[];
   /** How many from each list (most active, gainers, losers): 3 to 10. */
   count: number;
+  /** T135: the day's change as a percent (the default), an amount in the quote's currency (points for an index), or both. */
+  changeAs: StockChangeAs;
 }
+export const STOCK_CHANGE_AS = ['percent', 'dollars', 'both'] as const;
+export type StockChangeAs = (typeof STOCK_CHANGE_AS)[number];
 export type SportsShow = 'live' | 'today' | 'upcoming';
 export interface SportsTicker {
   on: boolean;
@@ -122,7 +126,7 @@ export type TickerSettingsInput = { [K in TickerKind]?: Partial<TickerSettings[K
 export function defaultTickers(): TickerSettings {
   return {
     news: { on: false, speed: 'medium', sources: ['bbc', 'npr'], categories: ['top'], custom: [] },
-    stocks: { on: false, speed: 'medium', indices: true, active: true, gainers: true, losers: true, symbols: [], count: 5 },
+    stocks: { on: false, speed: 'medium', indices: true, active: true, gainers: true, losers: true, symbols: [], count: 5, changeAs: 'percent' },
     sports: { on: false, speed: 'medium', leagues: ['nfl', 'nba', 'mlb', 'nhl'], favorites: [], show: 'today', pin: true },
   };
 }
@@ -183,6 +187,7 @@ export function normTickers(raw: unknown, base: TickerSettings = defaultTickers(
     out.stocks.on = bool(s.on, out.stocks.on);
     out.stocks.speed = pick(s.speed, SPEEDS, out.stocks.speed);
     for (const k of ['indices', 'active', 'gainers', 'losers'] as const) out.stocks[k] = bool(s[k], out.stocks[k]);
+    out.stocks.changeAs = pick(s.changeAs, STOCK_CHANGE_AS, out.stocks.changeAs);
     if (s.count !== undefined) {
       const c = Math.round(Number(s.count));
       out.stocks.count = Number.isFinite(c) ? Math.min(10, Math.max(3, c)) : out.stocks.count;
@@ -352,7 +357,8 @@ export async function tickerData(app: AppContext, kind: TickerKind, deps: Ticker
   if ((kind === 'stocks' || kind === 'sports') && !app.dataSources) return empty('unavailable');
   let bySet = slots.get(app.settings);
   if (!bySet) slots.set(app.settings, (bySet = new Map()));
-  const sig = JSON.stringify({ ...set, speed: undefined });
+  // Display-only choices (speed, how a change shows) never cost a new fetch.
+  const sig = JSON.stringify({ ...set, speed: undefined, changeAs: undefined });
   let slot = bySet.get(kind);
   if (!slot || slot.sig !== sig) bySet.set(kind, (slot = { sig, until: 0, fails: 0, retryAt: 0 }));
   const s = slot;

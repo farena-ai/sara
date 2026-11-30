@@ -501,8 +501,12 @@
       "On a computer with Claude Code, run claude setup-token and paste what it prints.",
       "brain"
     ],
+    "sub-quota-each": [
+      "Untick a subscription to take its ring out of the top bar; the others stay. Every signed-in subscription shows until you change this here.",
+      "brain"
+    ],
     "sub-quota": [
-      "A small ring for each signed-in subscription that reports what is left (ChatGPT, Claude, Ollama Cloud). Read from replies she already gets, never an extra model call. Grok reports nothing, so it has none.",
+      "A small ring for each signed-in subscription (ChatGPT, Claude, Grok, Ollama Cloud). Numbers come from replies she already gets, never an extra model call; until then the ring is gray and links to the provider's usage page.",
       "brain"
     ],
     "preset": [
@@ -2139,6 +2143,10 @@
     ],
     "tk-st-count": [
       "How many stocks from each list (most active, gainers, losers). Your own symbols always show.",
+      "planner"
+    ],
+    "tk-st-change": [
+      "How each price's move today shows: as a percent, as an amount in the stock's own currency (an index in points), or both, like +1.23 (+0.85%).",
       "planner"
     ],
     "tk-st-symbol": [

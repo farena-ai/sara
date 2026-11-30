@@ -1,10 +1,12 @@
 // T131 (owner request, Track H): how much of each signed-in subscription is left, as small rings in
-// the top bar between her name and the search box (GET /api/quota, src/routes/quota.ts). One meter
-// per provider that really reports something; none at all otherwise (no made-up numbers, no
-// "unknown"). A tap opens the details: each window, when it starts again, when it was last updated
-// and from whom. Phones: one ring (the lowest) that opens the same details. Updated every minute
-// while the page is in front, and right after a reply (that reply is where most numbers come from).
-// Settings → Models & usage → Subscriptions → "Show what is left in the top bar" turns it off.
+// the top bar between her name and the search box (GET /api/quota, src/routes/quota.ts). T134: one
+// meter per signed-in subscription, muted (no made-up numbers) until it reports, with the honest
+// reason and a link to the provider's own usage page. A tap opens the details: each window, when it
+// starts again, when it was last updated and from whom. Phones: one ring (the lowest known, else
+// muted) that opens the same details. Updated every minute while the page is in front, and right
+// after a reply (that reply is where most numbers come from).
+// Settings → Models & usage → Subscriptions → "Show what is left in the top bar" turns it off, and
+// one checkbox per subscription takes that one out (renderQuotaChoices, settings.quotaHidden).
 // The pure helpers (windowName, resetWords, levelOf, quotaView, ringDash) are tested in Node
 // (test/t131-quota.test.ts).
 import { t } from './naming.js';
@@ -14,7 +16,7 @@ const POLL_MS = 60_000;
 const FIRST_MS = 15_000;
 const $ = (s) => document.querySelector(s);
 
-const NAMES = { chatgpt: () => 'ChatGPT', claude: () => 'Claude', 'ollama-cloud': () => 'Ollama Cloud' };
+const NAMES = { chatgpt: () => 'ChatGPT', claude: () => 'Claude', grok: () => 'Grok', 'ollama-cloud': () => 'Ollama Cloud' };
 /** The provider's short name ("from Claude"). */
 export const providerName = (kind) => (NAMES[kind] ?? (() => String(kind)))();
 
@@ -74,15 +76,30 @@ function ago(ms) {
 export function quotaView(data, now = Date.now(), locale = undefined) {
   if (!data?.show || !Array.isArray(data.meters)) return [];
   return data.meters
-    .filter((m) => Array.isArray(m.windows) && m.windows.length)
+    .filter((m) => m && m.providerId)
     .map((m) => {
+      const name = providerName(m.kind);
+      const usage = typeof m.usageUrl === 'string' && /^https:\/\//.test(m.usageUrl) ? m.usageUrl : m.kind === 'chatgpt' ? 'https://chatgpt.com/settings/usage' : '';
+      if (!Array.isArray(m.windows) || !m.windows.length) {
+        // T134: signed in, no numbers (yet): a muted ring and the honest reason.
+        const note =
+          m.state === 'unreported'
+            ? t("{provider} doesn't report how much is left", { provider: name })
+            : m.state === 'quiet'
+              ? m.kind === 'claude'
+                ? t('Claude reports how much is left only near a limit')
+                : t("{provider}'s replies here carry no usage numbers", { provider: name })
+              : m.kind === 'ollama-cloud'
+                ? t('Waiting for Ollama to report usage')
+                : t('Waiting for the first reply to report usage');
+        return { key: m.providerId, kind: m.kind, name, left: null, level: 'muted', lines: [], note, updated: '', manage: usage, manageLabel: t('See usage at {provider}', { provider: name }) };
+      }
       const left = Math.min(...m.windows.map((w) => Number(w.left)));
       const lines = m.windows.map((w) => {
         const when = resetWords(w.resetsAt, now, locale);
         return when ? t('{window}: {n}% left, resets {when}', { window: windowName(w), n: w.left, when }) : t('{window}: {n}% left', { window: windowName(w), n: w.left });
       });
       if (m.purchasedUsd > 0) lines.push(t('Bought credits: ${usd}', { usd: Number(m.purchasedUsd).toFixed(2) }));
-      const name = providerName(m.kind);
       return {
         key: m.providerId,
         kind: m.kind,
@@ -90,11 +107,17 @@ export function quotaView(data, now = Date.now(), locale = undefined) {
         left,
         level: levelOf(left),
         lines,
+        note: '',
         updated: t('Updated {when}, from {provider}', { when: ago(now - m.updatedAt), provider: name }),
-        manage: m.kind === 'chatgpt' ? 'https://chatgpt.com/settings/usage' : '',
+        manage: usage,
+        // OpenAI's guidelines name the ChatGPT link "Manage usage".
+        manageLabel: m.kind === 'chatgpt' ? t('Manage usage') : t('See usage at {provider}', { provider: name }),
       };
     });
 }
+
+/** T134: the meter with the least left among those with numbers (none while none has any). */
+export const lowestKnown = (view) => view.filter((v) => v.left !== null).reduce((a, b) => (!a || b.left < a.left ? b : a), null);
 
 /** The ring's stroke-dasharray for a percent left on a circle of radius r. */
 export function ringDash(left, r = 7) {
@@ -143,26 +166,29 @@ function render() {
     return;
   }
   for (const v of view) {
+    const known = v.left !== null;
     const b = el('button', `qm qm-${v.level}`);
     b.type = 'button';
     b.dataset.provider = v.key;
     b.setAttribute('aria-haspopup', 'dialog');
     b.setAttribute('aria-expanded', 'false');
-    b.setAttribute('aria-label', t('{provider}: {n}% left', { provider: v.name, n: v.left }));
-    b.title = [`${v.name}`, ...v.lines, v.updated].join('\n');
-    b.append(ring(v.left, v.level), el('span', 'qm-name', v.name), el('span', 'qm-pct num', `${v.left}%`));
+    b.setAttribute('aria-label', known ? t('{provider}: {n}% left', { provider: v.name, n: v.left }) : `${v.name}: ${v.note}`);
+    b.title = [`${v.name}`, ...(known ? [...v.lines, v.updated] : [v.note])].join('\n');
+    b.append(ring(v.left, v.level), el('span', 'qm-name', v.name));
+    if (known) b.append(el('span', 'qm-pct num', `${v.left}%`));
     b.addEventListener('click', () => togglePop(b));
     host.append(b);
   }
-  // Phones: one ring, the lowest, for all of them.
-  const low = view.reduce((a, b) => (b.left < a.left ? b : a));
-  const one = el('button', `qm qm-one qm-${low.level}`);
+  // Phones: one ring, the lowest known (muted while none is known), for all of them.
+  const low = lowestKnown(view);
+  const one = el('button', `qm qm-one qm-${low ? low.level : 'muted'}`);
   one.type = 'button';
   one.setAttribute('aria-haspopup', 'dialog');
   one.setAttribute('aria-expanded', 'false');
-  one.setAttribute('aria-label', t('Subscriptions: {n}% left at the lowest', { n: low.left }));
+  one.setAttribute('aria-label', low ? t('Subscriptions: {n}% left at the lowest', { n: low.left }) : t('What is left of your subscriptions'));
   one.title = t('What is left of your subscriptions');
-  one.append(ring(low.left, low.level), el('span', 'qm-pct num', `${low.left}%`));
+  one.append(ring(low ? low.left : null, low ? low.level : 'muted'));
+  if (low) one.append(el('span', 'qm-pct num', `${low.left}%`));
   one.addEventListener('click', () => togglePop(one));
   host.append(one);
   if (ui.open) fillPop();
@@ -175,12 +201,15 @@ function fillPop() {
   for (const v of ui.view) {
     const sec = el('section', `qm-sec qm-${v.level}`);
     const top = el('div', 'qm-top');
-    top.append(ring(v.left, v.level), el('strong', '', v.name), el('span', 'qm-big num', t('{n}% left', { n: v.left })));
-    const ul = el('ul', 'qm-lines');
-    for (const line of v.lines) ul.append(el('li', '', line));
-    sec.append(top, ul, el('p', 'qm-upd muted small', v.updated));
+    top.append(ring(v.left, v.level), el('strong', '', v.name));
+    if (v.left !== null) {
+      top.append(el('span', 'qm-big num', t('{n}% left', { n: v.left })));
+      const ul = el('ul', 'qm-lines');
+      for (const line of v.lines) ul.append(el('li', '', line));
+      sec.append(top, ul, el('p', 'qm-upd muted small', v.updated));
+    } else sec.append(top, el('p', 'qm-upd muted small', v.note));
     if (v.manage) {
-      const a = el('a', 'small', t('Manage usage'));
+      const a = el('a', 'small', v.manageLabel);
       a.href = v.manage;
       a.target = '_blank';
       a.rel = 'noopener';
@@ -234,6 +263,46 @@ export async function quotaKick() {
   }
   ui.view = quotaView(data, Date.now(), document.documentElement.lang || undefined);
   render();
+}
+
+/**
+ * T134: Settings → Subscriptions: one "show in the top bar" checkbox per signed-in subscription
+ * (GET /api/quota's choices), saved as settings.quotaHidden. host: the element to fill; api: the app's.
+ */
+export async function renderQuotaChoices(host, api, onError = () => {}) {
+  if (!host) return;
+  let data = null;
+  try {
+    data = await api('/quota');
+  } catch {
+    data = null;
+  }
+  const choices = Array.isArray(data?.choices) ? data.choices : [];
+  const wrap = host.closest('[data-quota-pick]') ?? host;
+  wrap.hidden = !choices.length;
+  host.replaceChildren(
+    ...choices.map((c) => {
+      const label = el('label', 'row small');
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = c.shown !== false;
+      box.dataset.provider = c.providerId;
+      box.addEventListener('change', async () => {
+        // Ones signed out for now keep their choice.
+        const others = (Array.isArray(data?.hidden) ? data.hidden : []).filter((id) => !choices.some((x) => x.providerId === id));
+        const hide = [...others, ...[...host.querySelectorAll('input[type=checkbox]')].filter((b) => !b.checked).map((b) => b.dataset.provider)];
+        try {
+          await api('/settings', { method: 'PUT', body: { quotaHidden: hide } });
+          void quotaKick();
+        } catch (err) {
+          box.checked = !box.checked;
+          onError(err);
+        }
+      });
+      label.append(box, document.createTextNode(` ${providerName(c.kind)}`));
+      return label;
+    }),
+  );
 }
 
 /** ctx: { api }. */

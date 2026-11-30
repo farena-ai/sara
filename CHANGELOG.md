@@ -5,6 +5,13 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.65.0 (2026-11-30): A meter for every subscription, stocks in dollars
+
+- New: the stocks ticker can show each price's change as a percent (as before), in dollars or both, like +1.23 (+0.85%). Settings → You → Tickers → Show the change as. Other currencies use their own sign (€, ¥, p) and indexes show points.
+- New: every signed-in subscription (ChatGPT plan, Claude, Grok, Ollama Cloud) now has its meter in the top bar from the start. Until it reports numbers the ring is grey and says why (waiting for the first reply, Claude reports only near a limit, Grok does not report at all), with a link to that service's own usage page.
+- New: Settings → Models & usage → Subscriptions → "Show in the top bar": one checkbox per signed-in subscription, all on until you change them.
+- New: each reply writes one line to the server log (the first time, and again when it changes) naming the usage fields it carried, never their values or any token.
+
 ## 3.64.0 (2026-11-30): A thinking switch next to the model
 
 - New: a thinking switch next to the model in the message box (in the + menu on phones). It shows only the levels the chosen model really takes (Quick, Balanced, Thorough, and Max where a model has one) and hides on models that cannot be told. It sets this chat's own thinking level, the same one Chat settings shows; a short note says when deeper thinking costs more tokens or more of a plan's limit.

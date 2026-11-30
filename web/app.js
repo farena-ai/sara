@@ -208,7 +208,7 @@ import { initLook, setContextRing, setLookBusy } from './look.js';
 import { closePanel, initHerPanel, openPanel, panelConv, panelFace, panelJobs, panelMessages, panelMood, panelNow, panelOpen, togglePanel } from './her-panel.js';
 import { initCommandBar, openCommandBar, score as cmdScore } from './command-bar.js';
 import { initV4, v4Kick } from './v4.js';
-import { quotaKick } from './quota.js';
+import { quotaKick, renderQuotaChoices } from './quota.js';
 import { initMotion } from './v4-motion.js';
 import { followTracker, glassPlan, nearBottom, paced, streamBlocks, streamFrame, watchModal } from './smooth.js';
 import { icon, paintIcons, setIcon, TOOL_ICONS } from './icons.js';
@@ -6956,6 +6956,8 @@ function renderSubs(v) {
   $('#sub-grok-out').hidden = !k.signedIn;
   // F12: Grok's own web search, only once it is signed in (the setting itself comes with /settings).
   $('#sub-grok-search-row').hidden = !k.signedIn;
+  // T134: one top-bar checkbox per signed-in subscription.
+  void renderQuotaChoices($('#sub-quota-list'), api, subErr);
 }
 async function loadSubs() {
   try {

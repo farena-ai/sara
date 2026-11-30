@@ -41,6 +41,7 @@ export function initTickerSettings(c) {
   on('#tk-st-speed', 'change', (e) => void save({ stocks: { speed: e.target.value } }));
   for (const k of ['indices', 'active', 'gainers', 'losers']) on(`#tk-st-${k}`, 'change', (e) => void save({ stocks: { [k]: e.target.checked } }));
   on('#tk-st-count', 'change', (e) => void save({ stocks: { count: Number(e.target.value) } }));
+  on('#tk-st-change', 'change', (e) => void save({ stocks: { changeAs: e.target.value } }));
   on('#tk-sp-on', 'change', (e) => void save({ sports: { on: e.target.checked } }));
   on('#tk-sp-speed', 'change', (e) => void save({ sports: { speed: e.target.value } }));
   on('#tk-sp-show', 'change', (e) => void save({ sports: { show: e.target.value } }));
@@ -127,6 +128,7 @@ function render() {
   val('#tk-st-speed', s.stocks.speed);
   for (const k of ['indices', 'active', 'gainers', 'losers']) $(`#tk-st-${k}`).checked = s.stocks[k];
   val('#tk-st-count', s.stocks.count);
+  val('#tk-st-change', s.stocks.changeAs ?? 'percent');
   $('#tk-sp-on').checked = s.sports.on;
   val('#tk-sp-speed', s.sports.speed);
   val('#tk-sp-show', s.sports.show);

@@ -415,8 +415,10 @@ export function parseYahooScreener(json: unknown, fetchedAt: string): { quotes: 
     if (!marketState && typeof q.marketState === 'string') marketState = q.marketState;
     const t = num(q.regularMarketTime);
     const name = q.shortName ?? q.longName;
-    const change = num(q.regularMarketChange);
-    const pct = num(q.regularMarketChangePercent);
+    // T135: no change in the answer → price minus the previous close (and the percent from it).
+    const prev = num(q.regularMarketPreviousClose);
+    const change = num(q.regularMarketChange) ?? (prev !== null ? round(price - prev, 4) : null);
+    const pct = num(q.regularMarketChangePercent) ?? (prev ? ((price - prev) / prev) * 100 : null);
     quotes.push({ symbol: String(q.symbol).toUpperCase(), ...(typeof name === 'string' ? { name } : {}), price, change: change === null ? null : round(change), changePct: pct === null ? null : round(pct), ...(typeof q.currency === 'string' ? { currency: q.currency } : {}), source: 'Yahoo Finance', at: t ? new Date(t * 1000).toISOString() : fetchedAt, fetchedAt });
   }
   return { quotes, marketState };

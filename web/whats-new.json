@@ -2,6 +2,39 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.65.0",
+   "date": "2026-11-30",
+   "title": "A meter for every subscription, stocks in dollars",
+   "items": [
+    {
+     "id": "3-65-0-the-stocks-ticker-can-show",
+     "kind": "new",
+     "text": "The stocks ticker can show each price's change as a percent (as before), in dollars or both, like +1.23 (+0.85%).",
+     "try": [
+      "stocks-dollars"
+     ]
+    },
+    {
+     "id": "3-65-0-every-signed-in-subscription-chatgpt-pla",
+     "kind": "new",
+     "text": "Every signed-in subscription (ChatGPT plan, Claude, Grok, Ollama Cloud) now has its meter in the top bar from the start.",
+     "try": [
+      "quota-every"
+     ]
+    },
+    {
+     "id": "3-65-0-settings-models-usage-subscriptions-show",
+     "kind": "new",
+     "text": "Settings → Models & usage → Subscriptions → \"Show in the top bar\": one checkbox per signed-in subscription, all on until you change them."
+    },
+    {
+     "id": "3-65-0-each-reply-writes-one-line",
+     "kind": "new",
+     "text": "Each reply writes one line to the server log (the first time, and again when it changes) naming the usage fields it carried, never their values or any token."
+    }
+   ]
+  },
+  {
    "version": "3.64.0",
    "date": "2026-11-30",
    "title": "A thinking switch next to the model",
@@ -257,37 +290,6 @@
      "try": [
       "model-checkup"
      ]
-    }
-   ]
-  },
-  {
-   "version": "3.57.0",
-   "date": "2026-11-29",
-   "title": "A calendar of everything she knows for you",
-   "items": [
-    {
-     "id": "3-57-0-calendar-right-under-planner-in",
-     "kind": "new",
-     "text": "Calendar, right under Planner in the sidebar: one month, week, day or list view of everything she knows is coming up.",
-     "link": "#view=trips",
-     "try": [
-      "calendar"
-     ]
-    },
-    {
-     "id": "3-57-0-on-the-calendar-click-a",
-     "kind": "new",
-     "text": "On the Calendar, click a day to add an event, a to-do, a reminder or a bill; click anything to change it, mark it done or paid, or delete it."
-    },
-    {
-     "id": "3-57-0-the-calendar-can-search-a",
-     "kind": "new",
-     "text": "The Calendar can search a year ahead, mark overlapping events, export a range as a calendar file (ics), print a month, and open the chat with a day's plans."
-    },
-    {
-     "id": "3-57-0-she-can-move-and-change",
-     "kind": "new",
-     "text": "She can move and change events on a Google calendar too (before, only Outlook), still asking first."
     }
    ]
   }

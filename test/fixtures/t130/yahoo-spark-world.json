@@ -1,0 +1,57 @@
+{
+ "spark": {
+  "result": [
+   {
+    "symbol": "SAP.DE",
+    "response": [
+     {
+      "meta": {
+       "currency": "EUR",
+       "symbol": "SAP.DE",
+       "instrumentType": "EQUITY",
+       "regularMarketTime": 1796046975,
+       "regularMarketPrice": 193.92,
+       "chartPreviousClose": 195.64,
+       "shortName": "SAP SE                        I",
+       "longName": "SAP SE"
+      }
+     }
+    ]
+   },
+   {
+    "symbol": "7203.T",
+    "response": [
+     {
+      "meta": {
+       "currency": "JPY",
+       "symbol": "7203.T",
+       "instrumentType": "EQUITY",
+       "regularMarketTime": 1796020200,
+       "regularMarketPrice": 3409,
+       "chartPreviousClose": 3384,
+       "shortName": "TOYOTA MOTOR CORP",
+       "longName": "Toyota Motor Corporation"
+      }
+     }
+    ]
+   },
+   {
+    "symbol": "VOD.L",
+    "response": [
+     {
+      "meta": {
+       "currency": "GBp",
+       "symbol": "VOD.L",
+       "instrumentType": "EQUITY",
+       "regularMarketTime": 1796046964,
+       "regularMarketPrice": 104.95,
+       "chartPreviousClose": 103.95,
+       "shortName": "VODAFONE GROUP PLC ORD USD0.20",
+       "longName": "Vodafone Group Public Limited Company"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

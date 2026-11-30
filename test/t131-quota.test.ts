@@ -181,23 +181,24 @@ async function fakeOllama(t: { after: (fn: () => unknown) => void }, body: unkno
   return seen;
 }
 
-test('T131 route: a meter only for a signed-in subscription that reported something; Grok never; signing out forgets', async (t) => {
+test('T131 route: numbers only for a signed-in subscription that reported something (T134: Grok muted); signing out forgets', async (t) => {
   const board = new QuotaBoard();
   setQuotaBoard(board);
   t.after(() => setQuotaBoard(undefined));
   board.note('chatgpt', 'chatgpt', parseCodexHeaders(fixture('codex-headers.json'), NOW), 'headers', NOW - 120_000);
   board.note('claude-sub', 'claude', [{ id: 'five_hour', usedPercent: 85, resetsAt: NOW + 3600_000 }], 'stream', NOW);
   const none = await serve(t);
-  assert.deepEqual((await none.get()).json, { show: true, meters: [] }, 'nobody signed in: nothing at all');
+  assert.deepEqual((await none.get()).json, { show: true, meters: [], choices: [], hidden: [] }, 'nobody signed in: nothing at all');
   assert.equal(board.get('chatgpt'), undefined, 'signed out: what that account reported is forgotten');
   board.note('chatgpt', 'chatgpt', parseCodexHeaders(fixture('codex-headers.json'), NOW), 'headers', NOW - 120_000);
   board.note('claude-sub', 'claude', [{ id: 'five_hour', usedPercent: 85, resetsAt: NOW + 3600_000 }], 'stream', NOW);
   const { get } = await serve(t, { signedIn: { chatgpt: true, claude: true, grok: true } });
   const r = (await get()).json;
-  assert.deepEqual(r.meters.map((m) => [m.providerId, m.kind, m.windows.map((w) => [w.id, w.left])]), [
+  assert.deepEqual(r.meters.filter((m) => m.windows.length).map((m) => [m.providerId, m.kind, m.windows.map((w) => [w.id, w.left])]), [
     ['chatgpt', 'chatgpt', [['primary', 62], ['secondary', 88]]],
     ['claude-sub', 'claude', [['five_hour', 15]]],
-  ], 'Grok is signed in but reports nothing: no meter; Ollama Cloud has no key: no meter');
+  ], 'Grok is signed in but reports nothing: no numbers; Ollama Cloud has no key: no meter');
+  assert.deepEqual(r.meters.map((m) => [m.providerId, (m as unknown as { state: string }).state]), [['chatgpt', 'live'], ['claude-sub', 'live'], ['grok-sub', 'unreported']], 'T134: Grok has a muted meter that says so');
   const claude = r.meters[1] as unknown as { label: string; updatedAt: number; source: string; windows: { resetsAt: number }[] };
   assert.equal(claude.label, 'Claude (your subscription)');
   assert.equal(claude.source, 'stream');
@@ -221,13 +222,14 @@ test('T131 route: Ollama Cloud is asked on its free balance endpoint at most eve
   assert.equal(app.providerCalls, 0, 'no model call anywhere');
 });
 
-test('T131 route: a refused Ollama key shows nothing (no error clutter)', async (t) => {
+test('T131 route: a refused Ollama key shows no numbers (no error clutter; T134: a muted meter)', async (t) => {
   setQuotaBoard(new QuotaBoard());
   t.after(() => setQuotaBoard(undefined));
   await fakeOllama(t, { error: 'unauthorized' }, 401);
   const { app, get } = await serve(t);
   app.vault.set(vaultKeyFor('ollama-cloud'), 'wrong');
-  assert.deepEqual((await get()).json, { show: true, meters: [] });
+  const r = (await get()).json;
+  assert.deepEqual(r.meters.map((m) => [m.providerId, (m as unknown as { state: string }).state, m.windows.length]), [['ollama-cloud', 'waiting', 0]]);
 });
 
 test('T131 setting: on by default, off hides every meter and stops asking; an update keeps what was saved', async (t) => {
@@ -243,7 +245,9 @@ test('T131 setting: on by default, off hides every meter and stops asking; an up
   assert.equal(await settings(), true);
   assert.equal(await put({ quotaMeters: false }), 200);
   assert.equal(app.settings.get().quotaMeters, false);
-  assert.deepEqual((await get()).json, { show: false, meters: [] });
+  const off = (await get()).json;
+  assert.equal(off.show, false);
+  assert.deepEqual(off.meters, []);
   assert.equal(seen.length, 0, 'off: Ollama Cloud is not asked');
   assert.equal(await put({ quotaMeters: 'yes' }), 400);
   // Another setting saved later leaves this one as it was.

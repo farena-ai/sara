@@ -4073,6 +4073,11 @@
         <label id="sub-grok-search-row" class="row small" hidden><input id="sub-grok-search" type="checkbox"> Let Grok search the web itself <button type="button" class="tip" data-tip="On: a Grok model may use its own web and X search instead of Sara&#39;s, and names its sources. Never in private chats, private local mode or adult chats. What it finds counts as other people&#39;s words.">?</button></label>
       </div>
       <label class="row small sub-quota-row"><input id="sub-quota" type="checkbox" checked> Show what is left in the top bar</label>
+      <!-- T134 (web/quota.js renderQuotaChoices): one checkbox per signed-in subscription. -->
+      <div class="sub-quota-pick" data-quota-pick hidden>
+        <label id="sub-quota-each" class="small">Show in the top bar:</label>
+        <div id="sub-quota-list" class="sub-quota-list"></div>
+      </div>
         </section>
         <section class="settings-page" data-page="models-providers" data-group="Models & usage" data-title="Providers and plans" data-owner-only hidden>
       <p class="muted small page-lead">Where Sara's models come from. Keys are stored encrypted on your server and never shown again. Subscriptions (Settings → Models & usage → Providers and plans → Subscriptions) add themselves here.</p>
@@ -4330,6 +4335,9 @@
         </fieldset>
         <label>How many from each list
           <select id="tk-st-count"><option value="3">3</option><option value="5">5 (default)</option><option value="8">8</option><option value="10">10</option></select>
+        </label>
+        <label>Show the change as
+          <select id="tk-st-change"><option value="percent">Percent (default)</option><option value="dollars">Dollars</option><option value="both">Both</option></select>
         </label>
         <div class="tk-add-row">
           <label>My symbols <input id="tk-st-symbol" autocomplete="off" spellcheck="false" maxlength="15"></label>

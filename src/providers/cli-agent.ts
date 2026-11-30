@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { refuseFrom, wireEffort } from '../thinking-levels.ts';
 import { fitGrokPrompt, GROK_SEARCH_RULE, grokSearchEnv, grokToolArgs, grokToolHint, refusedDenyList, urlsIn } from '../grok-search.ts';
 import { ProviderError, type ChatMessage, type ChatRequest, type Provider, type ProviderConfig, type StreamEvent, type ToolSpec } from './types.ts';
-import { parseClaudeRateLimit, reportQuota } from '../quota.ts';
+import { noteUsageFields, parseClaudeRateLimit, reportQuota, usageKeyPaths } from '../quota.ts';
 import { en } from '../i18n.ts';
 
 const BRIDGE = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'agent-bridge.ts');
@@ -521,6 +521,8 @@ export class CliAgentProvider implements Provider {
     // A3: with a schema the words are held back until the result: its structured_output is the answer
     // when there is one, the words are when there is not.
     let held = '';
+    // T134: the usage fields this reply carried (names only), told to the server log at the result.
+    const usageFields: string[] = [];
     proc.on('error', (e) => s.push({ type: 'fail', message: `${this.config.label} isn't installed on this server (${e.message}). ${agentInstallHint()}` }));
     createInterface({ input: proc.stdout }).on('line', (line) => {
       let e: Record<string, unknown>;
@@ -530,6 +532,8 @@ export class CliAgentProvider implements Provider {
         return;
       }
       const type = e.type;
+      // Every whole line except the many text deltas (Grok: anything that might name its pool).
+      if (type === 'rate_limit_event' || type === 'result' || (grok && type !== 'stream_event' && type !== 'content_block_delta')) usageFields.push(...usageKeyPaths(e));
       const inner = (type === 'stream_event' ? e.event : type === 'content_block_delta' ? e : undefined) as { type?: string; delta?: { type?: string; text?: string; thinking?: string } } | undefined;
       if (inner?.type === 'content_block_delta' && inner.delta?.type === 'text_delta' && inner.delta.text) {
         if (schema) held += inner.delta.text;
@@ -560,6 +564,7 @@ export class CliAgentProvider implements Provider {
         if (this.#rt.kind === 'claude') reportQuota(this.config.id, 'claude', parseClaudeRateLimit(e), 'stream');
       } else if (type === 'result') {
         sawResult = true;
+        noteUsageFields(this.config.id, grok ? 'grok' : 'claude', usageFields);
         const said = [String(e.result ?? ''), ...((e.errors as string[]) ?? [])].join(' ');
         // A model that will not take an effort level: this call fails with the CLI's words, the next ones go without.
         if (e.is_error && effort && /effort/i.test(said)) {

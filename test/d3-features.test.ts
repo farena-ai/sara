@@ -28,7 +28,7 @@ const web = async (f: string): Promise<Any> => import(pathToFileURL(join(ROOT, '
 // ---- The lists as they were written out by hand in 3.57.0 ----
 const OLD_VIEW_TITLES = { chat: 'Chat', today: 'Today', planner: 'Planner', calendar: 'Calendar', 'planner-reminders': 'Planner → Reminders', 'planner-repeats': 'Planner → Repeats', 'planner-routines': 'Planner → Routines', memory: 'Memory', library: 'Library', scrapbook: 'Scrapbook', moments: 'Our moments', story: 'Your story', team: 'Team', findings: 'Findings', evals: 'Evals' };
 const OLD_COMPANION_KEYS = ['persona', 'voice', 'adultMode', 'memory', 'proactive', 'calls', 'briefing', 'weeklyReview', 'leaveBy', 'disclosureAcceptedAt', 'photos', 'wardrobe', 'faceLock', 'companionModel', 'story', 'moments', 'presence', 'skillLearning', 'plugins', 'agenda', 'usePath', 'companion', 'workProfile', 'appearance', 'exclusivity', 'aliveAuto', 'discord', 'telegram', 'chats', 'ownProviders', 'home', 'phoneCalls', /* T119 */ 'ntfy', 'tickers'];
-const OLD_INHERIT_KEYS = ['routes', 'defaultModel', 'defaultProviderId', 'defaultFallbacks', 'autoJobs', 'fallbackAfterSec', 'modelAutoSwitch', 'thinking', 'lookFirst', 'precise', 'toolPermissions', 'mcpPolicy', /* T131 */ 'quotaMeters'];
+const OLD_INHERIT_KEYS = ['routes', 'defaultModel', 'defaultProviderId', 'defaultFallbacks', 'autoJobs', 'fallbackAfterSec', 'modelAutoSwitch', 'thinking', 'lookFirst', 'precise', 'toolPermissions', 'mcpPolicy', /* T131 */ 'quotaMeters', /* T134 */ 'quotaHidden'];
 const OLD_OWNER_SETTINGS = ['providers', 'prices', 'mcpServers', 'search', 'offsite', 'backup', 'discord', 'telegram', 'chats', 'home', 'githubWatch', 'helpers', 'teamLimits', 'jobBudget', 'turnBudgets', 'longRuns', 'sandboxGate', 'securityPass', 'threatModel', 'redteam', 'computerUse', 'evalSchedule', 'shellNetwork', 'isolation', 'egress', 'modelLists', 'modelAutoSwitch', 'safetyClassifier', 'claimJudge', 'toolPermissions', 'mcpPolicy', 'alexa', 'presence', 'libraryLimits', 'plugins', 'a2a', 'hooks', 'safetyCheck', 'lean', 'store', 'wakeServer'];
 const OLD_DESTS = ['today', 'planner', 'calendar', 'errands', 'goals', 'trips', 'money', 'bizpack', 'health', 'family', 'msgs', 'memory', 'library', 'scrapbook', 'moments', 'story', 'team', 'findings', 'evals', 'addons'];
 const OLD_DEFAULT_PINS = ['today', 'planner', 'calendar', 'library', 'addons', 'moments'];
@@ -68,10 +68,10 @@ test('D3.2 the web lists made from web/features.js are the old ones; web/feature
 
 test('D3.4 feature settings: the defaults, GET and PUT are what /api/settings did before', () => {
   const empty: Settings = { providers: [] };
-  assert.deepEqual(featureDefaults(), { lookFirst: 'auto', grokWebSearch: false, quotaMeters: true });
-  assert.deepEqual(featureSettingsView(empty), { lookFirst: 'auto', grokWebSearch: false, quotaMeters: true });
-  assert.deepEqual(featureSettingsView({ providers: [], lookFirst: 'off', grokWebSearch: true }), { lookFirst: 'off', grokWebSearch: true, quotaMeters: true });
-  assert.deepEqual(featureSettingsView({ providers: [], lookFirst: 'nonsense' as never }), { lookFirst: 'auto', grokWebSearch: false, quotaMeters: true });
+  assert.deepEqual(featureDefaults(), { lookFirst: 'auto', grokWebSearch: false, quotaMeters: true, quotaHidden: [] });
+  assert.deepEqual(featureSettingsView(empty), { lookFirst: 'auto', grokWebSearch: false, quotaMeters: true, quotaHidden: [] });
+  assert.deepEqual(featureSettingsView({ providers: [], lookFirst: 'off', grokWebSearch: true }), { lookFirst: 'off', grokWebSearch: true, quotaMeters: true, quotaHidden: [] });
+  assert.deepEqual(featureSettingsView({ providers: [], lookFirst: 'nonsense' as never }), { lookFirst: 'auto', grokWebSearch: false, quotaMeters: true, quotaHidden: [] });
   assert.deepEqual(featureSettingsPatch({ lookFirst: 'offer', other: 1 }, empty), { lookFirst: 'offer' });
   assert.deepEqual(featureSettingsPatch({}, empty), {}, 'nothing sent, nothing changed');
   const bad = (body: Record<string, unknown>, msg: string) =>

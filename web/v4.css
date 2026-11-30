@@ -503,6 +503,13 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 :where(:root:not([data-palette="classic"])) .qm-lines { margin: 0; padding: 0 0 0 30px; list-style: none; font-size: 12.5px; color: var(--text-2); }
 :where(:root:not([data-palette="classic"])) .qm-upd { margin: 0 0 0 30px; }
 :where(:root:not([data-palette="classic"])) .qm-sec a { margin-left: 30px; }
+/* T134: a signed-in subscription with no numbers yet: the ring's track only, the name quieter. */
+:where(:root:not([data-palette="classic"])) .qm-muted { color: var(--text-3); }
+:where(:root:not([data-palette="classic"])) .qm-ring.muted .qm-track { stroke: var(--line); stroke-dasharray: 2.2 2.2; }
+:where(:root:not([data-palette="classic"])) .qm-ring.muted .qm-arc { display: none; }
+.sub-quota-pick:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); margin: var(--s-1) 0 0 26px; }
+.sub-quota-pick > label, .sub-quota-list > label { margin: 0; }
+.sub-quota-list { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); }
 @media (max-width: 1100px) {
   :where(:root:not([data-palette="classic"])) .qm .qm-name { display: none; }
 }

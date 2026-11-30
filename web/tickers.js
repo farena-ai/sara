@@ -7,7 +7,7 @@
 // while the page is hidden, and never while that ticker is off. The time of the data is always shown;
 // a failed update keeps the last items and says when they are from.
 import { t } from './naming.js';
-import { barMode, loopSeconds, nextPoll, reducedMotion, STEP_MS } from './ticker-logic.js';
+import { barMode, changeText, loopSeconds, nextPoll, reducedMotion, STEP_MS } from './ticker-logic.js';
 
 /** @type {{ api: (path: string, o?: object) => Promise<any> } | null} */
 let ctx = null;
@@ -42,7 +42,9 @@ const day = (iso) => {
   return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat(lang(), { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(d);
 };
 const money = (n) => new Intl.NumberFormat(lang(), { minimumFractionDigits: n >= 1000 ? 0 : 2, maximumFractionDigits: 2 }).format(n);
-const pct = (n) => `${n > 0 ? '+' : ''}${new Intl.NumberFormat(lang(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}%`;
+/** T135: a stock's change as Settings → Tickers → Stocks says (percent, the default; dollars; or both). */
+const points = (n) => t('{n} pts', { n });
+const chgText = (it, mode = state.settings?.stocks?.changeAs) => changeText(it, mode ?? 'percent', lang(), points);
 
 function h(tag, cls = '', text = '') {
   const n = document.createElement(tag);
@@ -354,9 +356,10 @@ function stockItem(it) {
   const chg = h('span', 'tk-chg');
   const arrow = h('span', 'tk-arrow', dirOf(it) === 'up' ? '▲' : dirOf(it) === 'down' ? '▼' : '–');
   arrow.setAttribute('aria-hidden', 'true');
-  chg.append(arrow, document.createTextNode(it.pct !== null && it.pct !== undefined ? pct(it.pct) : ''));
+  const moved = chgText(it);
+  chg.append(arrow, document.createTextNode(moved));
   b.append(h('span', 'tk-sym', name), h('span', 'tk-price', money(it.price)), chg);
-  b.setAttribute('aria-label', dirOf(it) === 'up' ? t('{name} {price}, up {pct}', { name, price: money(it.price), pct: pct(it.pct ?? 0) }) : dirOf(it) === 'down' ? t('{name} {price}, down {pct}', { name, price: money(it.price), pct: pct(it.pct ?? 0) }) : `${name} ${money(it.price)}`);
+  b.setAttribute('aria-label', dirOf(it) === 'up' && moved ? t('{name} {price}, up {pct}', { name, price: money(it.price), pct: moved }) : dirOf(it) === 'down' && moved ? t('{name} {price}, down {pct}', { name, price: money(it.price), pct: moved }) : `${name} ${money(it.price)}`);
   return b;
 }
 
@@ -399,8 +402,9 @@ function openPop(from, kind, it) {
   if (kind === 'stocks') {
     const head = h('p', 'tk-pop-h');
     head.append(h('strong', '', it.group === 'index' ? it.name : it.symbol), document.createTextNode(` ${it.group === 'index' ? '' : it.name}`));
+    // The detail view always shows the amount and the percent (as it did before the bar's choice existed).
     const line = h('p', `tk-pop-big tk-${dirOf(it)}`);
-    line.append(h('span', '', money(it.price)), document.createTextNode(' '), h('span', 'tk-chg', `${it.change !== null && it.change !== undefined ? (it.change > 0 ? '+' : '') + money(it.change) : ''} ${it.pct !== null && it.pct !== undefined ? `(${pct(it.pct)})` : ''}`));
+    line.append(h('span', '', money(it.price)), document.createTextNode(' '), h('span', 'tk-chg', chgText(it, 'both')));
     body.append(head, line, h('p', 'tk-pop-meta', `${GROUP_NAME[it.group]?.() ?? ''} · ${t('Prices can be delayed up to 15 minutes.')}`));
     body.append(link(it.link, t('Open on Yahoo Finance')));
   } else {

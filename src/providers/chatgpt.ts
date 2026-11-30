@@ -8,7 +8,7 @@ import { sseEvents } from '../sse.ts';
 import { USAGE_URL, type ChatGptAuth } from '../subscriptions/chatgpt.ts';
 import { parseToolArguments, ProviderError, type ChatMessage, type ChatRequest, type Provider, type ProviderConfig, type StreamEvent } from './types.ts';
 import { en } from '../i18n.ts';
-import { parseCodexEvent, parseCodexHeaders, reportQuota } from '../quota.ts';
+import { noteUsageFields, parseCodexEvent, parseCodexHeaders, reportQuota, usageHeaderNames } from '../quota.ts';
 import { refuseFrom, refusedThinking, wireEffort } from '../thinking-levels.ts';
 
 export const CHATGPT_API = 'https://api.openai.com/v1';
@@ -124,6 +124,8 @@ export class ChatGptProvider implements Provider {
     }
     // T131: the plan's limit windows, when the reply carries them (read off this reply: no extra call).
     reportQuota(this.config.id, 'chatgpt', parseCodexHeaders(res.headers), 'headers');
+    // T134: which usage fields this reply really carried (names only, for the server log).
+    const usageFields = usageHeaderNames(res.headers);
     if (!res.body) throw new ProviderError(en('ChatGPT returned no body'));
     let completed = false;
     for await (const ev of sseEvents(res.body)) {
@@ -136,6 +138,7 @@ export class ChatGptProvider implements Provider {
       switch (j.type) {
         case 'codex.rate_limits':
           reportQuota(this.config.id, 'chatgpt', parseCodexEvent(j), 'stream');
+          usageFields.push('codex.rate_limits');
           break;
         case 'response.output_text.delta':
           if (j.delta) yield { type: 'text', text: j.delta };
@@ -161,6 +164,7 @@ export class ChatGptProvider implements Provider {
           return;
         case 'response.completed': {
           completed = true;
+          noteUsageFields(this.config.id, 'chatgpt', usageFields);
           // Phase 52: the plan's token counts (billed to the subscription: shown as $0).
           const u = j.response?.usage;
           if (u && (u.input_tokens !== undefined || u.output_tokens !== undefined)) yield { type: 'usage', input: u.input_tokens ?? 0, output: u.output_tokens ?? 0, ...(u.input_tokens_details?.cached_tokens ? { cached: u.input_tokens_details.cached_tokens } : {}) };

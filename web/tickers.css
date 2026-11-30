@@ -93,6 +93,10 @@ html.today-open #chat > #ticker-dock, html.cal-open #chat > #ticker-dock, html.t
   #chat { --tk-bar-h: 34px; }
   .tk-label { min-width: 0; padding: 0 var(--s-25); }
   .tk-meta { max-width: 24%; padding: 0 var(--s-2); }
+  /* T135: one item at a time on a phone: room for a longer change ("+592.04 pts (+1.18%)"); what still doesn't fit ends in "…" (a tap shows it all). */
+  .tk-stepping .tk-meta { max-width: 18%; }
+  .tk-stepping .tk-item { max-width: 100%; padding: 0 var(--s-2); }
+  .tk-stepping .tk-chg { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* ---------- Settings → You → Tickers ---------- */
