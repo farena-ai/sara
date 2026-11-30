@@ -20,7 +20,7 @@ test('S2 thinking: the level in Settings is what the turn asks the model for; Ba
   const { dir, cleanup } = tempDir();
   const app = makeApp(dir, { now: new Date('2026-11-24T15:00:00Z') });
   try {
-    assert.deepEqual(THINK_LEVEL, { quick: 'low', balanced: undefined, thorough: 'high' });
+    assert.deepEqual(THINK_LEVEL, { quick: 'low', balanced: undefined, thorough: 'high', max: 'max' });
     app.settings.update({ providers: [{ id: 'p', label: 'P', kind: 'openai-compatible', baseUrl: 'http://x', defaultModel: 'm' }], defaultProviderId: 'p', defaultModel: 'm', ownerName: 'Alex', disclosureAcceptedAt: '2026-11-22T00:00:00Z' } as never);
     const conv = app.store.createConversation();
     const asked = async (): Promise<ChatRequest['reasoning']> => {
@@ -59,9 +59,9 @@ test('S2 thinking: Claude on a subscription gets --effort when the CLI and the m
   assert.equal(effort(await argsOf(knows, 'sonnet')), undefined, 'nothing asked, nothing sent');
   assert.equal(effort(await argsOf(knows, 'haiku', 'high')), undefined, 'a model that may have no effort setting');
   assert.equal(effort(await argsOf(knows, 'claude-haiku-4-5', 'high')), undefined);
-  // A model that refuses the level: that call fails with the CLI's words, the next one goes without.
+  // A model that refuses the level: T133: that call runs again without it (it used to fail), the next one goes without.
   const refuses = new CliAgentProvider({ id: 'claude-sub', label: 'Claude', kind: 'claude-code', baseUrl: '' }, { ...rtFor('  --effort <level>\n'), env: () => ({ CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat01-test', FAKE_CLAUDE_LOG: log, FAKE_CLAUDE_HELP: '  --effort <level>\n', FAKE_CLAUDE_NO_EFFORT: '1' }) });
-  await assert.rejects(() => argsOf(refuses, 'sonnet', 'high'), /effort/);
+  assert.equal(effort(await argsOf(refuses, 'sonnet', 'high')), undefined, 'the run that answered went without it');
   assert.equal(effort(await argsOf(refuses, 'sonnet', 'high')), undefined);
   // An older CLI that has no such flag is called as before.
   const old = new CliAgentProvider({ id: 'claude-sub', label: 'Claude', kind: 'claude-code', baseUrl: '' }, rtFor('Options:\n  --model <model>\n'));

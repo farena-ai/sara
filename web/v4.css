@@ -306,6 +306,14 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 .cmp-model-group { padding: var(--s-25) var(--s-25) var(--s-1); color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .cmp-model-find { flex: none; height: 32px; margin: var(--s-05) var(--s-05) var(--s-15); }
 .cmp-model-note { flex: none; margin: var(--s-15) var(--s-25) var(--s-05); }
+/* T133 (web/chat-think.js): the thinking chip beside the model chip, and its short menu. */
+.cmp-think { flex: none; gap: var(--s-1); padding: 0 var(--s-2); }
+.cmp-think svg.ic { opacity: 0.75; }
+.cmp-think[data-level="thorough"], .cmp-think[data-level="max"] { color: var(--text-1); }
+.cmp-think[data-level="max"] svg.ic { color: var(--accent-solid); opacity: 1; }
+.cmp-think-pop { width: min(320px, calc(100vw - 32px)); }
+.cmp-think-pop .cmp-model-opt-sub { max-width: 60%; }
+#composer > #cmp-think-pop { background: var(--surface-1); -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (min-width: 761px) {
   #composer { flex-wrap: wrap; row-gap: var(--s-05); }
   #composer > textarea#input { flex: 1 0 100%; }

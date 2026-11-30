@@ -78,8 +78,10 @@ export interface ChatRequest {
   /**
    * How much the model may "think" first. 'none' for background chores (memory notes) so a
    * reasoning model doesn't spend its whole budget thinking. Sent where the API supports it.
+   * T133: 'max' is the model's deepest level (src/thinking-levels.ts maps every value to the word
+   * each service and model takes, or to nothing where it has no control).
    */
-  reasoning?: 'none' | 'low' | 'medium' | 'high';
+  reasoning?: 'none' | 'low' | 'medium' | 'high' | 'max';
   /**
    * Z5: the answer must be JSON that fits this schema. Sent where the API can hold the model to it
    * (Claude models through the Anthropic API); elsewhere it is ignored, so the prompt must still ask

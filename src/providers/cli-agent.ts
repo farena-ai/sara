@@ -15,7 +15,7 @@ import type { AddressInfo } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { claudeTraits } from './claude-traits.ts';
+import { refuseFrom, wireEffort } from '../thinking-levels.ts';
 import { fitGrokPrompt, GROK_SEARCH_RULE, grokSearchEnv, grokToolArgs, grokToolHint, refusedDenyList, urlsIn } from '../grok-search.ts';
 import { ProviderError, type ChatMessage, type ChatRequest, type Provider, type ProviderConfig, type StreamEvent, type ToolSpec } from './types.ts';
 import { parseClaudeRateLimit, reportQuota } from '../quota.ts';
@@ -346,8 +346,6 @@ export class CliAgentProvider implements Provider {
     return env;
   }
 
-  /** Models the CLI refused an effort level for: asked without it from then on (this process). */
-  readonly #noEffort = new Set<string>();
   /** A3: a Claude CLI that refused --json-schema: asked without it from then on (this process). */
   #noJsonSchema = false;
   /** F12: a Grok CLI that refused the deny list of built-in tools: asked without it from then on (the --deny rules stay). */
@@ -416,7 +414,8 @@ export class CliAgentProvider implements Provider {
         }
         if (ev.type === 'fail') {
           onAbort();
-          if (this.#rt.kind === 'grok' && s.effortRefused && !said && !req.signal?.aborted) {
+          // T133: the same for Claude (its CLI says so in the result line).
+          if (s.effortRefused && !said && !req.signal?.aborted) {
             s = await this.#start(req);
             continue;
           }
@@ -476,13 +475,10 @@ export class CliAgentProvider implements Provider {
     // T132: the Grok CLI takes it as --reasoning-effort (alias --effort; its levels are none, minimal,
     // low, medium, high, xhigh, max, and a model takes only those its menu offers: the Grok 4.x menus
     // offer low, medium, high and sometimes xhigh, so 'none' is sent as low).
-    const effort =
-      req.reasoning && !this.#noEffort.has(req.model) &&
-      (this.#rt.kind === 'claude'
-        ? (/^(opus|sonnet)$/i.test(req.model) || claudeTraits(req.model).effort) && (await this.#knows('--effort'))
-        : await this.#knows('--reasoning-effort'))
-        ? req.reasoning === 'none' ? 'low' : req.reasoning
-        : undefined;
+    // T133 (src/thinking-levels.ts): the word each model takes (Max = its top: max on Claude, xhigh on the
+    // Grok models that have it); a level a model refused this session is not sent again.
+    const wanted = wireEffort(this.config, req.model, req.reasoning === 'none' ? 'low' : req.reasoning);
+    const effort = wanted && (await this.#knows(this.#rt.kind === 'claude' ? '--effort' : '--reasoning-effort')) ? wanted : undefined;
     // A3: an answer that must fit a JSON schema (the security review) is held to it by the CLI where
     // it knows --json-schema; the answer then comes whole in the result line (structured_output).
     // Otherwise nothing is sent and the caller reads JSON out of the words, as before.
@@ -567,7 +563,7 @@ export class CliAgentProvider implements Provider {
         const said = [String(e.result ?? ''), ...((e.errors as string[]) ?? [])].join(' ');
         // A model that will not take an effort level: this call fails with the CLI's words, the next ones go without.
         if (e.is_error && effort && /effort/i.test(said)) {
-          this.#noEffort.add(req.model);
+          refuseFrom(this.config.id, req.model, effort, said);
           s.effortRefused = true;
         }
         // A3: a CLI or model that refuses the schema: this call fails with its words, the next ones go without.
@@ -589,7 +585,7 @@ export class CliAgentProvider implements Provider {
       if (!sawResult && grok && refusedDenyList(stderr)) this.#noDisallow = true;
       // T132: a Grok CLI that stops on the level before any result (an unknown value, say): the same.
       if (!sawResult && grok && effort && /effort/i.test(stderr)) {
-        this.#noEffort.add(req.model);
+        refuseFrom(this.config.id, req.model, effort, stderr);
         s.effortRefused = true;
       }
       if (!sawResult && !s.ended) s.push({ type: 'fail', message: friendly(this.config.label, stderr || `exited with code ${code}`) });

@@ -606,7 +606,8 @@ export function homeChatThink(config: { local?: boolean; kind?: string }, model:
   return config.local === true && !isCloudModelName(model) && conv.mode !== 'coding' && !conv.thinking ? 'low' : undefined;
 }
 
-export const THINK_LEVEL: Record<'quick' | 'balanced' | 'thorough', 'low' | 'high' | undefined> = { quick: 'low', balanced: undefined, thorough: 'high' };
+/** T133: Max (a chat's own level only) is the model's deepest; src/thinking-levels.ts maps each to the word the model takes. */
+export const THINK_LEVEL: Record<'quick' | 'balanced' | 'thorough' | 'max', 'low' | 'high' | 'max' | undefined> = { quick: 'low', balanced: undefined, thorough: 'high', max: 'max' };
 export const RESEARCH_RE = new RegExp(
   [
     '(?:^|[.!?:;,]\\s*|\\b(?:please|pls|can you|could you|would you|will you|you to|to|go|and|then|now)\\s+)research\\b(?!\\s+(?:is|was|shows|says|suggests|paper|papers|lab|team|grant|job)\\b)',

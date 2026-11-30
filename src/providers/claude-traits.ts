@@ -7,6 +7,7 @@
 // A name this file does not recognise as a Claude model (another service behind an Anthropic-style
 // address) gets the request as it always was.
 import type { ChatRequest } from './types.ts';
+import { CLAUDE_BUDGET, wireEffort, type Effort } from '../thinking-levels.ts';
 
 export interface ClaudeTraits {
   /** A Claude model this file recognises. */
@@ -62,8 +63,8 @@ const ROOMY = 16_000;
 export interface ClaudeExtras {
   max_tokens: number;
   temperature?: number;
-  thinking?: { type: 'adaptive' };
-  output_config?: { effort?: 'low' | 'medium' | 'high'; format?: { type: 'json_schema'; schema: Record<string, unknown> } };
+  thinking?: { type: 'adaptive' } | { type: 'enabled'; budget_tokens: number };
+  output_config?: { effort?: Effort; format?: { type: 'json_schema'; schema: Record<string, unknown> } };
 }
 
 /**
@@ -73,15 +74,37 @@ export interface ClaudeExtras {
  * - `reasoning: 'low' | 'medium' | 'high'` is that effort; models that do not think on their own
  *   (Opus and Sonnet 4.6 to 4.8) are also told they may.
  * - Nothing said: the model's own default.
+ * - T133: 'max' is the model's top effort (max, or xhigh where that is the top); every level goes through
+ *   src/thinking-levels.ts, so a level the model refused this session (per `providerId`) is left out.
+ *   Models before effort (Claude 3.7 Sonnet, the 4.x models up to 4.5) take a thinking budget for
+ *   Thorough and Max (`thinking: enabled`, no temperature, room on top of the reply); Quick and
+ *   Balanced leave them as they are (no thinking).
  */
-export function claudeExtras(req: Pick<ChatRequest, 'model' | 'maxTokens' | 'temperature' | 'reasoning' | 'json'>, defaultMax: number): ClaudeExtras {
+export function claudeExtras(req: Pick<ChatRequest, 'model' | 'maxTokens' | 'temperature' | 'reasoning' | 'json'>, defaultMax: number, providerId = ''): ClaudeExtras {
   const t = claudeTraits(req.model);
   const asked = req.maxTokens ?? defaultMax;
   const out: ClaudeExtras = { max_tokens: t.thinksByDefault && asked < ROOMY ? asked + THINK_ROOM : asked };
   if (req.temperature !== undefined && !t.noSampling) out.temperature = req.temperature;
-  const effort = req.reasoning === undefined ? undefined : req.reasoning === 'none' ? 'low' : req.reasoning;
-  if (effort && t.effort) out.output_config = { effort };
+  const level = req.reasoning === 'none' ? 'low' : req.reasoning;
+  const cfg = { id: providerId, kind: 'anthropic' as const, baseUrl: '' };
+  const effort = t.effort ? wireEffort(cfg, req.model, level) : undefined;
+  if (effort) out.output_config = { effort };
   if (effort && req.reasoning !== 'none' && t.adaptive && !t.thinksByDefault) out.thinking = { type: 'adaptive' };
+  if (!t.effort) {
+    const b = wireEffort(cfg, req.model, req.reasoning);
+    const want = b ? CLAUDE_BUDGET[b] : undefined;
+    if (want) {
+      const c = claudeModel(req.model);
+      const cap = c?.family === 'opus' ? 32_000 : 64_000;
+      const total = Math.min(asked + want, cap);
+      const budget = Math.min(want, total - 1_024);
+      if (budget >= 1_024) {
+        out.max_tokens = total;
+        out.thinking = { type: 'enabled', budget_tokens: budget };
+        delete out.temperature;
+      }
+    }
+  }
   if (req.json && t.jsonSchema) out.output_config = { ...out.output_config, format: { type: 'json_schema', schema: req.json.schema } };
   return out;
 }

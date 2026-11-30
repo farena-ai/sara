@@ -9,6 +9,8 @@
 import { resolveChain, type AppContext } from './chat.ts';
 import { turnJob } from './route-resolve.ts';
 import type { Conversation } from './store.ts';
+import type { ProviderConfig } from './providers/types.ts';
+import { thinkingLevels, type ThinkLevel } from './thinking-levels.ts';
 
 export interface ModelNamed {
   providerId: string;
@@ -27,14 +29,20 @@ export interface NextModelView {
   default: ModelNamed | null;
   /** Why the next message can't use a model (a missing key, a private chat with a cloud model). */
   error?: string;
+  /**
+   * T133: the thinking levels the next message's model takes (src/thinking-levels.ts), for the switch
+   * next to the model chip; null when that model has no thinking control (the switch is hidden).
+   * `cost`: deeper thinking costs per token ('api'), uses the plan ('subscription') or neither ('local').
+   */
+  thinking: { levels: ThinkLevel[]; cost: 'api' | 'subscription' | 'local' } | null;
 }
 
-function firstOf(app: AppContext, conv: Conversation): { named: ModelNamed | null; error?: string } {
+function firstOf(app: AppContext, conv: Conversation): { named: ModelNamed | null; config?: ProviderConfig; error?: string } {
   const job = turnJob(app.settings.get(), conv, { photos: false, adult: false, research: false, quick: false }).job;
   try {
     const [first] = resolveChain(app, conv, job, false, true);
     if (!first) return { named: null };
-    return { named: { providerId: first.provider.config.id, provider: first.provider.config.label, model: first.model, from: first.from } };
+    return { named: { providerId: first.provider.config.id, provider: first.provider.config.label, model: first.model, from: first.from }, config: first.provider.config };
   } catch (err) {
     return { named: null, error: (err as Error).message };
   }
@@ -44,10 +52,12 @@ export function nextModelView(app: AppContext, conv: Conversation): NextModelVie
   const def = firstOf(app, { ...conv, providerId: null, model: null });
   const own = conv.providerId ? firstOf(app, conv) : def;
   const error = own.error ?? (conv.providerId ? undefined : def.error);
+  const control = own.config && own.named ? thinkingLevels(own.config, own.named.model) : null;
   return {
     chosen: conv.providerId ? { providerId: conv.providerId, model: conv.model ?? null } : null,
     next: own.named,
     default: def.named,
     ...(error ? { error } : {}),
+    thinking: control ? { levels: control.levels, cost: control.cost } : null,
   };
 }

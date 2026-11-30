@@ -160,7 +160,7 @@ export async function* readTurnPhotos(e: { app: AppContext; store: Store; conv: 
   return pictureRead;
 }
 
-type CallThink = 'none' | 'low' | 'high' | undefined;
+type CallThink = 'none' | 'low' | 'high' | 'max' | undefined;
 
 /**
  * C1 (Phase 78 seam 1, Phase 79): right before the model call, the hooks' plan for it (the recorder

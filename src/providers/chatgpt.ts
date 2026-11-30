@@ -9,6 +9,7 @@ import { USAGE_URL, type ChatGptAuth } from '../subscriptions/chatgpt.ts';
 import { parseToolArguments, ProviderError, type ChatMessage, type ChatRequest, type Provider, type ProviderConfig, type StreamEvent } from './types.ts';
 import { en } from '../i18n.ts';
 import { parseCodexEvent, parseCodexHeaders, reportQuota } from '../quota.ts';
+import { refuseFrom, refusedThinking, wireEffort } from '../thinking-levels.ts';
 
 export const CHATGPT_API = 'https://api.openai.com/v1';
 const NS = 'sara';
@@ -86,15 +87,30 @@ export class ChatGptProvider implements Provider {
     if (req.tools?.length) {
       body.tools = [{ type: 'namespace', name: NS, description: "Sara's tools on the owner's server.", tools: req.tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.parameters })) }];
     }
-    if (req.reasoning && req.reasoning !== 'none') body.reasoning = { effort: req.reasoning };
-    const res = await netFetch(`${this.#api}/responses`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${await this.#auth.accessToken()}`, 'content-type': 'application/json', accept: 'text/event-stream' },
-      body: JSON.stringify(body),
-      signal: req.signal,
-    });
+    // T133 (src/thinking-levels.ts): the level as this model takes it (reasoning.effort), or nothing.
+    const effort = wireEffort(this.config, req.model, req.reasoning, ['low', 'medium', 'high']);
+    if (effort) body.reasoning = { effort };
+    const post = async (): Promise<Response> =>
+      netFetch(`${this.#api}/responses`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${await this.#auth.accessToken()}`, 'content-type': 'application/json', accept: 'text/event-stream' },
+        body: JSON.stringify(body),
+        signal: req.signal,
+      });
+    let res = await post();
+    let text = '';
+    if (res.status === 400 && effort) {
+      // A level this model refuses: this call runs once more at the model's own level, and the level is not sent (or offered) again.
+      text = await res.text().catch(() => '');
+      if (refusedThinking(text)) {
+        refuseFrom(this.config.id, req.model, effort, text);
+        delete body.reasoning;
+        res = await post();
+        text = '';
+      }
+    }
     if (!res.ok) {
-      const text = await res.text().catch(() => '');
+      text ||= await res.text().catch(() => '');
       let code = '';
       let message = text.slice(0, 300);
       try {

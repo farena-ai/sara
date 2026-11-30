@@ -397,10 +397,10 @@ export function newPairCode(): string {
 export const normalizePairCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 /** T43 (C3): a chat's own thinking level; null or '' gives it back to the level in Settings. */
-function thinkingOrThrow(v: unknown): 'quick' | 'balanced' | 'thorough' | null {
+function thinkingOrThrow(v: unknown): 'quick' | 'balanced' | 'thorough' | 'max' | null {
   if (v === null || v === '') return null;
-  if (v === 'quick' || v === 'balanced' || v === 'thorough') return v;
-  throw new HttpError(400, 'Pick Quick, Balanced or Thorough.');
+  if (v === 'quick' || v === 'balanced' || v === 'thorough' || v === 'max') return v;
+  throw new HttpError(400, 'Pick Quick, Balanced, Thorough or Max.');
 }
 
 export function createSaraServer(opts: ServerOptions): Server {

@@ -69,7 +69,8 @@ export interface Conversation {
   /** Set when archived: hidden from the main list, nothing deleted. */
   archivedAt: string | null;
   /** T43 (C3): how hard she thinks in this chat; absent = the level in Settings. */
-  thinking?: 'quick' | 'balanced' | 'thorough';
+  /** T133: 'max' too (the message box's thinking switch, on models that have a deepest level). */
+  thinking?: 'quick' | 'balanced' | 'thorough' | 'max';
   /** Phase 22: the owner's tags (lower-case words, e.g. "health", "taxes"). */
   tags: string[];
   /** Phase 107 (CH1): set by /new: this session of a chat is closed (never cleared). Null = open. */
@@ -174,7 +175,7 @@ function toConversation(r: Row): Conversation {
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
     dialogueEpoch: Number(r.dialogue_epoch ?? 0),
-    ...(r.thinking === 'quick' || r.thinking === 'balanced' || r.thinking === 'thorough' ? { thinking: r.thinking } : {}),
+    ...(r.thinking === 'quick' || r.thinking === 'balanced' || r.thinking === 'thorough' || r.thinking === 'max' ? { thinking: r.thinking } : {}),
   };
 }
 
@@ -464,7 +465,7 @@ export class Store {
     return rows.map((r) => String(r.id));
   }
 
-  updateConversation(id: string, patch: { title?: string; providerId?: string | null; model?: string | null; workspace?: string; mode?: ConversationMode; private?: boolean; projectId?: number | null; archived?: boolean; tags?: string[]; thinking?: 'quick' | 'balanced' | 'thorough' | null }): Conversation | undefined {
+  updateConversation(id: string, patch: { title?: string; providerId?: string | null; model?: string | null; workspace?: string; mode?: ConversationMode; private?: boolean; projectId?: number | null; archived?: boolean; tags?: string[]; thinking?: 'quick' | 'balanced' | 'thorough' | 'max' | null }): Conversation | undefined {
     const c = this.getConversation(id);
     if (!c) return undefined;
     // T43 (C3): not activity either (the chat keeps its place in the list).

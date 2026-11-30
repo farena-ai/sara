@@ -108,6 +108,11 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## A thinking switch, in 3.64
+
+Pick how hard the model thinks right next to the model you chose: quick answers, the model's own balance, or deep
+thinking where it pays off, with only the levels that model really takes.
+
 ## Tickers and quota meters, in 3.63
 
 Optional news, stocks and sports tickers along the bottom of the chat, Today and Calendar, with your sources, leagues,

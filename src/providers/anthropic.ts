@@ -3,6 +3,7 @@ import { moveClockToEnd } from '../time-sense.ts';
 import { sseEvents } from '../sse.ts';
 import { parseAnthropic, type ModelLimits } from '../model-context.ts';
 import { claudeExtras } from './claude-traits.ts';
+import { refuseFrom, refusedThinking } from '../thinking-levels.ts';
 import {
   errorDetail,
   failFromResponse,
@@ -218,7 +219,7 @@ export class AnthropicProvider implements Provider {
     const toolSpecs = req.tools?.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters }));
     // Z5 (src/providers/claude-traits.ts): what this model takes: no temperature on the newer ones,
     // effort in place of a thinking switch, room for thinking under a small reply limit.
-    const extras = claudeExtras(req, defaultMaxTokens(req.model));
+    let extras = claudeExtras(req, defaultMaxTokens(req.model), this.config.id);
     const send = (replay: boolean): Promise<Response> & { thinking?: number } => {
       const wire = toAnthropic(req.messages, replay ? req.model : undefined);
       const cached = withCacheMarks(wire.system, wire.messages, wire.stableBlocks, toolSpecs);
@@ -241,7 +242,18 @@ export class AnthropicProvider implements Provider {
     };
     const first = send(Date.now() >= this.#noReplayUntil);
     let res = await first;
-    if (res.status === 400 && first.thinking && !(req.strictUsage || req.maxResponseBytes !== undefined)) {
+    // T133: a thinking level this model refuses (an effort word, a budget): the step runs once more at
+    // the model's own level, and that level is not sent (or offered in the switch) again this session.
+    const level = extras.output_config?.effort ?? (extras.thinking?.type === 'enabled' ? (req.reasoning === 'max' ? 'max' : 'high') : undefined);
+    if (res.status === 400 && level && !(req.strictUsage || req.maxResponseBytes !== undefined)) {
+      const said = errorDetail((await res.clone().text().catch(() => '')).slice(0, 2000));
+      if (refusedThinking(said) && !/signature|thinking block/i.test(said)) {
+        refuseFrom(this.config.id, req.model, level, said);
+        extras = claudeExtras(req, defaultMaxTokens(req.model), this.config.id);
+        res = await send(Date.now() >= this.#noReplayUntil);
+      }
+    }
+    if (res.status === 400 && first.thinking && !res.bodyUsed && !(req.strictUsage || req.maxResponseBytes !== undefined)) {
       // Z5: thinking handed back is checked by the API against the conversation it came from. Her
       // per-step notes can make that check fail on accounts where it is enforced. Then the step runs
       // once more without the thinking (the documented recovery), and it stays out for ten minutes.

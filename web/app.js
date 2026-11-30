@@ -253,6 +253,7 @@ import { secondOpinionButton, secondOpinionOffer } from './second-opinion.js';
 import { nudgeLine } from './nudges.js';
 import { herWeekCard, initHerWeek, loadHerWeek } from './her-week.js';
 import { initChatModel } from './chat-model.js';
+import { initChatThink } from './chat-think.js';
 import { fitHeight, keepFitted } from './composer-size.js';
 import { keepFocusOnTap } from './tap-keep.js';
 import { basePlaceholder, initNextAsk, setBasePlaceholder, touchFirst } from './next-ask.js';
@@ -2032,13 +2033,40 @@ const chatModel = initChatModel({
     renderConvSummary();
   },
   // Her panel's This conversation → Model names the same model as the chip.
-  changed: () => panelConv(),
+  // T133: the header's "… thinking" follows whether the next model takes a level at all.
+  changed: () => renderConvSummary(),
   notice: (text) => append(bubble('notice', text, 'command-reply')),
   error: (message) => append(bubble('error', message)),
   closeOthers: () => {
-    $('#composer-menu').hidden = true;
-    $('#composer-plus').setAttribute('aria-expanded', 'false');
-    $('#composer-plus').classList.remove('on');
+    closeComposerMenu();
+    chatThink.close();
+  },
+});
+function closeComposerMenu() {
+  $('#composer-menu').hidden = true;
+  $('#composer-plus').setAttribute('aria-expanded', 'false');
+  $('#composer-plus').classList.remove('on');
+}
+// T133 (owner, 2026-11-30): the thinking switch beside the model chip (web/chat-think.js). It writes this
+// chat's own level, the same value as Chat settings → Thinking and the header's "… thinking".
+const chatThink = initChatThink({
+  api,
+  conv: () => state.conv,
+  view: () => chatModel.view(),
+  refresh: () => chatModel.refresh(),
+  appLevel: () => state.providers?.thinking ?? 'balanced',
+  isGroup,
+  demo: () => document.body.classList.contains('demo'),
+  setConv: (patch) => {
+    if (!state.conv) return;
+    state.conv = { ...state.conv, ...patch };
+    state.conversations = state.conversations.map((x) => (x.id === state.conv.id ? { ...x, ...patch } : x));
+    renderConvSummary();
+  },
+  error: (message) => append(bubble('error', message)),
+  closeOthers: () => {
+    closeComposerMenu();
+    chatModel.close?.();
   },
 });
 // Phase 75 (stage 3): Today's tiles (web/today.js) and the phone's bottom bar (web/bottom-bar.js).
@@ -4786,6 +4814,7 @@ function renderConvSummary() {
     setConvSummary(`${groupTag(c)} · ${style}${c.group?.banter ? ` · ${t('Banter: {n}', { n: c.group.banter })}` : ''}`);
     chatModel.sync();
     panelConv();
+    chatThink.paint();
     return;
   }
   const demo = document.body.classList.contains('demo');
@@ -4808,17 +4837,19 @@ function renderConvSummary() {
   // T63 (owner, 2026-11-28): the model is chosen and shown in the message box (web/chat-model.js), not
   // here: this button is the chat's settings (mode, folder, privacy, thinking, project) and names only those.
   // T101 (C3): a chat's own thinking level shows here, quietly, only when it differs from everywhere else.
-  const ownThink = c.thinking && c.thinking !== (state.providers?.thinking ?? 'balanced') ? thinkWord(c.thinking) : '';
+  // T133: and only while the model of the next message takes a thinking level (the switch beside it shows then).
+  const ownThink = c.thinking && c.thinking !== (state.providers?.thinking ?? 'balanced') && chatModel.view()?.thinking !== null ? thinkWord(c.thinking) : '';
   // G15: a workspace on another machine says so ("runs on web box").
   const words = [c.mode === 'coding' ? t('Coding') : '', folder ? ws : '', runsOnWords(c.workspace), ownThink].filter(Boolean).join(' · ') || t('Chat settings');
   setConvSummary(words, words);
   chatModel.sync();
   panelConv();
+  chatThink.paint();
 }
 
 /** T101 (C3): a thinking level's short name. */
 function thinkWord(level) {
-  return { quick: t('Quick thinking'), balanced: t('Balanced thinking'), thorough: t('Thorough thinking') }[level] ?? '';
+  return { quick: t('Quick thinking'), balanced: t('Balanced thinking'), thorough: t('Thorough thinking'), max: t('Max thinking') }[level] ?? '';
 }
 
 /** Phase 75: "This conversation" in her panel: [label, value, class] rows from the same facts. */
@@ -4870,6 +4901,9 @@ $('#conv-settings-btn').addEventListener('click', async () => {
   // T101 (C3): the first choice names the level it follows.
   const same = $('#cs-thinking').options[0];
   if (same) same.textContent = t('Same as everywhere ({level})', { level: thinkWord(state.providers?.thinking ?? 'balanced') });
+  // T133: the levels the switch in the message box offers for this chat's model (all of them when that is not known yet).
+  const offered = chatModel.view()?.thinking?.levels;
+  for (const o of $('#cs-thinking').options) if (o.value) o.hidden = Boolean(offered) && !offered.includes(o.value) && o.value !== c.thinking;
   void loadConvFill(c);
   renderConvTitle(c);
   void loadConvTitle(c);

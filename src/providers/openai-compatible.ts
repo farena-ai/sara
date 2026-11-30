@@ -18,6 +18,7 @@ import {
   type StreamEvent,
 } from './types.ts';
 import { en, enf } from '../i18n.ts';
+import { ollamaKnown, refuseFrom, refusedThinking, wireEffort, type Effort } from '../thinking-levels.ts';
 
 type WireMessage =
   | { role: 'system'; content: string }
@@ -169,10 +170,10 @@ export function resetOllamaFit(): void {
  * What /api/chat's `think` gets. Most models there take only on or off, so the quick level is off (it
  * used to be on, the same as thorough); gpt-oss takes the level itself. Nothing asked = the model decides.
  */
-export function ollamaThink(model: string, reasoning: ChatRequest['reasoning']): boolean | string | undefined {
+export function ollamaThink(model: string, reasoning: ChatRequest['reasoning'] | Effort | undefined): boolean | string | undefined {
   if (reasoning === undefined) return undefined;
-  if (/gpt-oss/i.test(model)) return reasoning === 'none' ? false : reasoning;
-  return reasoning === 'high' || reasoning === 'medium';
+  if (/gpt-oss/i.test(model)) return reasoning === 'none' ? false : reasoning === 'max' || reasoning === 'xhigh' ? 'high' : reasoning === 'minimal' ? 'low' : reasoning;
+  return reasoning === 'high' || reasoning === 'medium' || reasoning === 'xhigh' || reasoning === 'max';
 }
 /** Thinking is reported as it grows, about this many characters at a time, so the chat can say she is thinking. */
 export const THINK_REPORT_CHARS = 240;
@@ -281,6 +282,16 @@ export class OpenAICompatibleProvider implements Provider {
     return res?.ok ? await res.json().catch(() => undefined) : undefined;
   }
 
+  /**
+   * T133: the effort this call sends. Ollama keeps what it always took for a model the table does not
+   * know (each level as asked; Max as high); OpenAI, xAI, Gemini and OpenRouter get it only for models
+   * the table knows; any other server gets nothing, as before.
+   */
+  #effort(req: ChatRequest): Effort | undefined {
+    if ((isOllama(this.config.baseUrl) || isDaemon(this.config.baseUrl)) && !ollamaKnown(req.model)) return wireEffort(this.config, req.model, req.reasoning, ['none', 'low', 'medium', 'high']);
+    return wireEffort(this.config, req.model, req.reasoning);
+  }
+
   async *stream(req: ChatRequest): AsyncIterable<StreamEvent> {
     // 3.4.1: Ollama on your own computer gets the context Sara chose (its /v1 ignores num_ctx).
     const ctxKey = `${daemonRoot(this.config.baseUrl)}|${req.model}`;
@@ -293,7 +304,11 @@ export class OpenAICompatibleProvider implements Provider {
         return;
       }
     }
-    const res = await reach(this.config, this.#url('/chat/completions'), {
+    // T133 (src/thinking-levels.ts): the level as this service and model take it, or nothing.
+    const effort = this.#effort(req);
+    const thinkField = (e: Effort | undefined): Record<string, unknown> => (!e ? {} : /openrouter\.ai/i.test(this.config.baseUrl) ? { reasoning: { effort: e } } : { reasoning_effort: e });
+    let sendEffort = effort;
+    const post = (): Promise<Response> => reach(this.config, this.#url('/chat/completions'), {
       method: 'POST',
       headers: this.#headers(),
       signal: req.signal,
@@ -310,12 +325,22 @@ export class OpenAICompatibleProvider implements Provider {
           : {}),
         ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
         ...(req.maxTokens !== undefined ? { max_tokens: req.maxTokens } : {}),
-        ...(req.reasoning && isOllama(this.config.baseUrl) ? { reasoning_effort: req.reasoning } : {}),
+        ...thinkField(sendEffort),
         // S2: an answer that must fit a JSON Schema (ChatRequest.json). Ollama holds the model to it;
         // other servers differ in what they accept, so they get the prompt alone, as before.
         ...(req.json && (isOllama(this.config.baseUrl) || isDaemon(this.config.baseUrl)) ? { response_format: { type: 'json_schema', json_schema: { name: 'answer', schema: req.json.schema } } } : {}),
       }),
     });
+    let res = await post();
+    if (res.status === 400 && effort && !(req.strictUsage || req.maxResponseBytes !== undefined)) {
+      // A level this model refuses: the call runs once more at its own level; the level is not sent (or offered) again.
+      const said = await res.text().catch(() => '');
+      if (refusedThinking(said)) {
+        refuseFrom(this.config.id, req.model, effort, said);
+        sendEffort = undefined;
+        res = await post();
+      } else res = new Response(said, { status: 400, statusText: res.statusText });
+    }
     if (!res.ok) {
       if (req.strictUsage || req.maxResponseBytes !== undefined) {
         void res.body?.cancel().catch(() => {});
@@ -414,7 +439,8 @@ export class OpenAICompatibleProvider implements Provider {
    */
   async #ollamaChat(req: ChatRequest, numCtx: number): Promise<AsyncIterable<StreamEvent> | undefined> {
     const root = daemonRoot(this.config.baseUrl);
-    const think = ollamaThink(req.model, req.reasoning);
+    const effort = this.#effort(req);
+    let think = ollamaThink(req.model, effort);
     const fitKey = `${root}|${req.model}`;
     const toolsBody = req.tools?.length ? req.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })) : undefined;
     const toolsChars = toolsBody ? JSON.stringify(toolsBody).length : 0;
@@ -422,7 +448,7 @@ export class OpenAICompatibleProvider implements Provider {
     if (fit.numCtx > numCtx) ollamaRaised.set(fitKey, fit.numCtx);
     const sentChars = fit.messages.reduce((n, m) => n + (m.content?.length ?? 0) + ('toolCalls' in m && m.toolCalls ? JSON.stringify(m.toolCalls).length : 0), 0) + toolsChars;
     numCtx = fit.numCtx;
-    const res = await reach(this.config, `${root}/api/chat`, {
+    const post = (): Promise<Response> => reach(this.config, `${root}/api/chat`, {
       method: 'POST',
       headers: this.#headers(),
       signal: req.signal,
@@ -436,6 +462,16 @@ export class OpenAICompatibleProvider implements Provider {
         ...(req.json ? { format: req.json.schema } : {}),
       }),
     });
+    let res = await post();
+    if (res.status === 400 && effort && think !== undefined) {
+      // T133: "does not support thinking" and the like: once more without it, and not again.
+      const said = await res.text().catch(() => '');
+      if (refusedThinking(said)) {
+        refuseFrom(this.config.id, req.model, effort, said);
+        think = undefined;
+        res = await post();
+      } else res = new Response(said, { status: 400, statusText: res.statusText });
+    }
     if (res.status === 404 || res.status === 405) {
       const text = await res.text().catch(() => '');
       // "model not found" is a real answer; a missing route means no native API here.

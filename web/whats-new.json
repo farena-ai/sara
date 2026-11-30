@@ -2,6 +2,26 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.64.0",
+   "date": "2026-11-30",
+   "title": "A thinking switch next to the model",
+   "items": [
+    {
+     "id": "3-64-0-a-thinking-switch-next-to",
+     "kind": "new",
+     "text": "A thinking switch next to the model in the message box (in the + menu on phones).",
+     "try": [
+      "thinking-switch"
+     ]
+    },
+    {
+     "id": "3-64-0-the-thinking-level-now-reaches",
+     "kind": "fixed",
+     "text": "The thinking level now reaches every service in its own way (OpenAI and xAI keys, OpenRouter and older Claude models never got it before)."
+    }
+   ]
+  },
+  {
    "version": "3.63.0",
    "date": "2026-11-30",
    "title": "Tickers and subscription meters",
@@ -268,45 +288,6 @@
      "id": "3-57-0-she-can-move-and-change",
      "kind": "new",
      "text": "She can move and change events on a Google calendar too (before, only Outlook), still asking first."
-    }
-   ]
-  },
-  {
-   "version": "3.56.1",
-   "date": "2026-11-29",
-   "title": "Quieter checks and a wider chat",
-   "items": [
-    {
-     "id": "3-56-1-drag-the-edge-of-the",
-     "kind": "new",
-     "text": "Drag the edge of the viewer (or Read together) to give the chat or the document more room; arrow keys work too, and the width is kept on this device.",
-     "link": "#view=library"
-    },
-    {
-     "id": "3-56-1-an-unmatched-claim-shows-as",
-     "kind": "new",
-     "text": "An unmatched claim shows as one quiet, collapsed line, \"Couldn't match this to a step\", instead of a red \"Not checked\" note."
-    },
-    {
-     "id": "3-56-1-settings-check-her-edits-show",
-     "kind": "new",
-     "text": "Settings → Check her edits → Show unmatched claims: Only clear misses (default), Every possible one, or Off."
-    },
-    {
-     "id": "3-56-1-in-discord-and-telegram-a",
-     "kind": "fixed",
-     "text": "In Discord and Telegram, a plain reply no longer leaves a \"✅ Done · 0:23\" line above it; the line stays only when she worked through steps (tools), as their summary."
-    },
-    {
-     "id": "3-56-1-the-did-she-do-what",
-     "kind": "fixed",
-     "text": "The \"did she do what she said\" check no longer flags almost every reply: recaps of earlier work (\"I built these\"), honesty notes (\"I haven't watched it run\").",
-     "owner": true
-    },
-    {
-     "id": "3-56-1-she-is-no-longer-told",
-     "kind": "fixed",
-     "text": "She is no longer told to correct herself for something she really did, so she stops \"confessing\" to saves that happened."
     }
    ]
   }

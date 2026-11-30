@@ -5,6 +5,11 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.64.0 (2026-11-30): A thinking switch next to the model
+
+- New: a thinking switch next to the model in the message box (in the + menu on phones). It shows only the levels the chosen model really takes (Quick, Balanced, Thorough, and Max where a model has one) and hides on models that cannot be told. It sets this chat's own thinking level, the same one Chat settings shows; a short note says when deeper thinking costs more tokens or more of a plan's limit.
+- Fixed: the thinking level now reaches every service in its own way (OpenAI and xAI keys, OpenRouter and older Claude models never got it before), and a level a model refuses no longer fails the reply: she answers at the model's own level and the switch stops offering it.
+
 ## 3.63.0 (2026-11-30): Tickers and subscription meters
 
 - New: the top bar shows how much is left of each signed-in subscription that reports it (ChatGPT plan, Claude subscription, Ollama Cloud key), as a small ring with the percent left; tap it for each limit, when it resets and when it was last updated. Read from replies she already gets (Ollama Cloud: its free balance page), never an extra model call. Grok reports nothing, so it has no meter. On phones it is one ring. Hide it under Settings → Models & usage → Subscriptions.

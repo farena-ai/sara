@@ -512,6 +512,8 @@
           <div id="composer-menu" class="composer-menu head-pop" role="menu" hidden>
             <!-- T63: phones have no model chip; this opens the same picker (web/chat-model.js). -->
             <button id="cmp-model-item" class="pop-item cmp-model-item" type="button" role="menuitem" title="Pick the model for this chat. It is used from your next message." hidden><i class="ic" data-icon="sparkle"></i> <span id="cmp-model-item-name" data-raw>Model</span></button>
+            <!-- T133: phones have no thinking chip; this opens the same menu (web/chat-think.js). -->
+            <button id="cmp-think-item" class="pop-item cmp-model-item" type="button" role="menuitem" title="How hard she thinks in this chat, on models that can be told" hidden><i class="ic" data-icon="gauge"></i> <span id="cmp-think-item-name" data-raw>Thinking</span></button>
             <button id="attach" class="pop-item" type="button" role="menuitem" title="Send a photo or a document (or paste / drop one)"><i class="ic" data-icon="attach"></i> Attach a file</button>
             <button id="attach-photo" class="pop-item" type="button" role="menuitem" title="Send a photo from this device"><i class="ic" data-icon="image"></i> Photo</button>
             <button id="show-screen" class="pop-item" type="button" role="menuitem" title="Pick a window or your screen in your browser's own prompt: one picture of it is added to your message" hidden><i class="ic" data-icon="monitor"></i> Show Sara my screen</button>
@@ -526,8 +528,11 @@
         <!-- T63 (web/chat-model.js): the model this chat's next message uses, and its picker. Wide screens only (v4.css). -->
         <div class="cmp-model-wrap">
           <button id="cmp-model" class="cmp-model" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="cmp-model-pop" hidden><span id="cmp-model-name" class="cmp-model-name" data-raw>…</span><i class="ic" data-icon="chevron-down"></i></button>
+          <!-- T133 (web/chat-think.js): this chat's thinking level, only the levels the model takes; hidden when it has none. -->
+          <button id="cmp-think" class="cmp-model cmp-think" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="cmp-think-pop" hidden><i class="ic" data-icon="gauge"></i><span id="cmp-think-name" class="cmp-model-name" data-raw>…</span></button>
         </div>
         <div id="cmp-model-pop" class="cmp-model-pop head-pop" role="menu" aria-label="Model for this chat" hidden></div>
+        <div id="cmp-think-pop" class="cmp-model-pop cmp-think-pop head-pop" role="menu" aria-label="Thinking for this chat" hidden></div>
         <input id="attach-file" type="file" multiple hidden>
         <input id="attach-photo-file" type="file" accept="image/*" multiple hidden>
         <button id="call" class="ghost icon" type="button" title="Hands-free call: just talk, interrupt her any time" hidden><i class="ic" data-icon="phone"></i></button>
@@ -2924,12 +2929,13 @@
         <!-- T63: the model has one place, the message box (web/chat-model.js). -->
         <p class="muted small cs-model-where">Pick this chat's model in the message box, next to + (on a phone: in the + menu).</p>
         <p id="cs-status" class="muted small"></p>
-        <label>Thinking <button type="button" class="tip" data-tip="How hard she thinks in this chat only. Quick answers sooner; Thorough takes longer and helps with hard questions. Same as everywhere follows Settings → Models &amp; usage → Default model.">?</button>
+        <label>Thinking <button type="button" class="tip" data-tip="How hard she thinks in this chat only. Quick answers sooner; Thorough takes longer and helps with hard questions; Max is the deepest a model has. Same as everywhere follows Settings. The switch next to the model in the message box sets the same.">?</button>
           <select id="cs-thinking">
             <option value="">Same as everywhere</option>
             <option value="quick">Quick: answers sooner</option>
             <option value="balanced">Balanced (the model decides)</option>
             <option value="thorough">Thorough: for hard questions</option>
+            <option value="max">Max: the model's deepest (where it has one)</option>
           </select>
         </label>
       </div>
