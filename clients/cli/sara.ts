@@ -8,6 +8,8 @@
 //   sara-chat ask "question" [--dir .]         one question; --dir sends a short folder overview
 //   sara-chat send <file> [--library]          share a file in the chat, or keep it in her library
 //   sara-chat approve                          answer approvals she is waiting for
+//   sara-chat code [--dir .]                   G6: she works on this folder, here (code.ts)
+//   sara-chat run "task" [--json] [--allow t]  G5: one task, no questions; exit 0/1/2 (code.ts)
 //   sara-chat logout                           sign this computer out of the server in use
 //   sara-chat servers [add|use|rename|remove]  several Saras, each with its own sign-in (Phase 68)
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, chmodSync, lstatSync } from 'node:fs';
@@ -15,7 +17,7 @@ import { hostname, homedir, platform } from 'node:os';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { createInterface, type Interface } from 'node:readline';
 
-export const VERSION = '1.59.0';
+export const VERSION = '1.60.0';
 
 // ---------- output ----------
 export interface Io {
@@ -364,7 +366,7 @@ async function pickConversation(c: Client, cfg: { conversationId?: string }, fre
 }
 
 /** Asks for the AI disclosure once, the way the web app does (the server refuses chat before it). */
-async function ensureDisclosure(c: Client, io: Io): Promise<void> {
+export async function ensureDisclosure(c: Client, io: Io): Promise<void> {
   const me = await c.json<{ disclosureAccepted: boolean; disclosure: string }>('/device/whoami');
   if (me.disclosureAccepted) return;
   io.out(`${me.disclosure}\n`);
@@ -466,7 +468,7 @@ export interface Args {
 export function parseArgs(argv: string[]): Args {
   const flags: Record<string, string | boolean> = {};
   const rest: string[] = [];
-  const withValue = new Set(['dir', 'server', 'conversation', 'message', 'name', 'emoji']);
+  const withValue = new Set(['dir', 'server', 'conversation', 'message', 'name', 'emoji', 'allow']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--') {
@@ -475,14 +477,16 @@ export function parseArgs(argv: string[]): Args {
     }
     if (a.startsWith('--')) {
       const [k, v] = a.slice(2).split('=', 2);
-      if (v !== undefined) flags[k] = v;
+      // --allow may be repeated (--allow shell --allow edits): the values add up.
+      if (k === 'allow' && typeof flags.allow === 'string' && (v !== undefined || (i + 1 < argv.length && !argv[i + 1].startsWith('--')))) flags.allow = `${flags.allow},${v ?? argv[++i]}`;
+      else if (v !== undefined) flags[k] = v;
       else if (withValue.has(k) && i + 1 < argv.length && !argv[i + 1].startsWith('--')) flags[k] = argv[++i];
       else flags[k] = true;
     } else if (a === '-h') flags.help = true;
     else if (a === '-v') flags.version = true;
     else rest.push(a);
   }
-  const known = ['login', 'logout', 'chat', 'ask', 'send', 'approve', 'status', 'servers', 'help'];
+  const known = ['login', 'logout', 'chat', 'ask', 'send', 'approve', 'status', 'servers', 'help', 'code', 'run'];
   const cmd = rest.length && known.includes(rest[0]) ? rest.shift()! : 'chat';
   return { cmd, rest, flags };
 }
@@ -500,6 +504,13 @@ export const HELP = `sara-chat ${VERSION}: Sara in your terminal
   sara-chat status                  who you're signed in as, and where
   sara-chat logout                  sign this computer out of the server in use (others stay)
   sara-chat acp                     Sara as your editor's coding agent (Zed, JetBrains; docs/EDITORS.md)
+  sara-chat code                    she works on the folder you're in: her file tools and commands
+                                    run on this computer and ask you first (--dir <folder>)
+  sara-chat run "task"              one task on this folder, no questions (scripts and CI):
+       --json                       JSON events, one per line
+       --allow <tools>              what may run without a question (shell, edits, write_file…)
+                                    exit 0 done and checked, 1 checks failed, 2 stopped for an
+                                    approval, 3 could not run (docs/HEADLESS.md)
 
 Several Saras (each keeps its own sign-in):
   sara-chat servers                 list them (* = the one in use)
@@ -568,7 +579,7 @@ export async function login(serverArg: string | undefined, io: Io, dir = configD
  * A token only ever goes to the address it was issued by: `--server` can pick a saved server but
  * never send a saved token somewhere else.
  */
-function signedIn(io: Io, dir: string, flags: Record<string, string | boolean>): { c: Client; cfg: Config & { servers: ServerProfile[] }; profile: ServerProfile } | undefined {
+export function signedIn(io: Io, dir: string, flags: Record<string, string | boolean>): { c: Client; cfg: Config & { servers: ServerProfile[] }; profile: ServerProfile } | undefined {
   const cfg = loadConfig(dir);
   if (!cfg.servers.length) {
     io.err('Not signed in yet. Run: sara-chat login https://your-sara-address\n');
@@ -649,7 +660,7 @@ async function forget(p: ServerProfile, io: Io, dir: string): Promise<number> {
   return 0;
 }
 
-async function companionName(c: Client): Promise<string> {
+export async function companionName(c: Client): Promise<string> {
   try {
     return (await c.json<{ companion: string }>('/device/whoami')).companion || 'Sara';
   } catch {
@@ -658,7 +669,7 @@ async function companionName(c: Client): Promise<string> {
 }
 
 /** Ctrl+C while she replies: stop the reply. At the prompt: leave. */
-async function interactive(io: Io, rl: Interface, run: (line: string, stop: AbortSignal) => Promise<'quit' | void>, prompt: string): Promise<void> {
+export async function interactive(io: Io, rl: Interface, run: (line: string, stop: AbortSignal) => Promise<'quit' | void>, prompt: string): Promise<void> {
   const ask = lineAsker(rl);
   let busy: AbortController | undefined;
   let closed = false;
@@ -692,6 +703,21 @@ export async function main(argv: string[], io: Io, dir = configDir(), rl?: Inter
   try {
     if (cmd === 'servers') return await servers(rest, flags, io, dir);
     if (cmd === 'login') return await login(rest[0] ?? (flags.server ? String(flags.server) : undefined), io, dir, typeof flags.name === 'string' ? { label: flags.name } : {});
+    if (cmd === 'run') {
+      const { runCommand } = await import('./code.ts');
+      const stop = new AbortController();
+      const onInt = () => stop.abort();
+      process.once('SIGINT', onInt);
+      try {
+        return await runCommand(rest, flags, io, dir, process.env, stop.signal);
+      } finally {
+        process.off('SIGINT', onInt);
+      }
+    }
+    if (cmd === 'code') {
+      const { codeCommand } = await import('./code.ts');
+      return await codeCommand(flags, io, dir, rl ?? createInterface({ input: process.stdin, output: process.stdout, terminal: Boolean(process.stdin.isTTY) }));
+    }
     if (cmd === 'logout') {
       const cfg = loadConfig(dir);
       const p = findProfile(cfg, typeof flags.server === 'string' ? flags.server : undefined);
@@ -839,7 +865,7 @@ if (isMain && process.argv[2] === 'acp') {
   const tty = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
   const args = process.argv.slice(2);
   const parsed = parseArgs(args);
-  const chat = parsed.cmd === 'chat' && !parsed.flags.help && !parsed.flags.version;
+  const chat = (parsed.cmd === 'chat' || parsed.cmd === 'code') && !parsed.flags.help && !parsed.flags.version;
   // One reader for stdin: the chat prompt and the y/n questions (approvals, the disclosure). With
   // nothing to read (input closed), questions get no answer and nothing is allowed.
   let rl: Interface | undefined;

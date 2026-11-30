@@ -23,6 +23,7 @@ import type { ChatMessage, Provider } from './providers/types.ts';
 import type { ToolCall } from './providers/types.ts';
 import { billingOf, costOf, findPrice, priceTable, type Billing, type CallInfo, type UsageStore } from './usage.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { editPaths } from './tools/multi-edit.ts';
 
 /** Phase 81: 'security' = a security pass or a fix-branch run (src/security/). */
 export type RunKind = 'turn' | 'job' | 'team' | 'eval' | 'redteam' | 'security';
@@ -739,7 +740,8 @@ export function sumCalls(calls: ModelCall[]): { in: number; out: number; usd: nu
 
 /** Files a call names (relative workspace paths), for file tools; shell and git are covered by the workspace ref. */
 export function filesNamed(name: string, args: Record<string, unknown>): string[] {
-  if (name === 'write_file' || name === 'edit_file' || name === 'apply_patch') {
+  if (name === 'edit_file') return editPaths(args).map((p) => p.slice(0, 300));
+  if (name === 'write_file' || name === 'apply_patch') {
     const p = args.path ?? args.file;
     return typeof p === 'string' && p ? [p.slice(0, 300)] : [];
   }
@@ -774,7 +776,7 @@ export function readHead(dir: string): { head?: string; branch?: string } {
 }
 
 /** Tools after which the workspace manifest is taken again (the recorder and R1C's Project now). */
-export const WORKSPACE_TOOLS = /^(shell|write_file|edit_file|apply_patch|delegate_task)$|^git_/;
+export const WORKSPACE_TOOLS = /^(shell|write_file|edit_file|apply_patch|delegate_task|code_rename|code_actions)$|^git_/;
 
 const GIT_READONLY = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.pager=cat', '-c', 'diff.external=', '-c', 'credential.helper=', '-c', 'core.untrackedCache=false'];
 const MAX_DIRTY = 200;

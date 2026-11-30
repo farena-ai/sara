@@ -8,6 +8,7 @@
 // local mode keeping pictures on local models, the localhost-job rule and "ask once per site", the
 // install card for web-only users, the shared page agent, and the page (settings, tips, translations).
 import assert from 'node:assert/strict';
+import { normLean } from '../src/lean.ts';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { readFileSync } from 'node:fs';
@@ -513,6 +514,8 @@ test('never for other apps, groups, work channels, partners or the demo; members
     await fakeDevice(e, token);
     await until(() => Boolean(e.hub.hello(id)));
     const names = () => (e.app.requests.at(-1)?.tools ?? []).map((t) => t.name);
+    // Where the computer tools may appear, not the lean list (more built-in tools can make a plain "hi" lean).
+    e.app.settings.update({ lean: normLean({ tools: { mode: 'off' } }) } as never);
     const conv = e.app.store.createConversation({ title: 'x', mode: 'chat' });
     await drain(runTurn(e.app, conv.id, 'hi'));
     assert.ok(names().includes('pc_browser_open') && names().includes('pc_devices'), names().join(','));

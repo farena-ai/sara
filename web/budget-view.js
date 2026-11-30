@@ -96,6 +96,13 @@ export function budgetCard(state, { onContinue } = {}) {
     card.append(ul);
   }
   if (state.kept?.length) card.append(el('p', 'small', `${t('Kept:')} ${state.kept.slice(0, 12).join(', ')}`));
+  // T110 (G3): what is still open on the job's task list: what Continue picks up.
+  if (state.left?.length) {
+    card.append(el('p', 'small budget-label', t('Still on the list:')));
+    const ul = el('ul', 'budget-list small');
+    for (const d of state.left.slice(0, 12)) ul.append(el('li', '', d));
+    card.append(ul);
+  }
   card.append(budgetMeter(state));
   if (state.continued) {
     card.append(el('p', 'muted small', t('You gave it more: {amount}', { amount: amountWords(state.continued.more) })));

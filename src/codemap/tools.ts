@@ -291,4 +291,4 @@ export function createCodeTools(maps: () => CodeMaps | undefined): Tool[] {
 }
 
 /** Tools whose use means files in the workspace may have changed (the map looks again). */
-export const CHANGES_FILES = (name: string) => name === 'write_file' || name === 'edit_file' || name === 'shell' || name.startsWith('git_') || name === 'delegate_task' || name === 'apply_patch';
+export const CHANGES_FILES = (name: string) => name === 'write_file' || name === 'edit_file' || name === 'notebook_edit' || name === 'shell' || name.startsWith('git_') || name === 'delegate_task' || name === 'apply_patch' || name === 'code_rename' || name === 'code_actions';

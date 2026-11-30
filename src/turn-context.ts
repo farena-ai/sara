@@ -48,6 +48,7 @@ import { languageLine, talkLanguage } from './i18n.ts';
 import { ownerFocused } from './traits.ts';
 import { threadsNote } from './life.ts';
 import type { SteerState } from './turn-steps.ts';
+import { planMode, workPlanNotes } from './work-plan.ts';
 import type { turnMemory } from './turn-memory.ts';
 
 /** C1: what the context of a turn's steps keeps from step to step (the notes, the fold, Project now's manifest). */
@@ -163,6 +164,8 @@ export class StepContext {
     }
     // Phase 118: a goal round's or a loop tick's note from the app (step 0 only; never stored as his message).
     if (opts.persist?.note && e.step === 0) messages.push({ role: 'user', content: opts.persist.note });
+    // G3: Plan first (read and plan only) on every step; Go once, at the start.
+    messages.push(...workPlanNotes(planMode(conv, opts), e.step, e.s.ownerName));
     if (opts.resume && !opts.persist && !opts.replay && !opts.budgetMore && e.step === 0 && hist.messages.at(-1)?.role === 'assistant') {
       messages.push({ role: 'user', content: '[Note from the app: your last reply was cut off (stopped, an error, or a restart). Continue from exactly where it stopped. Do not repeat what you already wrote and do not apologize; just carry on.]' });
     }

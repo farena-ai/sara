@@ -375,7 +375,7 @@ export async function loadCoAuthor() {
     $('#ca-name').placeholder = r.coAuthor.name;
     $('#ca-email').value = r.saved.email ?? '';
     $('#ca-email').placeholder = r.coAuthor.email;
-    $('#ca-servers').textContent = r.servers.length ? t('Language servers on this computer: {list}.', { list: r.servers.map((s) => `${s.bin} ${s.found ? '✓' : '✗'}`).join(' · ') }) : '';
+    $('#ca-servers').textContent = r.servers.length ? t('Language servers on this computer: {list}.', { list: r.servers.filter((s) => s.found).map((s) => `${s.bin} ✓`).join(' · ') || t('none found') }) : '';
   } catch (err) {
     $('#ca-status').textContent = err.message;
   }

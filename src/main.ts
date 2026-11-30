@@ -6,6 +6,8 @@ import { asyncAutoBackupTick, beginBackupShutdown } from './backup-async.ts';
 //   --tailscale-status (JSON, for the installers' "How will you reach her?" question)
 import { ModelContextStore } from './model-context.ts';
 import { initialDeviceApproval } from './device-approval.ts';
+import { migrateLongRuns } from './long-runs.ts';
+import { workPlanTool } from './work-plan.ts';
 import { netFetch } from './net-guard.ts';
 import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -14,6 +16,7 @@ import { JobManager } from './jobs.ts';
 import { deliveryFor } from './delivery.ts';
 import { createCodingTools } from './tools/coding.ts';
 import { createBrowserTools } from './tools/browser.ts';
+import { createLookAt } from './tools/look-at.ts';
 import { PreviewManager } from './preview.ts';
 import { BrowserManager, findBrowser } from './browser.ts';
 import { BrowserSetup, setBrowserSetup } from './browser-setup.ts';
@@ -119,6 +122,7 @@ import { createReportProblemTool } from './tools/report-problem.ts';
 import { createEverydaySettingsTool } from './everyday-settings.ts';
 import { findToolsTool } from './lean.ts';
 import { createReviewTools } from './codereview.ts';
+import { createReviewPrTool, prHookListener } from './pr-review.ts';
 import { createIssueTool, IssueWatcher } from './issues.ts';
 import { createPlannerTools, PlannerStore, type Reminder } from './planner.ts';
 import { fileChannelChats } from './bridges/rooms.ts';
@@ -163,6 +167,7 @@ import { BACKUPS_DIR, backupName, createBackup, DEFAULT_BACKUP, restoreBackup, a
 import { appInfo } from './health.ts';
 import { DiscordBridge } from './bridges/discord.ts';
 import { McpManager } from './tools/mcp.ts';
+import { McpOAuth } from './mcp-oauth.ts';
 import { detectSandbox, lockDataDir, type SandboxInfo, type SandboxPreference } from './tools/sandbox.ts';
 import { effectiveEgress, isolationSettings, IsolationService, setIsolation } from './isolation.ts';
 import { setEgressSource } from './egress-run.ts';
@@ -522,8 +527,12 @@ if (process.argv.includes('--restore')) {
 }
 
 const sandboxPref = (process.env.SARA_SANDBOX ?? 'auto') as SandboxPreference;
+// G2: a data folder that already has settings is an existing install even without an owner yet.
+const hadSettings = existsSync(join(dataDir, 'settings.json'));
 const settings = new SettingsStore(dataDir);
 if (settings.get().deviceApproval === undefined) settings.update({ deviceApproval: initialDeviceApproval(existingInstall) });
+// G2: longer coding turns on models with no per-use cost: on for a first start; an existing install keeps its limits and gets one offer line.
+migrateLongRuns(settings, existingInstall || hadSettings);
 {
   const renamed = migrateProviderLabels(settings.get());
   if (renamed) settings.update({ providers: renamed.providers });
@@ -710,7 +719,8 @@ sandboxListeners.push((s) => {
   mainTools.unsandboxed = s.mode === 'none';
   console.log(`Tool sandbox: ${s.mode} (${s.detail})`);
 });
-const mcp = new McpManager(mainTools, { dataDir, sandbox, secrets: (name) => mcpSecrets(vault, name) });
+// G7 (T114): hosted tool servers sign in with OAuth; the tokens stay in the vault.
+const mcp = new McpManager(mainTools, { dataDir, sandbox, secrets: (name) => mcpSecrets(vault, name), oauth: new McpOAuth(vault) });
 // C4: tool-server events reach the owner's triggers; watched resources are subscribed on connect.
 mcp.onNotification = (server, method, params) => {
   const ev = mcpEventOf(server, method, params);
@@ -821,7 +831,7 @@ const hookManager = isDemo
   : (() => {
       const d = new DatabaseSync(join(dataDir, 'sara.db'));
       d.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
-      return new HookManager({ db: d, vault, scrub: (s) => redactor.redact(s), allowLocalTargets: process.env.SARA_HOOKS_LOCAL_TARGETS === '1', keepDays: () => settings.get().hooks?.keepDays ?? 14, onAccepted: (d) => broadcastEvent({ source: 'webhook', hookId: d.hookId, event: d.event, text: d.text, ...(d.deliveryId ? { id: d.deliveryId } : {}) }) });
+      return new HookManager({ db: d, vault, scrub: (s) => redactor.redact(s), allowLocalTargets: process.env.SARA_HOOKS_LOCAL_TARGETS === '1', keepDays: () => settings.get().hooks?.keepDays ?? 14, onAccepted: (d) => (broadcastEvent({ source: 'webhook', hookId: d.hookId, event: d.event, text: d.text, ...(d.deliveryId ? { id: d.deliveryId } : {}) }), prHookListener(d)) });
     })();
 let a2aServer: A2AServer | undefined;
 let a2aClient: A2AClient | undefined;
@@ -1254,11 +1264,15 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   if (settingsC instanceof CompanionSettings && accessOf) settingsC.sharedFrom = (k) => k === 'home' && accessOf().home === true;
   const tools = isMember ? new ToolRegistry([]) : main ? mainTools : new LinkedToolRegistry(mainTools);
   if (!isMember) tools.add(createWebSearchTool(() => searchConfig(settingsC, vault)));
+  // G3: the job's task list in coding chats (src/work-plan.ts).
+  tools.add(workPlanTool);
   // E7 (A2): a tool server's remembered choice covers its tools that have no setting of their own.
   if (!isMember) tools.policyFor = policyResolver(() => settingsC.get(), mcp);
   // R7: the owner's tool rules for household members (src/member-tools.ts), checked on every permission.
   if (isMember) tools.memberClamp = memberClampFor(() => space.member?.id);
   const store = new Store(join(dir, 'sara.db'));
+  // G7: a tool server's question is answered with the owner's own reply in this companion's chats.
+  if (!isMember) mcp.readRepliesFrom(store);
   // Phase 116 (BR2 §5.3): messages that waited when Sara stopped become 'stale': shown, never run by themselves.
   const pending = new PendingInputs(store.db);
   const stale = pending.markStale();
@@ -1658,13 +1672,14 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   };
   if (!isMember) {
     for (const t of createBrowserTools(app)) tools.add(t);
+    tools.add(createLookAt(app));
     for (const t of createGitHubTools(app)) tools.add(t);
     // C13: task worktrees and the pull-request helper; the language-server tools (read only).
     if (!isDemo) {
       app.worktrees = new Worktrees(store.db, () => app.now(), gitRunner(gitAuthorName(app.persona.name) ? { GIT_AUTHOR_NAME: gitAuthorName(app.persona.name)!, GIT_COMMITTER_NAME: gitAuthorName(app.persona.name)! } : {}));
       app.lsp = lspEngine;
       for (const t of createWorktreeTools(app)) tools.add(t);
-      for (const t of createLspTools(() => app.lsp)) tools.add(t);
+      for (const t of createLspTools(() => app.lsp, { writePermission: () => tools.permission('edit_file', app.settings.get().toolPermissions) })) tools.add(t);
     }
     // Phase 29: Home Assistant (off until the owner connects it).
     for (const t of createHomeTools(app)) tools.add(t);
@@ -1885,7 +1900,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     // U4.22 (docs/HEALTH.md): the private health log, each person's own (kids: KID_TOOLS keeps these off).
     for (const t of createHealthTools(() => app)) tools.add(t);
   }
-  if (!isMember) for (const t of createReviewTools(() => app)) tools.add(t);
+  if (!isMember) for (const t of [...createReviewTools(() => app), createReviewPrTool(() => app)]) tools.add(t);
   if (!isMember) tools.add(createIssueTool(() => app));
   const issueWatcher = isMember ? undefined : new IssueWatcher(app);
   // Phase 37: things to do together and shared lists.

@@ -462,7 +462,8 @@ export interface ManagerOptions {
   /** EC7: the Bot Framework JWT check for Teams bridge hooks (tests give a loopback stand-in). */
   botFramework?: BotFrameworkAuth;
   /** C4: every accepted delivery, for the "When this happens" triggers that name this hook. */
-  onAccepted?: (d: { hookId: string; deliveryId: string | null; event: string; text: string }) => void;
+  /** G12: also the parsed body, how it was signed and the hook's companion (a pull request review reads them). */
+  onAccepted?: (d: { hookId: string; deliveryId: string | null; event: string; text: string; body?: unknown; verify?: VerifyKind; app?: AppContext }) => void;
 }
 
 /** What a delivery would do or did (the test button and the log). */
@@ -913,7 +914,7 @@ export class HookManager {
     this.#answer(res, 202, { ok: true });
     this.#track(this.#act(inc, rowId));
     try {
-      this.opts.onAccepted?.({ hookId: hook.id, deliveryId, event, text: this.opts.scrub(text).slice(0, 12_000) });
+      this.opts.onAccepted?.({ hookId: hook.id, deliveryId, event, text: this.opts.scrub(text).slice(0, 12_000), body, verify: hook.verify, app: this.appFor(hook) });
     } catch {
       // a trigger never breaks a delivery
     }

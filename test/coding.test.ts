@@ -43,7 +43,7 @@ function setup(t: { after: (fn: () => void) => void }) {
 test('tools: approval defaults (look freely; run, commit, branch, push and delegate ask first)', (t) => {
   const { tools } = setup(t);
   const perms = Object.fromEntries(Object.entries(tools).map(([k, v]) => [k, v.defaultPermission]));
-  assert.deepEqual(perms, { start_job: 'ask', job_status: 'auto', stop_job: 'auto', git: 'auto', git_commit: 'ask', git_branch: 'ask', git_push: 'ask', delegate_task: 'ask' });
+  assert.deepEqual(perms, { start_job: 'ask', job_status: 'auto', stop_job: 'auto', job_input: 'auto', git: 'auto', git_commit: 'ask', git_branch: 'ask', git_push: 'ask', delegate_task: 'ask' });
   assert.equal(shq("it's"), `'it'\\''s'`);
 });
 

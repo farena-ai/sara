@@ -32,7 +32,7 @@ test('languages by extension, and the known servers (none bundled)', () => {
   assert.equal(languageOf('a.go'), 'go');
   assert.equal(languageOf('lib.rs'), 'rust');
   assert.equal(languageOf('README.md'), undefined);
-  assert.deepEqual(LSP_SERVERS.map((s) => s.bin), ['typescript-language-server', 'pyright-langserver', 'gopls', 'rust-analyzer']);
+  assert.deepEqual(LSP_SERVERS.map((s) => s.bin), ['typescript-language-server', 'pyright-langserver', 'gopls', 'rust-analyzer', 'clangd', 'jdtls', 'csharp-ls', 'intelephense', 'solargraph', 'lua-language-server']);
   assert.equal(findOnPath('surely-not-a-real-program-c13', { PATH: dir }), undefined);
 });
 
@@ -69,7 +69,7 @@ test('tools: graceful without a server, and paths stay inside the workspace', as
   const none = new LspEngine({ resolve: () => undefined });
   engines.push(none);
   const tools = createLspTools(() => none);
-  assert.deepEqual(tools.map((t) => t.spec.name), ['code_diagnostics', 'code_definition', 'code_references', 'code_hover']);
+  assert.deepEqual(tools.map((t) => t.spec.name), ['code_diagnostics', 'code_definition', 'code_references', 'code_hover', 'code_rename', 'code_actions']);
   assert.ok(tools.every((t) => t.defaultPermission === 'auto'));
   const ctx = { workspaceDir: ws, signal: AbortSignal.timeout(5000), sandbox: { mode: 'none' as const, network: false, detail: '' } };
   const out = await tools[0].run({ path: 'src/a.ts' }, ctx);

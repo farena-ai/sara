@@ -131,7 +131,7 @@ test('routes: start, discard needs confirm, Open PR pushes and opens through Git
 test('co-author setting: GET defaults, PUT cleans', async () => {
   const r = await api('/coding-depth');
   assert.deepEqual(r.json.coAuthor, { on: true, name: 'Sara', email: 'sara@noreply.sara.invalid' });
-  assert.equal(r.json.servers.length, 4);
+  assert.equal(r.json.servers.length, 10, 'G10: ten known servers (four before)');
   const p = await api('/coding-depth', 'PUT', { coAuthor: { on: false, name: 'Robo', email: 'robo@example.com' } });
   assert.deepEqual(p.json.coAuthor, { on: false, name: 'Robo', email: 'robo@example.com' });
   await api('/coding-depth', 'PUT', { coAuthor: { on: true, name: '', email: '' } });

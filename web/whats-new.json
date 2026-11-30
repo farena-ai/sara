@@ -2,6 +2,47 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.60.0",
+   "date": "2026-11-30",
+   "title": "See any file, plan first, longer coding runs",
+   "items": [
+    {
+     "id": "3-60-0-hosted-tool-servers-mcp-over",
+     "kind": "new",
+     "text": "Hosted tool servers (MCP over an address, like Linear's or GitHub's) can be signed in to: Sign in on the server's card opens the provider's own page.",
+     "try": [
+      "mcp-signin"
+     ]
+    },
+    {
+     "id": "3-60-0-coding-replies-run-until-the",
+     "kind": "new",
+     "text": "Coding replies run until the job is done: up to 120 steps and 1,000,000 tokens on a new install, on models with no per-use cost."
+    },
+    {
+     "id": "3-60-0-plan-first-in-coding-chats",
+     "kind": "new",
+     "text": "Plan first in coding chats (/plan or + → Plan first…): she only reads and searches, writes the plan, and one Go under her reply runs it with the usual approvals."
+    },
+    {
+     "id": "3-60-0-in-coding-chats-she-keeps",
+     "kind": "new",
+     "text": "In coding chats she keeps a task list for the job (done, doing, open) as one quiet checklist inside the run, and chat apps show it in her progress message."
+    },
+    {
+     "id": "3-60-0-she-can-read-any-file",
+     "kind": "new",
+     "text": "She can read any file in a coding project: pictures (she looks at them, or her picture model describes them), PDF, Word, Excel.",
+     "link": "#view=library"
+    },
+    {
+     "id": "3-60-0-in-coding-she-can-make",
+     "kind": "new",
+     "text": "In coding, she can make several changes across one or more files in one step; they land together or not at all."
+    }
+   ]
+  },
+  {
    "version": "3.59.0",
    "date": "2026-11-30",
    "title": "Her name and the app's name, kept apart",
@@ -273,54 +314,6 @@
      "id": "3-54-0-getting-starteds-model-step-sets",
      "kind": "new",
      "text": "Getting started's model step sets up Ollama and the right models for you with the same \"Set it up for me\" as the first-run guide, instead of sending you to ollama.com."
-    }
-   ]
-  },
-  {
-   "version": "3.53.0",
-   "date": "2026-11-29",
-   "title": "Back in without the server, and her day follows yours",
-   "items": [
-    {
-     "id": "3-53-0-lost-your-token-on-the",
-     "kind": "new",
-     "text": "\"Lost your token?\" on the sign-in page gets you back in without the server, with a recovery code, an email link or a code in her Telegram or Discord chat.",
-     "link": "#view=settings:ab-mail",
-     "owner": true,
-     "try": [
-      "recovery-codes"
-     ]
-    },
-    {
-     "id": "3-53-0-when-the-owner-token-is",
-     "kind": "new",
-     "text": "When the owner token is reset from the sign-in page, every signed-in device and her chat are told when and from where.",
-     "try": [
-      "recovery-codes"
-     ]
-    },
-    {
-     "id": "3-53-0-with-a-passkey-and-no",
-     "kind": "new",
-     "text": "With a passkey and no token at hand, Settings → Devices and sign-in can now make a new owner token confirmed with the passkey.",
-     "try": [
-      "recovery-codes"
-     ]
-    },
-    {
-     "id": "3-53-0-your-day-settings-you-about",
-     "kind": "new",
-     "text": "Your day (Settings → You → About you) holds your work and sleep hours for every companion: Days, Evenings, Night shift or your own hours for each weekday."
-    },
-    {
-     "id": "3-53-0-suggest-my-next-message-when",
-     "kind": "new",
-     "text": "Suggest my next message: when she has just answered in a project, coding or task chat, your likely next message shows greyed in the message box."
-    },
-    {
-     "id": "3-53-0-group-chats-can-be-linked",
-     "kind": "new",
-     "text": "Group chats can be linked to a Telegram group or a Discord channel her bot is in (the group chat's settings, Linked chats)."
     }
    ]
   }

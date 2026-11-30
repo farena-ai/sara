@@ -723,15 +723,15 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 **How do I let her search the web?**
 
-1. Pick a Search service.
-2. Paste its API key if it needs one.
+1. Press Set up search on this computer, or pick a Search service and paste its key.
+2. The line at the top says which search is in use.
 3. Ask her to look something up.
 
 ▶ [Watch it (13 s)](media/howto/ab-search-on.webm)
 
 **How do I search without a key?**
 
-1. Pick a service marked Free · no key.
+1. With Docker or Podman running, press Set up search on this computer.
 2. Or run your own SearXNG and paste its URL.
 
 ### Data sources

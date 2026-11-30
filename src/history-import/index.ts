@@ -15,7 +15,9 @@ import { historyParts, memorySettings, summarizeConversation } from '../memory-w
 import { looksLikeChatGPT, parseChatGPT } from './chatgpt.ts';
 import { looksLikeClaude, parseClaude } from './claude.ts';
 import { exportNotes, type ExportNote } from './notes.ts';
-import { type HistorySource, type ParsedExport, type SkipCounts, SOURCE_CHANNEL, SOURCE_NAME } from './types.ts';
+import { looksLikeClaudeCode, looksLikeCodex, parseClaudeCode, parseCodex, type SessionFile } from './sessions.ts';
+import { type HistorySource, noSkips, type ParsedExport, type SkipCounts, SOURCE_CHANNEL, SOURCE_NAME } from './types.ts';
+import { type ChatExport, importChatExport, isChatExport, readChatExport, scrubSecrets } from '../chat-export.ts';
 
 export { SOURCE_CHANNEL, SOURCE_NAME } from './types.ts';
 
@@ -46,7 +48,18 @@ export function readExport(bytes: Buffer, now: Date): ParsedExport {
     }
   };
   if (head.startsWith('[') || head.startsWith('{')) {
-    const v = parse(bytes.toString('utf8'), false);
+    const text = bytes.toString('utf8');
+    let v: unknown;
+    try {
+      v = parse(text, false);
+    } catch (err) {
+      // T117: one JSON object per line: a Claude Code or Codex session file.
+      if (!head.startsWith('{')) throw err;
+      return readSessions([{ name: 'session.jsonl', lines: parse(text, true) as unknown[] }], now);
+    }
+    if (isChatExport(v)) return readChats([v], now);
+    // A session file of a single line parses as one object.
+    if (v && !Array.isArray(v) && !('conversations' in (v as object)) && (looksLikeClaudeCode([v]) || looksLikeCodex([v]))) return readSessions([{ name: 'session.jsonl', lines: [v] }], now);
     lists.push(Array.isArray(v) ? v : (v as { conversations?: unknown }).conversations);
   } else {
     const zip = openZip(bytes, ZIP_LIMITS);
@@ -56,6 +69,14 @@ export function readExport(bytes: Buffer, now: Date): ParsedExport {
       return e && e.size <= 64 * 1024 * 1024 ? zip.read(n).toString('utf8') : undefined;
     };
     const names = [...zip.entries.keys()].filter((n) => CONVERSATIONS_FILE.test(n) && !/__MACOSX\//.test(n)).sort();
+    if (!names.length) {
+      // T117: a zip of coding session files (Claude Code, Codex), or of chats exported from here.
+      const files = [...zip.entries.keys()].filter((n) => /\.jsonl?$/i.test(n) && !/__MACOSX\//.test(n) && (zip.get(n)?.size ?? 0) <= MAX_JSON_BYTES).sort();
+      const sessions = files.filter((n) => /\.jsonl$/i.test(n)).map((n) => ({ name: n, lines: parse(zip.read(n).toString('utf8'), true) as unknown[] }));
+      if (sessions.some((f) => looksLikeClaudeCode(f.lines) || looksLikeCodex(f.lines))) return readSessions(sessions, now);
+      const chats = files.filter((n) => /\.json$/i.test(n)).map((n) => safeJson(zip.read(n).toString('utf8'))).filter(isChatExport);
+      if (chats.length) return readChats(chats, now);
+    }
     if (!names.length) throw new ReadError('No conversations.json in this file. Upload the .zip that ChatGPT or Claude emailed you (Export data).');
     for (const n of names) {
       const e = zip.get(n)!;
@@ -72,6 +93,42 @@ export function readExport(bytes: Buffer, now: Date): ParsedExport {
   if (lists.some(looksLikeClaude)) return withNotes(parseClaude(lists, now));
   if (lists.every((l) => Array.isArray(l) && !l.length)) throw new ReadError('This export has no conversations in it.');
   throw new ReadError("This doesn't look like a ChatGPT or Claude export. Upload the .zip from Settings → Data controls → Export (ChatGPT) or Settings → Privacy → Export data (Claude).");
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** T117: Claude Code or Codex session files (each file is one source; the kind most files are wins). */
+function readSessions(files: SessionFile[], now: Date): ParsedExport {
+  const cc = files.filter((f) => looksLikeClaudeCode(f.lines));
+  const cx = files.filter((f) => !looksLikeClaudeCode(f.lines) && looksLikeCodex(f.lines));
+  if (!cc.length && !cx.length) throw new ReadError("This doesn't look like a Claude Code or Codex session file (one JSON line per step).");
+  return cc.length >= cx.length ? parseClaudeCode(cc, now) : parseCodex(cx, now);
+}
+
+/** T117: chats exported from here (Export this chat → JSON), brought back whole. */
+function readChats(list: unknown[], now: Date): ParsedExport {
+  let chats: ChatExport[];
+  try {
+    chats = list.map((v) => readChatExport(v, now));
+  } catch (err) {
+    throw new ReadError((err as Error).message);
+  }
+  const conversations = chats.map((c) => ({
+    sourceId: c.chat.id,
+    title: c.chat.title,
+    createdAt: c.chat.createdAt,
+    updatedAt: c.chat.updatedAt,
+    messages: c.messages.filter((m) => m.role !== 'tool').map((m) => ({ role: m.role as 'user' | 'assistant', text: m.text, createdAt: m.at })),
+  }));
+  const skipped = noSkips();
+  skipped.emptyConversations = conversations.filter((c) => !c.messages.length).length;
+  return { source: 'sarachat', conversations: conversations.filter((c) => c.messages.length), skipped, chats };
 }
 
 export interface HistoryPreview {
@@ -213,7 +270,7 @@ export class HistoryImporter {
     const channel = SOURCE_CHANNEL[parsed.source];
     const convs = parsed.conversations;
     const times = convs.flatMap((c) => [c.createdAt, c.messages.at(-1)!.createdAt]).sort();
-    const already = convs.filter((c) => app.store.firstChannelConversation(channel, c.sourceId)).length;
+    const already = convs.filter((c) => (parsed.source === 'sarachat' ? app.store.getConversation(c.sourceId) : app.store.firstChannelConversation(channel, c.sourceId))).length;
     const id = randomUUID();
     const preview: HistoryPreview = {
       id,
@@ -301,18 +358,26 @@ export class HistoryImporter {
     try {
       for (let i = 0; i < convs.length; i++) {
         const c = convs[i];
-        if (app.store.firstChannelConversation(channel, c.sourceId)) {
+        if (parsed.source === 'sarachat') {
+          // T117: a chat exported from here comes back whole (steps too), as a chat of its own.
+          const chat = parsed.chats?.find((x) => x.chat.id === c.sourceId);
+          if (!chat || importChatExport(app, chat).already) this.#status.skippedExisting++;
+          else this.#status.imported++;
+        } else if (app.store.firstChannelConversation(channel, c.sourceId)) {
           this.#status.skippedExisting++;
         } else {
           const r = app.store.insertImported({
-            title: c.title,
+            title: c.coding ? scrubSecrets(app.redactor, c.title) : c.title,
             channel,
             channelKey: c.sourceId,
             createdAt: c.createdAt,
             updatedAt: c.updatedAt,
-            archived: true,
+            // T117: a coding session is a coding chat in its project (not archived, so it shows there).
+            archived: !c.coding,
             from: parsed.source,
-            messages: c.messages.map((m) => ({ role: m.role, content: m.text, createdAt: m.createdAt, ...(m.attachments ? { attachments: m.attachments } : {}) })),
+            ...(c.coding ? { mode: 'coding' as const, projectId: projectFor(app, c.coding.project) } : {}),
+            // T117: coding sessions often hold keys and tokens (env dumps, configs): scrubbed on the way in.
+            messages: c.messages.map((m) => ({ role: m.role, content: c.coding ? scrubSecrets(app.redactor, m.text) : m.text, createdAt: m.createdAt, ...(m.attachments ? { attachments: m.attachments } : {}) })),
           });
           // The everyday memory worker leaves these alone: learning is this job's (rate-limited) work.
           app.memory?.setState(r.id, { summarizedThrough: r.lastId, lastError: null });
@@ -584,6 +649,16 @@ export class HistoryImporter {
 
   hasFile(path: string): boolean {
     return existsSync(path);
+  }
+}
+
+/** T117: the project a coding session is filed in (found or made by its folder's name). */
+function projectFor(app: AppContext, name: string | null): number | null {
+  if (!name || !app.planner) return null;
+  try {
+    return app.planner.projectId(name);
+  } catch {
+    return null;
   }
 }
 

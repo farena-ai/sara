@@ -9,7 +9,8 @@
 // It is fed the turn's ChatEvents but only ever looks at event types, tool names, statuses and the
 // web step line's verbs (web/step-words.js): never tool output, arguments, commands, URLs, model
 // text or approval details. Every line is scrubbed by the redactor and dropped if it trips the
-// minors check. Edits go through the send pacer (B2) at the lowest priority, at most one every
+// minors check. G3: the one exception is the job's task list (work_plan's card), whose steps only the
+// owner sees (others get "Task list: 2 of 5 done"), scrubbed and checked the same way. Edits go through the send pacer (B2) at the lowest priority, at most one every
 // `intervalMs`, never with unchanged text; three failed edits in a row switch it off for the turn.
 // When the turn ends, one last edit turns it into a summary line (or it is deleted).
 import { en, tr } from '../i18n.ts';
@@ -80,7 +81,7 @@ export function clockTime(ms: number): string {
 }
 
 /** The final line of a progress message (also written at start-up for one a restart left open). */
-export function finalLine(o: Outcome, steps: number, elapsedMs: number, lang: string, owner: boolean, notes = 0): string {
+export function finalLine(o: Outcome, steps: number, elapsedMs: number, lang: string, owner: boolean, notes = 0, left = 0): string {
   const t = (s: string, p?: Record<string, unknown>) => tr(s, lang, p);
   // Phase 116: "· 1 note from you" when he steered.
   const more = notes === 1 ? ` · ${t(en('1 note from you'))}` : notes > 1 ? ` · ${t(en('{n} notes from you'), { n: notes })}` : '';
@@ -91,7 +92,8 @@ export function finalLine(o: Outcome, steps: number, elapsedMs: number, lang: st
     case 'stopped':
       return `⏹ ${steps === 1 ? t(en('Stopped after 1 step')) : t(en('Stopped after {n} steps'), { n: steps })}`;
     case 'budget':
-      return `💰 ${t(en('Budget reached after {n} steps'), { n: steps })}`;
+      // G3: the Continue line names what is left on the job's task list (the count; the reply names them).
+      return `💰 ${t(en('Budget reached after {n} steps'), { n: steps })}${left ? ` · ${left === 1 ? t(en('1 step left on the list')) : t(en('{n} steps left on the list'), { n: left })}` : ''}`;
     case 'restart':
       return `⏹ ${t(en('Interrupted ({brand} restarted)'))}`;
     case 'error':
@@ -121,6 +123,8 @@ export class ProgressMessage {
   #budget = false;
   /** Phase 116: steers taken in this turn ("· 1 note from you" on the final line). */
   #notes = 0;
+  /** G3: the job's task list (work_plan), shown above the steps. */
+  #plan: { text: string; state: 'todo' | 'doing' | 'done' }[] | undefined;
   /** Phase 117: live edits sent (the final one is not counted). */
   #edits = 0;
   /** Every text sent (create and edits, in order), for tests and the run view. */
@@ -172,6 +176,8 @@ export class ProgressMessage {
       // Phase 116 (§5.8): the guard's refusal arrives as a denied result after loop_guard; its line stays.
       if (s && s.status !== 'guard') s.status = ev.status;
       this.#header = 'thinking';
+      // G3: the task list's own card (the list as she keeps it).
+      if (ev.name === 'work_plan' && ev.status === 'ok' && ev.card?.kind === 'plan') this.#plan = ev.card.items;
     } else if (ev.type === 'steer') {
       // Phase 116 (BR2 §5.4): his note was taken at the safe point.
       this.#steps.push({ id: `steer-${ev.messageId}`, name: 'steer', now: '', done: '', status: 'note' });
@@ -221,13 +227,32 @@ export class ProgressMessage {
       return `✅ ${s.done}${x}`;
     };
     let lines = groups.map(lineOf);
-    if (lines.length > MAX_LINES) {
-      const hidden = lines.length - (MAX_LINES - 1);
-      lines = [`… ${t(en('and {n} earlier steps'), { n: hidden })}`, ...lines.slice(-(MAX_LINES - 1))];
+    // G3: with a task list, fewer step lines (the list says where she is).
+    const plan = this.#planLines();
+    const max = plan.length ? 3 : MAX_LINES;
+    if (lines.length > max) {
+      const hidden = lines.length - (max - 1);
+      lines = [`… ${t(en('and {n} earlier steps'), { n: hidden })}`, ...lines.slice(-(max - 1))];
     }
+    lines = [...plan, ...lines];
     if (this.#lastLive()) lines.push(`… ${t(en('and more steps'))}`);
     const safe = lines.map((l) => this.#o.scrub(l)).filter((l) => !minorSexualMatch(l, { others: true }));
     return [head, ...safe].join('\n');
+  }
+
+  /**
+   * G3: the task list as one quiet checklist: the owner sees its steps (her words about his job), anyone
+   * else only how far it is (no model text in a shared room).
+   */
+  #planLines(): string[] {
+    const items = this.#plan;
+    if (!items?.length) return [];
+    const t = (s: string, p?: Record<string, unknown>) => tr(s, this.#o.lang, p);
+    const done = items.filter((i) => i.state === 'done').length;
+    const head = `📋 ${t(en('Task list: {done} of {n} done'), { done, n: items.length })}`;
+    if (!this.#o.owner) return [head];
+    const shown = items.slice(0, 8).map((i) => `${i.state === 'done' ? '☑' : i.state === 'doing' ? '▸' : '☐'} ${i.text.slice(0, 80)}`);
+    return [head, ...shown, ...(items.length > 8 ? [`… ${t(en('and {n} more on the list'), { n: items.length - 8 })}`] : [])];
   }
 
   /**
@@ -248,7 +273,7 @@ export class ProgressMessage {
     await this.#editing;
     if (!this.#ref) return;
     const ref = this.#ref;
-    const text = finalLine(outcome, this.steps, elapsed, this.#o.lang, this.#o.owner, this.#notes);
+    const text = finalLine(outcome, this.steps, elapsed, this.#o.lang, this.#o.owner, this.#notes, this.#plan?.filter((i) => i.state !== 'done').length ?? 0);
     const wait = this.#lastEditAt + this.#o.intervalMs - this.#clock.now();
     if (wait > 0) await sleepOn(this.#clock, wait);
     // A plain reply (no steps, nothing to note) leaves no "Done · 0:23" line behind: it only said she was writing.

@@ -23,12 +23,17 @@ export function sandboxVerified(rec) {
 /** True when a clean checks chip covers the file this step wrote. */
 export function checksVerified(step, chip) {
   if (!chip || chip.state !== 'clean' || !WRITE_TOOLS.has(step?.name) || step?.status !== 'ok') return false;
-  const path = normPath(step.args?.path);
-  if (!path) return false;
-  return (Array.isArray(chip.files) ? chip.files : []).some((f) => {
+  // G9: a list of edits is verified when the chip covers every file it changed.
+  const top = normPath(step.args?.path);
+  const listed = Array.isArray(step.args?.edits) ? step.args.edits.map((e) => normPath(e?.path) || top) : [];
+  if (listed.length && step.args?.old_string) listed.unshift(top);
+  const paths = [...new Set(listed.length ? listed : [top])];
+  if (!paths.length || paths.some((p) => !p)) return false;
+  const files = Array.isArray(chip.files) ? chip.files : [];
+  return paths.every((path) => files.some((f) => {
     const n = normPath(f);
     return Boolean(n) && (n === path || n.endsWith(`/${path}`) || path.endsWith(`/${n}`));
-  });
+  }));
 }
 
 /** What verified one step ({ by: 'sandbox' | 'checks', … }), or null: a plain done. */

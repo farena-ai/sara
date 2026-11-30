@@ -521,6 +521,7 @@ export class StoreInstaller {
       app.mcp?.stop(row.local_ref);
       app.settings.update({ mcpServers: (app.settings.get().mcpServers ?? []).filter((x) => x.name !== row.local_ref) });
       app.vault.delete(mcpVaultKey(row.local_ref));
+      app.mcp?.oauth?.forget(row.local_ref);
     }
     this.d.installs.delete(item);
   }

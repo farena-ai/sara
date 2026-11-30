@@ -774,8 +774,8 @@
    "id": "on",
    "q": "How do I let her search the web?",
    "steps": [
-    "Pick a Search service.",
-    "Paste its API key if it needs one.",
+    "Press Set up search on this computer, or pick a Search service and paste its key.",
+    "The line at the top says which search is in use.",
     "Ask her to look something up."
    ],
    "show": "#search-provider"
@@ -784,9 +784,10 @@
    "id": "free",
    "q": "How do I search without a key?",
    "steps": [
-    "Pick a service marked Free · no key.",
+    "With Docker or Podman running, press Set up search on this computer.",
     "Or run your own SearXNG and paste its URL."
-   ]
+   ],
+   "show": "#search-local-go"
   }
  ],
  "ab-data": [

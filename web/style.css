@@ -3269,3 +3269,7 @@ dialog#mx-editor:not(#_) { width: min(1180px, 96vw); max-height: 94vh; overflow:
   .mtest-job { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
   .job-row .mtest-row-score { grid-column: auto; }
 }
+/* G7 (T114): a hosted tool server's sign-in row on its card. */
+.mcp-signin { display: grid; gap: var(--s-1); }
+.mcp-signin .row small { flex: 1; }
+.mcp-signin-own { display: grid; gap: var(--s-1); }

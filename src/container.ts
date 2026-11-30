@@ -126,6 +126,8 @@ export interface ContainerSpec {
   workdir?: string;
   /** `sara-eg-…-proxy:<IPv4>` (Podman's internal networks have no DNS, so the proxy is named here). */
   hosts?: string[];
+  /** G4: keep stdin open (`-i`): a background job she can type into. */
+  interactive?: boolean;
   argv: string[];
 }
 
@@ -156,6 +158,7 @@ export function containerRunArgv(s: ContainerSpec): string[] {
   const mounts = (s.mounts ?? []).map((m) => `type=bind,source=${hostPath(m.src)},target=${innerPath(m.dest)}${m.rw ? '' : ',readonly'}`);
   return [
     'run', '--rm', '--init', '--pull=never', '--name', s.name,
+    ...(s.interactive ? ['-i'] : []),
     ...(s.network === 'default' ? [] : ['--network', s.network]),
     ...(s.hosts ?? []).flatMap((h) => ['--add-host', h]),
     '--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,size=512m',

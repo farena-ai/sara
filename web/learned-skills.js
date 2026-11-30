@@ -7,6 +7,9 @@
 //   "A fix for …?"        the diff to a skill she used, with why (the step that failed and the one
 //                         that worked, or your own words), and Apply / Edit / Dismiss. Applying keeps
 //                         the old version (Skills → open the skill → Versions to undo).
+//   "Changed skill: …"    G16: in coding, a fix from a failed step and the one that worked is made at
+//                         once: the same line as when she changes a skill herself, with Open skill and
+//                         Undo (the version before back, or a Store/plugin skill's copy to the trash).
 // And on Settings → Skills & tools → Skills: "Skills she learns" (the switches, the count before she
 // offers, how far back she looks, offers per day) and the cards still waiting for an answer.
 import { currentIdentity, serverText, t } from './naming.js';
@@ -162,6 +165,34 @@ function fixBody(card, f, redraw) {
   card.append(row);
 }
 
+// G16: a fix she made at once: "Changed skill: name", why, Open skill · Undo.
+function nowBody(card, f, redraw) {
+  const now = f.evidence.now;
+  const head = el('p', 'lsk-title', t('Changed skill: {name}', { name: now.name }));
+  card.append(head);
+  if (f.evidence?.failing) card.append(el('p', 'lsk-what small', t('A step failed and another one worked: {bad} → {good}', { bad: f.evidence.failing.step ?? '', good: f.evidence?.worked?.step ?? '' })));
+  if (f.status === 'undone') {
+    card.append(el('p', 'lsk-done small muted', t('Undone: back to the version before.')));
+    return;
+  }
+  const box = el('span', 'skill-saved-acts');
+  const open = el('a', 'step-link small', t('Open skill'));
+  open.href = '/#view=settings:ab-skills';
+  const undo = btn(t('Undo'), 'step-link small linkish', async (b) => {
+    b.disabled = true;
+    try {
+      await api(`/skills/learning/fixes/${f.id}`, { method: 'POST', body: { action: 'undo' } });
+      await redraw();
+      void loadSkills();
+    } catch (err) {
+      b.disabled = false;
+      box.append(el('span', 'small muted', ` ${err.message}`));
+    }
+  });
+  box.append(open, ' ', undo);
+  head.append(' ', box);
+}
+
 // ---------------------------------------------------------------------------------------------
 // One card (chat or settings)
 // ---------------------------------------------------------------------------------------------
@@ -176,6 +207,11 @@ function cardFor(kind, id) {
       v = await api(`/skills/learning/${kind === 'offer' ? 'offers' : 'fixes'}/${id}`);
     } catch (err) {
       card.replaceChildren(el('p', 'muted small', err.status === 404 ? t('This card is gone.') : err.message));
+      return;
+    }
+    if (kind === 'fix' && v.evidence?.now) {
+      card.replaceChildren();
+      nowBody(card, v, redraw);
       return;
     }
     const title = kind === 'offer' ? t('{name}: make this a skill?', { name: herName() }) : t('{name}: a fix for the skill “{skill}”?', { name: herName(), skill: v.name });

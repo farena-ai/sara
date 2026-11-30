@@ -202,7 +202,9 @@ test('step line: built from the stream events and the stored tool messages; repl
 test('result cards: from the tool result data only, one drawer per card kind, safe links', () => {
   const kinds = [...readFileSync(join(ROOT, 'src', 'cards.ts'), 'utf8').matchAll(/\| \{ kind: '(\w+)'/g)].map((m) => m[1]);
   assert.ok(kinds.length >= 11, kinds.join());
-  for (const k of kinds) assert.ok(k === 'file' ? /function files\(list\)/.test(cards) : new RegExp(`const DRAW = \\{[^}]*\\b${k}\\b`).test(cards), `card kind ${k} is drawn`);
+  // G3: the task list is drawn inside the run by web/work-plan.js, not as a card under the reply.
+  const plan = readFileSync(join(ROOT, 'web', 'work-plan.js'), 'utf8');
+  for (const k of kinds) assert.ok(k === 'file' ? /function files\(list\)/.test(cards) : k === 'plan' ? /card\?\.kind !== 'plan'/.test(plan) : new RegExp(`const DRAW = \\{[^}]*\\b${k}\\b`).test(cards), `card kind ${k} is drawn`);
   assert.doesNotMatch(cards, /innerHTML|insertAdjacentHTML/);
   assert.match(cards, /if \(!\/\^https\?:\\\/\\\/\/i\.test\(r\.url\)\) continue;/);
   assert.match(cards, /a\.rel = 'noopener noreferrer';/);

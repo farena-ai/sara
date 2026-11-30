@@ -122,7 +122,7 @@ export interface Family {
 
 /** Built-in families by name prefix (a tool may set `family` itself; this is the fallback). */
 const PREFIX_FAMILIES: [RegExp, string, string][] = [
-  [/^(list_dir|read_file|write_file|edit_file|search)$/, 'files', 'files'],
+  [/^(list_dir|read_file|write_file|edit_file|search|find_files)$/, 'files', 'files'],
   [/^shell$/, 'shell', 'commands'],
   [/^(web_fetch|web_search|research_start)$/, 'web', 'web'],
   [/^records_report$/, 'records', 'public records'],
@@ -146,10 +146,12 @@ const PREFIX_FAMILIES: [RegExp, string, string][] = [
   [/^self_code_fix$/, 'selfcode', 'changing her own code'],
   // E5: the decision helper and side-by-side comparisons (src/decisions.ts).
   [/^(decide|decision_(list|record|review)|compare)$/, 'decisions', 'decisions'],
-  [/^(start_job|stop_job|job_status|delegate_task)$/, 'jobs', 'background jobs'],
+  [/^(start_job|stop_job|job_status|job_input|delegate_task)$/, 'jobs', 'background jobs'],
   [/^git(_|$)/, 'git', 'git'],
   [/^preview_/, 'preview', 'preview'],
-  [/^browser_/, 'browser', 'testing browser'],
+  [/^(browser_|look_at$)/, 'browser', 'testing browser'],
+  // G8: Jupyter notebooks (read_file reads them; these change and run them).
+  [/^(notebook_edit|run_notebook)$/, 'notebook', 'notebooks'],
   [/^pc_/, 'computer', 'your computer'],
   [/^phone_(camera|location|screen)$/, 'phone', 'your phone'],
   // E4: teams, odds comparison, the bet log and the odds calculator.
@@ -164,7 +166,7 @@ const PREFIX_FAMILIES: [RegExp, string, string][] = [
   [/^home_/, 'home', 'Home Assistant'],
   [/^(share_photo|take_photo|change_outfit)$/, 'photos', 'photos'],
   [/^tune_personality$/, 'personality', 'personality'],
-  [/^(review_code|redteam_)/, 'review', 'code review'],
+  [/^(review_code|review_pr|redteam_)/, 'review', 'code review'],
   [/^(starter_create|project_note)$/, 'starter', 'starters'],
   [/^shared_list$/, 'shared', 'shared lists'],
   // F7: pointing at a passage while reading together (only listed while a passage is shared).
@@ -265,7 +267,7 @@ export const tokensOf = (tools: { spec: ToolSpec }[]): number => tools.reduce((n
 // ---------------------------------------------------------------------------------------------
 
 export const CORE_CHAT = ['todo', 'note', 'remind', 'recall', 'session_context', 'library', 'send_file', 'make_document', 'share_photo', 'person_lookup', 'skill_use', 'settings_guide', 'web_fetch', 'web_search', 'research_start', 'ask_choice', 'ask_everything'] as const;
-export const CORE_CODING = ['list_dir', 'read_file', 'write_file', 'edit_file', 'search', 'shell', 'code_map', 'code_find', 'code_refs', 'git', 'git_commit', 'start_job', 'web_fetch', 'skill_use', 'todo', 'remind', 'session_context'] as const;
+export const CORE_CODING = ['list_dir', 'read_file', 'write_file', 'edit_file', 'search', 'find_files', 'shell', 'code_map', 'code_find', 'code_refs', 'git', 'git_commit', 'start_job', 'job_input', 'web_fetch', 'skill_use', 'todo', 'remind', 'session_context', 'work_plan'] as const;
 /** Tools whose absence could leave something running or reachable: always offered when eligible. */
 export const SAFETY_PINS = ['stop_job', 'job_status', 'preview_stop', 'ssh_revoke_key', 'ssh_forget_password', 'safety_report'] as const;
 const SAFETY_SET = new Set<string>(SAFETY_PINS);
@@ -290,6 +292,7 @@ export const CHECKUP_REF = /#\s?\d{1,2}\b|\bs\d{1,2}\b|\b(?:number|suggestion|nu
 export const FAMILY_WORDS: Readonly<Record<string, readonly string[]>> = {
   github: ['github', 'issue', 'issues', 'pull request', 'pull requests', 'repo', 'repository', 'repositorio', 'depot', 'depot git', 'demande de tirage', 'ticket', 'probleme github', 'incidencia', 'solicitud de extraccion', 'problema', 'repositorium', 'repository', 'pr'],
   browser: ['browser', 'click', 'screenshot', 'web page', 'navegador', 'clic', 'captura', 'navigateur', 'cliquer', 'capture d ecran', 'klicken', 'bildschirmfoto', 'navegador', 'clicar', 'captura de tela', 'clicca', 'schermata', 'pagina web', 'webseite'],
+  notebook: ['notebook', 'notebooks', 'ipynb', 'jupyter'],
   ssh: ['ssh', 'server', 'servers', 'servidor', 'servidores', 'serveur', 'serveurs', 'servidor', 'server remoto'],
   board: ['board', 'card', 'cards', 'kanban', 'tablero', 'tarjeta', 'tableau', 'carte', 'tafel', 'karte', 'quadro', 'cartao', 'bacheca', 'scheda'],
   google: ['email', 'emails', 'gmail', 'calendar', 'inbox', 'correo', 'calendario', 'courriel', 'calendrier', 'agenda google', 'outlook', 'hotmail', 'yahoo', 'icloud', 'e mail', 'kalender', 'posteingang', 'caixa de entrada', 'posta'],

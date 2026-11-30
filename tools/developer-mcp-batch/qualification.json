@@ -211,7 +211,7 @@
    "id": "M11",
    "slug": "vercel",
    "name": "Vercel",
-   "state": "BLOCKED",
+   "state": "NEEDS ACCOUNT",
    "upstream": {
     "registry": "hosted",
     "package": "https://mcp.vercel.com",
@@ -221,8 +221,8 @@
    "license": "Not stated for hosted service",
    "auth": "Vercel OAuth",
    "cost": "Vercel plan",
-   "reason": "Hosted-only server with OAuth sign-in; no versioned package to pin and Sara has no hosted MCP OAuth flow.",
-   "ownerStep": null,
+   "reason": "Hosted-only server with OAuth sign-in; no versioned package to pin. T114 added the hosted MCP sign-in (OAuth 2.1, PKCE, discovery, dynamic registration), fixture-tested only; Vercel may limit which apps may sign in.",
+   "ownerStep": "Add https://mcp.vercel.com as an HTTP server, press Sign in on its card, sign in to a test Vercel team and qualify one read with write tools Off.",
    "fixtureProof": null
   },
   {
@@ -585,7 +585,7 @@
    "id": "M30",
    "slug": "circleci",
    "name": "CircleCI",
-   "state": "BLOCKED",
+   "state": "NEEDS ACCOUNT",
    "upstream": {
     "registry": "npm",
     "package": "@circleci/mcp-server-circleci",
@@ -598,8 +598,8 @@
    "license": "Apache-2.0 (deprecated local)",
    "auth": "CircleCI OAuth",
    "cost": "CircleCI credits",
-   "reason": "Local npm package is deprecated in favour of a hosted OAuth server that is not version-pinnable; Sara has no hosted MCP OAuth flow.",
-   "ownerStep": null,
+   "reason": "Local npm package is deprecated in favour of a hosted OAuth server that is not version-pinnable. T114 added the hosted MCP sign-in, fixture-tested only.",
+   "ownerStep": "Add https://mcp.circleci.com/v1/mcp as an HTTP server, press Sign in on its card, sign in with a test project and qualify one pipeline read.",
    "fixtureProof": null
   }
  ]

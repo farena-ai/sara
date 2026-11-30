@@ -354,5 +354,5 @@ test('car mode page module: words switch it, it turns itself off after 2 idle ho
   assert.match(html, /id="car-mode-open"/);
   const app = read('web', 'app.js');
   assert.match(app, /const carCmd = state\.editing \? null : carCommand\(text\);/);
-  assert.match(app, /\.\.\.frame, \.\.\.car \}/);
+  assert.match(app, /\.\.\.frame, \.\.\.car[ ,}]/);
 });

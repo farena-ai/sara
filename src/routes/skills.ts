@@ -27,7 +27,7 @@
 //   GET    /api/skills/learning/offers/:id     one offer (the card in the chat)
 //   POST   /api/skills/learning/offers/:id     { action: save | later | never, draft?: { name, description, body } }
 //   GET    /api/skills/learning/fixes/:id      one proposed fix (the diff card)
-//   POST   /api/skills/learning/fixes/:id      { action: apply | dismiss, body? }
+//   POST   /api/skills/learning/fixes/:id      { action: apply | dismiss | undo, body? } (undo: a fix made at once, G16)
 //   POST   /api/skills/:scope/:name/check      { anyway? } the M9 skill check (or "Use it anyway")
 // Phase 124 (SARA_STORE.md §6.7, #16): the skill tidy-up (each person's own skills):
 //   GET    /api/skills/tidy                    this month's card (learned skills unused for 60 days; one near-duplicate)
@@ -333,6 +333,11 @@ export function createSkillRoutes(ctx: RouteCtx): RouteHandler {
               const out = await learner.decideOffer(id, action, draft);
               publish();
               return send(res, 200, out);
+            }
+            if (body.action === 'undo') {
+              learner.undoFix(id);
+              publish();
+              return send(res, 200, learner.fixView(id));
             }
             const action = body.action === 'apply' || body.action === 'dismiss' ? body.action : undefined;
             if (!action) throw new HttpError(400, 'Not found');

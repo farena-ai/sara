@@ -34,6 +34,13 @@ export interface GitHubWatch {
   /** The newest workflow run id seen per repository, and whether its last completed run failed. */
   ciSeen?: Record<string, number>;
   ciFailing?: Record<string, boolean>;
+  /**
+   * G12 (src/pr-review.ts): repositories whose new pull requests she reviews when a signed GitHub
+   * webhook says one opened. Absent (off) unless the owner adds a repository.
+   */
+  reviewRepos?: string[];
+  /** G12: post those reviews on GitHub without waiting for his Post (off unless he turns it on). */
+  reviewAutoPost?: boolean;
 }
 
 export interface OpenIssue {
@@ -60,7 +67,11 @@ export function cleanWatch(v: Record<string, unknown>, cur: GitHubWatch): GitHub
   for (const r of repos) if (!REPO.test(r)) throw new Error(`"${r}" isn't a repository name (owner/name).`);
   const every = Number(v.everyMinutes ?? cur.everyMinutes);
   const label = v.label === undefined ? cur.label : String(v.label).trim().slice(0, 50) || undefined;
-  return { ...cur, repos: repos.slice(0, 20), everyMinutes: every === 15 || every === 60 ? every : 0, ...(label ? { label } : { label: undefined }) };
+  // G12: only what the request names changes (an older page that sends no review fields keeps them).
+  const reviewRepos = Array.isArray(v.reviewRepos) ? [...new Set(v.reviewRepos.map((r) => String(r).trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, '')).filter(Boolean))] : cur.reviewRepos;
+  for (const r of reviewRepos ?? []) if (!REPO.test(r)) throw new Error(`"${r}" isn't a repository name (owner/name).`);
+  const autoPost = typeof v.reviewAutoPost === 'boolean' ? v.reviewAutoPost : cur.reviewAutoPost;
+  return { ...cur, repos: repos.slice(0, 20), everyMinutes: every === 15 || every === 60 ? every : 0, ...(label ? { label } : { label: undefined }), ...(reviewRepos ? { reviewRepos: reviewRepos.slice(0, 20) } : {}), ...(autoPost !== undefined ? { reviewAutoPost: autoPost } : {}) };
 }
 
 async function gh<T>(app: AppContext, path: string, signal?: AbortSignal): Promise<T> {
@@ -207,19 +218,26 @@ export function defaultBranch(out: string): string {
   return out.split(/\r?\n/).map((l) => l.trim()).find((l) => /^origin\/[\w./-]+$/.test(l))?.slice(7) || 'main';
 }
 
+/**
+ * The owner's GitHub token for one git command: it goes to github.com only, through a credential
+ * helper that reads it from that command's environment (nothing is written into the repository).
+ * G12: shared with the pull-request review's fetch.
+ */
+export function gitAuth(app: AppContext): { env: Record<string, string>; extra: string[]; hide: (s: string) => string } {
+  const token = app.vault.get(GITHUB_VAULT);
+  const env: Record<string, string> = token ? { SARA_GIT_TOKEN: token } : {};
+  const extra = token ? ['-c', 'credential.https://github.com.helper=!f() { test "$1" = get && echo username=x-access-token && echo "password=$SARA_GIT_TOKEN"; }; f', '-c', 'credential.https://github.com.useHttpPath=false'] : [];
+  return { env, extra, hide: (s: string) => (token ? s.replaceAll(token, '***') : s) };
+}
+
 /** The repository's own workspace ("gh-owner-name"), cloned or brought up to date. */
 export async function ensureClone(app: AppContext, repo: string, signal?: AbortSignal): Promise<string> {
   if (!REPO.test(repo)) throw new ToolError('Name the repository as owner/name.');
-  const token = app.vault.get(GITHUB_VAULT);
   const name = `gh-${repo.replace('/', '-')}`.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 64);
   const dir = workspaceDir(workspacesBase(app), name);
   const ctx = { workspaceDir: dir, signal: signal ?? AbortSignal.timeout(300_000), sandbox: { ...app.sandbox, network: true } };
-  // The token goes to github.com only, through a credential helper that reads it from this one
-  // command's environment (nothing is written into the repository).
-  const env: Record<string, string> = token ? { SARA_GIT_TOKEN: token } : {};
-  const extra = token ? ['-c', 'credential.https://github.com.helper=!f() { test "$1" = get && echo username=x-access-token && echo "password=$SARA_GIT_TOKEN"; }; f', '-c', 'credential.https://github.com.useHttpPath=false'] : [];
+  const { env, extra, hide } = gitAuth(app);
   const has = (await git(ctx, ['rev-parse', '--is-inside-work-tree'])).out.split(/\r?\n/).some((l) => l.trim() === 'true');
-  const hide = (s: string) => (token ? s.replaceAll(token, '***') : s);
   if (!has) {
     // Init + fetch + checkout (the folder already holds the app's own .gitconfig, so a plain
     // clone into it would refuse).

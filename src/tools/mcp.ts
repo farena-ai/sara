@@ -16,6 +16,9 @@ import { clearSizes } from '../lean.ts';
 import { withBrand } from '../identity.ts';
 import { en } from '../i18n.ts';
 import { MCP_CHANGED_NOTE, McpPins, mcpToolPrint } from './mcp-pins.ts';
+import { McpSignInNeeded, parseBearerChallenge, type McpOAuth } from '../mcp-oauth.ts';
+import { elicitPrompt, McpQuestions, type ElicitRequest, type ElicitResult } from '../mcp-elicit.ts';
+import { pathToFileURL } from 'node:url';
 import { netFetch, privateLocalOn } from '../net-guard.ts';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -154,6 +157,18 @@ interface Transport {
   /** C3: the process stopped (a probe error then is not a reason to try the handshake). */
   readonly exited?: string | undefined;
   onNotification?: (method: string, params: unknown) => void;
+  /** G7: a request from the server (elicitation/create, roots/list, ping): its answer goes back. */
+  onRequest?: (method: string, params: unknown) => Promise<unknown>;
+}
+
+/** G7: a server request's answer as a JSON-RPC response (unknown methods get -32601). */
+async function answerOf(t: Pick<Transport, 'onRequest'>, id: unknown, method: string, params: unknown): Promise<Record<string, unknown>> {
+  try {
+    if (!t.onRequest) throw new McpRpcError(-32601, 'Method not found');
+    return { jsonrpc: '2.0', id, result: (await t.onRequest(method, params)) ?? {} };
+  } catch (err) {
+    return { jsonrpc: '2.0', id, error: { code: err instanceof McpRpcError ? err.code : -32603, message: clip((err as Error).message, 300) } };
+  }
 }
 
 /**
@@ -182,6 +197,7 @@ export function windowsCommand(command: string, args: string[], pathVar = proces
 
 class StdioTransport implements Transport {
   onNotification?: (method: string, params: unknown) => void;
+  onRequest?: (method: string, params: unknown) => Promise<unknown>;
   readonly #child: ChildProcessWithoutNullStreams;
   readonly #pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   #nextId = 1;
@@ -224,11 +240,22 @@ class StdioTransport implements Transport {
       } catch {
         continue; // servers sometimes log to stdout
       }
+      const n = msg as unknown as { method?: unknown; params?: unknown; id?: unknown };
+      if (typeof n.method === 'string' && n.id !== undefined && n.id !== null) {
+        // G7: a server request (elicitation, roots, ping) is answered on stdin.
+        void answerOf(this, n.id, n.method, n.params).then((r) => {
+          try {
+            this.#write(r);
+          } catch {
+            // the server stopped meanwhile
+          }
+        });
+        continue;
+      }
       if (typeof msg.id !== 'number') {
         // C4: server notifications (resources/updated, the draft events extension) go to the listener.
-        const n = msg as unknown as { method?: unknown; params?: unknown; id?: unknown };
         if (typeof n.method === 'string' && n.id === undefined) this.onNotification?.(n.method, n.params);
-        continue; // server requests ignored
+        continue;
       }
       const p = this.#pending.get(msg.id);
       if (!p) continue;
@@ -291,30 +318,43 @@ class StdioTransport implements Transport {
   }
 }
 
+/** G7: the OAuth side of an HTTP transport (only when no Authorization header is saved by hand). */
+export interface McpHttpAuth {
+  /** The access token (renewed when it ran out; `force` after a refusal). Undefined = not signed in. */
+  bearer: (force: boolean) => Promise<string | undefined>;
+}
+
 class HttpTransport implements Transport {
   onNotification?: (method: string, params: unknown) => void;
+  onRequest?: (method: string, params: unknown) => Promise<unknown>;
   readonly #url: string;
   readonly #headers: Record<string, string>;
+  readonly #auth: McpHttpAuth | undefined;
   #session: string | undefined;
   #protocol: string | undefined;
   #nextId = 1;
   modern?: string;
 
-  constructor(url: string, headers: Record<string, string>) {
+  constructor(url: string, headers: Record<string, string>, auth?: McpHttpAuth) {
     this.#url = url;
     this.#headers = headers;
+    // A key or token the owner saved as a header wins; the sign-in is for servers without one.
+    this.#auth = Object.keys(headers).some((h) => h.toLowerCase() === 'authorization') ? undefined : auth;
   }
 
-  #post(body: { jsonrpc: string; id?: number; method: string; params?: unknown }, signal: AbortSignal): Promise<Response> {
+  async #post(body: { jsonrpc: string; id?: unknown; method?: string; params?: unknown; result?: unknown; error?: unknown }, signal: AbortSignal, force = false): Promise<Response> {
     // C3: a modern request names its version, method and target in headers; no session.
     const p = (body.params ?? {}) as { name?: unknown; uri?: unknown };
     const target = body.method === 'tools/call' || body.method === 'prompts/get' ? p.name : body.method === 'resources/read' ? p.uri : undefined;
-    const modern = this.modern ? { 'mcp-protocol-version': this.modern, 'mcp-method': body.method, ...(typeof target === 'string' ? { 'mcp-name': mcpHeaderValue(target) } : {}) } : undefined;
+    const modern = this.modern ? { 'mcp-protocol-version': this.modern, ...(body.method ? { 'mcp-method': body.method } : {}), ...(typeof target === 'string' ? { 'mcp-name': mcpHeaderValue(target) } : {}) } : undefined;
+    // G7: the signed-in token, only ever in this header.
+    const token = this.#auth ? await this.#auth.bearer(force) : undefined;
     return netFetch(this.#url, {
       method: 'POST',
       signal,
       headers: {
         ...this.#headers,
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
         ...(modern ?? {
@@ -328,13 +368,29 @@ class HttpTransport implements Transport {
 
   async request(method: string, params: unknown, signal: AbortSignal): Promise<unknown> {
     const id = this.#nextId++;
-    let res: Response;
-    try {
-      res = await this.#post({ jsonrpc: '2.0', id, method, params }, signal);
-    } catch (err) {
-      // Q-ADDONS: "fetch failed" said nothing; a program that is not running (Storybook, say) is named.
-      if (!signal.aborted && err instanceof TypeError) throw new Error(`${HTTP_UNREACHABLE} (${this.#url})`);
-      throw err;
+    const send = async (force: boolean) => {
+      try {
+        return await this.#post({ jsonrpc: '2.0', id, method, params }, signal, force);
+      } catch (err) {
+        // Q-ADDONS: "fetch failed" said nothing; a program that is not running (Storybook, say) is named.
+        if (!signal.aborted && err instanceof TypeError) throw new Error(`${HTTP_UNREACHABLE} (${this.#url})`);
+        throw err;
+      }
+    };
+    let res = await send(false);
+    // G7: a refused token is renewed once (it may have just run out); then the owner signs in.
+    const scopeShort = (r: Response) => r.status === 403 && parseBearerChallenge(r.headers.get('www-authenticate'))?.error === 'insufficient_scope';
+    if (this.#auth && (res.status === 401 || scopeShort(res))) {
+      if (res.status === 401) {
+        await res.body?.cancel();
+        res = await send(true);
+      }
+      if (res.status === 401 || scopeShort(res)) {
+        const c = parseBearerChallenge(res.headers.get('www-authenticate'));
+        await res.body?.cancel();
+        // Without a Bearer challenge it may want a key instead: both are offered.
+        throw new McpSignInNeeded(c ?? {}, c ? undefined : `${HTTP_KEY_REFUSED} (HTTP ${res.status})`);
+      }
     }
     const type = res.headers.get('content-type') ?? '';
     // B2: a web page (ComfyUI's own address, say) answers 405 or HTML, not JSON-RPC.
@@ -357,6 +413,12 @@ class HttpTransport implements Transport {
           const m = JSON.parse(ev.data) as JsonRpcResponse;
           const n = m as unknown as { method?: unknown; params?: unknown; id?: unknown };
           if (typeof n.method === 'string' && n.id === undefined) this.onNotification?.(n.method, n.params);
+          // G7: a server request inside the stream (legacy elicitation, roots): answered with a POST.
+          if (typeof n.method === 'string' && n.id !== undefined && n.id !== null) {
+            const answer = await answerOf(this, n.id, n.method, n.params);
+            void this.#post(answer as { jsonrpc: string }, AbortSignal.timeout(15_000)).then((r) => r.body?.cancel(), () => undefined);
+            continue;
+          }
           if (m.id === id) {
             msg = m;
             break;
@@ -383,11 +445,22 @@ class HttpTransport implements Transport {
 
   close(): void {
     if (!this.#session) return;
-    netFetch(this.#url, { method: 'DELETE', headers: { ...this.#headers, 'mcp-session-id': this.#session } }).catch(() => {});
+    const session = this.#session;
+    void (this.#auth ? this.#auth.bearer(false).catch(() => undefined) : Promise.resolve(undefined)).then((token) =>
+      netFetch(this.#url, { method: 'DELETE', headers: { ...this.#headers, ...(token ? { authorization: `Bearer ${token}` } : {}), 'mcp-session-id': session } }).catch(() => {}),
+    );
   }
 }
 
 export type McpStatus = 'stopped' | 'connecting' | 'ready' | 'error';
+
+/** G7: the chat a tool call comes from: its workspace (roots) and conversation (questions). */
+export interface McpCallInfo {
+  workspaceDir?: string;
+  conversationId?: string;
+  /** Set when the server asked the owner something this call could not answer yet. */
+  asked?: { req: ElicitRequest; again: boolean };
+}
 
 /** C3: what a tools/call returned (content blocks, structured content). */
 export type McpCallResult = { content?: { type: string; text?: string; data?: string; mimeType?: string; resource?: { uri?: string; text?: string } }[]; isError?: boolean; structuredContent?: unknown };
@@ -418,6 +491,12 @@ export class McpConnection {
   capabilities: { resources?: { subscribe?: boolean } } = {};
   /** C4: a server notification (the manager forwards it to the event triggers). */
   onNotification?: (method: string, params: unknown) => void;
+  /** G7: the server wants a sign-in (its 401 challenge); cleared by the next good connect. */
+  signIn: { scope?: string; resourceMetadata?: string } | undefined;
+  /** G7: an elicitation during a call (the manager turns it into a question for the owner). */
+  onElicit?: (req: ElicitRequest, call: McpCallInfo | undefined) => Promise<ElicitResult>;
+  /** G7: the chat the current call comes from (roots answer with its workspace). */
+  #call: McpCallInfo | undefined;
   #transport: Transport | undefined;
   #egress: EgressSetup | undefined;
   readonly #pages = new Map<string, McpAppPage>();
@@ -426,19 +505,50 @@ export class McpConnection {
     this.config = config;
   }
 
-  /** C3: client capabilities: the MCP Apps extension unless apps are off for this server. */
+  /** C3: client capabilities: the MCP Apps extension unless apps are off for this server. G7: form elicitation and roots. */
   #caps(): Record<string, unknown> {
-    return this.config.apps === false ? {} : { extensions: { [MCP_UI_EXTENSION]: { mimeTypes: [MCP_APP_MIME] } } };
+    return { elicitation: { form: {} }, roots: { listChanged: false }, ...(this.config.apps === false ? {} : { extensions: { [MCP_UI_EXTENSION]: { mimeTypes: [MCP_APP_MIME] } } }) };
+  }
+
+  /** G7: what Sara answers a server's own requests with. */
+  async #answer(method: string, params: unknown): Promise<unknown> {
+    if (method === 'ping') return {};
+    // The chat's workspace is the one root (none outside a chat call).
+    if (method === 'roots/list') return { roots: this.#call?.workspaceDir ? [{ uri: pathToFileURL(this.#call.workspaceDir).href, name: 'workspace' }] : [] };
+    if (method === 'elicitation/create') {
+      const req = (params && typeof params === 'object' ? params : {}) as ElicitRequest;
+      // URL-mode elicitation (open a page elsewhere) is not offered; a form is put to the owner.
+      if (req.mode && req.mode !== 'form') return { action: 'decline' };
+      return this.onElicit ? await this.onElicit(req, this.#call) : { action: 'cancel' };
+    }
+    throw new McpRpcError(-32601, 'Method not found');
   }
 
   /** C3: one request; modern requests carry version, client and capabilities in params._meta. */
   async #rpc(method: string, params: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
     const t = this.#transport;
     if (!t) throw new Error('Not connected.');
-    const p = this.era === 'modern' ? { ...params, _meta: { ...((params._meta as Record<string, unknown> | undefined) ?? {}), [META_VERSION]: this.protocol, [META_CLIENT]: CLIENT_INFO, [META_CAPS]: this.#caps() } } : params;
-    const r = await t.request(method, p, signal);
-    if (r && typeof r === 'object' && (r as { resultType?: unknown }).resultType === 'input_required') throw new Error(MCP_INPUT_REQUIRED);
-    return r;
+    let send = params;
+    // G7: a modern server asks for input inside the result (input_required): Sara answers each
+    // request (elicitation, roots) and sends the call again with the answers, a few rounds at most.
+    for (let round = 0; ; round++) {
+      const p = this.era === 'modern' ? { ...send, _meta: { ...((send._meta as Record<string, unknown> | undefined) ?? {}), [META_VERSION]: this.protocol, [META_CLIENT]: CLIENT_INFO, [META_CAPS]: this.#caps() } } : send;
+      const r = await t.request(method, p, signal);
+      if (!r || typeof r !== 'object' || (r as { resultType?: unknown }).resultType !== 'input_required') return r;
+      const ask = r as { inputRequests?: Record<string, { method?: unknown; params?: unknown }>; requestState?: unknown };
+      const entries = Object.entries(ask.inputRequests ?? {});
+      if (round >= 3 || !entries.length) throw new Error(MCP_INPUT_REQUIRED);
+      const inputResponses: Record<string, unknown> = {};
+      for (const [k, q] of entries) {
+        if (typeof q?.method !== 'string') throw new Error(MCP_INPUT_REQUIRED);
+        try {
+          inputResponses[k] = await this.#answer(q.method, q.params);
+        } catch {
+          throw new Error(MCP_INPUT_REQUIRED);
+        }
+      }
+      send = { ...params, inputResponses, ...(ask.requestState !== undefined ? { requestState: ask.requestState } : {}) };
+    }
   }
 
   async #legacy(timeout: AbortSignal): Promise<void> {
@@ -500,11 +610,12 @@ export class McpConnection {
     return 'legacy';
   }
 
-  async connect(secrets: McpSecrets, o: { dataDir: string; sandbox: SandboxInfo; timeoutMs?: number }): Promise<void> {
+  async connect(secrets: McpSecrets, o: { dataDir: string; sandbox: SandboxInfo; timeoutMs?: number; auth?: McpHttpAuth }): Promise<void> {
     // EC8: tool servers keep the computer's own sandbox when commands use a container.
     const opts = { ...o, sandbox: nativeOf(o.sandbox) };
     this.status = 'connecting';
     this.error = '';
+    this.signIn = undefined;
     const timeout = AbortSignal.timeout(opts.timeoutMs ?? 60_000);
     const key = eraKey(this.config);
     try {
@@ -515,6 +626,7 @@ export class McpConnection {
       this.#egress = allow ? await openEgress({ ...opts.sandbox, network: true }, allow, { who: `mcp:${this.config.name}`.slice(0, 60), node: sandboxNode(process.execPath, runtimeMountArgs().length > 0, RUNTIME_MOUNT) }) : undefined;
       this.#transport = this.#makeTransport(secrets, opts);
       this.#transport.onNotification = (m, p) => this.onNotification?.(m, p);
+      this.#transport.onRequest = (m, p) => this.#answer(m, p);
       // C3: a server known to be legacy skips the probe (a silent one would cost the probe's wait).
       const era = eraCache.get(key) === 'legacy' ? 'legacy' : await this.#probe(timeout);
       if (era === 'legacy') await this.#legacy(timeout);
@@ -531,6 +643,8 @@ export class McpConnection {
       this.status = 'ready';
     } catch (err) {
       eraCache.delete(key);
+      // G7: no (or a refused) sign-in: the card offers Sign in instead of a bare error.
+      if (err instanceof McpSignInNeeded) this.signIn = { ...(err.challenge.scope ? { scope: err.challenge.scope } : {}), ...(err.challenge.resourceMetadata ? { resourceMetadata: err.challenge.resourceMetadata } : {}) };
       this.status = 'error';
       this.error = (err as Error).message;
       this.close();
@@ -538,11 +652,11 @@ export class McpConnection {
     }
   }
 
-  #makeTransport(secrets: McpSecrets, opts: { dataDir: string; sandbox: SandboxInfo }): Transport {
+  #makeTransport(secrets: McpSecrets, opts: { dataDir: string; sandbox: SandboxInfo; auth?: McpHttpAuth }): Transport {
     const c = this.config;
     if (c.transport === 'http') {
       if (!c.url) throw new Error('No URL set.');
-      return new HttpTransport(c.url, secrets.headers ?? {});
+      return new HttpTransport(c.url, secrets.headers ?? {}, opts.auth);
     }
     if (!c.command) throw new Error('No command set.');
     const home = join(opts.dataDir, 'mcp', c.name);
@@ -592,12 +706,18 @@ export class McpConnection {
   }
 
   /** C3: the raw tools/call result (MCP Apps get its structured content). */
-  async callRaw(name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<McpCallResult> {
+  async callRaw(name: string, args: Record<string, unknown>, signal: AbortSignal, call?: McpCallInfo): Promise<McpCallResult> {
     if (!this.#transport || this.status !== 'ready') throw new ToolError(`MCP server "${this.config.name}" is not connected${this.error ? `: ${this.error}` : ''}.`);
+    const before = this.#call;
+    this.#call = call;
     try {
       return ((await this.#rpc('tools/call', { name, arguments: args }, AbortSignal.any([signal, AbortSignal.timeout(10 * 60_000)]))) ?? {}) as McpCallResult;
     } catch (err) {
+      // G7: the sign-in ran out and could not be renewed: the card shows Sign in again.
+      if (err instanceof McpSignInNeeded) this.signIn = { ...(err.challenge.scope ? { scope: err.challenge.scope } : {}) };
       throw new ToolError((err as Error).message);
+    } finally {
+      this.#call = before;
     }
   }
 
@@ -773,20 +893,50 @@ export class McpManager {
   readonly pins: McpPins;
   readonly #connections = new Map<string, McpConnection>();
   readonly #registry: ToolRegistry;
-  readonly #deps: { dataDir: string; sandbox: SandboxInfo; secrets: (name: string) => McpSecrets };
+  readonly #deps: { dataDir: string; sandbox: SandboxInfo; secrets: (name: string) => McpSecrets; oauth?: McpOAuth };
   /** C3: the apps open in conversations. */
   readonly apps = new McpAppStore();
+  /** G7: questions tool servers are waiting on, per conversation. */
+  readonly questions = new McpQuestions();
+  /** G7: where the owner's replies are read (each companion's conversations). */
+  readonly #replies: ((conversationId: string, since: string) => string | undefined)[] = [];
 
-  constructor(registry: ToolRegistry, deps: { dataDir: string; sandbox: SandboxInfo; secrets: (name: string) => McpSecrets }) {
+  constructor(registry: ToolRegistry, deps: { dataDir: string; sandbox: SandboxInfo; secrets: (name: string) => McpSecrets; oauth?: McpOAuth }) {
     this.#registry = registry;
     this.#deps = deps;
     this.pins = new McpPins(deps.dataDir);
+    // G7: a finished sign-in reconnects its server at once.
+    if (deps.oauth) deps.oauth.onSignedIn = (name) => {
+      const c = this.#connections.get(name);
+      if (c) void this.start(c.config);
+    };
     const before = registry.mustAsk;
     registry.mustAsk = (n) => this.pins.changed.has(n) || Boolean(before?.(n));
   }
 
   get(name: string): McpConnection | undefined {
     return this.#connections.get(name);
+  }
+
+  /** G7: the hosted-server sign-in (undefined in tests and tools that have no vault). */
+  get oauth(): McpOAuth | undefined {
+    return this.#deps.oauth;
+  }
+
+  /** G7: the owner's latest reply in a conversation since a time (a companion's store registers here). */
+  readRepliesFrom(store: { messagesPage: (id: string, o: { limit: number }) => { messages: { role: string; content: string; createdAt: string }[] } }): void {
+    this.#replies.push((id, since) => {
+      const mine = store.messagesPage(id, { limit: 12 }).messages.filter((m) => m.role === 'user' && m.createdAt > since);
+      return mine.at(-1)?.content;
+    });
+  }
+
+  #ownerReply(conversationId: string, since: string): string | undefined {
+    for (const r of this.#replies) {
+      const v = r(conversationId, since);
+      if (v !== undefined) return v;
+    }
+    return undefined;
   }
 
   /** C4: every server's notifications (server name, method, params): the event triggers listen. */
@@ -798,9 +948,19 @@ export class McpManager {
     this.stop(config.name);
     const conn = new McpConnection(config);
     conn.onNotification = (m, p) => this.onNotification?.(config.name, m, p);
+    // G7: a question during a call: the owner's own reply when he has answered it, else it is put to him.
+    conn.onElicit = async (req, call) => {
+      if (!call?.conversationId) return { action: 'cancel' };
+      const r = this.questions.answer(call.conversationId, config.name, req, (since) => this.#ownerReply(call.conversationId!, since));
+      if ('result' in r) return r.result;
+      call.asked = { req, again: r.again };
+      return { action: 'cancel' };
+    };
     this.#connections.set(config.name, conn);
     if (!config.enabled) return conn;
-    await conn.connect(this.#deps.secrets(config.name), this.#deps);
+    const oauth = this.#deps.oauth;
+    const url = config.url;
+    await conn.connect(this.#deps.secrets(config.name), { ...this.#deps, ...(oauth && url && config.transport === 'http' ? { auth: { bearer: (force: boolean) => oauth.bearer(config.name, url, force) } } : {}) });
     if (this.#connections.get(config.name) !== conn) {
       conn.close();
       return conn;
@@ -847,7 +1007,10 @@ export class McpManager {
       run: async (args, ctx) => {
         // Reaching here with a changed tool means the owner just said yes to it: that version is kept.
         if (this.pins.changed.has(name)) this.pins.accept(name, print);
-        const raw = await conn.callRaw(t.name, args, ctx.signal);
+        const call: McpCallInfo = { workspaceDir: ctx.workspaceDir, ...(ctx.conversationId ? { conversationId: ctx.conversationId } : {}) };
+        const raw = await conn.callRaw(t.name, args, ctx.signal, call);
+        // G7: the server is waiting for the owner: she puts the question to him (a question card).
+        if (call.asked) return elicitPrompt(conn.config.name, name, call.asked.req, call.asked.again);
         const text = conn.format(raw, ctx);
         const uri = mcpToolUi(t).resourceUri;
         if (!uri || conn.config.apps === false || !ctx.attachAppCard || !ctx.conversationId) return text;

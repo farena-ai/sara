@@ -909,6 +909,14 @@
       "How often she looks for new issues in the watched repositories. Off stops watching. Runs on your server, free.",
       "workflows"
     ],
+    "ghw-review": [
+      "Repositories (owner/name) whose new pull requests she reviews when your GitHub webhook (Connections → Webhooks, “A pull request was opened”) says one opened. Each review is one model call. Empty: off.",
+      "workflows"
+    ],
+    "ghw-autopost": [
+      "Off by default: her review waits on a card in the Pull request reviews chat until you press Post to GitHub. On: it is posted on GitHub right away.",
+      "workflows"
+    ],
     "fx-repo": [
       "The repository whose open issues you want to see (owner/name). Empty shows the watched repositories.",
       "workflows"
@@ -1775,6 +1783,18 @@
     ],
     "bud-on-limit": [
       "Wrap up: at the limit she writes a short summary of what's done and what's left, with a Continue with more button. Ask me: you get a card first; Keep going gives the same budget again.",
+      "budgets"
+    ],
+    "bud-long-on": [
+      "On models with no per-use cost (on your computer, Ollama cloud models, a ChatGPT, Claude or Grok sign-in) a coding reply may run longer, and near the end it doesn't switch to the quick model. Paid per-use models keep the limits above.",
+      "budgets"
+    ],
+    "bud-long-tokens": [
+      "How many tokens one coding reply may use on a model with no per-use cost, when longer replies are on. Example: 1M for a job across a whole project.",
+      "budgets"
+    ],
+    "bud-long-steps": [
+      "How many steps one coding reply may take on a model with no per-use cost, when longer replies are on. Example: 120. Going past it still needs your Continue.",
       "budgets"
     ],
     "sbx-mode": [

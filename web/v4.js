@@ -28,7 +28,7 @@ const ACTIVE_RESEARCH = new Set(['planning', 'running', 'writing']);
 const RESEARCH_WORD = { planning: () => t('planning'), running: () => t('reading'), writing: () => t('writing') };
 
 /**
- * The chips to show for what the routes returned (null = not available here). Order: workers, runs,
+ * The chips to show for what the routes returned (null = not available here). Order: workers, jobs, runs,
  * research, triggers, spend. Each: { key, live, warn, text, title, go }.
  */
 /** Z2: whether the strip has something worth a row on a phone (T63: every chip is news now). */
@@ -43,7 +43,10 @@ export function stripChips(d) {
   if (running.length) {
     out.push({ key: 'workers', live: true, n: running.length, text: running.length === 1 ? t('One worker running') : t('{n} workers running', { n: running.length }), title: running.map((w) => `${w.name}: ${w.running.title ?? ''}`).join(' · '), go: 'team' });
   }
-  const runs = (d.runs?.runs ?? []).filter((r) => r.status === 'running' && r.kind !== 'turn');
+  // G4: background jobs have their own chip (a job is a run too: counted once, there).
+  const jobs = Array.isArray(d.jobs) ? d.jobs.filter((j) => j.status === 'running') : [];
+  if (jobs.length) out.push({ key: 'jobs', live: true, n: jobs.length, text: jobs.length === 1 ? t('One background job') : t('{n} background jobs', { n: jobs.length }), title: jobs.map((j) => `#${j.id} ${j.label}${j.keep ? ` (${t('keeps running')})` : ''}`).join(' · '), go: 'job', conversationId: jobs[0].conversationId ?? null });
+  const runs = (d.runs?.runs ?? []).filter((r) => r.status === 'running' && r.kind !== 'turn' && !(Array.isArray(d.jobs) && r.kind === 'job'));
   if (runs.length) out.push({ key: 'runs', live: true, n: runs.length, text: runs.length === 1 ? t('One run going') : t('{n} runs going', { n: runs.length }), title: runs.map((r) => r.title).filter(Boolean).join(' · '), go: 'run', id: runs[0].id, conversationId: runs[0].conversationId ?? null });
   const research = (d.research?.runs ?? []).filter((r) => ACTIVE_RESEARCH.has(r.status));
   if (research.length === 1) out.push({ key: 'research', live: true, n: 1, text: t('Research · {what}', { what: (RESEARCH_WORD[research[0].status] ?? (() => research[0].status))() }), title: String(research[0].question ?? ''), go: 'research', id: research[0].id });
@@ -113,8 +116,8 @@ async function fetchAll() {
   const c = ui.ctx;
   if (c.isMember?.() || c.demo?.()) return {};
   const get = (p) => c.api(p).catch(() => null);
-  const [workers, runs, research, triggers, spend] = await Promise.all([get('/workers'), get('/runs?limit=20'), get('/research'), get('/triggers'), get('/spend')]);
-  return { workers, runs, research, triggers, spend };
+  const [workers, runs, research, triggers, spend, jobs] = await Promise.all([get('/workers'), get('/runs?limit=20'), get('/research'), get('/triggers'), get('/spend'), get('/jobs')]);
+  return { workers, runs, research, triggers, spend, jobs };
 }
 
 function go(chip) {
@@ -122,6 +125,7 @@ function go(chip) {
   if (chip.go === 'team') return c.openTeam();
   if (chip.go === 'run') return chip.conversationId ? c.openConversation(chip.conversationId) : c.openRun?.(chip.id);
   if (chip.go === 'research') return c.openResearch(chip.id);
+  if (chip.go === 'job') return chip.conversationId ? c.openConversation(chip.conversationId) : undefined;
   if (chip.go === 'triggers') return c.openSettings('co-hooks');
   if (chip.go === 'spend') return c.openSettings('dh-usage');
 }

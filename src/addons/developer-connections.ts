@@ -7,9 +7,9 @@ import type { CostTier, McpInvestigation, RecipePreview } from './discovery.ts';
 /** Fixture-tested on this platform with a pinned upstream and no account. */
 export const DEVELOPER_READY = Object.freeze(['storybook', 'qdrant'] as const);
 /** A real upstream exists, but acceptance needs the owner's account, key, service or spending. */
-export const DEVELOPER_HELD = Object.freeze(['postman', 'aws', 'azure', 'google-cloud', 'terraform', 'kubernetes', 'argo-cd', 'netlify', 'redis', 'elasticsearch-and-opensearch', 'clickhouse', 'snowflake', 'neon', 'pinecone', 'datadog', 'grafana', 'new-relic', 'posthog', 'launchdarkly', 'auth0', 'jenkins', 'buildkite'] as const);
+export const DEVELOPER_HELD = Object.freeze(['postman', 'aws', 'azure', 'google-cloud', 'terraform', 'kubernetes', 'argo-cd', 'netlify', 'redis', 'elasticsearch-and-opensearch', 'clickhouse', 'snowflake', 'neon', 'pinecone', 'datadog', 'grafana', 'new-relic', 'posthog', 'launchdarkly', 'auth0', 'jenkins', 'buildkite', 'vercel', 'circleci'] as const);
 /** No trustworthy pinnable upstream, a licence/terms problem or an unsafe tool surface. */
-export const DEVELOPER_BLOCKED = Object.freeze(['local-git', 'pulumi', 'vercel', 'mongodb', 'stripe', 'circleci'] as const);
+export const DEVELOPER_BLOCKED = Object.freeze(['local-git', 'pulumi', 'mongodb', 'stripe'] as const);
 const ALL: readonly string[] = [...DEVELOPER_READY, ...DEVELOPER_HELD, ...DEVELOPER_BLOCKED];
 const KEYS = ['id', 'kind', 'name', 'summary', 'description', 'status', 'costTier', 'source', 'documentation', 'qualification', 'prerequisites', 'permissions', 'limitations', 'cost', 'privacy'];
 const COSTS: readonly CostTier[] = ['local-only', 'mixed', 'provider', 'unconfirmed'];

@@ -8,6 +8,9 @@
 // front) until the skill check (an M9 eval: control vs "with this skill loaded") says it helps.
 // After a turn that used a skill she proposes a fix when a step failed and a different one worked,
 // or when the owner corrected her: a diff card, "Apply / Edit / Dismiss"; applying keeps a version.
+// G16 (T120): in a coding conversation the failed-then-worked fix is not proposed but made at once
+// (src/skill-fix-now.ts: in place with a version kept, a Store or plugin skill on a copy), shown as
+// the "Changed skill" line with Undo; Undo counts like a dismissal for the quiet rule below.
 //
 // Signals and thresholds (each a constant below, the counts are the owner's settings):
 //   asks    cosine ≥ 0.82 to a cluster's centroid (0.6 with the word-vector fallback when no
@@ -43,6 +46,7 @@ import { sharedWithApps } from './recall.ts';
 import type { RunView, StepView, ToolStep } from './runs.ts';
 import { jsonIn } from './security/pass.ts';
 import type { SkillView } from './skill-store.ts';
+import { applyFixNow, undoFixNow, type FixNow } from './skill-fix-now.ts';
 import { MAX_DESCRIPTION, serializeSkill, SKILL_NAME_RE, slugify, uniqueName } from './skills.ts';
 import type { Conversation } from './store.ts';
 import { normalizeCommand, sigOf, stepFailed } from './triggers.ts';
@@ -476,7 +480,8 @@ export interface Fix {
   proposed: string;
   baseSha: string;
   why: string;
-  status: 'proposed' | 'applied' | 'dismissed';
+  /** undone: patched at once (G16), then the owner pressed Undo. */
+  status: 'proposed' | 'applied' | 'dismissed' | 'undone';
   at: string;
   decidedAt: string | null;
   conversationId: string | null;
@@ -655,7 +660,7 @@ export class LearningStore {
       .run(f.scope, f.name, f.runId, f.kind, JSON.stringify(f.evidence), f.diff, f.at, f.proposed, f.baseSha, f.why, f.conversationId);
     return this.fix(Number(r.lastInsertRowid))!;
   }
-  decideFix(id: number, status: 'applied' | 'dismissed', at: string): void {
+  decideFix(id: number, status: 'applied' | 'dismissed' | 'undone', at: string): void {
     this.db.prepare('UPDATE skill_fixes SET status = ?, decided_at = ? WHERE id = ?').run(status, at, id);
   }
 
@@ -1191,7 +1196,7 @@ export class SkillLearner {
       const tools = (app.runs?.steps(info.runId) ?? []).flatMap((s) => s.tools);
       const pair = failedThenWorked(tools);
       if (pair) for (const u of used) {
-        const id = this.#propose(conv, u, info.runId, 'step-failed', pair);
+        const id = conv.mode === 'coding' ? this.#patchNow(conv, u, info.runId, pair) : this.#propose(conv, u, info.runId, 'step-failed', pair);
         if (id) out.push(id);
       }
     }
@@ -1207,17 +1212,66 @@ export class SkillLearner {
     return out;
   }
 
-  #propose(conv: Conversation, u: { scope: string; name: string }, runId: number, kind: FixKind, ev: { failing?: ToolStep; worked?: ToolStep; error?: string; quote?: string }): number | undefined {
+  #propose(conv: Conversation, u: { scope: string; name: string }, runId: number, kind: FixKind, ev: FixEvidence): number | undefined {
     const app = this.#app;
-    const skills = app.skills!;
     if (u.scope !== 'companion' && u.scope !== 'shared') return undefined; // built-in and project skills are read only
+    const d = this.#draftFix(u, runId, kind, ev);
+    if (!d) return undefined;
+    const f = this.store.addFix({ scope: d.v.scope, name: d.v.name, runId: String(runId), kind, evidence: d.evidence, diff: d.diff, proposed: d.body, baseSha: d.v.sha, why: d.why, at: this.#now().toISOString(), conversationId: conv.id });
+    app.store.addMessage(conv.id, 'notice', `skillfix:${f.id}`, { fix: f.id });
+    app.events?.publish({ type: 'skills' });
+    return f.id;
+  }
+
+  /**
+   * G16: a step of the skill failed and another worked in a coding run: the skill gets the working
+   * step now (no card to answer; the chat shows "Changed skill" with Undo). The same limits as a
+   * proposal: one a day per skill, quiet for 30 days after 3 dismissed or undone.
+   */
+  #patchNow(conv: Conversation, u: { scope: string; name: string }, runId: number, ev: FixEvidence): number | undefined {
+    const app = this.#app;
+    if (u.scope === 'builtin' || u.scope.startsWith('project:')) return undefined;
+    const d = this.#draftFix(u, runId, 'step-failed', ev);
+    if (!d) return undefined;
+    let now: FixNow | undefined;
+    try {
+      now = applyFixNow(app.skills!, d.v, d.body, clip(`fix: ${d.why}`, 300));
+    } catch (err) {
+      console.warn(`skill fix: ${(err as Error).message}`);
+      return undefined;
+    }
+    if (!now) return undefined;
+    const at = this.#now().toISOString();
+    const f = this.store.addFix({ scope: d.v.scope, name: d.v.name, runId: String(runId), kind: 'step-failed', evidence: { ...d.evidence, now }, diff: d.diff, proposed: d.body, baseSha: d.v.sha, why: d.why, at, conversationId: conv.id });
+    this.store.decideFix(f.id, 'applied', at);
+    app.store.addMessage(conv.id, 'notice', `skillfix:${f.id}`, { fix: f.id });
+    app.events?.publish({ type: 'skills' });
+    return f.id;
+  }
+
+  /** Undo of a fix made at once (G16): the version before back, or the copy to the trash. */
+  undoFix(id: number): Fix {
+    const f = this.store.fix(id);
+    if (!f) throw new Error('No such fix.');
+    const now = f.evidence.now as FixNow | undefined;
+    if (f.status === 'undone') throw new Error('This change was undone already.');
+    if (f.status !== 'applied' || !now) throw new Error('Nothing to undo here: open the skill → Versions.');
+    undoFixNow(this.#app.skills!, now);
+    this.store.decideFix(id, 'undone', this.#now().toISOString());
+    this.#app.events?.publish({ type: 'skills' });
+    return this.store.fix(id)!;
+  }
+
+  /** The new body of a skill after a fix, its diff and why (undefined: nothing to change, or not today). */
+  #draftFix(u: { scope: string; name: string }, runId: number, kind: FixKind, ev: FixEvidence): { v: SkillView; body: string; diff: string; evidence: Record<string, unknown>; why: string } | undefined {
+    const skills = this.#app.skills!;
     const v = skills.get(u.scope, u.name);
     if (!v || v.status === 'broken' || v.status === 'needs-review') return undefined;
     const today = this.#day();
     const all = this.store.fixes({ scope: u.scope, name: u.name });
     if (all.some((f) => this.#day(f.at) === today)) return undefined;
     const cutoff = this.#now().getTime() - FIX_QUIET_DAYS * DAY_MS;
-    if (all.filter((f) => f.status === 'dismissed' && Date.parse(f.decidedAt ?? f.at) >= cutoff).length >= FIX_DISMISSALS) return undefined;
+    if (all.filter((f) => (f.status === 'dismissed' || f.status === 'undone') && Date.parse(f.decidedAt ?? f.at) >= cutoff).length >= FIX_DISMISSALS) return undefined;
     let cur: { body: string };
     try {
       cur = skills.bodyOf(v);
@@ -1245,10 +1299,7 @@ export class SkillLearner {
     }
     if (body.trim() === cur.body.trim()) return undefined;
     const after = serializeSkill({ name: v.name, description: v.description, body, metadata: v.metadata, ...(v.license ? { license: v.license } : {}), ...(v.compatibility ? { compatibility: v.compatibility } : {}), ...(v.allowedTools ? { allowedTools: v.allowedTools } : {}) });
-    const f = this.store.addFix({ scope: v.scope, name: v.name, runId: String(runId), kind, evidence, diff: unifiedDiff(before, after), proposed: body, baseSha: v.sha, why, at: this.#now().toISOString(), conversationId: conv.id });
-    app.store.addMessage(conv.id, 'notice', `skillfix:${f.id}`, { fix: f.id });
-    app.events?.publish({ type: 'skills' });
-    return f.id;
+    return { v, body, diff: unifiedDiff(before, after), evidence, why };
   }
 
   fixView(id: number): (Fix & { skill?: { status: string; versions: number } }) | undefined {
@@ -1359,6 +1410,8 @@ export class SkillLearner {
     this.#timer?.stop();
   }
 }
+
+type FixEvidence = { failing?: ToolStep; worked?: ToolStep; error?: string; quote?: string };
 
 /** The command (or the call) of a tool step as text. */
 function textOf(t: ToolStep): string {

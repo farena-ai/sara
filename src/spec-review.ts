@@ -16,6 +16,7 @@ import type { AppContext, ModelChoice } from './chat.ts';
 import { cheapCall, isLocalModel, ledgerOf } from './cheap.ts';
 import { runToolReview } from './review-tools.ts';
 import type { SandboxInfo } from './tools/sandbox.ts';
+import { editList, editPaths } from './tools/multi-edit.ts';
 import type { Receipt } from './receipts.ts';
 import type { Conversation } from './store.ts';
 
@@ -57,12 +58,13 @@ export function reviewMaterial(request: string, receipts: Receipt[], readNow?: (
   let editText = '';
   for (const r of edits) {
     const p = String(r.args.path ?? '');
-    editText += r.name === 'write_file' ? `--- ${p} (whole file written)\n${String(r.args.content ?? '')}\n\n` : `--- ${p} (replaced)\n- ${String(r.args.old_string ?? '').split('\n').join('\n- ')}\n+ ${String(r.args.new_string ?? '').split('\n').join('\n+ ')}\n\n`;
+    if (r.name === 'write_file') editText += `--- ${p} (whole file written)\n${String(r.args.content ?? '')}\n\n`;
+    else for (const e of editList(r.args)) editText += `--- ${e.path} (replaced)\n- ${e.old_string.split('\n').join('\n- ')}\n+ ${e.new_string.split('\n').join('\n+ ')}\n\n`;
   }
   // The edited files as they are now: an edit alone does not show what the rest of the function does.
   let filesText = '';
   if (readNow) {
-    for (const p of [...new Set(edits.map((r) => String(r.args.path ?? '')))]) {
+    for (const p of [...new Set(edits.flatMap((r) => (r.name === 'edit_file' ? editPaths(r.args) : [String(r.args.path ?? '')])))]) {
       const now = readNow(p);
       if (now === undefined || filesText.length > SPEC_REVIEW.filesChars) continue;
       filesText += `--- ${p}\n${cut(now, SPEC_REVIEW.fileChars)}\n\n`;

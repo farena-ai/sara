@@ -383,7 +383,8 @@ test('draft: scrubbed in and out (a planted key and an email never appear); the 
 test('fixes: a skill step fails and a variant works → a diff naming both; Apply keeps a version and undo restores it', async (t) => {
   const c = setup(t);
   c.skills.save('companion', { name: 'run-the-tests', description: 'Runs the project tests. Use when checking a change.', body: '# Tests\n\n1. Run `npm test`.\n2. Read the failures.\n' }, { create: true });
-  const conv = c.app.store.createConversation({ mode: 'coding' });
+  // G16 (T120): outside coding it is a proposal; in coding the fix is made at once (test/t120-fix-now.test.ts).
+  const conv = c.app.store.createConversation();
   await turn(c, conv.id, 'run the tests for me', [[call('u1', 'skill_use', { name: 'run-the-tests' })], [call('s1', 'shell', { command: 'npm test' })], [call('s2', 'shell', { command: 'npm run test:unit' })], text('All green.')]);
   const notes = fixNotices(c);
   assert.equal(notes.length, 1);

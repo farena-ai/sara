@@ -20,6 +20,7 @@ import type { ChatMessage, ToolCall } from './providers/types.ts';
 import { checkClaims, correctionNote, type Receipt } from './receipts.ts';
 import type { RoutePurpose } from './settings.ts';
 import { ToolError, type Tool } from './tools/types.ts';
+import { editPaths } from './tools/multi-edit.ts';
 import { inside, workspaceDir, workspacesBase } from './tools/workspace.ts';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -246,7 +247,8 @@ export function receiptLines(steps: TeamStep[], names: Map<string, string>): str
   for (const s of steps) {
     for (const r of s.receipts) {
       if (r.status !== 'ok') continue;
-      if ((r.name === 'write_file' || r.name === 'edit_file') && r.args.path) files.add(String(r.args.path));
+      if (r.name === 'edit_file') for (const p of editPaths(r.args)) files.add(p);
+      else if (r.name === 'write_file' && r.args.path) files.add(String(r.args.path));
     }
   }
   if (files.size) out.push(`Files written or changed: ${[...files].join(', ')}`);

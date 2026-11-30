@@ -72,7 +72,7 @@ export interface Settings {
   /** EC9: open network, or only the listed hosts, for sandboxed work that has network. */
   egress?: Partial<import('./isolation.ts').EgressSettings>;
   /** Web search backend (key, if any, is in the vault under search:<provider>). */
-  search?: { provider: SearchProvider; url?: string };
+  search?: { provider: SearchProvider; url?: string; /** G11: the SearXNG container Sara set up on this computer (src/search-local.ts). */ local?: boolean };
   /** E1: the live-data provider per kind (keys in the vault as data:<provider>); unset = the free default. */
   dataSources?: Partial<Record<import('./data-sources.ts').DataKind, string>>;
   /** MCP servers (secrets for env/headers are in the vault under mcp:<name>). */
@@ -216,6 +216,8 @@ export interface Settings {
   addonAutoUpdate?: Partial<import('./addon-autoupdate.ts').AutoUpdateSettings>;
   /** C6: Learn a topic (src/learn.ts): the monthly learning budget in estimated tokens. */
   learn?: { monthlyTokens?: number };
+  /** G2: longer coding turns on models with no per-use cost (src/long-runs.ts); written once at start-up. */
+  longRuns?: Partial<import('./long-runs.ts').LongRunsSettings>;
   turnBudgets?: Partial<Omit<import('./budget.ts').TurnBudgetSettings, 'coding' | 'chat'>> & { coding?: Partial<import('./budget.ts').TurnLimits>; chat?: Partial<import('./budget.ts').TurnLimits> };
   /**
    * Phase 80: "Try commands in a sandbox first" (Settings → Skills & tools → Coding projects): off, only

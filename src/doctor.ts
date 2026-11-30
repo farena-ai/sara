@@ -21,6 +21,7 @@ import { findBrowser, type BrowserInfo } from './browser.ts';
 import { en } from './i18n.ts';
 import type { FitnessView } from './model-fitness.ts';
 import { DATA_KINDS, type DataSources } from './data-sources.ts';
+import { serversFound } from './lsp.ts';
 
 export interface DoctorCheck {
   name: string;
@@ -51,6 +52,8 @@ export interface DoctorDeps {
   fitness?: () => Promise<FitnessView | undefined>;
   /** E7: the live data sources (stock prices, sports, odds): which one, has a key, does it answer. */
   dataSources?: { kinds(): { kind: string; label: string; needsKey: boolean; hasKey: boolean }[]; test(kind: string): Promise<{ ok: boolean; message: string; source: string }> };
+  /** G10: the language servers and whether each is on this computer (default: looked up on PATH). */
+  lspServers?: () => { language: string; bin: string; found: boolean }[];
 }
 
 /** E7: the server's live data sources as the doctor reads them. */
@@ -96,6 +99,10 @@ export async function runDoctor(d: DoctorDeps): Promise<DoctorCheck[]> {
 
   const browser = d.browser?.() ?? findBrowser(d.platform);
   add('Testing browser', browser.found ? 'ok' : 'warn', browser.found ? `${browser.name ?? 'Browser'} found at ${browser.path ?? 'configured path'}` : `not found. ${browser.how}`);
+  // G10: which language servers she can use for exact renames, fixes and code questions (all optional, so never a warning).
+  const servers = (d.lspServers ?? serversFound)();
+  const found = servers.filter((x) => x.found);
+  add('Language servers (optional)', 'ok', found.length ? `found: ${found.map((x) => `${x.language} (${x.bin})`).join(', ')}` : `none on PATH; she reads and searches instead (any of: ${servers.map((x) => x.bin).join(', ')})`);
 
   // Data folder: exists, private, room to grow.
   try {

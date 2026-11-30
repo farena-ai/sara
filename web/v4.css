@@ -425,3 +425,29 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 .ck-list { margin: 6px 0 0; padding-left: 18px; }
 .ck-list li { margin: 4px 0; }
 .ck-list button { overflow-wrap: anywhere; text-align: left; }
+/* G12: the pull request review card (web/pr-review.js). */
+.rcard-pr-review .pr-findings li { overflow-wrap: anywhere; }
+.rcard-pr-review .pr-findings code { font-family: var(--font-mono); font-size: .9em; }
+.rcard-pr-review .pr-sev { display: inline-block; padding: 0 var(--s-15); border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: .85em; }
+.rcard-pr-review .pr-must .pr-sev { background: var(--warn-soft); color: var(--warn); }
+.rcard-pr-review .pr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-15) var(--s-3); }
+/* T110 (G3, web/work-plan.js): the job's task list inside the run, and Go under a Plan first reply. */
+.wp-run { padding: var(--s-2) var(--s-35); border-bottom: 1px solid var(--hairline); }
+.wp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.wp-item { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 13px; color: var(--text-2); }
+.wp-text { min-width: 0; overflow-wrap: anywhere; }
+.wp-mark { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--text-3); transform: translateY(1px); }
+.wp-done .wp-mark { background: var(--success); border-color: var(--success); }
+.wp-done .wp-text { color: var(--text-3); }
+.wp-doing .wp-mark { border-color: var(--acc-line); background: var(--accent-soft); }
+.wp-doing .wp-text { color: var(--text-1); }
+.wp-count { margin-inline-start: 6px; white-space: nowrap; }
+.wp-go { align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 6px 0 10px; }
+.bud-long-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; }
+.bud-long-offer > span { flex: 1 1 240px; min-width: 0; }
+
+/* G11: Web search says which search is in use; the consent for search on this computer. */
+.search-inuse { margin: 0 0 var(--s-2); padding: var(--s-15) var(--s-2); border-left: 3px solid var(--line); background: var(--surface-2); border-radius: 0 var(--r-control, 10px) var(--r-control, 10px) 0; overflow-wrap: anywhere; }
+.search-inuse.search-inuse-on { border-left-color: var(--acc-line); }
+.search-local-consent { margin: var(--s-15) 0; padding: var(--s-2); border: 1px solid var(--line); border-radius: var(--r-control, 10px); background: var(--surface-1, transparent); }
+.search-local-consent p { margin: 0 0 var(--s-15); overflow-wrap: anywhere; }

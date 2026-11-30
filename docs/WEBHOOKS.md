@@ -76,6 +76,17 @@ changed to a value*.
   webhook events (example: `examples/plugins/webhook-notes`). It gets the webhook's id and name, the
   event name and the body (secrets hidden, at most 16 KB).
 
+**Pull request reviews** (G12, Settings → Connections → GitHub → Review pull requests): for a GitHub
+webhook signed with its secret, a `pull_request` delivery with `action: opened` in a repository
+named there makes one review card (once per pull request head, at most 20 a day, none past the spend
+limit) in the **Pull request reviews** chat, whatever the webhook's own action is. It is posted on
+GitHub only when you press **Post to GitHub**, unless *Post those reviews without asking me* is on.
+Nothing paid runs by itself: she reviews on her own only when every model the review could use (the
+Coding model and its backups) costs nothing per call (on this computer, Ollama `:cloud`, a
+subscription; the same "paid by use" split as the model check-up). With a model paid by use the card
+says so and waits with **Review now**: your press is the go-ahead, and the spend limit still applies.
+Address-only and header hooks never start one.
+
 **Also send a signed copy to** (under *Limits and a signed copy*): after each delivery she POSTs a
 short JSON note (`type: "sara.hook.delivery"`: the webhook, the event, the summary, what she did)
 to an `https` address, signed the Standard Webhooks way with its own `whsec_` secret (shown once).

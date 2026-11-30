@@ -15,6 +15,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import type { Memory, MemoryKind } from './memory.ts';
+import { editPaths } from './tools/multi-edit.ts';
 import { bracketNote, queryWords, rankMemories, stem, type Confidence, type RankSource, type RankedPick } from './memory-rank.ts';
 
 // ---------------------------------------------------------------------------------------------
@@ -500,7 +501,9 @@ export function planOf(tool: string, args: Record<string, unknown>, opts: { work
     for (const p of paths) plan.changes.push(relPath(p, dir));
     if (s(args.new_branch)) plan.segments.push({ words: ['git', 'switch', '-c', s(args.new_branch)], prog: 'git', cmd: ['git', 'switch', '-c', s(args.new_branch)], cwd: dir, join: '', text: `git switch -c ${s(args.new_branch)}` });
   }
-  if (['write_file', 'edit_file', 'delete_file', 'project_note'].includes(tool) && s(args.path)) plan.changes.push(relPath(s(args.path)));
+  if (['write_file', 'delete_file', 'project_note'].includes(tool) && s(args.path)) plan.changes.push(relPath(s(args.path)));
+  // G9: a list of edits names every file it changes.
+  if (tool === 'edit_file') for (const p of editPaths(args)) plan.changes.push(relPath(p));
   plan.changes = [...new Set(plan.changes.filter(Boolean))];
   return plan;
 }

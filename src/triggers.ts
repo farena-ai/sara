@@ -35,6 +35,7 @@ import type { Memory, MemoryStore } from './memory.ts';
 import type { RunStore, StepView } from './runs.ts';
 import { installTargets } from './security/deps.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { editList, editPaths, isMultiEdit } from './tools/multi-edit.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Settings and limits
@@ -216,8 +217,8 @@ export function signaturesOf(t: ToolEvent): Signature[] {
     }
   }
   if (FILE_TOOLS.has(t.tool) && t.status === 'ok') {
-    const p = pathOf(t.args);
-    if (p) {
+    for (const p of t.tool === 'edit_file' ? editPaths(t.args) : [pathOf(t.args)]) {
+      if (!p) continue;
       const key = normalizePath(p);
       out.push({ kind: 'file', key, sig: sigOf('file', key), quote: p.slice(0, 300) });
     }
@@ -232,6 +233,11 @@ export function fixQuote(t: ToolEvent): string | undefined {
     const one = s.replace(/\s+/g, ' ').trim();
     return one.length > n ? `${one.slice(0, n - 1)}…` : one;
   };
+  if (t.tool === 'edit_file' && isMultiEdit(t.args)) {
+    const list = editList(t.args);
+    const first = list[0];
+    if (first) return `edited ${editPaths(t.args).join(', ')}: “${clipQ(first.old_string)}” → “${clipQ(first.new_string)}”${list.length > 1 ? ` and ${list.length - 1} more` : ''}`;
+  }
   if (t.tool === 'edit_file' && typeof t.args.old_string === 'string' && typeof t.args.new_string === 'string') return `edited ${pathOf(t.args)}: “${clipQ(t.args.old_string)}” → “${clipQ(t.args.new_string)}”`;
   if (t.tool === 'write_file' && pathOf(t.args)) return `rewrote ${pathOf(t.args)}`;
   if (t.tool === 'apply_patch' && pathOf(t.args)) return `patched ${pathOf(t.args)}`;
@@ -691,7 +697,7 @@ export class RunWatcher {
       if (have) lessonId = have.memoryId;
       else {
         const command = typeof t.args.command === 'string' ? t.args.command : cmd.quote;
-        const files = [...new Set(between.filter((x) => FILE_TOOLS.has(x.tool) && x.status === 'ok').map((x) => pathOf(x.args)).filter(Boolean))].slice(0, 10);
+        const files = [...new Set(between.filter((x) => FILE_TOOLS.has(x.tool) && x.status === 'ok').flatMap((x) => (x.tool === 'edit_file' ? editPaths(x.args) : [pathOf(x.args)])).filter(Boolean))].slice(0, 10);
         const pkgs = [...new Set(between.flatMap((x) => signaturesOf(x).filter((s) => s.kind === 'package').map((s) => s.key)).concat(packagesInError(failQuote)))].slice(0, 10);
         const note = mem.add({
           kind: 'lesson',

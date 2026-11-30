@@ -82,7 +82,8 @@ async function onType() {
   if (!/^\/[^\s/]*$/.test(typed)) return close();
   const chat = ctx.chat();
   if (!chat) return close();
-  const commands = await loadSlash();
+  // G3: commands the app adds for this chat (/plan in a coding chat) after the server's list.
+  const commands = [...(await loadSlash()), ...(ctx.extra?.() ?? [])];
   // The box may have changed while the list loaded.
   if (input.value.slice(0, input.selectionStart ?? input.value.length) !== typed) return;
   const note = $('#slash-note');

@@ -503,6 +503,8 @@
             <button id="car-mode-open" class="pop-item" type="button" role="menuitem" title="Hands-free while driving: one big Talk button, short spoken answers, no screens of text. Say “car mode off” to leave."><i class="ic" data-icon="mic"></i> Car mode</button>
             <button id="persist-goal" class="pop-item" type="button" role="menuitem" title="She works in rounds until a check you pick passes" hidden><i class="ic" data-icon="target"></i> Keep going until it’s done…</button>
             <button id="persist-loop" class="pop-item" type="button" role="menuitem" title="She checks again on a timer and tells you when something changes" hidden><i class="ic" data-icon="update"></i> Repeat this…</button>
+            <!-- T110 (G3, web/work-plan.js): Plan first in coding chats (the same as /plan). -->
+            <button id="plan-first" class="pop-item" type="button" role="menuitem" title="She reads and searches only, writes a plan, and waits for your Go" hidden><i class="ic" data-icon="todo"></i> Plan first…</button>
           </div>
         </div>
         <!-- T63 (web/chat-model.js): the model this chat's next message uses, and its picker. Wide screens only (v4.css). -->
@@ -2931,6 +2933,7 @@
       </div>
       <div id="cs-continuity" class="tidy-card tidy-stack" data-owner-only hidden></div>
       <p class="muted small cs-summary">Sara writes a dated summary of this conversation after it's been quiet for a while. <button id="cs-remember" type="button" class="ghost small">Write summary now</button></p>
+      <p id="cs-export" class="muted small">Export this chat, with its steps: <button id="cs-export-md" type="button" class="ghost small">Markdown</button> <button id="cs-export-json" type="button" class="ghost small">JSON</button></p>
       <p id="cs-error" class="error" role="alert"></p>
       <div class="actions tidy-foot">
         <button id="cs-share" type="button" class="ghost">Share…</button>
@@ -4705,6 +4708,10 @@
         <button id="ghw-check" type="button" class="ghost">Look now</button>
       </div>
       <p id="ghw-status" class="muted small" role="status"></p>
+      <h3>Review pull requests <button type="button" class="tip" data-tip="Say “Review” and a pull request link in any chat for a review card with findings by file and line. Here: repositories whose new pull requests she reviews when your GitHub webhook says one opened.">?</button></h3>
+      <label>Review each new pull request in (one per line, owner/name) <textarea id="ghw-review" rows="2" placeholder="e.g. alex/website"></textarea></label>
+      <label class="row"><input id="ghw-autopost" type="checkbox"> Post those reviews without asking me</label>
+      <p id="ghw-review-status" class="muted small" role="status"></p>
       <h3>Fix an issue <button type="button" class="tip" data-tip="One button per open issue: her team fixes it in a worktree of its own, runs the tests until they pass and reviews it. The pull request opens only after your OK.">?</button></h3>
       <div id="fx-box" data-nodirty data-noauto>
         <div class="add-row"><label>Repository <input id="fx-repo" list="fx-repos" maxlength="200" placeholder="owner/name" autocomplete="off"></label><datalist id="fx-repos"></datalist><button id="fx-show" type="button" class="ghost">Show issues</button></div>
@@ -4788,6 +4795,13 @@
         <label>Steps <select id="bud-coding-steps"></select></label>
         <label>Spending limit <select id="bud-coding-usd"></select></label>
         <label>Time <select id="bud-coding-minutes"></select></label>
+      </div>
+      <!-- T110 (G2, src/long-runs.ts): longer coding replies on models with no per-use cost. -->
+      <div id="bud-long-offer" class="bud-long-offer" hidden><span class="muted small">New: coding replies can run up to 120 steps and 1,000,000 tokens on models with no per-use cost, without switching to the quick model near the end.</span> <button type="button" id="bud-long-use" class="small">Use them</button> <button type="button" id="bud-long-later" class="small ghost">Not now</button></div>
+      <label class="row"><input id="bud-long-on" type="checkbox"> Longer coding replies on models with no per-use cost</label>
+      <div class="bud-grid">
+        <label>Tokens <select id="bud-long-tokens"></select></label>
+        <label>Steps <select id="bud-long-steps"></select></label>
       </div>
       <h3>Everyday chats</h3>
       <label class="row"><input id="bud-chat-on" type="checkbox"> Limit each reply in everyday chats</label>
@@ -4962,7 +4976,7 @@
           </div>
           <label class="row"><input id="lsk-check" type="checkbox"> <span>Check learned skills before using them <button type="button" class="tip" data-tip="On: a saved learned skill is tried on a few past tasks, with and without it, before she uses it on her own. Off: it stays on trial until you check it or choose Use it anyway.">?</button></span></label>
           <label class="row"><input id="lsk-chains" type="checkbox"> <span>Learn from step chains in coding <button type="button" class="tip" data-tip="Once a night she looks through recent coding runs for the same chain of steps. Found in 3 runs on 2 days, it is offered after your next coding reply.">?</button></span></label>
-          <label class="row"><input id="lsk-fixes" type="checkbox"> <span>Propose fixes after using a skill <button type="button" class="tip" data-tip="When a step of a skill failed and another worked, or you corrected her, she shows the change as a card. Apply keeps the old version; at most one a day per skill.">?</button></span></label>
+          <label class="row"><input id="lsk-fixes" type="checkbox"> <span>Propose fixes after using a skill <button type="button" class="tip" data-tip="When a step of a skill failed and another worked in coding, she changes the skill right away, with Undo. Otherwise (or when you corrected her) she shows the change as a card first. The old version is kept; at most one a day per skill.">?</button></span></label>
         </div>
         <h4>Waiting for you</h4>
         <div id="lsk-waiting" class="lsk-list"></div>
@@ -5153,16 +5167,31 @@
       <p id="ssh-status" class="muted small" role="status"></p>
         </section>
         <section class="settings-page" data-page="ab-search" data-group="Connections" data-title="Web search" data-tile="sources" data-owner-only hidden>
+      <p id="search-inuse" class="search-inuse" role="status"></p>
+      <div id="search-local" class="search-local">
+        <h3>On this computer</h3>
+        <p id="search-local-lead" class="muted small">Free, no key and no account: a SearXNG search runs here in Docker or Podman, and only this computer can reach it.</p>
+        <div id="search-local-go-row" class="add-row"><button id="search-local-go" type="button">Set up search on this computer</button></div>
+        <div id="search-local-consent" class="search-local-consent" hidden>
+          <p id="search-local-card" class="small"></p>
+          <div class="add-row"><button id="search-local-yes" type="button">Download and start</button><button id="search-local-no" type="button" class="ghost">Cancel</button></div>
+        </div>
+        <p id="search-local-status" class="muted small" role="status" aria-live="polite"></p>
+        <p id="search-local-remove-row" class="small" hidden><button id="search-local-remove" type="button" class="linkish">Remove search from this computer</button></p>
+      </div>
+      <h3>With a key</h3>
+      <p id="search-key-lead" class="muted small">A search service works anywhere. Brave's free tier is a good start; you sign up on their site and paste the key here.</p>
       <label>Search service
         <select id="search-provider">
           <option value="">Off</option>
           <option value="brave">Brave Search (API key)</option>
           <option value="tavily">Tavily (API key)</option>
+          <option value="exa">Exa (API key)</option>
           <option value="ollama">Ollama web search (Ollama API key)</option>
           <option value="searxng">SearXNG (your own server URL)</option>
         </select>
       </label>
-      <label id="search-key-row">API key <input id="search-key" type="password" autocomplete="off" placeholder="leave blank to keep current"></label>
+      <label id="search-key-row">API key <input id="search-key" type="password" autocomplete="off" placeholder="leave blank to keep current"> <a id="search-key-get" href="https://brave.com/search/api/" target="_blank" rel="noopener">Get a free key</a></label>
       <label id="search-url-row" hidden>SearXNG URL <input id="search-url" placeholder="http://127.0.0.1:8888"></label>
       <p id="search-status" class="muted small"></p>
         </section>
@@ -6233,7 +6262,8 @@
         <section class="settings-page" data-page="dh-data" data-group="Privacy & system" data-title="Move in and export" data-owner-only hidden>
       <h3>Bring your history <button type="button" class="tip" data-tip="Bring in your ChatGPT or Claude export: the chats become past conversations she can look through (archived, with their dates), and she learns key facts from what you wrote. It stays on your server. Remove imported history undoes it.">?</button></h3>
       <p class="muted small">Ask ChatGPT (Settings → Data controls → Export data) or Claude (Settings → Privacy → Export data) for your data, then choose the .zip they email you. You see what's in it before anything is imported. Up to 500 MB.</p>
-      <p class="actions-left"><button type="button" class="ghost file-button" data-pick="hist-file">Choose an export (.zip)</button><input id="hist-file" type="file" accept=".zip,application/zip,.json,application/json" hidden data-noauto></p>
+      <p class="muted small">Also: a Claude Code or Codex session file (.jsonl) comes in as a coding chat in its project, and a chat you exported here as JSON comes back whole.</p>
+      <p class="actions-left"><button type="button" class="ghost file-button" data-pick="hist-file">Choose an export (.zip)</button><input id="hist-file" type="file" accept=".zip,application/zip,.json,application/json,.jsonl" hidden data-noauto></p>
       <div id="hist-preview" class="hist-card" hidden>
         <p id="hist-summary"></p>
         <ul id="hist-titles" class="hist-titles small"></ul>

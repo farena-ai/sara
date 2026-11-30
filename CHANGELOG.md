@@ -5,6 +5,44 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.60.0 (2026-11-30): See any file, plan first, longer coding runs
+
+- New: hosted tool servers (MCP over an address, like Linear's or GitHub's) can be signed in to: Sign in on the server's card opens the provider's own page; the sign-in is kept in her vault, renews itself, and Sign out is one click.
+- New: coding replies run until the job is done: up to 120 steps and 1,000,000 tokens on a new install, on models with no per-use cost (on your computer, Ollama cloud models, a ChatGPT, Claude or Grok sign-in), and the last steps are no longer handed to the quick model; paid per-use models keep 40 steps and 200k tokens.
+- New: Plan first in coding chats (/plan or + → Plan first…): she only reads and searches, writes the plan, and one Go under her reply runs it with the usual approvals.
+- New: in coding chats she keeps a task list for the job (done, doing, open) as one quiet checklist inside the run, and chat apps show it in her progress message.
+- New: she can read any file in a coding project: pictures (she looks at them, or her picture model describes them), PDF, Word, Excel, PowerPoint and EPUB files as text with page and sheet numbers, and other files as their type, size and first bytes instead of an error.
+- New: in coding, she can make several changes across one or more files in one step; they land together or not at all, and the step shows one combined diff and lists every file it changed.
+- New: say "Review" and a GitHub pull request link in any chat: she reads the change, checks it out on its own, runs her security checks and her code review, and shows the findings by file and line on a card with one Post to GitHub button.
+- New: `sara-chat code` lets her work on the folder you're in: her file tools and commands run on your computer, each change shows its diff and asks first, and her memory stays on the server.
+- New: with a language server installed, she can rename a function, variable or class everywhere it is used, exactly (not by text search); all the files change as one step you can undo from the action timeline.
+- New: she can type into a background job she started (a REPL, an installer asking y/n, a test watcher), without a new approval.
+- New: she can see how a web page or SVG in the project looks: "look at" shows it in her testing browser and takes a screenshot, with no server to start.
+- New: Jupyter notebooks: she reads them as numbered cells with their outputs, changes, adds or removes a cell, and runs the notebook when Jupyter is installed (with your OK, like other commands).
+- New: checking a background job can return only the output that is new since the last check.
+- New: a watcher or dev server can keep running past the hour; it stops when you stop it, delete the chat, or Sara stops.
+- New: running background jobs show in the status strip at the top; one click opens their chat.
+- New: she can find files by pattern (like every test file) in one step, following the project's .gitignore, including its "!" lines.
+- New: `sara-chat run "task"` runs one task with no questions for scripts and CI: `--json` prints her steps as JSON lines, `--allow` says what may run, and it exits 0 when done and checked, 1 when checks failed, 2 when it stopped for an approval.
+- New: when a tool server asks you something during a step, she puts the question to you (a pick card when it has choices) and passes your own answer on; tool servers also learn the chat's workspace folder when they ask for it.
+- New: the Vercel and CircleCI developer connections now say exactly how to sign in to them yourself, instead of "not offered".
+- New: she can use the language server's quick fixes and source actions (organise imports, fix all, refactors): she lists them first, then applies the one she picks; the change goes through the same checks as her edits.
+- New: more language servers are used when installed: clangd (C/C++), jdtls (Java), csharp-ls (C#), intelephense (PHP), solargraph (Ruby) and lua-language-server (Lua). The Doctor says which ones this computer has, and the commits settings now list only the ones found.
+- New: Settings → Connections → GitHub → Review pull requests: name repositories and she reviews each new pull request when your GitHub webhook says one opened; it waits on a card for your Post unless you turn on posting without asking (both off by default). With a review model paid by use she never reviews on her own: the card waits for your Review now.
+- New: Export this chat as Markdown or JSON from the chat's settings, with its steps and their outputs; keys and tokens are taken out, and Never stored chats are never exported.
+- New: a chat exported as JSON comes back whole through Bring your history, with the same messages and steps.
+- New: Bring your history also reads Claude Code and Codex session files (.jsonl, or a zip of them): each session becomes a coding chat in a project named after its folder.
+- New: in coding, when a step of a skill fails and another one works, she changes the skill right away and shows "Changed skill" with Undo (Undo puts the old version back); a skill from the Store or a plugin gets a copy with the fix and is never changed itself.
+- New: an existing install keeps its limits and settings exactly; Settings → Budgets shows one quiet line offering the longer coding replies (Use them / Not now).
+- New: when a coding reply stops at its budget, the card and her summary name what is still on the task list.
+- Fixed: in a turn linked to an editor, a file she changed there no longer shows "Could not verify" because the server looked for it in its own workspace.
+- Fixed: a long coding reply no longer ends with "returned an empty reply (twice)" when the model gave two single empty answers many steps apart.
+- Fixed: with budgets off, a coding reply on a model with no per-use cost no longer stops at 80 steps on a new install (it may run to 120).
+- New: Settings → Web search → "Set up search on this computer": where Docker or Podman runs, one press (after one consent) downloads a pinned SearXNG and runs it on this computer only, and web search uses it. No key, no account.
+- New: Exa joins Brave, Tavily and Ollama as a search service with a key; each key service has a "Get a free key" link.
+- New: the Web search page says in one line which search is in use, or that none runs until one is set.
+- Fixed: Settings → Connections → GitHub no longer stops the whole page from loading (a broken line in the pull request review settings).
+
 ## 3.59.0 (2026-11-30): Her name and the app's name, kept apart
 
 - Fixed: with a renamed companion, sentences about the app (updates, the server, the Store, the team, a friend's linked server) no longer use her name; they keep the app's name, in every language and in the guide.

@@ -819,19 +819,26 @@ export class SkillStore {
     return this.get(scope, name)!;
   }
 
-  /** A skill of another scope (a built-in, a shared one) as a folder of this scope, all files included. */
-  copy(scope: string, name: string, to: string): SkillView {
+  /**
+   * A skill of another scope (a built-in, a shared one) as a folder of this scope, all files included.
+   * G16: `as` copies it under another name in the same scope too (its SKILL.md name is set to match).
+   */
+  copy(scope: string, name: string, to: string, as = name): SkillView {
     const v = this.get(scope, name);
     if (!v) throw new Error('That skill is gone.');
-    if (scope === to) throw new Error('It is already there.');
+    if (scope === to && as === name) throw new Error('It is already there.');
     const root = this.#writableDir(to);
-    const dest = join(root, name);
-    if (existsSync(dest)) throw new Error(`There is already a skill called "${name}" there.`);
+    const dest = join(root, as);
+    if (existsSync(dest)) throw new Error(`There is already a skill called "${as}" there.`);
     writePackage(fromFolder(v.dir, { ...SKILL_LIMITS, maxFiles: 1000 }, { skipLinks: true }), dest);
-    this.#index(to, name, dest, true);
-    this.db.prepare('UPDATE skills SET source = ?, origin = ?, created_at = ? WHERE scope = ? AND name = ?').run(v.source === 'imported' ? 'imported' : 'made', v.source === 'imported' ? v.origin : `${scope}:${name}`, this.#now().toISOString(), to, name);
-    if (v.source === 'imported') this.db.prepare('UPDATE skills SET reviewed_sha = (SELECT sha FROM skills WHERE scope = ? AND name = ?) WHERE scope = ? AND name = ?').run(to, name, to, name);
-    return this.get(to, name)!;
+    if (as !== name) {
+      const md = readTextInside(dest, join(dest, 'SKILL.md'), 300_000, 300_000);
+      if (md) writeFileAtomic(join(dest, 'SKILL.md'), md.replace(/^(---\r?\n(?:[\s\S]*?\r?\n)?name:[ \t]*)["']?[^\r\n"']*["']?/, `$1${as}`), 0o600);
+    }
+    this.#index(to, as, dest, true);
+    this.db.prepare('UPDATE skills SET source = ?, origin = ?, created_at = ? WHERE scope = ? AND name = ?').run(v.source === 'imported' ? 'imported' : 'made', v.source === 'imported' ? v.origin : `${scope}:${name}`, this.#now().toISOString(), to, as);
+    if (v.source === 'imported') this.db.prepare('UPDATE skills SET reviewed_sha = (SELECT sha FROM skills WHERE scope = ? AND name = ?) WHERE scope = ? AND name = ?').run(to, as, to, as);
+    return this.get(to, as)!;
   }
 
   /** Puts an older SKILL.md back (the current one becomes a version too). */

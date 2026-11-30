@@ -518,6 +518,19 @@ export interface RunOptions {
   binds?: Bind[];
   /** Phase 49: the started process (a preview only reaches ports this process tree listens on). */
   onSpawn?: (pid: number) => void;
+  /**
+   * G4: keep the command's stdin open and hand over a writer (a background job she can type into).
+   * Without it stdin is empty, as before. A container run gets `-i`.
+   */
+  onStdin?: (sink: StdinSink) => void;
+}
+
+/** G4: what a running command's stdin takes (see RunOptions.onStdin). */
+export interface StdinSink {
+  /** False once stdin is closed or the command has ended. */
+  write(text: string): boolean;
+  /** Closes stdin (the command reads end of input). */
+  end(): void;
 }
 
 /**
@@ -653,7 +666,7 @@ function runPrepared(command: string, workspace: string, sandbox: SandboxInfo, o
     const envFile = join(runTmp ?? mkdtempSync(join(tmpdir(), 'sara-run-')), 'env');
     writeFileSync(envFile, Object.entries(inner).filter(([k, v]) => /^[A-Za-z_]\w*$/.test(k) && !/[\r\n\0]/.test(v)).map(([k, v]) => `${k}=${v}`).join('\n') + '\n', { mode: 0o600 });
     file = c.exe;
-    args = [...(c.pre ?? []), ...containerRunArgv({ name: containerName, image: c.image, workspace, mounts: (opts.binds ?? []).map((b) => ({ src: b.src, dest: b.dest, ...(b.rw ? { rw: true } : {}) })), network: extra.network ?? (sandbox.network ? 'default' : 'none'), ...(extra.hosts ? { hosts: extra.hosts } : {}), env: [], envFile, ...(containerUser(c) ? { user: containerUser(c) } : {}), argv: ['/bin/sh', '-c', command] })];
+    args = [...(c.pre ?? []), ...containerRunArgv({ name: containerName, image: c.image, workspace, mounts: (opts.binds ?? []).map((b) => ({ src: b.src, dest: b.dest, ...(b.rw ? { rw: true } : {}) })), network: extra.network ?? (sandbox.network ? 'default' : 'none'), ...(extra.hosts ? { hosts: extra.hosts } : {}), env: [], envFile, ...(containerUser(c) ? { user: containerUser(c) } : {}), ...(opts.onStdin ? { interactive: true } : {}), argv: ['/bin/sh', '-c', command] })];
     cwd = workspace;
     env = engineEnv();
   } else if (process.platform === 'win32') {
@@ -679,8 +692,23 @@ function runPrepared(command: string, workspace: string, sandbox: SandboxInfo, o
     // C30: Sara's own secrets and paths into her data folder never reach the command.
     if (guarded) env = scrubCommandEnv(env, { dataDir: sandbox.dataDir, workspace, allowed: [...(opts.binds ?? []).map((b) => b.src), ...(runTmp ? [runTmp] : [])], keep: Object.keys(opts.env ?? {}) });
   }
-    const child = spawn(file, args, { cwd, env, detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], ...(sandbox.mode === 'user' ? { uid: sandbox.uid, gid: sandbox.gid } : {}) });
+    const child = spawn(file, args, { cwd, env, detached: process.platform !== 'win32', windowsHide: true, stdio: [opts.onStdin ? 'pipe' : 'ignore', 'pipe', 'pipe'], ...(sandbox.mode === 'user' ? { uid: sandbox.uid, gid: sandbox.gid } : {}) });
     if (child.pid) opts.onSpawn?.(child.pid);
+    if (opts.onStdin && child.stdin) {
+      const input = child.stdin;
+      // A command that exits (or closes its stdin) while text is on its way must not crash Sara (EPIPE).
+      input.on('error', () => {});
+      opts.onStdin({
+        write: (text) => {
+          if (!input.writable || input.destroyed) return false;
+          input.write(text);
+          return true;
+        },
+        end: () => {
+          if (!input.destroyed) input.end();
+        },
+      });
+    }
     const chunks: Buffer[] = [];
     let size = 0;
     let truncated = false;
@@ -693,8 +721,8 @@ function runPrepared(command: string, workspace: string, sandbox: SandboxInfo, o
       chunks.push(b.subarray(0, maxBytes - size));
       size += b.length;
     };
-    child.stdout.on('data', take);
-    child.stderr.on('data', take);
+    child.stdout!.on('data', take);
+    child.stderr!.on('data', take);
     let timedOut = false;
     const kill = () => {
       // EC8: stopping the CLI does not stop its container: ask the engine to kill it by name.
@@ -727,10 +755,11 @@ function runPrepared(command: string, workspace: string, sandbox: SandboxInfo, o
         // already gone
       }
     };
-    const timer = setTimeout(() => {
+    // G4: a kept job (timeoutMs 0 or Infinity) has no time limit; it ends when stopped.
+    const timer = opts.timeoutMs > 0 && Number.isFinite(opts.timeoutMs) ? setTimeout(() => {
       timedOut = true;
       kill();
-    }, opts.timeoutMs);
+    }, opts.timeoutMs) : undefined;
     const onAbort = () => kill();
     opts.signal.addEventListener('abort', onAbort, { once: true });
     // MNT2: a stop that came while the command was being prepared (egress, container checks) fires

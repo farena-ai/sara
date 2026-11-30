@@ -31,6 +31,7 @@ import { DEFAULT_SECURITY, mergeSecurity, REVIEW_BUDGET_CHOICES, SECURITY_MODES,
 import { DEFAULT_THREATS, mergeThreats, THREAT_MODES, threatSettings } from '../security/threats.ts';
 import { DEFAULT_REDTEAM, mergeRedteam, redteamSettings, RT_BUDGET_CHOICES, RT_MINUTE_CHOICES, SCRIPT_CHOICES, SHIP_MODES } from '../redteam.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
+import { LONG_RUNS, longRunsSettings, mergeLongRuns } from '../long-runs.ts';
 import { hashOf } from './worktrees.ts';
 import { CheckpointError, checkpointKeys, projectRef } from '../project-checkpoints.ts';
 import { otherWork, projectNowPath } from '../project-now.ts';
@@ -47,11 +48,14 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
     if (a === 'budgets' && !b) {
       if (method === 'PUT') {
         const body = await readJson(req);
-        app.settings.update({ turnBudgets: mergeTurnBudgets(turnBudgetSettings(app.settings.get()), body) });
+        const { long: _long, ...rest } = body;
+        if (Object.keys(rest).length) app.settings.update({ turnBudgets: mergeTurnBudgets(turnBudgetSettings(app.settings.get()), rest) });
+        // G2: longer coding turns on models with no per-use cost (only when the page sends it).
+        if (body.long !== undefined) app.settings.update({ longRuns: mergeLongRuns(longRunsSettings(app.settings.get()), body.long) });
       } else if (method !== 'GET') throw new HttpError(405, 'Method not allowed');
       const s = app.settings.get();
       const quick = s.routes?.quick;
-      return send(res, 200, { ...turnBudgetSettings(s), choices: { tokens: TOKEN_CHOICES, steps: STEP_CHOICES, usd: USD_CHOICES, minutes: MINUTE_CHOICES }, quickSet: Boolean(quick && s.providers.some((p) => p.id === quick.providerId)), defaults: DEFAULT_TURN_BUDGETS });
+      return send(res, 200, { ...turnBudgetSettings(s), long: { ...longRunsSettings(s), defaults: LONG_RUNS }, choices: { tokens: TOKEN_CHOICES, steps: STEP_CHOICES, usd: USD_CHOICES, minutes: MINUTE_CHOICES }, quickSet: Boolean(quick && s.providers.some((p) => p.id === quick.providerId)), defaults: DEFAULT_TURN_BUDGETS });
     }
     // Phase 80: "Try commands in a sandbox first" (Settings → Skills & tools → Coding projects). Owner-only
     // (members follow the owner's: OWNER_SETTINGS); the demo refuses (not in DEMO_READS). `?recheck=1`
@@ -634,6 +638,25 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
             fx.answerFix(app, id, say);
             return send(res, 200, { ok: true });
           }
+        } catch (err) {
+          if (err instanceof HttpError) throw err;
+          throw as400(err);
+        }
+        throw new HttpError(404, 'Not found');
+      }
+      // G12 (src/pr-review.ts): a pull request review's card, and its Post to GitHub (one review).
+      if (b === 'review') {
+        if (opts.demo || opts.member || app.member) throw new HttpError(403, 'Pull request reviews are only for the owner of this server.');
+        const pr = await import('../pr-review.ts');
+        const id = Number(c);
+        try {
+          if (id && !parts[3] && method === 'GET') {
+            const r = pr.getPrReview(app, id);
+            if (!r) throw new HttpError(404, 'No such review.');
+            return send(res, 200, { review: r, connected: Boolean(app.vault.get('git:github')) });
+          }
+          if (id && parts[3] === 'post' && method === 'POST') return send(res, 200, { review: await pr.postPrReview(app, id) });
+          if (id && parts[3] === 'run' && method === 'POST') return send(res, 200, { review: await pr.runPendingReview(app, id) });
         } catch (err) {
           if (err instanceof HttpError) throw err;
           throw as400(err);

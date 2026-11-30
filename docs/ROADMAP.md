@@ -108,6 +108,13 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## A stronger coding harness, in 3.60
+
+She can look at any file in a project: pictures, PDFs, Word and Excel files, notebooks, and a screenshot of a web page she
+made. Coding turns run until the job is done on models with no per-use cost, with a live task list and a Plan first
+mode. Several edits in one step, jobs she can type into, renames through the language server, pull request reviews,
+sign-in for hosted tool servers, coding in your own folder from the terminal, and chat export.
+
 ## Her name and the app's name, kept apart, in 3.59
 
 If you renamed your companion, sentences about her now use her name and sentences about the app use the app's, everywhere:

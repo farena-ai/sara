@@ -2,12 +2,15 @@
 
 // Phase 65: the companion apps ("Bring her from another app", src/companion-import/) as well.
 // Phase 104 (move-in, docs/design/MOVE_IN.md): Hermes Agent and OpenClaw agents moving in.
-export type HistorySource = 'chatgpt' | 'claude' | 'characterai' | 'sillytavern' | 'replika' | 'nomi' | 'kindroid' | 'text' | 'hermes' | 'openclaw' | 'movein';
+// T117 (G13): Claude Code and Codex coding sessions, and a chat exported from this product (sarachat).
+import { BRAND } from '../identity.ts';
+
+export type HistorySource = 'chatgpt' | 'claude' | 'characterai' | 'sillytavern' | 'replika' | 'nomi' | 'kindroid' | 'text' | 'hermes' | 'openclaw' | 'movein' | 'claudecode' | 'codex' | 'sarachat';
 
 /** How the other assistant is named in her prompt, recall and notes. */
-export const SOURCE_NAME: Record<HistorySource, string> = { chatgpt: 'ChatGPT', claude: 'Claude', characterai: 'Character.AI', sillytavern: 'SillyTavern', replika: 'Replika', nomi: 'Nomi', kindroid: 'Kindroid', text: 'another app', hermes: 'Hermes Agent', openclaw: 'OpenClaw', movein: 'your old agent' };
+export const SOURCE_NAME: Record<HistorySource, string> = { chatgpt: 'ChatGPT', claude: 'Claude', characterai: 'Character.AI', sillytavern: 'SillyTavern', replika: 'Replika', nomi: 'Nomi', kindroid: 'Kindroid', text: 'another app', hermes: 'Hermes Agent', openclaw: 'OpenClaw', movein: 'your old agent', claudecode: 'Claude Code', codex: 'Codex', sarachat: `${BRAND} chat export` };
 /** The conversation channel imported chats live on. */
-export const SOURCE_CHANNEL: Record<HistorySource, string> = { chatgpt: 'import-chatgpt', claude: 'import-claude', characterai: 'import-characterai', sillytavern: 'import-sillytavern', replika: 'import-replika', nomi: 'import-nomi', kindroid: 'import-kindroid', text: 'import-text', hermes: 'import-hermes', openclaw: 'import-openclaw', movein: 'import-movein' };
+export const SOURCE_CHANNEL: Record<HistorySource, string> = { chatgpt: 'import-chatgpt', claude: 'import-claude', characterai: 'import-characterai', sillytavern: 'import-sillytavern', replika: 'import-replika', nomi: 'import-nomi', kindroid: 'import-kindroid', text: 'import-text', hermes: 'import-hermes', openclaw: 'import-openclaw', movein: 'import-movein', claudecode: 'import-claudecode', codex: 'import-codex', sarachat: 'import-sarachat' };
 export const isHistorySource = (v: unknown): v is HistorySource => typeof v === 'string' && Object.prototype.hasOwnProperty.call(SOURCE_CHANNEL, v);
 
 export interface ImportedMessage {
@@ -26,6 +29,8 @@ export interface ImportedConversation {
   createdAt: string;
   updatedAt: string;
   messages: ImportedMessage[];
+  /** T117: a coding session (Claude Code, Codex): comes in as a coding chat in this project (the folder's name). */
+  coding?: { project: string | null };
 }
 
 /** What was left out while reading, for the preview. */
@@ -56,6 +61,8 @@ export interface ParsedExport {
   notes?: import('./notes.ts').ExportNote[];
   /** V1.1: memories the model wrote inside chats (ChatGPT "bio" messages), for notes.ts. */
   bio?: string[];
+  /** T117: chats exported from this product (src/chat-export.ts), brought back whole. */
+  chats?: import('../chat-export.ts').ChatExport[];
 }
 
 /** A time from an export (seconds since 1970, milliseconds, or an ISO string) as ISO, or undefined. */

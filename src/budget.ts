@@ -17,6 +17,7 @@ import { trOwner } from './i18n.ts';
 import type { Settings } from './settings.ts';
 import type { ChatMessage, Provider } from './providers/types.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { editPaths, isMultiEdit } from './tools/multi-edit.ts';
 
 /** The degrade ladder, in order (§2.6). */
 export type Rung = 'smaller-model' | 'fewer-tools' | 'summarize-stop';
@@ -262,6 +263,8 @@ export interface BudgetState {
   more?: Budget;
   /** This turn continued an earlier one with this much more (explicit override). */
   override?: Budget;
+  /** G3: the steps still open on the job's task list when it stopped (the Continue line names them). */
+  left?: string[];
 }
 
 /** The answer a beforeModelCall hook may give (src/chat.ts applies it; first hook with one wins). */
@@ -294,6 +297,8 @@ export interface TurnMeterOptions {
   ownerName?: string;
   /** This turn continues an earlier one with exactly this much (recorded on the run and reply). */
   override?: Budget;
+  /** G3: the steps still open on the job's task list (work_plan), for the summary and the card. */
+  left?: () => string[];
   now?: () => number;
 }
 
@@ -375,6 +380,7 @@ export class TurnMeter {
   #state(stage: BudgetState['stage'], chk?: { frac: number; top?: Dimension; reached?: Dimension; reason?: string; usdIgnored?: boolean }): BudgetState {
     const u = this.spent();
     const c = chk ?? budgetCheck(this.budget, u);
+    const left = stage === 'summarize-stop' || stage === 'reached' ? this.#left() : [];
     return {
       stage,
       limits: { ...this.budget, degrade: undefined },
@@ -389,7 +395,16 @@ export class TurnMeter {
       ...(this.#kept.size ? { kept: [...this.#kept] } : {}),
       more: this.moreOffer(),
       ...(this.#o.override ? { override: this.#o.override } : {}),
+      ...(left.length ? { left } : {}),
     };
+  }
+
+  #left(): string[] {
+    try {
+      return (this.#o.left?.() ?? []).slice(0, 12);
+    } catch {
+      return [];
+    }
   }
 
   /** The "Continue with N more" amount: the same budget again (its lines without the ladder). */
@@ -417,7 +432,9 @@ export class TurnMeter {
     const owner = this.#o.ownerName?.trim() || 'the owner';
     const dropped = this.#dropped.length ? ` Not run because of the budget: ${this.#dropped.slice(0, 12).join('; ')}.` : '';
     const kept = this.#kept.size ? ` Kept: ${[...this.#kept].slice(0, 12).join(', ')}.` : '';
-    const note = `[Note from the app: this task is at ${chk.reason ?? 'its budget'}, so this is your last message for it. Don't call tools. In 2 to 5 short sentences tell ${owner}: what you got done (only what the tool results above show), what you did NOT get to (the next steps you had planned, and anything below that didn't run), and that they can press "Continue with more" to let you go on.${dropped}${kept}]`;
+    const open = this.#left();
+    const left = open.length ? ` Still open on your task list: ${open.join('; ')}.` : '';
+    const note = `[Note from the app: this task is at ${chk.reason ?? 'its budget'}, so this is your last message for it. Don't call tools. In 2 to 5 short sentences tell ${owner}: what you got done (only what the tool results above show), what you did NOT get to (the next steps you had planned, and anything below that didn't run), and that they can press "Continue with more" to let you go on.${dropped}${kept}${left}]`;
     return { noTools: true, noThinking: true, maxTokens: SUMMARY_MAX_TOKENS, notes: [note], events: [{ type: 'budget', state: st }] };
   }
 
@@ -561,7 +578,8 @@ export class TurnMeter {
     // A call made while tools were off for the budget did not run: it was dropped.
     if (this.#toolsOff && c.status === 'denied' && c.approval === 'refused') this.#dropped.push(c.summary.slice(0, 160));
     const path = typeof c.args.path === 'string' ? c.args.path : typeof c.args.file === 'string' ? c.args.file : '';
-    if (c.status === 'ok' && /^(write_file|edit_file|apply_patch)$/.test(c.call.name)) this.#kept.add(path.slice(0, 160) || c.call.name);
+    if (c.status === 'ok' && c.call.name === 'edit_file' && isMultiEdit(c.args)) for (const p of editPaths(c.args)) this.#kept.add(p.slice(0, 160));
+    else if (c.status === 'ok' && /^(write_file|edit_file|apply_patch)$/.test(c.call.name)) this.#kept.add(path.slice(0, 160) || c.call.name);
     if (c.status === 'ok' && c.call.name === 'git_commit') this.#kept.add('commit');
   }
 }
@@ -579,6 +597,7 @@ export function moreWords(b: Budget): string {
 /** The app's own words when her summary came back empty (small models), with what was dropped. */
 export function budgetSummaryFallback(st: BudgetState, s: Pick<Settings, 'language' | 'languageDetected'>): string {
   const reason = st.reason ?? 'its budget';
+  if (st.left?.length) return trOwner('I stopped here: this task reached {reason}. Still on the list: {left}. Press "Continue with more" if you want me to go on.', s, { reason, left: st.left.slice(0, 8).join('; ') });
   return st.dropped?.length
     ? trOwner('I stopped here: this task reached {reason}. Not done: {dropped}. Press "Continue with more" if you want me to go on.', s, { reason, dropped: st.dropped.slice(0, 8).join('; ') })
     : trOwner('I stopped here: this task reached {reason}, so I didn\'t finish it. Press "Continue with more" if you want me to go on.', s, { reason });

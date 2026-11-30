@@ -313,6 +313,14 @@ export const STORE_SCHEMA = defineSchema('store', 1, (db) => {
 export class Store {
   readonly db: DatabaseSync;
   readonly #now: () => Date;
+  /** G4: told when a conversation is deleted (its background jobs stop). */
+  readonly #onDeleted = new Set<(id: string) => void>();
+
+  /** G4: calls `fn` with each deleted conversation's id; returns a function that stops it. */
+  onConversationDeleted(fn: (id: string) => void): () => void {
+    this.#onDeleted.add(fn);
+    return () => void this.#onDeleted.delete(fn);
+  }
 
   constructor(path: string, now: () => Date = () => new Date()) {
     try {
@@ -425,8 +433,9 @@ export class Store {
   /**
    * Phase 51: one conversation from another assistant's export, with its original times, in one
    * transaction. Archived unless asked otherwise; every message carries meta.importedFrom.
+   * T117: a coding session (Claude Code, Codex) comes in as a coding chat, filed in its project.
    */
-  insertImported(c: { title: string; channel: string; channelKey: string; createdAt: string; updatedAt: string; archived: boolean; from: string; herPast?: boolean; messages: { role: 'user' | 'assistant'; content: string; createdAt: string; attachments?: string[] }[] }): { id: string; firstId: number; lastId: number } {
+  insertImported(c: { title: string; channel: string; channelKey: string; createdAt: string; updatedAt: string; archived: boolean; from: string; herPast?: boolean; mode?: ConversationMode; projectId?: number | null; messages: { role: 'user' | 'assistant'; content: string; createdAt: string; attachments?: string[] }[] }): { id: string; firstId: number; lastId: number } {
     const id = randomUUID();
     const ins = this.db.prepare('INSERT INTO messages (conversation_id, role, content, created_at, meta) VALUES (?, ?, ?, ?, ?)');
     let firstId = 0;
@@ -434,8 +443,8 @@ export class Store {
     this.db.exec('BEGIN');
     try {
       this.db
-        .prepare('INSERT INTO conversations (id, title, provider_id, model, workspace, mode, private, channel, channel_key, partner, project_id, archived_at, created_at, updated_at) VALUES (?, ?, NULL, NULL, ?, ?, 0, ?, ?, NULL, NULL, ?, ?, ?)')
-        .run(id, c.title, 'main', 'chat', c.channel, c.channelKey, c.archived ? this.#now().toISOString() : null, c.createdAt, c.updatedAt);
+        .prepare('INSERT INTO conversations (id, title, provider_id, model, workspace, mode, private, channel, channel_key, partner, project_id, archived_at, created_at, updated_at) VALUES (?, ?, NULL, NULL, ?, ?, 0, ?, ?, NULL, ?, ?, ?, ?)')
+        .run(id, c.title, 'main', c.mode ?? 'chat', c.channel, c.channelKey, c.projectId ?? null, c.archived ? this.#now().toISOString() : null, c.createdAt, c.updatedAt);
       for (const m of c.messages) {
         const meta = { importedFrom: c.from, ...(c.herPast ? { herPast: true } : {}), ...(m.attachments?.length ? { attachments: m.attachments } : {}) };
         lastId = Number(ins.run(id, m.role, m.content, m.createdAt, JSON.stringify(meta)).lastInsertRowid);
@@ -610,7 +619,17 @@ export class Store {
     // Phase 123: its tool loads and folds go with it.
     this.db.prepare('DELETE FROM tool_loads WHERE conversation_id = ?').run(id);
     this.db.prepare('DELETE FROM compactions WHERE conversation_id = ?').run(id);
-    return Number(this.db.prepare('DELETE FROM conversations WHERE id = ?').run(id).changes) > 0;
+    const gone = Number(this.db.prepare('DELETE FROM conversations WHERE id = ?').run(id).changes) > 0;
+    if (gone) {
+      for (const fn of this.#onDeleted) {
+        try {
+          fn(id);
+        } catch {
+          /* a listener's problem never stops a delete */
+        }
+      }
+    }
+    return gone;
   }
 
   addMessage(conversationId: string, role: StoredMessage['role'], content: string, meta?: Record<string, unknown>): StoredMessage {

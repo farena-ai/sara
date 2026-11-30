@@ -145,8 +145,10 @@ export const BOT_WALL_TOOLS = /^(shell|run_command|browser_read|browser_open|pc_
 import { judgePrompt, judgeSaysNo, type Contradiction, type ContradictionCard } from './contradict.ts';
 import { filesNamed, inputsHash, RunRecorder, toolSetHash } from './runs.ts';
 import { readTogetherOutside, readTogetherTools } from './read-together.ts';
-import { LADDER, turnBudgetFor, turnBudgetSettings, type Budget, type BudgetState, type ModelCallPlan } from './budget.ts';
-import { billingOf, findPrice, priceTable } from './usage.ts';
+import { LADDER, turnBudgetSettings, type Budget, type BudgetState, type ModelCallPlan } from './budget.ts';
+import { billingOf, findPrice, priceTable, type Billing } from './usage.ts';
+import { codingStepStop, turnBudgetWith } from './long-runs.ts';
+import { planFirstTools, planMode } from './work-plan.ts';
 import type { SecurityPass } from './security/pass.ts';
 import { type AdvisoryCard } from './security/advisories.ts';
 import { type FindingStore } from './security/findings.ts';
@@ -1343,6 +1345,9 @@ export const historySize = (messages: ChatMessage[]): number => messages.reduce(
 export const fillPercent = (used: number, budget: number): number => (budget > 0 && Number.isFinite(budget) ? Math.min(100, Math.round((used / budget) * 100)) : 0);
 
 export interface TurnOptions {
+  /** G3: Plan first (read and plan only, src/work-plan.ts), or Go on that plan. Coding chats only. */
+  planFirst?: boolean;
+  planGo?: boolean;
   /** Feature 4: the outbox key of a message written offline (saved as `meta.clientKey`; it is stored once). */
   clientKey?: string;
   /** Answer the last owner message again without adding a new one (Continue after a restart/error). */
@@ -2077,11 +2082,11 @@ function noteTurnError(app: AppContext, conversationId: string, rec: { on: boole
 /** T51: what the turn knew: `explicit` is an explicit turn where adult is allowed; `research` its research yes (words or meaning). */
 interface ModelAuthorityInput { photos: boolean; explicit: boolean; research: boolean; quick: boolean }
 /** The exact budget handed to the meter, including explicit overrides and its default ladder. */
-export function effectiveTurnBudget(s: ReturnType<SettingsStore['get']>, c: Conversation, opts: TurnOptions): Budget | undefined {
-  const settings = turnBudgetSettings(s);
+// G2: `billing` (how the turn's model is paid for) picks the long-run limits on models with no per-use cost.
+export function effectiveTurnBudget(s: ReturnType<SettingsStore['get']>, c: Conversation, opts: TurnOptions, billing?: Billing): Budget | undefined {
   const kind = c.mode === 'coding' || isWorkChannel(c.channel) ? 'coding' : 'chat';
-  return opts.budgetMore ? { ...opts.budgetMore, degrade: turnBudgetFor({ ...settings, [kind]: { ...settings[kind], on: true } }, kind)?.degrade }
-    : opts.budget === null ? undefined : opts.budget ?? turnBudgetFor(settings, kind);
+  return opts.budgetMore ? { ...opts.budgetMore, degrade: turnBudgetWith(s, kind, billing, true)?.degrade }
+    : opts.budget === null ? undefined : opts.budget ?? turnBudgetWith(s, kind, billing);
 }
 /** Shared with the real quick callback so price matching/defaults and billing cannot drift. */
 export function quickPriceInput(table: ReturnType<typeof priceTable>, config: ProviderConfig, model: string) {
@@ -2122,7 +2127,7 @@ export function modelAuthorityOf(app: AppContext, s: ReturnType<SettingsStore['g
   }
   const auto = c.providerId ? undefined : routePlan(s, c, job, adult).auto;
   const budgetSet = turnBudgetSettings(s);
-  const budget = effectiveTurnBudget(s, c, opts);
+  const budget = effectiveTurnBudget(s, c, opts, selected[0] ? billingOf(selected[0].config, selected[0].model) : undefined);
   const quickAllowed = budget && (budget.degrade ?? LADDER).includes('smaller-model');
   const quick = quickAllowed && routes.quick && pick(routes.quick.providerId, routes.quick.model);
   // Keep relevant inputs conservatively; the meter alone decides whether/when quick is cheaper.
@@ -2548,7 +2553,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   }
 
   const isFirst = store.messages(conv.id).every((m) => m.role === 'notice');
-  const meta = { ...(opts.images?.length ? { images: opts.images } : {}), ...(opts.docs?.length ? { docs: opts.docs } : {}), ...(opts.via ? { via: opts.via } : {}), ...(opts.othersPhotos?.length ? { othersPhotos: opts.othersPhotos } : {}), ...(opts.pendingId ? { queued: true } : {}), ...(opts.untrusted ? { untrusted: true } : {}), ...(opts.clientKey ? { clientKey: opts.clientKey } : {}) };
+  const meta = { ...(opts.images?.length ? { images: opts.images } : {}), ...(opts.docs?.length ? { docs: opts.docs } : {}), ...(opts.via ? { via: opts.via } : {}), ...(opts.othersPhotos?.length ? { othersPhotos: opts.othersPhotos } : {}), ...(opts.pendingId ? { queued: true } : {}), ...(opts.untrusted ? { untrusted: true } : {}), ...(opts.clientKey ? { clientKey: opts.clientKey } : {}), ...(planMode(conv, opts) ? { plan: planMode(conv, opts) } : {}) };
   // S10: a new message from them closes her open pick-an-answer card (a pick, a number or anything else).
   if (!opts.resume && !opts.group) settleChoice(store, conv.id, text);
   const userMsg = opts.resume || opts.group ? store.messages(conv.id).filter((m) => m.role === 'user').at(-1) : store.addMessage(conv.id, 'user', text, Object.keys(meta).length ? meta : undefined);
@@ -2880,7 +2885,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   const { meter, hooks, plan, contradictNotes } = turnHooks(app, conv, opts, rec, { s, text, now, signal, sandbox, memCfg, appSafe, receipts, freshPrior, relatedNotes, ownerWord, external, wsDir: () => wsDir, route: () => ({ provider, model }) });
   // With a step line in the budget, the budget decides (the summary is its last step); without one,
   // the old stops (25 steps, 80 in coding) still hold.
-  const stepCap0 = () => (meter?.budget.steps ? meter.maxSteps : conv.mode === 'coding' ? MAX_STEPS_CODING : MAX_STEPS);
+  const stepCap0 = () => (meter?.budget.steps ? meter.maxSteps : conv.mode === 'coding' ? codingStepStop(s, billingOf(provider.config, model), MAX_STEPS_CODING) : MAX_STEPS);
   const stepCap = () => (saver.on ? Math.min(stepCap0(), SAVER.steps) : stepCap0());
   let maxSteps = stepCap();
   // Phase 78: what the run is made of (M9 compares runs by these).
@@ -2914,7 +2919,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // run gate below keeps checking `tools` (the eligible list), so nothing about permissions changes.
   const lean = await turnToolsFor(app, conv, opts, { text, userMsg, tools, provider, model, external });
   const { turnTools, writeLoads } = lean;
-  tools = lean.tools;
+  // G3: Plan first offers and runs only the tools that read (src/work-plan.ts); Go and other turns as before.
+  tools = planFirstTools(planMode(conv, opts), lean.tools, turnTools);
   const replaySystem = opts.replay ? opts.replay.system + (safetyNotes.some((n) => !opts.replay!.system.includes(n)) ? `\n\n## Important for this reply\n${safetyNotes.filter((n) => !opts.replay!.system.includes(n)).map((n) => `- ${n}`).join('\n')}` : '') : '';
   // Phase 116 (BR2 §5.8): the tool-loop guard, per turn (a replay decides again from the recorded steps).
   const guard = new LoopGuard((v) => app.redactor.redactValue(v));
@@ -3205,6 +3211,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       if (f.ci !== undefined) ({ provider, model } = (chain = f.chain ?? chain)[(ci = f.ci)]);
       continue;
     }
+    // B9/G2: a step with an answer: a later empty reply in a long turn gets its own one more go.
+    empty.retried = false;
     const meta: Record<string, unknown> = { model, provider: provider.config.label, ...(chain[ci]?.from === 'auto' && chain[ci].why ? { autoWhy: chain[ci].why } : {}), ...(calls.length ? {} : takeImages()) };
     if (calls.length) meta.toolCalls = app.redactor.redactValue(calls);
     if (cx.injection?.ids.length) {

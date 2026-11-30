@@ -236,4 +236,4 @@ export class SnapshotStore {
 }
 
 /** Tools that change the workspace and get a snapshot first (outside coding mode). */
-export const SNAPSHOT_TOOLS = new Set(['write_file', 'edit_file', 'shell']);
+export const SNAPSHOT_TOOLS = new Set(['write_file', 'edit_file', 'shell', 'notebook_edit', 'run_notebook']);

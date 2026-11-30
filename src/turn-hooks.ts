@@ -19,7 +19,8 @@ import type { SandboxInfo } from './tools/sandbox.ts';
 import { checkPlan, contradictionNote, contradictSettings, gateAct, type Contradiction } from './contradict.ts';
 import { RunRecorder } from './runs.ts';
 import { quickIsCheaper, turnBudgetSettings, TurnMeter } from './budget.ts';
-import { priceTable } from './usage.ts';
+import { billingOf, priceTable } from './usage.ts';
+import { primeWorkPlan, workPlanLeft } from './work-plan.ts';
 import { recordTurnFindings } from './security/findings.ts';
 import { joinHooks, quickPriceInput, recorderHooks, judgeFuzzy, effectiveTurnBudget, resolveProvider, type AppContext, type ChatEvent, type TurnHooks, type TurnOptions } from './chat.ts';
 
@@ -53,12 +54,15 @@ export interface TurnHooksInput {
 export function turnHooks(app: AppContext, conv: Conversation, opts: TurnOptions, rec: RunRecorder, x: TurnHooksInput) {
   const { store } = app;
   const { s, text, now, signal, sandbox, memCfg, appSafe, receipts, freshPrior, relatedNotes, ownerWord, external } = x;
+  // G3: the job's task list from this chat's last work_plan call (after a restart).
+  primeWorkPlan(store, conv.id);
   // Phase 79 (harness M4): the turn's budget (Settings → Budgets: coding chats 200k tokens / 40
   // steps by default, everyday chats off), or the explicit "Continue with N more". The meter is a
   // set of TurnHooks fed by the run recorder's sums; near a limit it steps down the ladder (quick
   // model → one more tool round → a small summary without tools) instead of running on.
   const budgetSet = turnBudgetSettings(s);
-  const turnBudget = effectiveTurnBudget(s, conv, opts);
+  // G2: on a model with no per-use cost a coding reply may run longer (src/long-runs.ts).
+  const turnBudget = effectiveTurnBudget(s, conv, opts, billingOf(x.route().provider.config, x.route().model));
   /** Rung 1: the quick model, only when set, allowed here (private, local-only, household) and cheaper. */
   const quickFor = () => {
     const { provider, model } = x.route();
@@ -87,6 +91,8 @@ export function turnHooks(app: AppContext, conv: Conversation, opts: TurnOptions
         onLimit: opts.persist?.unattended ? 'wrap' : budgetSet.onLimit,
         ownerName: s.ownerName?.trim() || 'the owner',
         ...(opts.budgetMore ? { override: opts.budgetMore } : {}),
+        // G3: what is still open on the job's task list (the summary and the Continue line name it).
+        left: () => workPlanLeft(conv.id),
       })
     : undefined;
   // Phase 77 (harness M2): planned tool calls are checked against the owner's decisions. Clear

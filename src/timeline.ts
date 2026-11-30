@@ -16,6 +16,7 @@ import { cleanWhy, whyLines, type ActionWhy } from './action-why.ts';
 import { en, trOwner } from './i18n.ts';
 import type { Task } from './planner.ts';
 import { toolChanges } from './tools/effects.ts';
+import { LSP_EDIT_TOOLS, lspWrites } from './lsp-writes.ts';
 import { workspaceDir, workspacesBase } from './tools/workspace.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
@@ -326,8 +327,12 @@ const num = (v: unknown): number | undefined => {
 const firstId = (s: string, re: RegExp): number | undefined => num(re.exec(s)?.[1]);
 
 // Files: the snapshot chat.ts takes before write_file / edit_file / shell (src/snapshots.ts).
-for (const name of ['write_file', 'edit_file', 'shell']) {
+for (const name of ['write_file', 'edit_file', 'shell', 'notebook_edit', 'run_notebook']) {
   registerAction(name, ({ snapshotId, workspace }) => (snapshotId && workspace ? { kind: 'files', undo: { type: 'snapshot', workspace, snap: snapshotId } } : { kind: 'files', never: NEVER.noSnapshot }));
+}
+// G10: a language-server rename or applied code action is one snapshot for all its files (one Undo).
+for (const name of LSP_EDIT_TOOLS) {
+  registerAction(name, ({ args, snapshotId, workspace }) => (!lspWrites(name, args) ? null : snapshotId && workspace ? { kind: 'files', undo: { type: 'snapshot', workspace, snap: snapshotId } } : { kind: 'files', never: NEVER.noSnapshot }));
 }
 registerRevert('snapshot', (u, app) => {
   const ws = String(u.workspace);

@@ -7,15 +7,18 @@
 import { randomBytes } from 'node:crypto';
 import { EVERYDAY_SETTINGS, everydayValue, type EverydaySetting } from './everyday-settings.ts';
 import { compareCardOf, decisionCardOf } from './decisions.ts';
+import { planCardOf } from './work-plan.ts';
 
 export type WeatherDay = { date: string; max?: string; min?: string; icon?: string };
 export type Card =
+  /** G3: the job's task list (work_plan), shown as a checklist in the run (web/work-plan.js). */
+  | { kind: 'plan'; items: { text: string; state: 'todo' | 'doing' | 'done' }[] }
   | { kind: 'weather'; place: string; temp?: string; feels?: string; condition?: string; icon?: string; wind?: string; humidity?: string; days?: WeatherDay[] }
   | { kind: 'task'; action: 'added' | 'done' | 'reopened' | 'updated' | 'deleted'; id: number; title: string; due?: string; project?: string; priority?: string }
   | { kind: 'reminder'; action: 'set' | 'cancelled'; id: number; text: string; when?: string; repeat?: string; place?: string; call?: boolean }
   | { kind: 'note'; action: 'saved' | 'deleted'; id: number; title: string; project?: string }
   | { kind: 'calendar'; action: 'list' | 'added'; events: { when: string; title: string; location?: string }[] }
-  | { kind: 'file'; action: 'wrote' | 'edited'; path: string; bytes?: number; replacements?: number }
+  | { kind: 'file'; action: 'wrote' | 'edited'; path: string; bytes?: number; replacements?: number; /** G9: every file of a list of edits. */ paths?: string[] }
   | { kind: 'test'; command: string; ok: boolean; exitCode: number | null; passed?: number; failed?: number; skipped?: number; seconds?: number }
   | { kind: 'job'; id: number; label: string; status: string; exitCode?: number }
   | { kind: 'home'; entity: string; service: string; name?: string; state?: string }
@@ -50,7 +53,9 @@ export type Card =
   /** C3: an MCP App (its page is served by /api/mcp-apps/<id>/frame in a sandboxed frame). */
   | import('./tools/mcp.ts').McpAppCard
   /** D3: a live view she posted (web/canvas-card.js frames it; the address is fetched, never stored here). */
-  | { kind: 'canvas'; id: number; title: string; view: string };
+  | { kind: 'canvas'; id: number; title: string; view: string }
+  /** G12: a pull request review (src/pr-review.ts), drawn live from its id. */
+  | { kind: 'pr-review'; id: number };
 export type CheckupCardItem = { check: string; status: string; facts: Record<string, string | number | boolean | string[]> };
 export type CheckupCardSuggestion = { id: string; kind: string; check: string; how: 'apply' | 'assist' | 'guide'; browser?: string; name?: string; bytes?: number; page?: string };
 
@@ -79,6 +84,8 @@ export function cardFor(input: CardInput): Card | undefined {
 
 function build({ name, args, output, thumb }: CardInput): Card | undefined {
   switch (name) {
+    case 'work_plan':
+      return planCardOf(output);
     case 'change_setting': {
       // The value the tool settled on is in its own output; device settings are applied by the card.
       const setting = arg(args, 'setting');
@@ -150,6 +157,9 @@ function build({ name, args, output, thumb }: CardInput): Card | undefined {
       return m ? { kind: 'file', action: 'wrote', path: cut(m[2], 300), bytes: Number(m[1]) } : undefined;
     }
     case 'edit_file': {
+      // G9: a list of edits across several files: one card naming them all.
+      const many = /^Edited (\d+) files \((\d+) replacements?\): (.+?)\.$/m.exec(output);
+      if (many) return { kind: 'file', action: 'edited', path: cut(many[3], 300), paths: many[3].split(', ').slice(0, 30).map((p) => cut(p, 300)), replacements: Number(many[2]) };
       const m = /^Edited (.+?) \((\d+) replacements?\)\.$/m.exec(output);
       return m ? { kind: 'file', action: 'edited', path: cut(m[1], 300), replacements: Number(m[2]) } : undefined;
     }
@@ -176,6 +186,11 @@ function build({ name, args, output, thumb }: CardInput): Card | undefined {
       return gmailCard(output);
     case 'web_search':
       return searchCard(arg(args, 'query'), output);
+    // G12: a pull request review (web/pr-review.js draws its findings and Post to GitHub from /api/github-watch/review/<id>).
+    case 'review_pr': {
+      const id = /\(Pull request review #(\d+):/.exec(output)?.[1];
+      return id ? { kind: 'pr-review', id: Number(id) } : undefined;
+    }
     case 'canvas_post': {
       const id = /\(live view #(\d+)\)/.exec(output)?.[1];
       return id ? { kind: 'canvas', id: Number(id), title: cut(arg(args, 'title'), 80), view: cut(arg(args, 'kind'), 12) } : undefined;

@@ -23,6 +23,12 @@ export function stepWordsWith(t, name, args = {}, named = '') {
       if (/\b(npm|pnpm|yarn) (i|install|ci|add)\b|\bpip3? install\b/.test(cmd)) return pair(t('Installing packages…'), t('Installed packages'), 'package');
       if (/\b(npm run build|make\b|tsc\b|cargo build|go build|vite build)/.test(cmd)) return pair(t('Building the project…'), t('Built the project'), 'wrench');
       return pair(t('Running a command…'), t('Ran a command'), 'terminal');
+    // T110 (G3): her task list for the job (src/work-plan.ts).
+    case 'work_plan':
+      if (act === 'set') return pair(t('Writing the task list…'), t('Wrote the task list'), 'todo');
+      if (act === 'done') return pair(t('Ticking off a step…'), t('Ticked off a step'), 'todo');
+      if (act === 'doing') return pair(t('Starting a step…'), t('Started a step'), 'todo');
+      return pair(t('Updating the task list…'), t('Updated the task list'), 'todo');
     case 'todo':
       if (act === 'add') return pair(t('Adding a to-do…'), t('Added a to-do'), 'todo');
       if (act === 'done') return pair(t('Ticking off a to-do…'), t('Ticked off a to-do'), 'todo');
@@ -63,6 +69,7 @@ export function stepWordsWith(t, name, args = {}, named = '') {
     case 'edit_file':
       return pair(t('Editing a file…'), t('Edited a file'), 'file-edit');
     case 'list_dir':
+    case 'find_files':
     case 'search':
     case 'code_map':
     case 'code_find':
@@ -94,6 +101,8 @@ export function stepWordsWith(t, name, args = {}, named = '') {
       return pair(t('Starting a background task…'), t('Started a background task'), 'job');
     case 'job_status':
       return pair(t('Checking a background task…'), t('Checked a background task'), 'job');
+    case 'job_input':
+      return pair(t('Typing into a background task…'), t('Typed into a background task'), 'job');
     case 'gmail_search':
     case 'gmail_read':
     case 'gmail_thread':

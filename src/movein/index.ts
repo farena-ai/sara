@@ -17,6 +17,7 @@ import { batch, batches, earlier, ensureTables, type ImportChoices, type ReportL
 import { Bundle, BundleError } from './bundle.ts';
 import { type Card, deleteMapping, ensureMappingTable, saveMapping, savedMappings, type SavedMapping, StoreCards } from './cards.ts';
 import { normMapping } from './mapping.ts';
+import { scrubSecrets } from '../chat-export.ts';
 import { customReader } from './readers/custom.ts';
 import { eveningChecklist, type Evening } from './evening.ts';
 import { rebuildTask } from './report.ts';
@@ -888,7 +889,7 @@ function brief(f: Staged): Record<string, unknown> {
 
 /** Second wall for secrets (§4.4): Sara's redactor plus the collector's extra shapes (JWTs, bot tokens). */
 export function scrub(app: AppContext, s: string): string {
-  return app.redactor.redact(s).replace(/\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, '[REDACTED]').replace(/\b\d{8,10}:[A-Za-z0-9_-]{35}\b/g, '[REDACTED]');
+  return scrubSecrets(app.redactor, s);
 }
 
 function fstatOf(p: string): number {

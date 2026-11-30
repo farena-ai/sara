@@ -5,6 +5,7 @@ import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import type { AppContext } from './chat.ts';
 import { isSecretPath, resolveInside, workspaceDir, workspacesBase } from './tools/workspace.ts';
+import { editPaths } from './tools/multi-edit.ts';
 
 /** Notes are plain text: these endings (or none). A program file is never rewritten by a forget. */
 const NOTE_EXT = new Set(['', '.md', '.markdown', '.txt', '.text', '.org', '.rst', '.notes']);
@@ -23,19 +24,22 @@ export function ownWrittenFiles(app: AppContext): { workspace: string; path: str
   const seen = new Set<string>();
   const out: { workspace: string; path: string }[] = [];
   for (const r of rows) {
-    let meta: { name?: unknown; status?: unknown; args?: { path?: unknown } } = {};
+    let meta: { name?: unknown; status?: unknown; args?: Record<string, unknown> } = {};
     try {
       meta = JSON.parse(r.meta ?? '{}');
     } catch {
       continue;
     }
     if ((meta.name !== 'write_file' && meta.name !== 'edit_file') || meta.status !== 'ok') continue;
-    const p = typeof meta.args?.path === 'string' ? meta.args.path.trim() : '';
-    if (!p) continue;
-    const key = `${r.workspace}\u0000${p}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ workspace: String(r.workspace || 'main'), path: p });
+    const paths = meta.name === 'edit_file' ? editPaths(meta.args ?? {}) : [typeof meta.args?.path === 'string' ? meta.args.path : ''];
+    for (const raw of paths) {
+      const p = raw.trim();
+      if (!p) continue;
+      const key = `${r.workspace}\u0000${p}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ workspace: String(r.workspace || 'main'), path: p });
+    }
   }
   return out;
 }

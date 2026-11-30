@@ -29,6 +29,7 @@ import { type Conversation, type StoredMessage, type Store } from './store.ts';
 import { PluginTurn, type PluginCard, type PluginEvent } from './hooks.ts';
 import { type Receipt } from './receipts.ts';
 import { SNAPSHOT_TOOLS } from './snapshots.ts';
+import { lspWrites } from './lsp-writes.ts';
 import { noteAction, timelineBefore } from './timeline.ts';
 import { ruleOf, type ActionCause } from './action-why.ts';
 import { alwaysAllowOn, noteAlwaysAllowed } from './always-allow.ts';
@@ -478,7 +479,7 @@ export async function* runToolCall(env: ToolCallEnv, call: ToolCall, callIdx: nu
         output = env.signal.aborted ? 'Cancelled.' : timedOut ? NOT_IN_TIME : spendNote ? spendNote : pluginDeny ? `Stopped by the plugin ${pluginDeny.name}: ${pluginDeny.reason}` : redteamNote ? redteamNote : stopFor ? declinedOutput(stopFor, env.ownerWord) : advisoryStop ? declinedInstallOutput(advisoryStop) : 'The owner declined this action.';
       } else {
         admit();
-        if (SNAPSHOT_TOOLS.has(call.name) && env.conv.mode !== 'coding' && !env.opts.replay) {
+        if ((SNAPSHOT_TOOLS.has(call.name) || lspWrites(call.name, call.arguments)) && env.conv.mode !== 'coding' && !env.opts.replay) {
           try {
             snapshotId = env.app.snapshots.take(env.conv.workspace, env.wsDir, summary, env.conv.id).id;
           } catch (err) {
@@ -650,7 +651,8 @@ export async function* runToolCall(env: ToolCallEnv, call: ToolCall, callIdx: nu
   }
   env.writeLoads();
   // N1: did it work? A read-back after a tool that changed something (src/verify-action.ts).
-  if (ranTool && status === 'ok' && !env.signal.aborted && VERIFY_TOOLS.has(call.name)) {
+  // T113: not for a call that ran in an editor or terminal (it reads its own write back there).
+  if (ranTool && status === 'ok' && !env.signal.aborted && VERIFY_TOOLS.has(call.name) && !(env.opts.editor && EDITOR_TOOLS.has(call.name))) {
     const line = await verifyAction(call.name, call.arguments, output, verifyDeps(env.app, env.wsDir));
     if (line) output = `${output}\n${line}`;
   }

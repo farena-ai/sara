@@ -27,10 +27,11 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0'];
 
 export const CHECKS: OwnerCheck[] = [
   // 3.58.0
+  { id: 'mcp-signin', release: '3.60.0', title: en('Sign in to a hosted tool server'), steps: [en('In Other programs (MCP), add a Remote URL server with the address https://mcp.linear.app/mcp and press Save and connect.'), en('Press Sign in on its card, approve on Linear’s page, then ask her to list your issues.')], view: '#view=settings:ab-mcp', expect: en('The card says Signed in, and she lists your Linear issues.') },
   { id: 'forget-notes', release: '3.59.0', title: en('Forget reaches her own notes'), steps: [en('In a chat, tell her your pet’s name and ask her to write it in a notes file in her workspace.'), en('When she has a note about your pet, open Memory, find that note and press Forget.')], view: '#view=memory', expect: en('The line about it is gone from her notes file too, and the Memory page says how many of her notes files changed.') },
   { id: 'model-checkup', release: '3.58.0', title: en('Give your model a check-up'), steps: [en('Open Settings, Which model does what, and press Model check-up.'), en('Keep the model it suggests and press Start.')], view: '#view=settings:models-routes', expect: en('In a couple of minutes, a short plain report of what this model is good and bad at, with another model to try if it is weak.') },
   // 3.57.0
@@ -126,7 +127,6 @@ export const CHECKS: OwnerCheck[] = [
   // 3.17.0
   { id: 'adult-apps', release: '3.17.0', title: en('Adult mode in the Windows or Mac app'), steps: [en('Open this page in the Windows or Mac app.'), en('Turn it on with the 18+ confirmation.')], view: '#view=settings:you-adult', expect: en('It turns on like in a browser. In a phone app the page shows its state and Turn off.') },
   { id: 'alerts-settings', release: '3.17.0', title: en('Choose where alerts go'), steps: [en('Open Where alerts go on this page.'), en('Give one kind of alert a chat of its own.')], view: '#view=settings:you-automations', expect: en('The next alert of that kind posts there, and its row shows Posts to with Change.') },
-  { id: 'alerts-chat', release: '3.17.0', title: en('Move alerts by asking'), steps: [en('Send this message in a new chat.')], ask: en('Put my reminders in a chat just for them'), expect: en('She says where they go now, and Settings shows the same.') },
   { id: 'doc-template', release: '3.17.0', title: en('Make a template from a document'), steps: [en('Open a contract or letter in the Library.'), en('Mark it as a template.')], view: '#view=library', expect: en('She finds its blanks, and a Word file gets a fill-in form.') },
   { id: 'doc-tracked', release: '3.17.0', title: en('Tracked changes in Word'), steps: [en('Have a Word contract in the Library, then send this message.')], ask: en('Revise my contract: change the payment term to 30 days'), expect: en('The Word file has tracked changes by Sara that you accept or reject in Word.') },
   { id: 'doc-sign', release: '3.17.0', title: en('Ready to sign'), steps: [en('Open a finished document in the Library.'), en('Press Ready to sign.')], view: '#view=library', expect: en('A PDF with page numbers and signature, name and date fields. She warns about blanks left.') },

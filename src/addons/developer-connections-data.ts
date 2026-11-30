@@ -280,13 +280,13 @@ export const developerConnectionsData = [
     "name": "Vercel",
     "summary": "Read Vercel deployments and logs.",
     "description": "Read Vercel deployments and logs.",
-    "status": "blocked",
+    "status": "needs-account",
     "costTier": "provider",
     "source": "https://vercel.com/docs/agent-resources/vercel-mcp",
     "documentation": "https://vercel.com/docs/agent-resources/vercel-mcp",
-    "qualification": "Not offered. The reason is listed under Limits.",
+    "qualification": "Hosted service with OAuth sign-in. Not run: the sign-in needs your own account.",
     "prerequisites": [
-      "A Vercel account and a Sara hosted-MCP sign-in flow"
+      "Owner step: add https://mcp.vercel.com in Settings → Other programs as an HTTP server, press Sign in on its card and sign in to a test Vercel team."
     ],
     "permissions": [
       "Hosted service with Vercel sign-in",
@@ -294,7 +294,7 @@ export const developerConnectionsData = [
       "Sara can auto-allow server-annotated read-only tools; inspect and explicitly set host permissions before use. Recipe advice alone is not an approval fence."
     ],
     "limitations": [
-      "Hosted only, with OAuth sign-in. There is no version to pin and Sara has no hosted MCP sign-in flow.",
+      "Hosted only: there is no version to pin, and Vercel decides which apps may sign in. The sign-in (OAuth with PKCE) is tested against a local test server only, not against Vercel.",
       "No authenticated vendor feature execution or other operating-system qualification is claimed."
     ],
     "cost": "Your provider account, plan and usage charges apply. No paid call was made.",
@@ -824,13 +824,13 @@ export const developerConnectionsData = [
     "name": "CircleCI",
     "summary": "Read an existing CircleCI pipeline result.",
     "description": "Read an existing CircleCI pipeline result.",
-    "status": "blocked",
+    "status": "needs-account",
     "costTier": "provider",
     "source": "https://circleci.com/docs/guides/toolkit/circleci-mcp-overview/",
     "documentation": "https://circleci.com/docs/guides/toolkit/circleci-mcp-overview/",
-    "qualification": "Not offered. The reason is listed under Limits.",
+    "qualification": "Hosted service with OAuth sign-in. Not run: the sign-in needs your own account.",
     "prerequisites": [
-      "A CircleCI account and a Sara hosted-MCP sign-in flow"
+      "Owner step: add https://mcp.circleci.com/v1/mcp in Settings → Other programs as an HTTP server, press Sign in on its card and sign in with a test project."
     ],
     "permissions": [
       "Hosted service with CircleCI sign-in",
@@ -838,7 +838,7 @@ export const developerConnectionsData = [
       "Sara can auto-allow server-annotated read-only tools; inspect and explicitly set host permissions before use. Recipe advice alone is not an approval fence."
     ],
     "limitations": [
-      "The local package is deprecated; the hosted replacement uses OAuth sign-in, cannot be pinned, and Sara has no hosted MCP sign-in flow.",
+      "The local package is deprecated and the hosted replacement cannot be pinned. The sign-in (OAuth with PKCE) is tested against a local test server only, not against CircleCI.",
       "No authenticated vendor feature execution or other operating-system qualification is claimed."
     ],
     "cost": "Your provider account, plan and usage charges apply. No paid call was made.",

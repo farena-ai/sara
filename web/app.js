@@ -96,6 +96,7 @@ import { initMcpCatalog, loadMcpCatalog } from './mcp-catalog.js';
 import { initAlexa, loadAlexa } from './alexa.js';
 import { focusSshServer, initSsh, loadSsh } from './ssh.js';
 import { initSpotify, loadSpotify } from './spotify.js';
+import { mcpSignInReturn, mcpSignInRow } from './mcp-signin.js';
 import { initPresence, loadPresence } from './home-presence.js';
 import { initBring } from './bring.js';
 import { initCards } from './cards.js';
@@ -233,6 +234,7 @@ import { durationWords, turnHeads } from './turn-meta.js';
 // V4b (docs/ops/V4_DESIGN.md): her presence orb and the live run timeline.
 import { initOrbs, orbMount, orbSignal } from './orb.js';
 import { runApproval, runEvidence, runLatest, runTimeline, setRunUser } from './run-timeline.js';
+import { planCommand, planGoRow, planSlash, runPlan } from './work-plan.js';
 import { initMemoryMap } from './memory-map.js';
 import { choiceCard } from './choice-card.js';
 import { initRepair, loadRepair, saveRepair } from './repair.js';
@@ -2439,6 +2441,10 @@ function renderMessages(messages, opts = {}) {
       const latest = turn.budgetMsg === lastAssistant && lastAssistant.id > (lastUser?.id ?? 0) && !document.body.classList.contains('demo') && !isGroup(state.conv);
       els.push(budgetCard(turn.budget, latest ? { onContinue: (more) => void runStream(`/conversations/${state.currentId}/continue`, { budget: more }, null) } : {}));
     }
+    // G3: Go under the latest Plan first reply (one tap runs the plan with the usual approvals).
+    if (turn.planFirst && turn.last && lastAssistant.id > (lastUser?.id ?? 0) && !document.body.classList.contains('demo') && !isGroup(state.conv)) {
+      els.push(planGoRow({ onGo: () => void send(t('Go'), { plan: 'go' }) }));
+    }
     turn = null;
   };
   let prevBubble = null;
@@ -2455,6 +2461,8 @@ function renderMessages(messages, opts = {}) {
   for (const m of group) {
     if (m.role === 'user') flush();
     turn ??= newTurn();
+    // G3: a Plan first message: its reply gets the Go button when it is the latest.
+    if (m.role === 'user' && m.meta?.plan === 'first') turn.planFirst = true;
     if (m.role === 'assistant' && Array.isArray(m.meta?.memoryIds)) for (const id of m.meta.memoryIds) turn.mem.add(id);
     if (m.role === 'assistant' && Array.isArray(m.meta?.savedMemoryIds)) for (const id of m.meta.savedMemoryIds) turn.saved.add(id);
     if (m.role === 'assistant' && m.meta?.runId) turn.runId = m.meta.runId;
@@ -2498,7 +2506,9 @@ function renderMessages(messages, opts = {}) {
       // 3.0.3: an approval nobody answered in time stays visible as its quiet, resolved card.
       if (m.meta?.timedOut && m.meta?.status === 'denied') els.push(lateApprovalCard(m.meta));
       const card = (m.meta?.status ?? 'ok') === 'ok' ? m.meta?.card : null;
-      if (card?.kind === 'file') {
+      // G3: the job's task list is a checklist inside the run, not a card under the step.
+      if (card?.kind === 'plan') runPlan(turn.steps, card);
+      else if (card?.kind === 'file') {
         turn.files.push(card);
         if (!turn.filesSlot) els.push((turn.filesSlot = { slot: true }));
       } else if (card) {
@@ -2649,6 +2659,8 @@ function renderMessages(messages, opts = {}) {
       if (m.role === 'assistant' && !m.meta?.toolCalls?.length) flush();
       // Phase 119: the ⏰ chip (a reminder that came up) and the card of one she set (web/recall-when.js).
       if (m.role === 'assistant') els.push(...whenFor(m));
+      // G12: a pull request she reviewed when GitHub said it opened (web/pr-review.js).
+      if (m.role === 'assistant' && m.meta?.prReview?.id && !isMember()) { const pc = renderCard({ kind: 'pr-review', id: m.meta.prReview.id }); if (pc) els.push(pc); }
       // N1: the weekly review's "How she did" card (owner only).
       if (m.role === 'assistant' && m.meta?.quality && !isMember()) els.push(qualityCard(m.meta.quality));
       // W1.5: her weekly check-in card (web/her-week.js).
@@ -2913,7 +2925,7 @@ async function ensureConversation() {
   return conv;
 }
 
-async function send(text) {
+async function send(text, extra = {}) {
   // Phase 116: /btw is a side question (never a message); /steer and /queue with nothing running are a plain message.
   const typed = state.editing ? undefined : typedBusy(text);
   if (typed?.kind === 'btw') return askAside(typed.text);
@@ -2942,6 +2954,14 @@ async function send(text) {
     $('#input').value = '';
     autosize();
     return persistCmd[1].toLowerCase() === 'goal' ? openGoalCard((persistCmd[2] ?? '').trim()) : openLoopCard((persistCmd[2] ?? '').trim());
+  }
+  // G3: /plan <what to do> in a coding chat: Plan first (she reads and plans; Go runs it).
+  const planCmd = state.editing ? null : planCommand(text);
+  if (planCmd && !isMember()) {
+    if (state.conv?.mode !== 'coding') return append(bubble('notice', t('Plan first works in coding chats.'), 'command-reply'));
+    if (!planCmd.task) return append(bubble('notice', t('Write what to plan after /plan, for example: /plan add a --json flag to the CLI'), 'command-reply'));
+    text = planCmd.task;
+    extra = { ...extra, plan: 'first' };
   }
   // Phase 107: a command never goes to her as a message (photos and documents need a real one).
   if ((CHAT_COMMAND.test(text.trim()) || LEARN_ASK.test(text)) && !state.editing && !state.photos.length && !state.docs.length && !state.conv?.partner) return runChatCommand(text.trim()).finally(() => /^\/saver\b/i.test(text.trim()) && void refreshSaverBadge());
@@ -3002,7 +3022,7 @@ async function send(text) {
   videoView.lookAsk = false;
   // N5b: in car mode she answers short and spoken, without computer use or long tasks.
   const car = carOn() ? (touchCar(), { car: true }) : {};
-  const body = { content: text, ...(photos.length ? { images: photos } : {}), ...(docs.length ? { docs: docs.map((d) => d.id) } : {}), ...frame, ...car };
+  const body = { content: text, ...(photos.length ? { images: photos } : {}), ...(docs.length ? { docs: docs.map((d) => d.id) } : {}), ...frame, ...car, ...(extra.plan === 'first' || extra.plan === 'go' ? { plan: extra.plan } : {}) };
   if (talkOn()) body.talk = true;
   if (videoView.active && voice.call?.active) videoView.you(text, true);
   return runStream(`/conversations/${state.currentId}/messages`, body, userBubble);
@@ -3400,7 +3420,8 @@ async function runStream(path, body, userBubble) {
           if (ev.name === 'reading_point' && ev.status === 'ok') readTogetherPointed();
           // Phase 75: a result card from the tool's own result (the server's `card`).
           if (ev.card && ev.status === 'ok') {
-            if (ev.card.kind === 'file') {
+            if (ev.card.kind === 'plan') runPlan(ensureSteps(), ev.card);
+            else if (ev.card.kind === 'file') {
               liveFiles.push(ev.card);
               const fresh = renderCards(liveFiles)[0];
               if (filesEl?.isConnected) filesEl.replaceWith(fresh);
@@ -3824,7 +3845,7 @@ function iconSpan(cls, name) {
   if (svg) span.append(svg);
   return span;
 }
-const CODE_TOOL = /^(shell|read_file|write_file|edit_file|list_dir|search|git|git_\w+|github_\w+|review_code|delegate_task)$/;
+const CODE_TOOL = /^(shell|read_file|write_file|edit_file|list_dir|search|find_files|git|git_\w+|github_\w+|review_code|delegate_task)$/;
 
 function toolBlock({ name, summary, status, output, ms, snapshotId }) {
   const d = document.createElement('details');
@@ -4335,6 +4356,7 @@ const TOOL_WORDS = {
   read_file: 'Read a file in her workspace.',
   write_file: 'Create or replace a file in her workspace.',
   edit_file: 'Change part of a file in her workspace.',
+  find_files: 'Find files in her workspace by name or pattern.',
   search: 'Search the files in her workspace for words.',
   shell: 'Run a command in her workspace (for example to build or test a project).',
   web_fetch: 'Open a public web page and read it.',
@@ -4372,6 +4394,7 @@ const TOOL_WORDS = {
   ssh_remove_server: 'Remove a server from her list.',
   start_job: 'Start a long task in the background and keep talking.',
   job_status: 'Check on a background task.',
+  job_input: 'Type into a running background task.',
   stop_job: 'Stop a background task.',
   git: 'Look at the project history and changes (read only).',
   git_commit: 'Save a checkpoint of the project (a commit).',
@@ -4449,10 +4472,10 @@ const TOOL_NAME = {
   alerts_route: 'Choose where alerts go',
   invoice_send: 'Email an invoice',
   repair_fix: 'Fix herself', repair_status: 'Check what is wrong',
-  list_dir: 'See her files', read_file: 'Read files', write_file: 'Write files', edit_file: 'Edit files', search: 'Search her files',
+  list_dir: 'See her files', read_file: 'Read files', write_file: 'Write files', edit_file: 'Edit files', search: 'Search her files', find_files: 'Find files',
   code_map: 'Code overview', code_find: 'Find code', code_refs: 'Where code is used', code_deps: 'How files connect',
   starter_create: 'Start a project from a template', project_note: 'Project notes', review_code: 'Review code',
-  shell: 'Run commands', start_job: 'Start a background task', job_status: 'Check a background task', stop_job: 'Stop a background task', delegate_task: 'Hand a job to a coding agent',
+  shell: 'Run commands', start_job: 'Start a background task', job_status: 'Check a background task', job_input: 'Type into a background task', stop_job: 'Stop a background task', delegate_task: 'Hand a job to a coding agent',
   git: 'Look at project history', git_commit: 'Save a checkpoint (commit)', git_branch: 'Make or switch a branch', git_push: 'Send work to GitHub (push)',
   github_list: 'List GitHub issues and pull requests', github_read: 'Read a GitHub issue or pull request', github_create_issue: 'Open a GitHub issue', github_comment: 'Comment on GitHub', github_open_pr: 'Open a pull request', github_post_review: 'Post a code review on GitHub',
   team_task: 'Lead a team on a big job', team_status: 'Check on the team', work_on_issue: 'Work a GitHub issue with the team',
@@ -4488,8 +4511,8 @@ const TOOL_GROUP_OF = {
   gmail_organize: 'mail', gmail_undo: 'mail', gmail_labels: 'mail', gmail_senders: 'mail', gmail_unsubscribe_info: 'mail', calendar_update: 'mail',
   mail_accounts: 'mail', mail_add_account: 'mail', mail_search: 'mail', mail_read: 'mail', mail_thread: 'mail', mail_needs_answer: 'mail', mail_draft: 'mail', mail_send: 'mail', mail_organize: 'mail', mail_undo: 'mail', mail_folders: 'mail', mail_senders: 'mail', mail_unsubscribe_info: 'mail',
   home_status: 'home', home_control: 'home',
-  list_dir: 'files', read_file: 'files', write_file: 'files', edit_file: 'files', search: 'files', code_map: 'files', code_find: 'files', code_refs: 'files', code_deps: 'files', starter_create: 'files', project_note: 'files', review_code: 'files',
-  shell: 'run', start_job: 'run', job_status: 'run', stop_job: 'run', delegate_task: 'run',
+  list_dir: 'files', read_file: 'files', write_file: 'files', edit_file: 'files', search: 'files', find_files: 'files', code_map: 'files', code_find: 'files', code_refs: 'files', code_deps: 'files', starter_create: 'files', project_note: 'files', review_code: 'files',
+  shell: 'run', start_job: 'run', job_status: 'run', job_input: 'run', stop_job: 'run', delegate_task: 'run',
   git: 'git', git_commit: 'git', git_branch: 'git', git_push: 'git', github_list: 'git', github_read: 'git', github_create_issue: 'git', github_comment: 'git', github_open_pr: 'git', github_post_review: 'git',
   team_task: 'team', team_status: 'team', team_run: 'team', work_on_issue: 'team',
   preview_start: 'browser', preview_stop: 'browser', browser_open: 'browser', browser_screenshot: 'browser', browser_click: 'browser', browser_type: 'browser', browser_read: 'browser', browser_check: 'browser',
@@ -4705,6 +4728,8 @@ function renderConvSummary() {
   // 3.0.3 (owner): a coding chat (or a chat in a coding project) is about the work: no mood line under
   // the title, and the AI notice as the short "AI" pill (web/style.css), never removed.
   $('#main').classList.toggle('coding-chat', c.mode === 'coding' || Boolean(c.projectId && (state.projects ?? []).find((p) => p.id === c.projectId)?.workspace));
+  // G3: + → Plan first… in coding chats.
+  $('#plan-first').hidden = c.mode !== 'coding' || isMember();
   // T63 (owner, 2026-11-28): the model is chosen and shown in the message box (web/chat-model.js), not
   // here: this button is the chat's settings (mode, folder, privacy, thinking, project) and names only those.
   // T101 (C3): a chat's own thinking level shows here, quietly, only when it differs from everywhere else.
@@ -4760,6 +4785,8 @@ $('#conv-settings-btn').addEventListener('click', async () => {
   $('#cs-project').replaceChildren(new Option(t('No project'), ''), ...(state.projects ?? []).filter((p) => p.status === 'active' || p.id === c.projectId).map((p) => new Option(p.name, String(p.id))));
   $('#cs-project').value = c.projectId === null || c.projectId === undefined ? '' : String(c.projectId);
   $('#cs-archive').textContent = c.archivedAt ? t('Unarchive') : t('Archive');
+  // T117: never-stored chats are never exported.
+  $('#cs-export').hidden = Boolean(c.neverStored);
   const ws = await api('/workspaces').catch(() => []);
   $('#cs-workspaces').replaceChildren(...ws.map((w) => new Option(w, w)));
   $('#cs-private').checked = Boolean(c.private);
@@ -4873,6 +4900,28 @@ $('#cs-archive').addEventListener('click', async () => {
   $('#conv-settings').close();
   await moveConversation(state.conv.id, { archived: !state.conv.archivedAt });
 });
+// T117 (G13): Export this chat as Markdown or JSON (secrets scrubbed by the server).
+async function exportChat(format) {
+  const c = state.conv;
+  if (!c) return;
+  $('#cs-error').textContent = '';
+  try {
+    const res = await fetch(`/api/conversations/${encodeURIComponent(c.id)}/export?format=${format}`);
+    if (!res.ok) throw new Error(serverText(await res.json().catch(() => ({})), `HTTP ${res.status}`));
+    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? `chat.${format}`;
+    const a = el('a');
+    a.href = URL.createObjectURL(await res.blob());
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  } catch (err) {
+    $('#cs-error').textContent = err.message;
+  }
+}
+$('#cs-export-md').addEventListener('click', () => void exportChat('md'));
+$('#cs-export-json').addEventListener('click', () => void exportChat('json'));
 $('#cs-share')?.addEventListener('click', () => {
   $('#conv-settings').close();
   void openShare(state.conv);
@@ -7239,7 +7288,14 @@ async function loadBudgets() {
   }
   $('#bud-quick').checked = r.quick;
   $('#bud-on-limit').value = r.onLimit;
-  $('#bud-quick-note').textContent = r.quickSet ? t('Uses your quick model from Which model does what.') : t('No quick model is set (Models & usage → Which model does what), so this step is skipped.');
+  // T110 (G2): longer coding replies on models with no per-use cost; an existing install sees one offer line.
+  const long = r.long ?? { on: false, tokens: 1_000_000, steps: 120, offer: false };
+  $('#bud-long-on').checked = long.on;
+  fillBudgetSelect($('#bud-long-tokens'), 'tokens', r.choices.tokens, long.tokens);
+  fillBudgetSelect($('#bud-long-steps'), 'steps', r.choices.steps, long.steps);
+  $('#bud-long-offer').hidden = !long.offer;
+  budLongWas = JSON.stringify(budLongNow());
+  $('#bud-quick-note').textContent = [r.quickSet ? t('Uses your quick model from Which model does what.') : t('No quick model is set (Models & usage → Which model does what), so this step is skipped.'), long.on ? t('Not in coding chats while longer coding replies are on.') : ''].filter(Boolean).join(' ');
   $('#ab-budgets-form').dataset.loaded = '1';
   budgetLinesShown();
   void loadLearnBudget();
@@ -7247,13 +7303,29 @@ async function loadBudgets() {
 /** A switched-off kind greys out its pick-lists. */
 function budgetLinesShown() {
   for (const k of BUDGET_KINDS) for (const line of BUDGET_LINES) $(`#bud-${k}-${line}`).disabled = !$(`#bud-${k}-on`).checked;
+  for (const line of ['tokens', 'steps']) $(`#bud-long-${line}`).disabled = !$('#bud-long-on').checked;
 }
+$('#bud-long-on').addEventListener('change', budgetLinesShown);
+/** The long-run controls as the page shows them (sent only when changed, so the offer line stays until answered). */
+let budLongWas = '';
+const budLongNow = () => ({ on: $('#bud-long-on').checked, tokens: Number($('#bud-long-tokens').value), steps: Number($('#bud-long-steps').value) });
+/** T110 (G2): the offer line's two answers are saved at once (Use them turns it on; Not now hides the line for good). */
+async function answerLongOffer(on) {
+  try {
+    await api('/budgets', { method: 'PUT', body: { long: on ? { on: true } : { offer: false } } });
+  } catch (err) {
+    return append(bubble('error', err.message));
+  }
+  await loadBudgets();
+}
+$('#bud-long-use').addEventListener('click', () => void answerLongOffer(true));
+$('#bud-long-later').addEventListener('click', () => void answerLongOffer(false));
 for (const k of BUDGET_KINDS) $(`#bud-${k}-on`).addEventListener('change', budgetLinesShown);
 async function saveBudgets() {
   // Only values read from the server go back (never a list's first choice by accident).
   if (!$('#ab-budgets-form').dataset.loaded) return;
   const kind = (k) => ({ on: $(`#bud-${k}-on`).checked, ...Object.fromEntries(BUDGET_LINES.map((line) => [line, Number($(`#bud-${k}-${line}`).value)])) });
-  await api('/budgets', { method: 'PUT', body: { coding: kind('coding'), chat: kind('chat'), quick: $('#bud-quick').checked, onLimit: $('#bud-on-limit').value } });
+  await api('/budgets', { method: 'PUT', body: { coding: kind('coding'), chat: kind('chat'), quick: $('#bud-quick').checked, onLimit: $('#bud-on-limit').value, ...(JSON.stringify(budLongNow()) !== budLongWas ? { long: budLongNow() } : {}) } });
 }
 $('#runs-delete').addEventListener('click', async () => {
   if (!confirm(t('Delete the whole run history? Chats, memories and files stay.'))) return;
@@ -7375,7 +7447,7 @@ function renderJobs() {
     ...mine.map((j) => {
       const row = el('div', 'job-row');
       const last = j.tail.trim().split('\n').at(-1) ?? '';
-      const label = el('span', 'job-label', `${t('Job #{id}', { id: j.id })} · ${j.label}`);
+      const label = el('span', 'job-label', `${t('Job #{id}', { id: j.id })} · ${j.label}${j.keep ? ` · ${t('keeps running')}` : ''}`);
       const jobIcon = icon('job');
       if (jobIcon) label.prepend(jobIcon);
       label.dataset.raw = '';
@@ -7664,12 +7736,25 @@ async function loadGitHub() {
     $('#ghw-repos').value = w.repos.join('\n');
     $('#ghw-label').value = w.label ?? '';
     $('#ghw-every').value = String(w.everyMinutes ?? 0);
+    $('#ghw-review').value = (w.reviewRepos ?? []).join('\n');
+    $('#ghw-autopost').checked = w.reviewAutoPost === true;
     $('#ghw-status').textContent = w.error ? w.error : w.repos.length ? `${w.label ? t('Open issues labeled “{label}”: {n}.', { label: w.label, n: w.issues.length }) : t('Open issues: {n}.', { n: w.issues.length })}${w.lastCheck ? ` ${t('Last look: {date}.', { date: new Date(w.lastCheck).toLocaleString() })}` : ''}` : '';
   }
 }
 async function saveGitHubWatch() {
   await api('/github-watch', { method: 'PUT', body: { repos: $('#ghw-repos').value.split(/\s+/).filter(Boolean), label: $('#ghw-label').value, everyMinutes: Number($('#ghw-every').value) } });
 }
+// G12: repositories whose new pull requests she reviews (saved on change; nothing else changes).
+async function saveReviewWatch() {
+  try {
+    await api('/github-watch', { method: 'PUT', body: { reviewRepos: $('#ghw-review').value.split(/\s+/).filter(Boolean), reviewAutoPost: $('#ghw-autopost').checked } });
+    $('#ghw-review-status').textContent = t('Saved.');
+  } catch (err) {
+    $('#ghw-review-status').textContent = err.message;
+  }
+}
+$('#ghw-review').addEventListener('change', () => void saveReviewWatch());
+$('#ghw-autopost').addEventListener('change', () => void saveReviewWatch());
 $('#ghw-check').addEventListener('click', async () => {
   try {
     await saveGitHubWatch();
@@ -7935,9 +8020,12 @@ function startEvents() {
   es.addEventListener('job', (e) => {
     const { job } = JSON.parse(e.data);
     state.jobs ??= new Map();
+    // G4: the status strip's jobs chip follows a job starting or ending (not every progress line).
+    const changed = state.jobs.has(job.id) !== (job.status === 'running');
     if (job.status === 'running') state.jobs.set(job.id, job);
     else state.jobs.delete(job.id);
     renderJobs();
+    if (changed) v4Kick();
   });
   // Phase 98: a plugin was added, switched, crashed or asks to use a tool: the Plugins page refreshes.
   es.addEventListener('plugins', () => {
@@ -8973,12 +9061,86 @@ onSave($('#memory'), async () => {
 autoSave($('#memory'));
 
 // ---------- web search settings ----------
+// G11: where each key service hands out its key (getting one is the owner's: sign up, paste it here).
+const SEARCH_KEY_PAGES = { brave: 'https://brave.com/search/api/', tavily: 'https://app.tavily.com/', exa: 'https://dashboard.exa.ai/api-keys', ollama: 'https://ollama.com/settings/keys' };
+const searchNames = { brave: 'Brave Search', tavily: 'Tavily', exa: 'Exa', ollama: 'Ollama', searxng: 'SearXNG' };
 function searchRows() {
   const p = $('#search-provider').value;
   $('#search-key-row').hidden = !p || p === 'searxng';
   $('#search-url-row').hidden = p !== 'searxng';
+  $('#search-key-get').hidden = !SEARCH_KEY_PAGES[p];
+  if (SEARCH_KEY_PAGES[p]) $('#search-key-get').href = SEARCH_KEY_PAGES[p];
 }
 $('#search-provider').addEventListener('change', searchRows);
+
+// G11: one plain line that says which search is in use (or that none runs).
+function searchInUse(s) {
+  const name = searchNames[s.provider] ?? s.provider;
+  if (!s.provider) return t('In use: none. No search runs until you set one up.');
+  if (s.provider === 'searxng' && s.local) return t('In use: SearXNG on this computer ({address}).', { address: s.url.replace(/^https?:\/\//, '').replace(/\/$/, '') });
+  if (s.provider === 'searxng') return s.ready ? t('In use: your SearXNG server at {url}.', { url: s.url }) : t('SearXNG is chosen but has no address yet, so no search runs.');
+  return s.ready ? t('In use: {name}, with your key.', { name }) : t('{name} is chosen but has no key yet, so no search runs.', { name });
+}
+
+// G11: "Set up search on this computer": a SearXNG container where Docker or Podman runs.
+const LOCAL_STEPS = { pull: () => t('Downloading SearXNG (about 200 MB)…'), start: () => t('Starting it…'), wait: () => t('Waiting for its first answer…') };
+let localPoll = null;
+function renderLocalSearch(l) {
+  const busy = l.job && !['done', 'failed'].includes(l.job.step);
+  $('#search-local-go-row').hidden = !l.engine || busy || l.inUse;
+  $('#search-local-remove-row').hidden = busy || l.container === 'none';
+  if (!l.engine) {
+    const stopped = l.tried?.find((x) => x.why === 'stopped');
+    $('#search-local-lead').textContent = stopped
+      ? t('{engine} is installed but not running. Start it and open this page again, or use a key below.', { engine: stopped.engine === 'podman' ? 'Podman' : 'Docker' })
+      : t('Search on this computer needs Docker or Podman, and neither is here. Use a key from a search service below instead.');
+    $('#search-local-consent').hidden = true;
+  } else {
+    $('#search-local-lead').textContent = t('Free, no key and no account: a SearXNG search runs here in Docker or Podman, and only this computer can reach it.');
+  }
+  const st = $('#search-local-status');
+  if (busy) st.textContent = LOCAL_STEPS[l.job.step]?.() ?? '';
+  else if (l.job?.step === 'failed') st.textContent = `${t('It did not start: {step}.', { step: { pull: t('the download failed'), start: t('the container would not start'), wait: t('it never answered a search') }[l.job.failedAt] ?? '' })}${l.job.detail ? ` ${l.job.detail}` : ''}`;
+  else if (l.inUse) st.textContent = l.container === 'running' ? t('Running in {engine}.', { engine: l.engine === 'podman' ? 'Podman' : 'Docker' }) : t('Set up, but its container is not running. Start {engine}, or set it up again.', { engine: l.engine === 'podman' ? 'Podman' : 'Docker' });
+  else st.textContent = '';
+  clearTimeout(localPoll);
+  if (busy) localPoll = setTimeout(() => void refreshLocalSearch(), 1500);
+}
+async function refreshLocalSearch() {
+  const l = await api('/search/local').catch(() => null);
+  if (!l) return;
+  renderLocalSearch(l);
+  if (l.job?.step === 'done' || l.inUse) {
+    const s = await api('/search');
+    $('#search-inuse').textContent = searchInUse(s);
+  }
+  if (l.job?.step === 'done') {
+    l.job = null;
+    void loadSearch();
+  }
+}
+$('#search-local-go').addEventListener('click', async () => {
+  const r = await api('/search/local', { method: 'POST', body: {} }).catch((err) => ($('#search-local-status').textContent = err.message, null));
+  if (!r?.consent) return;
+  const c = r.consent;
+  $('#search-local-card').textContent = t('{engine} downloads the SearXNG image ({image}, about {sizeMb} MB) and runs it on {address}, which only this computer can reach. It starts again with {engine}. Your searches then go from this computer to search engines such as Google, Bing and DuckDuckGo, without an account or key.', c);
+  $('#search-local-consent').hidden = false;
+  $('#search-local-go-row').hidden = true;
+  $('#search-local-yes').focus();
+});
+$('#search-local-no').addEventListener('click', () => {
+  $('#search-local-consent').hidden = true;
+  $('#search-local-go-row').hidden = false;
+});
+$('#search-local-yes').addEventListener('click', async () => {
+  $('#search-local-consent').hidden = true;
+  const r = await api('/search/local', { method: 'POST', body: { confirm: true } }).catch((err) => ($('#search-local-status').textContent = err.message, null));
+  if (r) void refreshLocalSearch();
+});
+$('#search-local-remove').addEventListener('click', async () => {
+  await api('/search/local', { method: 'DELETE' }).catch((err) => ($('#search-local-status').textContent = err.message));
+  await loadSearch();
+});
 
 // Phase 114 (PL1c, S7): the services as choice cards, the free one first, each saying if it needs a key.
 let searchCards = null;
@@ -8990,13 +9152,17 @@ async function loadSearch() {
     { value: 'brave', label: 'Brave Search', tag: t('Needs a key'), meaning: t('A free monthly allowance with a key from Brave.') },
     { value: 'ollama', label: t('Ollama web search'), tag: t('Needs a key'), meaning: t('Uses your Ollama account key.') },
     { value: 'tavily', label: 'Tavily', tag: t('Needs a key'), meaning: t('Made for AI research; a free monthly allowance.') },
+    { value: 'exa', label: 'Exa', tag: t('Needs a key'), meaning: t('Search made for AI; a free allowance to start.') },
     { value: '', label: t('Off'), meaning: t('She can still open pages you give her.') },
   ], { kind: 'cards', label: t('Search service') });
   searchCards.sync();
   $('#search-url').value = s.url;
   $('#search-key').value = '';
   searchRows();
+  $('#search-inuse').textContent = searchInUse(s);
+  $('#search-inuse').classList.toggle('search-inuse-on', Boolean(s.ready));
   $('#search-status').textContent = s.provider ? (s.ready ? t('Ready.') : t('Needs a key or URL.')) : t('Off: Sara can still open web pages you or she knows the address of.');
+  void refreshLocalSearch();
 }
 
 async function saveSearch() {
@@ -9116,7 +9282,11 @@ function renderMcp(list) {
       });
       row.append(name, st, edit, restart, del);
       card.append(row);
-      if (m.error) {
+      // G7 (T114): Sign in / Sign out for a hosted server.
+      const signIn = mcpSignInRow(m, renderMcp);
+      if (signIn) card.append(signIn);
+      // A sign-in that is needed says so on its own row (with the reason when it is not plain).
+      if (m.error && !m.signIn?.needed) {
         const err = document.createElement('small');
         const page = 'That address answered like a web page, not a tool server. If this program needs an address of another service (like ComfyUI), put it in that setting instead.';
         err.textContent = m.error.startsWith(page) ? `${t('That address answered like a web page, not a tool server. If this program needs an address of another service (like ComfyUI), put it in that setting instead.')}${m.error.slice(page.length)}` : m.error;
@@ -11629,6 +11799,8 @@ initSlash({
     const conv = state.conv;
     return { own: !conv || !(conv.partner || isGroup(conv) || conv.offRecord), offRecord: Boolean(conv?.offRecord) };
   },
+  // G3: /plan in coding chats (sent as Plan first, never as a command).
+  extra: () => (state.conv?.mode === 'coding' && !isMember() ? [planSlash()] : []),
 });
 initWhen({ api, el });
 // S5: the ask box (web/ask-everything.js).
@@ -13848,6 +14020,7 @@ initAlexa({ copyText });
 initSsh();
 // C14: Settings → Connections → Apps and services → Spotify.
 initSpotify(api);
+mcpSignInReturn();
 initPresence();
 initLocalModels({ openSettings: (page) => void openSettings(page) });
 initImport();
@@ -16198,6 +16371,17 @@ $('#together').addEventListener('click', () => void openTogether());
 $('#car-mode-open').addEventListener('click', () => {
   $('#composer-menu').hidden = true;
   setCar(true);
+});
+// G3: + → Plan first… puts /plan in the box (she reads and plans; Go runs it).
+$('#plan-first').addEventListener('click', () => {
+  $('#composer-menu').hidden = true;
+  $('#composer-plus').setAttribute('aria-expanded', 'false');
+  $('#composer-plus').classList.remove('on');
+  const input = $('#input');
+  if (!planCommand(input.value)) input.value = `/plan ${input.value.trim()}`.replace(/\s+$/, ' ');
+  input.dispatchEvent(new Event('input'));
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
 });
 initCarMode({ talk: () => $('#mic').click(), recording: () => Boolean(voice.mic.recording), voiceReady: () => !$('#mic').hidden && voice.canHear !== false });
 $('#together-end').addEventListener('click', async () => {

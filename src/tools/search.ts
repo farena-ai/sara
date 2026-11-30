@@ -2,8 +2,8 @@
 import { netFetch } from '../net-guard.ts';
 import { clip, num, str, ToolError, type Tool } from './types.ts';
 
-export type SearchProvider = 'brave' | 'tavily' | 'ollama' | 'searxng';
-export const SEARCH_PROVIDERS: readonly SearchProvider[] = ['brave', 'tavily', 'ollama', 'searxng'];
+export type SearchProvider = 'brave' | 'tavily' | 'exa' | 'ollama' | 'searxng';
+export const SEARCH_PROVIDERS: readonly SearchProvider[] = ['brave', 'tavily', 'exa', 'ollama', 'searxng'];
 
 export interface SearchConfig {
   provider: SearchProvider;
@@ -52,6 +52,18 @@ export async function runSearch(cfg: SearchConfig, query: string, count: number,
       if (!res.ok) await fail(res);
       const body = (await res.json()) as { results?: { title: string; url: string; content?: string }[] };
       return (body.results ?? []).map((r) => ({ title: r.title, url: r.url, snippet: r.content ?? '' }));
+    }
+    case 'exa': {
+      // G11: Exa (https://exa.ai), key in the x-api-key header; the text of each page is cut short.
+      const res = await netFetch('https://api.exa.ai/search', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey ?? '' },
+        body: JSON.stringify({ query, numResults: count, contents: { text: { maxCharacters: 500 } } }),
+        signal: sig,
+      });
+      if (!res.ok) await fail(res);
+      const body = (await res.json()) as { results?: { title?: string | null; url: string; text?: string; summary?: string }[] };
+      return (body.results ?? []).map((r) => ({ title: r.title ?? r.url, url: r.url, snippet: r.summary ?? r.text ?? '' }));
     }
     case 'ollama': {
       const res = await netFetch('https://ollama.com/api/web_search', {

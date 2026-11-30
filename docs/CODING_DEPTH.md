@@ -42,6 +42,26 @@ approval needed): `code_diagnostics` (errors and warnings in a file), `code_defi
 | Python | `pyright-langserver` (npm `pyright`) |
 | Go | `gopls` |
 | Rust | `rust-analyzer` |
+| C / C++ | `clangd` |
+| Java | `jdtls` |
+| C# | `csharp-ls` |
+| PHP | `intelephense` (npm `intelephense`) |
+| Ruby | `solargraph` |
+| Lua | `lua-language-server` |
+
+Two of them change files, through the same path as `edit_file` (a snapshot first, the stale-write
+check, the syntax line, the project's checks, one row with Undo on the action timeline):
+
+- `code_rename`: renames a symbol everywhere it is used, exactly. All files change in one step; if
+  any file can't be written, or changed since she last read it, nothing changes.
+- `code_actions`: lists the server's quick fixes and source actions for a line (or `kind:
+  organize_imports` for the whole file); with `apply` set to a number from the list it makes that
+  change. Listing changes nothing.
+
+They follow your choice for `edit_file`: if it asks first, these ask first; if it is off, they don't
+change files. An edit that would make, rename or delete a file, or touch one outside the workspace,
+is refused as a whole. The Doctor (`sara doctor`, or Settings → Privacy & system) has a line naming
+the servers found.
 
 A server starts on first use per project and language, stops after 5 minutes idle, at most four run
 at once, each request has a 15-second limit, and Node-based servers get a 1.5 GB memory limit (on

@@ -11,6 +11,7 @@
 // At most DONE_GATE.nudges a turn; never when the owner said not to run the tests, in a goal or loop
 // round (those have their own check), or when she has no shell.
 import type { Receipt } from './receipts.ts';
+import { lspWrites } from './lsp-writes.ts';
 
 export const DONE_GATE = { nudges: 2 };
 
@@ -42,7 +43,7 @@ export type DoneGateWhy = 'not-run' | 'stale' | 'failed';
 /** What is wrong with ending the turn here, if anything (pure; the nudge count is the caller's). */
 export function doneGateWhy(o: Pick<DoneGateInput, 'receipts' | 'reply' | 'testCommand' | 'ownerText'>): { why: DoneGateWhy; command?: string } | undefined {
   if (NO_TESTS.test(o.ownerText)) return undefined;
-  const lastChange = o.receipts.findLastIndex((r) => FILE_CHANGE.has(r.name) && r.status === 'ok');
+  const lastChange = o.receipts.findLastIndex((r) => (FILE_CHANGE.has(r.name) || lspWrites(r.name, r.args)) && r.status === 'ok');
   if (lastChange < 0) return undefined;
   const tests = o.receipts.map((r, i) => ({ r, i })).filter((x) => x.r.name === 'shell' && TEST_RUN.test(String(x.r.args.command ?? '')));
   const last = tests.at(-1);

@@ -19,6 +19,8 @@ import { workspaceRef, type WorkspaceRef } from './runs.ts';
 import type { Conversation } from './store.ts';
 import { windowsShell } from './tools/sandbox.ts';
 import { inside, resolveInside } from './tools/workspace.ts';
+import { editPaths } from './tools/multi-edit.ts';
+import { lspWrites } from './lsp-writes.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ------------------------------------------------------------------ settings (§3.3)
@@ -688,7 +690,8 @@ const LEAVE = /\b(leave|ignore|don'?t (?:fix|touch)) (?:the )?(?:type )?(?:error
 export const leaveErrors = (text: string): boolean => LEAVE.test(text);
 
 const FILE_TOOLS = new Set(['write_file', 'edit_file']);
-const FP_TOOLS = (name: string) => name === 'shell' || name.startsWith('git_');
+// G10: a language-server rename / applied code action changes files it names only after it ran: the fingerprint finds them.
+const FP_TOOLS = (name: string, args?: Record<string, unknown>) => name === 'shell' || name.startsWith('git_') || lspWrites(name, args);
 
 export interface ChecksCard {
   workspace: string;
@@ -763,19 +766,22 @@ export class TurnChecks {
   before(name: string, args: Record<string, unknown>): void {
     try {
       if (FILE_TOOLS.has(name)) {
-        const f = this.#rel(args.path ?? args.file);
-        if (!f || this.#base.has(f)) return;
-        const p = this.#projectFor(f);
-        if (!p || p.state !== 'on') return;
-        const s = sha(join(this.#ws, f));
-        let base: Diagnostic[] | null = null;
-        for (const c of allowedCheckers(this.#app, this.#conv.workspace, p.project, p.found)) {
-          const hit = checksDb(this.#app).cached(this.#conv.workspace, p.project.path, c.id, f);
-          if (hit && hit.sha === s) base = [...(base ?? []), ...hit.diags];
-          else if (!hit && s === 'missing') base = base ?? [];
+        // G9: a list of edits takes each of its files' baselines.
+        for (const raw of name === 'edit_file' ? editPaths(args) : [args.path ?? args.file]) {
+          const f = this.#rel(raw);
+          if (!f || this.#base.has(f)) continue;
+          const p = this.#projectFor(f);
+          if (!p || p.state !== 'on') continue;
+          const s = sha(join(this.#ws, f));
+          let base: Diagnostic[] | null = null;
+          for (const c of allowedCheckers(this.#app, this.#conv.workspace, p.project, p.found)) {
+            const hit = checksDb(this.#app).cached(this.#conv.workspace, p.project.path, c.id, f);
+            if (hit && hit.sha === s) base = [...(base ?? []), ...hit.diags];
+            else if (!hit && s === 'missing') base = base ?? [];
+          }
+          this.#base.set(f, base);
         }
-        this.#base.set(f, base);
-      } else if (FP_TOOLS(name)) {
+      } else if (FP_TOOLS(name, args)) {
         for (const p of projectsOf(this.#ws)) if (checksDb(this.#app).choice(this.#conv.workspace, p.path).state === 'on') this.#fp.set(p.path, fingerprint(p.dir));
       }
     } catch {
@@ -788,9 +794,11 @@ export class TurnChecks {
     if (status !== 'ok') return;
     try {
       if (FILE_TOOLS.has(name)) {
-        const f = this.#rel(args.path ?? args.file);
-        if (f) this.#step.add(f);
-      } else if (FP_TOOLS(name)) {
+        for (const raw of name === 'edit_file' ? editPaths(args) : [args.path ?? args.file]) {
+          const f = this.#rel(raw);
+          if (f) this.#step.add(f);
+        }
+      } else if (FP_TOOLS(name, args)) {
         for (const [path, before] of this.#fp) {
           const p = projectsOf(this.#ws).find((x) => x.path === path);
           if (!p) continue;

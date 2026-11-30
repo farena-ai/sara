@@ -15,6 +15,7 @@ import { isForgotten, stillSaid } from './memory-worker.ts';
 import { minorSexualMatch } from './safety.ts';
 import { usedStopWord } from './bond.ts';
 import type { Conversation, StoredMessage } from './store.ts';
+import { editPaths } from './tools/multi-edit.ts';
 
 export type FoldKind = 'model' | 'plain';
 export type FoldTrigger = 'command' | 'button' | 'auto' | 'goal';
@@ -207,8 +208,9 @@ function filesChanged(msgs: StoredMessage[]): string[] {
   for (const m of msgs) {
     if (m.role !== 'tool' || m.meta?.status === 'denied' || m.meta?.status === 'error') continue;
     const name = String(m.meta?.name ?? '');
-    const p = (m.meta?.args as { path?: unknown } | undefined)?.path;
-    if (FILE_TOOLS.has(name) && typeof p === 'string') out.add(p);
+    const args = (m.meta?.args ?? {}) as Record<string, unknown>;
+    if (name === 'edit_file') for (const p of editPaths(args)) out.add(p);
+    else if (FILE_TOOLS.has(name) && typeof args.path === 'string') out.add(args.path);
   }
   return [...out].slice(0, 20);
 }

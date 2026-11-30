@@ -40,6 +40,8 @@ export interface RouteCtx {
   alexa: AlexaService;
   auth: OwnerAuth;
   ctxOf: (id: string) => AppContext;
+  /** T117: is this one of the never-stored chats (nothing of it may be written anywhere)? */
+  neverStored?: (id: string) => boolean;
   demoOwner: Map<string, string>;
   spaceId: string;
   visitorKey: (req: IncomingMessage) => string;

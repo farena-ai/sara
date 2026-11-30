@@ -54,7 +54,15 @@ sara-chat approve                           # answer approvals she's waiting for
 sara-chat status
 sara-chat logout
 sara-chat acp                               # Sara as your editor's coding agent (Zed, JetBrains): see EDITORS.md
+sara-chat code                              # she works on the folder you're in, on this computer
+sara-chat run "Fix the failing test" --json --allow shell,edits   # one task for scripts and CI: see HEADLESS.md
 ```
+
+- `sara-chat code` links the chat to the folder you're in, the same link editors use (ACP): her
+  file tools read and change the files here and her commands run in this terminal. Each change
+  shows its diff and asks `Apply this change? [y/N/a]`; commands ask with her usual card. Her
+  memory, personality and the conversation stay on the server, and nothing is copied into the
+  server's workspaces. `.env` files, keys and credentials are never read or written.
 
 - Her reply streams as she writes it. **Ctrl+C** while she replies stops her reply (what she
   wrote so far is kept); at the prompt it leaves. `/new` starts a new conversation, `/quit` leaves.

@@ -6,6 +6,7 @@
 import { BROWSER_TOOLS } from './tools/browser.ts';
 import { toolChanges, effectOf } from './tools/effects.ts';
 import { verifyState } from './verify-action.ts';
+import { lspWrites } from './lsp-writes.ts';
 import { doneKind } from './receipts-kinds.ts';
 import { MAKE_VERB, madeBacked, madeClaim, namesMissingThing, namesRealThings, type ThingKind, type ThingLookup } from './receipts-made.ts';
 import { claimLevel, noStepOfKind, type LevelContext } from './receipts-level.ts';
@@ -512,7 +513,7 @@ function backing(receipts: Receipt[]) {
       const last = (f: (r: Receipt) => boolean) => receipts.findLastIndex((r) => r.status === 'ok' && f(r));
       const shot = shots.findLast((x) => !width || x.width === width)?.at ?? -1;
       const check = width ? -1 : last((r) => r.name === 'browser_check' && !/^FAIL\b/m.test(r.output));
-      return Math.max(shot, check) > last((r) => FILE_EDITS.has(r.name));
+      return Math.max(shot, check) > last((r) => FILE_EDITS.has(r.name) || lspWrites(r.name, r.args));
     },
     // Phase 62: sending (mail, a GitHub comment / issue / pull request, an MCP tool, a mail command).
     // R3: an errand's email, sent through mail_send and verified, shows in errand_status / errand_list.

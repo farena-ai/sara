@@ -4,7 +4,8 @@
 // conversation, she tells the owner what happened (checked against the real result), and the
 // owner gets a notification.
 import type { DatabaseSync } from 'node:sqlite';
-import { runCommand, type Bind, type RunResult, type SandboxInfo } from './tools/sandbox.ts';
+import { runCommand, type Bind, type RunResult, type SandboxInfo, type StdinSink } from './tools/sandbox.ts';
+import { JobLines, killOnExit } from './job-talk.ts';
 import { workspaceDir, workspacesBase } from './tools/workspace.ts';
 import type { AppContext } from './chat.ts';
 import { complete } from './life.ts';
@@ -38,6 +39,8 @@ export interface Job {
   /** Extra results (agent jobs: files changed, the agent's final words, undo point). */
   result?: Record<string, unknown>;
   recovery?: JobRecoveryView;
+  /** G4: a kept job (a watcher, a dev server): no time limit, it runs until stopped or its chat is deleted. */
+  keep?: true;
 }
 
 export interface JobSpec {
@@ -62,6 +65,10 @@ export interface JobSpec {
    * (one line at a time), so they are recorded and the budget is kept while it runs.
    */
   meter?: { config: ProviderConfig; model: string; parse: (line: string) => UsageNumbers | undefined };
+  /** G4: no time limit (`timeoutMs` is ignored); it stops with stop(), its chat being deleted, or Sara stopping. */
+  keep?: boolean;
+  /** G4: stdin stays open so text can be sent to it (input()). */
+  stdin?: boolean;
 }
 
 /**
@@ -108,6 +115,10 @@ export class JobManager {
   readonly #pids = new Map<number, number>();
   /** Phase 52: jobs stopped at their budget, with what's needed to carry on (until a restart). */
   readonly #recovery: JobRecoveryStore;
+  /** G4: each running job's stdin (jobs started with `stdin`). */
+  readonly #stdin = new Map<number, StdinSink>();
+  /** G4: numbered output lines, for job_status `since` (kept a while after a job ends). */
+  readonly #lines = new Map<number, JobLines>();
 
   constructor(app: AppContext, db: DatabaseSync) {
     this.#app = app;
@@ -116,6 +127,8 @@ export class JobManager {
     this.#recovery = new JobRecoveryStore(app, db);
     // Jobs that were running when the server stopped did not finish.
     db.prepare("UPDATE jobs SET status = 'interrupted', ended_at = ? WHERE status = 'running'").run(app.now().toISOString());
+    // G4: a deleted chat takes its jobs with it (a kept watcher or dev server never outlives it).
+    app.store.onConversationDeleted?.((id) => void this.stopConversation(id));
   }
 
   #row(r: Record<string, string | number | null>): Job {
@@ -165,7 +178,10 @@ export class JobManager {
     const startedAt = app.now().toISOString();
     const r = this.#db.prepare("INSERT INTO jobs (conversation_id, workspace, label, kind, status, started_at) VALUES (?, ?, ?, ?, 'running', ?)").run(spec.conversationId, spec.workspace, app.redactor.redact(spec.label).slice(0, 500), spec.kind ?? 'command', startedAt);
     const id = Number(r.lastInsertRowid);
-    const job: Job = { id, conversationId: spec.conversationId, workspace: spec.workspace, label: app.redactor.redact(spec.label).slice(0, 500), kind: spec.kind ?? 'command', status: 'running', exitCode: null, startedAt, endedAt: null, tail: '' };
+    const job: Job = { id, conversationId: spec.conversationId, workspace: spec.workspace, label: app.redactor.redact(spec.label).slice(0, 500), kind: spec.kind ?? 'command', status: 'running', exitCode: null, startedAt, endedAt: null, tail: '', ...(spec.keep ? { keep: true as const } : {}) };
+    const lines = new JobLines((t) => app.redactor.redact(t));
+    this.#lines.set(id, lines);
+    for (const old of [...this.#lines.keys()].slice(0, -40)) if (!this.#live.has(old)) this.#lines.delete(old);
     this.#recovery.save(id, spec);
     job.recovery = this.#recovery.view(id);
     this.#live.set(id, job);
@@ -207,13 +223,18 @@ export class JobManager {
         pre = spec.before?.() ?? {};
         const wsDir = workspaceDir(workspacesBase(app), spec.workspace);
         run = await runCommand(spec.command, wsDir, spec.sandbox ?? { ...app.sandbox, network: app.settings.get().shellNetwork ?? true }, {
-          timeoutMs: Math.min(MAX_JOB_MS, spec.timeoutMs),
+          timeoutMs: spec.keep ? 0 : Math.min(MAX_JOB_MS, spec.timeoutMs),
           signal: ac.signal,
           maxBytes: 400_000,
           ...(spec.env ? { env: spec.env } : {}),
           ...(spec.binds ? { binds: spec.binds } : {}),
-          onSpawn: (pid) => this.#pids.set(id, pid),
+          onSpawn: (pid) => {
+            this.#pids.set(id, pid);
+            killOnExit.add(pid);
+          },
+          ...(spec.stdin ? { onStdin: (sink: StdinSink) => void this.#stdin.set(id, sink) } : {}),
           onOutput: (text) => {
+            lines.push(text);
             if (spec.meter) {
               const lines = (partial + text).split('\n');
               partial = lines.pop() ?? '';
@@ -235,6 +256,10 @@ export class JobManager {
         run = { exitCode: null, output: `Could not run: ${(err as Error).message}`, timedOut: false, ms: 0 };
       }
       if (partial) meterLine(partial);
+      lines.end();
+      this.#stdin.delete(id);
+      const pid = this.#pids.get(id);
+      if (pid !== undefined) killOnExit.delete(pid);
       const stopped = ac.signal.aborted;
       job.status = budgetHit ? 'budget' : stopped ? 'stopped' : run.exitCode === 0 && !run.timedOut ? 'ok' : 'failed';
       if (budgetHit) {
@@ -243,7 +268,8 @@ export class JobManager {
       }
       job.exitCode = run.exitCode;
       job.endedAt = app.now().toISOString();
-      job.tail = app.redactor.redact(run.output).slice(-TAIL) + (run.timedOut ? `\n[stopped: took longer than ${Math.round(spec.timeoutMs / 60_000)} minutes]` : '');
+      // A long-running job's saved output stops at maxBytes: the tail is then its latest output.
+      job.tail = app.redactor.redact(run.output.includes('[output truncated at') && rawTail ? rawTail : run.output).slice(-TAIL) + (run.timedOut ? `\n[stopped: took longer than ${Math.round(spec.timeoutMs / 60_000)} minutes]` : '');
       try {
         if (spec.after) job.result = { ...spec.after(run, pre), ...(job.result?.budget ? { budget: job.result.budget } : {}) };
       } catch (err) {
@@ -348,6 +374,35 @@ export class JobManager {
     if (!ac) return false;
     ac.abort();
     return true;
+  }
+
+  /** G4: stops every running job of a conversation (it was deleted). Returns how many. */
+  stopConversation(conversationId: string): number {
+    let n = 0;
+    for (const j of this.#live.values()) if (j.conversationId === conversationId && this.stop(j.id)) n++;
+    return n;
+  }
+
+  /**
+   * G4: text to a running job's stdin (a REPL, a y/n question, a watcher's keys). `close` ends its
+   * input afterwards. The job was approved when it started; this sends no new command.
+   */
+  input(id: number, text: string, opts: { close?: boolean } = {}): 'sent' | 'closed' | 'not-running' | 'no-input' {
+    if (!this.#live.has(id)) return 'not-running';
+    const sink = this.#stdin.get(id);
+    if (!sink) return 'no-input';
+    if (text && !sink.write(text)) return 'no-input';
+    if (opts.close) {
+      sink.end();
+      this.#stdin.delete(id);
+      return 'closed';
+    }
+    return 'sent';
+  }
+
+  /** G4: the job's output lines after line `since` (all kept lines without it); undefined if not kept. */
+  output(id: number, since?: number): ReturnType<JobLines['after']> | undefined {
+    return this.#lines.get(id)?.after(since);
   }
 
   /** Stops every job. MNT2: resolves when each has saved its result and report (at most `waitMs`),

@@ -17,6 +17,7 @@ import { resolveInside } from './workspace.ts';
 import { cleanBudget, type UsageNumbers } from '../usage.ts';
 import { PROVIDER_PRESETS } from '../providers/registry.ts';
 import { coAuthorOf, withCoAuthor } from '../coding-depth.ts';
+import { createJobInputTool } from './job-input.ts';
 
 export const GITHUB_VAULT = 'git:github';
 
@@ -99,30 +100,41 @@ export function createCodingTools(app: AppContext): Tool[] {
       name: 'start_job',
       description:
         'Start a long command in the background (a build, a full test run, a long script) and keep talking meanwhile. Returns a job number at once; the result is reported back in this conversation when it ends (and the owner is notified). Use shell for quick commands. A web app\'s dev server runs as a job too (listening on 127.0.0.1 and a port); then look at it: pc_browser_open with app_port (the owner\'s Sara browser, through the dev tunnel) or preview_start.',
-      parameters: obj({ command: { type: 'string' }, label: { type: 'string', description: 'Short name, e.g. "full test suite"' }, timeout_minutes: { type: 'integer', description: 'Default 30, max 60' } }, ['command']),
+      parameters: obj({ command: { type: 'string' }, label: { type: 'string', description: 'Short name, e.g. "full test suite"' }, timeout_minutes: { type: 'integer', description: 'Default 30, max 60' }, keep: { type: 'boolean', description: 'true for a watcher, REPL or dev server: no time limit; it runs until stop_job or this chat is deleted' } }, ['command']),
     },
     isAvailable: () => Boolean(app.jobs),
-    summarize: (a) => `background: $ ${String(a.command ?? '').slice(0, 160)}`,
+    summarize: (a) => `background${a.keep === true ? ' (keeps running)' : ''}: $ ${String(a.command ?? '').slice(0, 160)}`,
     async run(args, ctx) {
       const { conversationId, workspace } = convWorkspace(app, ctx);
       const command = str(args, 'command');
       const label = str(args, 'label', false) || command.slice(0, 120);
       const minutes = Math.min(60, Math.max(1, num(args, 'timeout_minutes', 30)));
-      const { job } = app.jobs!.start({ conversationId, workspace, label, command, recoveryIntent: { kind: 'command', command }, timeoutMs: minutes * 60_000, sandbox: ctx.sandbox, ...(gitAuthorName(ctx.companionName) ? { env: { GIT_AUTHOR_NAME: gitAuthorName(ctx.companionName)!, GIT_COMMITTER_NAME: gitAuthorName(ctx.companionName)! } } : {}) });
-      return `Started background job #${job.id} (${label}). It runs for up to ${minutes} minutes; the result will be reported here when it ends. Don't claim a result before then; use job_status to check progress.`;
+      const keep = args.keep === true;
+      const { job } = app.jobs!.start({ conversationId, workspace, label, command, recoveryIntent: { kind: 'command', command }, timeoutMs: minutes * 60_000, sandbox: ctx.sandbox, stdin: true, ...(keep ? { keep } : {}), ...(gitAuthorName(ctx.companionName) ? { env: { GIT_AUTHOR_NAME: gitAuthorName(ctx.companionName)!, GIT_COMMITTER_NAME: gitAuthorName(ctx.companionName)! } } : {}) });
+      if (keep) return `Started background job #${job.id} (${label}). It keeps running until stop_job or this chat is deleted. Read new output with job_status and since; type into it with job_input.`;
+      return `Started background job #${job.id} (${label}). It runs for up to ${minutes} minutes; the result will be reported here when it ends. Don't claim a result before then; use job_status to check progress (since: only new lines) and job_input to answer it.`;
     },
   };
 
   const jobStatus: Tool = {
     defaultPermission: 'auto',
-    spec: { name: 'job_status', description: 'Check a background job: running or finished, and its latest output.', parameters: obj({ job: { type: 'integer' } }, ['job']) },
+    spec: { name: 'job_status', description: 'Check a background job: running or finished, and its latest output. With since (the line number the last check gave), only the lines after it.', parameters: obj({ job: { type: 'integer' }, since: { type: 'integer', description: 'Only output lines after this line number' } }, ['job']) },
     isAvailable: () => Boolean(app.jobs),
-    summarize: (a) => `job #${String(a.job)} status`,
+    summarize: (a) => `job #${String(a.job)} status${a.since !== undefined && a.since !== null ? ` since line ${String(a.since)}` : ''}`,
     async run(args) {
       const j = app.jobs!.get(num(args, 'job', 0));
       if (!j) throw new ToolError('No such job.');
       const mins = ((j.endedAt ? Date.parse(j.endedAt) : app.now().getTime()) - Date.parse(j.startedAt)) / 60_000;
-      return `Job #${j.id} (${j.label}): ${j.status}${j.exitCode !== null ? `, exit code ${j.exitCode}` : ''}, ${mins.toFixed(1)} min.${j.result?.summary ? `\nResult: ${String(j.result.summary).slice(0, 2000)}` : ''}\nLatest output:\n${j.tail.slice(-3000) || '(none yet)'}`;
+      const head = `Job #${j.id} (${j.label}): ${j.status}${j.keep && j.status === 'running' ? ' (kept running)' : ''}${j.exitCode !== null ? `, exit code ${j.exitCode}` : ''}, ${mins.toFixed(1)} min.${j.result?.summary ? `\nResult: ${String(j.result.summary).slice(0, 2000)}` : ''}`;
+      // G4: numbered lines (kept in memory while Sara runs), so a later check reads only what is new.
+      const since = args.since === undefined || args.since === null ? undefined : num(args, 'since', 0);
+      const out = app.jobs!.output(j.id, since);
+      if (!out) return `${head}\nLatest output:\n${j.tail.slice(-3000) || '(none yet)'}`;
+      const missed = out.missed ? `\n(${out.missed} earlier new lines are no longer kept.)` : '';
+      if (since !== undefined) return `${head}${missed}\n${out.lines.length ? `New output (lines ${out.from}-${out.next}):\n${clip(out.lines.join('\n'), 6000)}` : `No new output since line ${since}.`}\nNext: since ${out.next}`;
+      // A finished job's tail also says why it ended (out of time, could not run).
+      const latest = j.status === 'running' ? clip(out.lines.slice(-60).join('\n'), 3000) : j.tail.slice(-3000);
+      return `${head}\nLatest output (to line ${out.next}):\n${latest || '(none yet)'}\nNext: since ${out.next}`;
     },
   };
 
@@ -299,7 +311,7 @@ export function createCodingTools(app: AppContext): Tool[] {
     },
   };
 
-  return [startJob, jobStatus, stopJob, gitLook, gitCommit, gitBranch, gitPush, delegate];
+  return [startJob, jobStatus, stopJob, createJobInputTool(app), gitLook, gitCommit, gitBranch, gitPush, delegate];
 }
 
 /**

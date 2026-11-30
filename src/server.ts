@@ -1,4 +1,5 @@
 // HTTP API + static web UI. No framework; node:http only.
+import { mcpOAuthCallback } from './routes/mcp-signin.ts';
 import { isHomeChat } from './home-chat.ts';
 import { nextModelView } from './conv-model.ts';
 import { compressedFile, compressible, encodedEtag, etagMatches, pickEncoding } from './static-compress.ts';
@@ -36,6 +37,7 @@ import { cleanScopes, type McpScope } from './mcp-scopes.ts';
 import { AlexaService } from './alexa.ts';
 import { DEFAULT_APP_NAME, KeyLimiter } from './other-apps.ts';
 import { usageLine } from './usage.ts';
+import { planTurnOpts } from './work-plan.ts';
 import { cleanMore } from './budget.ts';
 import { forgetConversationFiles } from './bridges/media.ts';
 import { MAX_IMAGES_PER_MESSAGE, UploadError } from './uploads.ts';
@@ -165,6 +167,7 @@ import { createConnectionsRoutes, createHomeAssistantApi } from './routes/connec
 import { createAdminRoutes } from './routes/admin.ts';
 import { createGovernanceRoutes } from './routes/governance.ts';
 import { createSharePublic, createShareRoutes } from './routes/share.ts';
+import { createChatExportRoutes } from './routes/chat-export.ts';
 import { createLegacyPublic } from './routes/legacy.ts';
 import { createExtensionRoutes } from './routes/extension.ts';
 import { ssoOwnerRoute, ssoPeople, ssoPublicRoute } from './routes/sso.ts';
@@ -1195,6 +1198,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     alexa,
     auth,
     ctxOf,
+    neverStored: (id) => neverIds.has(id),
     demoOwner,
     spaceId,
     visitorKey,
@@ -1343,6 +1347,8 @@ export function createSaraServer(opts: ServerOptions): Server {
   const governanceRoutes = createGovernanceRoutes(ctx);
   // EC11: shared conversation links (src/routes/share.ts); the public page is /s/<token>.
   const shareRoutes = createShareRoutes(ctx);
+  // T117 (G13): Export this chat as Markdown or JSON (src/routes/chat-export.ts).
+  const chatExportRoutes = createChatExportRoutes(ctx);
   // C3: MCP Apps in the chat (src/routes/mcp-apps.ts).
   const mcpAppRoutes = createMcpAppRoutes(ctx);
   // EC14: editors (ACP): editor sessions and the editor's answers (src/routes/editor.ts).
@@ -1757,6 +1763,9 @@ export function createSaraServer(opts: ServerOptions): Server {
       return void res.end(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/#spotify=${result}"><title>Spotify</title><p>Back to the app… <a href="/#spotify=${result}">continue</a></p>`);
     }
 
+    // G7 (T114): a hosted tool server's sign-in comes back here (only the one-time `state` opens it).
+    if (a === 'mcp-oauth' && b === 'callback' && method === 'GET' && app.mcp?.oauth) return void (await mcpOAuthCallback([app.mcp.oauth], req, res));
+
     if (a === 'demo' && b === 'start' && method === 'POST' && opts.demo) {
       sameSiteOnly();
       const ip = clientIp(req, opts.trustProxy);
@@ -1890,6 +1899,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if ((await governanceRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await memberToolsRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await shareRoutes(req, res, method, parts)) !== NEXT) return;
+    if ((await chatExportRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await mcpAppRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await editorRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await worktreeRoutes(req, res, method, parts)) !== NEXT) return;
@@ -2966,7 +2976,7 @@ export function createSaraServer(opts: ServerOptions): Server {
               void runBackground(b, content, { ...(images.length ? { images } : {}), ...(docs.length ? { docs } : {}), ...keyOpts, ...(body.car === true ? { car: true } : {}), ...(body.talk === true ? { talk: true } : {}) }).finally(() => release?.());
               return send(res, 202, { ok: true });
             }
-            return await streamChat(req, res, b, content, { ...(images.length ? { images } : {}), ...(docs.length ? { docs } : {}), ...liveFrame, ...editorOpts, ...keyOpts, ...(body.car === true ? { car: true } : {}), ...(body.talk === true ? { talk: true } : {}) });
+            return await streamChat(req, res, b, content, { ...(images.length ? { images } : {}), ...(docs.length ? { docs } : {}), ...liveFrame, ...editorOpts, ...keyOpts, ...(body.car === true ? { car: true } : {}), ...(body.talk === true ? { talk: true } : {}), ...planTurnOpts(body.plan, conv) });
           } finally {
             if (!handedOff) keyHeld?.();
           }

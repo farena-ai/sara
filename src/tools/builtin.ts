@@ -1,5 +1,9 @@
 // Built-in tools: workspace files, search, shell, web fetch.
 import { assertFresh, noteSeen, syntaxNote } from './edit-guard.ts';
+import { notebookEditTool, runNotebookTool } from './notebook.ts';
+import { readNonText } from './read-any.ts';
+import { editSummary, isMultiEdit, runEdits } from './multi-edit.ts';
+import { findFilesTool } from './find-files.ts';
 import { gitAuthorName } from '../identity.ts';
 import { lookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
@@ -53,12 +57,13 @@ export const readFileTool: Tool = {
   defaultPermission: 'auto',
   spec: {
     name: 'read_file',
-    description: 'Read a text file from the workspace. Returns numbered lines. Use offset/limit for large files.',
+    description: 'Read any file in the workspace. Text and code come back as numbered lines (offset/limit for large files). Pictures are shown to you (or described); PDF, Word, Excel, PowerPoint and EPUB files come back as text with page, sheet or slide labels; notebooks (.ipynb) as numbered cells with outputs; other binary files as their type, size and first bytes.',
     parameters: obj(
       {
         path: { type: 'string' },
         offset: { type: 'integer', description: 'First line (1-based), default 1' },
         limit: { type: 'integer', description: 'Max lines, default 2000' },
+        page: { type: 'string', description: 'Documents: only this page, slide or sheet (a number or a sheet name). Notebooks: only this cell.' },
       },
       ['path'],
     ),
@@ -68,6 +73,9 @@ export const readFileTool: Tool = {
     const file = resolveInside(ctx.workspaceDir, str(args, 'path'));
     const s = await stat(file).catch(() => undefined);
     if (!s?.isFile()) throw new ToolError(`File not found: ${str(args, 'path')}`);
+    // G1/G8: pictures, documents, notebooks and other binary files (src/tools/read-any.ts).
+    const special = await readNonText(file, s.size, args, ctx);
+    if (special !== undefined) return special;
     if (s.size > 20_000_000) throw new ToolError('File is too large to read (over 20 MB).');
     const buf = await readFile(file);
     if (buf.subarray(0, 8000).includes(0)) throw new ToolError('This looks like a binary file.');
@@ -109,19 +117,22 @@ export const editFileTool: Tool = {
   spec: {
     name: 'edit_file',
     description:
-      'Replace exact text in a workspace file. old_string must match exactly once unless replace_all is true. Include enough surrounding lines to make it unique.',
-    parameters: obj(
-      {
-        path: { type: 'string' },
-        old_string: { type: 'string' },
-        new_string: { type: 'string' },
-        replace_all: { type: 'boolean' },
+      'Replace exact text in a workspace file. old_string must match exactly once unless replace_all is true. Include enough surrounding lines to make it unique. For several changes (in one file or many) give `edits` instead: all are applied together or none is, in one step.',
+    parameters: obj({
+      path: { type: 'string' },
+      old_string: { type: 'string' },
+      new_string: { type: 'string' },
+      replace_all: { type: 'boolean' },
+      edits: {
+        type: 'array',
+        description: 'Several replacements in one step, applied in order, all or none. Each edit\'s path defaults to the call\'s path.',
+        items: obj({ path: { type: 'string' }, old_string: { type: 'string' }, new_string: { type: 'string' }, replace_all: { type: 'boolean' } }, ['old_string', 'new_string']),
       },
-      ['path', 'old_string', 'new_string'],
-    ),
+    }),
   },
-  summarize: (a) => `edit ${String(a.path)}`,
+  summarize: (a) => (isMultiEdit(a) ? editSummary(a) : `edit ${String(a.path)}`),
   async run(args, ctx) {
+    if (isMultiEdit(args)) return runEdits(args, ctx);
     const file = resolveInside(ctx.workspaceDir, str(args, 'path'));
     assertWritable(ctx.workspaceDir, file);
     const oldS = str(args, 'old_string');
@@ -464,4 +475,4 @@ export const webFetchTool: Tool = {
   },
 };
 
-export const BUILTIN_TOOLS: readonly Tool[] = [listDir, readFileTool, writeFileTool, editFileTool, searchTool, shellTool, webFetchTool];
+export const BUILTIN_TOOLS: readonly Tool[] = [listDir, readFileTool, writeFileTool, editFileTool, searchTool, shellTool, webFetchTool, notebookEditTool, runNotebookTool, findFilesTool];

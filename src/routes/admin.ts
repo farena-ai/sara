@@ -30,6 +30,7 @@ import { as400, HttpError, readJson, SECURITY_HEADERS, send } from '../http.ts';
 import { appLanguage, toLang, trOwner } from '../i18n.ts';
 import { gatherTrouble } from '../trouble.ts';
 import { useOllamaKeyForSearch } from '../web-search-auto.ts';
+import { localSearchRoute } from './search-local.ts';
 import { mcpSecrets, mergeSecrets, searchConfig } from '../integrations.ts';
 import { proactiveSettings } from '../life.ts';
 import { isCloudModel } from '../modelpicks.ts';
@@ -42,6 +43,7 @@ import { onThisComputer } from '../private-local.ts';
 import { qrSvg } from '../qr.ts';
 import { ROUTE_PURPOSES, type RoutePurpose, type Settings, USE_PATHS, type UsePath, usePathOf } from '../settings.ts';
 import { MCP_PRESETS, type McpServerConfig, mcpVaultKey, validateMcpConfig, mcpToolName } from '../tools/mcp.ts';
+import { mcpRedirect, mcpSignInRoute, mcpSignInView } from './mcp-signin.ts';
 import { newlyAllowed } from '../tools/mcp-pins.ts';
 import { catalogCard, catalogConfig, catalogDeps, MCP_CATALOG, runnerFound } from '../mcp-catalog.ts';
 import { recipeEdit } from '../store/install.ts';
@@ -407,6 +409,7 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
       return send(res, 200, { ok: true, server, policy, ...coverage(server, serverTools(app.mcp, server)) });
     }
 
+    if (a === 'search' && b === 'local' && !c) return localSearchRoute(app, req, res, method);
     if (a === 'search' && !b) {
       if (method === 'GET') {
         const s = app.settings.get().search;
@@ -414,6 +417,7 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
           providers: SEARCH_PROVIDERS,
           provider: s?.provider ?? null,
           url: s?.url ?? '',
+          local: Boolean(s?.local),
           hasKey: s ? app.vault.has(searchVaultKey(s.provider)) : false,
           ready: Boolean(searchConfig(app.settings, app.vault)),
         });
@@ -437,7 +441,9 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
         if (typeof body.apiKey === 'string' && body.apiKey.trim()) app.vault.set(searchVaultKey(provider), body.apiKey.trim());
         // 3.3.0: one tap: Ollama web search with the connected Ollama Cloud key.
         else if (provider === 'ollama' && body.useProviderKey === true && !app.vault.has(searchVaultKey('ollama')) && !useOllamaKeyForSearch(app)) throw new HttpError(400, 'Connect Ollama Cloud with a key first, or paste an Ollama key here.');
-        app.settings.update({ search: { provider, ...(url ? { url } : {}) } });
+        // G11: saving the page again keeps the search set up on this computer marked as Sara's own.
+        const local = provider === 'searxng' && app.settings.get().search?.local === true && app.settings.get().search?.url === url;
+        app.settings.update({ search: { provider, ...(url ? { url } : {}), ...(local ? { local } : {}) } });
         return send(res, 200, { ok: true });
       }
     }
@@ -499,6 +505,7 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
             tools: conn?.tools.map((t) => t.name) ?? [],
             envKeys: Object.keys(sec.env ?? {}),
             headerKeys: Object.keys(sec.headers ?? {}),
+            ...mcpSignInView(app.mcp, cfg, Object.keys(sec.headers ?? {})),
           };
         });
       if (!b && method === 'GET') return send(res, 200, await view());
@@ -535,8 +542,14 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
         await app.mcp?.start(cfg);
         return send(res, 200, await view());
       }
+      // G7 (T114): Sign in / Sign out for a hosted server (src/routes/mcp-signin.ts).
+      if (b && c === 'signin' && !parts[3]) {
+        const r = await mcpSignInRoute(app.mcp, (app.settings.get().mcpServers ?? []).find((s) => s.name === b), req, method, mcpRedirect(req, opts.trustProxy));
+        return send(res, 200, r === 'signed-out' ? await view() : r);
+      }
       if (b && !c && method === 'DELETE') {
         app.mcp?.stop(b);
+        app.mcp?.oauth?.forget(b);
         // T43 (C11): removed for good: what its tools said about themselves is forgotten with it.
         app.mcp?.pins.forget(mcpToolName(b, ''));
         app.settings.update({ mcpServers: (app.settings.get().mcpServers ?? []).filter((s) => s.name !== b) });

@@ -1882,7 +1882,7 @@ function exportCard(alone) {
   const line = el('p', 'small mi-export-line', state.history ? histLine(state.history) : alone ? t('Choose the .zip they emailed you. Nothing is saved before you press Import.') : t('Optional. It comes in with the same Import.'));
   const input = el('input');
   input.type = 'file';
-  input.accept = '.zip,application/zip,.json,application/json';
+  input.accept = '.zip,application/zip,.json,application/json,.jsonl';
   input.hidden = true;
   input.dataset.noauto = '';
   const acts = el('div', 'mi-actions');

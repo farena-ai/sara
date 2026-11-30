@@ -89,7 +89,36 @@ export function applyEdit(text: string, args: Json): string {
   return args.replace_all === true ? text.split(find).join(put) : text.replace(find, () => put);
 }
 
-function numbered(text: string, args: Json): string {
+/**
+ * G9: edit_file's list shape ({ path?, edits: [{ path?, old_string, new_string, replace_all? }] }):
+ * every edit is applied in memory, in order, per file; one that misses throws and nothing is written.
+ */
+export async function planEdits(args: Json, place: (p: string) => { abs: string; rel: string }, read: (abs: string) => Promise<string>): Promise<{ abs: string; rel: string; before: string; after: string }[]> {
+  const top = typeof args.path === 'string' ? args.path : '';
+  const list: Json[] = [...(typeof args.old_string === 'string' && args.old_string ? [args] : []), ...(args.edits as unknown[]).filter((e): e is Json => Boolean(e) && typeof e === 'object' && !Array.isArray(e))];
+  if (!list.length) throw new Error('edits is empty: give at least one { path, old_string, new_string }.');
+  const files = new Map<string, { abs: string; rel: string; before: string; after: string }>();
+  for (const [i, e] of list.entries()) {
+    const p = typeof e.path === 'string' && e.path ? e.path : top;
+    if (!p) throw new Error(`Edit ${i + 1} has no path. Nothing was changed.`);
+    const at = place(p);
+    let f = files.get(at.abs);
+    if (!f) {
+      const before = await read(at.abs).catch(() => undefined);
+      if (before === undefined) throw new Error(`Edit ${i + 1}: file not found: ${at.rel}. Nothing was changed.`);
+      f = { ...at, before, after: before };
+      files.set(at.abs, f);
+    }
+    try {
+      f.after = applyEdit(f.after, e);
+    } catch (err) {
+      throw new Error(`Edit ${i + 1} (${at.rel}): ${(err as Error).message} Nothing was changed: no file was written.`);
+    }
+  }
+  return [...files.values()];
+}
+
+export function numbered(text: string, args: Json): string {
   const lines = text.split('\n');
   const offset = Math.max(1, Math.floor(Number(args.offset) || 1));
   const limit = Math.min(5000, Math.max(1, Math.floor(Number(args.limit) || 2000)));
@@ -386,6 +415,7 @@ export class AcpAgent {
       const { abs } = insideFolder(s.cwd, String(args.path ?? ''));
       return numbered(await this.#readText(s, abs), args);
     }
+    if (name === 'edit_file' && Array.isArray(args.edits)) return this.#multiEdit(s, args, toolCallId, approved, signal);
     if (name === 'write_file' || name === 'edit_file') {
       const { abs, rel } = insideFolder(s.cwd, String(args.path ?? ''));
       const before = await this.#readText(s, abs).catch(() => undefined);
@@ -406,6 +436,21 @@ export class AcpAgent {
     if (name === 'search') return searchFolder(s.cwd, args, signal);
     if (name === 'shell') return this.#shell(s, String(args.command ?? ''), args, toolCallId, approved, signal);
     throw new Error(`${name} doesn't run in the editor.`);
+  }
+
+  /** G9: a list of edits, worked out first and written together after one OK (one diff per file). */
+  async #multiEdit(s: Session, args: Json, toolCallId: string, approved: boolean, signal: AbortSignal): Promise<string> {
+    const changes = await planEdits(args, (p) => insideFolder(s.cwd, p), (abs) => this.#readText(s, abs));
+    const diffs = changes.map((c) => ({ type: 'diff', path: c.abs, oldText: c.before, newText: c.after }));
+    if (!approved && !s.editsOk) {
+      const a = await this.#ask(s, { toolCallId, title: `Edit ${changes.map((c) => c.rel).join(', ')}`, kind: 'edit', locations: changes.map((c) => ({ path: c.abs })) }, diffs, 'Allow edits in this folder for this session');
+      if (a === 'no') throw new Error('The owner declined this change in the editor. Nothing was written.');
+      if (a === 'always') s.editsOk = true;
+    }
+    if (signal.aborted) throw new Error('Cancelled.');
+    for (const c of changes) await this.call('fs/write_text_file', { sessionId: s.id, path: c.abs, content: c.after });
+    this.#update(s.id, { sessionUpdate: 'tool_call_update', toolCallId, content: diffs });
+    return changes.length === 1 ? `Edited ${changes[0].rel}.` : `Edited ${changes.length} files: ${changes.map((c) => c.rel).join(', ')}.`;
   }
 
   async #readText(s: Session, abs: string): Promise<string> {
@@ -454,7 +499,7 @@ export class AcpAgent {
 const textContent = (text: string) => ({ type: 'content', content: { type: 'text', text } });
 const fileBlock = (uri: string, text: string) => `File ${uri}:\n\`\`\`\n${text.slice(0, MAX_READ)}\n\`\`\``;
 
-async function listFolder(root: string, p: string): Promise<string> {
+export async function listFolder(root: string, p: string): Promise<string> {
   const { abs, rel } = insideFolder(root, p);
   let entries;
   try {
@@ -475,7 +520,7 @@ async function listFolder(root: string, p: string): Promise<string> {
   return lines.length ? lines.join('\n') : '(empty folder)';
 }
 
-async function searchFolder(root: string, args: Json, signal: AbortSignal): Promise<string> {
+export async function searchFolder(root: string, args: Json, signal: AbortSignal): Promise<string> {
   let re: RegExp;
   try {
     re = new RegExp(String(args.pattern ?? ''), args.ignore_case === true ? 'i' : '');

@@ -17,7 +17,8 @@ import { localDate } from '../memory-worker.ts';
 import type { Conversation } from '../store.ts';
 import { nextPlaceholder } from '../titles.ts';
 import { carryRoomSeat } from '../shared-scenes-policy.ts';
-import { turnBudgetFor, turnBudgetSettings } from '../budget.ts';
+import { turnBudgetWith } from '../long-runs.ts';
+import { billingOf } from '../usage.ts';
 import { checkFromWords, goalsFor, parseGoalCommand } from '../goals.ts';
 import { fmtEvery, loopsFor, parseLoopCommand } from '../loops.ts';
 import { checkOptions, defaultChecks } from '../persist.ts';
@@ -940,10 +941,12 @@ async function statusCommand(c: CommandContext, conv: Conversation | undefined):
   const fill = conv ? contextFill(app, conv) : { percent: 0, dropped: 0, used: 0, budget: 0 };
   if (c.who !== 'owner') return { text: tr("I'm {name}, an AI companion. This chat is {n}% full.", { name: app.persona.name, n: fill.percent }) };
   const lines: string[] = [];
+  let billing: import('../usage.ts').Billing | undefined;
   try {
     // No session here yet: what the first one would use (her default model).
     const { provider, model } = resolveFor(app, conv ?? ({ id: '', title: '', providerId: null, model: null, workspace: 'main', mode: 'chat', private: false, channel: c.bridge, channelKey: null, partner: null, projectId: null, archivedAt: null, tags: [], createdAt: '', updatedAt: '' } as Conversation), 'turn');
     lines.push(tr('Model: {model} ({provider})', { model, provider: provider.config.label }));
+    billing = billingOf(provider.config, model);
   } catch {
     lines.push(tr('Model: none set up yet'));
   }
@@ -962,7 +965,8 @@ async function statusCommand(c: CommandContext, conv: Conversation | undefined):
     const cost = t.billing.includes('api') ? tr('about ${usd}', { usd: t.usd.toFixed(2) }) : tr('no charge (local or subscription)');
     lines.push(tr('Last 24 hours: {tokens} tokens, {cost}', { tokens: k(t.tokens), cost }));
   }
-  const budget = turnBudgetFor(turnBudgetSettings(app.settings.get()), conv?.mode === 'coding' || conv?.channel.includes('-work') ? 'coding' : 'chat');
+  // G2: the limits of this chat's model (longer coding turns on a model with no per-use cost).
+  const budget = turnBudgetWith(app.settings.get(), conv?.mode === 'coding' || conv?.channel.includes('-work') ? 'coding' : 'chat', billing);
   lines.push(budget?.tokens ? tr('Budget per reply: {tokens} tokens', { tokens: k(budget.tokens) }) : tr('Budget per reply: off'));
   const job = app.settings.get().jobBudget;
   if (job?.tokens || job?.usd) lines.push(tr('Budget per job: {limit}', { limit: [job.tokens ? `${k(job.tokens)} tokens` : '', job.usd ? `$${job.usd}` : ''].filter(Boolean).join(' · ') }));

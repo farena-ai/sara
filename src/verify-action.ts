@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolveInside } from './tools/workspace.ts';
+import { editList, editPaths, isMultiEdit } from './tools/multi-edit.ts';
 
 export const VERIFIED = 'Verified:';
 export const NOT_VERIFIED = 'Could not verify:';
@@ -135,6 +136,7 @@ export async function verifyAction(name: string, args: Record<string, unknown>, 
 
 async function verifyFile(name: string, args: Record<string, unknown>, deps: VerifyDeps): Promise<string> {
   if (!deps.wsDir) return no('no workspace to read the file back from.');
+  if (name === 'edit_file' && isMultiEdit(args)) return verifyEdits(args, deps);
   const path = String(args.path ?? '');
   const abs = resolveInside(deps.wsDir, path);
   const buf = await (deps.readFile ?? ((p: string) => readFile(p)))(abs);
@@ -147,6 +149,19 @@ async function verifyFile(name: string, args: Record<string, unknown>, deps: Ver
   const text = buf.toString('utf8');
   const found = !put || text.includes(put) || text.includes(put.replace(/\r?\n/g, '\r\n'));
   return found ? ok(`read ${path} back (sha256 ${short}); the new text is there.`) : no(`the new text is not in ${path} when read back.`);
+}
+
+/** G9: a list of edits: every file is read back, and every edit's new text must be in its file. */
+async function verifyEdits(args: Record<string, unknown>, deps: VerifyDeps): Promise<string> {
+  const edits = editList(args);
+  const texts = new Map<string, string>();
+  for (const path of editPaths(args)) texts.set(path, (await (deps.readFile ?? ((p: string) => readFile(p)))(resolveInside(deps.wsDir!, path))).toString('utf8'));
+  // An edit whose new text a later edit of the same file changed again is not looked for.
+  const redone = (i: number) => edits.slice(i + 1).some((l) => l.path === edits[i].path && (l.old_string.includes(edits[i].new_string) || edits[i].new_string.includes(l.old_string)));
+  const missing = [...new Set(edits.filter((e, i) => e.new_string && !redone(i) && !(texts.get(e.path) ?? '').includes(e.new_string) && !(texts.get(e.path) ?? '').includes(e.new_string.replace(/\r?\n/g, '\r\n'))).map((e) => e.path))];
+  if (missing.length) return no(`the new text is not in ${missing.join(', ')} when read back.`);
+  const n = texts.size;
+  return ok(`read ${n === 1 ? [...texts.keys()][0] : `${n} files (${[...texts.keys()].join(', ')})`} back; the new text of all ${edits.length} edit${edits.length === 1 ? '' : 's'} is there.`);
 }
 
 function docLine(output: string, deps: VerifyDeps): string | undefined {

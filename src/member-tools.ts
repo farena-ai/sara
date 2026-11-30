@@ -52,7 +52,7 @@ const FAMILY_RE: [RegExp, MemberFamily | (typeof NEVER_FAMILIES)[number]][] = [
   [/^errand_\w+$/, 'errands'],
   [/^automation_\w+$/, 'automations'],
   [/^(shell|run_code|terminal\w*)$/, 'shell'],
-  [/^(code_\w+|git(_\w+)?|github_\w+|worktree_\w+|lsp_\w+|preview_\w+|browser_\w+|start_job|stop_job|job_status|delegate_task|review_code|redteam_\w+|work_on_issue)$/, 'coding'],
+  [/^(code_\w+|git(_\w+)?|github_\w+|worktree_\w+|lsp_\w+|preview_\w+|browser_\w+|start_job|stop_job|job_status|delegate_task|review_code|review_pr|redteam_\w+|work_on_issue)$/, 'coding'],
 ];
 
 /** The family a tool belongs to for these rules (undefined: no family rule, only "every tool asks"). */

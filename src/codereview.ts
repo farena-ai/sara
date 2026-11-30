@@ -163,7 +163,7 @@ export async function postReview(app: AppContext, repo: string, number: number, 
 
 /** Her tools: review a diff or pull request; post the last review on its pull request. */
 export function createReviewTools(app: () => AppContext): Tool[] {
-  const last = new Map<string, { review: CodeReview; repo?: string; number?: number }>();
+  const last = new Map<string, { review: CodeReview; repo?: string; number?: number; at?: number }>();
   const review: Tool = {
     defaultPermission: 'auto',
     spec: {
@@ -182,19 +182,25 @@ export function createReviewTools(app: () => AppContext): Tool[] {
       const d = await getDiff(a, ctx, target, str(args, 'path', false) || undefined);
       const project = a.projects ? a.projects.get(conv.workspace).map((k) => `${k.facts.name}: ${k.facts.conventions.join('; ')}${k.facts.rules ? `\n${k.facts.rules.slice(0, 600)}` : ''}`).join('\n') : undefined;
       const r = await reviewDiff(a, conv, d.diff, d.label, project);
-      last.set(conv.id, { review: r, ...(d.repo ? { repo: d.repo, number: d.number } : {}) });
+      last.set(conv.id, { review: r, ...(d.repo ? { repo: d.repo, number: d.number } : {}), at: a.now().getTime() });
       return `${formatReview(r)}${d.repo ? `\n(To put this review on the pull request, use github_post_review.)` : ''}`;
     },
   };
   const post: Tool = {
     defaultPermission: 'ask',
-    spec: { name: 'github_post_review', description: 'Post your last review_code review of a GitHub pull request on that pull request (as comments).', parameters: { type: 'object', properties: {} } },
+    spec: { name: 'github_post_review', description: 'Post your last review_pr or review_code review of a GitHub pull request on that pull request (as comments).', parameters: { type: 'object', properties: {} } },
     isAvailable: () => Boolean(app().vault.get(GITHUB_VAULT)),
     summarize: () => 'Post the review on the pull request',
     async run(_args, ctx) {
       const a = app();
       const l = ctx.conversationId ? last.get(ctx.conversationId) : undefined;
-      if (!l?.repo || !l.number) throw new ToolError('Review a pull request first (review_code with target pr).');
+      // G12: a review_pr review in this chat (newer than the last review_code one) is posted the card's way, once.
+      const pr = ctx.conversationId ? (await import('./pr-review.ts')).latestPrReview(a, ctx.conversationId) : undefined;
+      if (pr && !(l?.repo && l.number && (l.at ?? 0) > Date.parse(pr.createdAt))) {
+        const done = await (await import('./pr-review.ts')).postPrReview(a, pr.id, ctx.signal);
+        return `Posted the review on ${done.repo}#${done.number}: ${done.postedUrl}`;
+      }
+      if (!l?.repo || !l.number) throw new ToolError('Review a pull request first (review_pr with its link).');
       return `Posted the review on ${l.repo}#${l.number}: ${await postReview(a, l.repo, l.number, l.review, ctx.signal)}`;
     },
   };
