@@ -172,7 +172,7 @@ test('T63 web: one model control in the message box; none in the strip, the head
   assert.match(app, /chatModel\.sync\(\);\n\s*panelConv\(\);/);
   assert.match(app, /if \(\/\^\\\/model\\b\/i\.test\(text\)\) void chatModel\.refresh\(\);/, '/model typed in the chat shows on the chip');
   // The header chip names the chat's settings, never the model; the dialog has no model fields.
-  assert.match(app, /const words = \[c\.mode === 'coding' \? t\('Coding'\) : '', folder \? ws : '', ownThink\]\.filter\(Boolean\)\.join\(' · '\) \|\| t\('Chat settings'\);/);
+  assert.match(app, /const words = \[c\.mode === 'coding' \? t\('Coding'\) : '', folder \? ws : '', runsOnWords\(c\.workspace\), ownThink\]\.filter\(Boolean\)\.join\(' · '\) \|\| t\('Chat settings'\);/);
   assert.doesNotMatch(app, /#cs-provider|#cs-model|csLoadModels/);
   assert.doesNotMatch(html, /id="cs-provider"|id="cs-model"/);
   assert.match(html, /title="Settings for this chat: mode, workspace, privacy, thinking and project"/);

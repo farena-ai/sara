@@ -22,10 +22,14 @@ import { esc, makeHtml } from './html.ts';
 import type { DocSpec } from './spec.ts';
 import { defineSchema, ensureSchema } from '../db-schema.ts';
 
-/** The policy a viewer page is served with. `run`: a web page whose scripts may run (in the sandbox). */
-export function viewerCsp(o: { run: boolean; net?: boolean }): string {
+/**
+ * The policy a viewer page is served with. `run`: a web page whose scripts may run (in the sandbox).
+ * `self` (T121, a workspace page): its own files load from its own address too (src/documents/workspace-view.ts).
+ */
+export function viewerCsp(o: { run: boolean; net?: boolean; self?: boolean }): string {
   if (!o.run) return "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
-  const web = o.net ? ' https:' : '';
+  const web = `${o.self ? " 'self'" : ''}${o.net ? ' https:' : ''}`;
+  const connect = [...(o.self ? ["'self'"] : []), ...(o.net ? ['https:', 'wss:'] : [])];
   return [
     'sandbox allow-scripts',
     "default-src 'none'",
@@ -34,7 +38,7 @@ export function viewerCsp(o: { run: boolean; net?: boolean }): string {
     `img-src data: blob:${web}`,
     `media-src data: blob:${web}`,
     `font-src data:${web}`,
-    `connect-src ${o.net ? 'https: wss:' : "'none'"}`,
+    `connect-src ${connect.length ? connect.join(' ') : "'none'"}`,
     'worker-src blob:',
     "frame-src 'none'",
     "object-src 'none'",
@@ -99,6 +103,11 @@ export function viewKind(name: string): ViewKind {
 
 const STILL_CSS = ':root{color-scheme:light}body{margin:0;background:#fff;color:#1f2937;font:15px/1.55 system-ui,"Segoe UI",Arial,sans-serif}main{max-width:860px;margin:0 auto;padding:18px 22px}h1{font-size:20px;margin:0 0 12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 Consolas,ui-monospace,monospace;background:#f3f4f6;padding:12px;border-radius:6px}table{border-collapse:collapse;font-size:13px}th,td{border:1px solid #d1d5db;padding:4px 8px;text-align:left;vertical-align:top}th{background:#f3f4f6}.place{color:#6b7280;font-size:12px;margin:14px 0 2px}p{margin:0 0 8px;white-space:pre-wrap}';
 const stillPage = (title: string, body: string) => `<!doctype html>\n<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${STILL_CSS}</style></head><body><main>${body}</main></body></html>\n`;
+
+/** T121: a picture (an SVG too: as a picture its scripts never run) as a still page. */
+export function pictureViewPage(name: string, mime: string, bytes: Buffer): string {
+  return stillPage(name, `<img alt="${esc(name)}" style="display:block;max-width:100%;height:auto;margin:0 auto" src="data:${mime};base64,${bytes.toString('base64')}">`);
+}
 
 /** Rows of a CSV or TSV file (quotes handled; at most 2,000 rows of 60 columns). */
 export function csvRows(text: string, tab = false): string[][] {

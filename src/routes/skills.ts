@@ -16,6 +16,7 @@
 //   PUT    /api/skills/:scope/:name            { description, body, license?, compatibility?, allowedTools? } save (keeps a version)
 //   DELETE /api/skills/:scope/:name            to the scope's .trash (30 days)
 //   POST   /api/skills/:scope/:name/enable     { enabled?, pinned?, scriptsAuto? }
+//   POST   /api/skills/:scope/:name/model      { model: null | { providerId, model } } the model its steps run on (T124)
 //   POST   /api/skills/:scope/:name/copy       { to: companion | shared } (a built-in or another scope's skill as your own)
 //   POST   /api/skills/:scope/:name/restore    { version }
 //   POST   /api/skills/:scope/:name/approve    keep a changed imported skill as it is now
@@ -44,6 +45,7 @@ import { join } from 'node:path';
 import { HttpError, readJson, readRaw, SECURITY_HEADERS, send } from '../http.ts';
 import { isPrivateLocalError } from '../net-guard.ts';
 import { fromFolder, fromGit, fromZip, PackageError, SKILL_LIMITS } from '../packages.ts';
+import { connectedModels, resolveSkillModel } from '../skill-model.ts';
 import { automationsFor } from '../automations.ts';
 import { en } from '../i18n.ts';
 import { automationDraftOf, skillDraftOf, stepLine, TaughtStore, titleOf } from '../teach.ts';
@@ -101,7 +103,16 @@ export function createSkillRoutes(ctx: RouteCtx): RouteHandler {
     metadata: v.metadata,
     noAuto: v.noAuto,
     checkState: v.checkState,
+    model: v.model,
   });
+  // T124 (G19): the skill page's Model choice: what it is set to (and whether that is connected now), and the connected models.
+  const modelChoice = (v: SkillView) => {
+    const now = v.model ? resolveSkillModel(app, v.model) : undefined;
+    return {
+      modelNow: v.model ? { ...v.model, label: now ? `${now.label} (${now.model})` : v.model.model, connected: Boolean(now), ...(now ? { providerId: now.providerId, model: now.model } : {}) } : null,
+      models: connectedModels(app).map((m) => ({ providerId: m.providerId, model: m.model, label: `${m.label} (${m.model})` })),
+    };
+  };
   const review = (p: NonNullable<ReturnType<SkillStore['pending']>>) => ({ id: p.id, origin: p.origin, kind: p.kind, skills: p.skills, scopes: app.skills!.writableScopes() });
   const zip = (res: Parameters<RouteHandler>[1], name: string, buf: Buffer) => {
     res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${name.replace(/[^a-z0-9-]/g, '')}.zip"`, 'content-length': String(buf.length), 'cache-control': 'no-store', ...SECURITY_HEADERS });
@@ -361,7 +372,7 @@ export function createSkillRoutes(ctx: RouteCtx): RouteHandler {
         if (method === 'GET') {
           const v = skills.detail(b, c);
           if (!v) throw new HttpError(404, 'No such skill.');
-          return send(res, 200, { ...brief(v), skillMd: v.skillMd, body: v.body, files: v.files, versions: v.versions, recentUses: skills.uses(b, c, 10) });
+          return send(res, 200, { ...brief(v), skillMd: v.skillMd, body: v.body, files: v.files, versions: v.versions, recentUses: skills.uses(b, c, 10), ...modelChoice(v) });
         }
         if (method === 'PUT') {
           const body = await readJson(req);
@@ -402,6 +413,19 @@ export function createSkillRoutes(ctx: RouteCtx): RouteHandler {
           const r = await app.learning.check(b, c, { anyway: body.anyway === true });
           publish();
           return send(res, 200, { ...r, skill: skills.get(b, c) ? brief(skills.get(b, c)!) : null });
+        } catch (err) {
+          return asHttp(err);
+        }
+      }
+      // T124 (G19): the model its steps run on: { model: null } (the chat's) or { model: { providerId, model } }.
+      if (method === 'POST' && e === 'model') {
+        const body = await readJson(req);
+        const m = body.model as { providerId?: unknown; model?: unknown } | null | undefined;
+        try {
+          if (m !== null && (typeof m !== 'object' || typeof m?.providerId !== 'string' || typeof m?.model !== 'string' || !app.settings.get().providers.some((p) => p.id === m.providerId))) throw new HttpError(400, 'Pick one of the connected models.');
+          const v = skills.setModel(b, c, m ? { providerId: String(m.providerId), model: String(m.model) } : null);
+          publish();
+          return send(res, 200, { ...brief(v), ...modelChoice(v) });
         } catch (err) {
           return asHttp(err);
         }

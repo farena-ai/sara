@@ -9,7 +9,7 @@
 //
 // The rest of the app sees every file through `editPaths` (the run record, the checks after an
 // edit, the rule check, the read-back line, team and review summaries).
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from './workspace-fs.ts';
 import { unifiedDiff } from '../run-diff.ts';
 import { assertFresh, noteSeen, syntaxNote } from './edit-guard.ts';
 import { ToolError, type ToolContext } from './types.ts';

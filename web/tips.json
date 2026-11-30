@@ -1053,6 +1053,26 @@
       "Stays off: Discord voice needs a voice library {brand} doesn't include yet.",
       "chatapps"
     ],
+    "ntfy-on": [
+      "Off by default. On: her reminders, the messages she starts and her notes for you go to her ntfy topic. Install the ntfy app on your phone and subscribe to the address below.",
+      "phone"
+    ],
+    "ntfy-server": [
+      "Where her topic lives. ntfy.sh is free and needs no account; your own ntfy server works too (plain http only for one at home).",
+      "phone"
+    ],
+    "ntfy-topic": [
+      "Her topic's name. On ntfy.sh anyone who knows it can read it, so keep the long random one she was given.",
+      "phone"
+    ],
+    "ntfy-token": [
+      "Only for a server or topic that needs a sign-in (an ntfy access token, tk_…). Kept encrypted in the vault and never shown again.",
+      "phone"
+    ],
+    "ntfy-preview": [
+      "Off by default: the notification only says that she wrote. On: the first lines of her message, as it would show on a lock screen.",
+      "phone"
+    ],
     "push-preview": [
       "Show the message text in notifications. Turn off if others see your screen.",
       "phone"
@@ -1387,6 +1407,30 @@
     ],
     "pd-workspace": [
       "The folder its conversations share for files and code. Example: website.",
+      "coding"
+    ],
+    "pd-hook-edit": [
+      "A command she runs after each change to the files, once per edit, such as a formatter. What it prints and changes goes back to her. Example: npx prettier --write .",
+      "coding"
+    ],
+    "pd-hook-commit": [
+      "A command run before each commit she makes. If it fails, nothing is committed and she sees why. Example: npm test",
+      "coding"
+    ],
+    "pd-hook-done": [
+      "A command run once she is done with a change. If it fails, she gets what it printed and one more go. Example: npm run lint",
+      "coding"
+    ],
+    "pd-host": [
+      "Where her files, commands and tests for this project are: this computer, one of your servers over SSH (her own key) or a Docker container. Example: your web box.",
+      "coding"
+    ],
+    "pd-host-container": [
+      "The name of a running container on this computer's Docker or Podman. Example: my-dev-box.",
+      "coding"
+    ],
+    "pd-host-dir": [
+      "The project's folder on that machine. It is made when missing. Example: ~/app or /srv/shop.",
       "coding"
     ],
     "cs-project": [
@@ -1927,6 +1971,10 @@
     ],
     "ske-scripts": [
       "Let this skill's scripts run without asking you each time. Skills added from outside need one run you approved first. Off is safer.",
+      "skills"
+    ],
+    "ske-model": [
+      "The model this skill's steps run on. Same as the chat keeps the chat's model. Pick a strong coder or a fast cheap model, and she switches to it for the skill, then back. You can also say: make deploy-site run on Claude.",
       "skills"
     ],
     "ske-version": [

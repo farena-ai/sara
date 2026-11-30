@@ -7,6 +7,7 @@
 import { type CodeActionItem, EditRefused, type LspEngine, NoServer } from '../lsp.ts';
 import { applyFileEdits } from '../lsp-edits.ts';
 import { displayPath, resolveInside } from './workspace.ts';
+import { hostLabel } from '../workspace-host.ts';
 import { clip, num, str, ToolError, type Permission, type Tool, type ToolContext } from './types.ts';
 
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
@@ -21,7 +22,12 @@ export interface LspToolOptions {
 }
 
 export function createLspTools(engine: () => LspEngine | undefined, o: LspToolOptions = {}): Tool[] {
-  const rel = (args: Record<string, unknown>, ctx: ToolContext) => displayPath(ctx.workspaceDir, resolveInside(ctx.workspaceDir, str(args, 'path')));
+  const rel = (args: Record<string, unknown>, ctx: ToolContext) => {
+    // G15: language servers run on this computer; a workspace on another machine has no files here.
+    const on = hostLabel(ctx.workspaceDir);
+    if (on) throw new ToolError(`This workspace runs on ${on}; language servers run on this computer only. Use read_file, search and the project's own checks (shell) there instead.`);
+    return displayPath(ctx.workspaceDir, resolveInside(ctx.workspaceDir, str(args, 'path')));
+  };
   const writePerm = () => o.writePermission?.() ?? 'auto';
   const guard = async (fn: () => Promise<string>): Promise<string> => {
     try {

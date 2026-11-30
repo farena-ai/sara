@@ -22,6 +22,18 @@ export function herPictureMode(stored, custom, ownLook = false) {
 }
 
 /**
+ * T125: the picture shown now. Companion mode off (Settings → You → About you): always the orb, in
+ * the colours picked in Appearance, never a portrait or a photo, whatever the palette. Her own
+ * picture, her look and the pick on this device are only not drawn: on again, they show as before.
+ * Sara Classic: your picture if you uploaded one, else her portrait ('orb' there means no own picture).
+ */
+export function herPictureNow({ companionOff = false, classic = false, stored = null, custom = false, ownLook = false } = {}) {
+  if (companionOff) return 'orb';
+  if (classic) return custom ? 'own' : 'orb';
+  return herPictureMode(stored, custom, ownLook);
+}
+
+/**
  * How the picture moves: 'rig' (her portrait with its frames), 'warp' (your picture, fitted),
  * 'breathe' (your picture, not fitted yet: breathing and the ring), 'vrm', or null (still / the orb).
  */

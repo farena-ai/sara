@@ -2,6 +2,48 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.61.0",
+   "date": "2026-11-30",
+   "title": "A skill's own model, workspaces anywhere",
+   "items": [
+    {
+     "id": "3-61-0-a-skill-can-run-on",
+     "kind": "new",
+     "text": "A skill can run on a model of its own: say \"make deploy-site run on Claude\" (or \"/learn … and use gpt-5 for it\"), or pick it under Model on the skill's page.",
+     "try": [
+      "skill-model"
+     ]
+    },
+    {
+     "id": "3-61-0-a-projects-workspace-can-run",
+     "kind": "new",
+     "text": "A project's workspace can run on another machine, one of your servers over SSH or a Docker container, and her file tools, commands, tests and git work there."
+    },
+    {
+     "id": "3-61-0-a-web-page-svg-pdf",
+     "kind": "new",
+     "text": "A web page, SVG, PDF or picture she writes into your project opens beside the chat with Open on its line in \"Files changed\"."
+    },
+    {
+     "id": "3-61-0-project-commands-run-for-you",
+     "kind": "new",
+     "text": "Project commands run for you after each edit, before each commit and when she is done."
+    },
+    {
+     "id": "3-61-0-mattermost-comes-with-sara-as",
+     "kind": "new",
+     "text": "Mattermost comes with Sara as a plugin: talk to her in direct messages and in the channels you choose, through a bot account of her own.",
+     "link": "#view=msgs",
+     "owner": true
+    },
+    {
+     "id": "3-61-0-google-chat-comes-with-sara",
+     "kind": "new",
+     "text": "Google Chat comes with Sara as a plugin: a Chat app in your own Google Cloud project, with Allow / Deny cards only you can answer."
+    }
+   ]
+  },
+  {
    "version": "3.60.0",
    "date": "2026-11-30",
    "title": "See any file, plan first, longer coding runs",
@@ -270,50 +312,6 @@
      "id": "3-55-0-install-tailscale-from-the-tailscale",
      "kind": "new",
      "text": "Install Tailscale from the Tailscale page: the official installer from Tailscale's website with its size, checked to be signed by Tailscale on Windows and macOS."
-    }
-   ]
-  },
-  {
-   "version": "3.54.0",
-   "date": "2026-11-29",
-   "title": "Watch videos together, and companions with their own names in Discord",
-   "items": [
-    {
-     "id": "3-54-0-watch-a-youtube-video-together",
-     "kind": "new",
-     "text": "Watch a YouTube video together (Library → Watch a video together, or the Video tab of Read together).",
-     "try": [
-      "watch-together"
-     ]
-    },
-    {
-     "id": "3-54-0-in-a-discord-channel-linked",
-     "kind": "new",
-     "text": "In a Discord channel linked to a group chat, each companion posts under her own name."
-    },
-    {
-     "id": "3-54-0-documents-and-voice-notes-in",
-     "kind": "new",
-     "text": "Documents and voice notes in linked Telegram groups and Discord channels: your documents go to each companion's own library.",
-     "link": "#view=library",
-     "try": [
-      "watch-together"
-     ]
-    },
-    {
-     "id": "3-54-0-she-learns-your-work-and",
-     "kind": "new",
-     "text": "She learns your work and sleep hours when you tell her in Spanish, French, German, Portuguese or Italian too, like \"trabajo de noche\"."
-    },
-    {
-     "id": "3-54-0-easy-start-and-getting-started",
-     "kind": "new",
-     "text": "Easy start and Getting started now find AMD and Intel graphics cards too and pick the model for their memory, and say in plain words how Ollama uses them."
-    },
-    {
-     "id": "3-54-0-getting-starteds-model-step-sets",
-     "kind": "new",
-     "text": "Getting started's model step sets up Ollama and the right models for you with the same \"Set it up for me\" as the first-run guide, instead of sending you to ollama.com."
     }
    ]
   }

@@ -1,0 +1,119 @@
+{
+  "manifest": 1,
+  "id": "googlechat",
+  "name": "Google Chat",
+  "version": "1.0.0",
+  "description": "Talk to her in Google Chat through a Chat app in your own Google Cloud project: direct messages, and the spaces you choose when someone mentions her.",
+  "author": "The Sara team",
+  "license": "MIT",
+  "sara": ">=3.59.0",
+  "main": "main.mjs",
+  "permissions": {
+    "bridges": [
+      "googlechat"
+    ],
+    "bridgeApprovals": true,
+    "settings": true,
+    "webhooks": {
+      "bridge": [
+        "google"
+      ]
+    },
+    "connect": [
+      {
+        "id": "token",
+        "host": "domain:oauth2.googleapis.com",
+        "ports": [
+          443
+        ],
+        "where": "public",
+        "tls": "required"
+      },
+      {
+        "id": "chat",
+        "host": "domain:chat.googleapis.com",
+        "ports": [
+          443
+        ],
+        "where": "public",
+        "tls": "required"
+      }
+    ],
+    "files": {
+      "read": [
+        "plugin-data"
+      ],
+      "write": [
+        "plugin-data"
+      ]
+    }
+  },
+  "settings": [
+    {
+      "key": "projectNumber",
+      "type": "text",
+      "label": "Google Cloud project number",
+      "tip": "The number on your project's Dashboard in the Google Cloud console (digits only). Google signs every message for it, and Sara checks that signature."
+    },
+    {
+      "key": "serviceAccount",
+      "type": "secret",
+      "label": "Her service account key",
+      "tip": "IAM & Admin → Service Accounts → her account → Keys → Add key → JSON. Paste the whole file. Kept encrypted in Sara's vault; never your own Google account."
+    },
+    {
+      "key": "mirror",
+      "type": "switch",
+      "label": "Send her reminders to my Google Chat too",
+      "default": false,
+      "tip": "Her reminders and the messages she starts also come to your direct messages with her. Never to spaces."
+    }
+  ],
+  "i18n": {
+    "es": {
+      "Talk to her in Google Chat through a Chat app in your own Google Cloud project: direct messages, and the spaces you choose when someone mentions her.": "Habla con ella en Google Chat con una app de Chat en tu propio proyecto de Google Cloud: mensajes directos y los espacios que elijas cuando alguien la menciona.",
+      "Google Cloud project number": "Número de proyecto de Google Cloud",
+      "The number on your project's Dashboard in the Google Cloud console (digits only). Google signs every message for it, and Sara checks that signature.": "El número del panel de tu proyecto en la consola de Google Cloud (solo cifras). Google firma cada mensaje para él y Sara comprueba esa firma.",
+      "Her service account key": "La clave de su cuenta de servicio",
+      "IAM & Admin → Service Accounts → her account → Keys → Add key → JSON. Paste the whole file. Kept encrypted in Sara's vault; never your own Google account.": "IAM & Admin → Service Accounts → su cuenta → Keys → Add key → JSON. Pega el archivo entero. Se guarda cifrado en la bóveda de Sara; nunca tu propia cuenta de Google.",
+      "Send her reminders to my Google Chat too": "Enviar también sus recordatorios a mi Google Chat",
+      "Her reminders and the messages she starts also come to your direct messages with her. Never to spaces.": "Sus recordatorios y los mensajes que ella empieza también llegan a tus mensajes directos con ella. Nunca a espacios."
+    },
+    "fr": {
+      "Talk to her in Google Chat through a Chat app in your own Google Cloud project: direct messages, and the spaces you choose when someone mentions her.": "Parlez-lui dans Google Chat avec une app Chat dans votre propre projet Google Cloud : messages directs, et les espaces que vous choisissez quand quelqu'un la mentionne.",
+      "Google Cloud project number": "Numéro de projet Google Cloud",
+      "The number on your project's Dashboard in the Google Cloud console (digits only). Google signs every message for it, and Sara checks that signature.": "Le numéro affiché sur le tableau de bord du projet dans la console Google Cloud (chiffres seulement). Google signe chaque message pour lui, et Sara vérifie cette signature.",
+      "Her service account key": "La clé de son compte de service",
+      "IAM & Admin → Service Accounts → her account → Keys → Add key → JSON. Paste the whole file. Kept encrypted in Sara's vault; never your own Google account.": "IAM & Admin → Service Accounts → son compte → Keys → Add key → JSON. Collez tout le fichier. Gardée chiffrée dans le coffre de Sara ; jamais votre propre compte Google.",
+      "Send her reminders to my Google Chat too": "Envoyer aussi ses rappels dans mon Google Chat",
+      "Her reminders and the messages she starts also come to your direct messages with her. Never to spaces.": "Ses rappels et les messages qu'elle commence arrivent aussi dans vos messages directs avec elle. Jamais dans les espaces."
+    },
+    "de": {
+      "Talk to her in Google Chat through a Chat app in your own Google Cloud project: direct messages, and the spaces you choose when someone mentions her.": "Sprich mit ihr in Google Chat über eine Chat-App in deinem eigenen Google-Cloud-Projekt: Direktnachrichten und die Gruppenbereiche, die du wählst, wenn jemand sie erwähnt.",
+      "Google Cloud project number": "Google-Cloud-Projektnummer",
+      "The number on your project's Dashboard in the Google Cloud console (digits only). Google signs every message for it, and Sara checks that signature.": "Die Nummer im Dashboard deines Projekts in der Google-Cloud-Konsole (nur Ziffern). Google signiert jede Nachricht dafür, und Sara prüft diese Signatur.",
+      "Her service account key": "Der Schlüssel ihres Dienstkontos",
+      "IAM & Admin → Service Accounts → her account → Keys → Add key → JSON. Paste the whole file. Kept encrypted in Sara's vault; never your own Google account.": "IAM & Admin → Service Accounts → ihr Konto → Keys → Add key → JSON. Die ganze Datei einfügen. Verschlüsselt in Saras Tresor; nie dein eigenes Google-Konto.",
+      "Send her reminders to my Google Chat too": "Ihre Erinnerungen auch in mein Google Chat senden",
+      "Her reminders and the messages she starts also come to your direct messages with her. Never to spaces.": "Ihre Erinnerungen und Nachrichten, die sie beginnt, kommen auch in deine Direktnachrichten mit ihr. Nie in Gruppenbereiche."
+    },
+    "pt-BR": {
+      "Talk to her in Google Chat through a Chat app in your own Google Cloud project: direct messages, and the spaces you choose when someone mentions her.": "Fale com ela no Google Chat por um app do Chat no seu próprio projeto do Google Cloud: mensagens diretas e os espaços que você escolher quando alguém a mencionar.",
+      "Google Cloud project number": "Número do projeto do Google Cloud",
+      "The number on your project's Dashboard in the Google Cloud console (digits only). Google signs every message for it, and Sara checks that signature.": "O número no painel do projeto no console do Google Cloud (só dígitos). O Google assina cada mensagem para ele, e o Sara confere essa assinatura.",
+      "Her service account key": "A chave da conta de serviço dela",
+      "IAM & Admin → Service Accounts → her account → Keys → Add key → JSON. Paste the whole file. Kept encrypted in Sara's vault; never your own Google account.": "IAM & Admin → Service Accounts → a conta dela → Keys → Add key → JSON. Cole o arquivo inteiro. Guardada criptografada no cofre do Sara; nunca a sua própria conta Google.",
+      "Send her reminders to my Google Chat too": "Enviar também os lembretes dela ao meu Google Chat",
+      "Her reminders and the messages she starts also come to your direct messages with her. Never to spaces.": "Os lembretes dela e as mensagens que ela começa também chegam às suas mensagens diretas com ela. Nunca a espaços."
+    },
+    "it": {
+      "Talk to her in Google Chat through a Chat app in your own Google Cloud project: direct messages, and the spaces you choose when someone mentions her.": "Parla con lei su Google Chat con un'app di Chat nel tuo progetto Google Cloud: messaggi diretti e gli spazi che scegli quando qualcuno la menziona.",
+      "Google Cloud project number": "Numero del progetto Google Cloud",
+      "The number on your project's Dashboard in the Google Cloud console (digits only). Google signs every message for it, and Sara checks that signature.": "Il numero nella dashboard del progetto nella console Google Cloud (solo cifre). Google firma ogni messaggio per esso e Sara controlla quella firma.",
+      "Her service account key": "La chiave del suo account di servizio",
+      "IAM & Admin → Service Accounts → her account → Keys → Add key → JSON. Paste the whole file. Kept encrypted in Sara's vault; never your own Google account.": "IAM & Admin → Service Accounts → il suo account → Keys → Add key → JSON. Incolla tutto il file. Conservata cifrata nella cassaforte di Sara; mai il tuo account Google.",
+      "Send her reminders to my Google Chat too": "Invia anche i suoi promemoria al mio Google Chat",
+      "Her reminders and the messages she starts also come to your direct messages with her. Never to spaces.": "I suoi promemoria e i messaggi che inizia lei arrivano anche nei tuoi messaggi diretti con lei. Mai negli spazi."
+    }
+  }
+}

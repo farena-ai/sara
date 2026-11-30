@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## A skill's own model, workspaces anywhere, in 3.61
+
+Tell her which model a skill should run on, and it runs there every time. A project can live on another machine over
+SSH or in a container. Pages and pictures she makes open beside the chat, project commands run after edits and before
+commits, and Mattermost, Google Chat and ntfy join the chat apps. With Companion mode off she is the orb, in your colours.
+
 ## A stronger coding harness, in 3.60
 
 She can look at any file in a project: pictures, PDFs, Word and Excel files, notebooks, and a screenshot of a web page she

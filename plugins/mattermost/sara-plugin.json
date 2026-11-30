@@ -1,0 +1,130 @@
+{
+  "manifest": 1,
+  "id": "mattermost",
+  "name": "Mattermost",
+  "version": "1.0.0",
+  "description": "Talk to her in Mattermost through a bot account of her own: direct messages, and the channels you choose when someone mentions her.",
+  "author": "The Sara team",
+  "license": "MIT",
+  "sara": ">=3.59.0",
+  "main": "main.mjs",
+  "permissions": {
+    "bridges": [
+      "mattermost"
+    ],
+    "bridgeFiles": true,
+    "bridgeApprovals": true,
+    "settings": true,
+    "connect": [
+      {
+        "id": "mm",
+        "host": "setting:server",
+        "ports": [
+          443
+        ],
+        "where": "public",
+        "tls": "required"
+      },
+      {
+        "id": "mm-local",
+        "host": "setting:server",
+        "ports": "setting",
+        "where": "local",
+        "tls": "optional"
+      }
+    ],
+    "files": {
+      "read": [
+        "plugin-data"
+      ],
+      "write": [
+        "plugin-data"
+      ]
+    }
+  },
+  "settings": [
+    {
+      "key": "server",
+      "type": "text",
+      "label": "Her Mattermost server",
+      "tip": "The address you open Mattermost at, like chat.example.com. On a server at home, add the port, like 192.168.1.20:8065."
+    },
+    {
+      "key": "onOtherMachine",
+      "type": "switch",
+      "label": "Her Mattermost server runs on my network",
+      "default": false,
+      "tip": "Turn on if the server is in your home or on your Tailscale network, not on the internet. Then type its address with the port."
+    },
+    {
+      "key": "token",
+      "type": "secret",
+      "label": "Her bot token",
+      "tip": "System Console → Integrations → Bot Accounts → Add Bot Account, then copy its token. A bot of her own, never your own account. Kept encrypted in Sara's vault."
+    },
+    {
+      "key": "mirror",
+      "type": "switch",
+      "label": "Send her reminders to my Mattermost chat too",
+      "default": false,
+      "tip": "Her reminders and the messages she starts also come to your direct messages with her. Never to channels."
+    }
+  ],
+  "i18n": {
+    "es": {
+      "Talk to her in Mattermost through a bot account of her own: direct messages, and the channels you choose when someone mentions her.": "Habla con ella en Mattermost con una cuenta de bot propia: mensajes directos y los canales que elijas cuando alguien la menciona.",
+      "Her Mattermost server": "Su servidor de Mattermost",
+      "The address you open Mattermost at, like chat.example.com. On a server at home, add the port, like 192.168.1.20:8065.": "La dirección donde abres Mattermost, como chat.example.com. En un servidor de casa, añade el puerto, como 192.168.1.20:8065.",
+      "Her Mattermost server runs on my network": "Su servidor de Mattermost está en mi red",
+      "Turn on if the server is in your home or on your Tailscale network, not on the internet. Then type its address with the port.": "Actívalo si el servidor está en tu casa o en tu red de Tailscale, no en internet. Luego escribe su dirección con el puerto.",
+      "Her bot token": "El token de su bot",
+      "System Console → Integrations → Bot Accounts → Add Bot Account, then copy its token. A bot of her own, never your own account. Kept encrypted in Sara's vault.": "System Console → Integrations → Bot Accounts → Add Bot Account y copia su token. Un bot propio de ella, nunca tu cuenta. Se guarda cifrado en la bóveda de Sara.",
+      "Send her reminders to my Mattermost chat too": "Enviar también sus recordatorios a mi chat de Mattermost",
+      "Her reminders and the messages she starts also come to your direct messages with her. Never to channels.": "Sus recordatorios y los mensajes que ella empieza también llegan a tus mensajes directos con ella. Nunca a canales."
+    },
+    "fr": {
+      "Talk to her in Mattermost through a bot account of her own: direct messages, and the channels you choose when someone mentions her.": "Parlez-lui dans Mattermost avec un compte bot à elle : messages directs, et les canaux que vous choisissez quand quelqu'un la mentionne.",
+      "Her Mattermost server": "Son serveur Mattermost",
+      "The address you open Mattermost at, like chat.example.com. On a server at home, add the port, like 192.168.1.20:8065.": "L'adresse où vous ouvrez Mattermost, comme chat.example.com. Pour un serveur à la maison, ajoutez le port, comme 192.168.1.20:8065.",
+      "Her Mattermost server runs on my network": "Son serveur Mattermost est sur mon réseau",
+      "Turn on if the server is in your home or on your Tailscale network, not on the internet. Then type its address with the port.": "Activez si le serveur est chez vous ou sur votre réseau Tailscale, pas sur internet. Tapez ensuite son adresse avec le port.",
+      "Her bot token": "Le jeton de son bot",
+      "System Console → Integrations → Bot Accounts → Add Bot Account, then copy its token. A bot of her own, never your own account. Kept encrypted in Sara's vault.": "System Console → Integrations → Bot Accounts → Add Bot Account, puis copiez son jeton. Un bot à elle, jamais votre compte. Gardé chiffré dans le coffre de Sara.",
+      "Send her reminders to my Mattermost chat too": "Envoyer aussi ses rappels dans ma discussion Mattermost",
+      "Her reminders and the messages she starts also come to your direct messages with her. Never to channels.": "Ses rappels et les messages qu'elle commence arrivent aussi dans vos messages directs avec elle. Jamais dans les canaux."
+    },
+    "de": {
+      "Talk to her in Mattermost through a bot account of her own: direct messages, and the channels you choose when someone mentions her.": "Sprich mit ihr in Mattermost über ein eigenes Bot-Konto: Direktnachrichten und die Kanäle, die du wählst, wenn jemand sie erwähnt.",
+      "Her Mattermost server": "Ihr Mattermost-Server",
+      "The address you open Mattermost at, like chat.example.com. On a server at home, add the port, like 192.168.1.20:8065.": "Die Adresse, unter der du Mattermost öffnest, etwa chat.example.com. Bei einem Server zu Hause den Port dazu, etwa 192.168.1.20:8065.",
+      "Her Mattermost server runs on my network": "Ihr Mattermost-Server läuft in meinem Netzwerk",
+      "Turn on if the server is in your home or on your Tailscale network, not on the internet. Then type its address with the port.": "Einschalten, wenn der Server bei dir zu Hause oder in deinem Tailscale-Netz steht, nicht im Internet. Dann seine Adresse mit Port eingeben.",
+      "Her bot token": "Ihr Bot-Token",
+      "System Console → Integrations → Bot Accounts → Add Bot Account, then copy its token. A bot of her own, never your own account. Kept encrypted in Sara's vault.": "System Console → Integrations → Bot Accounts → Add Bot Account, dann das Token kopieren. Ein eigener Bot für sie, nie dein Konto. Verschlüsselt in Saras Tresor.",
+      "Send her reminders to my Mattermost chat too": "Ihre Erinnerungen auch in meinen Mattermost-Chat senden",
+      "Her reminders and the messages she starts also come to your direct messages with her. Never to channels.": "Ihre Erinnerungen und Nachrichten, die sie beginnt, kommen auch in deine Direktnachrichten mit ihr. Nie in Kanäle."
+    },
+    "pt-BR": {
+      "Talk to her in Mattermost through a bot account of her own: direct messages, and the channels you choose when someone mentions her.": "Fale com ela no Mattermost por uma conta de bot só dela: mensagens diretas e os canais que você escolher quando alguém a mencionar.",
+      "Her Mattermost server": "O servidor Mattermost dela",
+      "The address you open Mattermost at, like chat.example.com. On a server at home, add the port, like 192.168.1.20:8065.": "O endereço onde você abre o Mattermost, como chat.example.com. Num servidor em casa, inclua a porta, como 192.168.1.20:8065.",
+      "Her Mattermost server runs on my network": "O servidor Mattermost dela está na minha rede",
+      "Turn on if the server is in your home or on your Tailscale network, not on the internet. Then type its address with the port.": "Ative se o servidor estiver na sua casa ou na sua rede Tailscale, não na internet. Depois digite o endereço com a porta.",
+      "Her bot token": "O token do bot dela",
+      "System Console → Integrations → Bot Accounts → Add Bot Account, then copy its token. A bot of her own, never your own account. Kept encrypted in Sara's vault.": "System Console → Integrations → Bot Accounts → Add Bot Account e copie o token. Um bot só dela, nunca a sua conta. Guardado criptografado no cofre do Sara.",
+      "Send her reminders to my Mattermost chat too": "Enviar também os lembretes dela ao meu chat do Mattermost",
+      "Her reminders and the messages she starts also come to your direct messages with her. Never to channels.": "Os lembretes dela e as mensagens que ela começa também chegam às suas mensagens diretas com ela. Nunca a canais."
+    },
+    "it": {
+      "Talk to her in Mattermost through a bot account of her own: direct messages, and the channels you choose when someone mentions her.": "Parla con lei su Mattermost con un account bot tutto suo: messaggi diretti e i canali che scegli quando qualcuno la menziona.",
+      "Her Mattermost server": "Il suo server Mattermost",
+      "The address you open Mattermost at, like chat.example.com. On a server at home, add the port, like 192.168.1.20:8065.": "L'indirizzo dove apri Mattermost, come chat.example.com. Per un server di casa aggiungi la porta, come 192.168.1.20:8065.",
+      "Her Mattermost server runs on my network": "Il suo server Mattermost è sulla mia rete",
+      "Turn on if the server is in your home or on your Tailscale network, not on the internet. Then type its address with the port.": "Attiva se il server è a casa tua o sulla tua rete Tailscale, non su internet. Poi scrivi il suo indirizzo con la porta.",
+      "Her bot token": "Il token del suo bot",
+      "System Console → Integrations → Bot Accounts → Add Bot Account, then copy its token. A bot of her own, never your own account. Kept encrypted in Sara's vault.": "System Console → Integrations → Bot Accounts → Add Bot Account, poi copia il token. Un bot tutto suo, mai il tuo account. Conservato cifrato nella cassaforte di Sara.",
+      "Send her reminders to my Mattermost chat too": "Invia anche i suoi promemoria alla mia chat Mattermost",
+      "Her reminders and the messages she starts also come to your direct messages with her. Never to channels.": "I suoi promemoria e i messaggi che inizia lei arrivano anche nei tuoi messaggi diretti con lei. Mai nei canali."
+    }
+  }
+}

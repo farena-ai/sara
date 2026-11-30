@@ -3,7 +3,7 @@
 // own, the deeper one deciding, with "!" lines taking a path back: src/codemap/ignore.ts), never
 // goes into .git or node_modules, and never follows links (they could lead outside the workspace).
 import type { Dirent } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile } from './workspace-fs.ts';
 import { join } from 'node:path';
 import { IgnoreRules } from '../codemap/ignore.ts';
 import { num, str, ToolError, type Tool } from './types.ts';

@@ -1,11 +1,13 @@
-# Microsoft Teams (unreleased, EC7)
+# Microsoft Teams (EC7; not yet tried with a real organization)
 
 Talk to her in **Microsoft Teams**: in her personal chat, and in the channels and group chats you choose
 when someone mentions her. You make a free **Azure Bot** in your own Microsoft 365 organization and
 upload a small **Teams app package** that Sara builds for it. There is no Sara account, relay or hub in
 between. The design is [ops/EC7_DESIGN.md](ops/EC7_DESIGN.md).
 
-Teams comes with Sara as a plugin and stays **off until you add it**.
+Teams comes with Sara as a plugin and stays **off until you add it**. It passes every bridge test against a
+stand-in Teams (personal chat, channels, files, the progress card and the Allow / Deny Adaptive Card); the
+first chat with a real Teams organization is still to come, so its card says *Not yet tried for real*.
 
 ## What you need
 

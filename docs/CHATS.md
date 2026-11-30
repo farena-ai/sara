@@ -419,7 +419,7 @@ name first (`Sara new`, because Element eats unknown `/commands`); long jobs get
 she edits (react ⏹ to stop her); she joins only your invites, and in rooms with other people answers
 when mentioned. Sessions file into the *Matrix* project.
 
-## Slack (unreleased, EC1)
+## Slack (EC1, not yet tried for real)
 
 Slack comes with Sara as a plugin (Settings → Connections → Apps and services → Slack), off until you add it: see
 [SLACK.md](SLACK.md). You create a small Slack app of your own from a manifest the card shows; it uses
@@ -429,7 +429,7 @@ her DM is its own session. In channels you switch on (*Answer here*) she answers
 without tools unless *Owners can use her tools in groups* is on. `/sara help`, `/sara new` and the other
 commands work. Sessions file into the *Slack* project.
 
-## Microsoft Teams (unreleased, EC7)
+## Microsoft Teams (EC7, not yet tried for real)
 
 Microsoft Teams comes with Sara as a plugin (Settings → Connections → Apps and services → Microsoft Teams), off until you add
 it: see [TEAMS.md](TEAMS.md). You make a free Azure Bot and upload a Teams app package the card builds.
@@ -439,6 +439,53 @@ the card says which); Sara checks Microsoft's signature on every call. Her perso
 **Allow / Deny** only you can answer. In channels and group chats you switch on (*Answer here*) she
 answers mentions in their thread, without tools unless *Owners can use her tools in groups* is on.
 Sessions file into the *Teams* project.
+
+## Mattermost (T119, not yet tried for real)
+
+Mattermost comes with Sara as a plugin (Settings → Skills & tools → Plugins → *Comes with Sara* → Add
+Mattermost), off until you add it. She uses **a bot account of her own** on your Mattermost server
+(System Console → Integrations → Bot Accounts; never your own account), and Sara keeps an outbound
+WebSocket to the server, so the server never has to reach Sara. On the plugin's card: *Her Mattermost
+server* (like `chat.example.com`; on a server at home turn on *runs on my network* and add the port,
+like `192.168.1.20:8065`) and *Her bot token*. Then *Link my Mattermost* and send her `link` and the code
+in a direct message. Mattermost eats unknown `/commands`, so say her name first: `Sara new`.
+
+- Direct messages are your own chat with her: tools, pictures and files both ways, a reply in a thread
+  is its own session.
+- Her requests for your OK come as one post with 👍 and 👎 already on it: **your** 👍 allows, your 👎
+  denies (anyone else is told privately that only you can answer). A ⏹ reaction on her progress post
+  stops her.
+- In channels you switch on (*Groups* on the card) she answers mentions (`@her-bot`) in their thread,
+  without tools unless *Owners can use her tools in groups* is on. Everything else in a channel never
+  reaches her.
+
+## Google Chat (T119, not yet tried for real)
+
+Google Chat comes with Sara as a plugin (Settings → Skills & tools → Plugins → *Comes with Sara* → Add
+Google Chat), off until you add it. You make a Chat app in **your own Google Cloud project** (free; the
+Chat app needs a Google Workspace account) with a **service account of her own**. Google Chat calls
+Sara: Sara needs a public https address (your own domain, or Tailscale Funnel), and checks Google's
+signed token for your project number on every call before the plugin reads anything. On the plugin's
+card: *Google Cloud project number* and *Her service account key* (the JSON key file, kept in the vault);
+the card then shows *Her address for Google Chat* to paste as the app's HTTP endpoint URL.
+
+- Direct messages are your own chat with her; a reply in a thread is its own session.
+- Her requests for your OK come as a card with **Allow / Deny** only you can answer (anyone else gets a
+  private line). Her progress message has a ⏹ button.
+- In spaces you switch on she answers mentions in their thread, without tools unless *Owners can use
+  her tools in groups* is on (Google only sends an app the messages that mention it).
+- Pictures and files stay in the app: Google lets an app upload files only with a person's own sign-in.
+
+## Notifications with ntfy (T119)
+
+Settings → Connections → Phone and notifications → **Notifications with ntfy**: her reminders, the
+messages she starts and her notes for you (a goal finished, a watch fired) on any phone with the free
+[ntfy](https://ntfy.sh) app, with no account of yours anywhere. Push only: nothing comes back, and her
+replies in a chat you are in are never sent. Off until you turn it on. Each companion has **her own
+topic** (a long random name: on ntfy.sh the name is the only lock) and her own optional access token;
+the text of her messages is left out unless you turn on *Show the message text*. Your own ntfy server
+works too (plain http only for one at home). While *Nothing leaves this computer* is on, ntfy.sh waits;
+a server at home still gets them.
 
 ## Her at work (unreleased, EC26)
 

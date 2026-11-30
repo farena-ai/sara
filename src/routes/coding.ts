@@ -25,6 +25,8 @@ import { GIT_SAFE, GITHUB_VAULT, shq } from '../tools/coding.ts';
 import { APPROVAL_HOWS, type ApprovalHow } from '../tools/registry.ts';
 import { runCommand } from '../tools/sandbox.ts';
 import { resolveInside, workspaceDir, workspacesBase } from '../tools/workspace.ts';
+import { ToolError } from '../tools/types.ts';
+import { hostFor, setWorkspaceHost, workspaceHostsView } from '../workspace-host.ts';
 import { cleanBudget, usageLine } from '../usage.ts';
 import { FINDING_SEVERITIES, FINDING_SOURCES, FINDING_STATUSES, type FindingSeverity, type FindingSource, type FindingStatus } from '../security/findings.ts';
 import { DEFAULT_SECURITY, mergeSecurity, REVIEW_BUDGET_CHOICES, SECURITY_MODES, securitySettings } from '../security/pass.ts';
@@ -32,6 +34,7 @@ import { DEFAULT_THREATS, mergeThreats, THREAT_MODES, threatSettings } from '../
 import { DEFAULT_REDTEAM, mergeRedteam, redteamSettings, RT_BUDGET_CHOICES, RT_MINUTE_CHOICES, SCRIPT_CHOICES, SHIP_MODES } from '../redteam.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 import { LONG_RUNS, longRunsSettings, mergeLongRuns } from '../long-runs.ts';
+import { workspaceViewRoute } from '../documents/workspace-view.ts';
 import { hashOf } from './worktrees.ts';
 import { CheckpointError, checkpointKeys, projectRef } from '../project-checkpoints.ts';
 import { otherWork, projectNowPath } from '../project-now.ts';
@@ -494,7 +497,7 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
         const body = await readJson(req);
         let result;
         try {
-          result = app.snapshots.restore(ws, workspaceDir(wsBase, ws), id);
+          result = await app.snapshots.restoreAny(ws, workspaceDir(wsBase, ws), id);
         } catch (err) {
           throw as400(err);
         }
@@ -524,6 +527,8 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
       return send(res, 200, { repo: true, status: app.redactor.redact(status.output).slice(0, 20_000), diff: app.redactor.redact(diff.output).slice(0, 200_000), log: app.redactor.redact(log.output).slice(0, 5000) });
     }
 
+    // T121: a workspace file in the chat's viewer and its internet switch (src/documents/workspace-view.ts).
+    if (a === 'workspaces' && b && (c === 'view' || c === 'net') && !parts[3] && !opts.demo) return workspaceViewRoute(app, wsBase, req, res, method, validWorkspace(b), c);
     // Read a text file from a workspace (project page viewer). Read-only, size-limited.
     if (a === 'workspaces' && b && c === 'file' && method === 'GET') {
       const ws = validWorkspace(b);
@@ -534,19 +539,42 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
       } catch (err) {
         throw as400(err);
       }
-      const st = statSync(full, { throwIfNoEntry: false });
+      // G15: a workspace on another machine is read there.
+      const there = hostFor(full);
+      const st = there ? await there.stat(full).catch(() => undefined) : statSync(full, { throwIfNoEntry: false });
       if (!st?.isFile()) throw new HttpError(404, 'File not found');
       // Only the start of a big file is read (a 4 GB log never has to fit in memory).
-      const buf = Buffer.alloc(Math.min(st.size, 200_000));
-      const fd = openSync(full, 'r');
-      try {
-        readSync(fd, buf, 0, buf.length, 0);
-      } finally {
-        closeSync(fd);
+      let buf: Buffer = Buffer.alloc(Math.min(st.size, 200_000));
+      if (there) buf = st.size > 20_000_000 ? Buffer.alloc(0) : (await there.readFile(full)).subarray(0, 200_000);
+      else {
+        const fd = openSync(full, 'r');
+        try {
+          readSync(fd, buf, 0, buf.length, 0);
+        } finally {
+          closeSync(fd);
+        }
       }
       const binary = buf.subarray(0, 8000).includes(0);
       // C13: the hash lets the Workspace editor refuse to save over a file that changed meanwhile.
       return send(res, 200, { path: rel, size: st.size, binary, text: binary ? '' : buf.toString('utf8'), truncated: st.size > 200_000, ...(st.size <= 200_000 ? { hash: hashOf(buf) } : {}) });
+    }
+    // G15 (T122): where a workspace runs (this computer, one of the owner's SSH servers, a Docker
+    // container). The owner's only; the demo and household members refuse.
+    if (a === 'workspace-hosts' && !b && method === 'GET') {
+      if (opts.demo || opts.member || app.member) return send(res, 200, { hosts: {}, servers: [] });
+      return send(res, 200, workspaceHostsView(wsBase, app.ssh));
+    }
+    if (a === 'workspaces' && b && c === 'host' && method === 'PUT') {
+      if (opts.demo || opts.member || app.member) throw new HttpError(403, 'Only the owner picks where a workspace runs.');
+      const ws = validWorkspace(b);
+      const busy = [...active.keys()].some((cid) => app.store.getConversation(cid)?.workspace === ws);
+      if (busy) throw new HttpError(409, me('Sara is working in this workspace. Stop her or wait before moving it.'), { errorKey: 'Sara is working in this workspace. Stop her or wait before moving it.' });
+      try {
+        return send(res, 200, await setWorkspaceHost(wsBase, ws, await readJson(req), app.ssh));
+      } catch (err) {
+        if (err instanceof ToolError || err instanceof SshError) throw new HttpError(400, err.message);
+        throw err;
+      }
     }
     if (a === 'workspaces' && !b && method === 'GET') {
       const dir = join(wsBase, 'workspaces');

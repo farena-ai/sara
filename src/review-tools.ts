@@ -11,6 +11,7 @@
 // happens next is unchanged: she gets the gaps for one more step, or with "the reviewer finishes" on
 // the Review model takes the turn over (T57). Off unless precise.checks.reviewTools is on.
 import type { AppContext, ModelChoice } from './chat.ts';
+import { hostLabel } from './workspace-host.ts';
 import { preciseSettings } from './diagnostics.ts';
 import type { ChatMessage, ToolCall, ToolSpec } from './providers/types.ts';
 import { runInSandbox, type SandboxGate } from './sandbox-run.ts';
@@ -49,7 +50,8 @@ export interface ToolReviewResult {
  * the copy deleted at once). Undefined when the app has no sandbox gate: then the reviewer only reads.
  */
 export function testsInCopy(gate: SandboxGate | undefined, base: SandboxInfo, workspaceDir: string): ((command: string, signal: AbortSignal) => Promise<string>) | undefined {
-  if (!gate) return undefined;
+  // G15: a workspace on another machine has no copy here (the reviewer reads only).
+  if (!gate || hostLabel(workspaceDir)) return undefined;
   return async (command, signal) => {
     const r = await runInSandbox(workspaceDir, command, { cacheDir: gate.cacheDir, base, isolation: gate.isolation(), network: false, timeoutMs: TOOL_REVIEW.testMs, signal, keep: false, maxBytes: gate.settings().maxMB * 1048576 });
     if (!r.run) return `The tests could not be run in a copy: ${r.notRun ?? 'no result'}`;

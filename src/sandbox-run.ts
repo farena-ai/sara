@@ -25,6 +25,7 @@ import { SNAPSHOT_SKIP } from './snapshots.ts';
 import { workspaceRef, type WorkspaceRef } from './runs.ts';
 import { PRIVATE_LOCAL_ENV, runCommand, windowsShell, type Bind, type RunResult, type SandboxInfo } from './tools/sandbox.ts';
 import { resolveInside } from './tools/workspace.ts';
+import { hostLabel } from './workspace-host.ts';
 import { killTreeWindows, windowsProcesses } from './win-processes.ts';
 import { ensureLow } from './tools/low-run.ts';
 
@@ -1444,6 +1445,8 @@ export class SandboxGate {
 
   /** A try for this call, or undefined when it passes straight through (read-only, off, not a command). */
   plan(i: { tool: string; args: Record<string, unknown>; coding: boolean; permission: 'auto' | 'ask'; workspaceDir: string; network: boolean; gitName?: string; timeoutMs?: number }): SandboxPlan | undefined {
+    // G15: a workspace on another machine has no copy here to try a command in.
+    if (hostLabel(i.workspaceDir)) return undefined;
     const g = this.#settings();
     const { try: go, risk } = shouldTry({ tool: i.tool, args: i.args, coding: i.coding, settings: g });
     if (!go) return undefined;

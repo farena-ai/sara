@@ -5,7 +5,7 @@
 // stylesheets, scripts and pictures load too. Everything else the page asks for goes through the
 // browser's network guard as always (previews only; the web only when web access is allowed).
 import { randomBytes } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, stat } from './workspace-fs.ts';
 import { extname, relative } from 'node:path';
 import { PREVIEW_HOST } from '../browser-guard.ts';
 import type { CdpEvent } from '../cdp.ts';

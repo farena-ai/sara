@@ -7,13 +7,14 @@ import { NEXT, type RouteCtx, type RouteHandler } from '../routes/context.ts';
 import { calendar } from './calendar.ts';
 import { grokWebSearch } from './grok-web-search.ts';
 import { lookFirst } from './look-first.ts';
+import { ntfy } from './ntfy.ts';
 import { readTogether } from './read-together.ts';
 import { tailscale } from './tailscale.ts';
 import type { Feature, FeaturePage, FeatureView } from './types.ts';
 
 export type { Feature } from './types.ts';
 
-export const FEATURES: readonly Feature[] = [tailscale, calendar, readTogether, lookFirst, grokWebSearch];
+export const FEATURES: readonly Feature[] = [tailscale, calendar, readTogether, lookFirst, grokWebSearch, ntfy];
 
 /** `base` with each item placed right after the entry it names (an unknown one goes last). */
 export function insertAfter<T>(base: readonly T[], items: readonly { item: T; after: T }[]): T[] {

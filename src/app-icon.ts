@@ -29,6 +29,7 @@ interface IconSource {
   companionId?: string;
   persona: { name: string };
   look?: { custom: boolean; fileOrDefault(rel: string): string | undefined };
+  settings?: { get(): { companion?: { on?: boolean } } };
 }
 
 interface Rgba {

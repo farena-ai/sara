@@ -11,9 +11,12 @@
 //    of the mistake surfacing many steps later. Needs nothing installed in the project and no
 //    approval, because nothing of the project is executed.
 import { execFile } from 'node:child_process';
-import { stat } from 'node:fs/promises';
+import { stat } from './workspace-fs.ts';
 import * as nodeModule from 'node:module';
-import { extname } from 'node:path';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { hostFor } from '../workspace-host.ts';
 import { ToolError, type ToolContext } from './types.ts';
 
 interface Seen {
@@ -111,7 +114,7 @@ export async function syntaxProblem(file: string, content: string): Promise<stri
       }
     }
     if (ext === '.js' || ext === '.mjs' || ext === '.cjs') {
-      const r = await run(process.execPath, ['--check', file], SYNTAX_CHECK.ms);
+      const r = await withLocalCopy(file, content, ext, (f) => run(process.execPath, ['--check', f], SYNTAX_CHECK.ms));
       if (r.code === 0 || r.code === null) return undefined;
       const lines = r.out.split('\n').map((l) => l.trim()).filter(Boolean);
       const at = lines[0]?.match(/:(\d+)$/)?.[1];
@@ -121,7 +124,7 @@ export async function syntaxProblem(file: string, content: string): Promise<stri
     if (ext === '.py') {
       const exe = await pythonExe();
       if (!exe) return undefined;
-      const r = await run(exe, ['-c', PY_PARSE, file], SYNTAX_CHECK.ms);
+      const r = await withLocalCopy(file, content, ext, (f) => run(exe, ['-c', PY_PARSE, f], SYNTAX_CHECK.ms));
       if (r.code === 0 || r.code === null) return undefined;
       const lines = r.out.split('\n').map((l) => l.trim()).filter(Boolean);
       const msg = lines.findLast((l) => /Error/.test(l));
@@ -132,6 +135,19 @@ export async function syntaxProblem(file: string, content: string): Promise<stri
     return undefined;
   }
   return undefined;
+}
+
+/** G15: a file in a workspace on another machine is parsed from a temporary copy here. */
+async function withLocalCopy<T>(file: string, content: string, ext: string, f: (path: string) => Promise<T>): Promise<T> {
+  if (!hostFor(file)) return f(file);
+  const dir = await mkdtemp(join(tmpdir(), 'sara-syntax-'));
+  try {
+    const copy = join(dir, `file${ext}`);
+    await writeFile(copy, content);
+    return await f(copy);
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
 }
 
 /** The line added to a write's result when the file no longer parses. */

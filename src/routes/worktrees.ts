@@ -19,6 +19,7 @@ import { assertWritable, isSecretPath, resolveInside, workspaceDir, workspacesBa
 import { worktreeDraft, worktreePr } from '../tools/worktrees.ts';
 import { WorktreeError, worktreeRel, type WorktreeRecord } from '../worktrees.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
+import { hostFor, type WorkspaceHost } from '../workspace-host.ts';
 
 const MAX_TREE = 4000;
 const MAX_SAVE = 1_000_000;
@@ -58,6 +59,27 @@ export function listTree(root: string, dir: string): { entries: { path: string; 
   return { entries: out, truncated };
 }
 
+/** G15: the same list for a workspace on another machine (one call there, src/workspace-host.ts). */
+async function listTreeThere(host: WorkspaceHost, root: string, dir: string): Promise<ReturnType<typeof listTree>> {
+  const out: { path: string; dir: boolean; size?: number }[] = [];
+  let truncated = false;
+  const walk = async (abs: string, depth: number): Promise<void> => {
+    const entries = await host.readdir(abs).catch(() => []);
+    for (const e of [...entries].sort((x, y) => x.name.localeCompare(y.name))) {
+      if (out.length >= MAX_TREE) return void (truncated = true);
+      const p = join(abs, e.name);
+      const rel = relative(root, p).split(sep).join('/');
+      if (isSecretPath(rel) || e.isSymbolicLink()) continue;
+      if (e.isDirectory()) {
+        out.push({ path: rel, dir: true });
+        if (!SKIP_DIRS.has(e.name) && depth < 12) await walk(p, depth + 1);
+      } else if (e.isFile()) out.push({ path: rel, dir: false, size: (await host.stat(p).catch(() => undefined))?.size ?? 0 });
+    }
+  };
+  await walk(dir, 0);
+  return { entries: out, truncated };
+}
+
 export function createWorktreeRoutes(ctx: RouteCtx): RouteHandler {
   const { app, opts } = ctx;
   const wsBase = workspacesBase(app);
@@ -88,7 +110,8 @@ export function createWorktreeRoutes(ctx: RouteCtx): RouteHandler {
       };
       if (c === 'tree' && method === 'GET') {
         const sub = url.searchParams.get('dir') ?? '';
-        const t = listTree(root, inside(sub));
+        const there = hostFor(root);
+        const t = there ? await listTreeThere(there, root, inside(sub)) : listTree(root, inside(sub));
         return send(res, 200, { workspace: name, dir: sub, ...t, worktrees: (app.worktrees?.list({ workspace: name }) ?? []).filter((w) => w.state === 'active').map((w) => ({ id: w.id, branch: w.branch, dir: worktreeRel(w), conversationId: w.conversationId })) });
       }
       if (c === 'file' && method === 'PUT') {
@@ -104,10 +127,13 @@ export function createWorktreeRoutes(ctx: RouteCtx): RouteHandler {
         } catch (err) {
           throw as400(err);
         }
-        const st = statSync(full, { throwIfNoEntry: false });
+        // G15: on another machine the file is read and written there.
+        const there = hostFor(full);
+        const st = there ? await there.stat(full).catch(() => undefined) : statSync(full, { throwIfNoEntry: false });
         if (st && !st.isFile()) throw new HttpError(400, 'That is a folder.');
-        if (st && typeof body.hash === 'string' && body.hash !== hashOf(readFileSync(full))) throw new HttpError(409, 'The file changed since you opened it (she or a command may have edited it). Reload it first.');
-        writeFileSync(full, text);
+        if (st && typeof body.hash === 'string' && body.hash !== hashOf(there ? await there.readFile(full) : readFileSync(full))) throw new HttpError(409, 'The file changed since you opened it (she or a command may have edited it). Reload it first.');
+        if (there) await there.writeFile(full, text);
+        else writeFileSync(full, text);
         return send(res, 200, { ok: true, path: rel, hash: hashOf(text), size: Buffer.byteLength(text) });
       }
       if (c === 'diagnostics' && method === 'GET') {

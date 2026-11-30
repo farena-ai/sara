@@ -55,6 +55,7 @@ import { hookBase, runCheck, setupState, WA } from '../plugins/whatsapp-setup.ts
 import * as matrix from '../plugins/matrix-setup.ts';
 import * as slack from '../plugins/slack-setup.ts';
 import * as teams from '../plugins/teams-setup.ts';
+import * as googlechat from '../plugins/googlechat-setup.ts';
 import * as imessage from '../plugins/imessage-setup.ts';
 import { whereRoute } from '../plugins/where-text.ts';
 import { linkQr, probeDaemon, SIGNAL } from '../plugins/signal-setup.ts';
@@ -276,6 +277,20 @@ export function createPluginRoutes(ctx: RouteCtx): RouteHandler {
       }
     }
 
+    // G14: Google Chat's address (its bridge hook) and what is set.
+    if (b === googlechat.GC && (c === 'setup' || c === 'hook') && !d) {
+      try {
+        if (c === 'setup' && method === 'GET') return send(res, 200, await googlechat.setupState(app, pm, companion(new URL(req.url ?? '/', 'http://x').searchParams.get('companion'))));
+        if (c === 'hook' && method === 'POST') {
+          const body = await readJson(req);
+          return send(res, 200, await googlechat.useHook(app, pm, companion(body.companion), body));
+        }
+        throw new HttpError(405, 'Method not allowed');
+      } catch (err) {
+        return asHttp(err);
+      }
+    }
+
     // EC7: the Microsoft Teams setup card (and the app package he uploads in Teams).
     if (b === teams.TE && c && ['setup', 'app-package', 'credentials', 'door-url', 'check', 'fix'].includes(c) && !d) {
       const q = new URL(req.url ?? '/', 'http://x').searchParams;
@@ -369,6 +384,7 @@ export function createPluginRoutes(ctx: RouteCtx): RouteHandler {
         const body = await readJson(req);
         try {
           await pm.putSettings(id, companion(body.companion), body.values && typeof body.values === 'object' ? (body.values as Record<string, unknown>) : {}, body.bridge && typeof body.bridge === 'object' ? (body.bridge as { ownerChats?: unknown; others?: unknown; allow?: unknown; workInGroups?: unknown; nameCalls?: unknown }) : undefined);
+          if (id === googlechat.GC) googlechat.afterSettings(app, pm, companion(body.companion));
         } catch (err) {
           return asHttp(err);
         }

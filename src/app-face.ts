@@ -25,6 +25,7 @@ interface FaceSource {
   companionId?: string;
   persona: { name: string };
   look?: { custom: boolean; fileOrDefault(rel: string): string | undefined };
+  settings?: { get(): { companion?: { on?: boolean } } };
 }
 
 /** 3.52: a custom look's alive manifest version (look/alive.json), so the tag moves with her loops too. */
@@ -54,6 +55,9 @@ export function uploadedAvatar(dataDir: string): string | undefined {
 
 /** Which face the apps show for this companion now (the same picture the page's header shows). */
 export function appFaceOf(app: FaceSource): AppFace {
+  // T125: companion mode off: no photo of her as the icon either (the page shows the orb); her
+  // initial instead. Her picture stays saved, and the icon is her face again when it is on.
+  if (app.settings?.get().companion?.on === false) return { kind: 'initial', src: '/app-icon.png?s=256', tag: `o${encodeURIComponent(app.persona.name).slice(0, 60)}` };
   const uploaded = uploadedAvatar(app.dataDir);
   if (uploaded) return { kind: 'custom', src: '/api/sara/avatar', tag: `c${stamp(uploaded)}` };
   // A custom look, or the he/they default look that matches the pronouns (or was picked).

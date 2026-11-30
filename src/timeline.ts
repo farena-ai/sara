@@ -334,9 +334,10 @@ for (const name of ['write_file', 'edit_file', 'shell', 'notebook_edit', 'run_no
 for (const name of LSP_EDIT_TOOLS) {
   registerAction(name, ({ args, snapshotId, workspace }) => (!lspWrites(name, args) ? null : snapshotId && workspace ? { kind: 'files', undo: { type: 'snapshot', workspace, snap: snapshotId } } : { kind: 'files', never: NEVER.noSnapshot }));
 }
-registerRevert('snapshot', (u, app) => {
+registerRevert('snapshot', async (u, app) => {
   const ws = String(u.workspace);
-  const r = app.snapshots.restore(ws, workspaceDir(workspacesBase(app), ws), String(u.snap));
+  // G15: restoreAny puts files back wherever the workspace runs (here or on its other machine).
+  const r = await app.snapshots.restoreAny(ws, workspaceDir(workspacesBase(app), ws), String(u.snap));
   return `Restored ${r.restored} files, removed ${r.removed}; the state just before is kept as snapshot ${r.safety.id}.`;
 });
 

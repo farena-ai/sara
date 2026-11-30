@@ -271,7 +271,7 @@
           <p class="muted small side-more-note">Use the pin to keep a place in your sidebar. Pins are saved on this device.</p>
         </div>
         <div class="side-foot-row">
-          <button id="open-sara" type="button" title="Her page: her day, mood, character (Alt+H)"><img class="side-face avatar" src="/sara-avatar.jpg" alt=""><span class="side-her">Sara</span></button>
+          <button id="open-sara" type="button" title="Her page: her day, mood, character (Alt+H)"><img class="side-face avatar" src="/sara-avatar.jpg" alt=""><span class="v4-orb side-orb" data-orb-size="28"></span><span class="side-her">Sara</span></button>
           <div id="side-companion-menu" class="companion-menu side-companion-menu" role="menu" hidden></div>
           <button id="open-help" type="button" class="side-icon" title="Help: tours, the guide, and asking her" aria-label="Help"><i class="ic" data-icon="help"></i></button>
           <button id="open-settings" type="button" class="side-icon" title="Settings (Ctrl+,)" aria-label="Settings"><i class="ic" data-icon="settings"></i></button>
@@ -330,7 +330,7 @@
         <button id="group-strip-edit" class="ghost small" type="button">Members</button>
       </div>
       <dialog id="ring" class="ring" aria-labelledby="ring-title" data-required="1">
-        <img id="ring-face" class="ring-face" alt="">
+        <img id="ring-face" class="ring-face" alt=""><span class="v4-orb ring-orb" data-orb-size="56"></span>
         <strong id="ring-title">Sara is calling</strong>
         <p id="ring-reason" class="muted"></p>
         <div class="ring-actions">
@@ -2859,7 +2859,18 @@
       <label>Name <input id="pd-name" maxlength="80" placeholder="e.g. Kitchen remodel, Weather app"></label>
       <label id="pd-workspace-row">Workspace (optional) <input id="pd-workspace" list="cs-workspaces" maxlength="64" placeholder="for coding: her files for this project live here"></label>
       <p id="pd-workspace-about" class="muted small">New conversations started in the project use this workspace, so coding sessions share the same files. The project also collects its to-dos and notes.</p>
+      <label id="pd-host-row" hidden>Runs on <select id="pd-host"><option value="">This computer</option></select></label>
+      <label id="pd-host-container-row" hidden>Container name <input id="pd-host-container" maxlength="128" placeholder="e.g. my-dev-box"></label>
+      <label id="pd-host-dir-row" hidden>Folder there <input id="pd-host-dir" maxlength="500" placeholder="e.g. /home/me/app or ~/app"></label>
+      <p id="pd-host-about" class="muted small" hidden>Her files, commands and tests are on that machine, through the same approvals. Files are not copied over.</p>
       <p id="pd-builtin-about" class="muted small" hidden></p>
+      <details id="pd-hooks" class="pd-hooks" hidden>
+        <summary>Project commands</summary>
+        <p class="muted small">Run in this project's chats, in its workspace, with the usual command approval. She reads what they print. Leave empty for none.</p>
+        <label>After each edit run <input id="pd-hook-edit" maxlength="500" spellcheck="false" autocomplete="off" placeholder="e.g. npx prettier --write ."></label>
+        <label>Before each commit run <input id="pd-hook-commit" maxlength="500" spellcheck="false" autocomplete="off" placeholder="e.g. npm test"></label>
+        <label>When she's done run <input id="pd-hook-done" maxlength="500" spellcheck="false" autocomplete="off" placeholder="e.g. npm run lint"></label>
+      </details>
       <p id="pd-error" class="error"></p>
       <div class="actions">
         <button id="pd-delete" type="button" class="ghost danger-text" hidden>Delete project</button>
@@ -2985,6 +2996,8 @@
     <div id="ske-old-only" class="skl-form">
       <label id="ske-pin-row" class="row"><input id="ske-pin" type="checkbox" data-nodirty> Always list it first</label>
       <label id="ske-scripts-row" class="row"><input id="ske-scripts" type="checkbox" data-nodirty> Run its scripts without asking</label>
+      <label id="ske-model-row">Model <select id="ske-model" data-nodirty></select></label>
+      <p id="ske-model-note" class="muted small" hidden></p>
       <div id="ske-version-row" class="add-row"><label>Earlier versions <select id="ske-version" data-nodirty></select></label><button id="ske-restore" type="button" class="ghost">Go back to it</button></div>
       <h3>Files</h3>
       <ul id="ske-files" class="skl-files"></ul>
@@ -4064,7 +4077,7 @@
       <label>What you mostly do with her
         <select id="use-path"><option value="company">Company: talk, plan my day, remember things</option><option value="coding">Coding: my projects, tests, reviews</option><option value="both">Both</option></select>
       </label>
-      <label class="row"><input id="companion-on" type="checkbox"> Companion side: her personality, moods and life</label>
+      <label class="row"><input id="companion-on" type="checkbox" data-noauto> Companion mode: her personality, moods and life (off: a plain work assistant)</label>
       <p class="muted small">Off: a plain assistant for work and coding. No personality, no moods, nothing sent on her own, and her picture and mood leave the screen. All tools and her memory stay, and switching it back on brings everything back as it was.</p>
       <!-- T76: the person's own day (web/my-day.js, src/my-day.ts): work and sleep hours, shared by every companion. -->
       <div id="md-card" class="tidy-card tidy-stack md-card">
@@ -5334,6 +5347,20 @@
         <label>App ID <input id="apns-bundle" value="com.backstagecoding.sara" spellcheck="false"> <span class="muted small">(change only if you built the app yourself under another ID)</span></label>
         <p class="small"><button id="apns-save" type="button">Save key</button> <button id="apns-remove" type="button" class="ghost" hidden>Remove</button></p>
       </details>
+      <!-- T119 (G14): ntfy, her notifications on any phone with the ntfy app (web/ntfy.js). -->
+      <div class="kit-card" id="ntfy-card" data-owner-only data-nodirty data-noauto hidden>
+        <div class="card-head"><h3>Notifications with ntfy <button type="button" class="tip" data-tip="Her notifications on a phone with the free ntfy app, with no account of yours anywhere. Push only: nothing comes back. Each companion has her own topic.">?</button></h3><span id="ntfy-chip" class="status-chip" role="status">Off</span></div>
+        <p class="muted small">Her reminders and the messages she starts on any phone with the ntfy app. Off until you turn it on; she gets a long private topic of her own.</p>
+        <label class="row"><input id="ntfy-on" type="checkbox"> Send her notifications to ntfy</label>
+        <div class="row-2">
+          <label>ntfy server <input id="ntfy-server" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://ntfy.sh"></label>
+          <label>Topic <input id="ntfy-topic" autocomplete="off" spellcheck="false" maxlength="64"></label>
+        </div>
+        <label>Access token (optional) <input id="ntfy-token" type="password" autocomplete="off" placeholder="not set"></label>
+        <label class="row"><input id="ntfy-preview" type="checkbox"> Show the message text (off: only that she wrote)</label>
+        <p class="small"><button id="ntfy-save" type="button" class="ghost">Save</button> <button id="ntfy-test" type="button" class="ghost">Send a test</button> <span id="ntfy-status" class="muted small" role="status"></span></p>
+        <p class="muted small" id="ntfy-sub"></p>
+      </div>
       <p id="install-row" class="small" hidden><button id="install-app" type="button" class="ghost">Install {brand} as an app</button></p>
       <!-- R5 (docs/PHONE_CALLS.md): phone calls in and out, ready but switched off (web/phone-calls.js). -->
       <div class="kit-card tel-card" id="tel-card" data-owner-only>

@@ -276,8 +276,9 @@ export class CompanionManager {
   }
 
   /** The list for the app: name, face and whether she has her own look. */
-  view(current: string): { id: string; name: string; current: boolean; main: boolean; ownLook: boolean }[] {
-    return this.#list.map((c) => ({ id: c.id, name: c.app.persona.name, current: c.id === current, main: c.id === MAIN_ID, ownLook: c.id === MAIN_ID || Boolean(c.app.look?.custom) }));
+  view(current: string): { id: string; name: string; current: boolean; main: boolean; ownLook: boolean; companionOff?: true }[] {
+    // T125: a companion with companion mode off shows the orb in the lists, not her picture.
+    return this.#list.map((c) => ({ id: c.id, name: c.app.persona.name, current: c.id === current, main: c.id === MAIN_ID, ownLook: c.id === MAIN_ID || Boolean(c.app.look?.custom), ...(c.app.settings.get().companion?.on === false ? { companionOff: true as const } : {}) }));
   }
 
   async remove(id: string): Promise<void> {

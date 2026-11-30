@@ -32,6 +32,7 @@ import { detectExplicit, detectMinorSexualContent } from './safety.ts';
 import { adultModeOn } from './settings.ts';
 import { AUTO_MIN_SCORE, type SkillView } from './skill-store.ts';
 import { distinctWords } from './common-words.ts';
+import { applyTopicModel } from './skill-model.ts';
 import { slugify, uniqueName } from './skills.ts';
 import { guardedGet, type GuardedGetSeams } from './tools/builtin.ts';
 import { runSearch } from './tools/search.ts';
@@ -771,6 +772,8 @@ export class Learning {
     }
     this.#db.prepare(`INSERT INTO learn_runs (topic_id, at, pages, failed, tokens, outcome, note, changes) VALUES (?, ?, ?, ?, ?, 'ok', ?, ?)`).run(id, at, count.pages, count.failed, count.tokens, note, changes ? JSON.stringify(changes) : null);
     this.#prune(id);
+    // T124 (G19): a model asked for with /learn goes on the skill it wrote (once).
+    applyTopicModel(this.#app, id, name);
     this.#set(id, { status: 'ready', skill: name, error: null, last_run_at: at, last_good_at: at, next_due_at: this.#dueAfter(at, t.refresh), partial: partial ? 1 : 0 });
     audit({ action: 'learn.run', role: 'owner', channel: 'web', target: String(id), outcome: 'ok' });
     if (changes && t.notify && (changes.added.length || changes.removed.length)) {

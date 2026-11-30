@@ -328,6 +328,7 @@ function card(s) {
   if (s.status === 'broken') chips.append(chip(t("Can't be read"), 'bad'));
   if (s.shadowedBy) chips.append(chip(t('Hidden by the one in {where}', { where: scopeWords(s.shadowedBy) }), 'muted'));
   if (s.pinned) chips.append(chip(t('Always listed')));
+  if (s.model) chips.append(chip(t('Runs on {model}', { model: s.model.model })));
   if (s.scriptsAuto) chips.append(chip(t('Scripts run without asking'), 'warn'));
   const warns = s.diagnostics.filter((d) => d.level === 'error' || d.code === 'name-folder' || d.code === 'description-long');
   c.append(head, chips, el('p', 'skl-used muted small', usedLine(s)));
@@ -451,6 +452,7 @@ export async function openSkill(scope, name) {
   $('#ske-pin').checked = s.pinned;
   $('#ske-scripts').checked = s.scriptsAuto;
   $('#ske-scripts-row').hidden = ro || !s.files.some((f) => f.script) || state.member;
+  modelChoice(s);
   $('#ske-version').replaceChildren(el('option', '', t('Choose a version…')), ...s.versions.map((v) => {
     const o = el('option', '', `${t('Version {n}', { n: v.version })} · ${new Date(v.at).toLocaleString()}${v.why ? ` · ${v.why}` : ''}`);
     o.value = String(v.version);
@@ -515,6 +517,46 @@ async function saveEditor() {
     $('#ske-status').textContent = t('Saved. The old version is kept.');
   } catch (err) {
     st.textContent = err.message;
+  }
+}
+
+/** T124 (G19): the Model choice: Same as the chat, or one of the connected models (the one set first if it isn't connected). */
+function modelChoice(s) {
+  const sel = $('#ske-model');
+  const now = s.modelNow;
+  const key = (m) => `${m.providerId}\u0000${m.model}`;
+  const same = el('option', '', t('Same as the chat'));
+  same.value = '';
+  const opts = (s.models ?? []).map((m) => {
+    const o = el('option', '', m.label);
+    o.value = key(m);
+    return o;
+  });
+  if (now && now.connected && !(s.models ?? []).some((m) => key(m) === key(now))) {
+    const o = el('option', '', now.label);
+    o.value = key(now);
+    opts.unshift(o);
+  }
+  sel.replaceChildren(same, ...opts);
+  sel.value = now?.connected ? key(now) : '';
+  const note = $('#ske-model-note');
+  note.textContent = now && !now.connected ? t('Set to {model}, which isn’t connected now: the chat’s model does its steps until it is.', { model: now.label }) : '';
+  note.hidden = !note.textContent;
+}
+
+async function setModel() {
+  if (!editing) return;
+  const v = $('#ske-model').value;
+  const [providerId, model] = v ? v.split('\u0000') : [];
+  try {
+    const r = await api(`/skills/${enc(editing.scope)}/${enc(editing.name)}/model`, { method: 'POST', body: { model: v ? { providerId, model } : null } });
+    editing = { ...editing, ...r };
+    modelChoice(editing);
+    $('#ske-status').textContent = t('Saved.');
+    void loadSkills();
+  } catch (err) {
+    $('#ske-status').textContent = err.message;
+    modelChoice(editing);
   }
 }
 
@@ -764,6 +806,7 @@ export function initSkills() {
   $('#ske-copy').addEventListener('click', () => editing && void copy(editing, 'companion').then(() => $('#skill-editor').close()));
   $('#ske-pin').addEventListener('change', () => void switchOn('pinned', $('#ske-pin').checked));
   $('#ske-scripts').addEventListener('change', () => void switchOn('scriptsAuto', $('#ske-scripts').checked));
+  $('#ske-model').addEventListener('change', () => void setModel());
   $('#ske-restore').addEventListener('click', async () => {
     const v = Number($('#ske-version').value);
     if (!editing || !v) return;

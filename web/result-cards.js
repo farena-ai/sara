@@ -133,6 +133,15 @@ function calendar(c) {
   return card;
 }
 
+/**
+ * T121: how a workspace file opens beside the chat ({ can(path), open(path) }, set by web/app.js
+ * where the viewer exists): a web page, SVG, PDF or picture she wrote gets Open on its row.
+ */
+let wsOpener = null;
+export function setWorkspaceOpener(o) {
+  wsOpener = o;
+}
+
 /** Every file she wrote or edited in one reply, as one card ("Files changed: 3"). */
 function files(list) {
   // G9: one list of edits names several files (`paths`): each is its own line.
@@ -142,7 +151,17 @@ function files(list) {
   const ul = el('ul', 'rc-list rc-files');
   for (const f of unique.slice(0, 12)) {
     const li = el('li', 'rc-file');
-    li.append(el('code', 'rc-path', f.path), el('span', `rc-tag ${f.action}`, f.action === 'edited' ? t('edited') : t('written')));
+    const tag = el('span', `rc-tag ${f.action}`, f.action === 'edited' ? t('edited') : t('written'));
+    if (wsOpener?.can(f.path)) {
+      const side = el('span', 'rc-file-side');
+      const open = el('button', 'ghost small rc-file-open', t('Open'));
+      open.type = 'button';
+      const name = String(f.path).split('/').pop();
+      open.title = t('Open {name} beside the chat', { name });
+      open.addEventListener('click', () => wsOpener.open(f.path));
+      side.append(tag, open);
+      li.append(el('code', 'rc-path', f.path), side);
+    } else li.append(el('code', 'rc-path', f.path), tag);
     ul.append(li);
   }
   if (unique.length > 12) ul.append(el('li', 'rc-meta', t('+{n} more', { n: unique.length - 12 })));

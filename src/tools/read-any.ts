@@ -6,7 +6,7 @@
 // - A notebook (.ipynb) comes back as numbered cells with outputs (src/tools/notebook.ts, G8).
 // - Anything else binary: its type, size and the first bytes in hex, instead of an error.
 // Text files are left to read_file as before (this returns undefined for them).
-import { open, readFile } from 'node:fs/promises';
+import { open, readFile } from './workspace-fs.ts';
 import { basename, extname } from 'node:path';
 import { measure } from '../documents/images.ts';
 import { readInThread } from '../library/read-thread.ts';

@@ -91,6 +91,7 @@ import { claimModeFrom, claimWindowMs, FirstClaim, formatClaimCode } from './cla
 import { vaultKeyFor, type AppContext } from './chat.ts';
 import { ApprovalBroker, ToolRegistry } from './tools/registry.ts';
 import { SshManager } from './ssh.ts';
+import { registerWorkspaceHosts } from './workspace-host.ts';
 import { createSshTools } from './tools/ssh.ts';
 import { Redactor, vaultSecretValues } from './redact.ts';
 import { SnapshotStore } from './snapshots.ts';
@@ -161,6 +162,7 @@ import { cleanTalk } from './talk.ts';
 import { TelegramBridge } from './bridges/telegram.ts';
 import { ApnsSender } from './apns.ts';
 import { PushService } from './push.ts';
+import { ntfyNote, ntfyOnEvent } from './ntfy.ts';
 import { ReportStore } from './reports.ts';
 import { Subscriptions } from './subscriptions/index.ts';
 import { BACKUPS_DIR, backupName, createBackup, DEFAULT_BACKUP, restoreBackup, assertPersonalRestoreArchive } from './backup.ts';
@@ -1256,6 +1258,8 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   const { google: cGoogle, googles: cGoogles, spotify: cSpotify, mail: cMail } = seen;
   // Phase 71: in a household member's space only the safe tools are added (docs/HOUSEHOLD.md).
   const isMember = Boolean(space.member);
+  // G15 (T122): her workspaces that run on one of the owner's SSH servers or a Docker container.
+  if (!isMember && !isDemo) registerWorkspaceHosts(wsBase, { ssh: () => sshManager });
   // T88: her GitHub token, Home Assistant and phone line are her own (her vault); the person's Home
   // Assistant only while he shares it with her. Every other key is the space's.
   const spaceVault = space.vault;
@@ -2120,7 +2124,10 @@ function notifyFrom(space: Space): void {
   space.events.subscribe((ev) => {
     const c = space.companions.get(ev.companion) ?? space.companions.main;
     void space.push?.onEvent(ev, c.app.persona.name, (id) => Boolean(space.companions.byConversation(id)?.app.store.getConversation(id)?.partner), (s) => redactor.redact(s)).catch((err: Error) => console.warn(`push: ${err.message}`));
+    void ntfyOnEvent(c.app, ev, c.app.persona.name, (s) => redactor.redact(s)).catch(() => undefined); // T119: her own ntfy topic
   });
+  // T119: her notes for him reach the ntfy topic of the companion whose chat it is (the main one otherwise).
+  if (space.push) space.push.onNote = (title, text, conv) => void ntfyNote((conv ? space.companions.byConversation(conv) : undefined)?.app ?? space.companions.main.app, title, text, (s) => redactor.redact(s)).catch(() => undefined);
 }
 function buildMemberSpace(member: MemberRecord, dir: string, givenAuth?: OwnerAuth): Space {
   const limits = () => household.get(member.id)?.limits ?? { models: [], messagesPerDay: 0, costPerDay: 0, voice: false, pictures: false };

@@ -455,7 +455,10 @@ async function learnCommand(c: CommandContext): Promise<CommandReply> {
   if (c.place === 'partner-dm' || c.place === 'room') return { text: tr('Only the person who runs me can use that here.'), refused: true };
   if (!app.learnTopics) return { text: tr('Learning isn’t available here.'), refused: true };
   const { LearnError, parseLearnArgs } = await import('../learn.ts');
-  const args = parseLearnArgs(c.cmd.args);
+  // T124 (G19): '/learn … and use gpt-5 for it': the model goes on the skill it writes.
+  const { splitLearnModel, rememberTopicModel } = await import('../skill-model.ts');
+  const asked = splitLearnModel(c.cmd.args);
+  const args = parseLearnArgs(asked.args);
   if (!args.subject && !args.site) {
     const list = app.learnTopics.list();
     if (!list.length) return { text: tr('Nothing learned yet. Send /learn and a topic or a web address.') };
@@ -469,6 +472,7 @@ async function learnCommand(c: CommandContext): Promise<CommandReply> {
   };
   try {
     const t = app.learnTopics.create(args, { channel: c.bridge });
+    if (asked.model) rememberTopicModel(app, t.id, asked.model);
     return keep({ text: tr('Learning about {topic} now. It will be in Library → What she has learned; ask me about it any time.', { topic: t.subject }) });
   } catch (err) {
     if (err instanceof LearnError) return keep({ text: tr(err.message), refused: true });

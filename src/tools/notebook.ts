@@ -5,7 +5,7 @@
 // the same command approval as shell.
 import { randomBytes } from 'node:crypto';
 import { statSync } from 'node:fs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from './workspace-fs.ts';
 import { delimiter, dirname, join, relative } from 'node:path';
 import { assertFresh, noteSeen } from './edit-guard.ts';
 import { runCommand } from './sandbox.ts';

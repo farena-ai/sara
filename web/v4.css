@@ -254,6 +254,15 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 
 /* T54: the companion side is off (Settings → You → About you): its parts of the screen are hidden. */
 :root[data-companion="off"] :is(#sara-status, #open-moments, #open-story, #together-bar, #together, #td-her, #hp-open-her, #hp-portrait, #hp-mood-text) { display: none !important; }
+/* T125: and the orb is her face everywhere, in the colours picked in Appearance, in every palette: no
+   portrait, no photo (her own picture stays saved and shows again when it is on). */
+.side-orb, .ring-orb { display: none; }
+:root[data-companion="off"] :is(img.avatar, img.msg-face, #td-face, #sd-presence, #call-presence, #ring-face) { display: none !important; }
+:root[data-companion="off"] :is(#brand-today > .v4-orb, #her-face > .v4-orb, #open-sara > .side-orb, .msg > .msg-orb, .cm-orb) { display: inline-block !important; }
+:root[data-companion="off"] #today .td-orb { display: block !important; position: absolute; inset: 0; width: 100%; height: 100%; }
+:root[data-companion="off"] :is(.call-panel .v4-orb-call, #ring > .ring-orb) { display: block !important; }
+:root[data-companion="off"] #ring > .ring-orb { margin: 0 auto; }
+:root[data-companion="off"][data-palette="classic"] .msg > .msg-orb { position: absolute; left: -44px; top: 0; }
 /* Today: a folded "Try something new" list stays hidden (its grid would show it again). */
 :root #td-try-list[hidden] { display: none; }
 /* 3.49.1: why this device was signed out, above the sign-in field. */
@@ -451,3 +460,14 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 .search-inuse.search-inuse-on { border-left-color: var(--acc-line); }
 .search-local-consent { margin: var(--s-15) 0; padding: var(--s-2); border: 1px solid var(--line); border-radius: var(--r-control, 10px); background: var(--surface-1, transparent); }
 .search-local-consent p { margin: 0 0 var(--s-15); overflow-wrap: anywhere; }
+
+/* T121: Open on a web page, SVG, PDF or picture she wrote (Files changed card, web/result-cards.js). */
+.rc-file-side { display: inline-flex; flex: none; align-items: baseline; gap: var(--s-2); }
+.rc-file-open { padding-block: 2px; }
+
+/* G18: a project's own commands, folded under the workspace field. */
+#pd-hooks { margin: var(--s-3) 0 0; border-top: 1px solid var(--line); padding-top: var(--s-25); }
+#pd-hooks > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; color: var(--text-2); font-size: .9rem; }
+#pd-hooks[open] > summary { color: var(--text-1); }
+#pd-hooks > p { margin: var(--s-1) 0 var(--s-2); }
+#pd-hooks input { font-family: var(--font-mono); font-size: .88rem; }

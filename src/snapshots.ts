@@ -6,6 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { writeFileAtomic } from './fs-util.ts';
 import { join, relative, sep } from 'node:path';
+import { hostFor } from './workspace-host.ts';
 
 /** Regenerable folders that are not snapshotted (and left alone on restore). */
 export const SNAPSHOT_SKIP = new Set(['node_modules', '.venv', 'venv', '__pycache__', '.next', '.cache', 'target', '.gradle']);
@@ -36,6 +37,8 @@ export interface SnapshotMeta {
   files: number;
   /** Files skipped because they were too large. */
   skipped: string[];
+  /** G15: the other machine the workspace ran on (its contents are kept there). */
+  host?: string;
 }
 
 interface Manifest extends SnapshotMeta {
@@ -133,6 +136,53 @@ export class SnapshotStore {
     return meta;
   }
 
+  /**
+   * G15: takes a snapshot of the workspace wherever it runs: here (take) or on its other machine,
+   * where the contents stay (src/workspace-host.ts) and the file list is kept here like any other.
+   */
+  async takeAny(workspace: string, workspaceDir: string, label: string, conversationId?: string, signal?: AbortSignal): Promise<SnapshotMeta> {
+    const host = hostFor(workspaceDir);
+    if (!host) return this.take(workspace, workspaceDir, label, conversationId);
+    const { entries: found } = await host.snapshotScan(signal);
+    const entries: Record<string, FileEntry> = {};
+    for (const [rel, e] of Object.entries(found)) entries[rel] = { hash: e.hash, size: e.size, mtimeMs: 0, mode: e.mode };
+    const meta = this.#write(workspace, entries, [], label, conversationId, host.label);
+    const pruned = this.#prune(workspace);
+    if (pruned) await host.snapshotPrune(pruned);
+    return meta;
+  }
+
+  /** G15: restore wherever the workspace runs (see takeAny). */
+  async restoreAny(workspace: string, workspaceDir: string, id: string): Promise<{ safety: SnapshotMeta; restored: number; removed: number }> {
+    const host = hostFor(workspaceDir);
+    if (!host) return this.restore(workspace, workspaceDir, id);
+    if (!/^[0-9]+-[0-9a-f]{8}$/.test(id)) throw new Error('Invalid snapshot id');
+    if (!this.#manifestFiles(workspace).includes(`${id}.json`)) throw new Error('Snapshot not found');
+    const target = this.#load(workspace, `${id}.json`);
+    if (!target.host) throw new Error('That snapshot was taken on this computer, before the workspace moved.');
+    const safety = await this.takeAny(workspace, workspaceDir, `Before restoring to "${target.label}"`, target.conversationId);
+    const current = this.#load(workspace, `${safety.id}.json`).entries;
+    const put = Object.entries(target.entries).filter(([rel, e]) => current[rel]?.hash !== e.hash).map(([rel, e]) => ({ rel, hash: e.hash, mode: e.mode }));
+    const remove = Object.keys(current).filter((rel) => !target.entries[rel]);
+    const r = await host.snapshotRestore(put, remove);
+    if (r.failed) throw new Error(`${r.failed} files could not be put back on ${host.label} (${r.restored} were). The state just before is kept as snapshot ${safety.id}.`);
+    return { safety, restored: r.restored, removed: r.removed };
+  }
+
+  #write(workspace: string, entries: Record<string, FileEntry>, skipped: string[], label: string, conversationId: string | undefined, host?: string): SnapshotMeta {
+    const { objects, manifests } = this.#dirs(workspace);
+    mkdirSync(objects, { recursive: true, mode: 0o700 });
+    mkdirSync(manifests, { recursive: true, mode: 0o700 });
+    const files = this.#manifestFiles(workspace);
+    const lastStamp = files.length ? Number(files.at(-1)!.split('-')[0]) : 0;
+    const stamp = Math.max(Date.now(), lastStamp + 1);
+    const id = `${String(stamp).padStart(15, '0')}-${randomUUID().slice(0, 8)}`;
+    const manifest: Manifest = { id, workspace, createdAt: this.#now().toISOString(), label: label.slice(0, 300), conversationId, files: Object.keys(entries).length, skipped, ...(host ? { host } : {}), entries };
+    writeFileAtomic(join(manifests, `${id}.json`), JSON.stringify(manifest), 0o666);
+    const { entries: _e, ...meta } = manifest;
+    return meta;
+  }
+
   /** Files added, changed and removed between two snapshots (receipts for delegated work). */
   compare(workspace: string, fromId: string, toId: string): { added: string[]; changed: string[]; removed: string[] } {
     const a = this.#load(workspace, `${fromId}.json`).entries;
@@ -224,14 +274,16 @@ export class SnapshotStore {
     return { safety, restored, removed };
   }
 
-  #prune(workspace: string): void {
+  /** Keeps the newest KEEP; returns the contents still used when it dropped some (else undefined). */
+  #prune(workspace: string): Set<string> | undefined {
     const files = this.#manifestFiles(workspace);
-    if (files.length <= KEEP) return;
+    if (files.length <= KEEP) return undefined;
     const { manifests, objects } = this.#dirs(workspace);
     for (const f of files.slice(0, files.length - KEEP)) rmSync(join(manifests, f), { force: true });
     const live = new Set<string>();
     for (const f of files.slice(-KEEP)) for (const e of Object.values(this.#load(workspace, f).entries)) live.add(e.hash);
     for (const o of readdirSync(objects)) if (!live.has(o)) rmSync(join(objects, o), { force: true });
+    return live;
   }
 }
 

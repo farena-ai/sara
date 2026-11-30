@@ -603,7 +603,8 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
     if (a === 'sara' && b === 'state' && method === 'GET') {
       const s = app.settings.get();
       const now = app.now();
-      if (!app.inner || s.persona?.innerLife === false || s.companion?.on === false) return send(res, 200, { enabled: false });
+      // T125: whether her own picture is there is said either way (a page drew the built-in face when it was not).
+      if (!app.inner || s.persona?.innerLife === false || s.companion?.on === false) return send(res, 200, { enabled: false, customAvatar: Boolean(avatarFile()) });
       const st = app.inner.get(now);
       const today = localDate(now.toISOString(), s.timeZone);
       return send(res, 200, { enabled: true, ...moodLabel(st, now, s.timeZone, dayShiftMin(s, now)), expression: expressionFor(st, now, s.timeZone, leansPlayful(app.persona.traits), dayShiftMin(s, now)), customAvatar: Boolean(avatarFile()), closeness: Math.round(st.closeness * 100) / 100, day: app.life?.get(today) ?? null, today });

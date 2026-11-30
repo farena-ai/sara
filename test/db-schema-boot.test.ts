@@ -90,7 +90,14 @@ test('a 3.57.0 data folder: first start records versions and keeps every row, ob
     assert.equal(readFileSync(join(data, 'settings.json'), 'utf8'), settings, 'settings.json unchanged');
     for (const f of Object.keys(before)) {
       assert.deepEqual(first[f].schema, before[f].schema, `${f}: schema objects unchanged (only schema_versions is new)`);
-      for (const [t, list] of Object.entries(before[f].rows)) assert.deepEqual(first[f].rows[t], list, `${f}: rows of ${t} kept`);
+      // A learn topic's waiting note is delivered (and cleared) on the first tick outside quiet hours: that
+      // is the app working, not a migration, so the test compares the rows without it.
+      // The same for the week the planner last planned (worker_goal_kv planWeek), set on its first tick.
+      const strip = (t: string, rows: unknown[] | undefined) =>
+        t === 'learn_topics' ? rows?.map((r) => (typeof r === 'string' ? r.replace(/"pending_note":(null|"[^"]*")/, '"pending_note":"?"') : r))
+        : t === 'worker_goal_kv' ? rows?.map((r) => (typeof r === 'string' && r.startsWith('{"key":"planWeek"') ? '{"key":"planWeek"}' : r))
+        : rows;
+      for (const [t, list] of Object.entries(before[f].rows)) assert.deepEqual(strip(t, first[f].rows[t]), strip(t, list), `${f}: rows of ${t} kept`);
       assert.deepEqual(before[f].versions, {}, `${f}: 3.57 had no schema versions`);
     }
     assert.ok(Object.keys(first['sara.db'].versions).length > 1, `versions recorded: ${Object.keys(first['sara.db'].versions).join(', ')}`);

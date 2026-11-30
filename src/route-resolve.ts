@@ -43,7 +43,7 @@ import type { Conversation } from './store.ts';
 /** Phase 38: a job a model can be asked to do ('turn' and 'background' are the older names). */
 export type Job = RoutePurpose | 'turn';
 /** Where a chosen model came from: the job whose route it is, or one of these. */
-export type RouteFrom = RoutePurpose | 'default' | 'conversation' | 'companion' | 'auto';
+export type RouteFrom = RoutePurpose | 'default' | 'conversation' | 'companion' | 'auto' | 'skill';
 /** Where a job without its own model goes (in the end: the default model). */
 // Phase 81: Reviewing (the security pass's second look) falls back to the Coding model (§7 #5).
 // Phase 92: "Seeing your screen" (pictures of the owner's desktop) falls back to Looking at pictures, then the talking model.
@@ -205,4 +205,59 @@ export function turnJob(s: Settings, conv: Pick<Conversation, 'mode' | 'private'
   const researchSet = conv.mode !== 'coding' && Boolean(routes.research || autoOn(s, 'research'));
   const job: Job = input.adult && routes.adult ? 'turn' : toVision ? 'vision' : researchSet && input.research ? 'research' : input.quick ? 'quick' : 'turn';
   return { job, privateVisionOff, toVision, researchSet };
+}
+
+/** T124 (G19): one connected model a name can be matched against. */
+export interface NamedModel {
+  providerId: string;
+  /** The provider's label ("Claude (subscription)", "Ollama on gnome"). */
+  label: string;
+  kind: string;
+  model: string;
+  /** The provider's own default model (a name that only names the provider gets this one). */
+  isDefault?: boolean;
+}
+
+/** Words that name a provider kind ("Claude" is the Claude subscription or the Anthropic API). */
+const KIND_WORDS: Record<string, string[]> = { 'claude-code': ['claude', 'anthropic'], anthropic: ['claude', 'anthropic'], chatgpt: ['chatgpt', 'gpt', 'openai', 'codex'], 'grok-cli': ['grok', 'xai'] };
+const words = (s: string): string[] => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+/** "qwen3-coder:480b-cloud" → its name without the tag ("qwen3-coder"). */
+const untagged = (m: string): string => m.toLowerCase().replace(/:[^/]*$/, '');
+
+/**
+ * T124 (G19): the connected model a name means, or undefined. In order: "provider/model" or the exact
+ * model id; the id without its tag ("qwen3-coder" for "qwen3-coder:480b-cloud"); a name that only names
+ * a provider ("Claude", "Grok", its label) gets that provider's default model; else every word of the
+ * name starts a word of the model id ("qwen coder" → qwen3-coder), the shortest id first, a provider's
+ * default model before others. No network, no model call.
+ */
+export function matchModelName<T extends NamedModel>(cands: readonly T[], name: string): T | undefined {
+  const raw = name.trim().replace(/^the\s+/i, '').replace(/\s+model$/i, '').trim();
+  if (!raw || !cands.length) return undefined;
+  const low = raw.toLowerCase();
+  const slash = low.indexOf('/');
+  if (slash > 0) {
+    const [p, m] = [low.slice(0, slash), low.slice(slash + 1)];
+    const hit = cands.find((c) => (c.providerId.toLowerCase() === p || c.label.toLowerCase() === p) && c.model.toLowerCase() === m);
+    if (hit) return hit;
+  }
+  const exact = cands.find((c) => c.model.toLowerCase() === low);
+  if (exact) return exact;
+  const rank = (xs: T[]) => [...xs].sort((a, b) => Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault)) || a.model.length - b.model.length || a.model.localeCompare(b.model))[0];
+  const bare = cands.filter((c) => untagged(c.model) === low || untagged(c.model) === untagged(low));
+  if (bare.length) return rank(bare);
+  const ws = words(raw);
+  if (!ws.length) return undefined;
+  // A provider by its label or kind word: its default model, else its first model by the same order.
+  const byProvider = cands.filter((c) => c.label.toLowerCase() === low || c.providerId.toLowerCase() === low || (ws.length === 1 && (KIND_WORDS[c.kind] ?? []).includes(ws[0]!)));
+  const own = byProvider.filter((c) => c.isDefault);
+  if (own.length) return rank(own);
+  const fits = (c: T) => {
+    const mw = words(c.model);
+    return ws.every((w) => mw.some((x) => x.startsWith(w)));
+  };
+  const loose = cands.filter(fits);
+  if (loose.length) return rank(loose);
+  if (byProvider.length) return rank(byProvider);
+  return undefined;
 }

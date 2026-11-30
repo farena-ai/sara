@@ -26,13 +26,24 @@ export function canView(name) {
   return ext === 'html' || ext === 'htm' || ext === 'pdf' || TEXTISH.has(ext);
 }
 
+/** T121: a workspace file the viewer can show from its chip: a web page, an SVG, a PDF or a picture. */
+const WS_VIEW = new Set(['html', 'htm', 'svg', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp']);
+export const canViewWs = (path) => WS_VIEW.has(EXT(path));
+
 /**
- * Where an item is shown from. item: { type: 'made', id, name, format, live } | { type: 'lib', id, name } | { type: 'file', id, name }.
+ * Where an item is shown from. item: { type: 'made', id, name, format, live } | { type: 'lib', id, name } | { type: 'file', id, name } | { type: 'ws', ws, path, name }.
  * kind: 'run' (a web page whose scripts run in the sandbox), 'pdf' (the browser's viewer) or 'still' (no scripts).
  */
 export function viewTarget(item, conv) {
   const c = conv ? `?c=${enc(conv)}` : '';
   const ext = EXT(item.name);
+  // T121: a file in her workspace (a file chip): a page runs in the sandbox with its files beside it.
+  if (item.type === 'ws') {
+    const base = `/api/workspaces/${enc(item.ws || 'main')}`;
+    const q = `?path=${enc(item.path)}`;
+    const kind = ext === 'pdf' ? 'pdf' : ext === 'html' || ext === 'htm' ? 'run' : 'still';
+    return { kind, view: `${base}/view${q}${conv ? `&c=${enc(conv)}` : ''}`, download: `${base}/view${q}&download=1`, net: kind === 'run' ? `${base}/net${q}` : null };
+  }
   if (item.type === 'made') {
     const base = `/api/library/made/${enc(item.id)}`;
     const kind = item.format === 'pdf' ? 'pdf' : item.live ? 'run' : 'still';
@@ -168,12 +179,16 @@ export function docThumb(item, onOpen) {
   box.title = t('Open');
   box.setAttribute('aria-label', t('Open {name}', { name: item.name ?? '' }));
   box.addEventListener('click', onOpen);
-  if (target.kind === 'pdf' || typeof IntersectionObserver !== 'function') return box;
+  // T121: a PDF shows its first page, in the browser's own viewer with no toolbar (where it has one).
+  const pdf = target.kind === 'pdf';
+  if (pdf) box.classList.add(navigator.pdfViewerEnabled === false ? 'doc-thumb-none' : 'doc-thumb-pdf');
+  if ((pdf && navigator.pdfViewerEnabled === false) || typeof IntersectionObserver !== 'function') return box;
+  const shown = pdf ? { ...target, view: `${target.view}#page=1&toolbar=0&navpanes=0&scrollbar=0&view=FitH` } : target;
   let frame = null;
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (e.isIntersecting && !frame) {
-        frame = viewFrame(target, t('Preview of {name}', { name: item.name ?? '' }));
+        frame = viewFrame(shown, t('Preview of {name}', { name: item.name ?? '' }));
         frame.tabIndex = -1;
         frame.setAttribute('aria-hidden', 'true');
         frame.loading = 'lazy';

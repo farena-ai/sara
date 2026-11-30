@@ -16,6 +16,7 @@ import { extname, join } from 'node:path';
 import type { AppContext } from './chat.ts';
 import { readInsideNoFollow, isPlainFileInside } from './codemap/safe-read.ts';
 import { embedTarget } from './embeddings.ts';
+import { parseSkillModelAsk, refFor, setModelReply } from './skill-model.ts';
 import type { SkillStore, SkillView } from './skill-store.ts';
 import { describeFrom, MAX_DESCRIPTION, slugify } from './skills.ts';
 import { shq } from './tools/coding.ts';
@@ -302,6 +303,7 @@ export function createSkillTools(app: () => AppContext, deps: Deps = {}): Tool[]
                 description: { type: 'string', description: 'What it does and when to use it (one or two sentences).' },
                 body: { type: 'string', description: 'The steps, in Markdown (commands in backticks, checks, pitfalls).' },
                 files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] }, description: 'Optional extra files under scripts/, references/ or assets/.' },
+                model: { type: 'string', description: MODEL_FIELD },
               },
               required: ['name', 'description', 'body'],
               additionalProperties: false,
@@ -336,8 +338,16 @@ export function createSkillTools(app: () => AppContext, deps: Deps = {}): Tool[]
       const had = s.get('companion', input.name);
       try {
         const v = s.save('companion', input, { create: !had, source: had?.source ?? 'made', why: had ? 'she changed it' : 'she saved it' });
+        // T124 (G19): "… and use gpt-5 for it": the model it runs on (the field, or the owner's words).
+        const asked = name === 'skill_save' ? modelAsk(app(), ctx, a, v.name) : undefined;
+        let modelNote = '';
+        if (asked !== undefined) {
+          const r = refFor(app(), asked);
+          s.setModel(v.scope, v.name, r.ref);
+          modelNote = ` ${setModelReply(v.name, r)}`;
+        }
         app().events?.publish({ type: 'skills' });
-        return `${had ? 'Updated' : 'Saved'} skill "${v.name}".`;
+        return `${had ? 'Updated' : 'Saved'} skill "${v.name}".${modelNote}`;
       } catch (err) {
         throw new ToolError((err as Error).message);
       }
@@ -349,10 +359,10 @@ export function createSkillTools(app: () => AppContext, deps: Deps = {}): Tool[]
     isAvailable: () => Boolean(app().skills),
     spec: {
       name: 'skill_update',
-      description: 'Change one of your own skills when a step turned out wrong or out of date: give the new description and/or body (the whole new text) and why. The old version is kept; the owner sees each change and can undo it.',
+      description: 'Change one of your own skills when a step turned out wrong or out of date: give the new description and/or body (the whole new text) and why. The old version is kept; the owner sees each change and can undo it. When the owner wants a skill to run on a certain model ("make deploy-site use qwen3-coder when it runs"), give only name, model and why (this works for every skill, built-in ones too).',
       parameters: {
         type: 'object',
-        properties: { name: { type: 'string' }, description: { type: 'string' }, body: { type: 'string' }, why: { type: 'string', description: 'One line: what changed and why.' } },
+        properties: { name: { type: 'string' }, description: { type: 'string' }, body: { type: 'string' }, model: { type: 'string', description: MODEL_FIELD }, why: { type: 'string', description: 'One line: what changed and why.' } },
         required: ['name', 'why'],
         additionalProperties: false,
       },
@@ -361,6 +371,8 @@ export function createSkillTools(app: () => AppContext, deps: Deps = {}): Tool[]
     async prepare(a) {
       const s = app().skills;
       const v = s?.get('companion', String(a.name ?? '')) ?? s?.get('shared', String(a.name ?? ''));
+      // T124: only the model of a built-in or project skill can change (it is kept beside the skill, not in it).
+      if (s && !v && modelOnly(a) && s.resolve(String(a.name ?? ''))) return {};
       if (!s || !v) return { refuse: `Error: no skill "${String(a.name ?? '')}" of your own to change (built-in and project skills are read only).` };
       const cur = s.bodyOf(v);
       const next = { description: typeof a.description === 'string' && a.description.trim() ? a.description : v.description, body: typeof a.body === 'string' && a.body.trim() ? a.body : cur.body };
@@ -370,13 +382,30 @@ export function createSkillTools(app: () => AppContext, deps: Deps = {}): Tool[]
       guard(ctx);
       const s = skills();
       const name = str(a, 'name');
+      // T124 (G19): the model it runs on (the field, or the owner's own words as a backup).
+      const asked = modelAsk(app(), ctx, a, name);
+      if (modelOnly(a) || (asked !== undefined && !textChange(a))) {
+        const any = s.get('companion', name) ?? s.get('shared', name) ?? s.resolve(name);
+        if (!any) throw new ToolError(`No skill "${name}".`);
+        if (asked === undefined) throw new ToolError('Give the new description, body or model.');
+        const r = refFor(app(), asked);
+        s.setModel(any.scope, any.name, r.ref);
+        app().events?.publish({ type: 'skills' });
+        return setModelReply(any.name, r);
+      }
       const v = s.get('companion', name) ?? s.get('shared', name);
       if (!v) throw new ToolError(`No skill "${name}" of your own to change.`);
       const cur = s.bodyOf(v);
+      let modelNote = '';
+      if (asked !== undefined) {
+        const r = refFor(app(), asked);
+        s.setModel(v.scope, v.name, r.ref);
+        modelNote = ` ${setModelReply(v.name, r)}`;
+      }
       try {
         const out = s.save(v.scope, { name: v.name, description: typeof a.description === 'string' && a.description.trim() ? a.description : v.description, body: typeof a.body === 'string' && a.body.trim() ? a.body : cur.body, metadata: v.metadata, ...(v.license ? { license: v.license } : {}), ...(v.compatibility ? { compatibility: v.compatibility } : {}), ...(v.allowedTools ? { allowedTools: v.allowedTools } : {}) }, { why: str(a, 'why').slice(0, 300) });
         app().events?.publish({ type: 'skills' });
-        return `Changed skill "${out.name}" (the old version is kept).`;
+        return `Changed skill "${out.name}" (the old version is kept).${modelNote}`;
       } catch (err) {
         throw new ToolError((err as Error).message);
       }
@@ -385,6 +414,30 @@ export function createSkillTools(app: () => AppContext, deps: Deps = {}): Tool[]
   // §4.7: recipe_save stays for this release (old transcripts and evals), as an alias of skill_save.
   if (!deps.member) tools.push(saveTool('recipe_save'));
   return tools;
+}
+
+/** T124 (G19): the `model` field of skill_save / skill_update. */
+const MODEL_FIELD = 'Only when the owner asks for it: the model this skill should run on, in his words ("qwen3-coder", "Claude", "gpt-5"). "same" makes it run on the chat\'s model again. Leave it out otherwise.';
+const textChange = (a: Record<string, unknown>) => (typeof a.description === 'string' && Boolean(a.description.trim())) || (typeof a.body === 'string' && Boolean(a.body.trim()));
+const modelOnly = (a: Record<string, unknown>) => typeof a.model === 'string' && !textChange(a);
+
+/**
+ * T124: the model name asked for: the tool's `model` field, else (the backup) the owner's latest message
+ * when it plainly asks for a model for this skill. Undefined: nothing asked; '' or "same": the chat's.
+ */
+function modelAsk(app: AppContext, ctx: ToolContext, a: Record<string, unknown>, skill: string): string | undefined {
+  if (typeof a.model === 'string') return a.model;
+  if (!ctx.conversationId) return undefined;
+  const msgs = app.store.messages(ctx.conversationId);
+  for (let i = msgs.length - 1; i >= 0 && i >= msgs.length - 40; i--) {
+    if (msgs[i]!.role !== 'user') continue;
+    const p = parseSkillModelAsk(msgs[i]!.content, [skill]);
+    if (!p) return undefined;
+    // From plain words only a connected model counts ("…that uses rsync" names no model).
+    if (p.model === null) return 'same';
+    return refFor(app, p.model).matched ? p.model : undefined;
+  }
+  return undefined;
 }
 
 /** What a save call would write (skill_save's arguments, or recipe_save's old ones). */

@@ -856,6 +856,21 @@ export class SshManager {
     return t;
   }
 
+  /**
+   * G15 (T122): the program and arguments that run one command line on a server with her key, for a
+   * workspace there (src/workspace-host.ts streams it, with stdin). Same rules as exec: an approved
+   * host key that has not changed, private local mode. Her key only: a saved password is not used
+   * for a workspace (each call would need the password helper).
+   */
+  workspaceArgv(id: string, cmdline: string): { file: string; args: string[]; env: Record<string, string> } {
+    const s = this.get(id);
+    this.#checkReach(s.host);
+    if (s.pending?.changed) throw new SshError(`The host key of ${s.name} changed since you approved it (now ${s.pending.fingerprint}). I won’t sign in until you check it: Settings → Skills & tools → Servers over SSH.`, 'HOSTKEY_CHANGED');
+    if (!s.fingerprint) throw new SshError(`Approve the host key of ${s.name} first (Settings → Skills & tools → Servers over SSH).`, 'NO_HOSTKEY');
+    if (!s.key || !existsSync(s.key.path)) throw new SshError(`I have no key for ${s.name} yet. A workspace there needs my own key: sign in once in Settings → Skills & tools → Servers over SSH.`, 'NO_KEY');
+    return { file: this.#bins.ssh, args: [...this.sshOptions(s, 'key', s.key.path), cmdline], env: this.#baseEnv() };
+  }
+
   /** Runs one command on a server with her key (or the saved password). */
   async exec(id: string, command: string, opts: { timeoutMs?: number; signal?: AbortSignal; maxBytes?: number; verbose?: boolean } = {}): Promise<RunResult> {
     const s = this.get(id);

@@ -40,6 +40,7 @@ import { addedPermissions, hostAllowed, localize, MANIFEST_FILE, ManifestError, 
 import { fenceFor, type Fence, type InMessage, PluginProcess, prepareDataDir, spawnSpec } from './runtime.ts';
 import { commandLine, FENCE_LABELS, jobFenceFor, JobRefused, npmCli, parsePlan, runJob, type JobFence, type JobPlan, type JobSource } from './exec-job.ts';
 import { PluginStore, type PluginRow } from './store.ts';
+import { NOT_YET_TRIED } from './untried.ts';
 import * as netModule from './net.ts';
 import * as bridgeDbModule from './bridge-db.ts';
 import { rooms } from '../bridges/rooms.ts';
@@ -2841,7 +2842,7 @@ export class PluginManager {
   }
 
   /** GET /api/plugins/builtin: what comes with Sara, and whether a newer one than the installed one does. */
-  builtinList(): { id: string; name: string; version: string; description: string; installed: boolean; installedVersion: string | null; updateAvailable: boolean }[] {
+  builtinList(): { id: string; name: string; version: string; description: string; installed: boolean; installedVersion: string | null; updateAvailable: boolean; untried?: true }[] {
     const root = this.opts.builtinDir ?? BUILTIN_DIR;
     if (!existsSync(root)) return [];
     const out = [];
@@ -2850,7 +2851,7 @@ export class PluginManager {
       try {
         const m = parseManifest(readFileSync(join(root, d.name, MANIFEST_FILE), 'utf8'), { saraVersion: this.version });
         const row = this.store.get(m.id);
-        out.push({ id: d.name, name: m.name, version: m.version, description: m.description, installed: Boolean(row), installedVersion: row?.version ?? null, updateAvailable: Boolean(row && compareSemver(m.version, row.version) > 0) });
+        out.push({ id: d.name, name: m.name, version: m.version, description: m.description, installed: Boolean(row), installedVersion: row?.version ?? null, updateAvailable: Boolean(row && compareSemver(m.version, row.version) > 0), ...(NOT_YET_TRIED.has(d.name) ? { untried: true as const } : {}) });
       } catch {
         /* a folder that isn't a plugin for this version */
       }

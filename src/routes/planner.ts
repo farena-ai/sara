@@ -13,6 +13,7 @@ import { channelName, channelOfBuiltin, channelOn, filedCount, roomChip, roomOfC
 import type { Conversation } from '../store.ts';
 import { ReminderScheduler } from '../reminders.ts';
 import { setMention } from '../mentions.ts';
+import { dropProjectHooks, projectHooks, setProjectHooks } from '../project-hooks.ts';
 import { reviewSettings } from '../review.ts';
 import { adultModeOn } from '../settings.ts';
 import { gatherStory, lookbacks, STORY_FILTERS, type StoryFilter } from '../story.ts';
@@ -305,6 +306,13 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
         }
         return send(res, 200, { project: projectView(p), conversations, ...(page ? { more: page.more } : {}), tasks, notes, files, filesTruncated: truncated });
       }
+      // G18: the project's own commands (after each edit, before each commit, when she's done). The owner's only.
+      if (c === 'hooks' && (method === 'GET' || method === 'PUT')) {
+        if (opts.member) throw new HttpError(403, 'Project commands are only for the owner of this server.');
+        const p = pl.projects(true).find((x) => x.id === id);
+        if (!p || p.builtin) throw new HttpError(404, 'Project not found');
+        return send(res, 200, method === 'GET' ? projectHooks(app, id) : setProjectHooks(app, id, await readJson(req)));
+      }
       // Phase 108: Undo of the one-time filing: the chats it moved here (and still here) go back to No project.
       if (c === 'unfile' && method === 'POST') {
         const p = pl.projects(true).find((x) => x.id === id);
@@ -350,6 +358,7 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
         // Its conversations and to-dos stay; they just lose the project.
         const moved = app.store.clearProject(id);
         if (!pl.deleteProject(id)) throw new HttpError(404, 'Project not found');
+        dropProjectHooks(app, id);
         app.events?.publish({ type: 'planner', what: 'tasks' });
         return send(res, 200, { ok: true, moved });
       }

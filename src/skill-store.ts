@@ -138,6 +138,25 @@ export interface SkillRow {
   noAuto: boolean;
   /** Phase 97: the skill check (queued | running | helps | same | hurts | skipped | failed), or null. */
   checkState: string | null;
+  /** T124 (G19): the model its steps run on (a provider and model, or a name resolved when it runs); null: the chat's. */
+  model: SkillModelRef | null;
+}
+
+/** T124 (G19): a skill's own model. Without `providerId`, `model` is a name she matches against what is connected. */
+export interface SkillModelRef {
+  providerId?: string;
+  model: string;
+}
+
+function modelRefOf(v: unknown): SkillModelRef | null {
+  if (!v) return null;
+  try {
+    const r = JSON.parse(String(v)) as { providerId?: unknown; model?: unknown };
+    if (typeof r?.model !== 'string' || !r.model.trim()) return null;
+    return { ...(typeof r.providerId === 'string' && r.providerId ? { providerId: r.providerId } : {}), model: r.model };
+  } catch {
+    return null;
+  }
 }
 
 export interface SkillView extends SkillRow {
@@ -187,6 +206,7 @@ function toRow(r: Row): SkillRow {
     approvedRuns: Number(r.approved_runs ?? 0),
     noAuto: bool(r.no_auto),
     checkState: (r.check_state as string | null) ?? null,
+    model: modelRefOf(r.model),
   };
 }
 
@@ -266,6 +286,18 @@ const SKILL_STORE_SCHEMA = defineSchema('skill-store', 1, (db) => {
   if (!cols.has('check_state')) db.exec('ALTER TABLE skills ADD COLUMN check_state TEXT');
 });
 
+/**
+ * T124 (G19): the model a skill's steps run on, beside the skill (JSON {providerId?, model}); no row: the
+ * chat's model. A table of its own, so every existing table stays as it was and no skill changes.
+ */
+const SKILL_MODELS_SCHEMA = defineSchema('skill-models', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS skill_models (scope TEXT NOT NULL, name TEXT NOT NULL, model TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (scope, name))');
+});
+/** The skills rows with their model (the skill_models row, if any). */
+const WITH_MODEL = 'SELECT s.*, m.model AS model FROM skills s LEFT JOIN skill_models m ON m.scope = s.scope AND m.name = s.name';
+/** Before any skill has a model there is no skill_models table (an update adds nothing to the database). */
+const NO_MODEL = 'SELECT s.*, NULL AS model FROM skills s';
+
 export class SkillStore {
   readonly db: DatabaseSync;
   readonly opts: SkillStoreOptions;
@@ -280,6 +312,20 @@ export class SkillStore {
     this.opts = opts;
     this.#now = opts.now ?? (() => new Date());
     ensureSchema(db, SKILL_STORE_SCHEMA);
+    // T124: skill_models is made on the first skill that gets a model (#modelsTable).
+    this.#models = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'skill_models'").get());
+    if (this.#models) ensureSchema(db, SKILL_MODELS_SCHEMA);
+  }
+
+  #models = false;
+  /** The skills query: with the model column from skill_models once that table exists. */
+  get #withModel(): string {
+    return this.#models ? WITH_MODEL : NO_MODEL;
+  }
+  #modelsTable(): void {
+    if (this.#models) return;
+    ensureSchema(this.db, SKILL_MODELS_SCHEMA);
+    this.#models = true;
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -537,7 +583,7 @@ export class SkillStore {
   // ---------------------------------------------------------------------------------------------
 
   #rows(): SkillRow[] {
-    return (this.db.prepare('SELECT * FROM skills ORDER BY name, scope').all() as Row[]).map(toRow);
+    return (this.db.prepare(`${this.#withModel} ORDER BY s.name, s.scope`).all() as Row[]).map(toRow);
   }
 
   /** Every skill with its standing (which one wins for each name). */
@@ -583,7 +629,7 @@ export class SkillStore {
   /** The body of a skill, read now; an imported skill that changed since review is refused (and marked). */
   bodyOf(v: SkillRow): { body: string; files: string[]; meta: ReturnType<typeof parseSkill>['meta'] } {
     this.#index(v.scope, v.name, v.dir);
-    const fresh = this.db.prepare('SELECT * FROM skills WHERE scope = ? AND name = ?').get(v.scope, v.name) as Row | undefined;
+    const fresh = this.db.prepare(`${this.#withModel} WHERE s.scope = ? AND s.name = ?`).get(v.scope, v.name) as Row | undefined;
     const row = fresh ? toRow(fresh) : undefined;
     if (!row) throw new Error('That skill is gone.');
     if (row.status === 'needs-review') throw new Error(`The skill "${row.name}" changed since the owner reviewed it; it waits for a new review on the Skills page.`);
@@ -881,6 +927,7 @@ export class SkillStore {
     this.#drop(scope, name);
     this.db.prepare('DELETE FROM skill_versions WHERE scope = ? AND name = ?').run(scope, name);
     this.db.prepare('DELETE FROM skill_uses WHERE scope = ? AND name = ?').run(scope, name);
+    if (this.#models) this.db.prepare('DELETE FROM skill_models WHERE scope = ? AND name = ?').run(scope, name);
     return had;
   }
 
@@ -891,6 +938,17 @@ export class SkillStore {
     if (s.enabled !== undefined) this.db.prepare('UPDATE skills SET enabled = ? WHERE scope = ? AND name = ?').run(s.enabled ? 1 : 0, scope, name);
     if (s.pinned !== undefined) this.db.prepare('UPDATE skills SET pinned = ? WHERE scope = ? AND name = ?').run(s.pinned ? 1 : 0, scope, name);
     if (s.scriptsAuto !== undefined) this.db.prepare('UPDATE skills SET scripts_auto = ? WHERE scope = ? AND name = ?').run(s.scriptsAuto ? 1 : 0, scope, name);
+    return this.get(scope, name)!;
+  }
+
+  /** T124 (G19): sets or clears (null) the model this skill's steps run on. Nothing else changes (no new version). */
+  setModel(scope: string, name: string, ref: SkillModelRef | null): SkillView {
+    if (!this.get(scope, name)) throw new Error('That skill is gone.');
+    const clean = ref && ref.model.trim() ? JSON.stringify({ ...(ref.providerId ? { providerId: ref.providerId } : {}), model: ref.model.trim().slice(0, 200) }) : null;
+    if (!clean && !this.#models) return this.get(scope, name)!;
+    this.#modelsTable();
+    if (clean) this.db.prepare('INSERT INTO skill_models (scope, name, model, at) VALUES (?, ?, ?, ?) ON CONFLICT(scope, name) DO UPDATE SET model = excluded.model, at = excluded.at').run(scope, name, clean, this.#now().toISOString());
+    else this.db.prepare('DELETE FROM skill_models WHERE scope = ? AND name = ?').run(scope, name);
     return this.get(scope, name)!;
   }
 

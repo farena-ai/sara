@@ -205,6 +205,7 @@ export const INTROS = {
     need: [t('A Slack workspace where you may add apps (a free one of your own works)'), t('Slack open on a computer'), t('About 10 minutes')],
     time: t('About 10 minutes, once'),
     cost: t('Free'),
+    note: t('New: tested here, not yet tried with a real Slack workspace.'),
   }),
   teams: () => ({
     title: t('Set up Microsoft Teams'),
@@ -212,6 +213,7 @@ export const INTROS = {
     need: [t('A Microsoft 365 organization where you may add custom apps in Teams'), t('An Azure account in that organization (the Free bot tier is enough)'), t('A public https address for {brand} (step 3 helps)'), t('About 20 minutes at a computer')],
     time: t('About 20 minutes, once'),
     cost: t('Free'),
+    note: t('New: tested here, not yet tried with a real Teams organization.'),
   }),
   imessage: () => ({
     title: t('Set up iMessage'),

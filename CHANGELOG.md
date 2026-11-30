@@ -5,6 +5,24 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.61.0 (2026-11-30): A skill's own model, workspaces anywhere
+
+- New: a skill can run on a model of its own: say "make deploy-site run on Claude" (or "/learn … and use gpt-5 for it"), or pick it under Model on the skill's page; she switches for the skill's steps, then the chat goes back to its own model.
+- New: a project's workspace can run on another machine, one of your servers over SSH or a Docker container, and her file tools, commands, tests and git work there. In the project's settings, Runs on picks this computer, a server (with her own key) or a container, and the folder there. Her file tools, commands, background jobs, tests and git then work there, with the same approvals.
+- New: a web page, SVG, PDF or picture she writes into your project opens beside the chat with Open on its line in "Files changed". Her page runs in the same closed box as the pages she makes (no access to your Sara, your sign-in or the internet unless you allow it for that file), and its own styles, scripts and pictures load from the project only, never hidden or secret files.
+- New: project commands run for you after each edit, before each commit and when she is done. In a project's settings, "After each edit run" (a formatter, once per edit), "Before each commit run" (a failure stops the commit and she sees why) and "When she's done run" (a failure gives her one more go). They run with the usual command approval, Always allow works, and she reads what they print. Empty (off) unless you set them; never in Never stored or other people's chats.
+- New: Mattermost comes with Sara as a plugin: talk to her in direct messages and in the channels you choose, through a bot account of her own; her requests for your OK get 👍 and 👎 that only yours answer.
+- New: Google Chat comes with Sara as a plugin: a Chat app in your own Google Cloud project, with Allow / Deny cards only you can answer; Sara checks Google's signature on every call.
+- New: notifications with ntfy (Settings → Phone and notifications): her reminders and notes on any phone with the free ntfy app, each companion her own private topic, off until you turn it on, the text left out unless you ask.
+- New: Slack and Microsoft Teams are no longer marked unreleased; their cards say "Not yet tried for real" until the first chat with a real workspace.
+- Fixed: with Companion mode off, her face shows as the orb in your chosen colours everywhere instead of a stock photo, and turning it back on shows her own picture again exactly as before (the switch never changes her picture, her looks or other settings).
+- Fixed: the switch that turns the companion side off is easier to find: it is now called Companion mode (Settings → You → About you), and searching Settings for "companion mode", "turn off companion" or "work assistant" finds it.
+- New: a chat and a project whose workspace runs elsewhere say so ("runs on web box"), and each change or command she makes there names the machine in its step and approval card.
+- New: Undo on the action timeline works for a workspace on another machine, coding chats included: before each change she keeps a snapshot there (git history is left as it is).
+- New: a skill whose model isn't connected, is paid by use past your spend limit, or would leave this computer in a private chat runs on the chat's model, with one line saying why.
+- Fixed: a hosted tool server that is only waiting for you to sign in no longer shows a red "error" next to its name; it says Sign-in needed.
+- New: a PDF she makes shows its first page on its card.
+
 ## 3.60.0 (2026-11-30): See any file, plan first, longer coding runs
 
 - New: hosted tool servers (MCP over an address, like Linear's or GitHub's) can be signed in to: Sign in on the server's card opens the provider's own page; the sign-in is kept in her vault, renews itself, and Sign out is one click.

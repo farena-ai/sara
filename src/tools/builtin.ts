@@ -8,10 +8,11 @@ import { gitAuthorName } from '../identity.ts';
 import { lookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { lstat, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, prefetchTree, readdir, readFile, stat, writeFile } from './workspace-fs.ts';
 import { BlockList, isIP } from 'node:net';
 import { dirname, join } from 'node:path';
 import { runCommand } from './sandbox.ts';
+import { hostLabel } from '../workspace-host.ts';
 import { checkOutbound, noteOutbound } from '../net-guard.ts';
 import { clip, num, str, ToolError, type Tool } from './types.ts';
 import { assertWritable, displayPath, resolveInside } from './workspace.ts';
@@ -205,6 +206,8 @@ export const searchTool: Tool = {
         }
       }
     };
+    // G15: a workspace on another machine sends its small files in one call first.
+    await prefetchTree(root, ctx.signal).catch(() => undefined);
     await walk(root);
     if (!results.length) return 'No matches.';
     return results.join('\n') + (results.length >= 200 ? '\n[stopped at 200 matches]' : '');
@@ -232,7 +235,8 @@ export const shellTool: Tool = {
     const timeoutMs = Math.min(1800, Math.max(1, num(args, 'timeout_seconds', 120))) * 1000;
     const r = await runCommand(command, ctx.workspaceDir, ctx.sandbox, { timeoutMs, signal: ctx.signal, ...(gitAuthorName(ctx.companionName) ? { gitName: gitAuthorName(ctx.companionName) } : {}) });
     const status = r.timedOut ? `timed out after ${timeoutMs / 1000}s` : `exit code ${r.exitCode ?? 'none'}`;
-    const note = ctx.sandbox.mode === 'none' ? ' (no sandbox)' : '';
+    const on = hostLabel(ctx.workspaceDir);
+    const note = on ? `, on ${on}` : ctx.sandbox.mode === 'none' ? ' (no sandbox)' : '';
     return `[${status}, ${(r.ms / 1000).toFixed(1)}s${note}]\n${clip(r.output.trimEnd(), 30_000) || '(no output)'}`;
   },
 };

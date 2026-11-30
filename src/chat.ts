@@ -77,11 +77,13 @@ import { type MemoryVectors } from './embeddings.ts';
 import { isCloudModelName } from './model-names.ts';
 import { checkpointAllowed, checkpointSection } from './project-checkpoints.ts';
 import { SKILL_KEEP_MESSAGES } from './skill-tools.ts';
+import { skillModelStep, skillModelTurn } from './skill-model.ts';
 import { RUN_CODE, runCodeSpec, runCodeTool } from './code-mode.ts';
 import { codeModeOffer, FIND_TOOLS, findToolsTool, leanSettings } from './lean.ts';
 import { autoFold, foldFor } from './compact.ts';
 import { CHANGES_FILES } from './codemap/tools.ts';
 import { checksAllowed, TurnChecks, type ChecksCard, type ChecksChip } from './diagnostics.ts';
+import { projectHooksFor } from './project-hooks.ts';
 import { expandRefs, refsBlock, refsPlace, refStore, type RefChip } from './refs.ts';
 import { ToolStreamTracker, type ToolBuilding } from './tool-stream.ts';
 import { docsNote, type SharedDoc } from './library/intake.ts';
@@ -2898,6 +2900,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   }
   // C1: her library, project knowledge, recipes and skills for this message (src/turn-sections.ts).
   const { libraryText, projectText, recipesText, skillsCatalog, turnSkills, autoSkill } = yield* turnSections(app, conv, opts, rec, { text, userMsg, tools, budget, workNow, external });
+  /** T124 (G19): a skill loaded in this turn that names its own model gets the steps after it (src/skill-model.ts). */
+  const skillTurn = skillModelTurn(turnSkills, autoSkill, store.lastMessageId(conv.id));
   // Phase 34: a reply that drifted out of character leaves a one-time nudge for this one.
   const nudge = !conv.partner && driftMode(app) !== 'off' && !opts.replay && !companionOffIn(app) ? app.drift?.pending(conv.id) : undefined;
   // Phase 83: a branch keeps the recorded system prompt (byte for byte); a safety note this turn
@@ -2944,6 +2948,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // Phase 120 (PRECISE §4.4): the project's own checks after her edits, for this turn.
   const refsText = refsTextFor(app);
   const checks = checksAllowed(app, conv, { replay: Boolean(opts.replay), external: external || Boolean(opts.externalApp) || Boolean(opts.outside), group: Boolean(opts.group), tools: tools.length }) && !opts.noTools ? new TurnChecks(app, conv, wsDir, sandbox) : undefined;
+  // G18: the project's own commands (after edits, before commits, when she's done); undefined for most chats.
+  const projectHooks = opts.noTools ? undefined : projectHooksFor(app, conv, { replay: Boolean(opts.replay), external: external || Boolean(opts.externalApp) || Boolean(opts.outside), group: Boolean(opts.group), tools: tools.length });
   /** Phase 120 (§4.7): the nudge's note for the next step (never stored). */
   let checkNote: string | undefined;
   // T55: in a coding conversation the turn does not end on files changed after the last test run.
@@ -3006,6 +3012,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     if (steered === 'stop') return;
     const steerNotes = steered;
     ({ tools, toolsBeforePause, crisisSteer, innerState } = steerState);
+    const bySkill = yield* skillModelStep(app, conv, skillTurn, turnSkills, { provider, model, chain, ci });
+    if (bySkill) ({ provider, model, chain, ci } = bySkill);
     // C1: her instructions for this step (stepSystem in src/turn-context.ts).
     const system = stepSystem(app, conv, opts, { s, now, safetyNotes, tools, turnTools, workNow, projectText, recipesText, skillsCatalog, injection: cx.injection, peopleText, memCfg, lastTime, recalled, libraryText, innerState, gapHours, peopleGate, appSafe, nudge, adultOn, pickupNote, mentionText, text, replaySystem });
     // 3.4.3: the talking model can't see this turn's photos: a model the owner set up that can reads
@@ -3267,7 +3275,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       rec.stopped('minors');
       break;
     }
-    if (!calls.length) {
+    noCalls: if (!calls.length) {
       // Phase 120 (PRECISE §4.4): a check still running is waited for once before her reply counts.
       if (checks) await checks.settle();
       const claimReceipts = checks ? [...receipts, ...checks.receipts()] : receipts;
@@ -3291,6 +3299,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
           if (end.takeOver) ({ provider, model, chain, ci } = takeOverChain(chain, ci, end.takeOver));
           continue;
         }
+        // G18: "When she's done run …": one more step that runs it (through the normal approval).
+        if (projectHooks?.queueDone(calls, receipts, step < maxSteps - 1 && !meter?.final && stage !== 'summarize-stop' && stage !== 'reached')) break noCalls;
         break;
       }
       store.recordSafetyEvent('unverified_claim', conv.id);
@@ -3370,6 +3380,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       get pluginTurn() { return pluginTurn; },
       get turnContradictions() { return turnContradictions; },
       get checks() { return checks; },
+      get projectHooks() { return projectHooks; },
       get projectRefDue() { return cx.projectRefDue; }, set projectRefDue(v) { cx.projectRefDue = v; },
       get describeImage() { return describeImage; },
       get screenModel() { return screenModel; },
@@ -3420,6 +3431,9 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
         if (q) asked ??= q;
       }
     }
+    const doneNote = projectHooks?.doneStep(receipts, ownerWord);
+    if (doneNote === '') break;
+    if (doneNote) checkNote = doneNote;
     if (asked) {
       const shown = choiceText(asked, (s) => trOwner(s, app.settings.get()));
       lastAssistantId = addAssistantMessage(shown, { model, provider: provider.config.label, choice: asked }).id;

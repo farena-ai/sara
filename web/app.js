@@ -6,7 +6,7 @@ import { VideoCallView } from './video-call.js';
 import { CallApprovals } from './call-approvals.js';
 import { parse as parseMd, plainLine, toDom } from './markdown.js';
 import { PALETTE_RESETS, customAccent, paletteDefaultAccent } from './accent.js';
-import { herPictureMode, pictureMotion } from './v4-picture.js';
+import { herPictureNow, pictureMotion } from './v4-picture.js';
 import { adoptPresence, avatarConfig, configureAvatar, initAvatar, reloadVrm } from './avatar.js';
 import { currentTap, voiceTap } from './voice-tap.js';
 import { clearFaceFit, initAvatarSettings, readFaceFit } from './avatar-settings.js';
@@ -27,6 +27,7 @@ import { loadPhotoFolder } from './photo-folder.js';
 import { initRooms, loadRoomList, openRoom } from './rooms.js';
 import { initProjectMap, resetProjectMap } from './codemap.js';
 import { initWorkspaceView, loadCoAuthor } from './workspace-view.js';
+import { fillHostRows, initWorkspaceHost, loadWorkspaceHosts, runsOnWords, saveHostRows } from './workspace-host.js';
 import { initSkills, loadSkills, skillApproval } from './skills.js';
 import { initLearning, learnCard, loadLearning } from './learned-skills.js';
 import { loadWhatsAppPage } from './whatsapp.js';
@@ -75,6 +76,7 @@ import { initBizPack, openBizPack } from './bizpack.js';
 import { initHealth, loadHealthSettings, openHealth } from './health.js';
 import { openSimpleHome } from './simple-home.js'; // V5.4
 import { initPhoneCalls, loadPhoneCalls } from './phone-calls.js';
+import { initNtfy, loadNtfy } from './ntfy.js';
 import { initFamily, loadFamily, loadPlanSettings, openFamily, renderFamilyTile } from './family.js';
 import { initMessages, messagesChanged, messagesReconnected, openMessages, refreshMessagesBadge } from './messages.js';
 import { initInboxHelper, loadInboxHelper, renderInboxTile } from './inbox-helper.js';
@@ -103,7 +105,7 @@ import { initCards } from './cards.js';
 import { docCard, madeItem } from './doc-card.js';
 // T90: pictures and videos in the message itself; documents in the viewer beside the chat.
 import { downloadUrl, inlineUrl, mediaKind, mediaRow } from './media-inline.js';
-import { autoOpenOn, canView, initDocViewer, openViewer, viewerSwitched } from './doc-viewer.js';
+import { autoOpenOn, canView, canViewWs, initDocViewer, openViewer, viewerSwitched } from './doc-viewer.js';
 import { initDrop } from './drop.js';
 import { addSaveButtons, autoSaveMade, fillSaveSettings } from './save-to-pc.js';
 import { initImport, loadImport } from './import.js';
@@ -198,7 +200,7 @@ import { addToSceneAction, canonChip, initScenes, lineCanonChip, loadSceneSettin
 import { initPickup, loadPickupSettings, pickupAfterReply, pickupNotice, pickupOpen, savePickupSettings } from './pickup.js';
 import { continueOpen, initContinueHere, loadContinueSettings } from './continue-here.js';
 import { initEvals, onEvalEvent, openEvals } from './evals-view.js';
-import { renderCard, renderCards } from './result-cards.js';
+import { renderCard, renderCards, setWorkspaceOpener } from './result-cards.js';
 import { gmailApproval, gmailQuestion } from './gmail-view.js';
 import { initLook, setContextRing, setLookBusy } from './look.js';
 import { closePanel, initHerPanel, openPanel, panelConv, panelFace, panelJobs, panelMessages, panelMood, panelNow, panelOpen, togglePanel } from './her-panel.js';
@@ -691,7 +693,8 @@ function setByRoom(id, on) {
 
 async function loadProjects() {
   try {
-    state.projects = await api('/projects');
+    // G15: and where each workspace runs (the "runs on <host>" words).
+    [state.projects] = await Promise.all([api('/projects'), loadWorkspaceHosts()]);
   } catch {
     state.projects = [];
   }
@@ -1334,13 +1337,42 @@ function openProjectDialog(p, thenMove = null) {
   $('#pd-workspace-row').hidden = builtin;
   $('#pd-workspace-about').hidden = builtin;
   $('#pd-builtin-about').hidden = !builtin;
+  void fillHostRows(p, builtin);
   $('#pd-delete').disabled = builtin && p.channel?.on === true;
   if (builtin) {
     const channel = p.channel?.name ?? p.name;
     $('#pd-builtin-about').textContent = p.channel?.on ? t('This project holds the {channel} chats. Rename it here, or hide it on its page. It can be deleted once {channel} is off.', { channel }) : t('{channel} is off, so this project can be deleted. Its chats move to No project.', { channel });
   }
+  void loadProjectHooks(p);
   $('#project-dialog').showModal();
   $('#pd-name').focus();
+}
+// G18: the project's own commands (owner only; a channel project has none). Off until something is typed.
+const HOOK_FIELDS = [['afterEdit', '#pd-hook-edit'], ['beforeCommit', '#pd-hook-commit'], ['whenDone', '#pd-hook-done']];
+let projectHooksShown = null;
+async function loadProjectHooks(p) {
+  const box = $('#pd-hooks');
+  projectHooksShown = null;
+  for (const [, sel] of HOOK_FIELDS) $(sel).value = '';
+  box.hidden = Boolean(p?.builtin) || isMember();
+  box.open = false;
+  if (box.hidden || !p) return;
+  try {
+    const h = await api(`/projects/${p.id}/hooks`);
+    if (projectEditing !== p) return;
+    for (const [k, sel] of HOOK_FIELDS) $(sel).value = h[k] ?? '';
+    projectHooksShown = h;
+    box.open = HOOK_FIELDS.some(([k]) => h[k]);
+  } catch {
+    box.hidden = true;
+  }
+}
+async function saveProjectHooks(id) {
+  if ($('#pd-hooks').hidden) return;
+  const body = Object.fromEntries(HOOK_FIELDS.map(([k, sel]) => [k, $(sel).value.trim()]));
+  const was = projectHooksShown ?? { afterEdit: '', beforeCommit: '', whenDone: '' };
+  if (HOOK_FIELDS.every(([k]) => body[k] === (was[k] ?? ''))) return;
+  projectHooksShown = await api(`/projects/${id}/hooks`, { method: 'PUT', body });
 }
 $('#new-project').addEventListener('click', () => openProjectDialog(null));
 // P3FIXES: Enter in the name saves; a second press while saving does nothing (no twin projects).
@@ -1355,11 +1387,21 @@ async function saveProject() {
   $('#pd-error').textContent = '';
   const body = projectEditing?.builtin ? { name: $('#pd-name').value.trim() } : { name: $('#pd-name').value.trim(), workspace: $('#pd-workspace').value.trim() || null };
   try {
+    const wasNew = !projectEditing;
     const p = projectEditing ? await api(`/projects/${projectEditing.id}`, { method: 'PATCH', body }) : await api('/projects', { method: 'POST', body });
-    if (projectEditing) {
-      projectEditing = p;
-      saved($('#project-dialog'));
-    } else $('#project-dialog').close();
+    if (!p.builtin) await saveProjectHooks(p.id);
+    projectEditing = p;
+    // G15: where its workspace runs (the server tries that machine first; an error keeps the dialog open).
+    try {
+      await saveHostRows(p.workspace);
+    } catch (err) {
+      $('#pd-error').textContent = err.message;
+      await loadProjects();
+      renderConversations();
+      return;
+    }
+    if (!wasNew) saved($('#project-dialog'));
+    else $('#project-dialog').close();
     if (projectThenMove) await moveConversation(projectThenMove, { projectId: p.id });
     await loadProjects();
     renderConversations();
@@ -4734,7 +4776,8 @@ function renderConvSummary() {
   // here: this button is the chat's settings (mode, folder, privacy, thinking, project) and names only those.
   // T101 (C3): a chat's own thinking level shows here, quietly, only when it differs from everywhere else.
   const ownThink = c.thinking && c.thinking !== (state.providers?.thinking ?? 'balanced') ? thinkWord(c.thinking) : '';
-  const words = [c.mode === 'coding' ? t('Coding') : '', folder ? ws : '', ownThink].filter(Boolean).join(' · ') || t('Chat settings');
+  // G15: a workspace on another machine says so ("runs on web box").
+  const words = [c.mode === 'coding' ? t('Coding') : '', folder ? ws : '', runsOnWords(c.workspace), ownThink].filter(Boolean).join(' · ') || t('Chat settings');
   setConvSummary(words, words);
   chatModel.sync();
   panelConv();
@@ -4988,10 +5031,12 @@ function herOwnLook() {
 // Her picture follows her mood (or the owner's own picture).
 function setFace(st) {
   const own = st.customAvatar;
+  // T125: companion mode off: the orb is her face everywhere; her picture and the pick stay as they are.
+  const off = document.documentElement.dataset.companion === 'off';
   // V4d: Her portrait (Appearance) shows her mood pictures even when one of yours is uploaded.
-  const pic = look.get('sara.palette') === 'classic' ? (own ? 'own' : 'orb') : herPictureMode(look.get('sara.herPicture'), Boolean(own), herOwnLook());
+  const pic = herPictureNow({ companionOff: off, classic: look.get('sara.palette') === 'classic', stored: look.get('sara.herPicture'), custom: Boolean(own), ownLook: !off && herOwnLook() });
   const custom = pic === 'portrait' || pic === 'still' || pic === 'vrm' ? null : own;
-  const x = st.expression && st.expression !== 'default' ? st.expression : null;
+  const x = !off && st.expression && st.expression !== 'default' ? st.expression : null;
   // The look's version, so a new look is fetched instead of the copy the page already holds.
   const v = state.lookVersion ? `?v=${state.lookVersion}` : '';
   const avatar = custom ? `/api/sara/avatar?t=${Date.now() >> 16}` : x ? `/sara/avatar-${x}.jpg${v}` : `/sara-avatar.jpg${v}`;
@@ -5002,7 +5047,9 @@ function setFace(st) {
   document.documentElement.classList.toggle('v4-own-face', pic !== 'orb');
   document.documentElement.style.setProperty('--her-pic', `url("${avatar}")`);
   state.lastFace = st;
-  if (!look.get('sara.herPicture') && $('#ap-herpic')) $('#ap-herpic').value = pic;
+  if (!off && !look.get('sara.herPicture') && $('#ap-herpic')) $('#ap-herpic').value = pic;
+  // The Today face copied whatever picture was up when Today drew first (a reload drew her look's portrait).
+  if ($('#td-face') && $('#td-face').getAttribute('src') !== portrait) $('#td-face').src = portrait;
   panelFace({ avatar, portrait, expression: state.expression });
   // A1: how her picture moves (Classic keeps its own portrait behaviour, the orb has its own life).
   const fit = pic === 'own' ? readFaceFit() : null;
@@ -8279,9 +8326,12 @@ function companionItems(d) {
   return d.companions.map((c) => {
     // UI cleanup (wave 2): each companion with her face; a tick marks the one you're talking to.
     const b = el('button', c.current ? 'current cm-item' : 'cm-item');
-    const face = el('img', 'cm-face');
-    face.src = faceUrl(c.id);
-    face.alt = '';
+    // T125: companion mode off for her: the orb, not her picture.
+    const face = c.companionOff ? orbMount(28, { cls: 'cm-face cm-orb', name: c.name }) : el('img', 'cm-face');
+    if (!c.companionOff) {
+      face.src = faceUrl(c.id);
+      face.alt = '';
+    }
     const who = el('span', 'cm-name', c.name);
     b.append(face, who);
     // Phase 67: her model isn't on this computer while nothing may leave it.
@@ -9243,8 +9293,10 @@ function renderMcp(list) {
       const name = document.createElement('span');
       name.textContent = m.name;
       const st = document.createElement('small');
-      st.className = `st-${m.status}`;
-      st.textContent = m.status === 'ready' ? t('connected · tools: {n}', { n: m.tools.length }) : m.status;
+      // A server that only waits for its sign-in is not an error: the sign-in row says what to do.
+      const waitsForSignIn = m.status === 'error' && m.signIn?.needed && !m.signIn?.signedIn;
+      st.className = waitsForSignIn ? '' : `st-${m.status}`;
+      st.textContent = m.status === 'ready' ? t('connected · tools: {n}', { n: m.tools.length }) : waitsForSignIn ? t('Sign-in needed') : m.status;
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'ghost';
@@ -9833,6 +9885,7 @@ function showSettingsTab(page, opts = {}) {
   if (pick === 'co-phone' && !inPhoneApp(navigator.userAgent)) void renderPhoneConnect($('#reach-phone'));
   // R5: Phone calls (co-phone) and Discord's voice channel (co-discord), owner only (web/phone-calls.js).
   if ((pick === 'co-phone' || pick === 'co-discord') && !isMember()) void loadPhoneCalls();
+  if (pick === 'co-phone' && !isMember()) void loadNtfy(); // T119: ntfy, her own topic
   if (pick === 'dh-safety') void loadSafetyCheck();
   // U4.27: Shared by friends (web/market.js), under Get more.
   if (pick === 'ab-store' && typeof loadMarket === 'function') void loadMarket();
@@ -10307,6 +10360,19 @@ async function saveCoreSettings() {
   await applyLanguage($('#ui-language').value, $('#ui-language').value === 'auto' ? '' : undefined);
   if (currentLang() !== before) await rerenderAfterLanguage();
 }
+
+// T125: the companion switch saves only itself (the page's other fields are not written again), then
+// the screen starts fresh. Her picture and every other setting stay as they are.
+$('#companion-on')?.addEventListener('change', async (e) => {
+  const box = e.target;
+  try {
+    await api('/settings', { method: 'PUT', body: { companion: { on: box.checked } } });
+  } catch (err) {
+    box.checked = !box.checked;
+    return void alert(err.message);
+  }
+  globalThis.location?.reload();
+});
 
 // T62: reading a page again after a companion goes back to the main companion's choices.
 const OWN_RELOAD = { 'models-default': () => loadSettingsPages(), 'models-routes': () => renderRoutes(), 'ab-tools': () => loadTools(), 'ab-precise': () => loadPreciseSettings() };
@@ -11585,7 +11651,7 @@ async function openProjectPage(id) {
   // Phase 50: Overview first; the Map tab shows her code map of the workspace.
   resetProjectMap(d.project.workspace);
   $('#pp-title').textContent = d.project.name;
-  $('#pp-ws').textContent = builtin ? '' : d.project.workspace ? t('workspace: {name}', { name: d.project.workspace }) : t('no workspace');
+  $('#pp-ws').textContent = builtin ? '' : d.project.workspace ? [t('workspace: {name}', { name: d.project.workspace }), runsOnWords(d.project.workspace)].filter(Boolean).join(' · ') : t('no workspace');
   // Phase 108: a channel project's page: its sessions and the channel card; to-dos and notes only when it has some.
   renderChannelCard(d.project);
   $('#pp-map-tab').closest('.pp-tabs').hidden = builtin;
@@ -11662,6 +11728,7 @@ function taskRow(tk) {
 initProjectMap(() => pageProject?.workspace ?? null);
 // C13: the project page's Workspace tab and Settings → GitHub → Her commits (web/workspace-view.js).
 initWorkspaceView({ api, el, workspace: () => pageProject?.workspace ?? null, projectId: () => pageProject?.id ?? null });
+initWorkspaceHost({ api, demo: () => document.body.classList.contains('demo'), member: isMember });
 initSkills();
 initPlugins();
 // Phase 116: the split Send button, the waiting chips and the side question's card.
@@ -11675,6 +11742,8 @@ initRoutines({ api, el, openConversation: (id) => { $('#planner').close(); void 
 // E5: Read together (web/read-together.js): the Library's Read together opens beside this chat.
 initReadTogether({ api, current: () => state.currentId });
 initDocViewer({ current: () => state.currentId });
+// T121: a web page, SVG, PDF or picture she wrote opens beside the chat from its row in "Files changed".
+setWorkspaceOpener({ can: (path) => Boolean($('#dv-panel')) && !document.body.classList.contains('demo') && canViewWs(path), open: (path) => openViewer({ type: 'ws', ws: state.conv?.workspace || 'main', path, name: String(path).split('/').pop() }) });
 // E4: Watch a file (web/watches.js): Ask about this puts his own question in the message box of the watch's chat.
 // EC12: Team → Crews (web/crews.js); its chat card opens the Team dialog or the crew's chat.
 initCrews({ api, el, openConversation: (id) => openConversation(id), openTeam: () => openTeam() });
@@ -13402,6 +13471,7 @@ $('#open-evals').addEventListener('click', () => void openEvals());
 initMoments({ openAtMessage });
 // R3 (docs/ERRANDS.md): the Errands page.
 initPhoneCalls({ api });
+initNtfy({ api });
 initWorkApps({ api, el });
 initErrands({
   api,

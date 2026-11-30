@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { containerRunArgv, containerUser } from '../container.ts';
 import { egressAllowlist, engineEnv, openEgress, sandboxNode } from '../egress-run.ts';
 import { privateLocalOn } from '../net-guard.ts';
+import { hostFor, runOnHost } from '../workspace-host.ts';
 import { privatePathGuard, scrubCommandEnv } from './command-guard.ts';
 import { checkLauncher, ensureLow, ensureReadable, labelLow, lowRunEnv, prepareLowRun, type LowRun } from './low-run.ts';
 
@@ -567,6 +568,14 @@ export function refusedRun(why: string): RunResult {
  */
 export async function runCommand(command: string, workspace: string, sandbox: SandboxInfo, opts: RunOptions): Promise<RunResult> {
   if (sandbox.refuse) return refusedRun(sandbox.refuse);
+  // G15: a workspace on another machine runs its commands there (src/workspace-host.ts).
+  let host;
+  try {
+    host = hostFor(workspace);
+  } catch (err) {
+    return refusedRun((err as Error).message);
+  }
+  if (host) return runOnHost(host, command, workspace, opts);
   const allow = sandbox.network && !privateLocalOn() ? egressAllowlist() : undefined;
   if (!allow) return runPrepared(command, workspace, sandbox, opts, {});
   let eg;

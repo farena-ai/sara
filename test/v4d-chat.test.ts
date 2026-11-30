@@ -36,7 +36,8 @@ test('V4d her picture: Presence orb, Her portrait or Your picture, per device, w
   assert.equal(herPictureMode('orb', true), 'orb');
   assert.equal(herPictureMode('orb', false, true), 'orb', 'an explicit orb is kept');
   assert.equal(herPictureMode('nonsense', false), 'orb');
-  assert.match(app, /const pic = look\.get\('sara\.palette'\) === 'classic' \? \(own \? 'own' : 'orb'\) : herPictureMode\(look\.get\('sara\.herPicture'\), Boolean\(own\), herOwnLook\(\)\);/);
+  // T125: through herPictureNow (companion mode off is always the orb; test/t125-companion-orb.test.ts).
+  assert.match(app, /const pic = herPictureNow\(\{ companionOff: off, classic: look\.get\('sara\.palette'\) === 'classic', stored: look\.get\('sara\.herPicture'\), custom: Boolean\(own\), ownLook: !off && herOwnLook\(\) \}\);/);
   assert.match(app, /document\.documentElement\.classList\.toggle\('v4-own-face', pic !== 'orb'\);/);
   const css = web('v4-pages.css');
   // The ring follows her state (idle, listening, thinking, speaking) and stops with Motion off.

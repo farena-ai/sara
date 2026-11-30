@@ -72,6 +72,8 @@ const PERM = {
   // Phase 122 (WHATSAPP §4.13): a bridge hook Sara checks and hands over.
   'Receives messages from Meta at a public web address Sara gives it': () => t('Receives messages from Meta at a public web address {brand} gives it'),
   'Receives messages from Microsoft Teams at a public web address Sara gives it (Sara checks Microsoft’s signature first)': () => t('Receives messages from Microsoft Teams at a public web address {brand} gives it ({brand} checks Microsoft’s signature first)'),
+  // G14: Google Chat's hook (Sara checks Google's token for his project number).
+  'Receives messages from Google Chat at a public web address Sara gives it (Sara checks Google’s signature first)': () => t('Receives messages from Google Chat at a public web address {brand} gives it ({brand} checks Google’s signature first)'),
   'Is woken by its app on your network; checks every message with that app before reading it': () => t('Is woken by its app on your network; checks every message with that app before reading it'),
   // EC1: a named public domain (Slack) and her approvals as buttons in its chats.
   'Connects to {domain} and its subdomains (ports {ports}, always encrypted)': (p) => t('Connects to {domain} and its subdomains (ports {ports}, always encrypted)', p),
@@ -159,6 +161,8 @@ async function renderBuiltin() {
       const head = el('div', 'plg-head');
       const title = el('div', 'plg-title');
       title.append(el('strong', '', `${b.name} ${b.version}`), el('span', 'skl-desc', b.description));
+      // T119: tested with stand-in servers, not yet in one real chat on that service (src/plugins/untried.ts).
+      if (b.untried) title.append(el('span', 'muted small', t('Not yet tried for real')));
       head.append(title);
       const row = el('div', 'add-row');
       // PL2c (N14): a chat app that comes with Sara is set up on its own page, not here (one door).
@@ -689,6 +693,22 @@ function xButton(label, onClick) {
   return b;
 }
 
+/** G14: her address for Google Chat (the app's HTTP endpoint URL), made when her project number is saved. */
+async function renderGoogleChatAddress(box, companion) {
+  const s = await api(`/plugins/googlechat/setup?companion=${enc(companion)}`).catch(() => null);
+  if (!s) return;
+  const h = el('div', 'plg-field-name');
+  h.append(el('h3', '', t('Her address for Google Chat')), tipButton(t('In the Google Cloud console: Google Chat API → Configuration → Connection settings → HTTP endpoint URL, and Authentication audience: Project number.')));
+  box.append(h);
+  if (s.endpoint) {
+    const row = el('p', 'small');
+    const code = el('code', 'plg-sha', s.endpoint);
+    row.append(code, ' ', btn(t('Copy'), 'ghost', () => void navigator.clipboard?.writeText(s.endpoint).catch(() => undefined)));
+    box.append(row);
+  } else box.append(el('p', 'muted small', s.hookPath ? t('Google Chat must reach her at a public https address: give this server one first (your own domain, or Tailscale Funnel).') : t('Save her Google Cloud project number first; her address appears here.')));
+  if (s.lastCall) box.append(el('p', 'muted small', t('Google Chat last called her: {when}', { when: new Date(s.lastCall).toLocaleString() })));
+}
+
 async function renderBridgePanel(box, p, v) {
   const companion = $('#pls-companion').value;
   let view;
@@ -773,6 +793,7 @@ async function renderBridgePanel(box, p, v) {
     box.append(linked, row, codeLine, steps);
   }
   if (v.bridge.threads) renderSenderCheck(box, p, view, companion);
+  if (p.id === 'googlechat') await renderGoogleChatAddress(box, companion);
   if (v.bridge.places && v.bridge.groups?.length) {
     const gh = el('div', 'plg-field-name');
     gh.append(el('h3', '', t('Groups')), tipButton(t("She answers in this group when she's called. Groups you're not in start off, so nobody can add her to a group and use her.")));

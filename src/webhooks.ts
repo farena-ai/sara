@@ -56,6 +56,7 @@ import {
   type VerifyKind,
 } from './webhook-verify.ts';
 import { BotFrameworkAuth } from './plugins/botframework-auth.ts';
+import { GoogleChatAuth } from './plugins/google-chat-auth.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const HOOK_CHANNEL = 'webhook';
@@ -461,6 +462,8 @@ export interface ManagerOptions {
   onBridge?: (h: Hook) => void;
   /** EC7: the Bot Framework JWT check for Teams bridge hooks (tests give a loopback stand-in). */
   botFramework?: BotFrameworkAuth;
+  /** G14: the Google JWT check for Google Chat bridge hooks (tests give a loopback stand-in). */
+  googleChat?: GoogleChatAuth;
   /** C4: every accepted delivery, for the "When this happens" triggers that name this hook. */
   /** G12: also the parsed body, how it was signed and the hook's companion (a pull request review reads them). */
   onAccepted?: (d: { hookId: string; deliveryId: string | null; event: string; text: string; body?: unknown; verify?: VerifyKind; app?: AppContext }) => void;
@@ -494,7 +497,7 @@ const vaultKey = (id: string) => `webhook:${id}`;
 const verifyKey = (id: string) => `webhook:${id}:verify`;
 const urlKey = (id: string) => `webhook:${id}:url`;
 /** The plugin's name on the locked row (Settings → Webhooks). */
-const PLUGIN_HOOK_NAMES: Record<string, string> = { whatsapp: 'WhatsApp', imessage: 'iMessage', teams: 'Microsoft Teams' };
+const PLUGIN_HOOK_NAMES: Record<string, string> = { whatsapp: 'WhatsApp', imessage: 'iMessage', teams: 'Microsoft Teams', googlechat: 'Google Chat' };
 const outKey = (id: string) => `webhook-out:${id}`;
 
 export class HookManager {
@@ -550,7 +553,7 @@ export class HookManager {
     const name = cleanName(input.name);
     if (!name) throw new HttpError(400, 'Name the webhook (for example "GitHub CI").');
     const sender = (['github', 'stripe', 'home-assistant', 'other'] as const).find((s) => s === input.sender) ?? 'other';
-    const verifyKind = (VERIFY_KINDS as readonly string[]).includes(String(input.verify)) && input.verify !== 'meta' && input.verify !== 'botframework' ? (input.verify as VerifyKind) : sender === 'github' ? 'github' : sender === 'stripe' ? 'stripe' : sender === 'home-assistant' ? 'header' : 'standard';
+    const verifyKind = (VERIFY_KINDS as readonly string[]).includes(String(input.verify)) && input.verify !== 'meta' && input.verify !== 'botframework' && input.verify !== 'google' ? (input.verify as VerifyKind) : sender === 'github' ? 'github' : sender === 'stripe' ? 'stripe' : sender === 'home-assistant' ? 'header' : 'standard';
     const preset = typeof input.preset === 'string' ? presetById(input.preset) : undefined;
     const action = cleanAction(input.action ?? { kind: 'tell', ...(preset ? { template: preset.template } : {}) });
     this.#checkAction(verifyKind, action, input.allowRuns === true);
@@ -667,7 +670,7 @@ export class HookManager {
    * goes to the hook's vault entry (only Sara's signature check reads it; the plugin never has it);
    * Sara makes the verify token (128 bits). A second call with `appSecret` replaces the secret only.
    */
-  ensureBridgeHook(plugin: string, companion: string, appSecret?: string, kind: 'meta' | 'url' | 'botframework' = 'meta'): { hook: Hook; path: string; verifyToken: string; created: boolean } {
+  ensureBridgeHook(plugin: string, companion: string, appSecret?: string, kind: 'meta' | 'url' | 'botframework' | 'google' = 'meta'): { hook: Hook; path: string; verifyToken: string; created: boolean } {
     let h = this.bridgeHookFor(plugin, companion);
     // Phase 122 part 3 (BRIDGES4 B1): a hook of the other kind is made again (its old URL stops working).
     if (h && h.verify !== kind) {
@@ -877,14 +880,14 @@ export class HookManager {
       return this.#answer(res, 413, { error: 'Too big (256 KB at most)' });
     }
     // EC7: a Teams hook in private local mode fetches no keys and reads nothing (Teams tries again).
-    if (hook.verify === 'botframework' && privateLocalOn()) {
+    if ((hook.verify === 'botframework' || hook.verify === 'google') && privateLocalOn()) {
       this.store.log({ hookId: hook.id, verdict: 'error', deliveryId: null, sender: ip, event: 'activity', size: raw.length, body: null, result: { error: 'private local mode is on' } });
       res.writeHead(503, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60', ...SECURITY_HEADERS });
       return void res.end(JSON.stringify({ error: 'Not now' }));
     }
     // The signature, over the raw bytes, before anything parses them (EC7: a Teams hook's Bot
     // Framework token is in the header; only the activity's channelId and serviceUrl are read for it).
-    const v = hook.verify === 'botframework' ? await this.#botFramework(raw, req.headers, hook) : verify(hook.verify, raw, req.headers, this.opts.vault.get(vaultKey(hook.id)), Math.floor(nowMs / 1000));
+    const v = hook.verify === 'botframework' ? await this.#botFramework(raw, req.headers, hook) : hook.verify === 'google' ? await this.#googleChat(req.headers, hook) : verify(hook.verify, raw, req.headers, this.opts.vault.get(vaultKey(hook.id)), Math.floor(nowMs / 1000));
     if (!v.ok) {
       this.store.log({ hookId: hook.id, verdict: 'bad-signature', deliveryId: null, sender: ip, event: event0, size: raw.length, body: null, result: { error: v.why ?? 'bad signature' } });
       this.store.count(hook.id, 'rejected');
@@ -934,8 +937,11 @@ export class HookManager {
       try {
         const parsed = JSON.parse(raw.toString('utf8')) as unknown;
         // EC7: a Teams activity is one delivery, its id the key.
-        const aid = hook.verify === 'botframework' ? (parsed as { id?: unknown } | null)?.id : undefined;
-        ids = hook.verify === 'botframework' ? (typeof aid === 'string' && aid.length <= 200 ? [aid] : []) : metaDeliveryIds(parsed);
+        // G14: a Google Chat event is one delivery: its message (or the click and its time) is the key.
+        const ev = parsed as { message?: { name?: unknown }; eventTime?: unknown; type?: unknown; user?: { name?: unknown } } | null;
+        const gid = hook.verify === 'google' ? (ev?.type === 'MESSAGE' ? ev?.message?.name : `${String(ev?.type ?? '')}:${String(ev?.user?.name ?? '')}:${String(ev?.eventTime ?? '')}`) : undefined;
+        const aid = hook.verify === 'botframework' ? (parsed as { id?: unknown } | null)?.id : gid;
+        ids = hook.verify === 'botframework' || hook.verify === 'google' ? (typeof aid === 'string' && aid.length <= 200 ? [aid] : []) : metaDeliveryIds(parsed);
       } catch {
         ids = [];
       }
@@ -943,7 +949,7 @@ export class HookManager {
     const deliveryId = ids.length ? sha256Hex(ids.join(',')).slice(0, 40) : null;
     if (deliveryId && this.store.seen(hook.id, deliveryId)) {
       this.store.log({ hookId: hook.id, verdict: 'duplicate', deliveryId, sender: ip, event: 'messages', size: raw.length, body: null, result: { ids: ids.length } });
-      return this.#answer(res, 200, { ok: true });
+      return this.#answer(res, 200, hook.verify === 'google' ? {} : { ok: true });
     }
     const unavailable = (why: string) => {
       this.store.log({ hookId: hook.id, verdict: 'error', deliveryId: null, sender: ip, event: 'messages', size: raw.length, body: null, result: { error: why, ids: ids.length } });
@@ -958,7 +964,7 @@ export class HookManager {
     this.store.log({ hookId: hook.id, verdict: 'accepted', deliveryId, sender: ip, event: 'messages', size: raw.length, body: null, result: { ids: ids.length, action: 'bridge' } });
     this.store.count(hook.id, 'accepted');
     this.opts.onBridge?.(hook);
-    return this.#answer(res, 200, { ok: true });
+    return this.#answer(res, 200, hook.verify === 'google' ? {} : { ok: true });
   }
 
   /** EC7: the Bot Framework token of a Teams hook (audience = the App ID kept as the hook's sender secret). */
@@ -977,6 +983,16 @@ export class HookManager {
     return auth.check(Array.isArray(header) ? header[0] : header, act, appId);
   }
   #bf?: BotFrameworkAuth;
+
+  /** G14: the Google token of a Google Chat hook (audience = the project number kept as the hook's sender secret). */
+  async #googleChat(h: IncomingMessage['headers'], hook: Hook): Promise<{ ok: boolean; why?: string; deliveryId?: string }> {
+    const project = this.opts.vault.get(vaultKey(hook.id));
+    if (!project) return { ok: false, why: 'this hook has no project number yet (type it in the Google Chat settings)' };
+    const auth = (this.#gc ??= this.opts.googleChat ?? new GoogleChatAuth());
+    const header = h.authorization;
+    return auth.check(Array.isArray(header) ? header[0] : header, project);
+  }
+  #gc?: GoogleChatAuth;
 
   /**
    * Phase 122 part 3 (BRIDGES4 §3.1 B2, the doorbell rule): an unsigned bridge hook (kind `url`,

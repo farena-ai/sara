@@ -24,7 +24,7 @@
 
 **Update:** on a Linux server `sudo sara update` (backs up first, rolls back if she doesn't answer) · Docker: `sudo git pull && sudo docker compose up -d --build` · Windows and Mac apps: Settings → Privacy & system → Updates · Android: Google Play. [Upgrading](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.60.0, [See any file, plan first, longer coding runs](https://github.com/farena-ai/sara/releases/tag/v3.60.0). She can look at pictures, PDFs, Office files and notebooks in a project, plans before she changes anything if you ask, and keeps going until the job is done. Sign in to hosted tool servers, review pull requests, and code in your own folder from the terminal. [See what changed](#whats-new)
+> **Status:** 3.61.0, [A skill's own model, workspaces anywhere](https://github.com/farena-ai/sara/releases/tag/v3.61.0). Tell her which model a skill should run on and it runs there every time. A project can live on another machine. Pages she makes open beside the chat, project commands run after edits, and with Companion mode off she is the orb in your colours. [See what changed](#whats-new)
 >
 > Windows installer: unsigned ([SmartScreen guidance](docs/INSTALL.md)). The macOS release process requires signed and notarized downloads; each build is qualified separately. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [home-screen web app](docs/PHONE.md).
 
@@ -164,20 +164,21 @@ Recent releases · 6 November 2026. [Full changelog](CHANGELOG.md) · [All downl
 
 | Release | What changed for you |
 |---|---|
+| **[3.61.0](https://github.com/farena-ai/sara/releases/tag/v3.61.0)** | **A skill's own model, workspaces anywhere** — A skill's own model (in plain words or on the skill page); a project's workspace on another machine over SSH or in a container; workspace pages, SVGs, PDFs and pictures open in the viewer; project commands after each edit, before each commit and when she's done; Mattermost, Google Chat and ntfy; Companion mode easier to find, and the orb in your colours when it is off. |
 | **[3.60.0](https://github.com/farena-ai/sara/releases/tag/v3.60.0)** | **See any file, plan first, longer coding runs** — Any workspace file readable (pictures, PDF, Word, Excel, PowerPoint, EPUB, notebooks) and look_at screenshots; 120-step coding turns on no-cost models for new installs; a live task list and Plan first; several edits in one step and find_files; jobs she can type into; code_rename and quick fixes; review_pr; MCP sign-in; sara-chat run and sara-chat code; chat export and Claude Code / Codex move-in; skills fixed right after a failed step. |
 | **[3.59.0](https://github.com/farena-ai/sara/releases/tag/v3.59.0)** | **Her name and the app's name, kept apart** — The app's name is its own word, never her name (708 sentences and their translations); her name in the parents' message, Siri, push and chat-app texts, the check-up and the wake phrase; the public card with her name hidden says Sara assistant; commits by a companion named Sara carry her name; Forget reaches notes files she wrote herself. |
 | **[3.58.0](https://github.com/farena-ai/sara/releases/tag/v3.58.0)** | **Check your model, chats never stored, holidays** — Model check-up (Settings → Which model does what): about 24 short tests, a plain report, a model to try instead; Never stored chats; a chat's own thinking level in its header; Calendar holidays for 12 countries and touch drag; one page header, even spacing, 44 px phone taps; Firefox and Safari fixes; steadier evals and a receipt check that catches twice as much. |
-| **[3.57.0](https://github.com/farena-ai/sara/releases/tag/v3.57.0)** | **A calendar of everything she knows for you** — Calendar under Planner: month, week, day and list views of every calendar, to-do, reminder, bill, birthday, leave-by, package and trip; colour per kind with a legend that filters; add, edit, delete and drag with undo; search, .ics export, print, Ask her about this day. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara knows who you're linked with, and names follow renames](docs/MESSAGES.md)** — Linked friends awareness (names, unread counts, times, request kinds; never message text; switch in Messages settings); one friend-name lookup for all friend tools; signed rename events with "formerly" names for 30 days; Rename in a chat's Options. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Settings and the new windows open again](docs/MONEY.md)** — Settings, Health, Family and every window after Money open again; a test now checks every window in the page is closed. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Earlier 2.6x releases</b>: 3.56.1 back to 2.61.5</summary>
+<summary><b>Earlier 2.6x releases</b>: 3.57.0 back to 2.61.5</summary>
 
 | Release | What changed for you |
 |---|---|
+| **[3.57.0](https://github.com/farena-ai/sara/releases/tag/v3.57.0)** | **A calendar of everything she knows for you** — Calendar under Planner: month, week, day and list views of every calendar, to-do, reminder, bill, birthday, leave-by, package and trip; colour per kind with a legend that filters; add, edit, delete and drag with undo; search, .ics export, print, Ask her about this day. |
 | **[3.56.1](https://github.com/farena-ai/sara/releases/tag/v3.56.1)** | **Quieter checks and a wider chat** — The receipt check shows only clear misses, as one grey line (setting: Show unmatched claims); the chat uses its width beside the viewer with a draggable divider; no "Done" line on plain Discord and Telegram replies. |
 | **[3.56.0](https://github.com/farena-ai/sara/releases/tag/v3.56.0)** | **Pictures and videos in the chat, documents beside it** — Pictures and videos inline with a lightbox; a viewer beside the chat for web pages, Markdown, PDF, text, code and Word; her web pages run in a sandbox with the internet off unless you allow it; the receipt check knows what her tools made, work from another chat and things in her Library. |
 | **[3.55.0](https://github.com/farena-ai/sara/releases/tag/v3.55.0)** | **Every companion has her own connections** — Her own Discord and Telegram bots and chat plugins; her own email, calendars, Google, Spotify, GitHub, Home Assistant and phone line (Share with for yours); moved-in models stay hers; Tailscale in Apps and services with her own device, an easy install, a self-checking checklist and Update Tailscale. |

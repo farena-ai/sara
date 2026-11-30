@@ -30,7 +30,7 @@ export const SETTINGS_KEYWORDS = {
   'models-providers': ['model providers', 'providers', 'plans'],
   'dh-data': ['export and import', 'export', 'import'],
   'dh-movein': ['move in', 'import hermes', 'import openclaw', 'hermes agent', 'openclaw', 'migrate', 'old assistant'],
-  'you-about': ['use path', 'company or coding', 'language', 'time zone'],
+  'you-about': ['use path', 'company or coding', 'language', 'time zone', 'companion mode', 'companion side', 'turn off companion', 'companion off', 'work assistant', 'assistant only', 'just an assistant', 'no personality', 'personality off'],
   'you-appearance': ['appearance', 'theme', 'palette', 'dark mode', 'light mode', 'night', 'day', 'colour', 'color', 'accent', 'high contrast', 'classic', 'compact', 'density', 'font size', 'portrait', 'decoration', 'glass', 'glow', 'blur', 'text size', 'sessions shown', 'reset look', 'look and feel', 'accessibility', 'dyslexia', 'reduce motion', 'large layout', 'line focus', 'screen reader', 'easier reading'],
   'you-knows': ['what sara knows', 'what she knows', 'facts', 'about me', 'my world', 'deductible', 'lease', 'renewal', 'expiry', 'warranty', 'ask your documents', 'not true', 'forget'],
   'you-details': ['my details', 'details', 'address', 'shipping address', 'phone number', 'sizes', 'shoe size', 'vehicle', 'vin', 'license plate', 'insurance', 'policy number', 'loyalty', 'rewards number', 'emergency contact', 'employer', 'fill forms', 'web forms', 'store checks', 'my browser'],

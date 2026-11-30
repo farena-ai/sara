@@ -27,7 +27,7 @@ const web = async (f: string): Promise<Any> => import(pathToFileURL(join(ROOT, '
 
 // ---- The lists as they were written out by hand in 3.57.0 ----
 const OLD_VIEW_TITLES = { chat: 'Chat', today: 'Today', planner: 'Planner', calendar: 'Calendar', 'planner-reminders': 'Planner → Reminders', 'planner-repeats': 'Planner → Repeats', 'planner-routines': 'Planner → Routines', memory: 'Memory', library: 'Library', scrapbook: 'Scrapbook', moments: 'Our moments', story: 'Your story', team: 'Team', findings: 'Findings', evals: 'Evals' };
-const OLD_COMPANION_KEYS = ['persona', 'voice', 'adultMode', 'memory', 'proactive', 'calls', 'briefing', 'weeklyReview', 'leaveBy', 'disclosureAcceptedAt', 'photos', 'wardrobe', 'faceLock', 'companionModel', 'story', 'moments', 'presence', 'skillLearning', 'plugins', 'agenda', 'usePath', 'companion', 'workProfile', 'appearance', 'exclusivity', 'aliveAuto', 'discord', 'telegram', 'chats', 'ownProviders', 'home', 'phoneCalls'];
+const OLD_COMPANION_KEYS = ['persona', 'voice', 'adultMode', 'memory', 'proactive', 'calls', 'briefing', 'weeklyReview', 'leaveBy', 'disclosureAcceptedAt', 'photos', 'wardrobe', 'faceLock', 'companionModel', 'story', 'moments', 'presence', 'skillLearning', 'plugins', 'agenda', 'usePath', 'companion', 'workProfile', 'appearance', 'exclusivity', 'aliveAuto', 'discord', 'telegram', 'chats', 'ownProviders', 'home', 'phoneCalls', /* T119 */ 'ntfy'];
 const OLD_INHERIT_KEYS = ['routes', 'defaultModel', 'defaultProviderId', 'defaultFallbacks', 'autoJobs', 'fallbackAfterSec', 'modelAutoSwitch', 'thinking', 'lookFirst', 'precise', 'toolPermissions', 'mcpPolicy'];
 const OLD_OWNER_SETTINGS = ['providers', 'prices', 'mcpServers', 'search', 'offsite', 'backup', 'discord', 'telegram', 'chats', 'home', 'githubWatch', 'helpers', 'teamLimits', 'jobBudget', 'turnBudgets', 'longRuns', 'sandboxGate', 'securityPass', 'threatModel', 'redteam', 'computerUse', 'evalSchedule', 'shellNetwork', 'isolation', 'egress', 'modelLists', 'modelAutoSwitch', 'safetyClassifier', 'claimJudge', 'toolPermissions', 'mcpPolicy', 'alexa', 'presence', 'libraryLimits', 'plugins', 'a2a', 'hooks', 'safetyCheck', 'lean', 'store', 'wakeServer'];
 const OLD_DESTS = ['today', 'planner', 'calendar', 'errands', 'goals', 'trips', 'money', 'bizpack', 'health', 'family', 'msgs', 'memory', 'library', 'scrapbook', 'moments', 'story', 'team', 'findings', 'evals', 'addons'];
@@ -135,7 +135,7 @@ test('D3.7 feature routes: each family goes to its own route file, made once wit
   assert.deepEqual(seen, [['fake'], ['fake2', 'x']]);
   // The real registry: every family belongs to one feature only.
   const fams = FEATURES.flatMap((f) => f.routes?.families ?? []);
-  assert.deepEqual([...fams].sort(), ['calendar', 'read-together', 'tailscale']);
+  assert.deepEqual([...fams].sort(), ['calendar', 'ntfy', 'read-together', 'tailscale']);
   assert.equal(new Set(fams).size, fams.length);
 });
 

@@ -1,4 +1,4 @@
-# Slack (unreleased, EC1)
+# Slack (EC1; not yet tried with a real workspace)
 
 Talk to her in **Slack**: in her DMs, and in the channels you choose when someone mentions her. You
 create a small Slack app of your own from a manifest the Slack card shows; it's free and takes about 10
@@ -6,7 +6,9 @@ minutes. There is no Sara account, relay or hub in between, and **no public addr
 Mode* lets Sara connect out to Slack over a WebSocket, so nothing on the internet has to reach Sara. The
 design is [ops/EC1_DESIGN.md](ops/EC1_DESIGN.md).
 
-Slack comes with Sara as a plugin and stays **off until you add it**.
+Slack comes with Sara as a plugin and stays **off until you add it**. It passes every bridge test against a
+stand-in Slack (DMs, threads, channels, files, the progress message and the Allow / Deny buttons); the
+first chat with a real Slack workspace is still to come, so its card says *Not yet tried for real*.
 
 ## What you need
 

@@ -248,6 +248,9 @@
   "project-checkpoints": {
     "1": "ea420fb435e7f899"
   },
+  "project-hooks": {
+    "1": "5380f65ad33b50aa"
+  },
   "projectknow": {
     "1": "a99cbf3debbfe212"
   },
@@ -319,6 +322,9 @@
   },
   "skill-learning": {
     "1": "4c9a341ac51fff9c"
+  },
+  "skill-models": {
+    "1": "a5b6d69e89885c1c"
   },
   "skill-store": {
     "1": "4abfcdeaa4c5e5f0"

@@ -3,6 +3,7 @@
  * (`runToolCall`, Z3), and what it reads from its turn (`ToolCallEnv`). Moved unchanged out of
  * src/chat.ts; runTurnInner fills the env with getters over its own variables.
  */
+import { hostLabel } from './workspace-host.ts';
 import { toolAlias } from './tool-alias.ts';
 import { audit } from './audit-trail.ts';
 import { policy } from './policy-profile.ts';
@@ -25,6 +26,7 @@ import { RUN_CODE, CodeRun, codeOutput } from './code-mode.ts';
 import { familyOf, FIND_TOOLS, schemaHint, argErrorHint, writeLoad, type TurnTools } from './lean.ts';
 import { CHANGES_FILES } from './codemap/tools.ts';
 import { TurnChecks, type ChecksCard } from './diagnostics.ts';
+import type { ProjectHookTurn } from './project-hooks.ts';
 import { type Conversation, type StoredMessage, type Store } from './store.ts';
 import { PluginTurn, type PluginCard, type PluginEvent } from './hooks.ts';
 import { type Receipt } from './receipts.ts';
@@ -118,6 +120,8 @@ export interface ToolCallEnv {
   readonly pluginTurn: PluginTurn | undefined;
   readonly turnContradictions: Map<string, Contradiction[]>;
   readonly checks: TurnChecks | undefined;
+  /** G18: the project's own commands after edits, before commits and when she's done (src/project-hooks.ts). */
+  readonly projectHooks: ProjectHookTurn | undefined;
   projectRefDue: boolean;
   // Pictures and screens
   readonly describeImage: ((img: ImageData) => Promise<string | undefined>) | undefined;
@@ -158,6 +162,9 @@ export async function* runToolCall(env: ToolCallEnv, call: ToolCall, callIdx: nu
   const tool = env.tools.find(t => t.spec.name === call.name) ?? env.app.tools.get(call.name);
   let summary = env.app.redactor.redact(tool?.summarize(call.arguments) ?? call.name);
   if (SESSION_TOOLS.has(call.name) || call.name === SCENE_CANON_TOOL) summary = trOwner(summary, env.app.settings.get());
+  // G15: a change or command in a workspace on another machine says where (the step and its approval card).
+  const onHost = tool && !env.opts.editor && (tool.runsCommands || SNAPSHOT_TOOLS.has(call.name) || call.name.startsWith('git')) ? hostLabel(env.wsDir) : undefined;
+  if (onHost) summary = `${summary} · on ${onHost}`;
   const shownArgs = env.app.redactor.redactValue(call.arguments);
   // C8: a paid tool's price tag (none for free tools: their step is unchanged).
   const price = tool ? priceTagFor({ settings: env.app.settings.get(), tool }, call.name) : undefined;
@@ -479,15 +486,20 @@ export async function* runToolCall(env: ToolCallEnv, call: ToolCall, callIdx: nu
         output = env.signal.aborted ? 'Cancelled.' : timedOut ? NOT_IN_TIME : spendNote ? spendNote : pluginDeny ? `Stopped by the plugin ${pluginDeny.name}: ${pluginDeny.reason}` : redteamNote ? redteamNote : stopFor ? declinedOutput(stopFor, env.ownerWord) : advisoryStop ? declinedInstallOutput(advisoryStop) : 'The owner declined this action.';
       } else {
         admit();
-        if ((SNAPSHOT_TOOLS.has(call.name) || lspWrites(call.name, call.arguments)) && env.conv.mode !== 'coding' && !env.opts.replay) {
+        // G15: on another machine a snapshot is the only way back, so coding chats there get one too.
+        const elsewhere = hostLabel(env.wsDir);
+        if ((SNAPSHOT_TOOLS.has(call.name) || lspWrites(call.name, call.arguments)) && (env.conv.mode !== 'coding' || elsewhere) && !env.opts.replay) {
           try {
-            snapshotId = env.app.snapshots.take(env.conv.workspace, env.wsDir, summary, env.conv.id).id;
+            snapshotId = elsewhere ? (await env.app.snapshots.takeAny(env.conv.workspace, env.wsDir, summary, env.conv.id, env.signal)).id : env.app.snapshots.take(env.conv.workspace, env.wsDir, summary, env.conv.id).id;
           } catch (err) {
             snapshotNote = `\n[workspace snapshot skipped: ${(err as Error).message}]`;
           }
         }
         admit();
         ranTool = true;
+        // G18: "Before each commit run …" first, through the same path as her own commands; a failure stops the commit.
+        const preCommit = env.projectHooks && call.name === 'git_commit' ? yield* env.projectHooks.beforeCommit(call, (c) => runToolCall(env, c, -1, call.id)) : undefined;
+        if (preCommit === 'end') return 'end';
         env.checks?.before(call.name, call.arguments);
         if (!env.opts.replay) tlBefore = timelineBefore(env.app, call.name, call.arguments);
         // Interrupt now: a read-only call may be cancelled; a command may be stopped by the owner
@@ -500,6 +512,7 @@ export async function* runToolCall(env: ToolCallEnv, call: ToolCall, callIdx: nu
           // EC14: in an editor turn her file and command tools run in the editor, after the checks above.
           const editorAsk = call.name !== RUN_CODE && env.opts.editor && EDITOR_TOOLS.has(call.name) ? editorCalls.open(env.conv.id, env.signal) : undefined;
           if (editorAsk) yield { type: 'editor_call', callId: editorAsk.id, id: call.id, name: call.name, summary, args: call.arguments, approved: explicitlyApproved };
+          if (preCommit?.fail) throw new ToolError(preCommit.fail);
           if (call.name === RUN_CODE && !parent) {
             // EC21: the script's calls come back through oneCall (the same path as hers).
             const r = yield* env.codeCall(call);
@@ -574,6 +587,7 @@ export async function* runToolCall(env: ToolCallEnv, call: ToolCall, callIdx: nu
               };
             })() } : {}),
           });
+          if (preCommit?.note) output = `${preCommit.note}\n${output}`;
           if (tried && sbDecision === 'ran') output = `[tried in a sandbox copy first: ${changesLine(tried.changes)}; the owner chose to run it for real]\n${output}`;
         } catch (err) {
           status = 'error';
@@ -610,6 +624,12 @@ export async function* runToolCall(env: ToolCallEnv, call: ToolCall, callIdx: nu
   }
   // Phase 50: files may have changed: the code map looks again (in the background).
   if (scopeValid && status !== 'denied' && CHANGES_FILES(call.name) && !env.opts.replay) env.app.codemap?.touch(env.wsDir);
+  // G18: "After each edit run …": once for this edit call, before the checks (they see a formatter's change).
+  if (env.projectHooks && ranTool && status === 'ok' && scopeValid && !env.signal.aborted) {
+    const hooked = yield* env.projectHooks.afterEdit(call, env.wsDir, (c) => runToolCall(env, c, -1, call.id));
+    if (hooked === 'end') return 'end';
+    if (hooked) output = `${output}\n\n${hooked}`;
+  }
   // Phase 120 (PRECISE §4.4, §4.6): after the step's last file-changing call, the project's own
   // checker; its block is part of this result (scrubbed and stored with it, so replays and the run
   // record see the same). A first edit in a project still at Ask gets the card instead.

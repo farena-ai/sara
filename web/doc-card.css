@@ -83,7 +83,9 @@
 /* T90: the document card's small live picture (web/doc-viewer.js docThumb): the page itself, shrunk. */
 .doc-thumb { position: relative; display: block; width: 100%; height: 150px; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface-0); cursor: pointer; }
 .doc-thumb iframe { position: absolute; top: 0; left: 0; width: 400%; height: 400%; transform: scale(0.25); transform-origin: 0 0; border: 0; pointer-events: none; }
-.doc-card[data-format="pdf"] .doc-thumb { display: none; }
+/* T121: a PDF shows the top of its first page at its own size (the browser's viewer, no toolbar); none where the browser has no PDF viewer. */
+.doc-thumb.doc-thumb-pdf iframe { width: 100%; height: 100%; transform: none; }
+.doc-thumb.doc-thumb-none { display: none; }
 
 /* T90: the viewer beside the chat (web/doc-viewer.js), the same pattern as Read together (persist.css). */
 .dv-panel { display: flex; flex-direction: column; gap: var(--s-1); width: min(860px, calc(100% - 24px)); margin: 0 auto var(--s-15); padding: var(--s-15) var(--s-25); box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface-2); }

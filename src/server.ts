@@ -121,6 +121,7 @@ import { createInboxRoutes } from './routes/inbox.ts';
 import { createWaitingRoutes } from './routes/waiting.ts';
 import { createWatchRoutes } from './routes/watches.ts';
 import { familyScreenRoutes } from './family-screen.ts';
+import { serveWsView } from './documents/workspace-view.ts';
 import { createMessagesRoutes } from './routes/messages.ts';
 import { createSupportRoutes, handleSupportPeer } from './routes/support.ts';
 import { createRemoteRepairRoutes, handleRepairPeer } from './routes/remote-repair.ts';
@@ -1795,6 +1796,8 @@ export function createSaraServer(opts: ServerOptions): Server {
     if (a === 'shortcuts' && (await shortcutRoutes.publicRoutes(req, res, method, parts)) !== NEXT) return;
     // W4.5: the family screen's own token is its credential, for /api/family-screen/* only (src/family-screen.ts).
     if (a === 'family-screen') return familyScreenRoutes(app, req, res, method, parts, clientIp(req, opts.trustProxy));
+    // T121: a workspace page in the viewer and the files beside it; its unguessable key is the credential (src/documents/workspace-view.ts).
+    if (a === 'wsview' && !opts.demo && !opts.member) return serveWsView(req, res, method, parts);
     // C15: the asking device checks its own request before (and after) it is signed in.
     if (await gate.publicRoutes(req, res, method, parts)) return;
     if (!isAuthed(req)) {

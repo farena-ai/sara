@@ -32,7 +32,7 @@ export interface ChannelProject {
 }
 
 /** Display names of the chat services plugins are expected to bring (§5.2); others use the plugin's name. */
-const PLUGIN_NAMES: Readonly<Record<string, string>> = { whatsapp: 'WhatsApp', signal: 'Signal', line: 'LINE', imessage: 'iMessage', matrix: 'Matrix', slack: 'Slack', messenger: 'Messenger', sms: 'SMS', teams: 'Teams', wechat: 'WeChat', viber: 'Viber', threema: 'Threema', irc: 'IRC', xmpp: 'XMPP' };
+const PLUGIN_NAMES: Readonly<Record<string, string>> = { whatsapp: 'WhatsApp', signal: 'Signal', line: 'LINE', imessage: 'iMessage', matrix: 'Matrix', slack: 'Slack', mattermost: 'Mattermost', googlechat: 'Google Chat', messenger: 'Messenger', sms: 'SMS', teams: 'Teams', wechat: 'WeChat', viber: 'Viber', threema: 'Threema', irc: 'IRC', xmpp: 'XMPP' };
 const titleCase = (s: string) => s.split('-').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
 
 /** §5.2: the channel project a channel's sessions belong to (undefined = not a bridge: they stay where the owner puts them). */

@@ -14,6 +14,7 @@ import { MAX_JOB_MS } from '../jobs.ts';
 import { nativeOf, runCommand, type Bind } from './sandbox.ts';
 import { clip, num, str, ToolError, type Tool, type ToolContext } from './types.ts';
 import { resolveInside } from './workspace.ts';
+import { hostFor } from '../workspace-host.ts';
 import { cleanBudget, type UsageNumbers } from '../usage.ts';
 import { PROVIDER_PRESETS } from '../providers/registry.ts';
 import { coAuthorOf, withCoAuthor } from '../coding-depth.ts';
@@ -45,7 +46,8 @@ export async function git(ctx: ToolContext, args: string[], opts: { env?: Record
   if (a[0] === '-C') {
     const real = resolveInside(ctx.workspaceDir, a[1] ?? '.');
     const rel = relative(ctx.workspaceDir, real).split(sep).join('/') || '.';
-    a[1] = ctx.sandbox.mode === 'bwrap' || ctx.sandbox.mode === 'container' ? `/workspace/${rel}` : real;
+    // G15: on another machine the command starts in the workspace folder there: the path from it.
+    a[1] = hostFor(ctx.workspaceDir) ? rel : ctx.sandbox.mode === 'bwrap' || ctx.sandbox.mode === 'container' ? `/workspace/${rel}` : real;
   }
   const r = await runCommand(`git ${[...GIT_SAFE, ...(opts.extra ?? []), ...a].map(shq).join(' ')}`, ctx.workspaceDir, { ...ctx.sandbox, network: opts.network ?? false }, {
     timeoutMs: opts.timeoutMs ?? 60_000,

@@ -259,8 +259,16 @@ export class PushService {
   /** The companion's name and pronouns (set by main.ts): notification titles are built-in words about her. */
   who?: () => Identity;
 
+  /** T119: each note also goes to her own push-only channels (main.ts: ntfy, routed by the chat's companion). */
+  onNote?: (title: string, text: string, conversationId: string) => void;
+
   /** A note for the owner (approval needed, long job done); text only if previews are on. */
   async notifyOwner(title: string, text: string, conversationId: string, tag: string, act?: ActItem): Promise<void> {
+    try {
+      this.onNote?.(title, text, conversationId);
+    } catch {
+      /* a push-only channel never stops the notification */
+    }
     const t = text.replace(/\s+/g, ' ').trim();
     const body = this.settings.preview ? (t.length > 180 ? `${t.slice(0, 177)}…` : t) : this.#tr('Open the app to see it.');
     // A title written for Sara ("She learned something new") names a renamed companion; the body may
