@@ -78,7 +78,8 @@
 /* S10: one line on top; rows that override it stand out in the accent. */
 .jobs-default-line { margin: 0 0 var(--s-2); font-weight: 600; color: var(--text-1); }
 .jobs-default-line:empty { display: none; }
-.job-row.job-own { border-color: var(--accent-solid); box-shadow: inset 0 0 0 1px var(--accent-solid); }
+/* T178: the frame keeps its label and buttons off its edge, and two framed rows don't touch. */
+.job-row.job-own { border-color: var(--accent-solid); box-shadow: inset 0 0 0 1px var(--accent-solid); padding-inline: var(--s-3); margin-block: var(--s-1); border-radius: var(--r-control); }
 .usage-lead { margin: 0 0 var(--s-1); font-size: 16px; font-weight: 600; color: var(--text-1); }
 .usage-lead:empty { display: none; }
 

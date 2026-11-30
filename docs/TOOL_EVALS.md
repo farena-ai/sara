@@ -39,6 +39,13 @@ vectors come from that embedding model in Ollama on this computer), so the list 
 tools nearest to what the message means (src/tool-meaning.ts). Run it with and without `--embed` to
 see what meaning adds and what it costs.
 
+`--embed-upstream http://host:port/v1` takes the vectors from another OpenAI-style embeddings server
+(for example an Ollama reached through a tunnel). T171: with `--embed` the run first sends one
+warm-up message and starts the cases once the embedding model has gone quiet (a fresh install makes
+every tool's vector on its first turn; on a model without a graphics card that is a minute, and
+three late turns in a row would make meaning rest for the whole run). The report's "Just talking"
+line counts the tools sent with the cases that want no tool.
+
 ## With Meaning search set by herself
 
 `npm run eval:tools -- --embed bge-m3 --adopt` writes no Meaning search job: the throwaway Sara gets
@@ -224,3 +231,52 @@ what we talked about yesterday" to the research model, which the measurement sho
 research asks without the usual words 7 of 8, look-alikes kept 8 of 8, nearest wrong message
 +0.03 against a margin of 0.05. The `r-` cases have now been looked at twice and are tuned, not
 fresh. Result file: docs/results/2026-11-24-tool-evals-s6-bge-m3.md.
+
+## Fifth run: vectors kept, nothing added to small talk, floors for any embedding model (2026-11-30, T171)
+
+Three changes (roadmap B10). Embedding model: Ollama on the owner's server through the tunnel
+(processor only); no chat model (offer only). 24 plain-talk cases were added (`t-` may be tuned on,
+`th-` were written with them and never tuned on), so 36 cases want no tool.
+
+1. **The vectors are kept in her database** (`tool_vectors`, src/tool-vectors.ts), keyed by the
+   embedding model and a hash of the exact text embedded: a tool whose name or description changes,
+   or another model, makes only what changed; a model pulled again under the same name (vectors of
+   another size) makes everything again; rows of other models and rows unread for 30 days are
+   dropped. Measured with bge-m3 (scratch script, the 235 tools of a fresh install, 8 turns a
+   second apart): **without the database (every start until now) no turn of the first 8 got meaning
+   (each waited 1.5 s and went on without it), about 300 texts were embedded again (40 to 47 s), and
+   in one of two runs meaning rested for ten minutes after three late turns; after a restart with
+   the database, the first turn had meaning after 0.3 s and only the messages were embedded.**
+2. **Plain talk gets nothing added.** `SMALL_TALK` (19 lines, six languages, written apart from the
+   cases): a message nearer to one of them than to the best tool by `talkMargin` keeps the words'
+   list. The margin is per model, just above the most that any message meaning rightly helped came
+   to: nomic-embed-text 0.08 (that most: 0.065), bge-m3 0.15 (0.143), embeddinggemma 0.22 (0.211);
+   a model not listed gets 0.22, which holds back the least. These margins were set on all 169
+   cases, so the held-out `th-` talk set is the honest number for the talk side.
+3. **Floors for models nobody measured** (mxbai, arctic, OpenAI's, any other): worked out from the
+   model's own scores (`autoFloors`): the tool floor is the median best tool of the plain-talk lines
+   minus 0.055, the family floor the median nearest family of those lines and `NOT_RESEARCH` minus
+   0.055; nomic's and bge-m3's measured floors sit 0.04 to 0.07 under the same numbers. Checked on
+   bge-m3 under another name (worked-out floors): 31 tools rescued against 32 with its own floors.
+
+| | nomic before | nomic after | bge-m3 before | bge-m3 after | embeddinggemma before | after |
+|---|---|---|---|---|---|---|
+| Tool offered (137) | 112 | 112 | 129 | 129 | 97 | **130** |
+| Held-out (18) | 15 | 15 | 15 | 15 | 8 | 16 |
+| Other languages (20 + 20) | 8 + 12 | 8 + 12 | 18 + 20 | 18 + 20 | 8 + 11 | 17 + 19 |
+| Tools added on the 36 talk cases | 114 | **47** | 89 | **27** | 0 | 45 |
+| Talk cases, typical list | 27 | 24 | 27 | 24 | 24 | 24 |
+
+Words alone send 891 tools with the 36 talk cases (24 on a typical one). What meaning adds there fell
+by 59% (nomic) and 70% (bge-m3); on the held-out `th-` cases alone (scratch calibration, the same
+numbers) bge-m3 went from 24 to 4 and nomic from 25 to 13. embeddinggemma with nomic's floors added
+nothing at all (its scores sit near 0.3): 0 of 169 cases changed. With floors from its own scores it
+offers the tool in 130 of 137, the best of the three, without being tuned on.
+
+**First-move accuracy was not measured with a model in this run** (the Ollama cloud models on the
+owner's account had reached their session limit). What can be said without one: of the cases that
+want a tool, the list changed in 5 (bge-m3) and 2 (nomic); in every one, each wanted and each
+also-fine tool was in the list before and after, and only unrelated additions left (study_list,
+upkeep_log, goal_create and the like). The talk cases whose list changed (17 with bge-m3, 14 with
+nomic) only lost tools.
+

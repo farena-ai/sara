@@ -42,6 +42,10 @@ const steps = schemaSteps().sort((a, b) => a.name.localeCompare(b.name));
 type Obj = { type: string; name: string; sql: string | null };
 const objects = (db: DatabaseSync): Obj[] => db.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name <> 'schema_versions' ORDER BY type, name").all() as Obj[];
 const key = (o: Obj) => `${o.type} ${o.name}`;
+// Triggers a bumped step rewrites on purpose (step name and version -> object keys). A trigger holds no
+// rows, so replacing its body loses nothing; every other object still must stay as it was.
+// store 2 (T180): closing a session no longer erases canon picked from its lines.
+const REPLACED: Record<string, Record<number, readonly string[]>> = { store: { 2: ['trigger scene_seat_scope'] } };
 
 function installWithDeps(db: DatabaseSync, step: SchemaStep, done = new Set<string>()): void {
   for (const dep of step.after()) if (!done.has(dep.name)) installWithDeps(db, dep, done);
@@ -183,7 +187,7 @@ test('each step on a 3.57.0 database: runs once, keeps every row and schema obje
         const schemaAfter = objects(db);
         // A step bumped after 3.57 (version 2 or more) may only add: new columns go at the end of a
         // table's CREATE text (SQLite's ALTER TABLE ADD COLUMN), every other object stays as it was.
-        const kept = (o: { sql: string | null }, a: { sql: string | null }) => a.sql === o.sql || (step.version > 1 && Boolean(o.sql && a.sql && /^CREATE TABLE/i.test(o.sql) && a.sql.startsWith(o.sql.replace(/\)\s*$/, ''))));
+        const kept = (o: Obj, a: Obj) => a.sql === o.sql || Boolean(REPLACED[step.name]?.[step.version]?.includes(key(o))) || (step.version > 1 && Boolean(o.sql && a.sql && /^CREATE TABLE/i.test(o.sql) && a.sql.startsWith(o.sql.replace(/\)\s*$/, ''))));
         if (home && step.version === 1) assert.deepEqual(schemaAfter, afterDeps, `${step.name}: ${home} from 3.57 already has this schema; nothing changes`);
         else for (const o of schema357) assert.ok(schemaAfter.some((a) => key(a) === key(o) && kept(o, a)), `${step.name} kept ${key(o)} as it was`);
         const rowsAfter = rows(db);

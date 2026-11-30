@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Card, Manifest, ToolParameters } from './kit.ts';
+import { SDK_BRAND } from '../brand.ts';
 
 export interface Fakes {
   lang?: string;
@@ -158,7 +159,7 @@ export class QuickHost implements Backend {
     return new Promise((res, rej) => {
       const timer = setTimeout(() => {
         this.#pending.delete(id);
-        rej(new Error(`The add-on didn't answer within ${ms / 1000} s (Sara skips it then).`));
+        rej(new Error(`The add-on didn't answer within ${ms / 1000} s (${SDK_BRAND} skips it then).`));
       }, ms);
       this.#pending.set(id, { resolve: res, reject: rej, timer });
       this.#send({ id, ...msg });
@@ -176,7 +177,7 @@ export class QuickHost implements Backend {
       try {
         msg = JSON.parse(line) as Record<string, unknown>;
       } catch {
-        this.calls.push({ op: 'log', level: 'warn', text: `not JSON (Sara drops it): ${line.slice(0, 200)}` });
+        this.calls.push({ op: 'log', level: 'warn', text: `not JSON (${SDK_BRAND} drops it): ${line.slice(0, 200)}` });
         continue;
       }
       if (msg.type === 'ready') this.#settle('ready', msg);

@@ -20,6 +20,7 @@ import { Presence, setLookVersion } from './presence.js';
 import { openLightbox } from './lightbox.js';
 import { dialRows as dialRowsOf, refreshDials, soFarText } from './dials.js';
 import { CLOUD_TAG, countWords, modelCounts } from './model-count.js';
+import { deviceStateText } from './cu-device-state.js';
 import { browserLang, currentIdentity, currentLang, locale, nameNow, savedLang, setIdentity, setLanguage, serverText, t, toLang, translateOnly } from './naming.js';
 import { initDefaultLook, renderDefaultLook } from './default-look.js';
 import { autoSave, initDialogs, markDirty, onSave, runSave, saved } from './dialogs.js';
@@ -59,7 +60,7 @@ import { initAgents, loadAgents } from './agents.js';
 import { hookNotice, initHooks, loadHooks } from './hooks.js';
 import { initEventTriggers, loadEventTriggers } from './event-triggers.js';
 import { initAutomations, loadAutomations, renderAutomationsTile, wireAutomationsForm } from './automations.js';
-import { initErrands, loadErrands, openErrands, renderErrandsTile } from './errands.js';
+import { initErrands, loadErrands, openErrands, renderErrandsTile, renderPlannerErrands } from './errands.js';
 import { initWaiting, loadWaiting, openWaiting } from './waiting.js';
 import { initGoals, loadGoals, openGoals, renderGoalsTile } from './long-goals.js';
 import { initStudy, loadStudyPrefs, openStudy, renderStudyTile } from './study.js';
@@ -188,7 +189,7 @@ import { initSlash, loadSlash, slashCommands } from './slash.js';
 import { NEXT_HIDDEN_KEY, nextSteps } from './next-steps.js';
 import { markTried, triedSet, tryCards } from './try-cards.js';
 import { choices } from './kit.js';
-import { addStep, finishStep, hasSteps, memoryStep, pluginStep, recallStep, runLink, runStep, savedStep, setBudget, skillStep, stepLine, waitStep } from './steps.js';
+import { addStep, finishStep, hasSteps, memoryStep, pluginStep, progressStep, progressWords, recallStep, runLink, runStep, savedStep, setBudget, skillStep, stepLine, waitStep } from './steps.js';
 import { budgetCard, budgetMeter, fillBudgetSelect, overrideNote } from './budget-view.js';
 import { loadLearnBudget, saveLearnBudget } from './learn.js';
 import { sandboxButtons, sandboxFirstNote, sandboxFlag, sandboxSection, teamSandboxRow } from './sandbox-view.js';
@@ -204,6 +205,7 @@ import { continueOpen, initContinueHere, loadContinueSettings } from './continue
 import { initEvals, onEvalEvent, openEvals } from './evals-view.js';
 import { renderCard, renderCards, setWorkspaceOpener } from './result-cards.js';
 import { gmailApproval, gmailQuestion } from './gmail-view.js';
+import { npmApproval, npmQuestion } from './npm-view.js';
 import { initLook, setContextRing, setLookBusy } from './look.js';
 import { closePanel, initHerPanel, openPanel, panelConv, panelFace, panelJobs, panelMessages, panelMood, panelNow, panelOpen, togglePanel } from './her-panel.js';
 import { initCommandBar, openCommandBar, score as cmdScore } from './command-bar.js';
@@ -1715,7 +1717,10 @@ function setActivity(status, detail = '', startedAt) {
   }
   if (!activity.timer) activity.startedAt = startedAt ?? Date.now();
   else if (startedAt) activity.startedAt = startedAt;
-  if (status !== activity.status || detail !== activity.detail) activity.stepAt = Date.now();
+  if (status !== activity.status || detail !== activity.detail) {
+    activity.stepAt = Date.now();
+    activity.progress = '';
+  }
   activity.status = status;
   activity.detail = detail;
   bar.hidden = false;
@@ -1727,9 +1732,16 @@ function setActivity(status, detail = '', startedAt) {
   syncActivityAnswers();
 }
 
+/** T180: the running step's progress after its line in the activity bar (cleared when the step changes). */
+function setActivityProgress(words) {
+  if (!words || activity.status !== 'running' || words === activity.progress) return;
+  activity.progress = words;
+  renderActivity();
+}
+
 function renderActivity() {
   const now = Date.now();
-  $('#activity-text').textContent = `${ACTIVITY_LABEL[activity.status] ? t(ACTIVITY_LABEL[activity.status]) : activity.status}${activity.detail ? `: ${/^.*?: (Remember|Add a to-do|Save a note): /.test(activity.detail) ? appApprovalText({ id: 'app-', summary: activity.detail }) : activity.detail}` : '…'}`;
+  $('#activity-text').textContent = `${ACTIVITY_LABEL[activity.status] ? t(ACTIVITY_LABEL[activity.status]) : activity.status}${activity.detail ? `: ${/^.*?: (Remember|Add a to-do|Save a note): /.test(activity.detail) ? appApprovalText({ id: 'app-', summary: activity.detail }) : activity.detail}` : '…'}${activity.status === 'running' && activity.progress ? ` · ${activity.progress}` : ''}`;
   const step = activity.status === 'running' || activity.status === 'waiting' ? `${fmtSecs(now - activity.stepAt)} · ` : '';
   $('#activity-time').textContent = `${step}${t('total {time}', { time: fmtSecs(now - activity.startedAt) })}`;
   // Phase 75: her panel's "Now" says the same, in its own words.
@@ -3522,6 +3534,9 @@ async function runStream(path, body, userBubble) {
           document.querySelector(`.approval[data-call="${CSS.escape(ev.id)}"]`)?.remove();
           if (steps) runStep(steps, ev.id);
           setActivity('running', ev.summary);
+        } else if (ev.type === 'step_progress') {
+          // T180: how far a long step is (an SSH copy's bytes), on the step and in the activity line.
+          setActivityProgress(steps ? progressStep(steps, ev) : progressWords(ev));
         } else if (ev.type === 'tool_result') {
           if (steps) finishStep(steps, ev);
           // F7: she pointed at a passage of what you read together: the panel scrolls there and marks it.
@@ -3997,7 +4012,8 @@ function fillBuildingCard(d, ev) {
   label.textContent = ev.kind === 'file' && ev.path ? ev.path : ev.name;
   if (plain) setIcon(label, TOOL_ICONS[ev.name] ?? 'tool');
   label.title = `${ev.name}${ev.path ? ` ${ev.path}` : ''}`;
-  d.querySelector('.tool-status').textContent = ev.kind === 'file' && ev.lines ? (ev.lines === 1 ? t('writing… 1 line') : t('writing… {n} lines', { n: ev.lines })) : t('writing…');
+  // T179 (G9): a list of edits says which edit it is on (the text shown is that edit's).
+  d.querySelector('.tool-status').textContent = ev.edits ? t('writing edit {n}…', { n: ev.edits }) : ev.kind === 'file' && ev.lines ? (ev.lines === 1 ? t('writing… 1 line') : t('writing… {n} lines', { n: ev.lines })) : t('writing…');
   const pre = d.querySelector('.building-code');
   pre.hidden = !ev.preview;
   pre.classList.toggle('cut', Boolean(ev.cut));
@@ -4317,10 +4333,19 @@ function approvalCard(ev, block) {
     what.hidden = true;
     card.classList.add('approval-gmail');
   }
+  // T176 (C34): Install it for me for an npm package: the exact command, version, publisher and place.
+  const npm = ev.detail?.kind === 'npm' ? npmApproval(ev.detail) : null;
+  if (npm) {
+    const q = title.querySelector('.approval-what');
+    if (q) q.textContent = npmQuestion(ev.detail);
+    else title.textContent = npmQuestion(ev.detail);
+    what.hidden = true;
+    if (ev.detail.lookAlike) card.classList.add('approval-advisory');
+  }
   // T101 (C11): a tool server's tool that describes itself differently since it was allowed: one quiet line.
   const changedNote = /^mcp_/.test(ev.name ?? '') && String(ev.summary ?? '').startsWith('Changed since you allowed it.') ? el('p', 'muted small approval-changed', t('This tool describes itself differently than when you allowed it. Your OK allows the new version; it asks only this once.')) : null;
   // C8: what this step costs, and the spend limit it reached (Allow = this one call).
-  card.append(title, ...(changedNote ? [changedNote] : []), ...(ev.price || ev.spend ? spendLines(ev) : []), ...(untrustedNote ? [untrustedNote] : []), ...(c ? [contradictionSection(c)] : []), ...(adv ? [advisorySection(adv)] : []), ...(rtg && !c && !adv ? [redteamGateSection(rtg)] : []), ...(ev.budget ? [budgetMeter(ev.budget)] : []), ...(gm ? [gm] : []), what, ...(ev.sandboxFirst ? [sandboxFirstNote(ev.sandboxFirst)] : []), row);
+  card.append(title, ...(changedNote ? [changedNote] : []), ...(ev.price || ev.spend ? spendLines(ev) : []), ...(untrustedNote ? [untrustedNote] : []), ...(c ? [contradictionSection(c)] : []), ...(adv ? [advisorySection(adv)] : []), ...(rtg && !c && !adv ? [redteamGateSection(rtg)] : []), ...(ev.budget ? [budgetMeter(ev.budget)] : []), ...(gm ? [gm] : []), ...(npm ? [npm] : []), what, ...(ev.sandboxFirst ? [sandboxFirstNote(ev.sandboxFirst)] : []), row);
   if (card.classList.contains('approval-tidy')) {
     if (TOOL_WORDS[ev.name]) title.after(el('p', 'approval-about muted small', t(TOOL_WORDS[ev.name])));
     row.append(el('span', 'tool-raw approval-raw', ev.name));
@@ -4605,6 +4630,7 @@ const TOOL_NAME = {
   mail_organize: 'Organize your mail', mail_undo: 'Undo a mail change', mail_folders: 'See mail folders', mail_senders: 'Mail clean-up summary', mail_unsubscribe_info: 'Find unsubscribe links',
   home_status: 'See your smart home', home_control: 'Switch things at home',
   spotify_search: 'Search Spotify', spotify_now_playing: 'What is playing', spotify_my_playlists: 'Your playlists', spotify_top: 'Your most-played music', spotify_devices: 'Your Spotify devices', spotify_playlist_create: 'Make a playlist', spotify_playlist_add: 'Add songs to a playlist', spotify_playback: 'Control playback',
+  npm_install: 'Install a missing npm package (never for the whole computer)',
   ssh_servers: 'List your servers', ssh_connect: 'Add a server', ssh_run: 'Run commands on a server', ssh_upload: 'Copy a file to a server', ssh_download: 'Copy a file from a server', ssh_forget_password: 'Forget a server password', ssh_revoke_key: 'Remove her key from a server', ssh_remove_server: 'Remove a server',
   tune_personality: 'Adjust her personality', settings_guide: 'Look up how the app works', change_setting: 'Change an everyday setting',
   board_list: 'Look at your board', card_add: 'Put a card on your board', card_move: 'Move a card on your board', card_comment: 'Comment on a card', card_ask: 'Ask you about a card', card_assign: 'Assign a card',
@@ -4623,7 +4649,7 @@ const TOOL_GROUP_OF = {
   mail_accounts: 'mail', mail_add_account: 'mail', mail_search: 'mail', mail_read: 'mail', mail_thread: 'mail', mail_needs_answer: 'mail', mail_draft: 'mail', mail_send: 'mail', mail_organize: 'mail', mail_undo: 'mail', mail_folders: 'mail', mail_senders: 'mail', mail_unsubscribe_info: 'mail',
   home_status: 'home', home_control: 'home',
   list_dir: 'files', read_file: 'files', write_file: 'files', edit_file: 'files', search: 'files', find_files: 'files', code_map: 'files', code_find: 'files', code_refs: 'files', code_deps: 'files', starter_create: 'files', project_note: 'files', review_code: 'files',
-  shell: 'run', start_job: 'run', job_status: 'run', job_input: 'run', stop_job: 'run', delegate_task: 'run',
+  shell: 'run', npm_install: 'run', start_job: 'run', job_status: 'run', job_input: 'run', stop_job: 'run', delegate_task: 'run',
   git: 'git', git_commit: 'git', git_branch: 'git', git_push: 'git', github_list: 'git', github_read: 'git', github_create_issue: 'git', github_comment: 'git', github_open_pr: 'git', github_post_review: 'git',
   team_task: 'team', team_status: 'team', team_run: 'team', work_on_issue: 'team',
   preview_start: 'browser', preview_stop: 'browser', browser_open: 'browser', browser_screenshot: 'browser', browser_click: 'browser', browser_type: 'browser', browser_read: 'browser', browser_check: 'browser',
@@ -5537,6 +5563,8 @@ async function renderRoutes() {
   // T139 (C8): an older server without the choice shows Automatic and sends nothing.
   $('#jobs-embed-cpu').value = ['auto', 'on', 'off'].includes(s.embedOnCpu) ? s.embedOnCpu : 'auto';
   $('#jobs-embed-cpu').dataset.had = s.embedOnCpu ?? '';
+  // T179 (C8): Automatic's move to the processor (remembered across restarts) and a way back.
+  $('#jobs-embed-cpu-auto').hidden = s.embedCpuAuto !== true;
   $('#jobs-status').textContent = '';
   // T49: the model tests tick and each row's score (web/model-tests.js).
   modelTestsRoutes(s);
@@ -5569,6 +5597,18 @@ async function saveRoutes() {
   };
   await api('/settings', { method: 'PUT', body });
 }
+$('#jobs-embed-cpu-reset').addEventListener('click', async () => {
+  const b = $('#jobs-embed-cpu-reset');
+  b.disabled = true;
+  try {
+    await api('/settings', { method: 'PUT', body: { embedCpuReset: true } });
+    $('#jobs-embed-cpu-auto').hidden = true;
+  } catch (err) {
+    $('#jobs-status').textContent = err.message;
+  } finally {
+    b.disabled = false;
+  }
+});
 $('#jobs-recommend').addEventListener('click', async () => {
   const st = $('#jobs-status');
   st.textContent = t('Looking at what is connected…');
@@ -5987,6 +6027,19 @@ const CALL_LABEL = { listening: 'Call: listening', hearing: 'Call: hearing you',
 const CALL_STATUS = { listening: 'Listening…', hearing: 'Hearing you…', thinking: 'Thinking…', off: '' };
 // Live call (Phase 11): Grok realtime voice through the server; transcripts go into the chat.
 const LIVE_STATUS = { connecting: 'Connecting…', listening: 'Listening…', hearing: 'Hearing you…', speaking: 'Speaking…' };
+/** T173: one quiet line on what reached the live call of the photos and documents sent in the chat. */
+function callFilesLine(ev) {
+  if (!ev.total) return '';
+  if (!ev.passed) {
+    if (ev.why === 'limit') return t('Not passed into the call: this call has used all its picture reads.');
+    if (ev.why === 'noreader') return t('Not passed into the call: the call’s voice can’t see pictures and no model that can is set up. Pick one for “Looking at pictures” in Settings → Models & usage → Which model does what.');
+    return t('Not passed into the call right now.');
+  }
+  const some = ev.passed < ev.total ? t('{n} of {total} also passed into the call.', { n: ev.passed, total: ev.total }) : t('Also passed into the call.');
+  if (!ev.by) return some;
+  return `${some} ${ev.paid ? t('{reader} read it for the call (paid per use).', { reader: ev.by }) : t('{reader} read it for the call.', { reader: ev.by })}`;
+}
+
 async function startLiveCall(ringId, { video = false } = {}) {
   if (!state.currentId) {
     const conv = await api('/conversations', { method: 'POST', body: {} });
@@ -6074,6 +6127,9 @@ async function startLiveCall(ringId, { video = false } = {}) {
         said = null;
       } else if (ev.type === 'interrupt') {
         said?.classList.remove('typing');
+      } else if (ev.type === 'files') {
+        const line = callFilesLine(ev);
+        if (line) append(bubble('notice', line));
       } else if (ev.type === 'error') append(bubble('error', ev.message));
       else if (ev.type === 'ended') end(ev.reason);
   };
@@ -8623,6 +8679,7 @@ async function plannerCall(fn) {
 async function openPlanner() {
   $('#rem-notify').checked = localStorage.getItem('sara.notify') === '1';
   await loadPlanner();
+  void renderPlannerErrands();
   $('#planner').showModal();
   // Phase 99: the list stays the default until the owner picks the Board; then his last choice opens.
   if (plannerView() === 'board') document.querySelector('#planner .tab[data-tab="board"]')?.click();
@@ -8766,6 +8823,9 @@ function renderTasks(tasks) {
 $('#task-show-done').addEventListener('change', loadPlanner);
 // T151 (E2, V7, web/date-chip.js): "No date" chip that opens the picker, not the browser's mm/dd/yyyy.
 const taskDueChip = dateChip($('#task-due'), t);
+// T172 (E2): a memory's date (birthdays and such): every year shows the day and month only.
+const memDateChip = dateChip($('#mem-new-date'), t, { yearly: () => $('#mem-new-yearly').checked });
+$('#mem-new-yearly').addEventListener('change', () => memDateChip?.sync());
 $('#task-add').addEventListener('click', () => {
   const title = $('#task-title').value.trim();
   if (!title) return $('#task-title').focus();
@@ -8902,7 +8962,7 @@ $('#import-file').addEventListener('change', async (e) => {
     const res = await fetch('/api/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
     const r = await res.json();
     if (!res.ok) throw new Error(r.error ?? `HTTP ${res.status}`);
-    out.textContent = `${t('Imported. Chats: {chats} (messages: {messages}) · memories: {memories} · to-dos: {tasks} · reminders: {reminders} · notes: {notes}.', { chats: r.conversations, messages: r.messages, memories: r.memories, tasks: r.tasks, reminders: r.reminders, notes: r.notes })}${r.skippedConversations ? ` ${t('Chats already here and skipped: {n}.', { n: r.skippedConversations })}` : ''}`;
+    out.textContent = `${t('Imported. Chats: {chats} (messages: {messages}) · memories: {memories} · to-dos: {tasks} · reminders: {reminders} · notes: {notes}.', { chats: r.conversations, messages: r.messages, memories: r.memories, tasks: r.tasks, reminders: r.reminders, notes: r.notes })}${r.skippedConversations ? ` ${t('Chats already here and skipped: {n}.', { n: r.skippedConversations })}` : ''}${r.unreadableMeta ? ` ${t('Messages whose extra details could not be read (kept as they were): {n}.', { n: r.unreadableMeta })}` : ''}`;
     await loadConversations();
   } catch (err) {
     out.textContent = t('Import failed: {message}', { message: err.message });
@@ -9020,6 +9080,7 @@ $('#mem-add').addEventListener('click', async () => {
     await api('/memories', { method: 'POST', body: date ? { kind: 'date', content, onDate: $('#mem-new-yearly').checked ? date.slice(5) : date } : { kind: 'fact', content } });
     $('#mem-new').value = '';
     $('#mem-new-date').value = '';
+    memDateChip?.sync();
     await loadMemories();
   } catch (err) {
     $('#mem-error').textContent = err.message;
@@ -9166,7 +9227,10 @@ function memoryCard(m) {
         dateIn = document.createElement('input');
         dateIn.type = 'date';
         dateIn.value = m.onDate?.length === 10 ? m.onDate : `2000-${m.onDate}`;
+        dateIn.setAttribute('aria-label', t('Date'));
         ta.after(dateIn);
+        // T172 (E2): the date fix-up as a chip (a yearly date shows its day and month, not the year 2000).
+        dateChip(dateIn, t, { yearly: () => m.onDate?.length !== 10, clear: false });
       }
       row.replaceChildren(
         mk(
@@ -11077,11 +11141,11 @@ function openViewFromHash() {
   if (v === 'settings:ab-ssh' && sshServer) void openSettings('ab-ssh').then(() => focusSshServer(sshServer));
   // T89: old links to Use Sara away from home (Devices and sign-in) open the Tailscale page.
   else if (v.startsWith('settings')) void openSettings(tsPageFor(v.split(':')[1], showId), { howto: howtoQ }).then(() => showId && setTimeout(() => showMe(`#${showId}`), 350));
-  // Phase 74: her citations open a document at a page (/#view=library:<id>:<page>).
+  // Phase 74: her citations open a document at a page (/#view=library:<id>:<page>); T175: or a section (…:s<n>).
   else if (/^library:\d+/.test(v)) {
     const [, id, page] = v.split(':');
     closeOpenDialogs();
-    void openLibrary(Number(id), Number(page) || 0);
+    void openLibrary(Number(id), /^s\d+$/.test(page ?? '') ? page : Number(page) || 0);
   } else VIEWS[v]?.();
   return true;
 }
@@ -15728,7 +15792,8 @@ async function loadComputer() {
       dot.setAttribute('aria-hidden', 'true');
       const main = el('div', 'cu-row-main');
       main.append(el('span', 'cu-row-name', d.computer || d.label));
-      const bits = [d.connected ? t('Connected') : t('Not connected')];
+      // T172 (E5): "Not connected" says why (the proxy, this computer's own error, last seen, never connected).
+      const bits = [deviceStateText(d, t, Date.now(), { error: p && d.id === p.handsDeviceId && !p.handsConnected ? p.handsError : '' })];
       if (d.app) bits.push(d.app);
       if (d.browser?.name) bits.push(d.browser.name);
       if (d.connected && d.optIn && !d.optIn.browser) bits.push(t('switched off there'));

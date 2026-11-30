@@ -33,7 +33,7 @@ export async function runPack(args: string[], o: { saraVersion: string; log?: (l
   const log = o.log ?? ((l: string) => console.log(l));
   const target = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--out');
   if (!target) {
-    log('Usage: sara pack <folder>');
+    log('Usage: sara pack <folder>   (noetrel pack works too)');
     return { code: 2 };
   }
   const path = resolve(target);
@@ -55,7 +55,7 @@ export async function runPack(args: string[], o: { saraVersion: string; log?: (l
 export async function runSubmit(args: string[], c: { saraVersion: string; dataDir: string; vault: import('../vault.ts').Vault; hubBase: string; installId: string; db: import('node:sqlite').DatabaseSync; os: string; log?: (l: string) => void; ask?: (q: string) => Promise<string> }): Promise<number> {
   const log = c.log ?? ((l: string) => console.log(l));
   if (args.includes('--github')) {
-    log('The Sara team reviews submissions sent from Sara itself: no account is needed. A GitHub pull request is not used for now.');
+    log(`The ${BRAND} team reviews submissions sent from ${BRAND} itself: no account is needed. A GitHub pull request is not used for now.`);
     return 0;
   }
   const r = await runPack(args.filter((a) => a !== '--yes'), { saraVersion: c.saraVersion, log });
@@ -68,7 +68,7 @@ export async function runSubmit(args: string[], c: { saraVersion: string; dataDi
     log('Add --name "the name shown on the store" (an email for replies is optional: --contact).');
     return 2;
   }
-  log('\nWhat is sent to the Sara team:');
+  log(`\nWhat is sent to the ${BRAND} team:`);
   log(`  · the package (${r.pack.size} bytes) and this report`);
   log(`  · the name shown on the store: ${name}${contact ? `\n  · your email for replies: ${contact}` : ''}`);
   log(`  · your author key's public half (${key ? shortFingerprint(key.fingerprint) : 'made now, kept in the vault'})`);
@@ -100,7 +100,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const [cmd, ...rest] = process.argv.slice(2);
   const { SARA_VERSION } = await import('../plugins/manager.ts');
   if (cmd !== 'pack') {
-    console.log('Usage: node src/store/pack-cli.ts pack <folder> [--json] [--no-smoke]   (submitting: sara submit <folder>)');
+    console.log('Usage: node src/store/pack-cli.ts pack <folder> [--json] [--no-smoke]   (submitting: sara submit <folder>, or noetrel submit)');
     process.exit(2);
   }
   const r = await runPack(rest, { saraVersion: process.env.SARA_PACK_VERSION ?? SARA_VERSION });

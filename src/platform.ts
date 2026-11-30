@@ -3,7 +3,7 @@
 // "how you reach her" block the installers set through environment variables.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { en } from './i18n.ts';
+import { en, enf } from './i18n.ts';
 import { BRAND } from './identity.ts';
 
 /** A friendly name for the operating system ("Windows", "macOS", "Linux"). */
@@ -111,6 +111,17 @@ export function localVoiceMissing(platform: NodeJS.Platform = process.platform, 
   if (localVoiceInstallable(platform) && !localVoiceSupported(platform, opts)) return 'not installed yet (Settings → Voice → Install hearing and voices on this computer, about 650 MB)';
   if (!localVoiceSupported(platform, opts)) return `Local voice isn't available on ${systemName(platform)} yet: use Grok or OpenAI voice`;
   return 'not installed (Settings → Voice → Install hearing and voices on this computer)';
+}
+
+/**
+ * T172: the same as a whole sentence for the person (the voice page, a failed voice reply), marked
+ * for translation: fixed texts through en(), the system's name as a value through enf().
+ */
+export function localVoiceMissingText(platform: NodeJS.Platform = process.platform, opts: { dir?: string; exists?: (p: string) => boolean } = {}): string {
+  if (platform === 'linux') return en('Local voice is not installed (deploy/install-voice.sh).');
+  if (localVoiceInstallable(platform) && !localVoiceSupported(platform, opts)) return en('Local voice is not installed yet (Settings → Voice → Install hearing and voices on this computer, about 650 MB).');
+  if (!localVoiceSupported(platform, opts)) return enf('Local voice isn’t available on {system} yet: use Grok or OpenAI voice.', { system: systemName(platform) });
+  return en('Local voice is not installed (Settings → Voice → Install hearing and voices on this computer).');
 }
 
 /** How to install Claude Code / Grok Build for her (deploy/install-agents.sh is Linux only). */

@@ -45,6 +45,27 @@ The card then says why and shows the steps to do it yourself, with a link to the
 - **Blender**: after Blender is installed, its add-on is switched on inside Blender (Edit →
   Preferences → Add-ons → Install from disk, then Connect in its side panel).
 
+## npm packages she finds missing
+
+When a project is missing a package (`Cannot find module 'express'`) or a tool server's npm package
+should be there before it starts, she can install it with the `npm_install` tool. Her approval card
+shows the exact command, the package, its exact version and who published it (read from the npm
+registry before anything runs), and where it goes:
+
+- **A project**: `npm install <name>@<version> --prefix <folder> --save-exact` in a folder of her
+  workspace, run like her other commands (the same sandbox and network rules). It is added to
+  that folder's package.json.
+- **A tool server**: the package its Store recipe or settings name (`npx -y <name>@<version>`) goes
+  into that server's own folder, where npx finds it without downloading it; the server is started
+  again.
+
+Never a global install (`-g`): npm is told `global=false` and an explicit folder every time. The
+name is checked first: a tool server only gets the package its recipe names, at that version; npm
+must answer for exactly that name; a new name that only looks like a known package (`expresss`,
+`@someone/lodash`) is said on the card, which then always asks. A failure is said plainly (no such
+package or version, no internet, permission denied, a version clash with the project). Program
+installs set to *Off* stops these too. Each install is one audit row (`prereq.npm`).
+
 ## Who can do this
 
 Only the owner, in the web app. Household members, the demo and apps signed in with a device code

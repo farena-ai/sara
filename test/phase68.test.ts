@@ -229,7 +229,7 @@ test('VS Code: profiles: migration of the old sign-in, switching, names, removin
   s = P.rename(s, 's2', 'Ava', { herName: true });
   assert.equal(P.active(s)!.name, 'Work', 'a name the user chose sticks');
   assert.match(P.statusText(s).text, /Work \$\(chevron-down\)/);
-  assert.match(P.statusText(s).tooltip, /Sara on Work \(127\.0\.0\.1:7882\) can use this computer/);
+  assert.match(P.statusText(s).tooltip, /Noetrel on Work \(127\.0\.0\.1:7882\) can use this computer/);
   // Switching keeps both sign-ins.
   s = P.use(s, 's1');
   assert.equal(P.active(s)!.url, 'https://sara.example.com');
@@ -248,8 +248,8 @@ test('VS Code: profiles: migration of the old sign-in, switching, names, removin
 test('VS Code: the switcher commands are declared', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'clients', 'vscode', 'package.json'), 'utf8')) as { contributes: { commands: { command: string; title: string }[] } };
   const titles = Object.fromEntries(pkg.contributes.commands.map((c) => [c.command, c.title]));
-  assert.equal(titles['sara.switchServer'], 'Sara: Switch server');
-  assert.equal(titles['sara.addServer'], 'Sara: Add a server');
+  assert.equal(titles['sara.switchServer'], 'Noetrel: Switch server');
+  assert.equal(titles['sara.addServer'], 'Noetrel: Add a server');
 });
 
 test('iPhone pushes carry the app\'s own id for that server, so a tap opens the right Sara (old apps unchanged)', async (t) => {

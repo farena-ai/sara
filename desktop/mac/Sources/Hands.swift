@@ -69,9 +69,9 @@ private func httpOrigin(_ raw: String) -> (origin: String, path: String, userinf
 /// Whether the Sara browser may load an address (§4.1); the reason when not.
 func handsAddressAllowed(_ url: String, serverOrigin: String) -> String? {
   if url == "about:blank" { return nil }
-  guard let o = httpOrigin(url) else { return "The Sara browser only opens web addresses (http or https)." }
+  guard let o = httpOrigin(url) else { return "The \(appBrand) browser only opens web addresses (http or https)." }
   if o.userinfo { return "Addresses with a user name or password are not opened." }
-  if o.origin == serverOrigin && o.path.range(of: "^/preview/[0-9a-f]{32}(/|$)", options: .regularExpression) == nil { return "Sara's own server is never opened in the Sara browser." }
+  if o.origin == serverOrigin && o.path.range(of: "^/preview/[0-9a-f]{32}(/|$)", options: .regularExpression) == nil { return "The \(appBrand) server itself is never opened in the \(appBrand) browser." }
   return nil
 }
 
@@ -146,11 +146,11 @@ final class HandsBrowser {
 
   func start() throws {
     if running { return }
-    guard let f = found else { throw HandsOpError(code: "perm_missing", message: "There is no Google Chrome or Microsoft Edge on this Mac for the Sara browser.") }
+    guard let f = found else { throw HandsOpError(code: "perm_missing", message: "There is no Google Chrome or Microsoft Edge on this Mac for the \(appBrand) browser.") }
     try? FileManager.default.createDirectory(at: profileDir, withIntermediateDirectories: true)
     handsQuietBrowserPrefs(profileDir)  // Phase 91: no "Save password?" and no form autofill in the Sara browser
     var toChild: [Int32] = [0, 0], fromChild: [Int32] = [0, 0]
-    guard pipe(&toChild) == 0, pipe(&fromChild) == 0 else { throw HandsOpError(code: "error", message: "Couldn't make the pipe to the Sara browser.") }
+    guard pipe(&toChild) == 0, pipe(&fromChild) == 0 else { throw HandsOpError(code: "error", message: "Couldn't make the pipe to the \(appBrand) browser.") }
     var fa: posix_spawn_file_actions_t?
     posix_spawn_file_actions_init(&fa)
     posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0)
@@ -176,7 +176,7 @@ final class HandsBrowser {
     Darwin.close(fromChild[1])
     guard rc == 0 else {
       Darwin.close(toChild[1]); Darwin.close(fromChild[0])
-      throw HandsOpError(code: "error", message: "The Sara browser didn't start.")
+      throw HandsOpError(code: "error", message: "The \(appBrand) browser didn't start.")
     }
     cond.lock()
     pid = child; wfd = toChild[1]; rfd = fromChild[0]; alive = true
@@ -270,17 +270,17 @@ final class HandsBrowser {
   /// A DevTools command and its answer.
   func call(_ method: String, _ params: [String: Any], session: String? = nil, timeout: TimeInterval = 15, cancel: HandsCancel? = nil) throws -> [String: Any] {
     cond.lock()
-    guard alive else { cond.unlock(); throw HandsOpError(code: "error", message: "The Sara browser was closed.") }
+    guard alive else { cond.unlock(); throw HandsOpError(code: "error", message: "The \(appBrand) browser was closed.") }
     let id = nextId; nextId += 1
     cond.unlock()
     var m: [String: Any] = ["id": id, "method": method, "params": params]
     if let session { m["sessionId"] = session }
-    guard write(m) else { throw HandsOpError(code: "error", message: "The Sara browser was closed.") }
+    guard write(m) else { throw HandsOpError(code: "error", message: "The \(appBrand) browser was closed.") }
     let until = Date().addingTimeInterval(timeout)
     cond.lock()
     defer { cond.unlock() }
     while results[id] == nil {
-      if !alive { throw HandsOpError(code: "error", message: "The Sara browser was closed.") }
+      if !alive { throw HandsOpError(code: "error", message: "The \(appBrand) browser was closed.") }
       if cancel?.isSet == true { throw HandsOpError(code: "stopped", message: "Stopped.") }
       if Date() >= until { throw HandsOpError(code: "timeout", message: "\(method) took too long.") }
       _ = cond.wait(until: min(until, Date().addingTimeInterval(0.1)))
@@ -420,7 +420,7 @@ final class HandsBrowser {
       send(ok ? "Fetch.continueRequest" : "Fetch.failRequest", ok ? ["requestId": rid] : ["requestId": rid, "errorReason": "BlockedByClient"], session: session)
       if !ok {
         cond.lock()
-        if let k = tabKey(session: session) { log(k, ["kind": "network", "method": "GET", "url": shortText(url), "error": "blocked by the Sara browser (Sara\u{2019}s own server)"]) }
+        if let k = tabKey(session: session) { log(k, ["kind": "network", "method": "GET", "url": shortText(url), "error": "blocked by the \(appBrand) browser (the \(appBrand) server itself)"]) }
         cond.unlock()
       }
       return
@@ -1028,14 +1028,14 @@ final class HandsManagers {
   /// The person unlocks manager i in its own prompt. True when unlocked for Sara.
   func unlock(_ i: Int, site: String, cancel: HandsCancel) throws -> Bool {
     lock.lock()
-    guard on[i], !files[i].isEmpty else { lock.unlock(); throw HandsOpError(code: "denied_local", message: "\(handsPms[i].name) is off for Sara on this Mac (the owner turns it on in the Sara app here).") }
+    guard on[i], !files[i].isEmpty else { lock.unlock(); throw HandsOpError(code: "denied_local", message: "\(handsPms[i].name) is off for her on this Mac (the owner turns it on in the \(appBrand) app here).") }
     if unlockedFlags[i] { lock.unlock(); return true }
     prompts[i] = prompts[i].filter { Date().timeIntervalSince($0) < 600 }
     if prompts[i].count >= 3 { lock.unlock(); throw HandsOpError(code: "rate_limited", message: "\(handsPms[i].name)\u{2019}s unlock window was shown 3 times in 10 minutes: wait a little.") }
     prompts[i].append(Date())
     let file = files[i], db = keepassDb
     lock.unlock()
-    if i == 2 && db.isEmpty { throw HandsOpError(code: "not_found", message: "No KeePassXC database was chosen for Sara in the Sara app on this Mac.") }
+    if i == 2 && db.isEmpty { throw HandsOpError(code: "not_found", message: "No KeePassXC database was chosen for her in the \(appBrand) app on this Mac.") }
     let origin = handsLoginOrigin(site)
     let title = "Unlock \(handsPms[i].name) for Sara: sign in to \(origin.isEmpty ? "a site" : origin) (close this window to say no)"
     let args = i == 0 ? ["unlock", "--raw"] : i == 1 ? ["signin", "--raw"] : ["export", "-f", "csv", db]
@@ -1404,8 +1404,8 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
       case 403: lastError = "The server refused this Mac (computer use is off for you there)."
       case 101: break
       // A web server in front of Sara (a reverse proxy) turned this WebSocket into a plain request.
-      case 426: lastError = "the web server in front of this Sara (a reverse proxy) blocks the connection (WebSocket). Whoever runs the server turns on WebSocket forwarding for Sara (see Behind a proxy in the install guide); this app then connects by itself."
-      case 404: lastError = "this Sara doesn't take computer use (HTTP 404): update Sara there, or check the server address."
+      case 426: lastError = "the web server in front of this \(appBrand) server (a reverse proxy) blocks the connection (WebSocket). Whoever runs the server turns on WebSocket forwarding for \(appBrand) (see Behind a proxy in the install guide); this app then connects by itself."
+      case 404: lastError = "this \(appBrand) server doesn't take computer use (HTTP 404): update \(appBrand) there, or check the server address."
       default: lastError = "the server answered HTTP \(r.statusCode) instead of opening the connection. If a web server (proxy) is in front of Sara, it must pass WebSocket connections."
       }
     } else if error != nil { lastError = "Couldn't reach the server." }
@@ -1534,7 +1534,7 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
     paused = true
     for (id, c) in cancels where acting.contains(id) { takenOver.insert(id); c.set() }
     lock.unlock()
-    NSLog("Sara hands: paused, the person took over the Sara browser")
+    NSLog("Sara hands: paused, the person took over the %@ browser", appBrand)
     #if DEBUG
     testLog("hands: paused (takeover)")
     #endif
@@ -1557,8 +1557,8 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
   /// N5: she is doing something on this Mac right now (an update waits for a quiet moment).
   var busy: Bool { lock.lock(); defer { lock.unlock() }; return opRunning || !cancels.isEmpty }
   var statusLine: String {
-    if connected { return "Connected to Sara at \(URL(string: server)?.host ?? server)\(URL(string: server)?.port.map { ":\($0)" } ?? "")" }
-    return lastError.isEmpty ? "Connecting to Sara…" : lastError
+    if connected { return "Connected to \(appBrand) at \(URL(string: server)?.host ?? server)\(URL(string: server)?.port.map { ":\($0)" } ?? "")" }
+    return lastError.isEmpty ? "Connecting to \(appBrand)…" : lastError
   }
   private var acting: Set<String> = []
   private var takenOver: Set<String> = []
@@ -1624,7 +1624,7 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
       if lastSecond >= 4 || inputs.count >= 120 {
         cancels[id] = nil
         lock.unlock()
-        return sendText(jsonText(["t": "res", "id": id, "ok": false, "error": ["code": "rate_limited", "message": "At most 4 actions a second and 120 a minute in the Sara browser."]] as [String: Any]))
+        return sendText(jsonText(["t": "res", "id": id, "ok": false, "error": ["code": "rate_limited", "message": "At most 4 actions a second and 120 a minute in the \(appBrand) browser."]] as [String: Any]))
       }
       inputs.append(Date())
       acting.insert(id)
@@ -1661,7 +1661,7 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
         self.lock.lock()
         let byTakeover = self.takenOver.contains(id)
         self.lock.unlock()
-        if code == "stopped" && byTakeover { code = "takeover"; msg = "Paused: the owner took over the Sara browser. Nothing acts until they press Resume." }
+        if code == "stopped" && byTakeover { code = "takeover"; msg = "Paused: the owner took over the \(appBrand) browser. Nothing acts until they press Resume." }
         reply = ["t": "res", "id": id, "ok": false, "error": ["code": code, "message": String(handsMask(msg).prefix(500))]]
       } catch {
         reply = ["t": "res", "id": id, "ok": false, "error": ["code": "error", "message": "Something went wrong on the Mac."]]
@@ -1683,8 +1683,8 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
   /// N5: d.tabs (read only) and d.tabswitch (approved here like a desktop action).
   private func tabsOp(_ op: String, _ a: [String: Any], cancel: HandsCancel) throws -> [String: Any] {
     lock.lock(); let desk = desktop, on = tabsOn; lock.unlock()
-    guard desk else { throw HandsOpError(code: "denied_local", message: "\"The whole screen\" is off on this Mac: only the person here can switch it on, in the Sara app.") }
-    guard on else { throw HandsOpError(code: "denied_local", message: "\"Let Sara see my tabs\" is off on this Mac: only the person here can switch it on, in the Sara app (Settings, Computer use).") }
+    guard desk else { throw HandsOpError(code: "denied_local", message: "\"The whole screen\" is off on this Mac: only the person here can switch it on, in the \(appBrand) app.") }
+    guard on else { throw HandsOpError(code: "denied_local", message: "\"Let Sara see my tabs\" is off on this Mac: only the person here can switch it on, in the \(appBrand) app (Settings, Computer use).") }
     if op == "d.tabs" {
       let r = try HandsTabs.tabs()
       localLog("d.tabs", "read your browser tabs", "")
@@ -1722,7 +1722,7 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
 
   /// Phase 92: d.screens / d.windows / d.shot / d.elements, with HandsScreen's rules.
   private func desktopOp(id: String, op: String, _ a: [String: Any], cancel: HandsCancel) throws -> [String: Any] {
-    guard desktop else { throw HandsOpError(code: "denied_local", message: "\"The whole screen\" is off on this Mac: only the person here can switch it on, in the Sara app.") }
+    guard desktop else { throw HandsOpError(code: "denied_local", message: "\"The whole screen\" is off on this Mac: only the person here can switch it on, in the \(appBrand) app.") }
     if Hands.inputOps.contains(op) {
       guard let url = URLComponents(string: server), url.scheme == "https" || ["localhost", "127.0.0.1", "::1", "[::1]"].contains(url.host ?? "") else { throw HandsScreen.denied("Desktop input is refused over an unencrypted connection unless it is loopback.") }
       guard hotkeyOk else { throw HandsScreen.denied("The global Stop shortcut is unavailable. Desktop input stays off until it is available.") }
@@ -1827,7 +1827,7 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
       lock.lock()
       let p = paused
       lock.unlock()
-      if p { throw HandsOpError(code: "takeover", message: "Paused: the owner took over the Sara browser. Nothing acts until they press Resume.") }
+      if p { throw HandsOpError(code: "takeover", message: "Paused: the owner took over the \(appBrand) browser. Nothing acts until they press Resume.") }
     }
     if op == "b.downloads" { return ["files": downloadsList()] }
     // Phase 90: the saved logins here (names and sites only go back) and the sign-in pause.
@@ -1846,7 +1846,7 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
     // N5: files, commands and the person's own tabs.
     if op == "f.list" || op == "f.read" {
       lock.lock(); let on = files; lock.unlock()
-      guard on else { throw HandsOpError(code: "denied_local", message: "\"Files\" is off on this computer: only the person here can switch it on, in the Sara app (Settings, Computer use).") }
+      guard on else { throw HandsOpError(code: "denied_local", message: "\"Files\" is off on this computer: only the person here can switch it on, in the \(appBrand) app (Settings, Computer use).") }
       let folder = a["folder"] as? String ?? "", path = a["path"] as? String ?? ""
       let r = op == "f.list" ? try HandsFiles.list(folder, path) : try HandsFiles.read(folder, path, maxChars: (a["maxChars"] as? NSNumber)?.intValue ?? 0)
       localLog(op, op == "f.list" ? "listed a folder" : "read a file", "\(folder)/\(path)")
@@ -1865,7 +1865,7 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
     // Phase 94 (CU7): the read-only check-up, only with "The whole screen" on here.
     if op == "s.check" {
       lock.lock(); let on = desktop; lock.unlock()
-      guard on else { throw HandsOpError(code: "denied_local", message: "\"The whole screen\" is off on this computer: a check-up reads more than her browser, so only the person here can switch it on, in the Sara app.") }
+      guard on else { throw HandsOpError(code: "denied_local", message: "\"The whole screen\" is off on this computer: a check-up reads more than her browser, so only the person here can switch it on, in the \(appBrand) app.") }
       let asked = (a["checks"] as? [Any] ?? []).compactMap { $0 as? String }.prefix(16)
       let r = HandsCheckup.check(Array(asked), cancelled: { cancel.isSet })
       if cancel.isSet { throw HandsOpError(code: "stopped", message: "Stopped.") }
@@ -1880,7 +1880,7 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
       let url = a["url"] as? String ?? ""
       if let why = handsAddressAllowed(url, serverOrigin: browser.serverOrigin) { throw HandsOpError(code: "denied_local", message: why) }
       opens = opens.filter { Date().timeIntervalSince($0) < 60 }
-      if opens.count >= 20 { throw HandsOpError(code: "rate_limited", message: "At most 20 pages a minute in the Sara browser.") }
+      if opens.count >= 20 { throw HandsOpError(code: "rate_limited", message: "At most 20 pages a minute in the \(appBrand) browser.") }
       opens.append(Date())
       var tid = ""
       if a["newTab"] as? Bool == true || browser.tabCount == 0 { tid = try browser.newTab() }
@@ -1913,7 +1913,7 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
         let entries = h["entries"] as? [[String: Any]] ?? []
         let i = (h["currentIndex"] as? Int ?? 0) + (action == "back" ? -1 : 1)
         guard i >= 0 && i < entries.count else { throw HandsOpError(code: "not_found", message: "There is no page to go \(action) to.") }
-        if handsAddressAllowed(entries[i]["url"] as? String ?? "", serverOrigin: browser.serverOrigin) != nil { throw HandsOpError(code: "denied_local", message: "That page isn't opened in the Sara browser.") }
+        if handsAddressAllowed(entries[i]["url"] as? String ?? "", serverOrigin: browser.serverOrigin) != nil { throw HandsOpError(code: "denied_local", message: "That page isn't opened in the \(appBrand) browser.") }
         _ = try browser.call("Page.navigateToHistoryEntry", ["entryId": entries[i]["id"] ?? 0], session: t.sessionId, cancel: cancel)
       } else { throw HandsOpError(code: "unsupported", message: "action: back, forward or reload.") }
       _ = browser.waitLoad(t.id, after: before, timeout: min(deadline, 15), cancel: cancel)
@@ -2262,7 +2262,7 @@ extension Hands {
   func saveLogin(t: HandsBrowser.Tab, a: [String: Any], cancel: HandsCancel) throws -> [String: Any] {
     let url = ((try? browser.call("Target.getTargetInfo", ["targetId": t.targetId]))?["targetInfo"] as? [String: Any])?["url"] as? String ?? ""
     let site = handsLoginOrigin(url)
-    if site.isEmpty { throw HandsOpError(code: "not_found", message: "Open the site\u{2019}s sign-in page in the Sara browser first: a login is saved for the site that is open.") }
+    if site.isEmpty { throw HandsOpError(code: "not_found", message: "Open the site\u{2019}s sign-in page in the \(appBrand) browser first: a login is saved for the site that is open.") }
     var name = handsCleanName(a["name"] as? String ?? "")
     if name.isEmpty { name = handsDefaultName(site) }
     lock.lock(); what = "waiting for you to save a login"; lock.unlock()
@@ -2495,7 +2495,7 @@ extension Hands {
 // page's current origin is exactly one of the login's sites. Saved only through the consent panel
 // below, with "I understand" ticked.
 
-let handsLoginWarning = "Saving this password lets Sara sign in to {site} for you on this computer. It's stored encrypted here, never on Sara's server, and she never sees it. Anyone who can use your account on this computer could use it too. Save it only if you're comfortable; signing in yourself once and letting the Sara browser remember you is safer."
+let handsLoginWarning = "Saving this password lets Sara sign in to {site} for you on this computer. It's stored encrypted here, never on the \(appBrand) server, and she never sees it. Anyone who can use your account on this computer could use it too. Save it only if you're comfortable; signing in yourself once and letting the \(appBrand) browser remember you is safer."
 
 /// The exact origin of a page address for logins ("" for anything but http(s), or with a user name).
 func handsLoginOrigin(_ raw: String) -> String {
@@ -2668,7 +2668,7 @@ final class HandsLoginPanel: NSObject, NSWindowDelegate {
       c.keyEquivalent = "\u{1b}"
     } else {
       _ = label("Your turn", bold, &y, in: v, width: cw)
-      _ = label("\(turnWhat) in the Sara browser, then press Continue. Sara waits until you do; she can't see what you type into password fields.", body, &y, in: v, width: cw)
+      _ = label("\(turnWhat) in the \(appBrand) browser, then press Continue. Sara waits until you do; she can't see what you type into password fields.", body, &y, in: v, width: cw)
       let c = button("Continue", #selector(pressContinue), x: W - 20 - 130, w: 130)
       c.keyEquivalent = "\r"
     }
@@ -2696,7 +2696,7 @@ final class HandsLoginPanel: NSObject, NSWindowDelegate {
     guard let t = typed else { return }
     userField?.stringValue = t.0
     passField?.stringValue = t.1
-    status?.stringValue = "Filled in with what you just typed in the Sara browser."
+    status?.stringValue = "Filled in with what you just typed in the \(appBrand) browser."
   }
   @objc func pressSave() {
     // The Mac's own rule: nothing is saved without the ticked box, whatever the server says.
@@ -2750,7 +2750,7 @@ final class HandsLoginPanel: NSObject, NSWindowDelegate {
 func handsTouchID(_ reason: String, cancel: HandsCancel) -> (Bool, String) {
   let ctx = LAContext()
   var err: NSError?
-  guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) else { return (false, "Touch ID isn't set up on this Mac: switch off \"Ask for Touch ID\" in the Sara app.") }
+  guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) else { return (false, "Touch ID isn't set up on this Mac: switch off \"Ask for Touch ID\" in the \(appBrand) app.") }
   let sem = DispatchSemaphore(value: 0)
   var ok = false
   ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in ok = success; sem.signal() }

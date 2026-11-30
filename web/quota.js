@@ -16,7 +16,8 @@ const POLL_MS = 60_000;
 const FIRST_MS = 15_000;
 const $ = (s) => document.querySelector(s);
 
-const NAMES = { chatgpt: () => 'ChatGPT', claude: () => 'Claude', grok: () => 'Grok', 'ollama-cloud': () => 'Ollama Cloud' };
+// T170: Ollama Cloud through t(), so the ring, the details and Settings all use the app language's one name.
+const NAMES = { chatgpt: () => 'ChatGPT', claude: () => 'Claude', grok: () => 'Grok', 'ollama-cloud': () => t('Ollama Cloud') };
 /** The provider's short name ("from Claude"). */
 export const providerName = (kind) => (NAMES[kind] ?? (() => String(kind)))();
 
@@ -152,11 +153,14 @@ const el = (tag, cls, text) => {
   return n;
 };
 
-const ui = { ctx: null, view: [], timer: 0, open: false, anchor: null, last: 0, answered: false };
+const ui = { ctx: null, data: null, view: [], timer: 0, open: false, anchor: null, last: 0, answered: false };
 
 function render() {
   const host = $('#quota-meters');
   if (!host) return;
+  // T170: worked out again at each paint, so the words and times follow the app language even when the
+  // first answer came before the language was loaded.
+  ui.view = quotaView(ui.data, Date.now(), document.documentElement.lang || undefined);
   const view = ui.view;
   host.replaceChildren();
   host.hidden = !view.length;
@@ -231,6 +235,7 @@ function place(anchor) {
 
 function togglePop(anchor) {
   if (ui.open && ui.anchor === anchor) return closePop();
+  ui.view = quotaView(ui.data, Date.now(), document.documentElement.lang || undefined);
   ui.open = true;
   ui.anchor?.setAttribute('aria-expanded', 'false');
   ui.anchor = anchor;
@@ -261,7 +266,7 @@ export async function quotaKick() {
   } catch {
     data = null; // a member the owner shares nothing with, or the server is busy: nothing to show
   }
-  ui.view = quotaView(data, Date.now(), document.documentElement.lang || undefined);
+  ui.data = data;
   render();
 }
 

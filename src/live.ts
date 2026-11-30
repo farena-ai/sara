@@ -129,8 +129,8 @@ export interface LiveEngine {
   readonly seesImages: boolean;
   /** R2c: whether this service can call functions (her tools); without it they stay in the chat. */
   readonly functions: boolean;
-  /** Phase 69: the events that give her one still picture (JPEG) with a short note. */
-  image?(jpeg: Buffer, note: string): unknown[];
+  /** Phase 69: the events that give her one still picture (JPEG unless T173's `mime` says otherwise) with a short note. */
+  image?(jpeg: Buffer, note: string, mime?: string): unknown[];
 }
 
 interface EngineContext {
@@ -328,8 +328,8 @@ export class OpenAiEngine implements LiveEngine {
     return out;
   }
 
-  image(jpeg: Buffer, note: string): unknown[] {
-    return [{ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: note }, { type: 'input_image', image_url: `data:image/jpeg;base64,${jpeg.toString('base64')}` }] } }];
+  image(jpeg: Buffer, note: string, mime = 'image/jpeg'): unknown[] {
+    return [{ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: note }, { type: 'input_image', image_url: `data:${mime};base64,${jpeg.toString('base64')}` }] } }];
   }
 
   #quietId(): string {
@@ -374,7 +374,9 @@ export type LiveEvent =
   | { type: 'tools'; on: boolean; fallback: boolean }
   | { type: 'tool'; id: string; name: string; summary: string; state: string }
   | { type: 'approval'; approvalId: string; id: string; name: string; summary: string; args: Record<string, unknown> }
-  | { type: 'approval_done'; id: string; approved: boolean };
+  | { type: 'approval_done'; id: string; approved: boolean }
+  /** T173: files sent in the chat during the call: how many reached it, and who read them for her voice. */
+  | { type: 'files'; passed: number; total: number; by?: string; paid?: boolean; why?: 'limit' | 'noreader' | 'off' };
 
 interface Opts {
   connect?: ConnectUpstream;
@@ -567,6 +569,41 @@ export class LiveCall {
         this.#describing = false;
       });
     return true;
+  }
+
+  /** T173: whether a file sent in the chat can reach this call now (connected, not ended, no safety block). */
+  get takesFiles(): boolean {
+    return this.#ready && !this.#ended && !this.#framesBlocked;
+  }
+
+  /** T173: whether the voice service takes pictures itself (OpenAI); otherwise another model reads them. */
+  get seesImages(): boolean {
+    return Boolean(this.#engine.image);
+  }
+
+  /** T173: counts one file read by another model against the call's picture cap (DESCRIBE_PER_CALL); false at the cap. */
+  takeRead(): boolean {
+    if (this.#described >= DESCRIBE_PER_CALL) return false;
+    this.#described++;
+    return true;
+  }
+
+  /**
+   * T173: puts a file sent in the chat into the call: a marked note, with the picture itself when the
+   * voice service takes pictures. No reply is asked for (the chat answers it in writing); she has it
+   * when it comes up. False when it can't reach the call now.
+   */
+  putFile(note: string, image?: { data: Buffer; mime: string }): boolean {
+    if (!this.takesFiles) return false;
+    if (image && this.#engine.image) for (const ev of this.#engine.image(image.data, note, image.mime)) this.#send(ev);
+    else this.#send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: note }] } });
+    this.#lastActivity = this.#now();
+    return true;
+  }
+
+  /** T173: tells the call screen what happened to files sent in the chat. */
+  tellFiles(ev: Extract<LiveEvent, { type: 'files' }>): void {
+    if (!this.#ended) this.#tell(ev);
   }
 
   start(): void {

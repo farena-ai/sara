@@ -3,11 +3,14 @@
 // Start a return (an errand that asks before anything is sent), and the return reminder settings.
 import { serverText, t } from './naming.js';
 import { handleIt } from './handle-it.js';
+import { dateChip } from './date-chip.js';
 
 /** @type {{ api: (path: string, o?: object) => Promise<any>, el: (tag: string, cls?: string, text?: string) => HTMLElement } | null} */
 let ctx = null;
 let data = null;
 let watching = 0;
+/** T172 (E2): the add form's date chips (synced after the form is emptied). */
+let addChips = [];
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => ctx.el(tag, cls, text);
 const btn = (label, cls, onClick) => {
@@ -42,12 +45,14 @@ export function initPurchases(c) {
   $('#pu-days')?.addEventListener('change', (e) => void call('/money/purchases/prefs', 'PUT', { days: Number(e.target.value) }, t('Saved.')));
   $('#pu-add')?.addEventListener('click', () => void addByHand());
   $('#pu-photo')?.addEventListener('change', (e) => void addPhoto(e.target));
+  addChips = ['#pu-date', '#pu-return'].map((id) => dateChip($(id), t)).filter(Boolean);
 }
 
 async function addByHand() {
   const body = { item: $('#pu-item').value.trim(), store: $('#pu-store').value.trim(), price: $('#pu-price').value.trim(), date: $('#pu-date').value, returnBy: $('#pu-return').value };
   const r = await call('/money/purchases', 'POST', body, (p) => t('Added {item}.', { item: p.item }));
   if (r) for (const id of ['#pu-item', '#pu-store', '#pu-price', '#pu-date', '#pu-return']) $(id).value = '';
+  if (r) for (const c of addChips) c.sync();
 }
 
 /** A receipt photo or PDF goes to the Library (its usual reader); it joins the list once it is read. */
@@ -118,7 +123,10 @@ function editRow(li, p) {
   const wu = field(t('Warranty until'), p.warrantyUntil);
   box.append(el('span', 'small', t('Return by')), rb, el('span', 'small', t('Warranty until')), wu, btn(t('Save'), 'small', () => void call(`/money/purchases/${p.id}`, 'PATCH', { returnBy: rb.value, warrantyUntil: wu.value }, t('Saved.'))));
   li.append(box);
-  rb.focus();
+  // T172 (E2): both days as chips; the first one gets the focus.
+  const rbChip = dateChip(rb, t);
+  dateChip(wu, t);
+  (rbChip?.el.querySelector('button') ?? rb).focus();
 }
 
 function render() {

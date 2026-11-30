@@ -6,7 +6,7 @@
 import { voiceForLang } from './interpreter.ts';
 import { herVoice } from './persona-style.ts';
 import { netFetch } from './net-guard.ts';
-import { localVoiceMissing, localVoiceSupported } from './platform.ts';
+import { localVoiceMissingText, localVoiceSupported } from './platform.ts';
 import { en, enf, speechLanguage } from './i18n.ts';
 import type { AppContext } from './chat.ts';
 import { innerEnabled, vaultKeyFor } from './chat.ts';
@@ -145,7 +145,7 @@ export class Speech {
     if (v.tts === 'elevenlabs') return elevenlabsSpeak(v.elevenlabs, this.#app.vault.get(VOICE_VAULT.elevenlabs), engineTags('elevenlabs', v.elevenlabs.model) ? forEngine(tagged(text, level, mood, tone), 'elevenlabs', v.elevenlabs.model).slice(0, 1400) : plain, opts.phone ? 'pcm' : 'mp3', { timestamps: opts.marks === true && !opts.phone });
     if (v.tts === 'xai' && opts.phone) throw new VoiceError(en('Grok voice makes MP3 only, which a phone line can’t play here.'));
     if (v.tts === 'xai') return xaiSpeak(v.xai, await this.xaiKey().catch((e: Error) => { throw new VoiceError(e.message); }), forEngine(tagged(text, level, mood, tone), 'xai').slice(0, 1400), speed);
-    if (!this.#app.voice) throw new VoiceError(localVoiceSupported() ? en('The voice on this server is not installed (deploy/install-voice.sh).') : `${localVoiceMissing()}.`);
+    if (!this.#app.voice) throw new VoiceError(localVoiceSupported() ? en('The voice on this server is not installed (deploy/install-voice.sh).') : localVoiceMissingText());
     return this.#app.voice.speak(plain, voiceId ?? her.local, speed);
   }
 
@@ -173,12 +173,13 @@ export class Speech {
 
   /** Downloads a voice note (size-limited) and transcribes it. */
   async hearNote(url: string, headers: Record<string, string> = {}, maxBytes = 20 * 1024 * 1024): Promise<string> {
-    if (!this.canHearNotes()) throw new VoiceError('voice notes need Grok voice or a speech API (Settings → Voice).');
+    // T172: the reasons go inside her sentence ("I couldn't listen to that: …"); the bridges translate them (reasonText).
+    if (!this.canHearNotes()) throw new VoiceError(en('voice notes need Grok voice or a speech API (Settings → Voice).'));
     const res = await netFetch(url, { headers, signal: AbortSignal.timeout(60_000) });
-    if (!res.ok) throw new VoiceError(`download failed (HTTP ${res.status})`);
-    if (Number(res.headers.get('content-length') ?? 0) > maxBytes) throw new VoiceError('that voice note is too long for me.');
+    if (!res.ok) throw new VoiceError(enf('download failed (HTTP {status})', { status: res.status }));
+    if (Number(res.headers.get('content-length') ?? 0) > maxBytes) throw new VoiceError(en('that voice note is too long for me.'));
     const audio = Buffer.from(await res.arrayBuffer());
-    if (audio.length > maxBytes) throw new VoiceError('that voice note is too long for me.');
+    if (audio.length > maxBytes) throw new VoiceError(en('that voice note is too long for me.'));
     return (await this.transcribe(audio)).trim();
   }
 
@@ -195,7 +196,7 @@ export class Speech {
       const key = await this.xaiKey().catch(() => undefined);
       if (key) return xaiTranscribe(key, audio, { language: v.xai.language, keyterms: [this.#app.persona.name, this.#app.settings.get().ownerName?.trim() ?? ''].filter(Boolean) });
     }
-    if (isWav(audio)) throw new VoiceError(localVoiceSupported() ? en('Hearing on this server is not installed (deploy/install-voice.sh).') : `${localVoiceMissing()}.`);
+    if (isWav(audio)) throw new VoiceError(localVoiceSupported() ? en('Hearing on this server is not installed (deploy/install-voice.sh).') : localVoiceMissingText());
     throw new VoiceError(en('To hear voice notes, turn on Grok voice (sign in to Grok) or a speech API in Settings → Voice.'));
   }
 

@@ -12,6 +12,7 @@
 #include <thread>
 #include <vector>
 #include "hands-run.h"
+#include "brand.h"
 
 namespace sararun {
 namespace {
@@ -260,7 +261,7 @@ Reply runCommand(const Args& a, Ctx& ctx) {
   if (command.size() > kCommandChars) return {"", "denied_local", "That command is longer than 4000 characters."};
   static const std::regex elevate(R"((-verb\s+['"]?runas\b)|(\brunas(\.exe)?\b)|(\bg?sudo\b)|(\bStart-Process\b[^\n]*-Verb\b))", std::regex::icase);
   if (std::regex_search(command, elevate)) return {"", "denied_local", "Commands never run as administrator on this computer (no runas, sudo or -Verb RunAs). Ask the person here to do that part themselves."};
-  if (elevated()) return {"", "denied_local", "The Sara app is running as administrator here, so commands are refused (they never run elevated). Start the app normally."};
+  if (elevated()) return {"", "denied_local", "The " BRAND_A " app is running as administrator here, so commands are refused (they never run elevated). Start the app normally."};
   bool cmd = lower(a.shell) == "cmd";
   std::wstring cwd = wide(a.cwd);
   if (cwd.empty() || cwd == L"~") cwd = knownFolder(FOLDERID_Profile);
@@ -477,7 +478,7 @@ bool readOnlyCommand(const std::string& command) {
 }
 
 Reply handle(const Args& a, Ctx& ctx) {
-  if (!settings().on) return {"", "denied_local", "\"Let her run commands on this computer\" is off here: only the person here can switch it on, in the Sara app (Settings, Computer use)."};
+  if (!settings().on) return {"", "denied_local", "\"Let her run commands on this computer\" is off here: only the person here can switch it on, in the " BRAND_A " app (Settings, Computer use)."};
   if ((ctx.paused && ctx.paused()) || locked()) return {"", "takeover", "Paused on this computer (the person took over or it is locked): nothing new runs until they are back."};
   if (a.op == "c.run") return runCommand(a, ctx);
   if (a.op == "c.open") return openThing(a, ctx);

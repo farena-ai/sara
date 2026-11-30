@@ -195,7 +195,7 @@ enum HandsScreen {
 
   static func elements(_ a: [String: Any]) throws -> [String: Any] {
     guard AXIsProcessTrusted() else {
-      throw HandsOpError(code: "perm_missing", message: "Sara can't read windows on this Mac yet: the owner allows it once in System Settings → Privacy & Security → Accessibility → turn on Sara (the Sara app's Computer use page has an Open System Settings button).")
+      throw HandsOpError(code: "perm_missing", message: "Sara can't read windows on this Mac yet: the owner allows it once in System Settings → Privacy & Security → Accessibility → turn on \(appBrand) (the \(appBrand) app's Computer use page has an Open System Settings button).")
     }
     let limit = min(maxElements, max(1, a["limit"] as? Int ?? maxElements))
     var v: View?
@@ -224,7 +224,7 @@ enum HandsScreen {
   /// d.shot: the picture (blocked windows black, secure fields boxed out, Sara left out) + its result.
   static func shot(_ a: [String: Any]) throws -> (jpeg: Data, w: Int, h: Int, viewId: String, thumb: (Data, Int, Int)?, result: [String: Any]) {
     guard CGPreflightScreenCaptureAccess() else {
-      throw HandsOpError(code: "perm_missing", message: "Sara can't take pictures of this Mac's screen yet: the owner allows it once in System Settings → Privacy & Security → Screen Recording → turn on Sara, then quits and reopens Sara (the Sara app's Computer use page has an Open System Settings button).")
+      throw HandsOpError(code: "perm_missing", message: "Sara can't take pictures of this Mac's screen yet: the owner allows it once in System Settings → Privacy & Security → Screen Recording → turn on \(appBrand), then quits and reopens \(appBrand) (the \(appBrand) app's Computer use page has an Open System Settings button).")
     }
     guard #available(macOS 14.0, *) else { throw HandsOpError(code: "unsupported", message: "Desktop pictures need macOS 14 or later on this Mac.") }
     lock.lock()

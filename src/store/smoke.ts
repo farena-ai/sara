@@ -80,7 +80,7 @@ export async function smokeTest(files: readonly PackageFile[], m: PluginManifest
             return { status: 503, contentType: 'text/plain', body: 'The smoke test has no network.', truncated: false };
           }
           case 'tool':
-            if (!p.callTools.includes(String(msg.name ?? ''))) outside(`It asked for Sara's tool “${String(msg.name ?? '').slice(0, 60)}”, which isn't in its callTools.`);
+            if (!p.callTools.includes(String(msg.name ?? ''))) outside(`It asked for her tool “${String(msg.name ?? '').slice(0, 60)}”, which isn't in its callTools.`);
             return { ok: false, content: 'denied in the smoke test' };
           case 'model':
             if (!p.model.callsPerDay) outside('It asked her model a question without the model permission.');

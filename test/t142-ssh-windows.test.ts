@@ -42,6 +42,8 @@ class FakeServer {
   sizeLie?: number;
   /** Write downloads slowly, in chunks of this many bytes. */
   slow?: number;
+  /** T180: write uploads slowly too, in chunks of this many bytes. */
+  slowUp?: number;
   aborted = false;
   scpCalls: { args: string[]; opts: RunOptions; remote: string[] }[] = [];
   shellCommands: string[] = [];
@@ -148,6 +150,16 @@ class FakeServer {
         if (isDir && !rec) return { code: 1, stdout: '', stderr: `scp: ${src}: not a regular file` };
         const into = existsSync(dst) && statSync(dst).isDirectory() ? join(dst, basename(src)) : dst;
         if (!existsSync(dirname(into))) return { code: 1, stdout: '', stderr: `scp: dest open "${remote.at(-1)}": No such file or directory` };
+        if (this.slowUp && !isDir) {
+          // T180: a slow upload, so the server's size can be watched while it grows.
+          const data = readFileSync(src);
+          writeFileSync(into, '');
+          for (let at = 0; at < data.length; at += this.slowUp) {
+            writeFileSync(into, data.subarray(at, at + this.slowUp), { flag: 'a' });
+            await new Promise((r) => setTimeout(r, 15));
+          }
+          continue;
+        }
         cpSync(src, into, { recursive: true });
       }
       return { code: 0, stdout: '', stderr: '' };
@@ -459,3 +471,34 @@ for (const shell of ['cmd', 'powershell', 'posix'] as const) {
     assert.deepEqual(parseStat(shell, realShell(shell, statCommand(shell, abs), home, false)), { kind: 'file', bytes: 5 });
   });
 }
+
+test('T180: a download reports its bytes while it comes, ending at the total', async () => {
+  const o = await ready('posix', (f) => { f.slow = 500; });
+  o.f.put('/srv/data.bin', Buffer.alloc(6000, 66));
+  const seen: [number, number][] = [];
+  await o.m.copy(o.id, 'down', join(o.ws, 'data.bin'), '/srv/data.bin', { pollMs: 5, onProgress: (done, total) => seen.push([done, total]) });
+  assert.ok(seen.length >= 2, `several reports (${seen.length})`);
+  assert.ok(seen.every(([d, t], i) => t === 6000 && d <= t && (i === 0 || d >= seen[i - 1][0])), 'never past the total, never backwards');
+  assert.deepEqual(seen.at(-1), [6000, 6000]);
+  assert.ok(seen.some(([d]) => d > 0 && d < 6000), 'a report part way');
+});
+
+test('T180: a big upload is watched from the server side; a small one only ends; the tool hands bytes to ctx.progress', async () => {
+  const o = await ready('cmd', (f) => { f.slowUp = 1024 * 1024; });
+  const big = Buffer.alloc(9 * 1024 * 1024, 67);
+  writeFileSync(join(o.ws, 'big.bin'), big);
+  const seen: [number, number][] = [];
+  await o.m.copy(o.id, 'up', join(o.ws, 'big.bin'), 'C:/backup/big.bin', { upPollMs: 5, onProgress: (done, total) => seen.push([done, total]) });
+  assert.ok(seen.some(([d]) => d > 0 && d < big.length), `a report part way (${JSON.stringify(seen)})`);
+  assert.deepEqual(seen.at(-1), [big.length, big.length]);
+  const statsBefore = o.f.shellCommands.length;
+  writeFileSync(join(o.ws, 'small.txt'), 'hello');
+  const small: number[] = [];
+  await o.m.copy(o.id, 'up', join(o.ws, 'small.txt'), 'C:/backup/small.txt', { upPollMs: 5, onProgress: (d) => small.push(d) });
+  assert.deepEqual(small, [], 'under 8 MB: no size checks, no reports');
+  assert.equal(o.f.shellCommands.length - statsBefore, 1, 'only the one stat before the copy');
+  const reports: unknown[] = [];
+  o.f.put('C:/backup/note.txt', Buffer.alloc(3000, 68));
+  await o.down.run({ server: 'win box', remote_path: 'C:/backup/note.txt', path: 'note.txt' }, { ...o.ctx, progress: (p) => reports.push(p) } as ToolContext);
+  assert.deepEqual(reports.at(-1), { done: 3000, total: 3000, unit: 'bytes' });
+});

@@ -9,6 +9,7 @@ import { openIssues, startFromIssue, watchSettings, type OpenIssue } from './iss
 import { taskDir, teamHelpers, verdict, type TeamTask } from './team.ts';
 import { ToolError } from './tools/types.ts';
 import { gitRunner } from './worktrees.ts';
+import { hostLabel } from './workspace-host.ts';
 
 const REPO = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
 
@@ -101,7 +102,7 @@ export async function prCard(app: AppContext, t: TeamTask): Promise<PrCard> {
   if (fresh.code === 0)
     for (const f of fresh.out.split('\n').map((x) => x.trim()).filter(Boolean)) {
       if (files.has(f)) continue;
-      const shown = await git(dir, ['diff', '--no-index', '--numstat', '--', process.platform === 'win32' ? 'NUL' : '/dev/null', f]);
+      const shown = await git(dir, ['diff', '--no-index', '--numstat', '--', process.platform === 'win32' && !hostLabel(dir) ? 'NUL' : '/dev/null', f]);
       const m = /^(\d+|-)\t/.exec(shown.out.trim());
       files.set(f, { path: f, added: m ? Number(m[1]) || 0 : 0, removed: 0 });
     }

@@ -176,7 +176,7 @@ extension AppDelegate {
     let movable = !bundle.hasPrefix("/Volumes/") && !bundle.contains("/AppTranslocation/") && FileManager.default.isWritableFile(atPath: parent) && bundle.hasSuffix(".app")
     u.configure(how: local.configured ? "server" : movable ? "remote" : "manual")
     u.onChange = { [weak self] in self?.n5UpdateChanged() }
-    if let r = u.takeResult() { postNotification(title: r.ok ? "Sara is updated" : "The Sara app wasn't updated", body: r.text, conv: "") }
+    if let r = u.takeResult() { postNotification(title: r.ok ? "\(appBrand) is updated" : "The \(appBrand) app wasn't updated", body: r.text, conv: "") }
     // A quiet moment: the window closed to the menu bar and nobody used the Mac for 20 minutes, never while she uses it.
     Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
       guard let self, u.mayInstallByItself, !self.window.isVisible, Hands.shared?.busy != true else { return }
@@ -200,16 +200,16 @@ extension AppDelegate {
     let u = AppUpdater.shared
     if u.isReady {
       let why = u.install(relaunch: true, background: false)
-      if why.isEmpty { quitting = true; NSApp.terminate(nil) } else { alert("The Sara app wasn't updated", why) }
+      if why.isEmpty { quitting = true; NSApp.terminate(nil) } else { alert("The \(appBrand) app wasn't updated", why) }
       return
     }
     u.wantInstall()
     let st = u.status()
     let state = st["state"] as? String ?? ""
     if u.how != "remote" || state == "current" || state == "failed" {
-      alert(state == "current" ? "The Sara app is up to date" : "Update Sara app", (st["message"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Checking for a new app…")
+      alert(state == "current" ? "The \(appBrand) app is up to date" : "Update \(appBrand) app", (st["message"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Checking for a new app…")
     } else {
-      postNotification(title: "Update Sara app", body: "Checking for a new app. It is installed when it's downloaded and checked.", conv: "")
+      postNotification(title: "Update \(appBrand) app", body: "Checking for a new app. It is installed when it's downloaded and checked.", conv: "")
     }
   }
   /// The menu bar's "Update Sara app" item says what's there.
@@ -217,10 +217,10 @@ extension AppDelegate {
     let st = AppUpdater.shared.status()
     let latest = st["latest"] as? String ?? ""
     switch st["state"] as? String ?? "" {
-    case "ready": return "Update Sara app to \(latest)"
-    case "downloading": return "Downloading Sara app \(latest)…"
-    case "installing": return "Installing Sara app \(latest)…"
-    default: return "Update Sara app"
+    case "ready": return "Update \(appBrand) app to \(latest)"
+    case "downloading": return "Downloading \(appBrand) app \(latest)…"
+    case "installing": return "Installing \(appBrand) app \(latest)…"
+    default: return "Update \(appBrand) app"
     }
   }
 }

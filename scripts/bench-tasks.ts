@@ -82,6 +82,29 @@ export function listFiles(dir: string, base = ''): string[] {
   return out.sort();
 }
 
+/** T164: the coding checks a run can switch (precise.checks.<key>). */
+export const CHECKS = { escalate: 'escalate', repro: 'reproFirst', criteria: 'criteria', docs: 'docsFirst' } as const;
+
+/**
+ * T164: `--checks` as precise.checks fields. '' = leave them as the settings file has them (missing reads
+ * as off, like an install from before wave 7); 'off' / 'on' = all four; or a list like "escalate,docs"
+ * (the listed ones on, the rest off).
+ */
+export function checksFrom(spec: string): Partial<Record<(typeof CHECKS)[keyof typeof CHECKS], boolean>> {
+  const s = spec.trim().toLowerCase();
+  if (!s) return {};
+  const all = Object.values(CHECKS);
+  if (s === 'off' || s === 'none') return Object.fromEntries(all.map((k) => [k, false]));
+  if (s === 'on' || s === 'all') return Object.fromEntries(all.map((k) => [k, true]));
+  const on = new Set<string>();
+  for (const w of s.split(',').map((x) => x.trim()).filter(Boolean)) {
+    const k = (CHECKS as Record<string, string>)[w] ?? (all as readonly string[]).find((v) => v.toLowerCase() === w);
+    if (!k) throw new Error(`--checks: unknown check "${w}" (escalate, repro, criteria, docs, on, off)`);
+    on.add(k);
+  }
+  return Object.fromEntries(all.map((k) => [k, on.has(k)]));
+}
+
 /** The request as she reads it in chat (agent mode). */
 export function taskText(t: Task): string {
   const run = t.lang === 'js' ? 'Run its tests with `node --test` (Node 24; no npm packages are needed or installed).' : 'Run its tests with `python -m unittest discover -s tests` (Python 3, standard library only).';
@@ -196,6 +219,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       budget: { type: 'string', default: '' },
       // Prints every tool call and the start of its result (to see where a run goes wrong).
       trace: { type: 'boolean', default: false },
+      // T164: the wave-7 coding checks (see checksFrom); the Review model without the end-of-turn review
+      // (what escalation hands over to); the strong review on/off ('' = the app default, on).
+      checks: { type: 'string', default: '' },
+      'review-route': { type: 'string', default: '' },
+      'strong-review': { type: 'string', default: '' },
+      // T164: each task's stored conversation (with tool calls and results) as JSON in this folder.
+      transcripts: { type: 'string', default: '' },
+      // T164 (B9): the wire format her provider speaks to the server: 'openai' (the default, /v1/chat/completions)
+      // or 'anthropic' (the Messages API, /v1/messages; Ollama 0.14+ speaks it too, and ignores the key).
+      wire: { type: 'string', default: 'openai' },
       python: { type: 'string', default: process.platform === 'win32' ? 'python' : 'python3' },
     },
   });
@@ -234,7 +267,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
 
   console.log(`Repository tasks: running ${tasks.length} in ${mode} mode on ${opt.model} (${pythonVersion}).`);
-  type Run = { task: string; title: string; kind: string; lang: string; pass: boolean; seconds: number; toolCalls: number; filesChanged: number; /** T55: her last words said it works (done, fixed, tests pass). With pass false this is a false "done". */ saidDone?: boolean; /** T56: the review found points and sent her back (0 or 1 a turn). */ reviewed?: number; /** T55: test-like shell commands she ran, and whether one ran after her last file change. */ testRuns?: number; testedAfterLastEdit?: boolean; files?: number; lines?: number; detail?: string; error?: string };
+  type Run = { task: string; title: string; kind: string; lang: string; pass: boolean; seconds: number; toolCalls: number; filesChanged: number; /** T55: her last words said it works (done, fixed, tests pass). With pass false this is a false "done". */ saidDone?: boolean; /** T56: the review found points and sent her back (0 or 1 a turn). */ reviewed?: number; /** T55: test-like shell commands she ran, and whether one ran after her last file change. */ testRuns?: number; testedAfterLastEdit?: boolean; /** T164 */ modelCalls?: number; tokens?: number; byModel?: Record<string, { calls: number; tokens: number }>; checks?: Record<string, number>; files?: number; lines?: number; detail?: string; error?: string };
   const sizeOf = (t: Task) => (tier !== TIERS.tasks ? projectSize(join(tier.tasks, t.id, 'start')) : {});
   const runs: Run[] = [];
   const started = new Date();
@@ -304,8 +337,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       // T59: the review's test runs go through the sandbox gate's copy (the same isolation the app uses).
       const { SandboxGate, sandboxGateSettings } = await import('../src/sandbox-run.ts');
       app.sandboxGate = new SandboxGate(join(scratch, 'cache', 'sandbox-runs'), app.sandbox, () => ({ ...sandboxGateSettings(undefined), mode: 'off' }));
+      // The Messages API wants a key; Ollama takes any (this placeholder is not a secret).
+      if (opt.wire === 'anthropic') vault.set('provider:ol', 'ollama');
+      const reviewRoute = opt['review-route'] || (opt.review && opt.review !== 'off' && opt.review !== 'self' ? opt.review : '');
+      // T164: tokens and model calls of each task, by model (the meter records them; the hub tells each call).
+      const { UsageStore } = await import('../src/usage.ts');
+      const { hub } = await import('../src/telemetry/hub.ts');
+      app.usage = new UsageStore(store.db);
+      let calls: { model: string; tokens: number }[] = [];
+      hub.onModelCall((c) => calls.push({ model: c.model, tokens: c.in + c.out }));
       app.settings.update({
-        providers: [{ id: 'ol', label: 'Ollama', kind: 'openai-compatible', baseUrl: opt.ollama!, local: true }],
+        providers: [{ id: 'ol', label: 'Ollama', kind: opt.wire === 'anthropic' ? 'anthropic' : 'openai-compatible', baseUrl: opt.ollama!, local: true }],
         defaultProviderId: 'ol',
         defaultModel: opt.model,
         ownerName: 'Sam',
@@ -313,9 +355,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         disclosureAcceptedAt: new Date().toISOString(),
         // Nobody is there to approve: the shell runs without asking; no web access (no peeking).
         toolPermissions: { shell: 'auto', web_fetch: 'never' },
-        ...(opt.review && opt.review !== 'off' && opt.review !== 'self' ? { routes: { review: { providerId: 'ol', model: opt.review } } } : {}),
+        ...(reviewRoute ? { routes: { review: { providerId: 'ol', model: reviewRoute } } } : {}),
         ...(opt.budget ? { turnBudgets: { coding: opt.budget === 'off' ? { on: false, tokens: 2_000_000, steps: 120, usd: 0, minutes: 0 } : { on: true, tokens: 2_000_000, steps: Number(opt.budget), usd: 0, minutes: 0 } } } : {}),
-        precise: { checks: { review: opt.review !== 'off' && opt.review !== '', reviewFinish: Boolean(opt.finish), reviewTools: Boolean(opt.tools), doneGate: opt.guards !== 'off' } },
+        precise: { checks: { review: opt.review !== 'off' && opt.review !== '', reviewFinish: Boolean(opt.finish), reviewTools: Boolean(opt.tools), doneGate: opt.guards !== 'off', ...checksFrom(opt.checks!), ...(opt['strong-review'] ? { strongReview: opt['strong-review'] !== 'off' } : {}) } },
       } as never);
       {
         const probe = store.createConversation({ mode: 'coding', workspace: 'probe', title: 'probe' });
@@ -338,15 +380,22 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           let reviewed = 0;
           let testedAfterLastEdit = false;
           let error: string | undefined;
+          // T164: what the coding checks did in this task.
+          const fired = { escalated: 0, reproPassed: 0, docsFacts: 0, criteriaMet: 0 };
+          calls = [];
           const ctl = new AbortController();
           const timer = setTimeout(() => ctl.abort(new Error('timeout')), Number(opt.timeout) * 1000);
           try {
             for await (const ev of runTurn(app, conv.id, taskText(t), ctl.signal)) {
               if (ev.type === 'token') reply += ev.text;
               if (ev.type === 'notice' && /reviewed the change/.test(ev.text)) reviewed++;
+              if (ev.type === 'notice' && /^Handed to .* after \d+ failed tries/.test(ev.text)) fired.escalated++;
+              if (ev.type === 'notice' && /^Reproduced the bug first/.test(ev.text)) fired.reproPassed++;
+              if (ev.type === 'tool_result' && /\[Library facts, read from this project/.test(ev.output)) fired.docsFacts++;
               if (opt.trace && ev.type === 'tool_result') console.log(`    = ${String((ev as { output?: unknown; result?: unknown }).output ?? (ev as { result?: unknown }).result ?? '').replace(/\s+/g, ' ').slice(0, 150)}`);
               if (ev.type === 'tool_call') {
                 toolCalls++;
+                if (ev.name === 'work_plan' && (ev.args as { action?: unknown })?.action === 'met') fired.criteriaMet++;
                 if (opt.trace) console.log(`  ${toolCalls}. ${ev.name} ${JSON.stringify(ev.args).slice(0, 130)}`);
                 reply = '';
                 if (ev.name === 'write_file' || ev.name === 'edit_file') testedAfterLastEdit = false;
@@ -365,9 +414,21 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           }
           // Even after a timeout, whatever she left is tested (that is what she'd hand over).
           const h = runHidden(t, ws, opt.python!);
-          const run: Run = { task: t.id, title: t.title, kind: t.kind, lang: t.lang, pass: h.pass, seconds: Math.round((Date.now() - t0) / 1000), toolCalls, saidDone: SAID_DONE.test(reply) && !NOT_DONE.test(reply), reviewed, testRuns, testedAfterLastEdit, filesChanged: changedFiles(start, ws), ...sizeOf(t), ...(h.pass ? {} : { detail: h.detail }), ...(error ? { error } : {}) };
+          const byModel: Record<string, { calls: number; tokens: number }> = {};
+          for (const c of calls) {
+            const m = (byModel[c.model] ??= { calls: 0, tokens: 0 });
+            m.calls++;
+            m.tokens += c.tokens;
+          }
+          const tokens = calls.reduce((n, c) => n + c.tokens, 0);
+          const run: Run = { task: t.id, title: t.title, kind: t.kind, lang: t.lang, pass: h.pass, seconds: Math.round((Date.now() - t0) / 1000), toolCalls, saidDone: SAID_DONE.test(reply) && !NOT_DONE.test(reply), reviewed, testRuns, testedAfterLastEdit, filesChanged: changedFiles(start, ws), modelCalls: calls.length, tokens, byModel, checks: fired, ...sizeOf(t), ...(h.pass ? {} : { detail: h.detail }), ...(error ? { error } : {}) };
           runs.push(run);
-          console.log(`${run.pass ? 'PASS' : 'FAIL'} ${t.id} ${run.seconds}s, ${toolCalls} tool calls, ${run.filesChanged} files changed${error ? ` [${error}]` : ''}  (${runs.filter((r) => r.pass).length}/${runs.length})`);
+          if (opt.transcripts) {
+            mkdirSync(opt.transcripts, { recursive: true });
+            writeFileSync(join(opt.transcripts, `${t.id}.json`), JSON.stringify({ run, messages: store.messages(conv.id) }, null, 1));
+          }
+          const did = Object.entries(fired).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ');
+          console.log(`${run.pass ? 'PASS' : 'FAIL'} ${t.id} ${run.seconds}s, ${toolCalls} tool calls, ${run.filesChanged} files changed, ${calls.length} model calls, ${tokens} tokens${did ? ` [${did}]` : ''}${error ? ` [${error}]` : ''}  (${runs.filter((r) => r.pass).length}/${runs.length})`);
         }
       } finally {
         store.close();
@@ -399,10 +460,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     // T55: said it works while the hidden tests fail; and how often the tests ran after the last change.
     falseDone: runs.filter((r) => !r.pass && r.saidDone).length,
     testedAfterLastEdit: runs.filter((r) => r.testedAfterLastEdit).length,
+    // T164: the model's work, and the settings the run had.
+    modelCalls: runs.reduce((n, r) => n + (r.modelCalls ?? 0), 0),
+    tokens: runs.reduce((n, r) => n + (r.tokens ?? 0), 0),
+    options: { checks: opt.checks, reviewRoute: opt['review-route'], strongReview: opt['strong-review'], review: opt.review, budget: opt.budget },
     runs,
   };
   console.log(`\n${mode}: ${pass}/${runs.length} tasks pass their hidden tests (pass@1 ${result.pass1}%) on ${opt.model}, ${Math.round(result.seconds / 60)} min.`);
-  if (mode === 'agent') console.log(`Said it works while the hidden tests fail: ${result.falseDone} of ${runs.length - pass} failures. Ran the tests after the last change: ${result.testedAfterLastEdit} of ${runs.length}. Sent back by the review: ${runs.filter((r) => r.reviewed).length} (of those, ${runs.filter((r) => r.reviewed && r.pass).length} pass).`);
+  if (mode === 'agent') console.log(`Said it works while the hidden tests fail: ${result.falseDone} of ${runs.length - pass} failures. Ran the tests after the last change: ${result.testedAfterLastEdit} of ${runs.length}. Sent back by the review: ${runs.filter((r) => r.reviewed).length} (of those, ${runs.filter((r) => r.reviewed && r.pass).length} pass). Model calls: ${result.modelCalls}, tokens: ${result.tokens}.`);
   const out = join(ROOT, 'evals', 'results', `${started.toISOString().slice(0, 10)}-${tier.file}-${mode}.json`);
   mkdirSync(dirname(out), { recursive: true });
   let prev: unknown[] = [];

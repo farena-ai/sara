@@ -71,6 +71,11 @@ html.today-open #chat > #ticker-dock, html.cal-open #chat > #ticker-dock, html.t
 .tk-stepping .tk-view { -webkit-mask-image: none; mask-image: none; }
 .tk-step { min-width: 30px; min-height: 0; height: 100%; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; color: var(--text-2); font-size: 15px; cursor: pointer; }
 .tk-step:hover { background: var(--accent-soft); color: var(--text-1); }
+/* T170: one item fills the bar's width at most; a headline that doesn't fit ends in "…" instead of being cut mid-letter. */
+.tk-stepping .tk-track, .tk-stepping .tk-list { width: 100%; min-width: 0; }
+.tk-stepping .tk-list { padding-right: 0; }
+.tk-stepping .tk-item { min-width: 0; max-width: 100%; }
+.tk-stepping .tk-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- The detail popover (a stock or a game) ---------- */
 .tk-pop { position: fixed; z-index: 70; width: min(300px, calc(100vw - 16px)); padding: var(--s-3) var(--s-4); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface-2); box-shadow: var(--shadow-2); color: var(--text-1); font-size: 13px; }
@@ -107,7 +112,8 @@ html.today-open #chat > #ticker-dock, html.cal-open #chat > #ticker-dock, html.t
 .tk-set-body { display: grid; gap: var(--s-3); padding: var(--s-3) var(--s-4); }
 .tk-set-checks { margin: 0; padding: 0; border: 0; min-width: 0; }
 .tk-set-checks > legend { padding: 0; margin-bottom: var(--s-15); font-size: 13px; font-weight: 600; }
-.tk-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--s-1) var(--s-3); }
+/* T170: a wider gap between columns, so each switch reads as its own name's, not the next one's. */
+.tk-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--s-1) var(--s-8); }
 .tk-leagues { display: grid; gap: var(--s-3); }
 .tk-league-h { margin: 0 0 var(--s-1); color: var(--text-3); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .tk-add-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2); }

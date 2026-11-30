@@ -258,6 +258,9 @@ const MIGRATIONS: [string, string, string][] = [
   ['library_docs', 'read_only', 'ALTER TABLE library_docs ADD COLUMN read_only INTEGER NOT NULL DEFAULT 0'],
   ['library_docs', 'room_id', 'ALTER TABLE library_docs ADD COLUMN room_id INTEGER'],
   ['library_docs', 'period', 'ALTER TABLE library_docs ADD COLUMN period TEXT'],
+  // T175: contents of documents without pages (Word, EPUB): where a section starts and ends, by passage.
+  ['library_sections', 'pos', 'ALTER TABLE library_sections ADD COLUMN pos INTEGER'],
+  ['library_sections', 'pos_end', 'ALTER TABLE library_sections ADD COLUMN pos_end INTEGER'],
 ];
 
 /** SQL for "this document is a room archive" (alias d). */
@@ -306,6 +309,20 @@ export interface Section {
   pageEnd: number;
   source: 'outline' | 'heading';
   summary: string | null;
+  /** T175: documents without pages (Word, EPUB): the first and last passage (ord) of the section, else null. */
+  pos: number | null;
+  posEnd: number | null;
+}
+
+/** A contents entry as it is stored (pos/posEnd for documents without pages). */
+export interface SectionRow {
+  level: number;
+  title: string;
+  page: number;
+  pageEnd: number;
+  source: 'outline' | 'heading';
+  pos?: number | null;
+  posEnd?: number | null;
 }
 
 const toJob = (r: Row): LibraryJob => {
@@ -344,7 +361,7 @@ const toJob = (r: Row): LibraryJob => {
 
 const JOB_COLS: Record<string, string> = { phase: 'phase', paused: 'paused', needs: 'needs', pages: 'pages', page: 'page', bodySize: 'body_size', heading: 'heading', ocrTotal: 'ocr_total', ocrDone: 'ocr_done', ocrOk: 'ocr_ok', stepsTotal: 'steps_total', stepsDone: 'steps_done', secPage: 'sec_page', secOcr: 'sec_ocr', secStep: 'sec_step', learnDone: 'learn_done', warnings: 'warnings', timings: 'timings', finishedAt: 'finished_at' };
 
-const toSection = (r: Row): Section => ({ id: Number(r.id), docId: Number(r.doc_id), ord: Number(r.ord), level: Number(r.level), title: String(r.title), page: Number(r.page), pageEnd: Number(r.page_end), source: r.source === 'outline' ? 'outline' : 'heading', summary: (r.summary as string | null) ?? null });
+const toSection = (r: Row): Section => ({ id: Number(r.id), docId: Number(r.doc_id), ord: Number(r.ord), level: Number(r.level), title: String(r.title), page: Number(r.page), pageEnd: Number(r.page_end), source: r.source === 'outline' ? 'outline' : 'heading', summary: (r.summary as string | null) ?? null, pos: r.pos === null || r.pos === undefined ? null : Number(r.pos), posEnd: r.pos_end === null || r.pos_end === undefined ? null : Number(r.pos_end) });
 
 type Row = Record<string, string | number | null>;
 
@@ -402,14 +419,23 @@ function extOf(name: string): string {
   return m ? m[1].toLowerCase() : 'bin';
 }
 
+/** T175: where headings and parts land among the passages (index = the passage's ord). */
+export interface PassageTrack {
+  /** Each heading line, with the passage it starts (the next one written) and its part. */
+  headings: { level: number; title: string; at: number; part: number }[];
+  /** The first passage of each part. */
+  partStart: number[];
+}
+
 /**
  * Splits read parts into passages of about PASSAGE_CHARS, on paragraph (then sentence) boundaries,
  * never across a page/sheet/slide; neighbouring passages in the same place overlap a little so a
  * fact on the boundary is found from either side.
  */
-export function toPassages(parts: PartIn[], size = PASSAGE_CHARS, overlap = OVERLAP_CHARS): { place: string; heading: string | null; text: string }[] {
+export function toPassages(parts: PartIn[], size = PASSAGE_CHARS, overlap = OVERLAP_CHARS, track?: PassageTrack): { place: string; heading: string | null; text: string }[] {
   const out: { place: string; heading: string | null; text: string }[] = [];
   for (const part of parts) {
+    track?.partStart.push(out.length);
     const place = String(part.where ?? '').slice(0, 80);
     let heading: string | null = part.heading?.trim().slice(0, 200) || null;
     const paras = String(part.text ?? '')
@@ -433,6 +459,7 @@ export function toPassages(parts: PartIn[], size = PASSAGE_CHARS, overlap = OVER
       const h = /^#{1,6}\s+(.{1,200})$/.exec(para);
       if (h) {
         flush(false);
+        track?.headings.push({ level: /^#+/.exec(para)![0].length, title: h[1].trim(), at: out.length, part: track.partStart.length - 1 });
         heading = h[1].trim();
         curHeading = heading;
         cur = `${para}\n\n`;
@@ -467,7 +494,7 @@ function splitLong(text: string, size: number): string[] {
 }
 
 /** D1: the library's tables and word index (versioned: src/db-schema.ts). */
-export const LIBRARY_SCHEMA = defineSchema('library-store', 1, (db) => {
+export const LIBRARY_SCHEMA = defineSchema('library-store', 2, (db) => {
   db.exec(SCHEMA);
   for (const [table, col, sql] of MIGRATIONS) {
     const cols = (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -688,12 +715,12 @@ export class LibraryStore {
   }
 
   /** Replaces the contents (sections with their page ranges). */
-  setSections(docId: number, rows: { level: number; title: string; page: number; pageEnd: number; source: 'outline' | 'heading' }[]): Section[] {
+  setSections(docId: number, rows: SectionRow[]): Section[] {
     this.db.exec('BEGIN');
     try {
       this.db.prepare('DELETE FROM library_sections WHERE doc_id = ?').run(docId);
-      const put = this.db.prepare('INSERT INTO library_sections (doc_id, ord, level, title, page, page_end, source) VALUES (?, ?, ?, ?, ?, ?, ?)');
-      rows.forEach((r, i) => put.run(docId, i, r.level, r.title.slice(0, 200), r.page, r.pageEnd, r.source));
+      const put = this.db.prepare('INSERT INTO library_sections (doc_id, ord, level, title, page, page_end, source, pos, pos_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      rows.forEach((r, i) => put.run(docId, i, r.level, r.title.slice(0, 200), r.page, r.pageEnd, r.source, r.pos ?? null, r.posEnd ?? null));
       this.db.exec('COMMIT');
     } catch (err) {
       if (this.db.isTransaction) this.db.exec('ROLLBACK');
@@ -717,6 +744,26 @@ export class LibraryStore {
     for (const p of this.db.prepare('SELECT page, text FROM library_passages WHERE doc_id = ? AND page >= ? AND page <= ? ORDER BY ord').iterate(docId, from, to) as Iterable<{ page: number; text: string }>) {
       out += (out ? '\n\n' : '') + (p.page !== last ? `[page ${p.page}]\n` : '') + p.text;
       last = p.page;
+      if (out.length >= maxChars) return out.slice(0, maxChars);
+    }
+    return out;
+  }
+
+  /** T175: the text of a section of a document without pages (its passages, by ord), up to maxChars. */
+  sectionText(docId: number, pos: number, posEnd: number, maxChars = 200_000): string {
+    let out = '';
+    let prev = '';
+    for (const p of this.db.prepare('SELECT text FROM library_passages WHERE doc_id = ? AND ord >= ? AND ord <= ? ORDER BY ord').iterate(docId, pos, posEnd) as Iterable<{ text: string }>) {
+      // Neighbouring passages overlap a little: drop the repeated start.
+      let t = p.text;
+      for (let k = Math.min(260, prev.length, t.length); k >= 40; k--) {
+        if (prev.endsWith(t.slice(0, k))) {
+          t = t.slice(k).trimStart();
+          break;
+        }
+      }
+      out += (out ? '\n\n' : '') + t;
+      prev = p.text;
       if (out.length >= maxChars) return out.slice(0, maxChars);
     }
     return out;
@@ -916,7 +963,7 @@ export class LibraryStore {
    * isn't in exports; its text is stored as a .txt so it can be downloaded and read again).
    * Runs inside the caller's transaction. Returns the new id, or the id of the same text already here.
    */
-  importDoc(d: { name: string; kind?: string | null; title?: string | null; summary?: string | null; overview?: string | null; addedAt?: string; passages: { place: string; heading: string | null; text: string }[]; sections?: { level: number; title: string; page: number; pageEnd: number; summary: string | null }[] }): number {
+  importDoc(d: { name: string; kind?: string | null; title?: string | null; summary?: string | null; overview?: string | null; addedAt?: string; passages: { place: string; heading: string | null; text: string }[]; sections?: { level: number; title: string; page: number; pageEnd: number; summary: string | null; pos?: number | null; posEnd?: number | null }[] }): number {
     const body = Buffer.from(d.passages.map((p) => (p.place ? `[${p.place}]\n${p.text}` : p.text)).join('\n\n'), 'utf8');
     const sha = createHash('sha256').update(body).digest('hex');
     const had = this.db.prepare('SELECT id FROM library_docs WHERE sha = ? AND keep = 1').get(sha) as { id: number } | undefined;
@@ -942,15 +989,17 @@ export class LibraryStore {
     });
     if (pages || d.overview) this.db.prepare('UPDATE library_docs SET pages = ?, overview = ? WHERE id = ?').run(pages, d.overview?.slice(0, 4000) ?? null, id);
     if (Array.isArray(d.sections) && d.sections.length) {
-      const sput = this.db.prepare('INSERT INTO library_sections (doc_id, ord, level, title, page, page_end, source, summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-      d.sections.slice(0, 5000).forEach((x, i) => sput.run(id, i, Number(x.level) || 1, String(x.title ?? '').slice(0, 200), Number(x.page) || 0, Number(x.pageEnd) || 0, 'outline', x.summary ? String(x.summary).slice(0, 1200) : null));
+      const sput = this.db.prepare('INSERT INTO library_sections (doc_id, ord, level, title, page, page_end, source, summary, pos, pos_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      // T175: Word and EPUB sections point at passages; imported passages keep their order (ord = index).
+      const at = (v: unknown) => (Number.isInteger(Number(v)) && v !== null && v !== undefined && Number(v) >= 0 ? Math.min(Number(v), d.passages.length - 1) : null);
+      d.sections.slice(0, 5000).forEach((x, i) => sput.run(id, i, Number(x.level) || 1, String(x.title ?? '').slice(0, 200), Number(x.page) || 0, Number(x.pageEnd) || 0, 'outline', x.summary ? String(x.summary).slice(0, 1200) : null, pages ? null : at(x.pos), pages ? null : at(x.posEnd)));
     }
     this.#index = undefined;
     return id;
   }
 
   /** For export: kept documents with the text she read. */
-  exportDocs(): { id: number; name: string; kind: string | null; title: string | null; summary: string | null; overview: string | null; addedAt: string; passages: { place: string; heading: string | null; text: string }[]; sections: { level: number; title: string; page: number; pageEnd: number; summary: string | null }[] }[] {
+  exportDocs(): { id: number; name: string; kind: string | null; title: string | null; summary: string | null; overview: string | null; addedAt: string; passages: { place: string; heading: string | null; text: string }[]; sections: { level: number; title: string; page: number; pageEnd: number; summary: string | null; pos?: number | null; posEnd?: number | null }[] }[] {
     return this.list()
       .filter((d) => d.status === 'ready')
       .map((d) => ({
@@ -962,7 +1011,7 @@ export class LibraryStore {
         overview: d.overview,
         addedAt: d.addedAt,
         passages: this.passages(d.id, { limit: 1_000_000 }).map((p) => ({ place: p.place, heading: p.heading, text: p.text })),
-        sections: this.sections(d.id).map((x) => ({ level: x.level, title: x.title, page: x.page, pageEnd: x.pageEnd, summary: x.summary })),
+        sections: this.sections(d.id).map((x) => ({ level: x.level, title: x.title, page: x.page, pageEnd: x.pageEnd, summary: x.summary, ...(x.pos !== null ? { pos: x.pos, posEnd: x.posEnd } : {}) })),
       }));
   }
 

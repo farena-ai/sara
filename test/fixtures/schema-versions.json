@@ -135,7 +135,8 @@
     "1": "7d8b26f7d21d1b6f"
   },
   "library-store": {
-    "1": "8ade7c2fa4ee90b6"
+    "1": "8ade7c2fa4ee90b6",
+    "2": "41c510057b76f933"
   },
   "life": {
     "1": "c3a09fc1d7913d25"
@@ -337,7 +338,8 @@
     "1": "e080b782bf984b1a"
   },
   "store": {
-    "1": "1ef118b9b9df2c77"
+    "1": "1ef118b9b9df2c77",
+    "2": "70a42b03df6d8bcb"
   },
   "store-installs": {
     "1": "b4c91a842b7b36b8"
@@ -365,6 +367,9 @@
   },
   "together": {
     "1": "4c20dc9740334fa6"
+  },
+  "tool-vectors": {
+    "1": "9cf29918a4867aec"
   },
   "tools-shopping": {
     "1": "b952c6c64b8c61c2"

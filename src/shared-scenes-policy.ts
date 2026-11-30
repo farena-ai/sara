@@ -136,22 +136,25 @@ function roomSeatCurrent(app: AppContext, c: Conversation | undefined, seat: Sce
 }
 
 /**
- * C26: `/new` in a linked room. The room is still the same place with the same people, so its seat
- * goes to the next session and the owner does not have to link the room again. Call it after the
- * next session exists and before the old one is ended (ending is what removes a seat). Only a room
- * seat that is still good moves, and only to the next session of the same chat; an owner seat is
- * left alone. Returns true when the seat moved. Never throws: `/new` must work either way.
+ * C26: `/new` in a linked chat. The chat is still the same place with the same people, so its seat
+ * goes to the next session and the owner does not have to link it again. Call it after the next
+ * session exists and before the old one is ended (ending is what removes a seat). Only a seat that
+ * is still good moves, and only to the next session of the same chat. A room seat since C26; an
+ * owner seat (web, Telegram or Discord DM) since T180. Returns true when the seat moved. Never
+ * throws: `/new` must work either way.
  */
-export function carryRoomSeat(app: AppContext, prev: Pick<Conversation, 'id'>, next: Pick<Conversation, 'id'>): boolean {
+export function carrySceneSeat(app: AppContext, prev: Pick<Conversation, 'id'>, next: Pick<Conversation, 'id'>): boolean {
   try {
     if (!owner(app)) return false;
     const store = records(app);
     const seat = store.seatOf(prev.id);
-    if (!seat || seat.audience !== 'room') return false;
+    if (!seat) return false;
     const good = () => {
       const from = app.store.getConversation(prev.id);
       const to = app.store.getConversation(next.id);
-      return Boolean(from && to && roomSeatCurrent(app, from, seat) && roomSeatAllowed(app, to) && to.channel === seat.channel && to.channelKey === seat.channelKey && to.sessionOf === (from.sessionOf ?? from.id));
+      if (!from || !to || to.channel !== seat.channel || to.channelKey !== seat.channelKey || to.sessionOf !== (from.sessionOf ?? from.id)) return false;
+      if (seat.audience === 'owner') return from.channel === seat.channel && from.channelKey === seat.channelKey && ownerSeatAllowed(app, from) && ownerSeatAllowed(app, to);
+      return Boolean(roomSeatCurrent(app, from, seat) && roomSeatAllowed(app, to));
     };
     if (!good()) return false;
     return store.moveSeat(prev.id, next.id, () => { if (!good()) ineligible('That conversation changed.'); });
@@ -159,6 +162,8 @@ export function carryRoomSeat(app: AppContext, prev: Pick<Conversation, 'id'>, n
     return false;
   }
 }
+/** The C26 name, kept for callers and tests that use it. */
+export const carryRoomSeat = carrySceneSeat;
 
 export interface SceneSeatBinding { scene: Scene; seat: SceneSeat }
 /** The static gate: a current owner seat whose identity still matches, in an eligible owner turn. */

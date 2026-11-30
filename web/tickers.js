@@ -300,19 +300,22 @@ function emptyText(kind, set) {
 }
 
 /** Reduced motion: one item at a time. */
-function showStep(bar) {
+export function showStep(bar) {
   const items = [...bar.querySelectorAll('.tk-list > *')];
-  const at = Number(bar.dataset.step) || 0;
+  let at = Number(bar.dataset.step) || 0;
+  // T170: a group tag ("Markets") is never a step of its own: it shows with the item after it.
+  while (items[at] && !items[at].classList.contains('tk-item') && at < items.length - 1) at++;
   items.forEach((n, i) => {
-    n.hidden = bar.classList.contains('tk-stepping') && i !== at;
+    n.hidden = bar.classList.contains('tk-stepping') && i !== at && !(i === at - 1 && n.classList.contains('tk-group'));
   });
 }
-function stepBy(bar, dir) {
+export function stepBy(bar, dir) {
   const items = [...bar.querySelectorAll('.tk-list > .tk-item')];
   if (!items.length) return;
   // Group tags step along with the item after them.
   const all = [...bar.querySelectorAll('.tk-list > *')];
   let at = Number(bar.dataset.step) || 0;
+  while (all[at] && !all[at].classList.contains('tk-item') && at < all.length - 1) at++;
   do at = (at + dir + all.length) % all.length;
   while (!all[at].classList.contains('tk-item'));
   bar.dataset.step = String(at);

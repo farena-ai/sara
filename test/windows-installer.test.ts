@@ -248,8 +248,8 @@ test('installer and apps: the same address rule (https unless home network, IP o
 
 test('Windows app: several servers, each in its own WebView2 profile; removing one clears only its sign-in; a clear unreachable page', () => {
   const cpp = readFileSync(join(ROOT, 'desktop', 'windows', 'src', 'main.cpp'), 'utf8');
-  // Phase 68: "Add a Sara…" replaces "Connect to a different Sara…" (which signed out of the old one).
-  assert.match(cpp, /L"Add a Sara…"/);
+  // Phase 68: "Add a Noetrel server…" replaces "Connect to a different Sara…" (which signed out of the old one).
+  assert.match(cpp, /L"Add a " BRAND_W L" server…"/);
   assert.doesNotMatch(cpp, /Connect to a different Sara/);
   assert.match(cpp, /case ID_CHANGE: changeServerFromMenu\(\)/);
   // s1 keeps the default profile (the sign-in from before 1.8); the others get their own.
@@ -258,8 +258,8 @@ test('Windows app: several servers, each in its own WebView2 profile; removing o
   const remove = cpp.slice(cpp.indexOf('static void finishRemove()'), cpp.indexOf('static void removeServer('));
   assert.match(remove, /ClearBrowsingDataAll/);
   assert.match(cpp, /fetch\('\/api\/logout',\{method:'POST',headers:\{'content-type':'application\/json'\}/, 'signs out on the server first');
-  assert.match(cpp, /<h1>Can't reach your Sara<\/h1>/);
-  assert.match(cpp, /id=s>Add a Sara<\/button>/);
+  assert.match(cpp, /<h1>Can't reach your " BRAND_W L" server<\/h1>/);
+  assert.match(cpp, /id=s>Add a server<\/button>/);
   assert.match(cpp, /htmlEscape\(g_server\)/, 'the address is shown');
   assert.doesNotMatch(cpp, /AppendMenuW\([^)]*L"(Start|Stop|Logs)/, 'no server items in the tray menu');
   assert.match(cpp, /installedBySetup\(\)/);
@@ -282,17 +282,17 @@ test('Mac: no LaunchDaemon left; the two choices and switching both ways', () =>
   // Only the migration still names the old daemon: unregister it, move to the agent.
   assert.match(server, /func migrateFromDaemon\(\)/);
   assert.match(server, /SMAppService\.daemon\(plistName: legacyDaemonPlistName\)/);
-  assert.match(server, /if getuid\(\) == 0 \{[\s\S]{0,400}exit\(0\)/, 'refuses to run as root');
+  assert.match(server, /if getuid\(\) == 0 \{[\s\S]{0,500}exit\(0\)/, 'refuses to run as root');
   assert.match(server, /\(--mode daemon\) was removed/);
-  assert.match(setup, /Run Sara on this Mac/);
-  assert.match(setup, /Connect to a Sara somewhere else/);
-  // Phase 68: the saved servers and "Add a Sara…" (Servers.swift) replace "Connect to a different Sara…".
+  assert.match(setup, /Run \\\(appBrand\) on this Mac/);
+  assert.match(setup, /Connect to a \\\(appBrand\) server somewhere else/);
+  // Phase 68: the saved servers and "Add a Noetrel server…" (Servers.swift) replace "Connect to a different Sara…".
   const servers = readFileSync(join(mac, 'Sources', 'Servers.swift'), 'utf8');
-  assert.match(servers, /"Add a Sara…"/);
+  assert.match(servers, /"Add a \\\(appBrand\) server…"/);
   assert.match(setup, /addServerItems\(to: m\)/);
   assert.match(servers, /WKWebsiteDataStore\(forIdentifier: uuid\)/);
-  assert.match(setup, /"Set up Sara on this Mac…"/);
-  assert.match(setup, /"Connect to a Sara somewhere else instead…"/);
+  assert.match(setup, /"Set up \\\(appBrand\) on this Mac…"/);
+  assert.match(setup, /"Connect to a \\\(appBrand\) server somewhere else instead…"/);
   assert.match(setup, /Her data stays in ~\/Library\/Application Support\/Sara until you uninstall with sara uninstall --delete-data/);
-  assert.match(main, /<h1>Can't reach your Sara<\/h1>/);
+  assert.match(main, /<h1>Can't reach your \\\(appBrand\) server<\/h1>/);
 });

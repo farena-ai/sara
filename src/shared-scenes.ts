@@ -53,7 +53,17 @@ const forgotten = (row: 'OLD' | 'NEW') => `coalesce(json_extract(CASE WHEN json_
 /** Called only by ordinary Store setup, after conversation, message and handoff schema. */
 export function installSharedSceneSchema(db: DatabaseSync): void {
   const derived = `SELECT scene_id FROM scene_canon WHERE source_conversation_id=OLD.conversation_id AND source_message_id>=OLD.id`;
-  const touched = (id: string) => `SELECT scene_id FROM scene_seats WHERE conversation_id=${id} UNION SELECT scene_id FROM scene_canon WHERE source_conversation_id=${id}`;
+  const seated = (id: string) => `SELECT scene_id FROM scene_seats WHERE conversation_id=${id}`;
+  const touched = (id: string) => `${seated(id)} UNION SELECT scene_id FROM scene_canon WHERE source_conversation_id=${id}`;
+  // T180 (R1B3): closing a session (`/new`: ended_at set, nothing else changed) only removes its seat.
+  // Canon the owner picked from its lines stays: the lines are still there and the message
+  // edit/delete triggers still guard them. Every other scope change (and reopening) erases as before.
+  const scopeChanged = `(OLD.workspace IS NOT NEW.workspace OR OLD.private IS NOT NEW.private OR OLD.channel IS NOT NEW.channel
+    OR OLD.channel_key IS NOT NEW.channel_key OR OLD.partner IS NOT NEW.partner OR OLD.archived_at IS NOT NEW.archived_at OR OLD.mode IS NOT NEW.mode)`;
+  const closed = '(OLD.ended_at IS NULL AND NEW.ended_at IS NOT NULL)';
+  // Before T180 the scope trigger also erased on a close; replace it once on databases that have the old one.
+  const scopeSql = (db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='scene_seat_scope'").get() as { sql?: string } | undefined)?.sql;
+  if (scopeSql && !scopeSql.includes('OLD.ended_at IS NULL AND NEW.ended_at IS NOT NULL')) db.exec('DROP TRIGGER scene_seat_scope');
   db.exec(`CREATE TABLE IF NOT EXISTS scenes (id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL CHECK(length(trim(title)) BETWEEN 1 AND 80),
     premise TEXT NOT NULL DEFAULT '' CHECK(length(premise) <= 1500),
@@ -92,10 +102,11 @@ export function installSharedSceneSchema(db: DatabaseSync): void {
   WHEN OLD.role IN ('user','assistant') AND EXISTS (${derived})
   BEGIN ${revoke(derived, 'OLD.conversation_id', 'DELETE FROM scene_canon WHERE source_conversation_id=OLD.conversation_id AND source_message_id>=OLD.id;')} END;
   CREATE TRIGGER IF NOT EXISTS scene_seat_scope AFTER UPDATE OF workspace,private,channel,channel_key,partner,archived_at,ended_at,mode ON conversations
-  WHEN (OLD.workspace IS NOT NEW.workspace OR OLD.private IS NOT NEW.private OR OLD.channel IS NOT NEW.channel
-    OR OLD.channel_key IS NOT NEW.channel_key OR OLD.partner IS NOT NEW.partner OR OLD.archived_at IS NOT NEW.archived_at
-    OR OLD.ended_at IS NOT NEW.ended_at OR OLD.mode IS NOT NEW.mode) AND EXISTS (${touched('OLD.id')})
+  WHEN (${scopeChanged} OR (OLD.ended_at IS NOT NEW.ended_at AND NOT ${closed})) AND EXISTS (${touched('OLD.id')})
   BEGIN ${revoke(touched('OLD.id'), 'OLD.id', 'DELETE FROM scene_canon WHERE source_conversation_id=OLD.id; DELETE FROM scene_seats WHERE conversation_id=OLD.id;')} END;
+  CREATE TRIGGER IF NOT EXISTS scene_seat_close AFTER UPDATE OF ended_at ON conversations
+  WHEN ${closed} AND NOT (${scopeChanged}) AND EXISTS (${seated('OLD.id')})
+  BEGIN ${revoke(seated('OLD.id'), 'OLD.id', 'DELETE FROM scene_seats WHERE conversation_id=OLD.id;')} END;
   CREATE TRIGGER IF NOT EXISTS scene_seat_conversation_delete BEFORE DELETE ON conversations
   WHEN EXISTS (${touched('OLD.id')})
   BEGIN ${revoke(touched('OLD.id'), 'OLD.id', '')} END;`);
@@ -259,7 +270,10 @@ export class SharedSceneStore {
       this.#cas(id, expectedRevision); guard?.();
       const seat = this.seatOf(conversationId);
       if (!seat || seat.sceneId !== id) missing();
-      const erased = Number(this.#db.prepare('DELETE FROM scene_canon WHERE scene_id=? AND source_conversation_id=?').run(id, conversationId).changes);
+      // T180: canon picked in the chat's earlier, closed sessions goes with the seat too.
+      const erased = Number(this.#db.prepare(`DELETE FROM scene_canon WHERE scene_id=? AND (source_conversation_id=? OR source_conversation_id IN (
+        SELECT c.id FROM conversations c, conversations me WHERE me.id=? AND c.ended_at IS NOT NULL
+          AND coalesce(c.session_of, c.id)=coalesce(me.session_of, me.id) AND c.id NOT IN (SELECT conversation_id FROM scene_seats)))`).run(id, conversationId, conversationId).changes);
       this.#db.prepare('DELETE FROM scene_seats WHERE scene_id=? AND conversation_id=?').run(id, conversationId);
       const bumped = this.#bump(id);
       this.#event(id, 'unlinked', 'owner-ui', conversationId);
@@ -267,14 +281,14 @@ export class SharedSceneStore {
     });
   }
   /**
-   * C26: a room's seat follows the room to its next session (`/new`). Only a room seat moves, and
-   * only to a conversation with no seat. Canon is not touched here: closing the old session still
-   * erases canon taken from its lines (the scope trigger), typed canon stays.
+   * C26: a seat follows its chat to the next session (`/new`); since T180 an owner seat too, not only
+   * a room seat. Only to a conversation with no seat. Canon is not touched: canon picked from the
+   * closed session's lines stays (closing only removes a seat), typed canon stays.
    */
   moveSeat(fromConversationId: string, toConversationId: string, guard?: () => void): boolean {
     return this.transaction(() => {
       const seat = this.seatOf(fromConversationId);
-      if (!seat || seat.audience !== 'room' || this.seatOf(toConversationId)) return false;
+      if (!seat || this.seatOf(toConversationId)) return false;
       guard?.();
       this.#db.prepare('UPDATE scene_seats SET conversation_id=? WHERE scene_id=? AND conversation_id=?').run(toConversationId, seat.sceneId, fromConversationId);
       this.#bump(seat.sceneId, false);

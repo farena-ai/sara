@@ -75,8 +75,8 @@ in the list, still signed in.
 
 ### VS Code
 
-- The status bar shows the server in use (`Sara`'s name); click it, or run **Sara: Switch server**.
-- **Sara: Add a server** signs in to another one with a device code; **Sara: Sign out of this
+- The status bar shows the server in use (`Sara`'s name); click it, or run **Noetrel: Switch server**.
+- **Noetrel: Add a server** signs in to another one with a device code; **Noetrel: Sign out of this
   server** removes only the one in use. Each workspace keeps its own conversation on each server.
 
 ### `sara-chat`

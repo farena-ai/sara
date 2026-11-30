@@ -100,7 +100,7 @@ final class Wake {
         try? fm.moveItem(at: work.appendingPathComponent(f.inTar), to: dst)
       }
       try? fm.removeItem(at: work)
-      DispatchQueue.main.async { done(packReady() ? nil : "The speech model didn't match what Sara expects, so it wasn't kept.") }
+      DispatchQueue.main.async { done(packReady() ? nil : "The speech model didn't match what \(appBrand) expects, so it wasn't kept.") }
     }.resume()
   }
   static func removePack() { try? FileManager.default.removeItem(at: packDir) }

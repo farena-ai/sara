@@ -5,6 +5,7 @@
 // in docs/design/COMPUTER_USE.md, Phase 92 deviations). Element lists come from UI Automation.
 #define NOMINMAX
 #include "hands-screen.h"
+#include "brand.h"
 
 #include <UIAutomation.h>
 #include <dwmapi.h>
@@ -1737,7 +1738,7 @@ std::string policyConformance() {
   checks.push_back({"Tagged injected keyboard input is Sara", ownKeyInput(LLKHF_INJECTED, kInputTag)});
   checks.push_back({"Browser extensions page asks and may remove", extensionsPage("edge://extensions") && extensionsPage("about:addons") && !neverAction("Remove", true) && neverAction("Remove", false) && neverAction("Delete file", true)});
   checks.push_back({"Browser password, payment and sync pages are refused", internalPage("edge://settings/passwords") == "blocked" && internalPage("chrome://password-manager/passwords") == "blocked" && internalPage("edge://settings/payments") == "blocked" && internalPage("chrome://settings/syncSetup") == "blocked" && internalPage("about:logins") == "blocked"});
-  checks.push_back({"An address bar takes addresses, never Sara's own server", addressOk("edge://extensions", "localhost:7885") && !addressOk("http://localhost:7885/", "localhost:7885") && !addressOk("edge://settings/passwords", "localhost:7885") && !addressOk("rm -rf files", "localhost:7885")});
+  checks.push_back({"An address bar takes addresses, never the " BRAND_A " server itself", addressOk("edge://extensions", "localhost:7885") && !addressOk("http://localhost:7885/", "localhost:7885") && !addressOk("edge://settings/passwords", "localhost:7885") && !addressOk("rm -rf files", "localhost:7885")});
   checks.push_back({"Own server authority canonicalizes", authority("http://localhost:7885/sign-in") == authority("localhost:7885")});
   {
     // 3.6.x busy web apps: refs follow their own control; drags and picture points keep the whole-window rule.

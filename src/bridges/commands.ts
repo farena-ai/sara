@@ -17,7 +17,7 @@ import { localDate } from '../memory-worker.ts';
 import { dayStartUtc } from '../planner.ts';
 import type { Conversation } from '../store.ts';
 import { nextPlaceholder } from '../titles.ts';
-import { carryRoomSeat } from '../shared-scenes-policy.ts';
+import { carrySceneSeat } from '../shared-scenes-policy.ts';
 import { turnBudgetWith } from '../long-runs.ts';
 import { billingOf } from '../usage.ts';
 import { checkFromWords, goalsFor, parseGoalCommand } from '../goals.ts';
@@ -29,7 +29,7 @@ import { leanSettings as leanSettingsOf } from '../lean.ts';
 import { compactAllowed as compactAllowedOf, getFold as getFoldSync, undoFold as undoFoldSync } from '../compact.ts';
 import { webSearchOff } from '../web-search-auto.ts';
 
-export type CommandName = 'new' | 'reset' | 'stop' | 'status' | 'help' | 'model' | 'remember' | 'start' | 'settings' | 'bug' | 'idea' | 'progress' | 'steer' | 'now' | 'queue' | 'btw' | 'goal' | 'loop' | 'when' | 'continue' | 'problems' | 'compact' | 'tools' | 'learn' | 'saver';
+export type CommandName = 'new' | 'reset' | 'stop' | 'status' | 'help' | 'model' | 'remember' | 'start' | 'settings' | 'bug' | 'idea' | 'progress' | 'steer' | 'now' | 'queue' | 'btw' | 'goal' | 'loop' | 'when' | 'continue' | 'problems' | 'compact' | 'tools' | 'learn' | 'saver' | 'plan';
 /** Where the line was written: his DM, someone else's DM, a shared room, a room where he works with her. */
 export type Place = 'owner-dm' | 'partner-dm' | 'room' | 'work-room';
 /** Who wrote it (decided by the bridge from the platform user id, never by a name). */
@@ -46,9 +46,9 @@ export const BUSY_COMMANDS = ['steer', 'queue', 'btw'] as const;
 // Phase 118 (PERSIST §4.10, §5.8): /goal and /loop, typed, owner only, never in someone else's chat.
 export const PERSIST_COMMANDS = ['goal', 'loop'] as const;
 /** Phase 119: owner-only commands that don't exist for anyone else (their line stays a normal message). */
-export const OWNER_ONLY_COMMANDS: ReadonlySet<CommandName> = new Set(['when', 'continue', 'problems', 'learn', 'saver']);
+export const OWNER_ONLY_COMMANDS: ReadonlySet<CommandName> = new Set(['when', 'continue', 'problems', 'learn', 'saver', 'plan']);
 // Interrupt now: /now <text> stops what she is writing at once (typed, owner only; not in the menus).
-const ALL: readonly CommandName[] = [...MENU_COMMANDS, 'start', 'settings', 'bug', 'idea', 'progress', ...BUSY_COMMANDS, 'now', ...PERSIST_COMMANDS, 'when', 'problems', 'tools', 'learn', 'saver'];
+const ALL: readonly CommandName[] = [...MENU_COMMANDS, 'start', 'settings', 'bug', 'idea', 'progress', ...BUSY_COMMANDS, 'now', ...PERSIST_COMMANDS, 'when', 'problems', 'tools', 'learn', 'saver', 'plan'];
 export const isCommandName = (s: string): s is CommandName => (ALL as readonly string[]).includes(s);
 
 /** One line per command (menus and /help). The owner's /status says more than the one others get. */
@@ -78,6 +78,7 @@ export const DESCRIPTIONS: Record<CommandName, string> = {
   tools: en('Which tools she has in this chat (all, lean, +name, -name)'),
   learn: en('Learn a topic or a website, with sources (add daily, weekly or monthly to keep it fresh)'),
   saver: en('Token Saver: shorter replies and cheaper calls (on, off, auto)'),
+  plan: en('Plan first: read and plan only; /plan go runs the plan'),
 };
 /** /status as others see it (no model, no budget). */
 export const PUBLIC_STATUS = en('How full this chat is');
@@ -272,6 +273,12 @@ export interface BridgeAdapter {
    * path). Returns the line to say ('' = nothing, e.g. a reaction was set instead).
    */
   take?(kind: 'steer' | 'queue' | 'interrupt', text: string): Promise<string> | string;
+  /**
+   * T172 (G3): /plan from a chat app. 'first' runs `text` as Plan first (read and plan only), 'go'
+   * runs the plan with the usual tools and approvals. Queued behind a running turn, never a steer.
+   * Returns the line to say ('' = nothing extra).
+   */
+  plan?(mode: 'first' | 'go', text: string): Promise<string> | string;
 }
 
 export interface ModelPick {
@@ -344,9 +351,9 @@ export function nextSession(app: AppContext, prev: Conversation, overrides: { ti
     projectId: prev.projectId,
     sessionOf: prev.sessionOf ?? prev.id,
   });
-  // C26: a room linked to a shared scene keeps its seat in the new session. This runs before the
+  // C26 + T180: a chat linked to a shared scene (a room or an owner seat) keeps its seat in the new session. This runs before the
   // old session is ended, because ending a conversation removes its seat.
-  carryRoomSeat(app, prev, next);
+  carrySceneSeat(app, prev, next);
   app.store.endConversation(prev.id);
   notice(app, prev, 'new', { to: next.id });
   notice(app, next, 'new', { from: prev.id, title: prev.title });
@@ -430,7 +437,32 @@ export async function runCommand(c: CommandContext): Promise<CommandReply> {
       return learnCommand(c);
     case 'saver':
       return saverCommand(c);
+    case 'plan':
+      return planCommand(c, conv);
   }
+}
+
+/** T172 (G3): the words after /plan that mean "run the plan" (folded), in the six languages. */
+const PLAN_GO = new Set(['go', 'run', 'start', 'vamos', 'adelante', 'ejecutar', 'lance', 'lancer', 'vas-y', 'los', 'ausfuhren', 'executar', 'vai', 'via', 'esegui']);
+
+/**
+ * T172 (G3): /plan <what to do> in his own chat or a room he works in: Plan first, as in the app
+ * (she reads and searches only and sets the plan); /plan go runs the latest plan of this session.
+ */
+async function planCommand(c: CommandContext, conv: Conversation | undefined): Promise<CommandReply> {
+  const { app } = c;
+  const tr = (text: string, params?: Record<string, unknown>) => say(app, c.lang, text, params);
+  if (!c.adapter.plan || (c.place !== 'owner-dm' && c.place !== 'work-room')) return { text: tr('Plan first works in your own chat with me and in rooms where we work.') };
+  const args = c.cmd.args.trim();
+  if (!args) return { text: tr('Write what to plan after /plan, for example: /plan add a --json flag to the CLI') };
+  if (PLAN_GO.has(fold(args).replace(/[.!]+$/, ''))) {
+    const planned = conv ? app.store.messages(conv.id).some((m) => m.role === 'user' && m.meta?.plan === 'first') : false;
+    if (!planned) return { text: tr('There is no plan to run yet. Send /plan and what to do first.') };
+    const said = await c.adapter.plan('go', 'Go');
+    return { text: said || tr('Going: I’m working through the plan now.') };
+  }
+  const said = await c.adapter.plan('first', args);
+  return { text: [tr('Plan first: I only read and look, then write the plan. Send /plan go to run it.'), said].filter(Boolean).join('\n') };
 }
 
 /** C8 (docs/COSTS.md): /saver shows Token Saver; /saver on|off|auto sets it (the owner only). */
@@ -678,6 +710,19 @@ function continueCommand(c: CommandContext, conv: Conversation | undefined): Com
   return { text: `${tr('↪ Picking up from {place} ({ago}): “{preview}”', { place: tr(pick.place), ago: pick.ago, preview: pick.preview })}${folder}`, conversationId: cv.id };
 }
 
+/**
+ * T178 (G3): the conversation of a Go button under a /plan answer (`pg:<id>`), when that plan can
+ * still run: the chat is there and open, and its newest message from him is still the /plan one (not
+ * Go'd yet, nothing asked since). The bridge checks the owner and then runs /plan go there.
+ */
+export function planGoTarget(app: AppContext, data: string): Conversation | undefined {
+  const m = /^pg:([\w-]{1,60})$/.exec(data);
+  const conv = m ? app.store.getConversation(m[1]) : undefined;
+  if (!conv || conv.archivedAt || conv.partner) return undefined;
+  const lastUser = app.store.messagesPage(conv.id, { limit: 30 }).messages.findLast((x) => x.role === 'user');
+  return lastUser?.meta?.plan === 'first' ? conv : undefined;
+}
+
 /** Phase 119: a ⏰ button or a pickup button in a chat app (owner checked by the bridge). */
 export function chatButton(app: AppContext, data: string): { text: string; edit?: string } | undefined {
   const lang = ownerLanguage(app);
@@ -880,6 +925,7 @@ function helpText(app: AppContext, c: CommandContext): string {
   if (c.who === 'owner' && (c.place === 'owner-dm' || c.place === 'work-room')) lines.push(`/progress: ${tr(DESCRIPTIONS.progress)}`);
   if (c.who === 'owner') for (const n of [...BUSY_COMMANDS, 'now'] as const) lines.push(`/${n}: ${tr(DESCRIPTIONS[n])}`);
   if (c.who === 'owner' && c.place === 'owner-dm') lines.push(`/when: ${tr(DESCRIPTIONS.when)}`);
+  if (c.who === 'owner' && c.adapter.plan && (c.place === 'owner-dm' || c.place === 'work-room')) lines.push(`/plan: ${tr(DESCRIPTIONS.plan)}`);
   if (c.who === 'owner' && (c.place === 'owner-dm' || c.place === 'work-room')) lines.push(`/problems: ${tr(DESCRIPTIONS.problems)}`, `/help refs: ${tr('Attach a file, your changes or a web page with @')}`);
   const name = chatsSettings(app).namePrefix && c.bridge !== 'web' ? `\n${tr('You can also write just my name and the word, like "{example}".', { example: `${app.persona.name} ${c.lang === 'de' ? 'neu' : 'new'}` })}` : '';
   return `${tr('What you can do here:')}\n${lines.join('\n')}${name}`;
@@ -1183,6 +1229,8 @@ export function afterTurnExtras(app: AppContext, conversationId: string, place: 
     const auto = page.findLast((m) => m.role === 'notice' && m.content.startsWith('compact:') && (m.meta?.trigger === 'auto' || m.meta?.trigger === 'goal') && m.id > (lastUser?.id ?? 0));
     if (auto) out.before = [out.before, tr('(I tidied the older part of this chat to keep it in view. /compact undo to put it back.)')].filter(Boolean).join('\n');
     if (chk?.state === 'left' && chk.left) out.rows.push({ text: tr('⚠ {n} type errors left in {file} ({checker}).', { n: chk.left, file: chk.files?.[0] ?? '', checker: chk.checker ?? '' }), buttons: [] });
+    // T178 (G3): Go under her /plan answer (the same as /plan go; the press is checked again: owner, still this plan).
+    if (!o.plain && lastUser?.meta?.plan === 'first' && lastHer && lastHer.id > lastUser.id) out.rows.push({ text: tr('When the plan looks right, press Go and I’ll work through it. Changes still ask as usual.'), buttons: [{ label: tr('Go'), data: `pg:${conversationId}` }] });
   }
   if (place !== 'owner-dm') return out;
   // S10 (docs/CHOICES.md): her pick-an-answer card as buttons instead of its numbered list (`drop`).

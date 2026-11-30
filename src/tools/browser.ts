@@ -6,6 +6,7 @@
 import { createServer } from 'node:net';
 import type { AppContext } from '../chat.ts';
 import { browserAddress, CHECK_TYPES, type Check, VIEWPORTS, type Viewport } from '../browser.ts';
+import { lookIfUnsure, markPage } from '../browser-verify.ts';
 import { PreviewError, previewUrl } from '../preview.ts';
 import { str, ToolError, type Tool, type ToolContext } from './types.ts';
 
@@ -86,7 +87,7 @@ export function createBrowserTools(app: AppContext): Tool[] {
         const p = await app.previews!.start({ conversationId: conv.id, workspace: conv.workspace, ...(port !== undefined ? { port } : {}), path: str(args, 'path', false) || '/', jobs: app.jobs });
         const url = previewUrl(p);
         app.events?.publish({ type: 'preview', conversationId: conv.id, preview: { url, port: p.port, workspace: p.workspace, jobId: p.jobId } });
-        return `Preview ready: ${url}\nThe owner sees a Preview card in the chat that opens it beside the chat. It shows the app from background job #${p.jobId} on port ${p.port} and stays open while that job runs (up to 12 hours). Test it yourself with browser_open("${url}").`;
+        return `Preview ready: ${url}\nThe owner sees a Preview card in the chat that opens it beside the chat. It shows the app from background job #${p.jobId} on port ${p.port}${p.on ? ` on ${p.on} (through a port forward)` : ''} and stays open while that job runs (up to 12 hours). Test it yourself with browser_open("${url}").`;
       } catch (err) {
         if (err instanceof PreviewError) {
           // H2: point at a port that is free right now, so she doesn't fight a busy one.
@@ -179,9 +180,12 @@ export function createBrowserTools(app: AppContext): Tool[] {
       if (!selector && !text) throw new ToolError('Give a selector or the visible text to click.');
       if (!app.browsers?.has(convOf(app, ctx).id)) throw new ToolError('Open a page first with browser_open.');
       const s = await session(ctx);
+      // T173 (C32): the page before, so an uncertain outcome is checked by a screenshot (src/browser-verify.ts).
+      const before = await markPage(s, { ...(selector ? { selector } : {}), ...(text ? { text } : {}) });
       const r = await wrap(() => s.click({ ...(selector ? { selector } : {}), ...(text ? { text } : {}) }));
       const now = await wrap(() => s.read(undefined, 200));
-      return `${r} Now on ${now.url} (${now.title || 'no title'}).${errorsLine(s.errors)}`;
+      const unsure = await lookIfUnsure(app, ctx, s, before, `clicked ${text ? `"${text.slice(0, 80)}"` : selector.slice(0, 80)}`);
+      return `${r} Now on ${now.url} (${now.title || 'no title'}).${unsure}${errorsLine(s.errors)}`;
     },
   };
 
@@ -202,8 +206,10 @@ export function createBrowserTools(app: AppContext): Tool[] {
       const s = await session(ctx);
       // A selector-looking target is tried as one first, then as label text.
       const looksCss = /^[#.[]|^[a-z]+([#.[:]|$)/i.test(target) && !/\s{2,}/.test(target);
+      const before = await markPage(s, { ...(looksCss ? { selector: target } : {}), text: target, field: true, submit: args.submit === true });
       const r = await wrap(() => s.type(looksCss ? { selector: target, text: target } : { text: target }, value, args.submit === true));
-      return `${r}${errorsLine(s.errors)}`;
+      const unsure = await lookIfUnsure(app, ctx, s, before, `typed ${value.length} characters into ${target.slice(0, 80)}${args.submit === true ? ' and pressed Enter' : ''}`);
+      return `${r}${unsure}${errorsLine(s.errors)}`;
     },
   };
 

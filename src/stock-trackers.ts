@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import type { AppContext } from './chat.ts';
 import { CHART_RANGES, DataError, type ChartRange, type Quote, type StockChart, type SymbolHit } from './data-sources.ts';
 import { LiveWatchError, type LiveWatch } from './live-watch.ts';
-import { refreshWait, usHolidays, usMarketOpen } from './market-hours.ts';
+import { marketBrief, refreshWait, usHolidays, usMarketOpen, type MarketBrief } from './market-hours.ts';
 import { privateLocalOn } from './net-guard.ts';
 
 export const STOCKS = {
@@ -53,6 +53,8 @@ export interface StockRow {
   currency?: string;
   /** The price's market time, ISO. */
   at?: string;
+  /** T177: its own market now (open until / closed until); none when not known (crypto, an unknown exchange). */
+  market?: MarketBrief;
 }
 export interface StockView {
   trackers: StockRow[];
@@ -238,9 +240,11 @@ export class StockTrackers {
       }
     } else if (local === false && this.#error === LOCAL_ONLY) this.#error = undefined;
     const out: StockRow[] = rows.map((r) => {
+      const market = marketBrief(r.symbol, now);
+      const row = market ? { ...r, market } : r;
       const q = this.#quotes.get(r.symbol);
-      if (!q) return r;
-      return { ...r, name: r.name ?? q.name, price: q.price, change: q.change, changePct: q.changePct, ...(q.currency ? { currency: q.currency } : {}), at: q.at };
+      if (!q) return row;
+      return { ...row, name: r.name ?? q.name, price: q.price, change: q.change, changePct: q.changePct, ...(q.currency ? { currency: q.currency } : {}), at: q.at };
     });
     const times = out.map((r) => r.at).filter((x): x is string => Boolean(x)).sort();
     const any = [...this.#quotes.values()][0];

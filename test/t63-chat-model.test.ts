@@ -158,15 +158,8 @@ test('T63 web: one model control in the message box; none in the strip, the head
   assert.match(css, /@media \(min-width: 761px\) \{\n\s*#composer \{ flex-wrap: wrap; row-gap: var\(--s-05\); \}\n\s*#composer > textarea#input \{ flex: 1 0 100%; \}\n\s*\.cmp-model-item \{ display: none; \}/, 'wide: the text keeps its whole row');
   assert.match(css, /@media \(max-width: 760px\) \{\n\s*\.cmp-model-wrap \{ display: none; \}/, 'phones: no chip');
   assert.match(css, /\.cmp-model-name \{ min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/);
-  // The picker: Default at the top, a PATCH at once, the notice, the next message (never a reply in progress).
-  const js = read('web/chat-model.js');
-  assert.match(js, /row\(null, \{ checked: !chosen, label: t\('Default \(\{model\}\)'/);
-  assert.match(js, /ctx\.api\(`\/conversations\/\$\{c\.id\}`, \{ method: 'PATCH', body: \{ providerId: pick\?\.providerId \?\? null, model: pick\?\.model \?\? null \} \}\)/);
-  assert.match(js, /busy \? t\('This chat now uses \{model\} from your next message\. The reply she is writing finishes as it started\.'/);
-  assert.match(js, /ctx\.api\(`\/conversations\/\$\{c\.id\}\/model`\)/, 'the chip names what the next message uses');
-  assert.match(js, /if \(e\.key === 'Escape'\) \{/);
-  assert.match(js, /e\.key !== 'ArrowDown' && e\.key !== 'ArrowUp'/);
-  assert.match(js, /!ctx\.isGroup\(c\) && !ctx\.demo\(\)/, 'hidden in group chats and the demo');
+  // The picker itself (Default at the top, the PATCH, the notice, keys, group chats) is driven in
+  // 'T63 web: the picker...' below (T183: run, not read as text).
   const app = read('web/app.js');
   assert.match(app, /const chatModel = initChatModel\(\{/);
   assert.match(app, /chatModel\.sync\(\);\n\s*panelConv\(\);/);
@@ -181,4 +174,96 @@ test('T63 web: one model control in the message box; none in the strip, the head
   assert.doesNotMatch(v4, /modelNow|key: 'model'|openSettings\('models-routes'\)/);
   const v4ctx = app.slice(app.indexOf('initV4({'), app.indexOf('});', app.indexOf('initV4({')));
   assert.doesNotMatch(v4ctx, /\bmodel: \(\) =>/);
+});
+
+test('T63 web: the picker (run with a fake page): Default first, a PATCH at once, the notice, keys, hidden in groups and the demo', async (t) => {
+  const { installFakeDom, el, settle } = await import('./helpers/fake-dom.ts');
+  const w = installFakeDom();
+  t.after(() => w.restore());
+  const d = w.document;
+  const chip = el(d, 'button', { id: 'cmp-model' }, el(d, 'span', { id: 'cmp-model-name' }));
+  const item = el(d, 'button', { id: 'cmp-model-item' }, el(d, 'span', { id: 'cmp-model-item-name' }));
+  const pop = el(d, 'div', { id: 'cmp-model-pop', hidden: true });
+  d.body.append(chip, item, pop);
+  const { initChatModel } = await import(pathToFileURL(join(ROOT, 'web', 'chat-model.js')).href);
+  let conv: Record<string, unknown> = { id: 'c1', providerId: null, model: null };
+  let group = false;
+  let demo = false;
+  let busy = false;
+  const asked: { url: string; opts?: { method?: string; body?: Record<string, unknown> } }[] = [];
+  const notices: string[] = [];
+  const view = () => ({ chosen: conv.providerId ? { providerId: conv.providerId, model: conv.model } : null, next: { model: conv.model ?? 'small-1', provider: 'Local', from: conv.model ? 'conversation' : 'default' }, default: { model: 'small-1', provider: 'Local', from: 'default' } });
+  const ctx = {
+    conv: () => conv,
+    isGroup: () => group,
+    demo: () => demo,
+    providers: () => ({ providers: [{ id: 'p', label: 'Local', local: true }] }),
+    modelViewFor: async () => ({ models: ['small-1', 'big-2'] }),
+    streaming: () => busy,
+    api: async (url: string, opts?: { method?: string; body?: Record<string, unknown> }) => {
+      asked.push({ url, opts });
+      if (opts?.method === 'PATCH') return { ...conv, ...opts.body };
+      return view();
+    },
+    setConv: (patch: Record<string, unknown>) => void (conv = { ...conv, ...patch }),
+    notice: (s: string) => void notices.push(s),
+    error: (s: string) => assert.fail(s),
+  };
+  const cm = initChatModel(ctx);
+  cm.sync();
+  await settle();
+  // The chip names what the NEXT message uses, asked from the server.
+  assert.ok(asked.some((a) => a.url === '/conversations/c1/model' && !a.opts), 'GET /conversations/:id/model');
+  assert.equal(chip.hidden, false);
+  assert.equal(d.querySelector('#cmp-model-name')!.textContent, 'small-1');
+  // Open: "Default (<model>)" first and checked (no model of its own yet), then the service's models.
+  chip.click();
+  await settle();
+  assert.equal(pop.hidden, false);
+  const opts = () => pop.querySelectorAll('.cmp-model-opt');
+  assert.deepEqual(opts().map((b) => b.querySelector('.cmp-model-opt-name')!.textContent), ['Default (small-1)', 'small-1', 'big-2']);
+  assert.equal(opts()[0]!.getAttribute('aria-checked'), 'true');
+  // Arrow keys move between the rows; Escape closes and gives focus back to the chip.
+  assert.equal(d.activeElement, opts()[0]);
+  d.key('ArrowDown');
+  assert.equal(d.activeElement, opts()[1]);
+  d.key('ArrowUp');
+  d.key('ArrowUp');
+  assert.equal(d.activeElement, opts()[2], 'up from the first row wraps to the last');
+  d.key('Escape');
+  assert.equal(pop.hidden, true);
+  assert.equal(d.activeElement, chip);
+  // A pick PATCHes this conversation at once; while a reply is being written the notice says it
+  // applies from the next message.
+  busy = true;
+  chip.click();
+  await settle();
+  opts().find((b) => b.textContent === 'big-2')!.click();
+  await settle();
+  const patch = asked.find((a) => a.opts?.method === 'PATCH')!;
+  assert.equal(patch.url, '/conversations/c1');
+  assert.deepEqual(patch.opts!.body, { providerId: 'p', model: 'big-2' });
+  assert.equal(conv.model, 'big-2');
+  assert.match(notices.at(-1)!, /^This chat now uses big-2 \(Local\) from your next message\. The reply \S+ is writing finishes as it started\.$/);
+  // Back to Default: a PATCH with no model, and (not busy) the short notice.
+  busy = false;
+  chip.click();
+  await settle();
+  assert.deepEqual(opts().filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.querySelector('.cmp-model-opt-name')!.textContent), ['big-2', 'big-2'], 'the chat’s own pick is checked (in Recent and under its service)');
+  opts()[0]!.click();
+  await settle();
+  assert.deepEqual(asked.filter((a) => a.opts?.method === 'PATCH').at(-1)!.opts!.body, { providerId: null, model: null });
+  assert.equal(notices.at(-1), 'Back to the default model.');
+  // Hidden in group chats and the demo.
+  group = true;
+  cm.sync();
+  assert.equal(chip.hidden, true);
+  assert.equal(item.hidden, true);
+  group = false;
+  demo = true;
+  cm.sync();
+  assert.equal(chip.hidden, true);
+  demo = false;
+  cm.sync();
+  assert.equal(chip.hidden, false);
 });

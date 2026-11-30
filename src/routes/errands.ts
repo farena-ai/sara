@@ -6,7 +6,7 @@
 //   GET    /api/errands/:id                     {errand}
 //   PATCH  /api/errands/:id                     {note?, deadline?, budget?, sendWithoutAsking?, facts?}
 //   POST   /api/errands/:id/start · /next · /skip · /stop
-//   POST   /api/errands/:id/approve             {choice?, to?, note?, amount?}
+//   POST   /api/errands/:id/approve             {choice?, to?, note?, amount?, subject?, body? (T182: the email as the person changed it)}
 //   DELETE /api/errands/:id
 //   W4.1 Handle it: /api/errands/handle and /api/errands/:id/handle[/…] (src/routes/handle-it.ts)
 import { ErrandError, errandsFor, TEMPLATES, type ErrandDraft } from '../errands.ts';
@@ -91,7 +91,7 @@ export function createErrandRoutes(ctx: RouteCtx): RouteHandler {
       if (c === 'next') return send(res, 200, { errand: await wrap(() => s.advance(id)) });
       if (c === 'approve') {
         const x = body as Record<string, unknown>;
-        return send(res, 200, { errand: await wrap(() => s.approve(id, { ...(typeof x.choice === 'string' ? { choice: x.choice } : {}), ...(typeof x.to === 'string' ? { to: x.to } : {}), ...(typeof x.note === 'string' ? { note: x.note } : {}), ...(typeof x.amount === 'number' ? { amount: x.amount } : {}) })) });
+        return send(res, 200, { errand: await wrap(() => s.approve(id, { ...(typeof x.choice === 'string' ? { choice: x.choice } : {}), ...(typeof x.to === 'string' ? { to: x.to } : {}), ...(typeof x.note === 'string' ? { note: x.note } : {}), ...(typeof x.amount === 'number' ? { amount: x.amount } : {}), ...(typeof x.subject === 'string' ? { subject: x.subject } : {}), ...(typeof x.body === 'string' ? { body: x.body } : {}) })) });
       }
     }
     throw new HttpError(404, 'Not found');

@@ -1,4 +1,4 @@
-// The Sara panel's page. It only shows what the extension sends and passes your input back;
+// The extension's panel page. It only shows what the extension sends and passes your input back;
 // it has no network access of its own (see the Content-Security-Policy).
 (function () {
   const vscode = acquireVsCodeApi();
@@ -27,7 +27,8 @@
       case 'state':
         name = m.companion || name;
         $('#signin').hidden = m.signedIn;
-        $('#status').textContent = m.signedIn ? `${name} · ${m.serverName && m.serverName !== name ? `${m.serverName} · ` : ''}${m.server}` : m.error ? m.error : 'Not signed in. Press Sign in (or run "Sara: Sign in").';
+        $('#status').textContent = m.signedIn ? `${name} · ${m.serverName && m.serverName !== name ? `${m.serverName} · ` : ''}${m.server}` : m.error ? m.error : `Not signed in. Press Sign in (or run "${m.brand || 'Noetrel'}: Sign in").`;
+        $('#input').placeholder = `Message ${name} (Enter sends, Shift+Enter for a new line)`;
         $('#switch').hidden = !(m.servers > 1);
         break;
       case 'clear':

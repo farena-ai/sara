@@ -12,6 +12,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { netFetch } from '../net-guard.ts';
 import type { Vault } from '../vault.ts';
 import { toGraph, type SearchTerms } from './search.ts';
+import { allDayOriginals } from './outlook-allday.ts';
 import type { ApplyResult, Before, CalendarEventIn, CalendarEventOut, Draft, Folder, MailAction, MailMessage, MailProvider } from './types.ts';
 import { en, enf } from '../i18n.ts';
 import { graphScoped, type RepeatScope } from '../calendar-repeat.ts';
@@ -740,12 +741,15 @@ export class GraphMail implements MailProvider {
 
   calendar = {
     events: async (from: Date, to: Date, query: string | undefined, signal?: AbortSignal): Promise<CalendarEventOut[]> => {
-      const q = new URLSearchParams({ startDateTime: from.toISOString(), endDateTime: to.toISOString(), $orderby: 'start/dateTime', $top: '50', $select: 'id,subject,start,end,isAllDay,location,attendees,isCancelled,type,seriesMasterId,originalStart' });
-      const r = (await this.call(`/me/calendarView?${q}`, { ...(signal ? { signal } : {}), headers: { prefer: 'outlook.timezone="UTC"' } })) as { value?: { id: string; subject?: string; isAllDay?: boolean; isCancelled?: boolean; type?: string; seriesMasterId?: string; originalStart?: string; start?: { dateTime?: string }; end?: { dateTime?: string }; location?: { displayName?: string }; attendees?: { emailAddress?: { address?: string } }[] }[] };
+      const q = new URLSearchParams({ startDateTime: from.toISOString(), endDateTime: to.toISOString(), $orderby: 'start/dateTime', $top: '50', $select: 'id,subject,start,end,isAllDay,location,attendees,isCancelled,type,seriesMasterId,originalStart,originalStartTimeZone' });
+      const r = (await this.call(`/me/calendarView?${q}`, { ...(signal ? { signal } : {}), headers: { prefer: 'outlook.timezone="UTC"' } })) as { value?: { id: string; subject?: string; isAllDay?: boolean; isCancelled?: boolean; type?: string; seriesMasterId?: string; originalStart?: string; originalStartTimeZone?: string; start?: { dateTime?: string }; end?: { dateTime?: string }; location?: { displayName?: string }; attendees?: { emailAddress?: { address?: string } }[] }[] };
       const z = (s?: string) => (s ? (/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : `${s.replace(/\.\d+$/, '')}Z`) : '');
-      return (r.value ?? [])
-        .filter((e) => !e.isCancelled && (!query || `${e.subject ?? ''} ${e.location?.displayName ?? ''}`.toLowerCase().includes(query.toLowerCase())))
-        .map((e) => ({ id: e.id, title: e.subject ?? '(no title)', start: e.isAllDay ? z(e.start?.dateTime).slice(0, 10) : z(e.start?.dateTime), ...(e.end?.dateTime ? { end: e.isAllDay ? z(e.end.dateTime).slice(0, 10) : z(e.end.dateTime) } : {}), allDay: Boolean(e.isAllDay), ...(e.location?.displayName ? { location: e.location.displayName } : {}), ...(e.attendees?.length ? { attendees: e.attendees.map((a) => a.emailAddress?.address ?? '').filter(Boolean) } : {}), ...(e.type === 'occurrence' || e.type === 'exception' ? { recurring: true, ...(e.seriesMasterId ? { series: e.seriesMasterId } : {}), ...(e.originalStart ? { originalStart: z(e.originalStart) } : {}) } : {}) }));
+      const rows = (r.value ?? []).filter((e) => !e.isCancelled && (!query || `${e.subject ?? ''} ${e.location?.displayName ?? ''}`.toLowerCase().includes(query.toLowerCase())));
+      // T168: an all-day time's original day, told from its series (near the date line midnight's UTC hour can't).
+      const days = allDayOriginals(r.value ?? []);
+      const dayOf = new Map((r.value ?? []).map((e, i) => [e, days[i]] as const));
+      return rows
+        .map((e) => ({ id: e.id, title: e.subject ?? '(no title)', start: e.isAllDay ? z(e.start?.dateTime).slice(0, 10) : z(e.start?.dateTime), ...(e.end?.dateTime ? { end: e.isAllDay ? z(e.end.dateTime).slice(0, 10) : z(e.end.dateTime) } : {}), allDay: Boolean(e.isAllDay), ...(e.location?.displayName ? { location: e.location.displayName } : {}), ...(e.attendees?.length ? { attendees: e.attendees.map((a) => a.emailAddress?.address ?? '').filter(Boolean) } : {}), ...(e.type === 'occurrence' || e.type === 'exception' ? { recurring: true, ...(e.seriesMasterId ? { series: e.seriesMasterId } : {}), ...(e.originalStart ? { originalStart: (e.isAllDay && dayOf.get(e)) || z(e.originalStart) } : {}) } : {}) }));
     },
     add: async (e: CalendarEventIn, signal?: AbortSignal): Promise<CalendarEventOut> => {
       const r = (await this.call('/me/events', { method: 'POST', body: eventBody(e), ...(signal ? { signal } : {}) })) as { id: string; subject?: string };

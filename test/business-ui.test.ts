@@ -28,7 +28,8 @@ test('business shell permits external entry but keeps APIs, host and private ass
     assert.equal(shell.status, 200); assert.match(await shell.text(), /business-app.js/);
     assert.match(shell.headers.get('content-security-policy')!, /frame-ancestors 'none'/);
     for (const path of ['/api/business/me', '/api/business/claim']) assert.equal((await fetch(f.runtime.origin + path, { headers: { 'sec-fetch-site': 'cross-site' } })).status, 403);
-    for (const path of ['/index.html', '/app.js', '/help.html', '/identity.js', '/.secrets/private-patterns.json', '/src/main.ts']) assert.equal((await fetch(f.runtime.origin + path)).status, 404);
+    // T184: /identity.js (the product name, no personal data) is served: business-i18n.js imports it.
+    for (const path of ['/index.html', '/app.js', '/help.html', '/.secrets/private-patterns.json', '/src/main.ts']) assert.equal((await fetch(f.runtime.origin + path)).status, 404);
     assert.equal(await new Promise<number>(resolve => { httpRequest(f.runtime.origin + '/', { headers: { host: 'wrong.invalid' } }, response => { response.resume(); resolve(response.statusCode!); }).end(); }), 403);
   } finally { await f.close(); }
 });

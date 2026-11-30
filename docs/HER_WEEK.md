@@ -53,8 +53,10 @@ Problems the week showed come first (cost, flagged claims), then helpful default
 - `src/how-she-did.ts` (F6): `howSheDid` reads the week's `turnerror:` and `fallback:` notices in
   `messages` (error class and words go through `failReason` into a group; the words are never kept or
   shown; the fallback's `params.was` names the model), failed tool results and `meta.unverified` in
-  `messages`, chat-turn `runs` over `SLOW_TURN_MS` (60 s) with the model of their last `run_steps`
-  row, `memory_state` rows whose last try this week failed, and `evalPageOf` (the owner only). The
+  `messages`, chat-turn `runs` over the slow mark (T179: `slowSeconds` in her-week.json, "A reply is slow
+  after N seconds", 60 s = `SLOW_TURN_MS` until changed) with the model of their last `run_steps`
+  row, `memory_state` rows whose last try this week failed, and `evalPageOf` plus whether she was
+  updated this week (`updatesBetween` over <data>/versions-run.json; the owner only). The
   result is `herWeek.how`: counts and `lines` (en() keys with numbers and names) that her message
   (`trOwner`) and the card (`t()`) both word. Tests: `test/t49-how-she-did.test.ts`.
 - **Weekly:** `ReminderScheduler.tick` → `herWeekTick`. The first look only remembers this week's

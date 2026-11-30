@@ -123,6 +123,7 @@ export async function loadHerWeek(apiFn) {
   $('#hw-on').checked = p.on;
   $('#hw-day').value = String(p.day);
   $('#hw-time').value = p.time;
+  if ($('#hw-slow')) $('#hw-slow').value = String(p.slowSeconds ?? 60);
   dayTimeHint($('#hw-time'), p.timeFollowsDay);
 }
 /** T151: under a weekly time left at its default, a short line that Your day sets it. */
@@ -138,10 +139,15 @@ export function dayTimeHint(input, on) {
   }
   n.hidden = !on;
 }
+/** T179: the slow mark, when it is a whole number of seconds in range (else left as it was). */
+function slowBody() {
+  const n = Number($('#hw-slow')?.value);
+  return Number.isInteger(n) && n >= 10 && n <= 600 ? { slowSeconds: n } : {};
+}
 async function saveHerWeek() {
   $('#hw-status').textContent = '';
   try {
-    await api('/automations/her-week', { method: 'PUT', body: { on: $('#hw-on').checked, day: Number($('#hw-day').value), time: $('#hw-time').value || '17:00' } });
+    await api('/automations/her-week', { method: 'PUT', body: { on: $('#hw-on').checked, day: Number($('#hw-day').value), time: $('#hw-time').value || '17:00', ...slowBody() } });
     $('#hw-status').textContent = t('Saved.');
     await loadHerWeek();
   } catch (err) {
@@ -150,7 +156,7 @@ async function saveHerWeek() {
 }
 export function initHerWeek(apiFn) {
   api = apiFn;
-  for (const id of ['#hw-on', '#hw-day', '#hw-time']) $(id)?.addEventListener('change', () => void saveHerWeek());
+  for (const id of ['#hw-on', '#hw-day', '#hw-time', '#hw-slow']) $(id)?.addEventListener('change', () => void saveHerWeek());
   const now = $('#hw-now');
   now?.addEventListener('click', async () => {
     now.disabled = true;

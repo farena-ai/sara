@@ -2,6 +2,7 @@
 #include "app-update.h"
 
 #include "ed25519-verify.h"
+#include "brand.h"
 
 #include <bcrypt.h>
 #include <shellapi.h>
@@ -515,7 +516,7 @@ bool readyFor(const Notice& n) {
 void download(Notice n) {
   {
     std::lock_guard<std::mutex> l(g->m);
-    setState(State::Downloading, L"Downloading Sara app " + V(n.version) + L"\u2026");
+    setState(State::Downloading, L"Downloading " BRAND_W L" app " + V(n.version) + L"\u2026");
   }
   changed();
   CreateDirectoryW(updatesDir().c_str(), nullptr);
@@ -542,21 +543,21 @@ void download(Notice n) {
     DeleteFileW(part.c_str());
     recordFail(n.version);
     log(L"downloading " + V(n.version) + L" failed: " + err);
-    setState(State::Available, L"Sara app " + V(n.version) + L" is out, but it couldn't be downloaded (" + err + L"). Sara tries again later.");
+    setState(State::Available, BRAND_W L" app " + V(n.version) + L" is out, but it couldn't be downloaded (" + err + L"). " BRAND_W L" tries again later.");
   } else if (got != n.win.sha256) {
     DeleteFileW(part.c_str());
     recordFail(n.version);
     log(L"the download of " + V(n.version) + L" didn't match the signed notice (" + V(got) + L"): deleted");
-    setState(State::Failed, L"The download of Sara app " + V(n.version) + L" didn't match the signed update notice, so it was deleted and nothing was installed. Sara tries again later.");
+    setState(State::Failed, L"The download of " BRAND_W L" app " + V(n.version) + L" didn't match the signed update notice, so it was deleted and nothing was installed. " BRAND_W L" tries again later.");
   } else if (!MoveFileExW(part.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING)) {
     DeleteFileW(part.c_str());
-    setState(State::Available, L"Sara app " + V(n.version) + L" is out, but it couldn't be saved. Sara tries again later.");
+    setState(State::Available, BRAND_W L" app " + V(n.version) + L" is out, but it couldn't be saved. " BRAND_W L" tries again later.");
   } else {
     iniSet(L"readyVersion", V(n.version));
     iniSet(L"readySha", V(n.win.sha256));
     iniSet(L"readyPath", dest);
-    log(L"Sara app " + V(n.version) + L" downloaded and checked (SHA-256 " + V(n.win.sha256.substr(0, 12)) + L"\u2026)");
-    setState(State::Ready, L"Sara app " + V(n.version) + L" is ready.");
+    log(BRAND_W L" app " + V(n.version) + L" downloaded and checked (SHA-256 " + V(n.win.sha256.substr(0, 12)) + L"\u2026)");
+    setState(State::Ready, BRAND_W L" app " + V(n.version) + L" is ready.");
   }
 }
 
@@ -576,8 +577,8 @@ void runCheck() {
     if (!got) {
       iniSet(L"nextCheck", std::to_wstring(now + 3600));
       log(L"couldn't read the update notice: " + err);
-      if (g->st.state == State::Checking) setState(g->haveNotice ? State::Available : State::Idle, L"Couldn't check for a new app (" + err + L"). Sara tries again later.");
-      if (g->st.state == State::Available && g->haveNotice && readyFor(g->notice)) setState(State::Ready, L"Sara app " + V(g->notice.version) + L" is ready.");
+      if (g->st.state == State::Checking) setState(g->haveNotice ? State::Available : State::Idle, L"Couldn't check for a new app (" + err + L"). " BRAND_W L" tries again later.");
+      if (g->st.state == State::Available && g->haveNotice && readyFor(g->notice)) setState(State::Ready, BRAND_W L" app " + V(g->notice.version) + L" is ready.");
     } else if (!verifyNotice(body, g->o.keys, g->o.assetBase, u8(iniGet(L"seen")), n, why)) {
       iniSet(L"nextCheck", std::to_wstring(now + 6 * 3600));
       log(L"the update notice wasn't trusted: " + wide(why));
@@ -600,18 +601,18 @@ void runCheck() {
       g->st.security = n.security;
       g->st.required = compareVersions(cur, n.minSupported) < 0;
       if (compareVersions(n.version, cur) <= 0) {
-        setState(State::Current, L"The Sara app is up to date (" + g->o.version + L").");
+        setState(State::Current, L"The " BRAND_W L" app is up to date (" + g->o.version + L").");
         g->want = false;
       } else if (!n.hasWin) {
-        setState(State::Failed, L"Sara " + V(n.version) + L" has no installer for Windows yet.");
+        setState(State::Failed, BRAND_W L" " + V(n.version) + L" has no installer for Windows yet.");
       } else if (g->o.how == L"server") {
-        setState(State::Available, L"Sara " + V(n.version) + L" is out. Sara's server on this computer updates this app with her: Settings \u2192 Updates.");
+        setState(State::Available, BRAND_W L" " + V(n.version) + L" is out. The " BRAND_W L" server on this computer updates this app with it: Settings \u2192 Updates.");
       } else if (g->o.how == L"manual") {
-        setState(State::Available, L"Sara app " + V(n.version) + L" is out. This copy wasn't installed with Sara-Setup: download it from " + kDownloadPage + L".");
+        setState(State::Available, BRAND_W L" app " + V(n.version) + L" is out. This copy wasn't installed with Sara-Setup: download it from " + kDownloadPage + L".");
       } else if (readyFor(n)) {
-        setState(State::Ready, L"Sara app " + V(n.version) + L" is ready.");
+        setState(State::Ready, BRAND_W L" app " + V(n.version) + L" is ready.");
       } else {
-        setState(State::Available, L"Sara app " + V(n.version) + L" is out.");
+        setState(State::Available, BRAND_W L" app " + V(n.version) + L" is out.");
         bool autoOk = iniGet(L"auto") != L"0" && !backingOff(n.version);
         doDownload = g->want || autoOk;
       }
@@ -639,7 +640,7 @@ void init(const Options& o) {
   if (!rv.empty()) {
     if (compareVersions(u8(rv), u8(o.version)) > 0 && fileExists(iniGet(L"readyPath"))) {
       g->st.latest = rv;
-      setState(State::Ready, L"Sara app " + rv + L" is ready.");
+      setState(State::Ready, BRAND_W L" app " + rv + L" is ready.");
     } else {
       // Installed (or older): the download isn't needed any more.
       std::wstring p = iniGet(L"readyPath");
@@ -746,7 +747,7 @@ std::wstring install(bool relaunch, bool background) {
   std::wstring path, sha, to;
   {
     std::lock_guard<std::mutex> l(g->m);
-    if (g->o.how == L"server") return L"Sara's server on this computer updates this app with her: Settings \u2192 Updates.";
+    if (g->o.how == L"server") return L"The " BRAND_W L" server on this computer updates this app with it: Settings \u2192 Updates.";
     if (g->o.how != L"remote") return std::wstring(L"This copy of the app wasn't installed with Sara-Setup: download it from ") + kDownloadPage + L".";
     if (g->st.state != State::Ready) return L"The new app isn't downloaded yet.";
     path = iniGet(L"readyPath");
@@ -773,7 +774,7 @@ std::wstring install(bool relaunch, bool background) {
   CloseHandle(pi.hProcess);
   {
     std::lock_guard<std::mutex> l(g->m);
-    setState(State::Installing, L"Installing Sara app " + to + L"\u2026");
+    setState(State::Installing, L"Installing " BRAND_W L" app " + to + L"\u2026");
   }
   log(L"installing " + to + (relaunch ? L" (the app closes and comes back)" : L" (as the app closes)"));
   return L"";
@@ -786,8 +787,8 @@ std::wstring takeResult(bool& ok) {
   std::wstring to = iniGet(L"resultVersion"), from = iniGet(L"resultFrom"), code = iniGet(L"resultCode"), why = iniGet(L"resultWhy");
   iniSet(L"result", L"");
   ok = r == L"ok";
-  if (ok) return L"The Sara app is updated to " + to + L".";
-  std::wstring msg = L"Sara app " + to + L" didn't install (" + (why.empty() ? L"Setup ended with code " + code : why) + L"), so this app stays at " + from + L". You can download it from " + kDownloadPage + L" and run it.";
+  if (ok) return L"The " BRAND_W L" app is updated to " + to + L".";
+  std::wstring msg = BRAND_W L" app " + to + L" didn't install (" + (why.empty() ? L"Setup ended with code " + code : why) + L"), so this app stays at " + from + L". You can download it from " + kDownloadPage + L" and run it.";
   std::lock_guard<std::mutex> l(g->m);
   g->st.latest = to;
   setState(State::Failed, msg);  // the next check shows the download as ready again; it isn't installed by itself for a while
@@ -855,7 +856,7 @@ int runWatcher() {
       iniSet(L"failUntil", L"");
     } else
       recordFail(u8(to));
-    wlog(ok ? L"Sara app " + to + L" installed" : L"Sara app " + to + L" didn't install: " + (why.empty() ? L"code " + std::to_wstring(code) : why) + L"; the app stays at " + from);
+    wlog(ok ? BRAND_W L" app " + to + L" installed" : BRAND_W L" app " + to + L" didn't install: " + (why.empty() ? L"code " + std::to_wstring(code) : why) + L"; the app stays at " + from);
     // The app comes back: always after a failure the person started (relaunch), and after a success when it was open.
     if (relaunch && fileExists(app)) {
       std::wstring args = std::wstring(L"--after-update") + (background ? L" --background" : L"");

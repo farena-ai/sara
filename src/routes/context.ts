@@ -20,6 +20,8 @@ export interface ActiveTurn {
   startedAt: string;
   status: 'thinking' | 'writing' | 'running' | 'waiting';
   detail: string;
+  /** T180: the running step's own line, so its progress can follow it. */
+  step?: string;
   approvals: Map<string, Extract<ChatEvent, { type: 'approval' }>>;
 }
 

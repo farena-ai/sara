@@ -136,14 +136,14 @@ enum Tailscale {
     let text = String(decoding: (try? JSONSerialization.data(withJSONObject: cfg)) ?? Data(), as: UTF8.self)
     let mine = "127.0.0.1:\(port)"
     if let tcp = cfg["TCP"] as? [String: Any], tcp["443"] != nil, !text.contains(mine) {
-      return "Tailscale already serves something else on this Mac's HTTPS address, so Sara left it alone. Sara is set up for this Mac only for now; you can free the address with `tailscale serve status` and choose Tailscale again (Sara on this Mac → Change how you reach her…)."
+      return "Tailscale already serves something else on this Mac's HTTPS address, so \(appBrand) left it alone. \(appBrand) is set up for this Mac only for now; you can free the address with `tailscale serve status` and choose Tailscale again (\(appBrand) on this Mac → Change how you reach her…)."
     }
     let r = runProgram(cli, ["serve", "--bg", "--https=443", "http://127.0.0.1:\(port)"], timeout: 25)
     if r.code == 0 { return nil }
     if let range = r.out.range(of: "https://login.tailscale.com/[^\\s]+", options: .regularExpression) {
       return "Tailscale needs you to allow sharing (\"Serve\") on your tailnet once: open \(r.out[range]) , allow it, then choose Change how you reach her… again."
     }
-    return "Tailscale couldn't share Sara: \(r.out.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))"
+    return "Tailscale couldn't share \(appBrand): \(r.out.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))"
   }
 
   /// Removes Sara's HTTPS sharing (only if it still points at her port).
@@ -199,7 +199,7 @@ final class LocalServer {
 
   func writeEnv(_ env: [String: String]) throws {
     try ensureFolders()
-    var s = "# Sara's server on this Mac. Written by the Sara app (Sara on this Mac → Change how you reach her…).\n"
+    var s = "# The \(appBrand) server on this Mac. Written by the \(appBrand) app (\(appBrand) on this Mac → Change how you reach her…).\n"
     for k in env.keys.sorted() { s += "\(k)=\(env[k]!.replacingOccurrences(of: "\n", with: " "))\n" }
     let tmp = envFile + ".tmp"
     FileManager.default.createFile(atPath: tmp, contents: Data(s.utf8), attributes: [.posixPermissions: 0o600])
@@ -326,7 +326,7 @@ final class LocalServer {
     do { try writeEnv(env) } catch { return Outcome(ok: false, notes: ["Couldn't save her settings: \(error.localizedDescription)"]) }
     start()
     if switchedOff { return out }
-    out.notes.append("Sara now runs while you're signed in to this Mac (starting before anyone signs in is no longer offered). Her data and settings are as they were.")
+    out.notes.append("\(appBrand) now runs while you're signed in to this Mac (starting before anyone signs in is no longer offered). Its data and settings are as they were.")
     do {
       let s = try register()
       if s == .requiresApproval { out.needsApproval = true } else if s != .enabled { out.ok = false; out.notes.append("macOS didn't start her service (\(statusWord(s))).") }
@@ -415,7 +415,7 @@ final class LocalServer {
       progress("Sharing her privately on your tailnet…")
       let ts = Tailscale.status()
       if !ts.running || ts.dnsName == nil {
-        out.notes.append("Tailscale isn't signed in on this Mac, so Sara is set up for this Mac only for now.")
+        out.notes.append("Tailscale isn't signed in on this Mac, so \(appBrand) is set up for this Mac only for now.")
         chosen = .local
       } else if let err = Tailscale.serve(port: port) {
         out.notes.append(err)
@@ -435,7 +435,7 @@ final class LocalServer {
     case .domain:
       // Needs a domain, HTTPS and a forwarded port: explained with the guide; this Mac only for now.
       chosen = .local
-      out.notes.append("Your own web address needs a domain name, HTTPS and port forwarding on your router. Follow the guide (docs/INSTALL.md, section 2); until then Sara answers on this Mac only.")
+      out.notes.append("Your own web address needs a domain name, HTTPS and port forwarding on your router. Follow the guide (docs/INSTALL.md, section 2); until then \(appBrand) answers on this Mac only.")
     case .local: break
     }
     env["SARA_ACCESS"] = chosen.rawValue
@@ -508,7 +508,7 @@ final class LocalServer {
     let dir = home + "/.local/bin"
     try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
     if let cur = try? String(contentsOfFile: cliPath, encoding: .utf8), !cur.contains(LocalServer.cliMarker) {
-      throw NSError(domain: "Sara", code: 1, userInfo: [NSLocalizedDescriptionKey: "\(cliPath) already exists and isn't Sara's."])
+      throw NSError(domain: "Sara", code: 1, userInfo: [NSLocalizedDescriptionKey: "\(cliPath) already exists and isn't \(appBrand)'s."])
     }
     let exe = Bundle.main.executablePath ?? (Bundle.main.bundlePath + "/Contents/MacOS/Sara")
     let q = "'" + exe.replacingOccurrences(of: "'", with: "'\\''") + "'"
@@ -544,7 +544,7 @@ enum Supervisor {
     if getuid() == 0 {
       // Never as root (Phase 55: there is no system-wide LaunchDaemon any more; a registration left
       // by an older version ends here, and exit 0 keeps launchd from starting it again).
-      FileHandle.standardError.write(Data("Sara: not starting as root. Sara runs while you're signed in: open the Sara app (it moves an older \"from startup\" setup over by itself).\n".utf8))
+      FileHandle.standardError.write(Data("\(appBrand): not starting as root. \(appBrand) runs while you're signed in: open the \(appBrand) app (it moves an older \"from startup\" setup over by itself).\n".utf8))
       exit(0)
     }
     guard let pw = getpwuid(getuid()) else { exit(1) }
@@ -584,13 +584,13 @@ enum Supervisor {
       if pid <= 0 { log(s, "couldn't start Node"); sleep(10); continue }
       child = pid
       try? "\(pid)\n".write(toFile: s.nodePidFile, atomically: true, encoding: .utf8)
-      log(s, "Sara started (pid \(pid), port \(s.port))")
+      log(s, "\(appBrand) started (pid \(pid), port \(s.port))")
       var status: Int32 = 0
       while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
       child = 0
       try? FileManager.default.removeItem(atPath: s.nodePidFile)
       let code = (status & 0x7f) == 0 ? (status >> 8) & 0xff : 128 + (status & 0x7f)
-      log(s, "Sara stopped (exit \(code))")
+      log(s, "\(appBrand) stopped (exit \(code))")
       if quitting || s.stopped || code == 0 { continue }  // 0: a clean stop (Stop, settings changed)
       // Crashed or failed to start: wait a little longer each time (10 s … 2 min).
       fails = Date().timeIntervalSince(started) > 120 ? 0 : fails + 1
@@ -656,16 +656,16 @@ enum CLI {
     let cmd = argv.first ?? "help"
     let rest = Array(argv.dropFirst())
     func need() -> Bool {
-      if !s.configured { say("Sara's server isn't set up on this Mac yet. Open the Sara app (or: sara setup)."); return false }
+      if !s.configured { say("The \(appBrand) server isn't set up on this Mac yet. Open the \(appBrand) app (or: sara setup)."); return false }
       return true
     }
     switch cmd {
     case "version", "--version":
-      say("Sara \(s.bundledVersion) (app \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"))")
+      say("\(appBrand) \(s.bundledVersion) (app \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"))")
     case "status":
       guard need() else { return 1 }
       if let o = s.migrateFromDaemon() { o.notes.forEach(say) }
-      say(s.switchedOff ? "Switched off: this Mac connects to a Sara somewhere else (her data is kept; sara setup turns her on again)." : "How she runs: while you're signed in (LaunchAgent): \(s.statusWord(s.agent.status))\(s.stopped ? ", stopped" : "")")
+      say(s.switchedOff ? "Switched off: this Mac connects to a \(appBrand) server somewhere else (its data is kept; sara setup turns it on again)." : "How it runs: while you're signed in (LaunchAgent): \(s.statusWord(s.agent.status))\(s.stopped ? ", stopped" : "")")
       let r = s.runNode(["--status"], timeout: 20); print(r.out, terminator: ""); return r.code
     case "doctor":
       guard need() else { return 1 }
@@ -698,11 +698,11 @@ enum CLI {
       }
     case "stop":
       guard need() else { return 1 }
-      s.stop(); say("Sara is stopped. Start her again with: sara start")
+      s.stop(); say("\(appBrand) is stopped. Start it again with: sara start")
     case "start":
       guard need() else { return 1 }
-      if s.switchedOff { say("Sara is switched off on this Mac (the app connects to a Sara somewhere else). Turn her on again with: sara setup"); return 1 }
-      s.start(); say(s.waitHealthy(seconds: 30) ? "Sara is running: \(s.localURL)" : "Asked her to start; she isn't answering yet (sara logs).")
+      if s.switchedOff { say("\(appBrand) is switched off on this Mac (the app connects to a \(appBrand) server somewhere else). Turn it on again with: sara setup"); return 1 }
+      s.start(); say(s.waitHealthy(seconds: 30) ? "\(appBrand) is running: \(s.localURL)" : "Asked it to start; it isn't answering yet (sara logs).")
     case "access":
       guard need() else { return 1 }
       guard let a = rest.first.flatMap(Access.init(rawValue:)) else {
@@ -719,7 +719,7 @@ enum CLI {
         let v = i + 1 < rest.count ? rest[i + 1] : ""
         switch rest[i] {
         case "--mode":
-          if v == "daemon" { say("\"From startup\" (--mode daemon) was removed: Sara runs while you're signed in (LaunchAgent).") }
+          if v == "daemon" { say("\"From startup\" (--mode daemon) was removed: \(appBrand) runs while you're signed in (LaunchAgent).") }
           i += 1
         case "--access": access = Access(rawValue: v) ?? access; i += 1
         case "--port": port = Int(v) ?? port; i += 1
@@ -731,9 +731,9 @@ enum CLI {
       _ = s.migrateFromDaemon()
       let o = s.setUp(access: access, port: port) { say($0) }
       o.notes.forEach(say)
-      if o.needsApproval { say("Turn on \"Sara\" in System Settings → General → Login Items (Allow in the Background). She starts right after."); return 3 }
+      if o.needsApproval { say("Turn on \"\(appBrand)\" in System Settings → General → Login Items (Allow in the Background). It starts right after."); return 3 }
       guard o.ok else { return 1 }
-      if s.waitHealthy(seconds: 40) { say("Sara is running: \(s.localURL)") } else { say("She isn't answering yet: sara logs"); return 1 }
+      if s.waitHealthy(seconds: 40) { say("\(appBrand) is running: \(s.localURL)") } else { say("It isn't answering yet: sara logs"); return 1 }
       if let t = s.waitToken(seconds: 15) { say("Owner key (sign in with it once, keep it in a password manager): \(t)") }
     case "uninstall":
       let del = rest.contains("--delete-data")

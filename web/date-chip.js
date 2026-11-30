@@ -5,17 +5,25 @@
 // No imports: app.js passes its t() (so this file also loads in tests).
 const same = (s) => s;
 
-/** The chip's words for a value ("" → "No date"); `locale` for tests. */
-export function dateChipLabel(value, locale, t = same) {
+/**
+ * The chip's words for a value ("" → "No date"); `locale` for tests. T172: `yearly` (a birthday kept
+ * as a day of the year, the year only a placeholder) shows the day and month alone, never a weekday.
+ */
+export function dateChipLabel(value, locale, t = same, yearly = false) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ''));
   if (!m) return t('No date');
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+  if (yearly) return d.toLocaleDateString(locale || [], { month: 'long', day: 'numeric' });
   const sameYear = d.getFullYear() === new Date().getFullYear();
   return d.toLocaleDateString(locale || [], { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
 }
 
-/** Turns `<input type="date">` into a chip with a clear button; returns { el, sync }. `t`: the app's translate. */
-export function dateChip(input, t = same) {
+/**
+ * Turns `<input type="date">` into a chip with a clear button; returns { el, sync }. `t`: the app's
+ * translate. T172: `o.yearly` (a function, read on every sync) for a day of the year (dateChipLabel);
+ * `o.clear: false` for a field that must keep a day (no × button).
+ */
+export function dateChip(input, t = same, o = {}) {
   if (!input || input.dataset.chip) return null;
   input.dataset.chip = '1';
   const wrap = document.createElement('span');
@@ -35,10 +43,11 @@ export function dateChip(input, t = same) {
   input.tabIndex = -1;
   input.setAttribute('aria-hidden', 'true');
   const sync = () => {
-    btn.textContent = dateChipLabel(input.value, undefined, t);
+    // T170: the date in the app's language (the page's lang), not the browser's.
+    btn.textContent = dateChipLabel(input.value, globalThis.document?.documentElement?.lang || undefined, t, Boolean(o.yearly?.()));
     btn.setAttribute('aria-label', `${name}: ${btn.textContent}`);
     wrap.classList.toggle('set', Boolean(input.value));
-    clear.hidden = !input.value;
+    clear.hidden = !input.value || o.clear === false;
   };
   btn.addEventListener('click', () => {
     try {

@@ -1154,6 +1154,9 @@
   "Talk to her on an Echo or any Alexa device through your own Alexa skill. It stays private to your Amazon account (development mode). The owner sets it up once; then each person links their Alexa with a code.": [
    "ihre"
   ],
+  "Task worktrees work in a project on a server: she starts, works in, merges or discards the worktree there, and says plainly when that server has no git.": [
+   "sie"
+  ],
   "Tasks from her old databases. They land in your to-do list and never act by themselves.": [
    "sie"
   ],
@@ -1164,9 +1167,6 @@
    "sie"
   ],
   "The <em>Today</em> page has a <em>Getting started</em> list that ticks itself off as you go, with the next step highlighted. For company it runs from saying hello to her voice, your phone and a morning briefing; for coding from opening a project to tools and approvals, GitHub, your editor and budgets.": [
-   "sie"
-  ],
-  "The {brand} app on that computer can't open a dev tunnel yet: it needs updating ({brand} 2.22 or later).": [
    "sie"
   ],
   "The check found no difference: she uses it when it fits, never on her own.": [
@@ -1240,6 +1240,9 @@
    "sie"
   ],
   "The whole sgnl://linkdevice address. Sara only draws it as a QR code; it is not kept or sent anywhere.": [
+   "sie"
+  ],
+  "The {brand} app on that computer can't open a dev tunnel yet: it needs updating ({brand} 2.22 or later).": [
    "sie"
   ],
   "Then it is removed when she answers.": [
@@ -1581,6 +1584,9 @@
   "A key lets one app talk to her and use what you allow below. It only works for these two addresses, never for the rest of the app. Name it after the app, copy it once, and remove it here when you stop using that app.": [
    "elle"
   ],
+  "A long copy to or from a server shows how far it is (\"45 MB of 120 MB (37%)\") on her step in the chat.": [
+   "elle"
+  ],
   "A read-only room archive: other people's words, kept as your record. She never learns from it by herself.": [
    "seule"
   ],
@@ -1661,6 +1667,9 @@
    "elle"
   ],
   "In coding conversations (and for her team's helpers), a command that could change your project first runs in a <strong>throwaway copy</strong> of the workspace. Read-only commands such as <code>ls</code>, <code>cat</code> or <code>git status</code> pass straight through; commands that write, install, delete, use the network or run a script are tried first.": [
+   "seule"
+  ],
+  "Install it for me for npm packages. When a project is missing a package or a tool server's npm package should be there, she offers one install.": [
    "seule"
   ],
   "It downloads {brand}’s small, read-only packing program from this {brand}, finds Hermes Agent or OpenClaw on that computer, packs a copy of her memories, chats, skills and schedules (never passwords or keys) and sends it here. It needs Python 3 or Node there; if neither is installed it says so. The line works once, for 30 minutes.": [
@@ -1812,9 +1821,6 @@
   "The <em>Today</em> page has a <em>Getting started</em> list that ticks itself off as you go, with the next step highlighted. For company it runs from saying hello to her voice, your phone and a morning briefing; for coding from opening a project to tools and approvals, GitHub, your editor and budgets.": [
    "elle"
   ],
-  "The {brand} app on that computer can't open a dev tunnel yet: it needs updating ({brand} 2.22 or later).": [
-   "elle"
-  ],
   "The demo server is read-only for apps; open {brand} to try her in the main window.": [
    "seule"
   ],
@@ -1831,6 +1837,9 @@
    "elle"
   ],
   "The whole sgnl://linkdevice address. Sara only draws it as a QR code; it is not kept or sent anywhere.": [
+   "elle"
+  ],
+  "The {brand} app on that computer can't open a dev tunnel yet: it needs updating ({brand} 2.22 or later).": [
    "elle"
   ],
   "This server runs {brand} from a read-only copy that the installer made (only sudo sara update changes it), so she cannot change its code here. She can send the problem to the {brand} developers instead.": [
@@ -2076,6 +2085,9 @@
   ],
   "In coding chats she keeps a task list for the job (done, doing, open) as one quiet checklist inside the run, and chat apps show it in her progress message.": [
    "lista"
+  ],
+  "Install it for me for npm packages. When a project is missing a package or a tool server's npm package should be there, she offers one install.": [
+   "sola"
   ],
   "It comes on by itself once she is signed in.": [
    "sola"
@@ -2931,6 +2943,9 @@
   ],
   "In your own linked chats she can read the canon and save facts herself with her scene canon tool; retiring a fact always asks you first. Facts she saved are marked “Written by her in a linked chat”, and regenerating or forgetting that reply erases them. Saving is never sending: nobody is messaged.": [
    "collegata"
+  ],
+  "Install it for me for npm packages. When a project is missing a package or a tool server's npm package should be there, she offers one install.": [
+   "sola"
   ],
   "It downloads {brand}’s small, read-only packing program from this {brand}, finds Hermes Agent or OpenClaw on that computer, packs a copy of her memories, chats, skills and schedules (never passwords or keys) and sends it here. It needs Python 3 or Node there; if neither is installed it says so. The line works once, for 30 minutes.": [
    "sola"

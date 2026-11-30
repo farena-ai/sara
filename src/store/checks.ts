@@ -271,7 +271,7 @@ export function recipeProblems(raw: unknown, o: { dataDirs?: readonly string[] }
     const cmd = r.command!;
     const args = r.args ?? [];
     if (isAbsolute(cmd) || win32.isAbsolute(cmd) || /[\\/]/.test(cmd)) p.push('The command must be a name (npx, uvx, docker or node), not a path.');
-    else if (/\.(cmd|bat)$/i.test(cmd)) p.push(`On Windows, “${cmd}” is a .cmd script, which Sara starts without a shell. Use npx, uvx, docker or node.`);
+    else if (/\.(cmd|bat)$/i.test(cmd)) p.push(`On Windows, “${cmd}” is a .cmd script, which ${BRAND} starts without a shell. Use npx, uvx, docker or node.`);
     else if (!(RECIPE_COMMANDS as readonly string[]).includes(cmd)) p.push(`“${cmd}” can't start a store tool server (only npx, uvx, docker or node; never a shell).`);
     args.forEach((a, i) => templates(a, `args[${i}]`));
     if (cmd === 'npx') {

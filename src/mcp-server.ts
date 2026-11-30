@@ -230,7 +230,7 @@ const TOOLS: ToolDef[] = [
     name: 'list_tasks',
     title: 'List to-dos',
     description:
-      "List the to-dos in the owner's planner in Sara, optionally only open or done ones, or one project. Use it to see the whole to-do list or find a to-do's id; use get_today for just what's due today. Returns plain text, up to 100 lines, open ones first by priority and due date: \"- #id [ ] title (priority) due <date> [project]\" ([x] when done), or \"Nothing open.\" The #id is what complete_task, update_task and delete_task take. Read-only.",
+      `List the to-dos in the owner's planner in ${BRAND}, optionally only open or done ones, or one project. Use it to see the whole to-do list or find a to-do's id; use get_today for just what's due today. Returns plain text, up to 100 lines, open ones first by priority and due date: "- #id [ ] title (priority) due <date> [project]" ([x] when done), or "Nothing open." The #id is what complete_task, update_task and delete_task take. Read-only.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -253,7 +253,7 @@ const TOOLS: ToolDef[] = [
     name: 'search_library',
     title: 'Search her library',
     description:
-      "Search the documents the owner keeps in Sara's library (PDFs, Word files, spreadsheets, books, saved web pages) by words and meaning. Use it for questions answered by the owner's documents; use search_memory for what Sara remembers from conversations. Returns up to 6 passages (each up to 1,400 characters), each headed by \"[document title, place]\" (page or section), or a line saying nothing was found. Read-only; documents shared in a single chat only are left out.",
+      `Search the documents the owner keeps in ${BRAND}'s library (PDFs, Word files, spreadsheets, books, saved web pages) by words and meaning. Use it for questions answered by the owner's documents; use search_memory for what Sara remembers from conversations. Returns up to 6 passages (each up to 1,400 characters), each headed by "[document title, place]" (page or section), or a line saying nothing was found. Read-only; documents shared in a single chat only are left out.`,
     inputSchema: {
       type: 'object',
       properties: { query: { type: 'string', minLength: 1, maxLength: 300, description: 'What to look for, as words or a question. Up to 300 characters.', examples: ['when does the lease end', 'warranty period'] } },
@@ -274,7 +274,7 @@ const TOOLS: ToolDef[] = [
     name: 'list_notes',
     title: 'List notes',
     description:
-      "List the notes in the owner's planner in Sara (titles only), newest first, or the ones matching some words. Use it to find a note's id; then read it with read_note, change it with update_note or remove it with delete_note. Returns plain text, up to 100 lines: \"- #id title [project] (updated YYYY-MM-DD)\", or \"No notes.\" Read-only.",
+      `List the notes in the owner's planner in ${BRAND} (titles only), newest first, or the ones matching some words. Use it to find a note's id; then read it with read_note, change it with update_note or remove it with delete_note. Returns plain text, up to 100 lines: "- #id title [project] (updated YYYY-MM-DD)", or "No notes." Read-only.`,
     inputSchema: {
       type: 'object',
       properties: { query: { type: 'string', maxLength: 200, description: 'Only notes containing these words (title or text). Leave out to list the newest notes.', examples: ['deploy', 'recipe'] } },
@@ -291,7 +291,7 @@ const TOOLS: ToolDef[] = [
     name: 'read_note',
     title: 'Read a note',
     description:
-      "Read one note from the owner's planner in Sara, in full, by its id. Use list_notes first to find the id. Returns the note as Markdown: \"# Title\", a blank line, then the text. An unknown id returns an error. Read-only.",
+      `Read one note from the owner's planner in ${BRAND}, in full, by its id. Use list_notes first to find the id. Returns the note as Markdown: "# Title", a blank line, then the text. An unknown id returns an error. Read-only.`,
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'integer', minimum: 1, description: ID_HINT('note', 'list_notes'), examples: [12] } },
@@ -308,7 +308,7 @@ const TOOLS: ToolDef[] = [
     name: 'ask_sara',
     title: 'Ask Sara',
     description:
-      "Send Sara a message and get her reply, as in a chat: she answers with her memory and personality in a conversation kept for this app, which the owner can read in Sara. Use it for questions, opinions or anything conversational; to store a fact on purpose use remember_fact, and to change the planner use the to-do and note tools. Returns her reply as plain text (with the AI notice when a new session starts). If her own tools are allowed for other apps and one needs the owner's OK, it returns a note that it is waiting for approval in Sara. Can take up to a few minutes; one key can have two replies running at once.",
+      `Send Sara a message and get her reply, as in a chat: she answers with her memory and personality in a conversation kept for this app, which the owner can read in ${BRAND}. Use it for questions, opinions or anything conversational; to store a fact on purpose use remember_fact, and to change the planner use the to-do and note tools. Returns her reply as plain text (with the AI notice when a new session starts). If her own tools are allowed for other apps and one needs the owner's OK, it returns a note that it is waiting for approval in ${BRAND}. Can take up to a few minutes; one key can have two replies running at once.`,
     inputSchema: {
       type: 'object',
       properties: { message: { type: 'string', minLength: 1, maxLength: 20000, description: 'What to say to her, in plain words. Up to 20,000 characters.', examples: ['What did we decide about the garden fence?'] } },
@@ -341,7 +341,7 @@ const TOOLS: ToolDef[] = [
   {
     name: 'add_task',
     title: 'Add a to-do',
-    description: `Add a new to-do to the owner's planner in Sara, with an optional due time, project and priority. Use update_task to change an existing one. Returns "Added to-do #id: title" (the #id works with complete_task, update_task and delete_task). A due time without an hour means 9:00 in the owner's time zone. ${ASKS('todo')}`,
+    description: `Add a new to-do to the owner's planner in ${BRAND}, with an optional due time, project and priority. Use update_task to change an existing one. Returns "Added to-do #id: title" (the #id works with complete_task, update_task and delete_task). A due time without an hour means 9:00 in the owner's time zone. ${ASKS('todo')}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -375,7 +375,7 @@ const TOOLS: ToolDef[] = [
   {
     name: 'complete_task',
     title: 'Complete a to-do',
-    description: `Mark one of the owner's to-dos in Sara as done, by its id (from list_tasks or get_today). Use update_task with status "open" to reopen one. Returns "Done: to-do #id title". Marking a to-do that is already done changes nothing. ${ASKS('todo')}`,
+    description: `Mark one of the owner's to-dos in ${BRAND} as done, by its id (from list_tasks or get_today). Use update_task with status "open" to reopen one. Returns "Done: to-do #id title". Marking a to-do that is already done changes nothing. ${ASKS('todo')}`,
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'integer', minimum: 1, description: ID_HINT('to-do', 'list_tasks or get_today'), examples: [12] } },
@@ -400,7 +400,7 @@ const TOOLS: ToolDef[] = [
   {
     name: 'update_task',
     title: 'Change a to-do',
-    description: `Change one of the owner's to-dos in Sara by its id (from list_tasks or get_today): its title, due time, project, priority, details or status. Only the fields you give change; the rest stay as they are. Use complete_task to simply tick one off. Returns "Changed to-do #id: title" with the new due time. ${ASKS('todo')}`,
+    description: `Change one of the owner's to-dos in ${BRAND} by its id (from list_tasks or get_today): its title, due time, project, priority, details or status. Only the fields you give change; the rest stay as they are. Use complete_task to simply tick one off. Returns "Changed to-do #id: title" with the new due time. ${ASKS('todo')}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -473,7 +473,7 @@ const TOOLS: ToolDef[] = [
   {
     name: 'delete_task',
     title: 'Delete a to-do',
-    description: `Delete one of the owner's to-dos from Sara's planner for good, by its id (from list_tasks or get_today). This can't be undone; to tick a to-do off instead, use complete_task. Returns "Deleted to-do #id: title". ${ASKS_ALWAYS('todo')}`,
+    description: `Delete one of the owner's to-dos from the planner in ${BRAND} for good, by its id (from list_tasks or get_today). This can't be undone; to tick a to-do off instead, use complete_task. Returns "Deleted to-do #id: title". ${ASKS_ALWAYS('todo')}`,
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'integer', minimum: 1, description: ID_HINT('to-do', 'list_tasks or get_today'), examples: [12] } },
@@ -497,7 +497,7 @@ const TOOLS: ToolDef[] = [
   {
     name: 'add_note',
     title: 'Add a note',
-    description: `Save a new note (a title and free text, Markdown welcome) in the owner's planner in Sara, optionally in a project. Use update_note to change an existing note and remember_fact for a single fact about the owner. Returns "Saved note #id: title" (the #id works with read_note, update_note and delete_note). ${ASKS('note')}`,
+    description: `Save a new note (a title and free text, Markdown welcome) in the owner's planner in ${BRAND}, optionally in a project. Use update_note to change an existing note and remember_fact for a single fact about the owner. Returns "Saved note #id: title" (the #id works with read_note, update_note and delete_note). ${ASKS('note')}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -525,7 +525,7 @@ const TOOLS: ToolDef[] = [
   {
     name: 'update_note',
     title: 'Change a note',
-    description: `Change one of the owner's notes in Sara by its id (from list_notes): its title, its text (replaced as a whole) or its project. Only the fields you give change. Read the note with read_note first if you mean to edit part of the text. Sara keeps the text it had before as an earlier version (the owner can bring it back from the note's Earlier versions). Returns "Changed note #id: title". ${ASKS('note')}`,
+    description: `Change one of the owner's notes in ${BRAND} by its id (from list_notes): its title, its text (replaced as a whole) or its project. Only the fields you give change. Read the note with read_note first if you mean to edit part of the text. ${BRAND} keeps the text it had before as an earlier version (the owner can bring it back from the note's Earlier versions). Returns "Changed note #id: title". ${ASKS('note')}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -568,7 +568,7 @@ const TOOLS: ToolDef[] = [
   {
     name: 'delete_note',
     title: 'Delete a note',
-    description: `Delete one of the owner's notes from Sara's planner, by its id (from list_notes). Sara keeps its last version for ${NOTE_TRASH_DAYS} days, so the owner can bring it back in Sara until then. Returns "Deleted note #id: title". ${ASKS_ALWAYS('note')}`,
+    description: `Delete one of the owner's notes from the planner in ${BRAND}, by its id (from list_notes). ${BRAND} keeps its last version for ${NOTE_TRASH_DAYS} days, so the owner can bring it back in ${BRAND} until then. Returns "Deleted note #id: title". ${ASKS_ALWAYS('note')}`,
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'integer', minimum: 1, description: ID_HINT('note', 'list_notes'), examples: [12] } },
@@ -593,7 +593,7 @@ const TOOLS: ToolDef[] = [
     name: 'list_reminders',
     title: 'List reminders',
     description:
-      "List the owner's upcoming reminders in Sara (timed ones, newest due last), up to 50. Use it to see what Sara will remind the owner about; use add_reminder to set a new one. Returns plain text, one per line: \"- #id <due time> text\" (with the repeat when it repeats), or \"No reminders coming up.\" Read-only.",
+      `List the owner's upcoming reminders in ${BRAND} (timed ones, newest due last), up to 50. Use it to see what Sara will remind the owner about; use add_reminder to set a new one. Returns plain text, one per line: "- #id <due time> text" (with the repeat when it repeats), or "No reminders coming up." Read-only.`,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     async run(_args, { app }) {
       if (!app.planner) return 'The planner is not available.';
@@ -606,7 +606,7 @@ const TOOLS: ToolDef[] = [
   {
     name: 'add_reminder',
     title: 'Add a reminder',
-    description: `Set a reminder in Sara: at the time given she reminds the owner in her app. Use add_task for a to-do without a set time. Returns "Reminder #id set for <time>: text". ${ASKS('remind')}`,
+    description: `Set a reminder in ${BRAND}: at the time given she reminds the owner in her app. Use add_task for a to-do without a set time. Returns "Reminder #id set for <time>: text". ${ASKS('remind')}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -798,7 +798,7 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse, deps:
   if (deps.demo) return writeJson(res, 404, { jsonrpc: '2.0', error: { code: -32600, message: 'MCP is off on the demo server.' } });
   const s = otherAppsSettings(deps.app.settings.get());
   // DNS rebinding / other web pages: an Origin must be this site or one the owner allowed.
-  if (!corsAllowed(req, res, s)) return writeJson(res, 403, { jsonrpc: '2.0', error: { code: -32600, message: 'This web address may not use Sara’s MCP server. Allow it in Settings → Connections → Apps and services → Other apps.' } });
+  if (!corsAllowed(req, res, s)) return writeJson(res, 403, { jsonrpc: '2.0', error: { code: -32600, message: `This web address may not use ${BRAND}’s MCP server. Allow it in Settings → Connections → Apps and services → Other apps.` } });
   if (method === 'OPTIONS') {
     res.writeHead(204, HEADERS);
     return void res.end();

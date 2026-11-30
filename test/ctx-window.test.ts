@@ -369,3 +369,15 @@ test('a model server on your own hardware: the table never guesses its context (
   assert.equal(historyBudgetFor(app).source, 'default');
   assert.equal(historyBudgetFor(app).chars, HISTORY_BUDGET_CHARS);
 });
+
+test('T164: a cloud model through the Ollama daemon over the Anthropic Messages API gets its real history, like over /v1/chat/completions', (t) => {
+  for (const kind of ['openai-compatible', 'anthropic'] as const) {
+    const { app } = setup(t, [{ id: 'ol', label: 'Ollama', kind, baseUrl: 'http://127.0.0.1:11434/v1', local: true }], { defaultModel: 'gemma4:31b-cloud' });
+    const b = historyBudgetFor(app);
+    assert.equal(b.source, 'table', kind);
+    assert.ok(b.chars > HISTORY_BUDGET_CHARS, `${kind}: more than the 12k default (${b.chars})`);
+  }
+  // A model of the server's own hardware over the same API still only gets what the server reports.
+  const { app } = setup(t, [{ id: 'ol', label: 'Ollama', kind: 'anthropic', baseUrl: 'http://127.0.0.1:11434/v1', local: true }], { defaultModel: 'qwen3.5:9b' });
+  assert.equal(historyBudgetFor(app).source, 'default');
+});

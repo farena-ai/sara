@@ -3,6 +3,7 @@
 // sidecar instead, v1/locales.json, signed with the same Store key (v1/locales.sig) and tied to the
 // index's seq. Older Saras never fetch it; a missing or bad sidecar only means the English text.
 import { StoreRefused } from './verify.ts';
+import { BRAND } from '../identity.ts';
 
 export const LOCALE_LANGS = ['es', 'fr', 'de', 'pt-BR', 'it'] as const;
 export type LocaleLang = (typeof LOCALE_LANGS)[number];
@@ -42,7 +43,7 @@ export function parseLocales(json: string, seq: number): StoreLocales {
     if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) bad('an item id is not valid');
     const per: Partial<Record<LocaleLang, ListingText>> = {};
     for (const [lang, t] of Object.entries(obj(langs, id))) {
-      if (!(LOCALE_LANGS as readonly string[]).includes(lang)) bad(`${id}: language ${lang.slice(0, 10)} is not one Sara speaks`);
+      if (!(LOCALE_LANGS as readonly string[]).includes(lang)) bad(`${id}: language ${lang.slice(0, 10)} is not one ${BRAND} speaks`);
       const x = obj(t, `${id} ${lang}`);
       for (const k of Object.keys(x)) if (k !== 'summary' && k !== 'description') bad(`${id} ${lang}: unknown field ${k.slice(0, 30)}`);
       per[lang as LocaleLang] = { summary: str(x.summary, `${id} ${lang} summary`, LOCALE_LIMITS.summary), ...(x.description !== undefined ? { description: str(x.description, `${id} ${lang} description`, LOCALE_LIMITS.description) } : {}) };
@@ -94,7 +95,7 @@ export function parseLocalesExtra(json: string, seq: number): StoreLocalesExtra 
     if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) bad('an item id is not valid');
     const per: Partial<Record<LocaleLang, ListingExtra>> = {};
     for (const [lang, t] of Object.entries(obj(langs, id))) {
-      if (!(LOCALE_LANGS as readonly string[]).includes(lang)) bad(`${id}: language ${lang.slice(0, 10)} is not one Sara speaks`);
+      if (!(LOCALE_LANGS as readonly string[]).includes(lang)) bad(`${id}: language ${lang.slice(0, 10)} is not one ${BRAND} speaks`);
       const x = obj(t, `${id} ${lang}`);
       const e: ListingExtra = {};
       for (const k of Object.keys(x)) {

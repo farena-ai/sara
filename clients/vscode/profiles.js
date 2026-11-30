@@ -6,6 +6,9 @@
 const PROFILES_KEY = 'sara.servers';
 
 /** @param {string} raw */
+/** The product's name in titles and messages (ids such as sara.* never change); a test keeps it equal to BRAND in src/identity.ts. */
+const BRAND = 'Noetrel';
+
 function normalizeServer(raw) {
   let s = String(raw || '').trim();
   if (!s) return '';
@@ -60,7 +63,7 @@ function active(state) {
   return state.servers.find((p) => p.id === state.active);
 }
 
-/** A name nobody else in the list uses: "Sara", then "Sara (127.0.0.1:7882)". */
+/** A name nobody else in the list uses: "Sara", then "Sara (127.0.0.1:7882)" (names are her name or the user's). */
 function uniqueName(state, wanted, url, self) {
   const others = state.servers.filter((p) => p.id !== self).map((p) => p.name.toLowerCase());
   const base = String(wanted || '').trim().slice(0, 60) || hostOf(url);
@@ -122,12 +125,12 @@ function tokenFor(p, url) {
 /** What the status bar says: who's in use and that she can use this editor's files. */
 function statusText(state) {
   const p = active(state);
-  if (!p) return { text: '$(account) Sara: sign in', tooltip: 'Sara: not signed in to any server. Click to add one.' };
+  if (!p) return { text: `$(account) ${BRAND}: sign in`, tooltip: `${BRAND}: not signed in to any server. Click to add one.` };
   const many = state.servers.length > 1;
   return {
     text: `$(account) ${p.emoji ? `${p.emoji} ` : ''}${p.name}${many ? ' $(chevron-down)' : ''}`,
-    tooltip: `Sara on ${p.name} (${hostOf(p.url)}) can use this computer: the files and selections you send her from VS Code go to this server only.${many ? ` ${state.servers.length} servers saved; click to switch.` : ' Click to add another server.'}`,
+    tooltip: `${BRAND} on ${p.name} (${hostOf(p.url)}) can use this computer: the files and selections you send her from VS Code go to this server only.${many ? ` ${state.servers.length} servers saved; click to switch.` : ' Click to add another server.'}`,
   };
 }
 
-module.exports = { PROFILES_KEY, normalizeServer, hostOf, migrate, active, uniqueName, upsert, use, rename, remove, tokenFor, statusText };
+module.exports = { BRAND, PROFILES_KEY, normalizeServer, hostOf, migrate, active, uniqueName, upsert, use, rename, remove, tokenFor, statusText };

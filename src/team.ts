@@ -22,7 +22,7 @@ import type { RoutePurpose } from './settings.ts';
 import { ToolError, type Tool } from './tools/types.ts';
 import { editPaths } from './tools/multi-edit.ts';
 import { inside, workspaceDir, workspacesBase } from './tools/workspace.ts';
-import { existsSync } from 'node:fs';
+import { folderKnown } from './worktrees.ts';
 import { resolve } from 'node:path';
 import { cleanBudget, usageLine, usageScope, type UsageTotals } from './usage.ts';
 import { budgetCheck, type Budget, type Dimension } from './budget.ts';
@@ -222,12 +222,15 @@ export function taskDir(app: AppContext, task: Pick<TeamTask, 'workspace' | 'wor
   const wt = task.workflow?.worktree;
   if (!wt) return ws;
   const d = resolve(ws, wt.dir);
-  if (!inside(ws, d) || !existsSync(d)) throw new Error(`The task's worktree (${wt.dir}) is gone; start the fix again.`);
+  if (!inside(ws, d) || !folderKnown(d)) throw new Error(`The task's worktree (${wt.dir}) is gone; start the fix again.`);
   return d;
 }
 
 export function verdict(report: string | null): { ok: boolean; detail: string } | undefined {
-  const line = [...(report ?? '').matchAll(/^\s*\**VERDICT:\**\s*(.+)$/gim)].at(-1)?.[1]?.trim();
+  // T169: also a verdict written at the end of a sentence ("Looks right. VERDICT: APPROVE"), only with
+  // one of the four words and not inside quotes (a report that repeats its instructions).
+  const line = [...(report ?? '').matchAll(/^\s*\**VERDICT:\**\s*(.+)$/gim)].at(-1)?.[1]?.trim()
+    ?? [...(report ?? '').matchAll(/(?<=[.!:;)]\s+|\*\*)(?<!["“'`]\s*)VERDICT:\**\s*((?:APPROVE|PASS|CHANGES NEEDED|FAIL(?:ED)?)\b[^\n"”]*)$/gim)].at(-1)?.[1]?.trim();
   if (!line) return undefined;
   if (/^(APPROVE|PASS)/i.test(line)) return { ok: true, detail: line };
   return { ok: false, detail: line.replace(/^(CHANGES NEEDED|FAIL(ED)?)\s*:?\s*/i, '') };
@@ -238,6 +241,28 @@ export function lastRunFailed(receipts: Receipt[]): Receipt | undefined {
   const last = receipts.filter((r) => r.name === 'shell').at(-1);
   if (!last) return undefined;
   return last.status !== 'ok' || !/^\[exit code 0[,\]]/.test(last.output) ? last : undefined;
+}
+
+/**
+ * T169: the checks that did not happen. A tester that ran no command and wrote no verdict, or a
+ * reviewer that wrote no verdict, is not a pass: before, such a part counted as "no objection" and her
+ * report could say the tests passed. Only the last finished part of each role counts (a later "Test
+ * again" that ran the tests settles an earlier one). The task's outcome is not changed: nothing failed,
+ * it just wasn't checked, and the report says so.
+ */
+export function uncheckedParts(steps: TeamStep[], roleOf: (helper: string) => HelperRole | undefined, nameOf: (helper: string) => string): string[] {
+  const last = (role: HelperRole) => steps.filter((s) => s.status === 'done' && roleOf(s.helper) === role).sort((a, b) => a.idx - b.idx).at(-1);
+  const out: string[] = [];
+  const tester = last('tester');
+  if (tester && !verdict(tester.report) && !tester.receipts.some((r) => r.name === 'shell' && r.status === 'ok')) out.push(`${nameOf(tester.helper)} ran no test command and wrote no verdict, so the tests were not checked.`);
+  const reviewer = last('reviewer');
+  if (reviewer && !verdict(reviewer.report)) out.push(`${nameOf(reviewer.helper)} wrote no verdict, so the review is not an approval.`);
+  return out;
+}
+
+/** T169: a sentence that says the tests passed (not one that says they weren't run or didn't pass). */
+export function saysTestsPassed(text: string): boolean {
+  return text.split(/(?<=[.!?\n])\s*/).some((s) => /\b(tests?|checks?|specs?)\b.{0,60}\b(pass(es|ed|ing)?|green|succeed(s|ed)?|all good)\b/i.test(s) && !/\b(not|no|never|didn't|did not|wasn't|weren't|without|unchecked)\b/i.test(s));
 }
 
 /** What the receipts show, in plain lines (files, commands and their exit codes, commits). */
@@ -790,9 +815,10 @@ export class TeamManager {
             this.#note(id, step.id, `Sent back to the coder (fix ${fixes} of ${MAX_FIXES}).`);
             this.#insertStep(id, step.idx, coder, 'Fix what the tester found', `${what}\n\nFix the code so this passes (change the tests only if they are clearly wrong). The goal: ${task.goal}`, `${helper.name} found a failure`);
             this.#insertStep(id, step.idx + 1, step.helper, step.title.startsWith('Test again') ? step.title : `Test again: ${step.title}`, step.instructions, 'after the fix');
-          }
+          } else if (!v && !step.receipts.some((r) => r.name === 'shell' && r.status === 'ok')) this.#note(id, step.id, `${helper.name} ran no test command and wrote no verdict: the tests are not checked.`);
         } else if (helper.role === 'reviewer') {
           const v = verdict(step.report);
+          if (!v) this.#note(id, step.id, `${helper.name} wrote no verdict: the review is not counted as an approval.`);
           if (v && !v.ok) {
             if (reviews >= 1) {
               this.#note(id, step.id, 'The reviewer still has notes; they are in the report.');
@@ -810,7 +836,8 @@ export class TeamManager {
       // Phase 40: the workflow's pull request (after your OK), then her review of it.
       const wf = this.get(id)!.workflow;
       if (wf?.pr && outcome === 'done' && !wf.prUrl) {
-        await this.#checkpoint(id, 'pr', `Open a pull request with these changes${wf.issue ? ` (closes ${wf.issue.repo}#${wf.issue.number})` : ''}?`);
+        const unchecked = uncheckedParts(this.get(id)!.steps, (h) => byId.get(h)?.role, (h) => byId.get(h)?.name ?? h);
+        await this.#checkpoint(id, 'pr', `Open a pull request with these changes${wf.issue ? ` (closes ${wf.issue.repo}#${wf.issue.number})` : ''}?${unchecked.length ? ` Not checked: ${unchecked.join(' ')}` : ''}`);
         try {
           assertCurrentScope(app, run.scope, run.ctl.signal, task.workspace, privateLocalOn());
         } catch (err) {
@@ -871,7 +898,9 @@ export class TeamManager {
     step.startedAt = app.now().toISOString();
     this.#saveStep(step);
     const receipts: Receipt[] = [];
-    const ctx = { workspaceDir: wsDir, signal: run.ctl.signal, sandbox: { ...app.sandbox, network: app.settings.get().shellNetwork ?? true }, conversationId: task.conversationId, companionName: app.persona.name };
+    // T172: her pull-request part is under the task clock (a long push or review ends at the limit).
+    const clocked = this.#clocked(task);
+    const ctx = { workspaceDir: wsDir, signal: clocked.signal, sandbox: { ...app.sandbox, network: app.settings.get().shellNetwork ?? true }, conversationId: task.conversationId, companionName: app.persona.name };
     const call = async (name: string, args: Record<string, unknown>): Promise<string> => {
       currentScope();
       const tool = app.tools.get(name);
@@ -927,25 +956,29 @@ export class TeamManager {
         const conv = run.scope.conversation;
         const d = await getDiff(app, ctx, { kind: 'pr', number: Number(url[2]), repo: url[1] }, repoPath);
         currentScope();
-        const review = await reviewDiff(app, conv, d.diff, d.label);
+        const review = await reviewDiff(app, conv, d.diff, d.label, undefined, clocked.signal);
         receipts.push({ name: 'review_code', status: 'ok', args: { target: 'pr', number: Number(url[2]) }, output: formatReview(review) });
         reviewCompleted = true;
         currentScope();
-        const posted = await postReview(app, url[1], Number(url[2]), review, run.ctl.signal);
+        const posted = await postReview(app, url[1], Number(url[2]), review, clocked.signal);
         receipts.push({ name: 'github_post_review', status: 'ok', args: { number: Number(url[2]) }, output: `Posted: ${posted}` });
       } catch (err) {
         receipts.push({ name: reviewCompleted ? 'github_post_review' : 'review_code', status: err instanceof ToolAdmissionError ? 'denied' : 'error', args: {}, output: `Error: ${(err as Error).message}` });
         this.#note(task.id, step.id, `The review couldn't be posted: ${(err as Error).message}`);
-        if (err instanceof ToolAdmissionError) throw err;
+        if (err instanceof ToolAdmissionError || clocked.signal.aborted) throw clocked.signal.aborted ? clocked.signal.reason : err;
       }
       step.status = 'done';
       step.report = `Opened ${url[0]} from ${branch}.`;
     } catch (err) {
       step.status = 'failed';
-      step.report = `Failed: ${(err as Error).message}`;
+      // T172: the time limit (or Stop) mid-call is said as such, not as a failed pull request.
+      const cut = clocked.signal.aborted ? clocked.signal.reason : undefined;
+      step.report = `Failed: ${((cut ?? err) as Error).message}`;
       this.#note(task.id, step.id, step.report);
+      if (cut instanceof LimitError || run.ctl.signal.aborted) throw cut ?? run.ctl.signal.reason;
       throw new Error(`the pull request: ${(err as Error).message}`);
     } finally {
+      clocked.done();
       step.receipts = receipts;
       step.endedAt = app.now().toISOString();
       this.#saveStep(step);
@@ -957,8 +990,9 @@ export class TeamManager {
     const app = this.#app;
     let files = '';
     try {
-      const { readdirSync } = await import('node:fs');
-      files = readdirSync(wsDir, { withFileTypes: true })
+      // T181: a workspace on another machine is listed there.
+      const { readdir } = await import('./tools/workspace-fs.ts');
+      files = (await readdir(wsDir, { withFileTypes: true }))
         .filter((d) => !d.name.startsWith('.'))
         .slice(0, 60)
         .map((d) => (d.isDirectory() ? `${d.name}/` : d.name))
@@ -972,11 +1006,16 @@ export class TeamManager {
     assertCurrentScope(app, run.scope, signal, task.workspace, privateLocalOn());
     const conv = run.scope.conversation;
     let text = '';
+    // T172: the plan call is under the task clock too (it ends mid-call when the time is up).
+    const clocked = this.#clocked(task);
     try {
-      text = await complete(app, { ...conv, providerId: null, model: null }, [{ role: 'user', content: prompt }], 1500, 'planning');
+      text = await complete(app, { ...conv, providerId: null, model: null }, [{ role: 'user', content: prompt }], 1500, 'planning', clocked.signal);
     } catch (err) {
       if (signal.aborted) throw signal.reason;
+      if (clocked.signal.aborted) throw clocked.signal.reason;
       this.#note(task.id, null, `Planning model failed (${(err as Error).message}); using the standard plan.`);
+    } finally {
+      clocked.done();
     }
     const ids = new Set(usable.map((h) => h.id));
     try {
@@ -991,6 +1030,30 @@ export class TeamManager {
       { helper: 'tester', title: 'Run the tests', instructions: 'Run the project tests and report the exact command and result.' },
       { helper: 'reviewer', title: 'Review the changes', instructions: `Review the changes made for: ${task.goal}` },
     ];
+  }
+
+  /**
+   * T172: a signal for one of her own calls in a task (the plan, the pull request and its review, the
+   * report) that ends when the task is stopped or, mid-call, when the task's time is up, as a helper's
+   * move does. `atLeastMs` of task time is given even when the limit is already reached (her report
+   * after a time limit still gets a short call; past it, the plain report is used).
+   */
+  #clocked(task: TeamTask, atLeastMs = 0): { signal: AbortSignal; done: () => void } {
+    const run = this.#runs.get(task.id);
+    const ctl = new AbortController();
+    if (!run) return { signal: ctl.signal, done: () => undefined };
+    const onTask = () => ctl.abort(run.ctl.signal.reason);
+    if (run.ctl.signal.aborted) onTask();
+    else run.ctl.signal.addEventListener('abort', onTask, { once: true });
+    const ms = Math.max(task.limits.minutes * teamTiming.minuteMs, run.clock.used() + atLeastMs);
+    const disarm = run.clock.arm(ms, () => ctl.abort(new LimitError(`the time limit (${task.limits.minutes} minutes)`)));
+    return {
+      signal: ctl.signal,
+      done: () => {
+        disarm();
+        run.ctl.signal.removeEventListener('abort', onTask);
+      },
+    };
   }
 
   /** T46: is the task's time used up? Time the owner spent deciding is not counted. */
@@ -1356,6 +1419,7 @@ export class TeamManager {
     const names = new Map([...byId].map(([k, h]) => [k, h.name]));
     names.set('lead', app.persona.name);
     const receipts = receiptLines(task.steps, names);
+    const unchecked = uncheckedParts(task.steps, (h) => byId.get(h)?.role, (h) => names.get(h) ?? h);
     const outcomeText = { waiting: 'waiting for the owner', done: 'finished', failed: `finished with problems (${reason})`, stopped: 'stopped by the owner', limit: `stopped at ${reason}`, interrupted: 'interrupted', planning: 'not started', running: 'still running' }[outcome];
     const facts = [
       `Task: ${task.goal}`,
@@ -1364,9 +1428,11 @@ export class TeamManager {
       ...task.steps.map((s) => `- ${names.get(s.helper) ?? s.helper}, "${s.title}"${s.because ? ` (${s.because})` : ''}: ${s.status}.${s.report ? ` Report: ${clip(removeSentences(s.report, s.unverified), 700)}` : ''}${s.unverified.length ? ' (Some claims in this report had no receipts and were left out.)' : ''}`),
       'What the receipts show:',
       ...(receipts.length ? receipts.map((r) => `- ${r}`) : ['- (no files changed, no commands run)']),
+      ...(unchecked.length ? ['Not checked (say so plainly; never say these passed):', ...unchecked.map((u) => `- ${u}`)] : []),
       task.undo ? 'An undo point was made before the task started.' : '',
     ].filter(Boolean);
     const plain = [`Team task ${outcomeText}: ${task.goal}`, ...receipts.map((r) => `• ${r}`)].join('\n');
+    const notChecked = unchecked.length ? `\n\nNot checked:\n${unchecked.map((u) => `• ${u}`).join('\n')}` : '';
     let text = '';
     if (conv && outcome !== 'stopped') {
       try {
@@ -1375,15 +1441,19 @@ export class TeamManager {
         const s = app.settings.get();
         const owner = s.ownerName?.trim() || 'the owner';
         const system = buildSystemPrompt(app.persona, { now: app.now(), timeZone: s.timeZone, ownerName: s.ownerName });
-        text = (await complete(app, conv, [{ role: 'system', content: system }, { role: 'user', content: `[Note from the app, not from ${owner}: your team finished a task you led. Tell ${owner} how it went in a short message: what got done, what the tests and the review showed, and anything left or failing. Use ONLY these facts; never add work that isn't in them. Don't paste the list of receipts (the app adds it).\n${facts.join('\n')}]` }], 600, 'quick')).trim();
+        // T172: under the task clock, with one minute of task time even after a time limit (then the plain report).
+        const clocked = this.#clocked(task, teamTiming.minuteMs);
+        text = (await complete(app, conv, [{ role: 'system', content: system }, { role: 'user', content: `[Note from the app, not from ${owner}: your team finished a task you led. Tell ${owner} how it went in a short message: what got done, what the tests and the review showed, and anything left or failing. Use ONLY these facts; never add work that isn't in them. Don't paste the list of receipts (the app adds it).\n${facts.join('\n')}]` }], 600, 'quick', clocked.signal).finally(() => clocked.done())).trim();
       } catch {
         text = '';
       }
       // Her words are held to the same receipts as the helpers'.
       const all = task.steps.flatMap((s) => s.receipts);
       if (text && checkClaims(text, all).length) text = '';
+      // T169: tests nobody ran never "pass" in her words.
+      if (text && unchecked.some((u) => u.includes('the tests were not checked')) && saysTestsPassed(text)) text = '';
     }
-    const body = `${text || plain}\n\nWhat actually happened:\n${receipts.length ? receipts.map((r) => `• ${r}`).join('\n') : '• No files changed and no commands ran.'}${outcome === 'limit' ? `\n\nI stopped at ${reason} so it doesn't go past it. The parts left are waiting: press "Continue with more budget" to carry on.` : ''}`;
+    const body = `${text || plain}\n\nWhat actually happened:\n${receipts.length ? receipts.map((r) => `• ${r}`).join('\n') : '• No files changed and no commands ran.'}${notChecked}${outcome === 'limit' ? `\n\nI stopped at ${reason} so it doesn't go past it. The parts left are waiting: press "Continue with more budget" to carry on.` : ''}`;
     if (conv) {
       const msg = app.store.addMessage(conv.id, 'assistant', app.redactor.redact(body), { team: { id: task.id, status: outcome } });
       app.events?.publish({ type: 'message', conversationId: conv.id, message: msg, reason: 'job' });

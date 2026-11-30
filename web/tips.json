@@ -769,6 +769,10 @@
       "The time her weekly check-in arrives. Outside your quiet hours it comes right away; otherwise it waits for the roundup.",
       "planner"
     ],
+    "hw-slow": [
+      "How long a reply may take before \"How I did this week\" counts it as slow, from your message to the last word of the reply, tools included. Example: 30 on a fast cloud model, 120 on a small computer.",
+      "planner"
+    ],
     "rv-life": [
       "Next to the weekly review, a look back at your week of life: people you were in touch with, your health log in counts, what you spent and the moments you kept.",
       "planner"

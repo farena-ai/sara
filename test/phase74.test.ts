@@ -214,7 +214,7 @@ test('a restart in the middle goes on from the same page (no page twice); pause,
 });
 
 test('contents without bookmarks: headings by size and numbering, else parts; running heads are not sections', () => {
-  const heading = (title: string, page: number, level = 1) => ({ id: page, docId: 1, ord: page, level, title, page, pageEnd: 0, source: 'heading' as const, summary: null });
+  const heading = (title: string, page: number, level = 1) => ({ id: page, docId: 1, ord: page, level, title, page, pageEnd: 0, source: 'heading' as const, summary: null, pos: null, posEnd: null });
   const rows = buildContents([], [heading('Chapter 1: Start', 1), heading('1.1 Setup', 3, 2), heading('Chapter 2: Use', 40), heading('2.1 Daily', 41, 2)], 80);
   assert.deepEqual(
     rows.map((r) => [r.title, r.page, r.pageEnd]),

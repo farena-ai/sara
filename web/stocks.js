@@ -1,10 +1,12 @@
 // P2 (docs/design/P2STOCKS.md): the Stocks tile on Today and its bigger chart. One list: the
 // stocks someone tracks and the ones they have "tell me when" alerts on (src/stock-trackers.ts).
 // Prices and charts come from the server (free sources, cached there); this file only draws
-// them as SVG with theme colors. Refresh is polite: a minute while the US market is open, 15
-// minutes when it is closed, slower after errors, and only while Today is open.
+// them as SVG with theme colors. Refresh is polite: a minute while one of the symbols' markets is
+// open (each by its own hours, T140), slower after errors, and only while Today is open. T177: each row
+// shows its own market's quiet note (open until / closed until), the same words as the ticker's popover.
 import { t } from './naming.js';
 import { changeParts, chartGeom, pollEveryMs, priceText } from './stock-chart.js';
+import { marketNote } from './ticker-logic.js';
 import { layoutPrefs, savePrefs } from './today-layout.js';
 
 const $ = (s) => document.querySelector(s);
@@ -80,6 +82,17 @@ const clock = (iso) => {
   const today = new Date().toDateString() === d.toDateString();
   return d.toLocaleString(lang(), today ? { hour: 'numeric', minute: '2-digit' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 };
+
+/** T177: a row's quiet market note, the same words as the ticker's popover; '' when the market isn't known. */
+function marketLine(m) {
+  const kind = marketNote(m);
+  if (!kind) return '';
+  const time = clock(m.at);
+  if (kind === 'open') return t('Open · closes {time}', { time });
+  if (kind === 'early') return t('Open · closes early, {time}', { time });
+  if (kind === 'holiday') return t('Closed for a holiday · opens {time}', { time });
+  return t('Closed · opens {time}', { time });
+}
 
 /** Today's tile: drawn from the part (symbols only), then prices and charts load. */
 export function renderStocksTile(part, tileHead) {
@@ -276,6 +289,8 @@ function drawRows() {
       symLine.append(' ', bell);
     }
     who.append(symLine, el('span', 'p2s-name muted small', r.name ?? ''));
+    const note = marketLine(r.market);
+    if (note) who.append(el('span', `p2s-mkt muted small${r.market.open ? ' p2s-mkt-open' : ''}`, note));
     const price = el('span', 'p2s-price');
     price.append(el('span', 'p2s-num', priceText(r.price, lang())), changeEl(r));
     main.append(who, spark(r.symbol), price);

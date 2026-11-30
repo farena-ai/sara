@@ -4,16 +4,23 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fromPhoneApp, fromSaraApp } from '../src/http.ts';
+import { routeServer } from './helpers/route.ts';
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const req = (ua: string) => ({ headers: { 'user-agent': ua } }) as never;
 
-test('adultapps: adult gating keys on the phone apps only', () => {
+test('adultapps: adult gating keys on the phone apps only', async (t) => {
   assert.equal(fromPhoneApp(req('Mozilla/5.0 (Linux; Android 15) SaraPhone/1')), true);
   assert.equal(fromPhoneApp(req('Mozilla/5.0 (Windows NT 10.0) Edg/155.0 SaraDesktop/1 (Windows)')), false);
   assert.equal(fromSaraApp(req('SaraDesktop/1 (Mac)')), true, 'fromSaraApp still means any Sara app');
   for (const f of ['src/routes/her.ts', 'src/routes/connections.ts']) assert.doesNotMatch(read(f), /fromSaraApp\(req\)/, `${f}: adult checks use fromPhoneApp`);
-  assert.match(read('src/server.ts'), /adultMode\?\.ask && !fromPhoneApp\(req\)/);
+  // T183: the session route asked (not server.ts's text): a server that had adult content before the switch
+  // asks once in browsers and the desktop apps, never in the phone apps (store rules).
+  const srv = await routeServer(t, { setup: (app) => app.settings.update({ adultMode: { ask: true } } as never) });
+  const session = (ua: string) => srv.call('/session', { headers: { 'user-agent': ua } });
+  assert.equal((await session('Mozilla/5.0 (Windows NT 10.0) Chrome/150')).json.adultAsk, true);
+  assert.equal((await session('Mozilla/5.0 (Windows NT 10.0) Edg/155.0 SaraDesktop/1 (Windows)')).json.adultAsk, true, 'the desktop apps ask like a browser');
+  assert.equal((await session('Mozilla/5.0 (Linux; Android 15) SaraPhone/1')).json.adultAsk, undefined, 'the phone apps never ask');
 });
 
 test('adultapps: the web shows the Adult mode page everywhere; adult rows are hidden in the phone apps only', () => {

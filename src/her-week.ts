@@ -18,7 +18,7 @@ import { zonedParts } from './planner.ts';
 import { saverSettings } from './spend.ts';
 import { registerRevert, timelineOf, TimelineError, type TimelineRow } from './timeline.ts';
 import { asksHowAmIDoing } from './her-week-words.ts';
-import { howSheDid, type HowSheDid } from './how-she-did.ts';
+import { howSheDid, type HowSheDid, SLOW_SECONDS_MAX, SLOW_SECONDS_MIN, SLOW_TURN_MS } from './how-she-did.ts';
 
 export { asksHowAmIDoing };
 
@@ -34,6 +34,8 @@ export interface HerWeekPrefs {
   day: number;
   /** Local "HH:MM". */
   time: string;
+  /** T179: a reply that took longer than this many seconds counts as slow in "How I did this week". */
+  slowSeconds: number;
 }
 interface State extends HerWeekPrefs {
   /** T151: the person picked the time (otherwise 17:00 follows their day, src/my-day.ts). */
@@ -43,7 +45,7 @@ interface State extends HerWeekPrefs {
   /** Tip id → when it was accepted or turned down. */
   acted: Record<string, string>;
 }
-export const HER_WEEK_DEFAULTS: HerWeekPrefs = { on: true, day: 0, time: '17:00' };
+export const HER_WEEK_DEFAULTS: HerWeekPrefs = { on: true, day: 0, time: '17:00', slowSeconds: SLOW_TURN_MS / 1000 };
 
 export interface HerTip {
   id: string;
@@ -82,13 +84,16 @@ function save(app: AppContext, s: State): void {
   renameSync(tmp, file(app));
 }
 
+/** T179: the slow mark kept in the file (an old or broken value: the default). */
+const slowSecondsOf = (s: State): number => (Number.isInteger(s.slowSeconds) && s.slowSeconds >= SLOW_SECONDS_MIN && s.slowSeconds <= SLOW_SECONDS_MAX ? s.slowSeconds : HER_WEEK_DEFAULTS.slowSeconds);
+
 /** T151: the time it goes: as picked, or (left at 17:00) six hours before their bedtime that day. */
 const timeOf = (app: AppContext, s: State): string => weeklyTimeFor(app.settings.get(), s.time, HER_WEEK_DEFAULTS.time, s.day, 360, s.timeSet);
 
 export function herWeekPrefs(app: AppContext): HerWeekPrefs & { slot?: string; timeFollowsDay: boolean } {
   const s = load(app);
   const time = timeOf(app, s);
-  return { on: s.on, day: s.day, time, timeFollowsDay: time !== s.time, ...(s.slot ? { slot: s.slot } : {}) };
+  return { on: s.on, day: s.day, time, slowSeconds: slowSecondsOf(s), timeFollowsDay: time !== s.time, ...(s.slot ? { slot: s.slot } : {}) };
 }
 export function saveHerWeekPrefs(app: AppContext, p: Partial<HerWeekPrefs>): HerWeekPrefs {
   const s = load(app);
@@ -96,6 +101,7 @@ export function saveHerWeekPrefs(app: AppContext, p: Partial<HerWeekPrefs>): Her
   const shown = timeOf(app, s);
   if (typeof p.on === 'boolean') s.on = p.on;
   if (Number.isInteger(p.day) && p.day! >= 0 && p.day! <= 6) s.day = p.day!;
+  if (Number.isInteger(p.slowSeconds) && p.slowSeconds! >= SLOW_SECONDS_MIN && p.slowSeconds! <= SLOW_SECONDS_MAX) s.slowSeconds = p.slowSeconds!;
   if (typeof p.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) && p.time !== shown) {
     s.time = p.time;
     s.timeSet = true;
@@ -166,7 +172,7 @@ function gather(app: AppContext, now: Date): Omit<HerWeek, 'tips'> {
   }
   let how: HowSheDid | undefined;
   try {
-    how = howSheDid(app, from, to);
+    how = howSheDid(app, from, to, { slowMs: slowSecondsOf(load(app)) * 1000 });
   } catch (err) {
     console.warn(`her week: how she did: ${(err as Error).message}`);
   }

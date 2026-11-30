@@ -46,7 +46,11 @@ export function showHcFilter(page, kind, { remember = true } = {}) {
   if (!page) return;
   const pick = hcFilterOf(kind);
   page.dataset.hcGallery = pick;
-  for (const b of page.querySelectorAll('[data-hc-filter]')) b.setAttribute('aria-checked', String(b.dataset.hcFilter === pick));
+  for (const b of page.querySelectorAll('[data-hc-filter]')) {
+    b.setAttribute('aria-checked', String(b.dataset.hcFilter === pick));
+    // T170: one stop for the Tab key (the picked one); the arrow keys move between them.
+    b.tabIndex = b.dataset.hcFilter === pick ? 0 : -1;
+  }
   if (remember) {
     try {
       localStorage.setItem(FILTER_KEY, pick);
@@ -96,6 +100,7 @@ export function initHerTabs(doc = document) {
       if (!next) return;
       e.preventDefault();
       showHcTab(page, next.dataset.hcTab);
+      saved = next.dataset.hcTab;
       next.focus();
     });
   }
@@ -116,7 +121,20 @@ export function initHerTabs(doc = document) {
     /* no storage */
   }
   showHcFilter(page, kind, { remember: false });
-  for (const b of page.querySelectorAll('[data-hc-filter]')) b.addEventListener('click', () => showHcFilter(page, b.dataset.hcFilter));
+  const filters = [...page.querySelectorAll('[data-hc-filter]')];
+  for (const b of filters) {
+    b.addEventListener('click', () => showHcFilter(page, b.dataset.hcFilter));
+    // T170: a radio group: the arrow keys pick the next or the previous one.
+    b.addEventListener('keydown', (e) => {
+      const i = filters.indexOf(b);
+      const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      const next = filters[(i + step + filters.length) % filters.length];
+      showHcFilter(page, next.dataset.hcFilter);
+      next.focus();
+    });
+  }
   page.querySelector('#hc-start-change')?.addEventListener('click', () => {
     showHcTab(page, 'who');
     saved = 'who';

@@ -121,7 +121,7 @@ final class QuickAsk: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WK
     } else {
       shortcutTaken = true
       NSLog("Sara quick ask: \(s.label) is used by another app (\(status))")
-      if tell { app?.postNotification(title: "Choose another shortcut for Ask Sara", body: "\(s.label) is already used by another app. Click Sara's menu bar icon → Quick ask shortcut to pick another one.", conv: "") }
+      if tell { app?.postNotification(title: "Choose another shortcut for Ask Sara", body: "\(s.label) is already used by another app. Click the \(appBrand) menu bar icon → Quick ask shortcut to pick another one.", conv: "") }
     }
     #if DEBUG
     testLog("quick ask shortcut \(s.label) registered=\(status == noErr) status=\(status)")
@@ -550,7 +550,7 @@ extension AppDelegate {
             sub.addItem(x)
           }
           sub.addItem(.separator())
-          let open = NSMenuItem(title: "Open in Sara", action: #selector(openNowItem(_:)), keyEquivalent: "")
+          let open = NSMenuItem(title: "Open in \(appBrand)", action: #selector(openNowItem(_:)), keyEquivalent: "")
           open.target = self
           open.representedObject = it.conv
           sub.addItem(open)

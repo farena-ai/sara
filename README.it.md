@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 3.67.0, [Aiuto in crisi per il tuo paese, lui e loro ovunque](https://github.com/farena-ai/noetrel/releases/tag/v3.67.0). L’aiuto in crisi capisce le parole di tutti i giorni in sei lingue e dà la linea del tuo paese. Un compagno che è lui o loro viene chiamato così in ogni lingua. [Scopri le novità](#novità)
+> **Stato:** 3.68.0, [Commissioni fino in fondo, progetti su un server](https://github.com/farena-ai/noetrel/releases/tag/v3.68.0). Chiedi di trovare un idraulico per giovedì o tre preventivi, e la commissione arriva fino in fondo, chiedendoti prima di ogni messaggio. I progetti su un server hanno lì l’anteprima. [Scopri le novità](#novità)
 >
 > Installer Windows: non firmato ([guida SmartScreen](docs/INSTALL.md)). Il processo di rilascio macOS richiede download firmati e autenticati da Apple; ogni build viene verificata separatamente. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [app web nella schermata Home](docs/PHONE.md).
 
@@ -167,20 +167,21 @@ Versioni recenti · 6 novembre 2026. [Registro completo](CHANGELOG.md) · [Tutti
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[3.68.0](https://github.com/farena-ai/noetrel/releases/tag/v3.68.0)** | **Commissioni fino in fondo, progetti su un server** — Commissioni fino in fondo con ogni messaggio approvato; anteprima, worktree e delega nei progetti su un server; conservazione e condivisione in modalità business (spente di default); righe di avanzamento; indice per Word ed EPUB; npm mai globale; 15 borse in più; modelli piccoli più veloci sul processore. |
 | **[3.67.0](https://github.com/farena-ai/noetrel/releases/tag/v3.67.0)** | **Aiuto in crisi per il tuo paese, lui e loro ovunque** — Aiuto in crisi in sei lingue con la linea del tuo paese (numeri verificati), di nuovo se il pericolo torna; lui/loro in ogni lingua; errori nella tua lingua; Noetrel ovunque; mani sul desktop Linux; una sola volta di un’attività ripetuta; turni di codice più veloci. |
 | **[3.66.0](https://github.com/farena-ai/noetrel/releases/tag/v3.66.0)** | **Programmazione più solida, sorveglianze ed eventi ripetuti** — Programmazione: il modello di revisione subentra dopo 3 tentativi falliti, riprodurre prima, punti «Fatto quando», dati delle librerie; sorvegliare file e cartelle dalla chat; una sola volta di un evento ripetuto; cartelle via SSH e server Windows; ricarica a caldo; orari di borsa; errori nella tua lingua. |
 | **[3.65.0](https://github.com/farena-ai/noetrel/releases/tag/v3.65.0)** | **Un indicatore per ogni abbonamento, azioni in dollari** — Un indicatore nella barra in alto per ogni abbonamento collegato (ChatGPT, Claude, Grok, Ollama Cloud), con il motivo e un link all’utilizzo quando un servizio non comunica nulla, e una scelta «Mostra nella barra in alto» per ciascuno; il ticker delle azioni mostra la variazione in percentuale, dollari o entrambe. |
-| **[3.64.0](https://github.com/farena-ai/noetrel/releases/tag/v3.64.0)** | **Un selettore del ragionamento accanto al modello** — Un selettore del ragionamento accanto al chip del modello (Rapido, Bilanciato, Approfondito, Max dove il modello lo ha), nascosto per i modelli senza controllo, con una nota sui costi; ora ogni servizio riceve il livello a modo suo, comprese le chiavi OpenAI e xAI. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara sa con chi sei collegato, e i nomi seguono i cambi](docs/MESSAGES.md)** — Conoscenza degli amici collegati (nomi, non letti, orari, tipi di richiesta; mai il testo; interruttore nelle Impostazioni messaggi); una ricerca per nome per tutti gli strumenti degli amici; cambi di nome firmati con "prima" per 30 giorni; Rinomina nelle Opzioni della chat. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Impostazioni e le nuove finestre si riaprono](docs/MONEY.md)** — Impostazioni, Salute, Famiglia e tutte le finestre dopo Denaro si riaprono; un test ora controlla che ogni finestra della pagina sia chiusa. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Versioni 2.6x precedenti</b>: dalla 3.63.0 alla 2.61.5</summary>
+<summary><b>Versioni 2.6x precedenti</b>: dalla 3.64.0 alla 2.61.5</summary>
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[3.64.0](https://github.com/farena-ai/noetrel/releases/tag/v3.64.0)** | **Un selettore del ragionamento accanto al modello** — Un selettore del ragionamento accanto al chip del modello (Rapido, Bilanciato, Approfondito, Max dove il modello lo ha), nascosto per i modelli senza controllo, con una nota sui costi; ora ogni servizio riceve il livello a modo suo, comprese le chiavi OpenAI e xAI. |
 | **[3.63.0](https://github.com/farena-ai/noetrel/releases/tag/v3.63.0)** | **Ticker e indicatori degli abbonamenti** — Ticker facoltativi di notizie, borsa e sport (fonti gratuite, spenti finché non li attivi, squadre preferite evidenziate, velocità per ticker); un indicatore per abbonamento collegato nella barra in alto con quanto resta (Claude, ChatGPT, Ollama Cloud dove lo comunicano). |
 | **[3.62.0](https://github.com/farena-ai/noetrel/releases/tag/v3.62.0)** | **L’harness ora si chiama Noetrel** — Il prodotto è Noetrel (nome, icona e testi; l’app è «lui» ovunque); una nuova installazione dà prima un nome alla compagna; impostazioni NOETREL_*, il comando noetrel e l’immagine ghcr.io/farena-ai/noetrel accanto ai vecchi nomi; versioni da github.com/farena-ai/noetrel; un’esecuzione di notebook che non è avvenuta non viene mai data per fatta. |
 | **[3.61.0](https://github.com/farena-ai/sara/releases/tag/v3.61.0)** | **Il modello proprio di una skill, spazi di lavoro ovunque** — Il modello proprio di una skill (a parole o nella pagina della skill); lo spazio di lavoro di un progetto su un’altra macchina via SSH o in un container; pagine, SVG, PDF e immagini dello spazio di lavoro nel visualizzatore; comandi del progetto dopo ogni modifica, prima di ogni commit e alla fine; Mattermost, Google Chat e ntfy; la modalità compagna più facile da trovare, e l’orb nei tuoi colori quando è spenta. |

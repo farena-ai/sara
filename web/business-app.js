@@ -4,6 +4,7 @@ import { BusinessDrafts } from './business-state.js';
 import { renderManagement, roleName } from './business-admin.js';
 import { createPages } from './business-pages.js';
 import { createTeam } from './business-team.js';
+import { renderShareBox, createSharedWithMe } from './business-shares.js';
 
 const $ = id => document.getElementById(id);
 let self, drafts, spaces = [], workspace = '', conversation = '', policy = {}, audience, epoch = 0, stream, expiry, screen = 'content';
@@ -37,7 +38,7 @@ function clearProtected(clearDrafts = false, preserveRequests = false) {
   if (!preserveRequests) { clearTimeout(expiry); for (const controller of posts.values()) controller.abort(); posts.clear(); }
   if (clearDrafts) drafts?.clear();
   workspace = ''; conversation = ''; spaces = []; policy = {}; audience = undefined; contextPages = []; pages?.clear(); renderPageContext();
-  for (const id of ['messages', 'audience', 'conversations', 'document-list', 'document-body', 'management-body', 'workspace-name', 'organization', 'actor', 'conversation-name', 'file-preview', 'model-destination', 'request-state', 'composer-notice', 'next-step']) $(id).replaceChildren();
+  for (const id of ['messages', 'audience', 'conversations', 'document-list', 'document-body', 'document-share', 'conversation-share', 'shared', 'management-body', 'workspace-name', 'organization', 'actor', 'conversation-name', 'file-preview', 'model-destination', 'request-state', 'composer-notice', 'next-step']) $(id).replaceChildren();
   for (const id of ['workspace', 'selected-documents']) $(id).replaceChildren();
   $('draft').value = ''; $('file').value = ''; $('conversation-title').value = ''; $('person-name').value = ''; $('code').value = ''; $('acknowledge').checked = false;
   text('document-selection-count', t('Selected documents: {count}/8', { count: 0 }));
@@ -204,7 +205,7 @@ function renderAudience(people) {
 async function switchWorkspace(id, targetConversation = '') {
   saveDraft(); const version = ++epoch; selectionNonce++; mountedEditor = ''; stream?.close(); stream = undefined;
   workspace = id; conversation = ''; screen = 'content'; policy = {}; audience = undefined; contextPages = []; renderPageContext();
-  for (const key of ['messages', 'conversations', 'audience', 'document-list', 'document-body', 'management-body', 'selected-documents', 'conversation-name', 'file-preview', 'model-destination', 'composer-notice']) $(key).replaceChildren();
+  for (const key of ['messages', 'conversations', 'audience', 'document-list', 'document-body', 'document-share', 'conversation-share', 'management-body', 'selected-documents', 'conversation-name', 'file-preview', 'model-destination', 'composer-notice']) $(key).replaceChildren();
   $('draft').value = ''; $('file').value = ''; $('conversation-title').value = ''; $('acknowledge').checked = false; $('workspace').value = id;
   text('document-selection-count', t('Selected documents: {count}/8', { count: 0 }));
   $('tab-members').hidden = role() !== 'manager'; $('tab-audit').hidden = role() !== 'manager';
@@ -223,7 +224,7 @@ async function switchWorkspace(id, targetConversation = '') {
     for (const item of conversations) { const button = document.createElement('button'); button.textContent = item.title; button.type = 'button'; button.onclick = () => run(() => selectConversation(item.id)); $('conversations').append(button); }
     for (const doc of documents) {
       const label = document.createElement('label'); label.className = 'check'; const option = document.createElement('input'); option.type = 'checkbox'; option.value = doc.id; option.id = 'document-' + doc.id; option.dataset.tip = t('Include this shared document in the model request.'); label.append(option, document.createTextNode(doc.title)); $('selected-documents').append(label);
-      const button = document.createElement('button'); button.type = 'button'; button.textContent = doc.title; button.onclick = () => run(async () => { const result = await api(`/workspaces/${id}/documents/${doc.id}`); if (version === epoch) text('document-body', result.body); }); $('document-list').append(button);
+      const button = document.createElement('button'); button.type = 'button'; button.textContent = doc.title; button.onclick = () => run(async () => { const result = await api(`/workspaces/${id}/documents/${doc.id}`); if (version !== epoch) return; text('document-body', result.body); await renderShareBox({ api, run, host: $('document-share'), workspace: id, kind: 'document', id: doc.id, role: role(), current: () => version === epoch }); }); $('document-list').append(button);
     }
     attachTips($('selected-documents'));
     if (targetConversation || conversations[0]) await selectConversation(targetConversation || conversations[0].id);
@@ -256,12 +257,14 @@ async function switchWorkspace(id, targetConversation = '') {
 }
 async function selectConversation(id) {
   saveDraft(); mountedEditor = ''; conversation = id; const key = scope(); const selection = ++selectionNonce;
-  $('messages').replaceChildren(); $('draft').value = ''; text('conversation-name', ''); text('composer-notice', '');
+  $('messages').replaceChildren(); $('conversation-share').replaceChildren(); $('draft').value = ''; text('conversation-name', ''); text('composer-notice', '');
   for (const input of $('selected-documents').querySelectorAll('input')) input.checked = false;
   text('document-selection-count', t('Selected documents: {count}/8', { count: 0 })); updateComposer();
   const value = await api(`/workspaces/${workspace}/conversations/${id}`); if (key !== scope() || selection !== selectionNonce) return;
   mountedEditor = key;
   text('conversation-name', value.title); history.replaceState(null, '', `#workspace=${workspace}&conversation=${id}`); restoreDraft(); await loadMessages(true);
+  // T184: who this chat is shared with outside the workspace, and its comments.
+  if (key === scope() && selection === selectionNonce) await renderShareBox({ api, run, host: $('conversation-share'), workspace, kind: 'conversation', id, role: role(), current: () => key === scope() && selection === selectionNonce });
 }
 async function loadMessages(toLatest = false) {
   if (!conversation || mountedEditor !== scope()) return; const key = scope(); const selection = selectionNonce; const rows = await api(`/workspaces/${workspace}/conversations/${conversation}/recent-messages`); if (key !== scope() || selection !== selectionNonce) return;
@@ -275,8 +278,8 @@ async function loadMessages(toLatest = false) {
 }
 function showPanel(name) {
   managementEpoch++;
-  screen = name; for (const id of ['content', 'documents', 'pages', 'team', 'management']) $(id).hidden = id !== name;
-  for (const id of ['content', 'documents', 'pages', 'team', 'members', 'org', 'audit']) $(`tab-${id}`).removeAttribute('aria-current');
+  screen = name; for (const id of ['content', 'documents', 'pages', 'team', 'shared', 'management']) $(id).hidden = id !== name;
+  for (const id of ['content', 'documents', 'pages', 'team', 'shared', 'members', 'org', 'audit']) $(`tab-${id}`).removeAttribute('aria-current');
   $(`tab-${name === 'management' ? 'members' : name}`).setAttribute('aria-current', 'page');
 }
 async function manage(kind) {
@@ -399,6 +402,9 @@ $('tab-pages').onclick = () => run(openPages);
 let team;
 $('tab-team').onclick = () => run(async () => { saveDraft(); showPanel('team'); team ||= createTeam({ api, run, host: $('team') }); await team.show(workspace, role()); });
 $('page-context-clear').onclick = () => { contextPages = []; renderPageContext(); };
+// T184: chats and documents colleagues shared from workspaces this person is not in.
+let shared;
+$('tab-shared').onclick = () => run(async () => { saveDraft(); showPanel('shared'); shared ||= createSharedWithMe({ api, run, host: $('shared') }); await shared.show(); });
 for (const kind of ['members', 'org', 'audit']) $(`tab-${kind}`).onclick = () => run(() => manage(kind));
 $('draft').oninput = saveDraft; $('selected-documents').onchange = event => { let count = $('selected-documents').querySelectorAll('input:checked').length; if (count > 8) { event.target.checked = false; count--; notice(t('Choose up to 8 documents.')); } text('document-selection-count', t('Selected documents: {count}/8', { count })); saveDraft(); }; $('acknowledge').onchange = () => { acknowledgedAt = $('acknowledge').checked ? Date.now() : 0; clearTimeout(acknowledgementTimer); if (acknowledgedAt) acknowledgementTimer = setTimeout(updateComposer, 3 * 60 * 60 * 1000); updateComposer(); };
 $('composer').onsubmit = event => { event.preventDefault(); void run(() => send(), undefined, true); }; $('retry').onclick = () => run(checkOriginal, undefined, true);

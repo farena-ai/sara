@@ -7,7 +7,7 @@
 //   [ ⏹ Stop ]
 //
 // It is fed the turn's ChatEvents but only ever looks at event types, tool names, statuses and the
-// web step line's verbs (web/step-words.js): never tool output, arguments, commands, URLs, model
+// web step line's verbs (web/step-words.js), and (T180) a running step's progress numbers: never tool output, arguments, commands, URLs, model
 // text or approval details. Every line is scrubbed by the redactor and dropped if it trips the
 // minors check. G3: the one exception is the job's task list (work_plan's card), whose steps only the
 // owner sees (others get "Task list: 2 of 5 done"), scrubbed and checked the same way. Edits go through the send pacer (B2) at the lowest priority, at most one every
@@ -17,6 +17,7 @@ import { en, tr } from '../i18n.ts';
 import { minorSexualMatch } from '../safety.ts';
 import type { ChatEvent } from '../chat.ts';
 import { stepWordsWith } from '../../web/step-words.js';
+import { progressText } from '../tool-progress.ts';
 import { PRIO_EDIT, realClock, sleepOn, type Clock, type SendQueue } from './sendq.ts';
 
 /** How a bridge posts and edits the one message (Telegram, Discord, a plugin with `edit`). */
@@ -67,6 +68,8 @@ interface Step {
   done: string;
   /** Phase 116: 'note' = a steer taken, 'guard' = the loop guard stopped a repeat (lines, not steps). */
   status: 'running' | 'waiting' | 'ok' | 'error' | 'denied' | 'note' | 'guard';
+  /** T180: how far it is while it runs ("45 MB of 120 MB (37%)"). */
+  progress?: string;
 }
 
 const MAX_LINES = 6;
@@ -173,6 +176,12 @@ export class ProgressMessage {
       const s = this.#find(ev.id);
       if (s) s.status = 'running';
       this.#header = 'running';
+    } else if (ev.type === 'step_progress') {
+      // T180: numbers only; an edit goes out only when the line's text changed (and the pacer allows).
+      const s = this.#find(ev.id);
+      const line = progressText(ev, this.#o.lang);
+      changed = Boolean(s && s.status === 'running' && s.progress !== line);
+      if (s && changed) s.progress = line;
     } else if (ev.type === 'tool_result') {
       const s = this.#find(ev.id);
       // Phase 116 (§5.8): the guard's refusal arrives as a denied result after loop_guard; its line stays.
@@ -225,7 +234,7 @@ export class ProgressMessage {
       const x = n > 1 ? ` ×${n}` : '';
       if (s.status === 'note') return `📝 ${t(en('Got your note'))}`;
       if (s.status === 'guard') return `🔁 ${t(en('Stopped repeating a step that kept failing'))}`;
-      if (s.status === 'running') return `▸ ${s.now}`;
+      if (s.status === 'running') return `▸ ${s.now}${s.progress ? ` · ${s.progress}` : ''}`;
       if (s.status === 'waiting') return `⏸ ${t(en('Waiting for your OK (above)'))}`;
       if (s.status === 'error') return `⚠️ ${t(en("Didn't work: {what}"), { what: s.done })}${x}`;
       if (s.status === 'denied') return `⛔ ${t(en('Not allowed: {what}'), { what: s.done })}${x}`;

@@ -15,6 +15,7 @@ import { LibraryStore } from '../src/library/store.ts';
 import { Zip } from '../src/library/zip.ts';
 import { LiveWatches } from '../src/live-watch.ts';
 import { ReminderScheduler } from '../src/reminders.ts';
+import { settingsRail } from './helpers/settings-rail.ts';
 import { routinesFor, ROUTINES_DIR } from '../src/routines.ts';
 import { ProductWatches } from '../src/shopping/watch.ts';
 import { createAutomationTools } from '../src/tools/automations.ts';
@@ -387,12 +388,18 @@ test('N2 tools: create asks once with the preview on its card; private chats are
   assert.match(await tools.get('automation_dry_run')!.run({ description: 'remind me every day at 7am to stretch' }, ctx(conv.id)), /Would tell you: stretch/);
 });
 
-test('N2 page, tile, lean words and i18n: Settings → You → Automations, a Today tile, the automations family, every string translated', () => {
+test('N2 page, tile, lean words and i18n: Settings → You → Automations, a Today tile, the automations family, every string translated', async (t) => {
   const web = (f: string) => readFileSync(join(ROOT, 'web', f), 'utf8');
   const html = web('index.html');
   assert.match(html, /<section class="settings-page" data-page="you-automations" data-group="You" data-title="Automations" hidden>/);
   assert.match(html, /id="td-automations"/);
-  assert.match(web('settings-nav.js'), /'you-leave-by', 'you-tickers', 'ab-when', 'you-automations'/);
+  // T183: the rail as settings-nav.js draws it (not its source text): Automations is a page of You, right
+  // after Briefing and reminders (whose sections include When it comes up) and Tickers.
+  const rail = await settingsRail();
+  t.after(rail.restore);
+  const you = rail.groups.find((g) => g.group === 'You')!.pages;
+  assert.deepEqual(you.slice(you.indexOf('you-briefing'), you.indexOf('you-automations') + 1), ['you-briefing', 'you-tickers', 'you-automations']);
+  assert.ok(rail.order.indexOf('ab-when') > rail.order.indexOf('you-briefing') && rail.order.indexOf('ab-when') < rail.order.indexOf('you-automations'), 'When it comes up is a section of Briefing');
   assert.match(web('today.js'), /draw\('td-automations', /);
   const js = web('automations.js');
   assert.doesNotMatch(js, /style=|\.style\./, 'no inline styles');

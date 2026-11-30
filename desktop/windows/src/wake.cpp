@@ -10,6 +10,7 @@
 #define NOMINMAX
 #endif
 #include "wake.h"
+#include "brand.h"
 
 #include <audioclient.h>
 #include <bcrypt.h>
@@ -191,7 +192,7 @@ bool installPack(std::wstring& error, const std::function<void(int)>& progress) 
     done += kTars[i].size;
     if (ok && sha256File(file) != kTars[i].sha256) {
       ok = false;
-      error = L"The download didn't match what Sara expects, so it wasn't kept. Try again later.";
+      error = L"The download didn't match what " BRAND_W L" expects, so it wasn't kept. Try again later.";
     }
     if (ok) {
       std::vector<std::string> members;
@@ -209,7 +210,7 @@ bool installPack(std::wstring& error, const std::function<void(int)>& progress) 
       std::wstring dst = dir + L"\\" + f.name;
       if (sha256File(src) != f.sha256 || !MoveFileExW(src.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING)) {
         ok = false;
-        error = L"The download didn't match what Sara expects, so it wasn't kept. Try again later.";
+        error = L"The download didn't match what " BRAND_W L" expects, so it wasn't kept. Try again later.";
         break;
       }
     }

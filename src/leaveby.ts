@@ -6,7 +6,7 @@
 import { netFetch } from './net-guard.ts';
 import { everyJob, type EveryJob } from './tick-jobs.ts';
 import type { AppContext } from './chat.ts';
-import { appLanguage } from './i18n.ts';
+import { appLanguage, en, talkLanguage, tr, type Lang } from './i18n.ts';
 import { targetConversation } from './life.ts';
 import { localDate } from './memory-worker.ts';
 import { disclosureDue, disclosureText } from './safety.ts';
@@ -80,6 +80,34 @@ export function repeatedHour(at: number, tz: string | undefined): '' | '1st' | '
     /* an unknown zone: no mark */
   }
   return '';
+}
+
+/** T172: her leave-by sentence, one template per travel mode, in each language. */
+const LEAVE_TEXT: Record<'soon' | 'late', Record<TravelMode, string>> = {
+  soon: {
+    car: en("Time to leave for “{title}” at {time}: it's about a {minutes}-minute drive to {place} without traffic."),
+    bike: en("Time to leave for “{title}” at {time}: it's about a {minutes}-minute bike ride to {place}."),
+    foot: en("Time to leave for “{title}” at {time}: it's about a {minutes}-minute walk to {place}."),
+  },
+  late: {
+    car: en("Leave now for “{title}” at {time}: it's about a {minutes}-minute drive to {place} without traffic."),
+    bike: en("Leave now for “{title}” at {time}: it's about a {minutes}-minute bike ride to {place}."),
+    foot: en("Leave now for “{title}” at {time}: it's about a {minutes}-minute walk to {place}."),
+  },
+};
+const TIME_LOCALE: Record<Lang, string> = { en: 'en-US', es: 'es', fr: 'fr', de: 'de', 'pt-BR': 'pt-BR', it: 'it' };
+
+/**
+ * Her leave-by chat message (T172: in the language she talks in, the time as that language writes it).
+ * T47: in the hour the clocks go back, "1:30 AM" happens twice: say which one, as Today does.
+ */
+export function leaveByText(e: Pick<TodayEvent, 'title' | 'location'>, start: number, minutes: number, mode: TravelMode, tz: string | undefined, late: boolean, lang: Lang = 'en'): string {
+  const rep = repeatedHour(start, tz);
+  const clock = new Date(start).toLocaleTimeString(TIME_LOCALE[lang] ?? 'en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+  const time = rep ? `${clock} ${tr(rep === '1st' ? '(1st)' : '(2nd)', lang)}` : clock;
+  const icon = mode === 'car' ? '🚗' : mode === 'bike' ? '🚲' : '🚶';
+  const title = (e.title || tr('your event', lang)).slice(0, 120);
+  return `${icon} ${tr(LEAVE_TEXT[late ? 'late' : 'soon'][mode] ?? LEAVE_TEXT.soon.car, lang, { title, time, minutes, place: (e.location ?? '').split(',')[0].slice(0, 120) })}`;
 }
 
 export class LeaveByWorker {
@@ -181,13 +209,7 @@ export class LeaveByWorker {
   }
 
   #message(e: TodayEvent, start: number, minutes: number, cfg: LeaveBySettings, tz: string | undefined, late: boolean): string {
-    // T47: in the hour the clocks go back, "1:30 AM" happens twice: say which one, as Today does.
-    const rep = repeatedHour(start, tz);
-    const at = `${new Date(start).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' })}${rep ? ` (${rep})` : ''}`;
-    const how = cfg.mode === 'car' ? 'drive' : cfg.mode === 'bike' ? 'bike ride' : 'walk';
-    const icon = cfg.mode === 'car' ? '🚗' : cfg.mode === 'bike' ? '🚲' : '🚶';
-    const title = (e.title || 'your event').slice(0, 120);
-    return `${icon} ${late ? 'Leave now' : 'Time to leave'} for “${title}” at ${at}: it's about a ${minutes}-minute ${how} to ${(e.location ?? '').split(',')[0].slice(0, 120)}${cfg.mode === 'car' ? ' without traffic' : ''}.`;
+    return leaveByText(e, start, minutes, cfg.mode, tz, late, talkLanguage(this.#app.settings.get()));
   }
 
   #deliver(text: string, eventId: string): void {

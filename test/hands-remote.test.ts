@@ -193,7 +193,7 @@ test('the apps: plain states (Connected / Not connected: why / Try again), the p
   assert.match(hands, /code == "proxy_no_websocket" \|\| status == 426/);
   assert.match(hands, /void reconnectNow\(bool dropOpen\)/);
   const mac = readFileSync(join(ROOT, 'desktop/mac/Sources/Hands.swift'), 'utf8');
-  assert.match(mac, /case 426: lastError = "the web server in front of this Sara/);
+  assert.match(mac, /case 426: lastError = "the web server in front of this \\\(appBrand\) server/);
   assert.match(mac, /func reconnectNow\(dropOpen: Bool\)/);
   const macMain = readFileSync(join(ROOT, 'desktop/mac/Sources/main.swift'), 'utf8');
   assert.match(macMain, /NSWorkspace\.didWakeNotification[^\n]*reconnectNow\(dropOpen: true\)/);

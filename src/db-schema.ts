@@ -7,6 +7,8 @@
 // - The install function stays idempotent and additive (CREATE ... IF NOT EXISTS, ALTER only when the
 //   column is missing). A database from before this file has no rows, so every step runs once over the
 //   existing tables, records its version, and from then on is skipped. Nothing is dropped or rewritten.
+//   One narrow exception: a trigger (it holds no rows) may be rewritten by a bumped step when the
+//   tests list it (REPLACED in test/db-schema.test.ts; T180 store 2: scene_seat_scope).
 // - Change the schema, bump the version. The test fingerprints each step (the schema it builds on an
 //   empty database plus the install code itself) and fails when the fingerprint moves while the version
 //   stays; test/fixtures/schema-versions.json keeps one fingerprint per version.

@@ -12,6 +12,7 @@ import type { Fence } from '../plugins/runtime.ts';
 import { parseSkill } from '../skills.ts';
 import { zipStored } from '../zip-write.ts';
 import { checkCompanion } from '../packs/checks.ts';
+import { BRAND } from '../identity.ts';
 import { PACK_FILE, STORE_COMPANION_LIMITS } from '../packs/format.ts';
 import { checkPlugin, checkRecipe, checkSkill, RECIPE_MAX_BYTES, splitListing, STORE_PLUGIN_LIMITS, type CheckResult, type PackReport } from './checks.ts';
 import type { StoreIndex, StoreKind } from './format.ts';
@@ -60,7 +61,7 @@ export async function packFiles(files: PackageFile[], o: PackOptions, folderName
   const kind = kindOf(inner);
   const zip = zipStored(inner.map((f) => ({ path: f.path, data: f.data })));
   const out = (report: Pack['report']): Pack => ({ report, zip, sha256: sha256(zip), size: zip.length });
-  if (!kind) return out(failed('unknown', `There is no ${MANIFEST_FILE}, SKILL.md, ${RECIPE_FILE} or ${PACK_FILE} at the top of it, so Sara can't tell what it is.`));
+  if (!kind) return out(failed('unknown', `There is no ${MANIFEST_FILE}, SKILL.md, ${RECIPE_FILE} or ${PACK_FILE} at the top of it, so ${BRAND} can't tell what it is.`));
   if (kind === 'companion') {
     // §6.2: the store's rules (listing, rights, licence); the owner-name check runs only on the author's Sara.
     const r = checkCompanion(inner, { mode: 'store', ...(o.ownerNames ? { ownerNames: o.ownerNames } : {}), ...(o.consent ? { consent: true } : {}) });

@@ -194,7 +194,7 @@ final class HandsRun {
 
   func handle(op: String, _ a: [String: Any], _ ctx: Ctx) throws -> [String: Any] {
     lock.lock(); let isOn = on; lock.unlock()
-    guard isOn else { throw HandsOpError(code: "denied_local", message: "\"Let her run commands on this computer\" is off here: only the person here can switch it on, in the Sara app (Settings, Computer use).") }
+    guard isOn else { throw HandsOpError(code: "denied_local", message: "\"Let her run commands on this computer\" is off here: only the person here can switch it on, in the \(appBrand) app (Settings, Computer use).") }
     if ctx.paused() || !HandsScreen.unlocked() { throw HandsOpError(code: "takeover", message: "Paused on this computer (the person took over or it is locked): nothing new runs until they are back.") }
     if op == "c.run" { return try runCommand(a, ctx) }
     if op == "c.open" { return try openThing(a, ctx) }
@@ -237,7 +237,7 @@ final class HandsRun {
     guard command.count <= HandsRunRules.commandChars else { throw no("That command is longer than 4000 characters.") }
     guard !command.contains("\u{0}") else { throw no("That command has a NUL character.") }
     if HandsRunRules.elevated(command) { throw no("Commands never run as administrator on this computer (no sudo, su or \"with administrator privileges\"). Ask the person here to do that part themselves.") }
-    if getuid() == 0 || geteuid() == 0 { throw no("The Sara app is running as root here, so commands are refused (they never run elevated). Start the app normally.") }
+    if getuid() == 0 || geteuid() == 0 { throw no("The \(appBrand) app is running as root here, so commands are refused (they never run elevated). Start the app normally.") }
     let rawCwd = (a["cwd"] as? String ?? "").trimmingCharacters(in: .whitespaces)
     if rawCwd.hasPrefix("//") || rawCwd.hasPrefix("\\\\") { throw no("cwd: a folder on this computer, not a network share.") }
     if !rawCwd.isEmpty && !rawCwd.hasPrefix("/") && !rawCwd.hasPrefix("~") { throw no("cwd: a full folder path on this Mac (like ~/Projects), or leave it out for the home folder.") }

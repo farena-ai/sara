@@ -83,11 +83,11 @@ export function createAutomationRoutes(ctx: RouteCtx): RouteHandler {
       return send(res, 200, nudgeState(app));
     }
     // W1.5 (docs/HER_WEEK.md): the weekly check-in.
-    //   GET|PUT /api/automations/her-week {on, day, time} · POST /her-week/now · POST /her-week/accept|skip {id, message?}
+    //   GET|PUT /api/automations/her-week {on, day, time, slowSeconds (T179)} · POST /her-week/now · POST /her-week/accept|skip {id, message?}
     if (b === 'her-week') {
       if (!c && method === 'PUT') {
         const body = await readJson(req);
-        saveHerWeekPrefs(app, { ...(typeof body.on === 'boolean' ? { on: body.on } : {}), ...(typeof body.day === 'number' ? { day: body.day } : {}), ...(typeof body.time === 'string' ? { time: body.time } : {}) });
+        saveHerWeekPrefs(app, { ...(typeof body.on === 'boolean' ? { on: body.on } : {}), ...(typeof body.day === 'number' ? { day: body.day } : {}), ...(typeof body.time === 'string' ? { time: body.time } : {}), ...(typeof body.slowSeconds === 'number' ? { slowSeconds: body.slowSeconds } : {}) });
       } else if (c === 'now' && method === 'POST' && !d) {
         await readJson(req).catch(() => undefined);
         return send(res, 200, { conversationId: sendHerWeek(app, true) ?? null });

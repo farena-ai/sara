@@ -135,6 +135,9 @@ button.rt-setup-first:hover { background: var(--accent-soft); filter: none; }
 .wt-card { display: flex; flex-direction: column; gap: var(--s-15); }
 .wt-card-head { display: flex; flex-wrap: wrap; gap: var(--s-15); align-items: baseline; }
 #planner .wt-add .rt-field input[type="checkbox"] { flex: none; width: 22px; height: 22px; min-height: 22px; }
+/* T170: the two switches of Watch a file line up: the words take the room, the box sits at the right before its "?". */
+#planner .wt-add .rt-field:has(> input[type="checkbox"]) > span:first-child { flex: 1 1 0; min-width: 0; }
+#planner .wt-add .rt-field input[type="checkbox"] { accent-color: var(--accent-solid); }
 
 /* EC12: Team → Crews (web/crews.js). */
 .crews-box { margin: var(--s-3) 0; }

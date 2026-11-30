@@ -4,6 +4,7 @@
 import { PLUGIN_HELPER } from './plugin-helper.ts';
 import { runtimeSource, RUNTIME_DTS } from './runtime-source.ts';
 import { DEFAULT_SARA } from './kit.ts';
+import { SDK_BRAND } from '../brand.ts';
 
 export interface TemplateOptions {
   id: string;
@@ -129,25 +130,25 @@ test("the card's button calls the add-on's own tool again", async () => {
   const fakes = `${JSON.stringify({ lang: 'en', settings: {}, secrets: {}, fetch: {}, tools: {}, model: null, notes: [] }, null, 2)}\n`;
   const readme = `# ${name}
 
-A Sara add-on made with the add-on kit (\`@farena-ai/sara-sdk\`). The tutorial and the reference are
-docs/ADDON_KIT.md in the Sara repository.
+A ${SDK_BRAND} add-on made with the add-on kit (\`@farena-ai/sara-sdk\`). The tutorial and the reference are
+docs/ADDON_KIT.md in the ${SDK_BRAND} repository.
 
 | File | What it is |
 |---|---|
 | \`main.mjs\` | the add-on: tools, settings and pages, written with the kit's helpers |
-| \`sara-plugin.json\` | the manifest Sara reads, made from main.mjs by \`sara-addon build\` (do not edit by hand) |
+| \`sara-plugin.json\` | the manifest ${SDK_BRAND} reads, made from main.mjs by \`sara-addon build\` (do not edit by hand) |
 | \`sara-addon.mjs\`, \`sara-addon.d.mts\`, \`sara-plugin.mjs\` | the kit's runtime and types (refresh with \`sara-addon update\`) |
 | \`tests/\` | your tests, run by \`sara-addon test\` (not packed) |
 | \`shots/\` | 1 to 5 screenshots (PNG, JPEG or WebP, up to 1 MB) for the store listing |
 | \`CHANGES.md\` | what's new in each version (the store shows it) |
 
     sara-addon test            # the quick host: your add-on in its own permission-limited process
-    sara-addon test --sara ~/sara   # a throwaway Sara (a checkout) with your add-on installed
-    sara-addon dev --sara ~/sara    # the same Sara in your browser until you press Ctrl+C
+    sara-addon test --sara ~/sara   # a throwaway ${SDK_BRAND} (a checkout) with your add-on installed
+    sara-addon dev --sara ~/sara    # the same ${SDK_BRAND} in your browser until you press Ctrl+C
     sara-addon pack            # out/<id>-<version>.sarapack.zip and out/<id>-<version>.listing.json
 
-Packing sends nothing. Offering it on the Sara Store is a separate step on your own Sara:
-\`sara submit <folder> --name "Your name"\` (or Get more → Submit yours).
+Packing sends nothing. Offering it on the ${SDK_BRAND} Store is a separate step on your own ${SDK_BRAND} server:
+\`sara submit <folder> --name "Your name"\` (or \`noetrel submit\`, or Get more → Submit yours).
 `;
   const changes = `# Changes\n\n## 0.1.0\n\nFirst version: the greet tool, the Greeting setting and the hello card.\n`;
   const jsconfig = `${JSON.stringify({ compilerOptions: { checkJs: true, allowJs: true, noEmit: true, strict: true, target: 'es2022', lib: ['es2022'], module: 'nodenext', moduleResolution: 'nodenext', types: [] }, include: ['main.mjs'] }, null, 2)}\n`;

@@ -31,10 +31,11 @@ apps/API/MCP/A2A/webhooks, or a chat with forgotten lines. A chat sits in one sc
 scene holds up to three of your chats and one shared room (below).
 
 A seat is removed automatically when its chat changes in a way that could change who reads it
-(privacy, channel, partner, workspace, archive, ending the session with /new, mode, or the bridge
-room record). Canon taken from that chat's lines is erased with it; typed canon stays. Moving a
-chat back does not bring the seat back: link it again. (A shared room keeps its seat over `/new`;
-see below.)
+(privacy, channel, partner, workspace, archive, mode, or the bridge room record). Canon taken from
+that chat's lines is erased with it; typed canon stays. Moving a chat back does not bring the seat
+back: link it again. Ending a session is different: `/new` moves the seat to the chat's next
+session (your own chats and shared rooms alike), and canon picked from the closed session's lines
+stays as long as those lines are unchanged. A session closed with no next one loses only its seat.
 
 ## A shared room (R1B3)
 
@@ -59,8 +60,8 @@ one group's words never reach another group.
   the room record disappears, or the conversation's privacy, channel, partner or archive
   changes. A round trip does not bring it back; a name refresh keeps it.
 - `/new` in a linked room keeps the room linked: the seat goes to the room's new session (it is the
-  same place and the same people). Canon picked from lines of the closed session is erased, as for
-  any closed session; typed canon stays. Your own linked chats still lose their seat on `/new`.
+  same place and the same people). Canon picked from lines of the closed session stays (T180);
+  editing or forgetting such a line still erases it. Your own linked chats move the same way.
 - The chat app's switch is checked on every room turn, not only when you link. While Discord or
   Telegram is turned off, nothing of the scene reaches the room; the room stays linked and plays
   again when the app is back on.
@@ -77,7 +78,7 @@ It shows the exact line, lets you pick an existing fact to replace or name a new
 line word for word as canon after the same safety checks (minors always; explicit text only in an
 adult scene). This is the only way a guest's words become canon. A line longer than 400 characters
 is refused (type the fact yourself instead). Editing, regenerating or forgetting the line, or
-removing its chat from the scene, erases the fact; facts you typed stay. Such facts show **From a
+removing its chat from the scene (which also takes canon picked in that chat's earlier sessions), erases the fact; facts you typed stay. Such facts show **From a
 line in the shared room** (or **From a line in a linked chat**).
 
 The chat header shows **In scene: <title>** for a linked chat, to you only; tap it to open the scene card. In the chat, a fact she saved (*Saved to the scene: inn*) and a line you picked with Add to scene (*Canon: well*) show a small chip that opens the card too.

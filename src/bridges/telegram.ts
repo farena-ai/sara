@@ -13,7 +13,8 @@ import { accessInfo } from '../platform.ts';
 import { copyOwnerTurnToRoom, roomConversation, roomNote } from './room.ts';
 import { netFetch, privateLocalOn } from '../net-guard.ts';
 import { randomInt } from 'node:crypto';
-import { appLanguage, en, errorText, tr } from '../i18n.ts';
+import { appLanguage, en, errorText, reasonText, tr } from '../i18n.ts';
+import { passBridgeFilesToCall } from '../live-files.ts';
 import type { AppContext, ChatEvent } from '../chat.ts';
 import type { HubEvent } from '../events.ts';
 import { disclosureText } from '../safety.ts';
@@ -25,7 +26,7 @@ import { takeChatDocument, type SharedDoc } from '../library/intake.ts';
 import { MAX_DOC_BYTES } from '../library/store.ts';
 import { everyoneCalled, nameCalled } from './rules.ts';
 import { choiceButton } from '../choices.ts';
-import { afterTurnExtras, askerLanguage, chatButton, chatsSettings, menuHash, OWNER_ONLY_COMMANDS, OWNER_MENU, menuList, nearlyFullOffer, nextSession, OTHER_LANGS, ownerLanguage, parseCommand, runCommand, say, setSessionModel, TELEGRAM_LANGS, type Asker, type BridgeAdapter, type CommandName, type CommandReply, type ModelPick, type ParsedCommand, type Place } from './commands.ts';
+import { afterTurnExtras, askerLanguage, chatButton, chatsSettings, menuHash, OWNER_ONLY_COMMANDS, OWNER_MENU, menuList, nearlyFullOffer, nextSession, OTHER_LANGS, ownerLanguage, parseCommand, planGoTarget, runCommand, say, setSessionModel, TELEGRAM_LANGS, type Asker, type BridgeAdapter, type CommandName, type CommandReply, type ModelPick, type ParsedCommand, type Place } from './commands.ts';
 import { channelProjectId, noteRoom } from './rooms.ts';
 import { editLine, keepRoomByKey, leftRoom, logLine, maybeSummarize, noteHerLine, reading, setSeesAll, type KeepRoom, type Who } from './keepup.ts';
 import { roomTurn } from './now.ts';
@@ -73,6 +74,10 @@ export interface TurnExtra {
   pendingId?: string;
   /** 2026-11-28: who wrote it in a partner chat (src/exclusivity.ts). */
   partnerAuthor?: import('../exclusivity.ts').PartnerAuthor;
+  /** T172 (G3): /plan (Plan first) and /plan go from the chat app. */
+  planFirst?: true;
+  planGo?: true;
+  planChat?: true;
 }
 
 export const DEFAULT_TELEGRAM: TelegramSettings = { enabled: false, allowOthers: false, mirror: true, ownerUserIds: [], ownerWorkInGroups: false, nsfwChatIds: [], answerName: false, answerEveryone: false };
@@ -293,7 +298,8 @@ export class TelegramBridge {
     const cfg = telegramSettings(app);
     const owners = [...new Set([cfg.ownerChatId, ...(cfg.ownerUserIds ?? [])].filter((x): x is number => typeof x === 'number' && x > 0))];
     // Phase 116: /steer, /queue and /btw in the owner's lists. Phase 123: /compact next to /new.
-    const full = [...OWNER_MENU];
+    // T178 (G3): /plan for him too (his chat and the groups he works in).
+    const full: CommandName[] = [...OWNER_MENU, 'plan'];
     const groups = cfg.ownerWorkInGroups ? app.store.channelKeys('telegram-work').map(Number).filter((n) => Number.isFinite(n) && n < 0) : [];
     const scopes: { scope: Record<string, unknown>; names: CommandName[]; owner: boolean }[] = [
       { scope: { type: 'all_private_chats' }, names: cfg.allowOthers ? ['new', 'reset', 'stop', 'status', 'help'] : ['help'], owner: false },
@@ -514,6 +520,18 @@ export class TelegramBridge {
         }
         return;
       }
+      // T178 (G3): Go under her /plan answer, the same as /plan go (owner only, checked here; that plan must still be waiting in this chat).
+      if (q.data?.startsWith('pg:')) {
+        if (!isTelegramOwner(cfg, q.from.id)) return void (await this.#call('answerCallbackQuery', { callback_query_id: q.id, text: say(this.#app, askerLanguage(q.from.language_code), en('Only the owner can answer that.')) }).catch(() => undefined));
+        const chat = q.message?.chat;
+        const place: Place | undefined = chat?.type === 'private' ? 'owner-dm' : chat && cfg.ownerWorkInGroups ? 'work-room' : undefined;
+        const conv = planGoTarget(this.#app, q.data);
+        const ok = Boolean(q.message && chat && place && conv && conv.channelKey === String(chat.id));
+        await this.#call('answerCallbackQuery', { callback_query_id: q.id, ...(ok ? {} : { text: this.#tr(en('No longer waiting')) }) }).catch(() => undefined);
+        if (q.message) await this.#call('editMessageReplyMarkup', { chat_id: q.message.chat.id, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => undefined);
+        if (!ok) return;
+        return this.#command({ message_id: q.message!.message_id, chat: chat!, from: q.from, text: '/plan go' }, { name: 'plan', args: 'go', form: 'typed' }, place!, true);
+      }
       const m = q.data?.match(/^ap:([\w-]+):([01])$/);
       if (m && isTelegramOwner(cfg, q.from.id)) {
         // C24: a card from a group chat may be another companion's.
@@ -630,18 +648,19 @@ export class TelegramBridge {
       try {
         heard = await this.#hear(note);
       } catch (err) {
-        await this.send(msg.chat.id, isOwner ? this.#tr("I couldn't listen to that: {error}", { error: (err as Error).message }) : "Sorry, I can't listen to voice notes right now. Could you type it?");
+        // T178: someone else's voice note gets this in their language (Telegram's language_code).
+        await this.send(msg.chat.id, isOwner ? this.#tr("I couldn't listen to that: {error}", { error: reasonText((err as Error).message, appLanguage(this.#app.settings.get())) }) : say(this.#app, askerLanguage(msg.from.language_code), en("Sorry, I can't listen to voice notes right now. Could you type it?")));
         return;
       }
       if (!heard) {
-        await this.send(msg.chat.id, isOwner ? this.#tr("I couldn't make out any words in that one. Try again?") : "I couldn't make out any words in that one. Try again?");
+        await this.send(msg.chat.id, isOwner ? this.#tr("I couldn't make out any words in that one. Try again?") : say(this.#app, askerLanguage(msg.from.language_code), en("I couldn't make out any words in that one. Try again?")));
         return;
       }
     }
     // Phase 44: documents from an owner go to her library (or are read once, if the caption says so).
     const docs: SharedDoc[] = [];
     if (msg.document) {
-      if (!isOwner) return void (await this.send(msg.chat.id, "I only keep documents for the person who runs me."));
+      if (!isOwner) return void (await this.send(msg.chat.id, say(this.#app, askerLanguage(msg.from.language_code), DOCS_OWNER_ONLY_LINE)));
       try {
         const bytes = await this.#download(msg.document);
         const r = await takeChatDocument(this.#app, this.#conversation(msg, isOwnerChat, ownerWork), { name: msg.document.file_name ?? 'document', bytes }, text);
@@ -671,6 +690,8 @@ export class TelegramBridge {
     const app = this.#app;
     // 2026-11-28: who wrote it, for her exclusivity (src/exclusivity.ts); decided per message author.
     if (!isOwner && msg.from) extra = { ...extra, partnerAuthor: { platform: 'telegram', id: String(msg.from.id), name: msg.from.first_name || msg.from.username || '', ...(fromOwner ? { owner: true } : {}) } };
+    // T178: the owner's photos and documents also reach a live call running now (src/live-files.ts).
+    if (extra.images?.length || docs.length) void passBridgeFilesToCall(app, conv, { fromOwner, place, ...(extra.images ? { imageIds: extra.images } : {}), docIds: docs.map((d) => d.id), content });
     const where = { place, lang: fromOwner ? ownerLanguage(app) : askerLanguage(msg.from?.language_code), ownerChat: msg.from!.id, msgId: String(msg.message_id), replyTo: msg.reply_to_message?.message_id !== undefined ? String(msg.reply_to_message.message_id) : null, timer: turnTimer(this.#received.get(msg)) };
     where.timer.queued();
     const pend = pendingFor(app);
@@ -760,7 +781,7 @@ export class TelegramBridge {
       try {
         heard = await this.#hear(note);
       } catch (err) {
-        if (calledHere) await this.send(chatId, fromOwner ? this.#tr("I couldn't listen to that: {error}", { error: (err as Error).message }) : "Sorry, I can't listen to voice notes right now. Could you type it?");
+        if (calledHere) await this.send(chatId, fromOwner ? this.#tr("I couldn't listen to that: {error}", { error: reasonText((err as Error).message, appLanguage(this.#app.settings.get())) }) : say(app, lang, en("Sorry, I can't listen to voice notes right now. Could you type it?")));
         return;
       }
       if (!heard) {
@@ -880,6 +901,13 @@ export class TelegramBridge {
         const content = msg.chat.type === 'private' ? text : `[${from}]: ${text}`;
         return this.#enqueue(msg, conv, content, isOwnerChat || ownerWork, false, [], place, fromOwner, {}, true, kind);
       },
+      // T172 (G3): /plan and /plan go (the owner's chat or a room he works in), queued behind a running turn.
+      plan: async (mode, text) => {
+        const conv = this.#conversation(msg, isOwnerChat, ownerWork);
+        const from = msg.from?.first_name || msg.from?.username || 'someone';
+        const content = msg.chat.type === 'private' ? text : `[${from}]: ${text}`;
+        return this.#enqueue(msg, conv, content, true, false, [], place, fromOwner, { planChat: true, ...(mode === 'first' ? { planFirst: true } : { planGo: true }) }, true, 'queue');
+      },
       settingsWhere: undefined,
       progressKey: { bridge: 'telegram', key: String(chatId) },
       // Phase 113: /bug and /idea link to the report sheet when the server knows its address.
@@ -949,7 +977,7 @@ export class TelegramBridge {
   async #download(f: { file_id: string; file_size?: number }): Promise<Buffer> {
     if ((f.file_size ?? 0) > MAX_NOTE_BYTES) throw new Error('Telegram only lets me download files up to 20 MB. Add it on the Library page instead.');
     const file = await this.#call<{ file_path?: string }>('getFile', { file_id: f.file_id });
-    if (!file.file_path) throw new Error('Telegram did not give me the file.');
+    if (!file.file_path) throw new Error(en('Telegram did not give me the file.'));
     const res = await netFetch(`${this.#apiBase}/file/bot${this.#token}/${file.file_path}`, { signal: AbortSignal.timeout(120_000) });
     if (!res.ok) throw new Error(`download failed (${res.status})`);
     return Buffer.from(await res.arrayBuffer());
@@ -957,9 +985,9 @@ export class TelegramBridge {
 
   /** Downloads a voice note and transcribes it. */
   async #hear(note: { file_id: string; file_size?: number }): Promise<string> {
-    if ((note.file_size ?? 0) > MAX_NOTE_BYTES) throw new Error('that voice note is too long for me.');
+    if ((note.file_size ?? 0) > MAX_NOTE_BYTES) throw new Error(en('that voice note is too long for me.'));
     const file = await this.#call<{ file_path?: string }>('getFile', { file_id: note.file_id });
-    if (!file.file_path) throw new Error('Telegram did not give me the file.');
+    if (!file.file_path) throw new Error(en('Telegram did not give me the file.'));
     return speechOf(this.#app).hearNote(`${this.#apiBase}/file/bot${this.#token}/${file.file_path}`, {}, MAX_NOTE_BYTES);
   }
 

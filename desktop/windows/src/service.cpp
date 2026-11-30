@@ -28,6 +28,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "brand.h"
 
 static const wchar_t* kServiceName = L"Sara";
 static const wchar_t* kServiceAccount = L"NT SERVICE\\Sara";
@@ -598,7 +599,7 @@ static int lanIp() {
 }
 
 static void help() {
-  say(L"SaraService.exe runs Sara's server. Use the `sara` command instead (sara help).\n"
+  say(L"SaraService.exe runs the " BRAND_W L" server. Use the `sara` command instead (sara help).\n"
       L"  --run               run in this session    --start / --stop / --state\n"
       L"  --install-service / --remove-service (administrator)\n"
       L"  --port-free N       --lan-ip");

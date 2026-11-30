@@ -22,6 +22,7 @@
 // (DevTools answers and events: console, network, page loads). Pictures go back as binary frames:
 // a 4-byte big-endian header length, a JSON header, then the JPEG bytes.
 #include "hands.h"
+#include "brand.h"
 
 #define NOMINMAX
 #include <winsock2.h>
@@ -446,7 +447,7 @@ bool addressAllowed(const std::string& url, const std::string& serverOrigin, std
   bool userinfo = false;
   std::string o = originOfUrl(url, &path, &userinfo);
   if (o.empty()) {
-    why = "The Sara browser only opens web addresses (http or https).";
+    why = "The " BRAND_A " browser only opens web addresses (http or https).";
     return false;
   }
   if (userinfo) {
@@ -454,7 +455,7 @@ bool addressAllowed(const std::string& url, const std::string& serverOrigin, std
     return false;
   }
   if (o == serverOrigin && !isPreviewPath(path)) {
-    why = "Sara's own server is never opened in the Sara browser.";
+    why = "The " BRAND_A " server itself is never opened in the " BRAND_A " browser.";
     return false;
   }
   return true;
@@ -468,7 +469,7 @@ bool addressAllowed(const std::string& url, const std::string& serverOrigin, std
 // through DevTools input on the browser's pipe, and only when the page's current origin is exactly one of
 // the login's sites. A login is saved only through the consent window below, with "I understand" ticked.
 const char kLoginWarning[] =
-    "Saving this password lets Sara sign in to {site} for you on this computer. It's stored encrypted here, never on Sara's server, and she never sees it. Anyone who can use your account on this computer could use it too. Save it only if you're comfortable; signing in yourself once and letting the Sara browser remember you is safer.";
+    "Saving this password lets Sara sign in to {site} for you on this computer. It's stored encrypted here, never on the " BRAND_A " server, and she never sees it. Anyone who can use your account on this computer could use it too. Save it only if you're comfortable; signing in yourself once and letting the " BRAND_A " browser remember you is safer.";
 const size_t kMaxLogins = 100;
 const ULONGLONG kCaughtKeepMs = 10 * 60 * 1000;
 const UINT WM_PANEL_CLOSE = WM_APP + 21;
@@ -684,7 +685,7 @@ LRESULT CALLBACK PanelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         SetWindowTextW(p->user, u.c_str());
         SetWindowTextW(p->pass, pw.c_str());
         wipe(pw);
-        SetWindowTextW(p->status, L"Filled in with what you just typed in the Sara browser.");
+        SetWindowTextW(p->status, L"Filled in with what you just typed in the " BRAND_W L" browser.");
         return 0;
       }
       if (id == IDOK) {
@@ -819,7 +820,7 @@ void runPanel(Panel& p) {
     EnableWindow(p.save, FALSE);
   } else {
     label(L"Your turn", p.bold);
-    label(p.turnWhat + L" in the Sara browser, then press Continue. Sara waits until you do; she can't see what you type into password fields.", p.font);
+    label(p.turnWhat + L" in the " BRAND_W L" browser, then press Continue. Sara waits until you do; she can't see what you type into password fields.", p.font);
     button(L"Continue", IDOK, W - pad - S(130), S(130), BS_DEFPUSHBUTTON);
   }
   y += S(44) + pad;
@@ -894,7 +895,7 @@ bool helloVerify(const std::wstring& message, std::string& why, const std::atomi
     if (st == AsyncStatus::Completed && SUCCEEDED(op->GetResults(&res))) verified = res == UI::UserConsentVerificationResult_Verified;
     if (!verified)
       why = res == UI::UserConsentVerificationResult_DeviceNotPresent || res == UI::UserConsentVerificationResult_NotConfiguredForUser || res == UI::UserConsentVerificationResult_DisabledByPolicy
-                ? "Windows Hello isn't set up on this computer: switch off \"Ask for Windows Hello\" in the Sara app, or set it up in Windows Settings."
+                ? "Windows Hello isn't set up on this computer: switch off \"Ask for Windows Hello\" in the " BRAND_A " app, or set it up in Windows Settings."
                 : "Nothing was filled: the person at the computer didn't confirm it was them (Windows Hello).";
   } else
     why = "Windows Hello couldn't ask.";
@@ -1401,7 +1402,7 @@ class Managers {
     {
       std::lock_guard<std::mutex> l(m_);
       if (!on_[i] || file_[i].empty()) {
-        e = {"denied_local", std::string(kPms[i].name) + " is off for Sara on this computer (the owner turns it on in the Sara app here)."};
+        e = {"denied_local", std::string(kPms[i].name) + " is off for her on this computer (the owner turns it on in the " BRAND_A " app here)."};
         return false;
       }
       if (open_[i]) return true;
@@ -1417,7 +1418,7 @@ class Managers {
       db = keepassDb_;
     }
     if (i == 2 && db.empty()) {
-      e = {"not_found", "No KeePassXC database was chosen for Sara in the Sara app on this computer."};
+      e = {"not_found", "No KeePassXC database was chosen for her in the " BRAND_A " app on this computer."};
       return false;
     }
     std::string origin = loginOrigin(site);
@@ -1764,7 +1765,7 @@ class Browser {
   void start(OpError& err) {
     if (running()) return;
     if (found.path.empty()) {
-      err = {"perm_missing", "There is no Microsoft Edge or Google Chrome on this computer for the Sara browser."};
+      err = {"perm_missing", "There is no Microsoft Edge or Google Chrome on this computer for the " BRAND_A " browser."};
       return;
     }
     CreateDirectoryW(profileDir.c_str(), nullptr);
@@ -1773,7 +1774,7 @@ class Browser {
     SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
     HANDLE toRd = nullptr, toWr = nullptr, fromRd = nullptr, fromWr = nullptr;
     if (!CreatePipe(&toRd, &toWr, &sa, 0) || !CreatePipe(&fromRd, &fromWr, &sa, 0)) {
-      err = {"error", "Couldn't make the pipe to the Sara browser."};
+      err = {"error", "Couldn't make the pipe to the " BRAND_A " browser."};
       return;
     }
     SetHandleInformation(toWr, HANDLE_FLAG_INHERIT, 0);
@@ -1818,7 +1819,7 @@ class Browser {
     if (!ok) {
       CloseHandle(toWr);
       CloseHandle(fromRd);
-      err = {"error", "The Sara browser didn't start."};
+      err = {"error", "The " BRAND_A " browser didn't start."};
       return;
     }
     CloseHandle(pi.hThread);
@@ -1924,20 +1925,20 @@ class Browser {
     {
       std::lock_guard<std::mutex> l(m_);
       if (!alive_) {
-        err = {"error", "The Sara browser was closed."};
+        err = {"error", "The " BRAND_A " browser was closed."};
         return {};
       }
       id = next_++;
     }
     if (!write("{\"id\":" + std::to_string(id) + ",\"method\":" + q(method) + ",\"params\":" + params + (session.empty() ? "" : ",\"sessionId\":" + q(session)) + "}")) {
-      err = {"error", "The Sara browser was closed."};
+      err = {"error", "The " BRAND_A " browser was closed."};
       return {};
     }
     std::unique_lock<std::mutex> l(m_);
     auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
     while (!results_.count(id)) {
       if (!alive_) {
-        err = {"error", "The Sara browser was closed."};
+        err = {"error", "The " BRAND_A " browser was closed."};
         return {};
       }
       if (cancel && cancel->load()) {
@@ -2151,7 +2152,7 @@ class Browser {
       send(ok ? "Fetch.continueRequest" : "Fetch.failRequest", ok ? "{\"requestId\":" + q(p["requestId"].str()) + "}" : "{\"requestId\":" + q(p["requestId"].str()) + ",\"errorReason\":\"BlockedByClient\"}", session);
       if (!ok) {
         std::lock_guard<std::mutex> l(m_);
-        if (Tab* t = tabOf(session)) log(*t, "\"kind\":\"network\",\"method\":\"GET\",\"url\":" + q(shortText(url)) + ",\"error\":\"blocked by the Sara browser (Sara\\u2019s own server)\"");
+        if (Tab* t = tabOf(session)) log(*t, "\"kind\":\"network\",\"method\":\"GET\",\"url\":" + q(shortText(url)) + ",\"error\":\"blocked by the " BRAND_A " browser (the " BRAND_A " server itself)\"");
       }
       return;
     }
@@ -2687,7 +2688,7 @@ class Hands {
         current_->cancel->store(true);
       }
     }
-    say(L"paused: the person took over the Sara browser");
+    say(L"paused: the person took over the " BRAND_W L" browser");
     sendText("{\"t\":\"ev\",\"kind\":\"takeover\"}");
     updateBadge();
   }
@@ -2737,10 +2738,10 @@ class Hands {
       uc.lpszHostName = hostName;
       uc.dwHostNameLength = 256;
       std::wstring where = WinHttpCrackUrl(host.server.c_str(), 0, 0, &uc) ? std::wstring(hostName, uc.dwHostNameLength) + (uc.nPort != 80 && uc.nPort != 443 ? L":" + std::to_wstring(uc.nPort) : L"") : host.server;
-      return L"Connected to Sara at " + where;
+      return L"Connected to " BRAND_W L" at " + where;
     }
     std::lock_guard<std::mutex> l(errM);
-    return err.empty() ? L"Connecting to Sara\u2026" : err;
+    return err.empty() ? L"Connecting to " BRAND_W L"\u2026" : err;
   }
   /** Phase 90: this server's logins on this computer, as they may leave it (names, sites, dates). */
   std::string loginViews() {
@@ -2872,11 +2873,11 @@ class Hands {
       bool ok = false;
       J j = parse(body, &ok);
       std::string code = ok ? j["code"].str() : std::string();
-      if (code == "proxy_no_websocket" || status == 426) return fail(L"the web server in front of this Sara (a reverse proxy) blocks the connection (WebSocket). Whoever runs the server turns on WebSocket forwarding for Sara (see Behind a proxy in the install guide); this app then connects by itself.");
+      if (code == "proxy_no_websocket" || status == 426) return fail(L"the web server in front of this " BRAND_W L" server (a reverse proxy) blocks the connection (WebSocket). Whoever runs the server turns on WebSocket forwarding for " BRAND_W L" (see Behind a proxy in the install guide); this app then connects by itself.");
       std::string said = ok ? j["error"].str() : std::string();
       if (!said.empty() && said.size() < 400) return fail(wide(said) + L" (HTTP " + std::to_wstring(status) + L")");
-      if (status == 404) return fail(L"this Sara doesn't take computer use (HTTP 404): update Sara there, or check the server address.");
-      return fail(L"the server answered HTTP " + std::to_wstring(status) + L" instead of opening the connection. If a web server (proxy) is in front of Sara, it must pass WebSocket connections.");
+      if (status == 404) return fail(L"this " BRAND_W L" server doesn't take computer use (HTTP 404): update " BRAND_W L" there, or check the server address.");
+      return fail(L"the server answered HTTP " + std::to_wstring(status) + L" instead of opening the connection. If a web server (proxy) is in front of " BRAND_W L", it must pass WebSocket connections.");
     }
     HINTERNET ws = WinHttpWebSocketCompleteUpgrade(req, 0);
     if (!ws) return fail(L"Couldn't open the connection.");
@@ -3110,7 +3111,7 @@ class Hands {
         OpError e;
         std::string result = run(*r, e);
         if (e.code.empty() && r->cancel->load()) e = {"stopped", "Stopped."};
-        if (e.code == "stopped" && r->byTakeover->load()) e = {"takeover", "Paused: the owner took over the Sara browser. Nothing acts until they press Resume."};
+        if (e.code == "stopped" && r->byTakeover->load()) e = {"takeover", "Paused: the owner took over the " BRAND_A " browser. Nothing acts until they press Resume."};
         if (!e.code.empty() && e.code == "stopped" && GetTickCount64() - started >= r->deadlineMs) e = {"timeout", "Took longer than " + std::to_string(r->deadlineMs / 1000) + " s."};
         answer = e.code.empty() ? "{\"t\":\"res\",\"id\":" + q(r->id) + ",\"ok\":true,\"result\":" + result + "}" : "{\"t\":\"res\",\"id\":" + q(r->id) + ",\"ok\":false,\"error\":{\"code\":" + q(e.code) + ",\"message\":" + q(mask(e.message).substr(0, 500)) + "}}";
       } catch (...) {
@@ -3203,7 +3204,7 @@ class Hands {
     ULONGLONG now = GetTickCount64();
     while (!opens_.empty() && now - opens_.front() > 60000) opens_.pop_front();
     if (opens_.size() >= 20) {
-      e = {"rate_limited", "At most 20 pages a minute in the Sara browser."};
+      e = {"rate_limited", "At most 20 pages a minute in the " BRAND_A " browser."};
       return false;
     }
     opens_.push_back(now);
@@ -3267,7 +3268,7 @@ class Hands {
     int lastSecond = 0;
     for (auto x : inputs_) lastSecond += now - x < 1000;
     if (lastSecond >= 4 || inputs_.size() >= 120) {
-      e = {"rate_limited", "At most 4 actions a second and 120 a minute in the Sara browser."};
+      e = {"rate_limited", "At most 4 actions a second and 120 a minute in the " BRAND_A " browser."};
       return false;
     }
     inputs_.push_back(now);
@@ -3731,7 +3732,7 @@ class Hands {
     J info = browser.call("Target.getTargetInfo", "{\"targetId\":" + q(t.targetId) + "}", "", 10000, ei);
     std::string site = loginOrigin(info["targetInfo"]["url"].str());
     if (site.empty()) {
-      e = {"not_found", "Open the site\xe2\x80\x99s sign-in page in the Sara browser first: a login is saved for the site that is open."};
+      e = {"not_found", "Open the site\xe2\x80\x99s sign-in page in the " BRAND_A " browser first: a login is saved for the site that is open."};
       return {};
     }
     Panel p;
@@ -4063,7 +4064,7 @@ class Hands {
   /** Phase 92: d.screens / d.windows / d.shot / d.elements, with the rules of hands-screen.cpp. */
   std::string desktopOp(Request& r, OpError& e) {
     if (!desktop) {
-      e = {"denied_local", "\"The whole screen\" is off on this computer: only the person here can switch it on, in the Sara app."};
+      e = {"denied_local", "\"The whole screen\" is off on this computer: only the person here can switch it on, in the " BRAND_A " app."};
       return {};
     }
     const J& a = r.args;
@@ -4174,7 +4175,7 @@ class Hands {
     // Phase 88: nothing acts while the person has taken over; and the device's own rate limit.
     if (kInputOps.count(r.op)) {
       if (isPaused) {
-        e = {"takeover", "Paused: the owner took over the Sara browser. Nothing acts until they press Resume."};
+        e = {"takeover", "Paused: the owner took over the " BRAND_A " browser. Nothing acts until they press Resume."};
         return {};
       }
       if (!countInput(e)) return {};
@@ -4213,7 +4214,7 @@ class Hands {
     // 3.4.x: the person's own files, read only, only with "Files" on here.
     if (r.op == "f.list" || r.op == "f.read") {
       if (!files) {
-        e = {"denied_local", "\"Files\" is off on this computer: only the person here can switch it on, in the Sara app (Settings, Computer use)."};
+        e = {"denied_local", "\"Files\" is off on this computer: only the person here can switch it on, in the " BRAND_A " app (Settings, Computer use)."};
         return {};
       }
       auto x = r.op == "f.list" ? sarafiles::list(a["folder"].str(), a["path"].str()) : sarafiles::read(a["folder"].str(), a["path"].str(), (int)a["max"].num(32000));
@@ -4229,7 +4230,7 @@ class Hands {
     // Phase 94 (CU7): the read-only check-up, only with "The whole screen" on here.
     if (r.op == "s.check") {
       if (!desktop) {
-        e = {"denied_local", "\"The whole screen\" is off on this computer: a check-up reads more than her browser, so only the person here can switch it on, in the Sara app."};
+        e = {"denied_local", "\"The whole screen\" is off on this computer: a check-up reads more than her browser, so only the person here can switch it on, in the " BRAND_A " app."};
         return {};
       }
       std::vector<std::string> checks;
@@ -4298,7 +4299,7 @@ class Hands {
         }
         std::string why;
         if (!addressAllowed(h["entries"].a[i]["url"].str(), browser.serverOrigin, why)) {
-          e = {"denied_local", "That page isn't opened in the Sara browser."};
+          e = {"denied_local", "That page isn't opened in the " BRAND_A " browser."};
           return {};
         }
         browser.call("Page.navigateToHistoryEntry", "{\"entryId\":" + num(h["entries"].a[i]["id"].num()) + "}", t.sessionId, 15000, e, cancel);

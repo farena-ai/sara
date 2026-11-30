@@ -8,6 +8,7 @@
 // once (§4.3). The optional language-server engine (§4.9) is not in this release.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { hostLabel } from './workspace-host.ts';
 import { delimiter, dirname, join, posix, relative, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { AppContext, ChatEvent } from './chat.ts';
@@ -756,7 +757,10 @@ export class TurnChecks {
     this.#ws = ws;
     this.#sandbox = sandbox;
     this.#s = preciseSettings(app).checks;
+    // T181: the checkers read the project here; on a workspace on another machine they stay quiet.
+    this.#remote = Boolean(hostLabel(ws));
   }
+  readonly #remote: boolean;
 
   #rel(p: unknown): string | undefined {
     if (typeof p !== 'string' || !p.trim()) return undefined;
@@ -770,6 +774,7 @@ export class TurnChecks {
 
   /** The project's state, or undefined when it has no checker this edit could use. */
   #projectFor(file: string): { project: ProjectRef; found: Checker[]; state: ProjectState } | undefined {
+    if (this.#remote) return undefined;
     const project = projectOf(this.#ws, file);
     if (!project) return undefined;
     const found = detectCheckers(project.dir).filter((c) => checksFile(c.id, file));
@@ -796,7 +801,7 @@ export class TurnChecks {
           }
           this.#base.set(f, base);
         }
-      } else if (FP_TOOLS(name, args)) {
+      } else if (FP_TOOLS(name, args) && !this.#remote) {
         for (const p of projectsOf(this.#ws)) if (checksDb(this.#app).choice(this.#conv.workspace, p.path).state === 'on') this.#fp.set(p.path, fingerprint(p.dir));
       }
     } catch {

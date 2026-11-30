@@ -214,6 +214,12 @@ export function createSshTools(ssh: () => SshManager | undefined): Tool[] {
   const size = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} MB` : `${n} bytes`);
   const what = (r: { folder: boolean; files: number; bytes: number }) => (r.folder ? `${r.files} file${r.files === 1 ? '' : 's'}, ${size(r.bytes)}` : size(r.bytes));
 
+  // T180: the copy's bytes go to the chat's progress line (numbers only).
+  const copyProgress = (ctx: { progress?: (p: { done: number; total?: number; unit?: 'bytes' | 'items' }) => void }) => {
+    const report = ctx.progress;
+    return report ? { onProgress: (done: number, total: number) => report({ done, total, unit: 'bytes' }) } : {};
+  };
+
   const upload: Tool = {
     defaultPermission: 'ask',
     asksFirst: (a) => isRiskyRemotePath(String(a.remote_path ?? '')) || isSecretPath(String(a.path ?? '')) || a.include_secrets === true,
@@ -260,7 +266,7 @@ export function createSshTools(ssh: () => SshManager | undefined): Tool[] {
           const secrets = secretFiles(file);
           if (secrets.length) throw new ToolError(`That folder holds files that look secret (${secrets.slice(0, 5).map((p) => displayPath(ctx.workspaceDir, p)).join(', ')}${secrets.length > 5 ? ', …' : ''}). Copy it with include_secrets: true (the owner is asked first), or move them out first.`);
         }
-        const r = await m().copy(s.id, 'up', file, str(args, 'remote_path'), { ...(copyTimeout(args) ? { timeoutMs: copyTimeout(args) } : {}), signal: ctx.signal });
+        const r = await m().copy(s.id, 'up', file, str(args, 'remote_path'), { ...(copyTimeout(args) ? { timeoutMs: copyTimeout(args) } : {}), signal: ctx.signal, ...copyProgress(ctx) });
         return `Copied ${displayPath(ctx.workspaceDir, file)}${r.folder ? '/' : ''} (${what(r)}) to ${s.name}:${r.remotePath}.`;
       });
     },
@@ -294,6 +300,7 @@ export function createSshTools(ssh: () => SshManager | undefined): Tool[] {
         const r = await m().copy(s.id, 'down', file, str(args, 'remote_path'), {
           ...(copyTimeout(args) ? { timeoutMs: copyTimeout(args) } : {}),
           signal: ctx.signal,
+          ...copyProgress(ctx),
           checkLocal: (f) => {
             resolveInside(ctx.workspaceDir, relative(ctx.workspaceDir, f));
             assertWritable(ctx.workspaceDir, f);

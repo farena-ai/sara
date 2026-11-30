@@ -152,7 +152,7 @@ export interface Settings {
   /** T153 (C10): per model (by its name), her extra line and whether the built-in family line is used (src/persona-addendum.ts). */
   modelNotes?: Record<string, import('./persona-addendum.ts').ModelNote>;
   /** T139: the embedding model was too slow here (src/meaning-auto.ts), kept across restarts. */
-  meaningSlow?: { tried?: { at: number; tooSlow: string[]; key: string }; rest?: { model: string; at: number } };
+  meaningSlow?: { tried?: { at: number; tooSlow: string[]; key: string }; rest?: { model: string; at: number }; /** T179 (C8): Automatic moved this model to the processor on this computer (src/meaning-auto.ts). */ cpu?: { model: string; hw: string; gpu?: string; at: number } };
   /** S1: Meaning search was set by itself once (src/meaning-auto.ts); after that it is the owner's to turn on or off. */
   meaningAuto?: 'done';
   /** Phase 40: GitHub repositories watched for new issues (off by default). */

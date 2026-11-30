@@ -137,7 +137,7 @@ extension AppDelegate {
     Servers.update(id) { $0.lastUsed = Date().timeIntervalSince1970 }
     Servers.save(Servers.list(), active: id)
     prefs.set(p.url == local.localURL, forKey: "localServer")
-    statusItem?.button?.toolTip = "Sara · \(p.name)"  // her mood replaces it once the quick-ask page says it
+    statusItem?.button?.toolTip = "\(appBrand) · \(p.name)"  // her mood replaces it once the quick-ask page says it
     if changing { makeWebView(store: Servers.dataStore(p), for: p.id) }
     openServer(path)
     refreshServerState()
@@ -148,7 +148,7 @@ extension AppDelegate {
   @objc func addServerFromMenu() {
     showWindow()
     if !Servers.list().isEmpty && !Servers.canHoldSeveral {
-      return alert("Several Saras need macOS 14", "This Mac can keep one Sara signed in. To use another one, remove this one first (Your Saras → Remove…), or update macOS.")
+      return alert("Several servers need macOS 14", "This Mac can keep one \(appBrand) server signed in. To use another one, remove this one first (Your \(appBrand) servers → Remove…), or update macOS.")
     }
     showSetup()
   }
@@ -218,7 +218,7 @@ extension AppDelegate {
       m.addItem(item)
     }
     if !list.isEmpty { m.addItem(.separator()) }
-    let add = NSMenuItem(title: "Add a Sara…", action: #selector(addServerFromMenu), keyEquivalent: "")
+    let add = NSMenuItem(title: "Add a \(appBrand) server…", action: #selector(addServerFromMenu), keyEquivalent: "")
     add.target = self
     m.addItem(add)
     if list.count > 1, let cur = Servers.active {
@@ -233,7 +233,7 @@ extension AppDelegate {
     showWindow()
     let q = NSAlert()
     q.messageText = "Remove \(cur.name) from this app?"
-    q.informativeText = "This app signs out of \(cur.url) and forgets it. Your other Saras stay signed in. Nothing else changes on that server."
+    q.informativeText = "This app signs out of \(cur.url) and forgets it. Your other servers stay signed in. Nothing else changes on that server."
     q.addButton(withTitle: "Remove")
     q.addButton(withTitle: "Cancel")
     guard q.runModal() == .alertFirstButtonReturn else { return }

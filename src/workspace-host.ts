@@ -41,6 +41,11 @@ export interface HostTransport {
   kind: HostKind;
   label: string;
   argv(cmdline: string): { file: string; args: string[]; env?: Record<string, string> };
+  /**
+   * T181: a program here that keeps a local port forward open to a port on that machine's
+   * 127.0.0.1 (ssh -N -L) until it is ended. Absent: that machine can't forward (Docker).
+   */
+  forward?(localPort: number, remotePort: number): { file: string; args: string[]; env?: Record<string, string> };
 }
 
 /** Quotes one argument for a POSIX shell. */
@@ -115,7 +120,7 @@ export function saveHost(base: string, ws: string, cfg: HostConfig | null): void
 /** Her SSH key on one of the owner's servers (src/ssh.ts decides whether it may connect). */
 export function sshTransport(ssh: SshManager, id: string): HostTransport {
   const s = ssh.get(id);
-  return { kind: 'ssh', label: s.name, argv: (cmdline) => ssh.workspaceArgv(id, cmdline) };
+  return { kind: 'ssh', label: s.name, argv: (cmdline) => ssh.workspaceArgv(id, cmdline), forward: (localPort, remotePort) => ssh.workspaceForwardArgv(id, localPort, remotePort) };
 }
 
 const ENGINE_ENV = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'WINDIR', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'ProgramData', 'TEMP', 'TMP', 'TMPDIR', 'XDG_RUNTIME_DIR', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'DOCKER_CERT_PATH', 'DOCKER_TLS_VERIFY', 'CONTAINER_HOST', 'CONTAINER_CONNECTION'];
@@ -263,6 +268,12 @@ export async function setWorkspaceHost(base: string, ws: string, raw: Record<str
   return { host: { ...cfg, label: probe.label }, root: c.root, system: c.system };
 }
 
+/** T181: does any workspace run on another machine? (delegate_task is offered for those.) */
+export function remoteWorkspacesExist(): boolean {
+  for (const s of spaces.values()) if (Object.keys(hostsOf(s)).length) return true;
+  return false;
+}
+
 /** "runs on <host>" for a local workspace folder, or undefined on this computer (never throws). */
 export function hostLabel(localPath: string): string | undefined {
   try {
@@ -311,13 +322,14 @@ const findPrune = (names: string[]) => `\\( -type d \\( ${names.map((n) => `-nam
 /**
  * Prepended to every operation: the workspace folder (argument 1, ~ expanded), its real path, and
  * `guard`, which refuses a path whose nearest existing part resolves outside it (links included).
+ * T181: its own variables start with _g, so a script's counters (n, m, x in snapRestore) survive it.
  */
 const HELPER = `R=$1; shift
 case "$R" in "~/"*) R="$HOME/\${R#\\~/}";; esac
 ROOT=$(readlink -f -- "$R" 2>/dev/null) && [ -d "$ROOT" ] || { echo "sara: the workspace folder is missing" >&2; exit 90; }
 S='%F|%s|%.9Y|%a'; stat -c '%.9Y' "$ROOT" >/dev/null 2>&1 || S='%F|%s|%Y|%a'
 at() { if [ -n "$1" ]; then P="$ROOT/$1"; else P="$ROOT"; fi; }
-guard() { g=$1; while [ ! -e "$g" ] && [ ! -L "$g" ]; do n=$(dirname -- "$g"); [ "$n" = "$g" ] && break; g=$n; done; r=$(readlink -f -- "$g" 2>/dev/null) || r=$g; case "$r" in "$ROOT"|"$ROOT"/*) return 0;; esac; echo "sara: outside the workspace" >&2; return 1; }
+guard() { _gp=$1; while [ ! -e "$_gp" ] && [ ! -L "$_gp" ]; do _gn=$(dirname -- "$_gp"); [ "$_gn" = "$_gp" ] && break; _gp=$_gn; done; _gr=$(readlink -f -- "$_gp" 2>/dev/null) || _gr=$_gp; case "$_gr" in "$ROOT"|"$ROOT"/*) return 0;; esac; echo "sara: outside the workspace" >&2; return 1; }
 `;
 
 export const OPS = {
@@ -763,6 +775,18 @@ export function untar(buf: Buffer): { name: string; data: Buffer }[] {
   return out;
 }
 
+/** T181: a command running there: where it is, and the file there naming its shell and process group. */
+export interface RemoteRun {
+  host: WorkspaceHost;
+  /** /tmp/sara-run-…: "<shell pid> <process group>" there, while it runs. */
+  mark: string;
+}
+const remoteRuns = new Map<number, RemoteRun>();
+/** The command there that the program here with this pid runs (a background job's pid), if any. */
+export function remoteRunOf(pid: number | undefined): RemoteRun | undefined {
+  return pid === undefined ? undefined : remoteRuns.get(pid);
+}
+
 const PRIVATE_ENV: Record<string, string> = { HTTP_PROXY: 'http://127.0.0.1:9', HTTPS_PROXY: 'http://127.0.0.1:9', ALL_PROXY: 'http://127.0.0.1:9', http_proxy: 'http://127.0.0.1:9', https_proxy: 'http://127.0.0.1:9', all_proxy: 'http://127.0.0.1:9', NO_PROXY: 'localhost,127.0.0.1,::1', no_proxy: 'localhost,127.0.0.1,::1', GIT_ALLOW_PROTOCOL: 'file', npm_config_offline: 'true', PIP_NO_INDEX: '1', SARA_PRIVATE_LOCAL: '1' };
 
 /**
@@ -795,6 +819,7 @@ ${command}`;
     void spawnHost(host.transport, `sh -c ${shq(k)}`, { timeoutMs: 20_000, maxBytes: 10_000 });
   };
   const maxBytes = opts.maxBytes ?? 200_000;
+  let spawned: number | undefined;
   const r = await spawnHost(host.transport, cmdline, {
     timeoutMs: opts.timeoutMs,
     signal: opts.signal,
@@ -802,9 +827,14 @@ ${command}`;
     combined: true,
     onKill: stopThere,
     ...(opts.onOutput ? { onData: (b: Buffer) => opts.onOutput!(b.toString('utf8')) } : {}),
-    ...(opts.onSpawn ? { onSpawn: opts.onSpawn } : {}),
+    onSpawn: (pid: number) => {
+      spawned = pid;
+      remoteRuns.set(pid, { host, mark });
+      opts.onSpawn?.(pid);
+    },
     ...(opts.onStdin ? { onStdin: opts.onStdin } : {}),
   });
+  if (spawned !== undefined) remoteRuns.delete(spawned);
   host.invalidate();
   let output = r.stdout.toString('utf8') + (r.stderr ? r.stderr : '');
   const reach = reachProblem(host.transport, r);

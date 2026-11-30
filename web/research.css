@@ -43,3 +43,6 @@
 .lnt-stale, .lnt-failed { color: var(--danger, var(--accent)); }
 .lnt-changes { border-left: 3px solid var(--accent); padding: var(--s-05) var(--s-3); margin: var(--s-25) 0; }
 .lnt-changes h4, .lnt-topic h4 { margin: var(--s-2) 0 var(--s-1); }
+/* T170: Runs at once (1 to 4) is a small choice beside its label, not a full-width list. */
+.rs-at-once { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-15); }
+.rs-at-once select { width: auto; min-width: 4.5rem; }

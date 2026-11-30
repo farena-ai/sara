@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { filesFromReply, listFiles, loadTasks, projectSize, rawPrompt, safePath, taskText, TIERS } from '../scripts/bench-tasks.ts';
+import { checksFrom, filesFromReply, listFiles, loadTasks, projectSize, rawPrompt, safePath, taskText, TIERS } from '../scripts/bench-tasks.ts';
 import { claimsSummary, tasksSummary } from '../scripts/publish-results.ts';
 
 const BENCH = join(import.meta.dirname, '..', 'bench');
@@ -118,4 +118,13 @@ test('claims summary (Phase 62): scores per language and set, no reply texts', (
   assert.equal(s.judge, 'qwen3.5:9b');
   assert.equal(s.sets.heldout.en.withJudge?.recall, 0.95);
   assert.ok(!JSON.stringify(s).includes('secret'));
+});
+
+test('bench tasks: --checks switches the four coding checks (T164)', () => {
+  assert.deepEqual(checksFrom(''), {});
+  assert.deepEqual(checksFrom('off'), { escalate: false, reproFirst: false, criteria: false, docsFirst: false });
+  assert.deepEqual(checksFrom('on'), { escalate: true, reproFirst: true, criteria: true, docsFirst: true });
+  assert.deepEqual(checksFrom('escalate, docs'), { escalate: true, reproFirst: false, criteria: false, docsFirst: true });
+  assert.deepEqual(checksFrom('reproFirst'), { escalate: false, reproFirst: true, criteria: false, docsFirst: false });
+  assert.throws(() => checksFrom('review'), /unknown check "review"/);
 });

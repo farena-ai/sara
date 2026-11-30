@@ -7,7 +7,7 @@ import test from 'node:test';
 import { runTurn } from '../src/chat.ts';
 import type { EmbedTarget } from '../src/embeddings.ts';
 import { adoptMeaningSearch, pickEmbedModel } from '../src/meaning-auto.ts';
-import { MEANT, meantFor, NOT_RESEARCH, RESEARCH_ASKS, ROUTE_MEANT, routeMeantFor, ToolMeaning } from '../src/tool-meaning.ts';
+import { MEANT, meantFor, NOT_RESEARCH, RESEARCH_ASKS, ROUTE_MEANT, routeMeantFor, SMALL_TALK, ToolMeaning } from '../src/tool-meaning.ts';
 import type { Tool } from '../src/tools/types.ts';
 import { makeApp, tempDir, text } from './helpers.ts';
 
@@ -118,19 +118,22 @@ test('S1 routing and tools share one call for the message', async () => {
 });
 
 test('S1 numbers: the floors and the routing margin belong to the embedding model', () => {
-  assert.deepEqual(meantFor('nomic-embed-text:latest'), MEANT);
+  // T171: nomic's talk margin is its own; its floors are the defaults.
+  assert.deepEqual(meantFor('nomic-embed-text:latest'), { ...MEANT, talkMargin: 0.08 });
   assert.deepEqual(meantFor('some-other-embed'), MEANT);
   const bge = meantFor('bge-m3:latest');
   assert.ok(bge.toolFloor < MEANT.toolFloor && bge.familyFloor < MEANT.familyFloor, 'bge-m3 scores everything lower');
   assert.equal(bge.tools, MEANT.tools);
   assert.deepEqual(routeMeantFor('nomic-embed-text'), ROUTE_MEANT);
   assert.ok(routeMeantFor('bge-m3').margin < ROUTE_MEANT.margin);
-  // With the lower floor, a tool at 0.5 is picked with bge-m3 and not with another model.
+  // With the lower floor, a tool at 0.5 is picked with bge-m3 and not with nomic-embed-text (T171: the
+  // plain-talk lines sit apart, and a model not listed works its floors out from them).
   const tool = { spec: { name: 'zebra_count', description: 'Counts stripes.', parameters: { type: 'object' } } } as unknown as Tool;
-  const half = async (_t: EmbedTarget, texts: string[]) => texts.map((s) => (/zebra/.test(s) ? Float32Array.from([1, 0]) : Float32Array.from([0.5, Math.sqrt(0.75)])));
+  const talk = new Set(SMALL_TALK);
+  const half = async (_t: EmbedTarget, texts: string[]) => texts.map((s) => (/zebra/.test(s) ? Float32Array.from([1, 0, 0]) : talk.has(s) ? Float32Array.from([0, 0, 1]) : Float32Array.from([0.5, Math.sqrt(0.75), 0])));
   return (async () => {
     assert.deepEqual(await new ToolMeaning(() => target('bge-m3'), half).pick('how stripy is that horse', [tool]), ['zebra_count']);
-    assert.deepEqual(await new ToolMeaning(() => target('fake-embed'), half).pick('how stripy is that horse', [tool]), []);
+    assert.deepEqual(await new ToolMeaning(() => target('nomic-embed-text'), half).pick('how stripy is that horse', [tool]), []);
   })();
 });
 

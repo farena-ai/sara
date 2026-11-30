@@ -131,7 +131,7 @@ final class AppUpdater: NSObject {
   /// remote: this app replaces itself; server: Sara's server on this Mac brings the new app; manual: it can't (read-only place).
   var how = "remote"
   var onChange: (() -> Void)?
-  var log: (String) -> Void = { NSLog("Sara app update: %@", $0) }
+  var log: (String) -> Void = { NSLog("%@ app update: %@", appBrand, $0) }
   private var timer: Timer?
   let d = UserDefaults.standard
 
@@ -167,7 +167,7 @@ final class AppUpdater: NSObject {
     if !rv.isEmpty {
       if AppUpdateRules.compare(rv, version) > 0 && FileManager.default.fileExists(atPath: val("readyPath")) {
         latest = rv
-        setState(.ready, "Sara app \(rv) is ready.")
+        setState(.ready, "\(appBrand) app \(rv) is ready.")
       } else {
         try? FileManager.default.removeItem(atPath: val("readyPath"))
         for k in ["readyVersion", "readySha", "readyPath"] { put(k, "") }
@@ -251,8 +251,8 @@ final class AppUpdater: NSObject {
     if body == nil {
       put("nextCheck", String(Int(t) + 3600))
       log("couldn't read the update notice: \(err)")
-      if state == .checking { setState(notice != nil ? .available : .idle, "Couldn't check for a new app (\(err)). Sara tries again later.") }
-      if state == .available, let n = notice, readyFor(n) { setState(.ready, "Sara app \(n.version) is ready.") }
+      if state == .checking { setState(notice != nil ? .available : .idle, "Couldn't check for a new app (\(err)). \(appBrand) tries again later.") }
+      if state == .available, let n = notice, readyFor(n) { setState(.ready, "\(appBrand) app \(n.version) is ready.") }
     } else {
       switch AppUpdateRules.verify(body!, keys: keys, assetBase: assetBase, seen: val("seen")) {
       case .failure(let why):
@@ -276,18 +276,18 @@ final class AppUpdater: NSObject {
         security = n.security
         required = AppUpdateRules.compare(version, n.minSupported) < 0
         if AppUpdateRules.compare(n.version, version) <= 0 {
-          setState(.current, "The Sara app is up to date (\(version)).")
+          setState(.current, "The \(appBrand) app is up to date (\(version)).")
           want = false
         } else if n.mac == nil {
-          setState(.failed, "Sara \(n.version) has no disk image for Mac yet.")
+          setState(.failed, "\(appBrand) \(n.version) has no disk image for Mac yet.")
         } else if how == "server" {
-          setState(.available, "Sara \(n.version) is out. Sara's server on this Mac updates this app with her: Settings → Updates.")
+          setState(.available, "\(appBrand) \(n.version) is out. The \(appBrand) server on this Mac updates this app with it: Settings → Updates.")
         } else if how == "manual" {
-          setState(.available, "Sara app \(n.version) is out. This copy can't replace itself (it isn't in Applications or that folder is read-only): download it from \(AppUpdateRules.downloadPage).")
+          setState(.available, "\(appBrand) app \(n.version) is out. This copy can't replace itself (it isn't in Applications or that folder is read-only): download it from \(AppUpdateRules.downloadPage).")
         } else if readyFor(n) {
-          setState(.ready, "Sara app \(n.version) is ready.")
+          setState(.ready, "\(appBrand) app \(n.version) is ready.")
         } else {
-          setState(.available, "Sara app \(n.version) is out.")
+          setState(.available, "\(appBrand) app \(n.version) is out.")
           if want || (autoOn && !backingOff(n.version)) { doDownload = n }
         }
       }
@@ -303,7 +303,7 @@ final class AppUpdater: NSObject {
 
   private func download(_ n: AppUpdateRules.Notice) {
     guard let m = n.mac else { return }
-    lock.lock(); setState(.downloading, "Downloading Sara app \(n.version)…"); lock.unlock()
+    lock.lock(); setState(.downloading, "Downloading \(appBrand) app \(n.version)…"); lock.unlock()
     changed()
     try? FileManager.default.createDirectory(at: updatesDir, withIntermediateDirectories: true)
     let dest = updatesDir.appendingPathComponent(m.name), part = updatesDir.appendingPathComponent(m.name + ".part")
@@ -315,23 +315,23 @@ final class AppUpdater: NSObject {
       try? FileManager.default.removeItem(at: part)
       recordFail(n.version)
       log("downloading \(n.version) failed: \(err)")
-      setState(.available, "Sara app \(n.version) is out, but it couldn't be downloaded (\(err)). Sara tries again later.")
+      setState(.available, "\(appBrand) app \(n.version) is out, but it couldn't be downloaded (\(err)). \(appBrand) tries again later.")
     } else if got != m.sha256 {
       try? FileManager.default.removeItem(at: part)
       recordFail(n.version)
       log("the download of \(n.version) didn't match the signed notice (\(got)): deleted")
-      setState(.failed, "The download of Sara app \(n.version) didn't match the signed update notice, so it was deleted and nothing was installed. Sara tries again later.")
+      setState(.failed, "The download of \(appBrand) app \(n.version) didn't match the signed update notice, so it was deleted and nothing was installed. \(appBrand) tries again later.")
     } else {
       try? FileManager.default.removeItem(at: dest)
       guard (try? FileManager.default.moveItem(at: part, to: dest)) != nil else {
-        setState(.available, "Sara app \(n.version) is out, but it couldn't be saved. Sara tries again later.")
+        setState(.available, "\(appBrand) app \(n.version) is out, but it couldn't be saved. \(appBrand) tries again later.")
         return
       }
       put("readyVersion", n.version)
       put("readySha", m.sha256)
       put("readyPath", dest.path)
-      log("Sara app \(n.version) downloaded and checked (SHA-256 \(m.sha256.prefix(12))…)")
-      setState(.ready, "Sara app \(n.version) is ready.")
+      log("\(appBrand) app \(n.version) downloaded and checked (SHA-256 \(m.sha256.prefix(12))…)")
+      setState(.ready, "\(appBrand) app \(n.version) is ready.")
     }
   }
 
@@ -374,7 +374,7 @@ final class AppUpdater: NSObject {
   /// Hands the verified DMG to the helper, which waits for this app to quit. "" when it started; else why not.
   func install(relaunch: Bool, background: Bool) -> String {
     lock.lock()
-    if how == "server" { lock.unlock(); return "Sara's server on this Mac updates this app with her: Settings → Updates." }
+    if how == "server" { lock.unlock(); return "The \(appBrand) server on this Mac updates this app with it: Settings → Updates." }
     if how != "remote" { lock.unlock(); return "This copy of the app can't replace itself: download it from \(AppUpdateRules.downloadPage)." }
     if state != .ready { lock.unlock(); return "The new app isn't downloaded yet." }
     let path = val("readyPath"), sha = val("readySha"), to = val("readyVersion")
@@ -408,7 +408,7 @@ final class AppUpdater: NSObject {
     posix_spawn_file_actions_destroy(&fa)
     posix_spawnattr_destroy(&attr)
     guard rc == 0 else { return "Couldn't start the update (\(rc)). Nothing was changed." }
-    lock.lock(); setState(.installing, "Installing Sara app \(to)…"); lock.unlock()
+    lock.lock(); setState(.installing, "Installing \(appBrand) app \(to)…"); lock.unlock()
     log("installing \(to)" + (relaunch ? " (the app closes and comes back)" : " (as the app closes)"))
     changed()
     return ""
@@ -422,10 +422,10 @@ final class AppUpdater: NSObject {
     let to = r["to"] as? String ?? "", from = r["from"] as? String ?? "", why = r["why"] as? String ?? ""
     if r["result"] as? String == "ok" {
       for k in ["readyVersion", "readySha", "readyPath", "failVersion", "failCount", "failUntil"] { put(k, "") }
-      return (true, "The Sara app is updated to \(to).")
+      return (true, "The \(appBrand) app is updated to \(to).")
     }
     recordFail(to)
-    let text = "Sara app \(to) didn't install (\(why.isEmpty ? "unknown reason" : why)), so this app stays at \(from). You can download it from \(AppUpdateRules.downloadPage) and drag Sara into Applications."
+    let text = "\(appBrand) app \(to) didn't install (\(why.isEmpty ? "unknown reason" : why)), so this app stays at \(from). You can download it from \(AppUpdateRules.downloadPage) and drag Sara.app into Applications."
     lock.lock(); latest = to; setState(.failed, text); lock.unlock()
     return (false, text)
   }
@@ -441,7 +441,7 @@ final class AppUpdater: NSObject {
   finish() {
     [ -n "$MNT" ] && { hdiutil detach -quiet "$MNT" 2>/dev/null || hdiutil detach -force -quiet "$MNT" 2>/dev/null; rmdir "$MNT" 2>/dev/null; }
     printf '{"result":"%s","to":"%s","from":"%s","why":"%s","at":%s}\\n' "$1" "$TO" "$FROM" "$2" "$(date +%s)" > "$RES.part" && mv -f "$RES.part" "$RES"
-    if [ "$1" = ok ]; then log "Sara app $TO installed"; rm -f "$DMG"; else log "Sara app $TO didn't install: $2; the app stays at $FROM"; fi
+    if [ "$1" = ok ]; then log "app $TO installed"; rm -f "$DMG"; else log "app $TO didn't install: $2; the app stays at $FROM"; fi
     if [ "$RELAUNCH" = 1 ] && [ -d "$APP" ]; then
       if [ "$BG" = 1 ]; then open -g "$APP" --args --after-update --background; else open "$APP" --args --after-update; fi
     fi
@@ -465,7 +465,7 @@ final class AppUpdater: NSObject {
   if [ -n "$mine" ] && [ "$mine" != "not set" ] && [ "$mine" != "$theirs" ]; then finish failed "the new Sara.app is signed by someone else"; fi
   newv=$($PB -c 'Print :CFBundleShortVersionString' "$NEW/Contents/Info.plist" 2>/dev/null)
   [ "$newv" = "$TO" ] || finish failed "the disk image holds Sara $newv, not $TO"
-  log "installing Sara app $TO over $FROM"
+  log "installing app $TO over $FROM"
   rm -rf "$APP.new"
   ditto "$NEW" "$APP.new" || { rm -rf "$APP.new"; finish failed "the new app couldn't be copied next to the old one"; }
   hdiutil detach -quiet "$MNT" 2>/dev/null; rmdir "$MNT" 2>/dev/null; MNT=""

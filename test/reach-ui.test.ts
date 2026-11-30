@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
-import { ROOT } from './helpers.ts';
+import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { checklist } from '../src/checklist.ts';
 
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
 const html = read('web', 'index.html');
@@ -18,7 +19,19 @@ const page = (id: string) => {
 
 test('reach UI: Connect the Sara phone app sits on Phone and notifications (where Today leads) and Devices', () => {
   assert.match(page('co-phone'), /<div id="reach-phone" class="rch-host"/);
-  assert.match(read('src', 'checklist.ts'), /label: 'Put her on your phone'[^\n]*open: 'settings:co-phone'/);
+  // T183: the checklist item as she shows it (not checklist.ts's text): Today's phone step opens Phone and notifications.
+  const { dir, cleanup } = tempDir();
+  const sara = makeApp(dir, { now: new Date('2026-11-02T12:00:00Z') });
+  try {
+    for (const usePath of ['company', 'both'] as const) {
+      sara.settings.update({ usePath } as never);
+      const phone = checklist(sara, { devices: [], pushDevices: 0, personaCustom: false }).items.find((x) => x.id === 'phone')!;
+      assert.deepEqual([phone.label, phone.open], ['Put her on your phone', 'settings:co-phone'], usePath);
+    }
+  } finally {
+    sara.store.close();
+    cleanup();
+  }
   assert.match(app, /if \(pick === 'co-phone' && !inPhoneApp\(navigator\.userAgent\)\) void renderPhoneConnect\(\$\('#reach-phone'\)\)/);
   const dev = page('dh-devices');
   assert.match(dev, /id="pair-noreach"/);

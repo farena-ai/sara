@@ -123,6 +123,7 @@ const ALLOWED: Record<string, string> = {
   'src/apns.ts': "iPhone notifications over HTTP/2: calls checkOutbound() before connecting",
   'src/tunnel.ts': "Phase 89 dev tunnel: connects only to 127.0.0.1, to a port her own job listens on, after checkOutbound()",
   'src/ssh-easy.ts': "2.52.1 SSH Connect: the port greeting read and the anonymous cPanel TLS look call checkOutbound() before connecting (the manager also refuses non-loopback hosts first)",
+  'src/workspace-remote.ts': 'T181: only 127.0.0.1: finds a free local port for an SSH forward and checks the forward answers (no outside host)',
   'src/egress.ts': "EC9 egress proxy for sandboxed work: only allowlisted host names, never a private address, and Sara's outboundAllowed() (private local mode) before every connection",
   'src/update-apply.ts': "C9 update runner (a separate process while Sara is stopped): only the health check of the just-installed server on 127.0.0.1",
   'src/self-code.ts': 'T3 code changes: only her own /api/health(/ready) and the smoke start of her working copy on 127.0.0.1',
@@ -167,7 +168,7 @@ test('source scan: no module in src/ calls fetch, WebSocket or a raw socket exce
   for (const [rel, why] of Object.entries(ALLOWED)) {
     const src = readFileSync(join(ROOT, rel), 'utf8');
     if (rel === 'src/net-guard.ts' || rel === 'src/mcp-bridge.ts') continue;
-    if (rel === 'src/preview.ts' || rel === 'src/preview-ws.ts') assert.match(src, /host: '127\.0\.0\.1'/, why);
+    if (rel === 'src/preview.ts' || rel === 'src/preview-ws.ts' || rel === 'src/workspace-remote.ts') assert.match(src, /host: '127\.0\.0\.1'/, why);
     else if (rel === 'src/update-apply.ts' || rel === 'src/self-code.ts' || rel === 'src/self-code-runner.ts') assert.ok(!/fetch\((?!`http:\/\/127\.0\.0\.1:)/.test(src), why);
     else assert.match(src, /checkOutbound\(|outboundAllowed\(/, `${rel}: ${why}`);
   }

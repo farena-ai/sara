@@ -4,10 +4,10 @@
 #   (every command except help and version needs root: sudo sara …)
 #   sara status              is Sara running, data size, last backup
 #   sara doctor              deeper checks: database, every model provider, backups, off-server copy
-#   sara pack <folder>       check a plugin, skill or tool-server recipe for the Sara Store
+#   sara pack <folder>       check a plugin, skill or tool-server recipe for the Noetrel Store
 #                            (no sudo needed; sends nothing; writes <folder>.sarapack.zip and .json)
 #   sara submit <folder> --name "Shown name" [--contact you@example.com]
-#                            check it, show what is sent, and send it to the Sara team for review
+#                            check it, show what is sent, and send it to the Noetrel team for review
 #   sara hands --server URL  Linux browser hands in your desktop session (without sudo)
 #   sara wake --server URL   Hey Sara on this Linux desktop (without sudo; Ctrl+C stops)
 #   sara update              back up, pull the latest code, reinstall, restart, check health
@@ -94,7 +94,7 @@ if [[ "$HOST" == *:* && "$HOST" != \[* ]]; then HOST="[$HOST]"; fi
 HEALTH="http://${HOST}:${PORT}/api/health"
 
 as_sara() {
-  [[ -x "$NODE_BIN" ]] || die "Can't find Sara's Node.js. Re-run deploy/install.sh."
+  [[ -x "$NODE_BIN" ]] || die "Can't find Noetrel's Node.js. Re-run deploy/install.sh."
   local envs=(SARA_DATA="$DATA_DIR" HOME=/tmp)
   [[ -f "$ENV_FILE" ]] && while IFS= read -r line; do
     [[ "$line" =~ ^SARA_[A-Z0-9_]+= ]] && envs+=("${line%%=*}=$(unquote "${line#*=}")")
@@ -367,7 +367,7 @@ case "${1:-help}" in
   # vault holds the author key) on a private copy of the folder (links stay links, so the checks refuse them).
   pack)
     shift; [[ $# -ge 1 ]] || die "Usage: $NAME pack <folder>"
-    [[ -x "$NODE_BIN" ]] || die "Can't find Sara's Node.js. Re-run deploy/install.sh."
+    [[ -x "$NODE_BIN" ]] || die "Can't find Noetrel's Node.js. Re-run deploy/install.sh."
     "$NODE_BIN" --disable-warning=ExperimentalWarning "$APP_DIR/src/store/pack-cli.ts" pack "$@" ;;
   submit)
     need_root submit; shift; [[ $# -ge 1 && -d "$1" ]] || die "Usage: sudo $NAME submit <folder> --name \"Shown name\" [--contact you@example.com]"

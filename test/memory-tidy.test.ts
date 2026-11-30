@@ -10,6 +10,7 @@ import { MemoryTidy, TidyError } from '../src/memory-tidy.ts';
 import { PeopleStore } from '../src/people.ts';
 import { PolicyStore, setPolicy } from '../src/policy-profile.ts';
 import { makeApp, ROOT, tempDir, text } from './helpers.ts';
+import { dueCallsOnTick } from './helpers/reminder-tick.ts';
 
 const LOCAL = { id: 'here', label: 'Here', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:11434/v1' } as const;
 const CLOUD = { id: 'far', label: 'Far', kind: 'openai-compatible', baseUrl: 'https://api.example.com/v1' } as const;
@@ -159,7 +160,10 @@ test('memory tidy: off by default; on, it runs once a night in quiet hours when 
   assert.equal(await r.tidy.due(r.clock.now), 0, 'once a night');
   r.clock.now = new Date('2026-11-06T23:45:00Z');
   assert.equal(await r.tidy.due(r.clock.now), 1, 'the next night');
-  assert.match(readFileSync(join(ROOT, 'src', 'reminders.ts'), 'utf8'), /this\.#app\.memoryTidy\?\.due\(now\)/);
+  { // T183: the tick itself, not its source text.
+    const { calls, now } = dueCallsOnTick('memoryTidy');
+    assert.deepEqual(calls, [now], 'the memory tidy rides the reminder tick');
+  }
 });
 
 test('memory tidy: the admin pin turns it off or keeps it on this computer', async (t) => {

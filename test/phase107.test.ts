@@ -284,7 +284,7 @@ test('telegram menus: setMyCommands per scope and language, skipped on an unchan
   const names = (c: { body: Record<string, unknown> }) => (c.body.commands as { command: string }[]).map((x) => x.command);
   assert.deepEqual(names(calls.find((c) => (c.body.scope as { type: string }).type === 'all_private_chats')!), ['help'], 'others only get help when they may not talk to her');
   assert.deepEqual(names(calls.find((c) => (c.body.scope as { type: string }).type === 'all_group_chats')!), ['help', 'status']);
-  assert.deepEqual(names(calls.find((c) => (c.body.scope as { type: string; chat_id?: number }).chat_id === OWNER)!), ['new', 'compact', 'reset', 'stop', 'status', 'help', 'model', 'remember', 'continue', 'settings', 'steer', 'queue', 'btw'], 'Phase 116: /steer, /queue and /btw in his list; Phase 119: /continue; Phase 123: /compact next to /new');
+  assert.deepEqual(names(calls.find((c) => (c.body.scope as { type: string; chat_id?: number }).chat_id === OWNER)!), ['new', 'compact', 'reset', 'stop', 'status', 'help', 'model', 'remember', 'continue', 'settings', 'steer', 'queue', 'btw', 'plan'], 'Phase 116 (T178: /plan last): /steer, /queue and /btw in his list; Phase 119: /continue; Phase 123: /compact next to /new');
   const de = calls.find((c) => c.body.language_code === 'de' && (c.body.scope as { type: string }).type === 'chat')!;
   assert.notEqual((de.body.commands as { description: string }[])[0].description, 'Start a fresh session (the last one is kept)', 'German descriptions');
   assert.equal((await bridge.registerMenus()).skipped, true, 'same lists: nothing sent');
@@ -404,7 +404,7 @@ test('discord: one bulk overwrite per hash, with localisations and contexts', as
   const cmds = puts[0].body as { name: string; contexts: number[]; name_localizations: Record<string, string>; description_localizations: Record<string, string>; default_member_permissions: unknown; options?: { name: string; autocomplete?: boolean }[] }[];
   // Phase 116: /steer, /queue and /btw follow the seven, each with a required text option.
   // Phase 119: /continue joined the menus (RECALL §5.4). Phase 123: /compact next to /new (LEAN §11 Q8).
-  assert.deepEqual(cmds.map((c) => c.name), ['new', 'compact', 'reset', 'stop', 'status', 'help', 'model', 'remember', 'continue', 'steer', 'queue', 'btw']);
+  assert.deepEqual(cmds.map((c) => c.name), ['new', 'compact', 'reset', 'stop', 'status', 'help', 'model', 'remember', 'continue', 'steer', 'queue', 'btw', 'plan']);
   for (const c of cmds) {
     assert.deepEqual(c.contexts, [0, 1]);
     assert.equal(c.default_member_permissions, null);

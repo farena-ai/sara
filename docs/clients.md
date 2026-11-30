@@ -104,20 +104,20 @@ node scripts/pack-vscode.ts            # → outputs/vscode/sara-vscode-<version
 code --install-extension outputs/vscode/sara-vscode-<version>.vsix
 ```
 
-- **Sara: Sign in** asks for your server's address and shows the code (with a button that opens
-  the approval page). The token is kept in VS Code's secret storage. **Sara: Sign out of this
+- **Noetrel: Sign in** asks for your server's address and shows the code (with a button that opens
+  the approval page). The token is kept in VS Code's secret storage. **Noetrel: Sign out of this
   server** removes it.
-- Phase 68: **Sara: Add a server** and **Sara: Switch server** (also the status-bar item, which
+- Phase 68: **Noetrel: Add a server** and **Noetrel: Switch server** (also the status-bar item, which
   names the server in use and says that Sara on it can use the files you send). Each server keeps
   its own token (all in VS Code's secret storage) and each workspace its own conversation per
   server; the sign-in from before 1.8 becomes the first server. [SERVERS.md](SERVERS.md).
 - The **Sara** icon in the activity bar opens the chat panel. Approvals show there with Allow /
   Decline; **Stop** stops her reply.
-- **Sara: Ask about selection** and **Sara: Explain this file** (also in the editor's right-click
+- **Noetrel: Ask about selection** and **Noetrel: Explain this file** (also in the editor's right-click
   menu) send the file's name relative to the workspace, its language, the line numbers and the
   code, cut at `sara.maxContextChars` (12,000 characters by default). The panel shows exactly what
   was sent under "Sent with it". Files that look like secrets are never sent.
-- **Sara: Send file to her library** (Explorer right-click, or the open file).
+- **Noetrel: Send file to her library** (Explorer right-click, or the open file).
 - Each VS Code workspace keeps its own conversation (a coding conversation); **New conversation**
   starts another.
 - The panel's page has a strict Content-Security-Policy (`default-src 'none'`, only the

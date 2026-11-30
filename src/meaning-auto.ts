@@ -13,6 +13,7 @@
 // call, which includes loading the model). On a server without a graphics card bge-m3 took 30 to
 // 60 s a sentence, so it was adopted and then never finished its index. The best-named one that
 // answers in time is taken; if none does, none is, and why is kept for Settings.
+import { arch, cpus, platform, totalmem } from 'node:os';
 import type { AppContext } from './chat.ts';
 import { vaultKeyFor } from './chat.ts';
 import { cpuCapable, embedOnCpuMode, embedPace, embedTarget, type EmbedTarget, embedTexts, PACE, restEmbedPace } from './embeddings.ts';
@@ -141,6 +142,82 @@ export function keepMeaningPace(app: AppContext, indexed: number, now: () => num
 export function meaningSlowModels(app: Pick<AppContext, 'settings'>): string[] {
   const rest = app.settings.get().meaningSlow?.rest?.model;
   return [...new Set([...(meaningAdoptNote(app)?.tooSlow ?? []), ...(rest ? [rest] : [])])];
+}
+
+// T179 (C8): the Automatic switch to the processor (src/tool-meaning.ts cpuAuto) is remembered in
+// settings.meaningSlow.cpu, so a restart doesn't load the embedding model next to the chat model
+// again and wait for three late messages. Forgotten when the computer changes (processor, memory,
+// graphics card), when the Meaning search model changes, when the choice is no longer Automatic, or
+// when the owner presses "Try the graphics card again".
+
+/** This computer, cheaply (no program is started): system, processor, its threads and memory. */
+export function hardwareKey(o: { platform?: string; arch?: string; cpu?: string; threads?: number; memGb?: number } = {}): string {
+  const list = o.cpu === undefined || o.threads === undefined ? cpus() : [];
+  const cpu = o.cpu ?? list[0]?.model?.trim() ?? '?';
+  const threads = o.threads ?? list.length;
+  const memGb = o.memGb ?? Math.round(totalmem() / 2 ** 30);
+  return `${o.platform ?? platform()}-${o.arch ?? arch()}|${cpu}|${threads}|${memGb}`;
+}
+
+/** The graphics card's name once the background hardware check found it ('' = none), per process. */
+let gpuNow: string | undefined;
+/** Spaces whose switch was restored at start-up: the graphics card check reaches them when it ends. */
+const watching = new Set<AppContext>();
+
+function keepCpuMark(app: Pick<AppContext, 'settings'>, cpu: { model: string; hw: string; gpu?: string; at: number } | undefined): void {
+  const ms = app.settings.get().meaningSlow;
+  if (!cpu && !ms?.cpu) return;
+  const { cpu: _old, ...rest } = ms ?? {};
+  const next = { ...rest, ...(cpu ? { cpu } : {}) };
+  app.settings.update({ meaningSlow: Object.keys(next).length ? next : undefined });
+}
+
+/** Automatic just moved `model` to the processor: written down for the next start. */
+export function rememberCpuAuto(app: Pick<AppContext, 'settings'>, model: string, o: { hw?: string; now?: number } = {}): void {
+  keepCpuMark(app, { model, hw: o.hw ?? hardwareKey(), ...(gpuNow !== undefined ? { gpu: gpuNow } : {}), at: o.now ?? Date.now() });
+}
+
+/** Back to where Ollama puts it (the graphics card): the switch and its note are forgotten. */
+export function forgetCpuAuto(app: Pick<AppContext, 'settings' | 'toolMeaning'>): void {
+  if (app.toolMeaning) app.toolMeaning.cpuAuto = false;
+  watching.delete(app as AppContext);
+  keepCpuMark(app, undefined);
+}
+
+/**
+ * At start-up: the switch comes back when it was made for this model on this computer and the choice
+ * is still Automatic; otherwise its note is dropped (the next late messages decide again).
+ */
+export function restoreCpuAuto(app: AppContext, hw: string = hardwareKey()): boolean {
+  const mark = app.settings.get().meaningSlow?.cpu;
+  if (!mark || !app.toolMeaning) return false;
+  const t = embedTarget(app);
+  const same = t && cpuCapable(t) && embedOnCpuMode(app.settings.get()) === 'auto' && mark.model === t.model && mark.hw === hw && (gpuNow === undefined || mark.gpu === undefined || mark.gpu === gpuNow);
+  if (!same) {
+    forgetCpuAuto(app);
+    return false;
+  }
+  app.toolMeaning.cpuAuto = true;
+  if (gpuNow === undefined) watching.add(app);
+  console.log(`meaning search: ${mark.model} stays on the processor (Automatic moved it there before the restart)`);
+  return true;
+}
+
+/** The background hardware check found the graphics card: a switch made with another card is forgotten. */
+export function noteGraphicsCard(name: string): void {
+  gpuNow = name;
+  for (const app of [...watching]) {
+    watching.delete(app);
+    const mark = app.settings.get().meaningSlow?.cpu;
+    if (!mark) continue;
+    if (mark.gpu === undefined) keepCpuMark(app, { ...mark, gpu: name });
+    else if (mark.gpu !== name) forgetCpuAuto(app);
+  }
+}
+/** Tests: forget what this process learned about its graphics card. */
+export function resetGraphicsCardForTests(): void {
+  gpuNow = undefined;
+  watching.clear();
 }
 
 /** T139: at start-up, a rest that was still running before the restart goes on (the model is not loaded again until it ends). */

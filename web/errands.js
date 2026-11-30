@@ -34,7 +34,7 @@ const say = (msg) => {
 };
 export const STATUS_WORDS = () => ({ planning: t('Planning'), working: t('Working'), waiting_you: t('Waiting on you'), waiting_others: t('Waiting on others'), done: t('Done'), stopped: t('Stopped') });
 const STEP_MARK = { todo: '○', waiting_you: '!', waiting_others: '…', done: '✓', skipped: '–' };
-const KIND_WORDS = () => ({ research: t('Look up'), message: t('Email'), form: t('Form'), browser: t('Browser'), call: t('Call'), purchase: t('Payment'), wait: t('Wait'), decide: t('Decide') });
+const KIND_WORDS = () => ({ research: t('Look up'), message: t('Email'), form: t('Form'), browser: t('Browser'), call: t('Call'), purchase: t('Payment'), wait: t('Wait'), decide: t('Decide'), plan: t('Planner') });
 const EVIDENCE_WORDS = () => ({ verified: t('Verified'), unverified: t('Not verified'), read: t('Read only') });
 
 export async function openErrands() {
@@ -102,12 +102,19 @@ function timeline(e) {
 function needsBox(e) {
   const s = e.steps.find((x) => x.status === 'waiting_you');
   const box = el('div', 'er-needs');
-  box.append(el('h4', 'er-needs-h', t('What she needs from you')), el('p', 'er-needs-text', e.needs ?? ''));
+  const hasDraft = (s?.pending === 'send' || s?.pending === 'follow_up') && s.draft;
+  box.append(el('h4', 'er-needs-h', t('What she needs from you')), el('p', 'er-needs-text', hasDraft ? (e.needs ?? '').split('\n')[0] : (e.needs ?? '')));
   let input = null;
   if (s?.pending === 'decide' && s.options?.length) {
     input = el('select', 'er-choice');
     input.setAttribute('aria-label', t('Your choice'));
     for (const o of s.options) input.append(Object.assign(document.createElement('option'), { value: o, textContent: o }));
+  } else if (s?.pending === 'reply') {
+    // T182: they answered outside the mailbox: what they said, in the person's words.
+    input = el('textarea', 'er-answer er-reply');
+    input.rows = 3;
+    input.placeholder = t('What they said');
+    input.setAttribute('aria-label', input.placeholder);
   } else if (s?.pending === 'decide' || s?.pending === 'address' || s?.pending === 'call' || s?.pending === 'purchase' || s?.pending === 'confirm') {
     input = el('input', 'er-answer');
     input.type = s.pending === 'address' ? 'email' : 'text';
@@ -115,10 +122,13 @@ function needsBox(e) {
     input.setAttribute('aria-label', input.placeholder);
   }
   if (input) box.append(input);
-  const label = s?.pending === 'send' || s?.pending === 'follow_up' ? t('Approve and send') : s?.pending === 'call' || s?.pending === 'purchase' || s?.pending === 'confirm' ? t('Done') : t('Approve step');
+  // T182: an email waiting for the OK shows its exact words, which the person may change before it goes.
+  const words = hasDraft ? draftBox(s.draft) : null;
+  if (words) box.append(words.box);
+  const label = s?.pending === 'send' || s?.pending === 'follow_up' ? t('Approve and send') : s?.pending === 'call' || s?.pending === 'purchase' || s?.pending === 'confirm' || s?.pending === 'reply' ? t('Done') : t('Approve step');
   const go = btn(label, 'small', () => {
     const v = input?.value?.trim() ?? '';
-    const body = s?.pending === 'decide' ? { choice: v } : s?.pending === 'address' ? { to: v } : v ? { note: v } : {};
+    const body = s?.pending === 'decide' ? { choice: v } : s?.pending === 'address' ? { to: v } : words ? words.changed() : v ? { note: v } : {};
     void act(e.id, 'approve', body);
   });
   go.dataset.act = 'approve';
@@ -126,6 +136,21 @@ function needsBox(e) {
   row.append(go, btn(t('Skip'), 'ghost small', () => void act(e.id, 'skip')));
   box.append(row);
   return box;
+}
+
+/** T182: the email's subject and words, editable; only what changed is sent back. */
+function draftBox(draft) {
+  const box = el('div', 'er-draft');
+  const subject = el('input', 'er-draft-subject');
+  subject.value = draft.subject;
+  subject.setAttribute('aria-label', t('Subject'));
+  const text = el('textarea', 'er-draft-body');
+  text.rows = Math.min(12, Math.max(4, draft.body.split('\n').length + 1));
+  text.value = draft.body;
+  text.setAttribute('aria-label', t('The email she will send'));
+  box.append(el('p', 'small muted', t('To: {to}', { to: draft.to })), subject, text);
+  const changed = () => ({ ...(subject.value.trim() && subject.value.trim() !== draft.subject ? { subject: subject.value.trim() } : {}), ...(text.value.trim() && text.value.trim() !== draft.body.trim() ? { body: text.value } : {}) });
+  return { box, changed };
 }
 
 function editBox(e) {
@@ -236,4 +261,30 @@ export function renderErrandsTile(p, tileHead) {
   }
   const go = btn(p.needYou ? t('{n} waiting on you: open Errands', { n: p.needYou }) : t('Open Errands'), 'ghost small', () => void openErrands());
   tile.querySelector('.td-body').replaceChildren(list, go);
+}
+
+/** T182: the Planner's To-do tab shows the errands in progress (none open: nothing shown). */
+export async function renderPlannerErrands() {
+  const box = $('#pl-errands');
+  if (!box) return;
+  let open = [];
+  try {
+    open = (await ctx.api('/errands')).errands.filter((e) => e.status !== 'done' && e.status !== 'stopped');
+  } catch {
+    open = [];
+  }
+  box.hidden = !open.length;
+  if (!open.length) return box.replaceChildren();
+  const order = { waiting_you: 0, planning: 1, working: 2, waiting_others: 3 };
+  const list = el('ul', 'pl-errands-list');
+  for (const e of open.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || b.id - a.id).slice(0, 5)) {
+    const li = el('li', 'small');
+    const done = e.steps.filter((s) => s.status === 'done').length;
+    const next = e.steps.find((s) => s.status !== 'done' && s.status !== 'skipped');
+    li.append(chip(e.status), document.createTextNode(` ${e.goal} `), el('span', 'muted', `· ${t('{done} of {total} steps', { done, total: e.steps.length })}`));
+    if (e.needs) li.append(el('span', 'er-tile-needs', ` · ${e.needs.split('\n')[0]}`));
+    else if (next) li.append(el('span', 'muted', ` · ${next.text}`));
+    list.append(li);
+  }
+  box.replaceChildren(el('h4', 'pl-errands-h', t('Errands')), list, btn(t('Open Errands'), 'ghost small', () => void openErrands()));
 }

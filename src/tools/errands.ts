@@ -8,7 +8,7 @@ import { privateLocalOn } from '../net-guard.ts';
 import { ToolError, type Tool } from './types.ts';
 
 const STEP_DOC =
-  'steps (optional; else a ready plan is picked from the goal): [{text, kind:"research"|"message"|"form"|"browser"|"call"|"purchase"|"wait"|"decide", tool? (a read-only tool for research: mail_search, web_search, stores_near, find_product), args?, to?, subject?, body? (message; {merchant}, {amount}, {email}, {owner} are filled in), url? (form/purchase), phone?, script? (call), amount? (purchase, US dollars), options? (decide), followUpDays? (wait), needsOk? (browser: a final confirm)}]. Purchases are never made by her: they hand the page over. Calls ask first on their own card (number, script, cost) when phone calls are set up and on; otherwise they give the number and what to say.';
+  'steps (optional; else a ready plan is picked from the goal): [{text, kind:"research"|"message"|"form"|"browser"|"call"|"purchase"|"wait"|"decide"|"plan", tool? (a read-only tool for research: mail_search, web_search, stores_near, find_product), args?, to?, subject?, body? (message; {merchant}, {amount}, {email}, {owner} are filled in), url? (form/purchase), phone?, script? (call), amount? (purchase, US dollars), options? (decide), pick?: "time" (decide: the time they offered becomes the booking time), thread? (message: an answer to whoever replied), followUpDays? (wait), needsOk? (browser: a final confirm); plan: puts the booked time in the Planner}]. Purchases are never made by her: they hand the page over. Calls ask first on their own card (number, script, cost) when phone calls are set up and on; otherwise they give the number and what to say.';
 const guard = <T>(f: () => T): T => {
   try {
     return f();
@@ -48,7 +48,7 @@ export function createErrandTools(getApp: () => AppContext): Tool[] {
       isAvailable: off,
       spec: {
         name: 'errand_start',
-        description: `Start an errand: a goal she takes care of from start to finish over days ("get this charge refunded", "book an oil change this week", "find and book a plumber", "cancel my subscription", "get quotes from 3 contractors", "write a complaint letter"). Ready plans (template): ${TEMPLATES.map((t) => t.id).join(', ')}. Give what you know as facts: merchant, amount, service, place, when, about, details. ${STEP_DOC} The person sees the plan on the card and taps Allow once; every email, form, purchase and choice still asks them on the way.`,
+        description: `Start an errand: a goal she takes care of from start to finish over days ("get this charge refunded", "book an oil change this week", "find me a plumber who can come Thursday and book it", "cancel my subscription", "get three quotes for the car insurance", "write a complaint letter"). Ready plans (template): ${TEMPLATES.map((t) => t.id).join(', ')}. Give what you know as facts: merchant, amount, service, place, when, about, details (the service, day and how many are also read from the goal). A booking ends with the time picked, confirmed with them (asks first) and put in the Planner; the final summary comes back to this chat. ${STEP_DOC} The person sees the plan on the card and taps Allow once; every email, form, purchase and choice still asks them on the way.`,
         parameters: {
           type: 'object',
           properties: {

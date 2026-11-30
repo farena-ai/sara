@@ -587,14 +587,14 @@ export function factsBudget(chars: number): number {
 }
 
 /** The start, middle and end of a long text (for a summary). */
-function sample(text: string, max: number): string {
+export function sample(text: string, max: number): string {
   if (text.length <= max) return text;
   const part = Math.floor(max / 3);
   const mid = Math.floor(text.length / 2 - part / 2);
   return `${text.slice(0, part)}\n\n[…]\n\n${text.slice(mid, mid + part)}\n\n[…]\n\n${text.slice(-part)}`;
 }
 
-function parseJsonObject(out: string): Record<string, unknown> | null {
+export function parseJsonObject(out: string): Record<string, unknown> | null {
   const a = out.indexOf('{');
   const b = out.lastIndexOf('}');
   if (a < 0 || b <= a) return null;

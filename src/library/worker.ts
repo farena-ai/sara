@@ -15,6 +15,7 @@ import { readInThread } from './read-thread.ts';
 import { type LibraryDoc, type LibraryStore, libraryLimits, sourceLabel } from './store.ts';
 import { usageScope } from '../usage.ts';
 import { closeAllPagers, factsBudget, isPdfDoc, learnSteps, runJob } from './bigread.ts';
+import { contentsFromParts, PAGELESS_KINDS } from './doc-contents.ts';
 
 /**
  * Phase 74: every scanned page is read (the old limit of 40 is gone): PDFs go through the
@@ -107,7 +108,10 @@ export async function readOne(app: AppContext, lib: LibraryStore, doc: LibraryDo
       lib.setStatus(doc.id, 'failed', r.images.length ? "She couldn't find readable text in it (the picture model found none, or isn't set up)." : 'There is no text in it she can read.');
       return lib.get(doc.id);
     }
-    return lib.setRead(doc.id, { title: r.title ?? null, kind: r.kind, parts, warnings, pagesSeen: seen });
+    const read = lib.setRead(doc.id, { title: r.title ?? null, kind: r.kind, parts, warnings, pagesSeen: seen });
+    // T175: Word and EPUB get a contents (their own table of contents, else their headings), made here on the device.
+    if (read && (PAGELESS_KINDS as readonly string[]).includes(r.kind)) lib.setSections(doc.id, contentsFromParts(parts, r.outline));
+    return read;
   } catch (err) {
     const msg = err instanceof ReadError ? err.message : `She couldn't read it: ${(err as Error).message.slice(0, 200)}`;
     lib.setStatus(doc.id, 'failed', msg);

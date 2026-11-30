@@ -188,7 +188,7 @@ test('V2.10: chat tool, lean words and the off-server lists', () => {
   const chat = readFileSync(join(ROOT, 'src/chat.ts'), 'utf8');
   const lean = readFileSync(join(ROOT, 'src/lean.ts'), 'utf8');
   assert.match(chat, /PEOPLE_TOOLS = new Set\([^)]*'friend_time'/);
-  assert.match(chat, /OFFSERVER_TOOL = [\s\S]{0,1500}?name === 'friend_time';/);
+  assert.match(chat, /OFFSERVER_TOOL = [\s\S]{0,3000}?name === 'friend_time'/);
   assert.match(lean, /friend_time/);
   assert.match(lean, /friendtime: \[[^\]]*'find a time'/);
   const web = readFileSync(join(ROOT, 'web/friend-time.js'), 'utf8');

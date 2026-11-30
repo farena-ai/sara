@@ -114,9 +114,13 @@ export function ruleAfter(rule: string, before: number): string {
   return ruleText(ruleParts(rule).map(([k, v]) => (k === 'COUNT' ? [k, String(Math.max(1, Number(v) - before))] : [k, v])));
 }
 const hasCount = (rule: string) => ruleParts(rule).some(([k]) => k === 'COUNT');
-/** How many times a series had before an instant (COUNT rules only need it). */
-function timesBefore(firstMs: number, rule: string, beforeMs: number): number {
-  return expandRule(new Date(firstMs), rule, new Date(firstMs), new Date(beforeMs), new Set(), 100_000).length;
+/**
+ * How many times a series had before an instant (COUNT rules only need it). T168: a timed series steps on
+ * its zone's wall clock like the calendar-link reader (in UTC a time after a clock change was an hour off,
+ * so the moved time itself could be counted as one before it).
+ */
+function timesBefore(firstMs: number, rule: string, beforeMs: number, zone?: string): number {
+  return expandRule(new Date(firstMs), rule, new Date(firstMs), new Date(beforeMs), new Set(), 100_000, zone).length;
 }
 /** UNTIL for "everything before this time": the day before (all day), else one second before, in UTC. */
 const untilBefore = (occ: { ms: number; day?: string }): string => (occ.day ? addDaysTo(occ.day, -1).replace(/-/g, '') : utcStamp(occ.ms - 1000));
@@ -403,7 +407,7 @@ export function icsScoped(ics: string, rid: string | undefined, scope: RepeatSco
     if (keep.length) master[i] = `EXDATE${p.paramText}:${keep.join(',')}`;
     else master.splice(i, 1);
   }
-  const before = hasCount(rule) ? timesBefore(mt.start.ms, rule, occ.ms) : 0;
+  const before = hasCount(rule) ? timesBefore(mt.start.ms, rule, occ.ms, mt.start.day ? undefined : mt.fmt.kind === 'tz' ? mt.fmt.tzid : mt.fmt.kind === 'floating' ? tz : undefined) : 0;
   setProp(master, 'RRULE', '', ruleUntil(rule, untilBefore(occ)));
   for (const ev of laterOverrides) parts.splice(parts.indexOf(ev), 1);
   bump(master, now);
@@ -596,7 +600,7 @@ export async function googleScoped(api: GApi, base: string, id: string, scope: E
     return (await api(url, { method: 'PATCH', body, signal })) as GEvent;
   }
   // Following: the old series ends; a new one starts at this time (moved), with the later EXDATEs.
-  const before = hasCount(rrule!) ? timesBefore(gMs(master.start), rrule!.replace(/^RRULE:/i, ''), occ.ms) : 0;
+  const before = hasCount(rrule!) ? timesBefore(gMs(master.start), rrule!.replace(/^RRULE:/i, ''), occ.ms, master.start?.dateTime ? (master.start.timeZone ?? tz) : undefined) : 0;
   await api(url, { method: 'PATCH', body: { recurrence: ending() }, signal });
   const len = gMs(master.end) - gMs(master.start);
   const origStart: GTime = orig?.date ? { date: orig.date } : { dateTime: `${wallOf(occ.ms, master.start?.timeZone ?? tz)}:00`, timeZone: master.start?.timeZone ?? tz };

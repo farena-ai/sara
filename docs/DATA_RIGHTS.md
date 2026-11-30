@@ -60,7 +60,8 @@ on (it can't be released until the pin goes); `personDelete: false` refuses per-
 
 ## Not covered
 
-Business instances keep shared messages and documents without any delete path today, so nothing there
-can be lost; retention and per-person export of those is BACKLOG. Team pages (C16) have their own
+Business instances delete shared chats, documents and activity lines only through a retention rule an
+organization administrator saved (BUSINESS.md → Retention, sharing and a member who leaves), paused by a
+legal hold; per-person export covers them too (T184). Team pages (C16) have their own
 per-workspace legal hold and per-person page export/delete: BUSINESS.md → Team pages. Backups made
 before a deletion still contain the data until they rotate out (Privacy & system → Backups).

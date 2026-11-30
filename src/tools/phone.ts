@@ -72,7 +72,7 @@ export function createPhoneTools(app: AppContext): Tool[] {
         ctx.showModel(up.id);
         return `${what} It's attached for you to look at, and on your reply for him.`;
       }
-      const described = await ctx.describeImage?.({ mime: r.image.mime, data: r.image.data.toString('base64') }).catch(() => undefined);
+      const described = await ctx.describeImage?.({ mime: r.image.mime, data: r.image.data.toString('base64') }, kind === 'camera' ? 'picture' : 'screen').catch(() => undefined);
       if (described) return `${what} Your model can't see pictures, so the picture model described it:\n${described}`;
       return `${what} Your model can't see pictures and no picture model is set, so you can't tell what is in it; say so honestly. It's on your reply for him.`;
     },

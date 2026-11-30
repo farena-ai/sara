@@ -31,7 +31,7 @@ function vec(s: string): Float32Array {
   n = Math.sqrt(n);
   return v.map((x) => x / n);
 }
-const target: EmbedTarget = { config: { id: 'e', label: 'E', kind: 'openai-compatible', baseUrl: 'http://x/v1', local: true }, model: 'fake-embed' };
+const target: EmbedTarget = { config: { id: 'e', label: 'E', kind: 'openai-compatible', baseUrl: 'http://x/v1', local: true }, model: 'nomic-embed-text' };
 const tool = (name: string, description: string): Tool => ({ spec: { name, description, parameters: { type: 'object' } }, defaultPermission: 'auto', summarize: () => name, run: async () => 'ok' }) as Tool;
 const TOOLS = [
   tool('time_start', 'Start a timer for work. Track hours.'),

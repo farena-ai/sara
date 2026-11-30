@@ -34,6 +34,26 @@ the answers, lines them up for you to pick). She can also write her own plan for
 - A budget stops her before anything that would cost more; a deadline stops the errand when it
   passes. Either way you get a summary of what was done and what wasn't.
 
+## Booking to the end
+
+"Find me a plumber who can come Thursday and book it": she reads the service (plumber) and the day
+(Thursday) from your words, finds three places, you pick one, she asks them for a booking (you approve
+the exact email, and can change its words first), waits for their answer, shows you the times they
+offered to pick from, confirms that time with them (another OK on the exact email) and puts it in your
+**Planner** as a to-do at that time. Booked on a call or on their page instead? Your note ("booked for
+Thursday 9 AM") gives the time, and nothing is confirmed by email.
+
+"Get three quotes for the car insurance": insurance, loans and phone plans are looked for online, not
+nearby. One OK sends the request to each provider on their own; she waits for every answer, reads the
+price from each and lines them up for you to choose. Buying the policy stays with you.
+
+No mailbox connected: the card shows the exact email to send yourself; tap Done, and when they answer,
+tell her what they said: the times and price are read from your note.
+
+The end summary lists what was done, each answer with its price, your choice and the booked time, and
+it also goes back to the chat you started the errand from. Open errands show on Today, in Waiting on
+you and at the top of the Planner's To-do tab.
+
 ## Waiting for answers
 
 A reply in the thread (or from the person she wrote to) advances the errand and is summarized; the

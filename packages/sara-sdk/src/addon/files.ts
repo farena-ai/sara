@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { SDK_BRAND } from '../brand.ts';
 
 export interface AddonFile {
   path: string;
@@ -25,7 +26,7 @@ export function readAddonFiles(dir: string): AddonFile[] {
       const p = join(abs, name);
       const r = rel ? `${rel}/${name}` : name;
       const st = lstatSync(p);
-      if (st.isSymbolicLink()) throw new Error(`${r} is a link; Sara refuses links in an add-on.`);
+      if (st.isSymbolicLink()) throw new Error(`${r} is a link; ${SDK_BRAND} refuses links in an add-on.`);
       if (st.isDirectory()) walk(p, r, depth + 1);
       else if (st.isFile()) out.push({ path: r, data: readFileSync(p) });
     }

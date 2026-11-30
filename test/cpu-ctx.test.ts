@@ -83,9 +83,9 @@ test('a daemon that runs the model on the processor (/api/ps size_vram 0): 8k, a
   longChat(app, conv.id, 60);
   await drain(runTurn(app, conv.id, 'hello', new AbortController().signal));
   assert.ok(o.state.psCalls >= 1, 'Sara asked the daemon where its models run');
-  // Asked for 8k; the prompt check may raise one step (16k) when her instructions and tools alone fill 8k (3.67:
-  // the planner tools grew). Never the 32k of 3.4.1.
-  assert.ok([8_192, 16_384].includes((o.chats[0].options as { num_ctx: number }).num_ctx), 'not the 32k of 3.4.1');
+  // Asked for 8k, and it stays 8k: her instructions and the short tool list are sized to it (T174,
+  // src/small-prompt.ts), so the prompt check has no reason to raise it. Never the 32k of 3.4.1.
+  assert.equal((o.chats[0].options as { num_ctx: number }).num_ctx, 8_192);
   const b = historyBudgetFor(app, conv);
   assert.equal(b.numCtx, 8_192);
   assert.equal(b.hardware, 'cpu');

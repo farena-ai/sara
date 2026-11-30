@@ -1,5 +1,6 @@
 import { recoveryMode } from './recovery.ts';
 import { installTeamControl } from './team-schema.ts';
+import { installShareControl } from './share-schema.ts';
 import { appendAudit } from './audit.ts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
@@ -52,6 +53,7 @@ export class BusinessControlStore {
       );
     `);
     installTeamControl(this.database);
+    installShareControl(this.database);
     if (!recoveryMode(this.database)) this.bootstrapAdministrator();
   }
   /** Synchronous write lock; all authority checks and invariant checks occur inside it. */

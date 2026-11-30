@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { test, type TestContext } from 'node:test';
 import { OwnerAuth } from '../src/auth.ts';
 import { runTurn } from '../src/chat.ts';
@@ -14,6 +15,7 @@ import { billingOf } from '../src/usage.ts';
 import { WhatsNewSeen } from '../src/whats-new.ts';
 import { EVAL_JOBS, evalPage, resultLine } from '../scripts/eval-all.ts';
 import { makeApp, ROOT, tempDir, text } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
 
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 
@@ -85,7 +87,7 @@ test("A1 What's new: a member has no Worked / Did not work", async (t) => {
   assert.equal(all.json.tried, undefined);
 });
 
-test("A1 What's new: a damaged file reads as nothing tried; the page has the two buttons for the owner only", () => {
+test("A1 What's new: a damaged file reads as nothing tried; the page has the two buttons for the owner only", async (t) => {
   const { dir, cleanup } = tempDir();
   try {
     const s = new WhatsNewSeen(dir);
@@ -97,14 +99,40 @@ test("A1 What's new: a damaged file reads as nothing tried; the page has the two
   } finally {
     cleanup();
   }
-  const js = read('web/whats-new.js');
-  assert.match(js, /if \(!ctx\.member\) \{\n    const was = view\?\.tried\?\.\[i\.id\];/);
-  assert.match(js, /t\('Worked'\)/);
-  assert.match(js, /t\('Did not work'\)/);
+  // T183: the page run with a fake document (not whats-new.js's text): the owner gets Worked / Did not work
+  // (his earlier answer pressed), a click is kept on the server; a member gets neither.
+  const { installFakeDom, el, settle, hookWebIdentity } = await import('./helpers/fake-dom.ts');
+  hookWebIdentity();
+  const w = installFakeDom();
+  const realFetch = globalThis.fetch;
+  t.after(() => {
+    w.restore();
+    globalThis.fetch = realFetch;
+  });
+  const d = w.document;
+  d.body.append(el(d, 'dialog', { id: 'whats-new' }, el(d, 'h2', { id: 'wn-title' }), el(d, 'p', { id: 'wn-lead' }), el(d, 'div', { id: 'wn-list' }), el(d, 'input', { id: 'wn-auto', type: 'checkbox' }), el(d, 'button', { id: 'wn-ok' })));
+  const posted: unknown[] = [];
+  const view = { version: '3.67.0', show: false, releases: [{ version: '3.67.0', items: [{ id: 'quota', kind: 'new', text: 'Quota meters' }] }], tried: { quota: { ok: true, at: '2026-11-30T00:00:00Z' } } };
+  globalThis.fetch = (async (url: string, init?: { method?: string; body?: string }) => {
+    if (init?.method === 'POST') posted.push([url, JSON.parse(init.body ?? '{}')]);
+    return new Response(JSON.stringify(view), { status: 200 });
+  }) as typeof fetch;
+  const wn = await import(pathToFileURL(join(ROOT, 'web', 'whats-new.js')).href);
+  const buttons = () => d.querySelectorAll('#wn-list .wn-tried-btn');
+  await wn.initWhatsNew({ member: false });
+  await wn.openWhatsNew({ fromHelp: true });
+  assert.deepEqual(buttons().map((b) => [b.textContent, b.getAttribute('aria-pressed')]), [['Worked', 'true'], ['Did not work', 'false']]);
+  buttons()[1]!.click();
+  await settle();
+  assert.deepEqual(posted, [['/api/whats-new/tried', { id: 'quota', ok: false }]]);
+  await wn.initWhatsNew({ member: true });
+  await wn.openWhatsNew({ fromHelp: true });
+  assert.equal(d.querySelectorAll('#wn-list .wn-item').length, 1, 'a member sees the page');
+  assert.deepEqual(buttons(), [], 'but not the owner’s buttons');
   assert.match(read('web/hub.css'), /\.wn-tried-btn\.on \{/);
 });
 
-test('C11 tool pinning: a tool that changed after it was first seen asks again, once; a removed server is forgotten', () => {
+test('C11 tool pinning: a tool that changed after it was first seen asks again, once; a removed server is forgotten', async (t) => {
   const { dir, cleanup } = tempDir();
   try {
     const reg = new ToolRegistry();
@@ -145,7 +173,24 @@ test('C11 tool pinning: a tool that changed after it was first seen asks again, 
     cleanup();
   }
   assert.match(read('src/tools/mcp.ts'), /\$\{MCP_CHANGED_NOTE\} /);
-  assert.match(read('src/routes/admin.ts'), /app\.mcp\?\.pins\.forget\(mcpToolName\(b, ''\)\);/);
+  // T183: removing the server in Settings (DELETE /api/mcp/<name>, asked, not admin.ts's text) forgets what its
+  // tools said about themselves: added again later, a tool is new, not "changed".
+  const srv = await routeServer(t, {
+    setup: (app) => {
+      app.settings.update({ mcpServers: [{ name: 'words', command: 'node', args: [] }] } as never);
+      app.mcp = new McpManager(app.tools, { dataDir: app.dataDir, sandbox: { mode: 'none', network: false, detail: 'test' }, secrets: () => ({}) }) as never;
+    },
+  });
+  const pinned = mcpToolName('words', 'lookup');
+  const other = mcpToolName('other', 'lookup');
+  const mcp = srv.app.mcp as unknown as McpManager;
+  mcp.pins.see(pinned, 'first');
+  mcp.pins.see(other, 'first');
+  assert.equal((await srv.call('/mcp/words', { method: 'DELETE' })).status, 200);
+  const after = new McpPins(srv.app.dataDir);
+  after.see(pinned, 'second');
+  after.see(other, 'second');
+  assert.deepEqual([...after.changed], [other], 'only the removed server is forgotten');
 });
 
 test('C3 thinking per conversation: a chat keeps its own level; unset follows Settings; the turn asks the model for it', async (t) => {

@@ -24,6 +24,10 @@ import { BusinessPages } from './pages.ts';
 import { createBusinessPagesRouter } from './page-routes.ts';
 import { BusinessTeam } from './team.ts';
 import { createBusinessTeamRouter } from './team-routes.ts';
+import { BusinessRetention } from './retention.ts';
+import { BusinessShares } from './shares.ts';
+import { createBusinessShareRouter } from './share-routes.ts';
+import { everyJob } from '../tick-jobs.ts';
 import { envMode } from '../private-local.ts';
 import { BusinessSso } from './sso.ts';
 import { SSO_BINDING_COOKIE, ssoRoutes } from './sso-routes.ts';
@@ -99,6 +103,11 @@ export function createBusinessRuntime(options: { profile: BusinessProfile; origi
     const writes = createBusinessWriteRouter({ control, chat, documents, models, events: workspaceEvents, body, json });
     const pages = new BusinessPages({ profile: options.profile, control, workspaces });
     const pageRoutes = createBusinessPagesRouter({ control, pages, events: workspaceEvents, body, json });
+    // T184: retention rules (one pass an hour; nothing without a rule, nothing while held) and sharing.
+    const retention = new BusinessRetention({ profile: options.profile, control });
+    const shares = new BusinessShares({ profile: options.profile, control });
+    const shareRoutes = createBusinessShareRouter({ profile: options.profile, control, retention, shares, pages, events: workspaceEvents, body, json });
+    const retentionJob = everyJob('business retention', 3_600_000, () => lifecycle.run(async () => { if (!recoveryMode(control.database)) retention.runAll(); }).catch(() => {}));
     const teamRoutes = createBusinessTeamRouter({ control, team: new BusinessTeam({ control, workspaces }), events: workspaceEvents, body, json });
     const server = createServer((req, res) => {
       aliasHeaders(req); // T128: x-noetrel-* is read as x-sara-*
@@ -136,7 +145,7 @@ export function createBusinessRuntime(options: { profile: BusinessProfile; origi
         if (path === '/api/business/org/audit' || path === '/api/business/org/audit.csv' || path === '/api/business/org/audit.json' || BUSINESS_USAGE_PATHS.includes(path)) allowed.add(path);
         if (path === '/api/business/scim/config' || path === '/api/business/scim/token') allowed.add(path);
         if (['/api/business/sso/status', '/api/business/sso/start', '/api/business/sso/config', '/api/business/sso/test', '/api/business/sso/test-result'].includes(path)) allowed.add(path);
-        if (!allowed.has(path) && !management.matches(path) && !content.matches(path) && !writes.matches(path) && !pageRoutes.matches(path) && !teamRoutes.matches(path)) return json(res, 404, { error: 'Not found.' });
+        if (!allowed.has(path) && !management.matches(path) && !content.matches(path) && !writes.matches(path) && !pageRoutes.matches(path) && !teamRoutes.matches(path) && !shareRoutes.matches(path)) return json(res, 404, { error: 'Not found.' });
         if (req.method !== 'GET' && (req.method !== 'POST' || req.headers.origin !== origin)) return json(res, 403, { error: 'Origin denied.' });
         const cookies = (req.headers.cookie ?? '').split(';').map(s => s.trim()).filter(s => s.startsWith(`${BUSINESS_COOKIE}=`));
         const principal = cookies.length === 1 ? auth.principal(cookies[0].slice(BUSINESS_COOKIE.length + 1)) : undefined;
@@ -146,6 +155,7 @@ export function createBusinessRuntime(options: { profile: BusinessProfile; origi
         if (writes.matches(path) && (req.method === 'POST' || path.endsWith('/model-policy'))) return writes.handle(req, res, path, principal);
         if (pageRoutes.matches(path)) return pageRoutes.handle(req, res, path, principal);
         if (teamRoutes.matches(path)) return teamRoutes.handle(req, res, path, principal);
+        if (shareRoutes.matches(path)) return shareRoutes.handle(req, res, path, principal);
         if (content.matches(path)) return content.handle(req, res, path, principal);
         if (management.matches(path)) return management.handle(req, res, path, principal);
         if (path === '/api/business/org/audit' && req.method === 'GET') {
@@ -235,13 +245,13 @@ export function createBusinessRuntime(options: { profile: BusinessProfile; origi
     const closeServer = server.close.bind(server);
     server.close = callback => {
       // Node waits for active SSE responses; end them before asking its server to drain.
-      lifecycle.closeAdmission(); chat.close(); workspaceEvents.close(); sso.close(); return closeServer(callback);
+      lifecycle.closeAdmission(); retentionJob.stop(); chat.close(); workspaceEvents.close(); sso.close(); return closeServer(callback);
     };
     sso.startTimer();
     let closing: Promise<void> | undefined;
-    return { sso, scim, configureModels: (input: unknown, keys: Record<string, string> = {}) => configureBusinessModels(options.profile, input, keys, writer), backup: (file: string, passphrase: string) => createBusinessBackup(options.profile, control, file, passphrase), lifecycle, audit, server, auth, identities, control, policy: control.policy, workspaces, retrieval, events: workspaceEvents, budget, models, documents, chat, pages, origin, close(): Promise<void> {
+    return { sso, scim, configureModels: (input: unknown, keys: Record<string, string> = {}) => configureBusinessModels(options.profile, input, keys, writer), backup: (file: string, passphrase: string) => createBusinessBackup(options.profile, control, file, passphrase), lifecycle, audit, server, auth, identities, control, policy: control.policy, workspaces, retrieval, events: workspaceEvents, budget, models, documents, chat, pages, retention, shares, origin, close(): Promise<void> {
       if (closing) return closing;
-      lifecycle.closeAdmission(); unsubscribeAuth(); chat.close(); workspaceEvents.close(); sso.close();
+      lifecycle.closeAdmission(); retentionJob.stop(); unsubscribeAuth(); chat.close(); workspaceEvents.close(); sso.close();
       closing = (async () => {
         await sso.closing();
         if (server.listening) {

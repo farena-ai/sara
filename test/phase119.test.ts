@@ -21,6 +21,7 @@ import { buildToday } from '../src/today.ts';
 import type { Tool } from '../src/tools/types.ts';
 import { Store } from '../src/store.ts';
 import { call, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
 
 const SARA_VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const START = new Date('2026-11-01T15:00:00Z');
@@ -577,7 +578,7 @@ test('the offer in a chat app: a button row; 1 makes it, 0 declines for good; a 
   assert.equal(pickupsFor(s3.app)!.candidates(s3.dc.id).length, 1);
 });
 
-test('never across the line: rooms, partners, groups, A2A, private, archived, ended, adult into non-adult, other apps; members; another companion', (t) => {
+test('never across the line: rooms, partners, groups, A2A, private, archived, ended, adult into non-adult, other apps; members; another companion', async (t) => {
   const s = setup(t);
   const { app } = s;
   const pk = pickupsFor(app)!;
@@ -605,7 +606,10 @@ test('never across the line: rooms, partners, groups, A2A, private, archived, en
   assert.equal(pickupsFor(offApp), undefined, 'off the record: none');
   const memberApp = { ...app, member: { id: 'm' } } as unknown as TestApp;
   assert.equal(pickupsFor(memberApp), undefined, 'members: none (the routes answer 401)');
-  assert.match(readFileSync(join(ROOT, 'src', 'routes', 'recall.ts'), 'utf8'), /ctx\.opts\.member[\s\S]{0,200}HttpError\(401/);
+  // T183: the routes asked as a member (not recall.ts's text): pick up here answers 401, the list 403 (owner-only family).
+  const asMember = await routeServer(t, { mode: 'member' });
+  assert.equal((await asMember.call('/conversations/c1/pickup', { method: 'POST', body: {} })).status, 401);
+  assert.equal((await asMember.call('/pickup')).status, 403);
   // With Adult mode on, an adult chat carries into his own normal chat (elsewhereNote's rule).
   app.settings.update({ adult: { enabled: true, confirmedAt: START.toISOString() } } as never);
 });

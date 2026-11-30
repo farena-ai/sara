@@ -18,8 +18,9 @@ import { CompanionSettings } from '../src/companions.ts';
 import { createSaraServer } from '../src/server.ts';
 import { SettingsStore, usePathOf } from '../src/settings.ts';
 import { loadTitleSet } from '../src/title-evals.ts';
-import { sentenceCase, titlePrompt } from '../src/titles.ts';
-import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { retitle, sentenceCase, titlePrompt } from '../src/titles.ts';
+import { UsageStore } from '../src/usage.ts';
+import { makeApp, ROOT, tempDir, text } from './helpers.ts';
 
 const web = (f: string) => readFileSync(join(ROOT, 'web', f), 'utf8');
 const LANGS = ['es', 'fr', 'de', 'pt-BR', 'it'];
@@ -278,8 +279,8 @@ test('114b.7 F2: the check-in notice folds into the last step (same text, same t
   const app = ['app.js', 'settings-nav.js', 'tours.js', 'setup-wizard.js'].map((f) => web(f)).join('\n');
   assert.match(app, /function suStepFour\(\) \{[^]*?foldFirstRun\(\$\('#su-checkin'\)\);/);
   assert.match(app, /async function suFinish\(\) \{\n\s*await api\('\/setup\/done', \{ method: 'POST', body: \{\} \}\);\n[^]*?unfoldFirstRun\(\);/);
-  // The server still blocks the first check-in until the notice was shown (Phase 113).
-  assert.match(readFileSync(join(ROOT, 'src', 'routes', 'hub.ts'), 'utf8'), /if \(body\.action === 'shown' && !st\.noticeShownAt\) hub\.state\.update\(\{ noticeShownAt: now \}\);/);
+  // The server still blocks the first check-in until the notice was shown (Phase 113): checked on the route
+  // in test/phase113.test.ts ('the routes: …'), not here as hub.ts's text (T183).
 });
 
 test('114b.8 the page rules: tips ≤ 260 in every language, translations, no inline style, 44 px, sw bumped, help updated', () => {
@@ -304,7 +305,7 @@ test('114b.8 the page rules: tips ≤ 260 in every language, translations, no in
   assert.match(help, /what you will mostly do with her: <em>Company<\/em>, <em>Coding<\/em> or <em>Both<\/em>/);
 });
 
-test('114b.9 F14: casual titles: the prompt asks for 3-5 words in sentence case; a Title Case answer is turned into sentence case (names kept, German left alone)', (t) => {
+test('114b.9 F14: casual titles: the prompt asks for 3-5 words in sentence case; a Title Case answer is turned into sentence case (names kept, German left alone)', async (t) => {
   assert.equal(sentenceCase('Introduction To Assistant Capabilities', 'en'), 'Introduction to assistant capabilities');
   assert.equal(sentenceCase('Trip To Paris With Mia', 'en', 'we fly to Paris next week with Mia.'), 'Trip to Paris with Mia', 'names from the talk keep their capital');
   assert.equal(sentenceCase('Fixing The GitHub API Tests', 'en'), 'Fixing the GitHub API tests');
@@ -333,5 +334,14 @@ test('114b.9 F14: casual titles: the prompt asks for 3-5 words in sentence case;
   const conv = app.store.createConversation({});
   const { system } = titlePrompt(app, conv, [], 'en');
   assert.match(system, /short, casual title of 3 to 5 words .* in sentence case \(only the first word and names start with a capital\)/);
-  assert.match(readFileSync(join(ROOT, 'src', 'titles.ts'), 'utf8'), /if \(out && out !== 'SAME'\) out = sentenceCase\(out, lang, /);
+  // T183: a real retitle (not titles.ts's source text): the model answers in Title Case and the title is
+  // kept in sentence case, with the name from the talk.
+  app.settings.update({ providers: [{ id: 'l', label: 'Local', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:9/v1', local: true, defaultModel: 'local-m' }], defaultProviderId: 'l', defaultModel: 'local-m', disclosureAcceptedAt: '2026-11-01T15:00:00Z' } as never);
+  app.usage = new UsageStore(app.store.db);
+  app.store.addMessage(conv.id, 'user', 'We fly to Paris next week, can you help me plan the trip?');
+  app.store.addMessage(conv.id, 'assistant', 'Happy to. How many days?');
+  app.script.push(text('Planning The Trip To Paris'));
+  const r = await retitle(app, conv.id, { now: true });
+  assert.equal(r.changed, true);
+  assert.equal(app.store.getConversation(conv.id)!.title, 'Planning the trip to Paris');
 });

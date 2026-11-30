@@ -690,6 +690,10 @@ export class TurnTools {
     for (const name of names) { this.#byName.delete(name); this.offered.delete(name); }
     for (let i = this.eligible.length - 1; i >= 0; i--) if (names.has(this.eligible[i].spec.name)) this.eligible.splice(i, 1);
   }
+  /** T174: no longer offered (still eligible: listed in the directory, loadable with find_tools). */
+  leaveOut(names: string[]): void {
+    for (const n of names) if (n !== FIND_TOOLS) this.offered.delete(n);
+  }
   isOffered(name: string): boolean {
     return !this.lean || this.offered.has(name);
   }

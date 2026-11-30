@@ -4,6 +4,7 @@ import { renderScimSettings } from './business-scim.js';
 import { renderUsageReport } from './business-usage.js';
 import { renderAuditExport } from './business-audit-export.js';
 import { renderPagesAdmin } from './business-pages.js';
+import { renderRetentionAdmin } from './business-retention.js';
 const element = (tag, text) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node; };
 const roles = { manager: () => t('Manager'), contributor: () => t('Contributor'), viewer: () => t('View only'), orgadmin: () => t('Organization administrator'), user: () => t('User') };
 export const roleName = role => roles[role]?.() || t('No access');
@@ -43,6 +44,7 @@ export async function renderManagement({ kind, api, workspace, workspaceName, or
       'scim.configure': t('Provisioning turned on or off'), 'scim.token': t('Provisioning token created'), 'scim.user.create': t('Account provisioned'), 'scim.user.update': t('Provisioned account updated'),
       'scim.user.deactivate': t('Provisioned account disabled'), 'scim.user.delete': t('Provisioned account removed'), 'scim.group': t('Provisioned group changed'), 'scim.refused': t('Provisioning request refused'), 'usage.export': t('Usage report downloaded'),
       'page.create': t('Team page created'), 'page.edit': t('Team page edited'), 'page.delete': t('Team page deleted'), 'page.comment': t('Page comment added'), 'page.resolve': t('Page comment resolved or reopened'), 'page.person.delete': t('A person’s page comments deleted'), 'content.hold': t('Legal hold turned on or off'),
+      'retention.set': t('Retention rule changed'), 'retention.delete': t('Items deleted by a retention rule'), 'sharing.set': t('Sharing outside the workspace turned on or off'), 'share.create': t('Chat or document shared with a colleague'), 'share.revoke': t('Share ended'), 'share.comment': t('Comment on a shared item'), 'share.edit': t('Shared document edited'), 'person.export': t('A person’s data downloaded'),
     };
     host.append(element('p', t('Latest 100 metadata events. Message and document contents are not included.')));
     for (const row of rows) {
@@ -77,6 +79,7 @@ export async function renderManagement({ kind, api, workspace, workspaceName, or
     await renderUsageReport({ api, host, run, current }); if (!current()) return;
     await renderAuditExport({ host }); if (!current()) return;
     await renderPagesAdmin({ api, host, run, current, users: rows.map(row => ({ id: row.id, name: row.name })) }); if (!current()) return;
+    await renderRetentionAdmin({ api, host, run, current, users: rows.map(row => ({ id: row.id, name: row.name })) }); if (!current()) return;
   } else {
     const guidance = element('section'); guidance.className = 'step-guidance'; guidance.append(element('h3', t('Next steps for workspace managers')), element('p', t('First ask an organization administrator to invite new accounts. Then choose an active colleague below and send a private invitation for this workspace and role. The colleague accepts while signed in.')), element('p', t('Review the listed audience before sharing. Model configuration and backup recovery belong to the host operator; workspace management does not grant operator access.'))); host.append(guidance);
     host.append(element('p', t('Managers control only this workspace. Invite an existing active colleague or adjust a listed member.')));

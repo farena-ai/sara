@@ -8,12 +8,13 @@
 'use strict';
 const vscode = require('vscode');
 const P = require('./profiles.js');
+const { BRAND } = P;
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
 const TOKEN_KEY = 'sara.deviceToken';
-const VERSION = '1.67.0';
+const VERSION = '1.68.0';
 /** Files that are never sent (env files, keys, credentials). */
 const SECRET_FILE = /(^\.env($|\.)|^\.npmrc$|^\.netrc$|^id_(rsa|dsa|ecdsa|ed25519)|\.(pem|key|p12|pfx|jks|keystore|kdbx|asc|gpg)$|^credentials(\.\w+)?$|secret|password|\.tfstate$)/i;
 
@@ -160,7 +161,7 @@ class SaraClient {
   async request(p, init = {}) {
     const profile = init.server ? undefined : await this.profile();
     const server = init.server || (profile && profile.url);
-    if (!server) throw new Error('Add your Sara server first: run "Sara: Sign in".');
+    if (!server) throw new Error(`Add your ${BRAND} server first: run "${BRAND}: Sign in".`);
     // A profile's token only ever goes to that profile's own address.
     const token = init.noAuth || init.server ? undefined : P.tokenFor(profile, server);
     const headers = { 'user-agent': `SaraVSCode/${VERSION} (${os.platform()})` };
@@ -186,7 +187,7 @@ class SaraClient {
       /* not JSON */
     }
     if (!res.ok) {
-      const err = new Error(res.status === 401 ? 'Not signed in (or this editor was signed out). Run "Sara: Sign in".' : data.error || `HTTP ${res.status}`);
+      const err = new Error(res.status === 401 ? `Not signed in (or this editor was signed out). Run "${BRAND}: Sign in".` : data.error || `HTTP ${res.status}`);
       err.status = res.status;
       throw err;
     }
@@ -215,9 +216,9 @@ class SaraPanel {
     // from the page (the extension talks to the server, the page only shows what it's given).
     view.webview.html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${view.webview.cspSource}; script-src 'nonce-${nonce}'; img-src ${view.webview.cspSource}; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${css}"><title>Sara</title></head>
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${css}"><title>${BRAND}</title></head>
 <body><div id="status" class="status" role="status"></div><div id="log" class="log" aria-live="polite"></div>
-<form id="composer" class="composer"><textarea id="input" rows="3" placeholder="Message Sara (Enter sends, Shift+Enter for a new line)"></textarea>
+<form id="composer" class="composer"><textarea id="input" rows="3" placeholder="Type a message (Enter sends, Shift+Enter for a new line)"></textarea>
 <div class="row"><button id="send" type="submit">Send</button><button id="stop" type="button" class="ghost" hidden>Stop</button><button id="new" type="button" class="ghost">New conversation</button><button id="signin" type="button" class="ghost" hidden>Sign in</button><button id="switch" type="button" class="ghost" hidden>Switch server</button></div></form>
 <script nonce="${nonce}" src="${js}"></script></body></html>`;
     view.webview.onDidReceiveMessage((m) => void this.onMessage(m));
@@ -232,7 +233,7 @@ class SaraPanel {
   async refresh() {
     const p = await this.client.profile();
     const token = await this.client.token();
-    if (!token || !p) return this.post({ type: 'state', signedIn: false, server: p ? p.url : '' });
+    if (!token || !p) return this.post({ type: 'state', brand: BRAND, signedIn: false, server: p ? p.url : '' });
     try {
       const me = await this.client.json('/device/whoami');
       this.companion = me.companion || 'Sara';
@@ -241,9 +242,9 @@ class SaraPanel {
       const next = P.rename(state, p.id, this.companion, { herName: true });
       if (JSON.stringify(next) !== JSON.stringify(state)) await this.client.servers.save(next);
       const now = P.active(next);
-      this.post({ type: 'state', signedIn: true, server: p.url, serverName: now ? now.name : p.name, servers: next.servers.length, companion: this.companion, device: me.device && me.device.label });
+      this.post({ type: 'state', brand: BRAND, signedIn: true, server: p.url, serverName: now ? now.name : p.name, servers: next.servers.length, companion: this.companion, device: me.device && me.device.label });
     } catch (err) {
-      this.post({ type: 'state', signedIn: false, server: p.url, error: err.message });
+      this.post({ type: 'state', brand: BRAND, signedIn: false, server: p.url, error: err.message });
     }
   }
 
@@ -304,7 +305,7 @@ class SaraPanel {
     if (this.busy) return this.post({ type: 'error', message: 'She is still answering. Press Stop first.' });
     await vscode.commands.executeCommand('sara.chat.focus');
     const token = await this.client.token();
-    if (!token) return this.post({ type: 'error', message: 'Sign in first: run "Sara: Sign in".' });
+    if (!token) return this.post({ type: 'error', message: `Sign in first: run "${BRAND}: Sign in".` });
     const ctl = new AbortController();
     this.busy = { ctl, convId: undefined };
     try {
@@ -317,7 +318,7 @@ class SaraPanel {
       const res = await this.client.request(`/conversations/${encodeURIComponent(convId)}/messages`, { body: { content }, signal: ctl.signal });
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(res.status === 401 ? 'Not signed in (or this editor was signed out). Run "Sara: Sign in".' : data.error || `HTTP ${res.status}`);
+        throw new Error(res.status === 401 ? `Not signed in (or this editor was signed out). Run "${BRAND}: Sign in".` : data.error || `HTTP ${res.status}`);
       }
       this.post({ type: 'start', name: this.companion });
       for await (const ev of sseEvents(res.body)) {
@@ -349,7 +350,7 @@ class SaraPanel {
 async function signIn(context, client, panel, opts = {}) {
   const current = await client.profile();
   const server = normalizeServer(
-    (await vscode.window.showInputBox({ title: opts.adding ? 'Sara: Add a server' : 'Sara: Sign in', prompt: "Your Sara server's address (each server keeps its own sign-in)", value: opts.adding || !current ? 'https://' : current.url, ignoreFocusOut: true, validateInput: (v) => (/^https?:\/\/[^/\s]+/i.test(v.trim()) ? undefined : 'An address like https://sara.example.com') })) || '',
+    (await vscode.window.showInputBox({ title: opts.adding ? `${BRAND}: Add a server` : `${BRAND}: Sign in`, prompt: `Your ${BRAND} server's address (each server keeps its own sign-in)`, value: opts.adding || !current ? 'https://' : current.url, ignoreFocusOut: true, validateInput: (v) => (/^https?:\/\/[^/\s]+/i.test(v.trim()) ? undefined : 'An address like https://sara.example.com') })) || '',
   );
   if (!server) return;
   const name = `VS Code on ${os.platform() === 'win32' ? 'Windows' : os.platform() === 'darwin' ? 'Mac' : 'Linux'} (${os.hostname().slice(0, 30)})`;
@@ -357,14 +358,14 @@ async function signIn(context, client, panel, opts = {}) {
   try {
     start = await client.json('/device/start', { body: { name }, server });
   } catch (err) {
-    return vscode.window.showErrorMessage(`Sara: ${err.message}`);
+    return vscode.window.showErrorMessage(`${BRAND}: ${err.message}`);
   }
   panel.post({ type: 'notice', text: `Approve the code ${start.code} in ${start.approveIn}, or open ${start.verifyUrl} where you're signed in and type the code.` });
   const open = 'Open the approval page';
-  void vscode.window.showInformationMessage(`Sara: approve the code ${start.code} on ${P.hostOf(server)} (Settings → Devices and sign-in).`, open).then((pick) => {
+  void vscode.window.showInformationMessage(`${BRAND}: approve the code ${start.code} on ${P.hostOf(server)} (Settings → Devices and sign-in).`, open).then((pick) => {
     if (pick === open) void vscode.env.openExternal(vscode.Uri.parse(start.verifyUrl));
   });
-  await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Sara: waiting for you to approve ${start.code}…`, cancellable: true }, async (_p, cancel) => {
+  await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `${BRAND}: waiting for you to approve ${start.code}…`, cancellable: true }, async (_p, cancel) => {
     const until = Date.parse(start.expiresAt);
     while (Date.now() < until && !cancel.isCancellationRequested) {
       await new Promise((r) => setTimeout(r, Math.max(1, start.interval || 2) * 1000));
@@ -375,11 +376,11 @@ async function signIn(context, client, panel, opts = {}) {
         await client.servers.save(P.upsert(await client.servers.load(), { url: server, token: body.token, deviceId: body.deviceId }));
         await panel.refresh();
         const p = await client.profile();
-        void vscode.window.showInformationMessage(`Sara: signed in to ${p ? p.name : server}. ${(await client.servers.load()).servers.length > 1 ? 'Switch servers from the status bar.' : ''}`);
+        void vscode.window.showInformationMessage(`${BRAND}: signed in to ${p ? p.name : server}. ${(await client.servers.load()).servers.length > 1 ? 'Switch servers from the status bar.' : ''}`);
         return;
       }
-      if (body.status === 'denied') return void vscode.window.showWarningMessage('Sara: the sign-in was denied.');
-      if (res.status === 410) return void vscode.window.showWarningMessage('Sara: the code expired. Run "Sara: Sign in" again.');
+      if (body.status === 'denied') return void vscode.window.showWarningMessage(`${BRAND}: the sign-in was denied.`);
+      if (res.status === 410) return void vscode.window.showWarningMessage(`${BRAND}: the code expired. Run "${BRAND}: Sign in" again.`);
     }
   });
 }
@@ -392,18 +393,18 @@ async function removeServer(client, panel, id) {
   if (p.token) await fetch(`${p.url}/api/device/logout`, { method: 'POST', headers: { authorization: `Bearer ${p.token}`, 'content-type': 'application/json' }, body: '{}', redirect: 'error' }).catch(() => undefined);
   await client.servers.save(P.remove(await client.servers.load(), id));
   const now = await client.profile();
-  void vscode.window.showInformationMessage(`Sara: signed out of ${p.name}. This editor no longer has a token for it.${now ? ` Now using ${now.name}.` : ''}`);
+  void vscode.window.showInformationMessage(`${BRAND}: signed out of ${p.name}. This editor no longer has a token for it.${now ? ` Now using ${now.name}.` : ''}`);
   void panel.refresh();
 }
 
-/** Sara: Switch server: the saved servers, then Add, Rename and Remove. */
+/** Noetrel: Switch server: the saved servers, then Add, Rename and Remove. */
 async function switchServer(context, client, panel) {
   const state = await client.servers.load();
-  const items = state.servers.map((p) => ({ label: `${p.id === state.active ? '$(check) ' : ''}${p.emoji ? `${p.emoji} ` : ''}${p.name}`, description: P.hostOf(p.url), detail: p.id === state.active ? 'In use: Sara on this server can use the files you send from VS Code' : undefined, id: p.id }));
-  const add = { label: '$(add) Add a Sara…', description: 'sign in to another server', action: 'add' };
+  const items = state.servers.map((p) => ({ label: `${p.id === state.active ? '$(check) ' : ''}${p.emoji ? `${p.emoji} ` : ''}${p.name}`, description: P.hostOf(p.url), detail: p.id === state.active ? `In use: ${BRAND} on this server can use the files you send from VS Code` : undefined, id: p.id }));
+  const add = { label: '$(add) Add a server…', description: `sign in to another ${BRAND} server`, action: 'add' };
   const ren = { label: '$(edit) Rename…', action: 'rename' };
   const rem = { label: '$(trash) Remove a server…', description: 'signs out of that one only', action: 'remove' };
-  const pick = await vscode.window.showQuickPick([...items, add, ...(state.servers.length ? [ren, rem] : [])], { title: 'Sara: Switch server', placeHolder: 'Which Sara should this editor talk to?' });
+  const pick = await vscode.window.showQuickPick([...items, add, ...(state.servers.length ? [ren, rem] : [])], { title: `${BRAND}: Switch server`, placeHolder: 'Which server should this editor talk to?' });
   if (!pick) return;
   if (pick.action === 'add') return signIn(context, client, panel, { adding: true });
   if (pick.action === 'rename' || pick.action === 'remove') {
@@ -428,7 +429,7 @@ function activate(context) {
   const servers = new Servers(context);
   const client = new SaraClient(context, servers);
   const panel = new SaraPanel(context, client);
-  // The status bar: the server in use ("Sara on <server> can use this computer"); click to switch.
+  // The status bar: the server in use ("Noetrel on <server> can use this computer"); click to switch.
   const bar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
   bar.command = 'sara.switchServer';
   const paint = (state) => {
@@ -448,7 +449,7 @@ function activate(context) {
     vscode.commands.registerCommand('sara.switchServer', () => switchServer(context, client, panel)),
     vscode.commands.registerCommand('sara.signOut', async () => {
       const p = await client.profile();
-      if (!p) return void vscode.window.showInformationMessage('Sara: this editor isn\'t signed in to any server.');
+      if (!p) return void vscode.window.showInformationMessage(`${BRAND}: this editor isn't signed in to any server.`);
       await removeServer(client, panel, p.id);
     }),
     vscode.commands.registerCommand('sara.newConversation', async () => {
@@ -457,31 +458,31 @@ function activate(context) {
     }),
     vscode.commands.registerCommand('sara.askSelection', async () => {
       const editor = vscode.window.activeTextEditor;
-      if (!editor) return vscode.window.showWarningMessage('Sara: open a file and select some code first.');
+      if (!editor) return vscode.window.showWarningMessage(`${BRAND}: open a file and select some code first.`);
       const ctx = editorContext(editor, { max: max() });
-      if (ctx.refused) return vscode.window.showWarningMessage(`Sara: ${ctx.refused}`);
-      const q = await vscode.window.showInputBox({ title: 'Ask Sara about the selection', prompt: `Sent with it: ${ctx.summary}`, value: 'What does this do, and is anything wrong with it?', ignoreFocusOut: true });
+      if (ctx.refused) return vscode.window.showWarningMessage(`${BRAND}: ${ctx.refused}`);
+      const q = await vscode.window.showInputBox({ title: `Ask ${panel.companion} about the selection`, prompt: `Sent with it: ${ctx.summary}`, value: 'What does this do, and is anything wrong with it?', ignoreFocusOut: true });
       if (q) await panel.ask(q, ctx);
     }),
     vscode.commands.registerCommand('sara.explainFile', async () => {
       const editor = vscode.window.activeTextEditor;
-      if (!editor) return vscode.window.showWarningMessage('Sara: open a file first.');
+      if (!editor) return vscode.window.showWarningMessage(`${BRAND}: open a file first.`);
       const ctx = editorContext(editor, { max: max(), whole: true });
-      if (ctx.refused) return vscode.window.showWarningMessage(`Sara: ${ctx.refused}`);
+      if (ctx.refused) return vscode.window.showWarningMessage(`${BRAND}: ${ctx.refused}`);
       await panel.ask('Explain this file: what it is for, how it works, and anything that looks wrong.', ctx);
     }),
     vscode.commands.registerCommand('sara.sendToLibrary', async (uri) => {
       const target = uri instanceof vscode.Uri ? uri : vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri;
-      if (!target) return vscode.window.showWarningMessage('Sara: pick a file (right-click it in the Explorer) or open one.');
+      if (!target) return vscode.window.showWarningMessage(`${BRAND}: pick a file (right-click it in the Explorer) or open one.`);
       const name = path.basename(target.fsPath || target.path);
-      if (SECRET_FILE.test(name)) return vscode.window.showWarningMessage(`Sara: ${name} looks like a secret (keys, .env, passwords), so it isn't sent.`);
+      if (SECRET_FILE.test(name)) return vscode.window.showWarningMessage(`${BRAND}: ${name} looks like a secret (keys, .env, passwords), so it isn't sent.`);
       try {
         const bytes = Buffer.from(await vscode.workspace.fs.readFile(target));
         const p = await client.profile();
         const r = await client.json(`/library?${new URLSearchParams({ name, keep: '1' })}`, { bytes });
-        void vscode.window.showInformationMessage(`Sara: ${r.already ? 'already in' : 'added to'} her library on ${p ? p.name : 'your server'}: ${r.doc.name}. She reads it in the background.`);
+        void vscode.window.showInformationMessage(`${BRAND}: ${r.already ? 'already in' : 'added to'} her library on ${p ? p.name : 'your server'}: ${r.doc.name}. She reads it in the background.`);
       } catch (err) {
-        void vscode.window.showErrorMessage(`Sara: ${err.message}`);
+        void vscode.window.showErrorMessage(`${BRAND}: ${err.message}`);
       }
     }),
   );

@@ -112,6 +112,8 @@ export interface ImportResult {
   prices?: number;
   /** T154: items added to "Our moments". */
   moments?: number;
+  /** T179: messages whose kept details (metadata) were not a readable JSON object: stored as they were, skipped when read. */
+  unreadableMeta?: number;
 }
 
 const v = (x: unknown): string | number | null => (x === undefined || x === null ? null : typeof x === 'number' ? x : String(x));
@@ -208,8 +210,11 @@ export function importAll(app: AppContext, data: unknown): ImportResult {
           const parsed: unknown = meta === null ? {} : JSON.parse(String(meta));
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && !Object.hasOwn(parsed, 'importedFrom')) {
             meta = JSON.stringify({ ...parsed, importedFrom: 'sara-export' });
-          }
-        } catch { /* Preserve malformed historical metadata without promoting it. */ }
+          } else if (meta !== null && !(parsed && typeof parsed === 'object' && !Array.isArray(parsed))) r.unreadableMeta = (r.unreadableMeta ?? 0) + 1;
+        } catch {
+          // Preserve malformed historical metadata without promoting it (T179: counted; readers skip it with a note).
+          r.unreadableMeta = (r.unreadableMeta ?? 0) + 1;
+        }
         const res = db.prepare('INSERT INTO messages (conversation_id, role, content, created_at, meta) VALUES (?, ?, ?, ?, ?)').run(id, role, String(m.content ?? ''), v(m.created_at) ?? now, meta);
         msgMap.set(Number(m.id), Number(res.lastInsertRowid));
         pairs.push([Number(m.id), Number(res.lastInsertRowid)]);

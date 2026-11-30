@@ -33,12 +33,12 @@ function record(id: string, raw: unknown): QualifiedRecord {
   if (typeof x.at !== 'string' || !DAY.test(x.at) || Number.isNaN(Date.parse(x.at))) bad(`${id}: the date is not valid`);
   const os: QualifiedRecord['os'] = {};
   for (const [k, v] of Object.entries(obj(x.os, `${id} os`))) {
-    if (!(QUALIFIED_OS as readonly string[]).includes(k)) bad(`${id}: ${k.slice(0, 20)} is not a system Sara runs on`);
+    if (!(QUALIFIED_OS as readonly string[]).includes(k)) bad(`${id}: ${k.slice(0, 20)} is not a system ${BRAND} runs on`);
     if (v !== 'pass' && v !== 'partial') bad(`${id}: the result for ${k} is not pass or partial`);
     os[k as QualifiedOs] = v as 'pass' | 'partial';
   }
   if (!Array.isArray(x.checks) || x.checks.length > QUALIFIED_CHECKS.length) bad(`${id}: the checks are not a list`);
-  const checks = (x.checks as unknown[]).map((c) => ((QUALIFIED_CHECKS as readonly unknown[]).includes(c) ? (c as QualifiedCheck) : bad(`${id}: ${String(c).slice(0, 20)} is not a check Sara knows`)));
+  const checks = (x.checks as unknown[]).map((c) => ((QUALIFIED_CHECKS as readonly unknown[]).includes(c) ? (c as QualifiedCheck) : bad(`${id}: ${String(c).slice(0, 20)} is not a check ${BRAND} knows`)));
   return { version: x.version as string, at: x.at as string, sara: x.sara as string, os, checks };
 }
 

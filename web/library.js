@@ -3,6 +3,8 @@
 // Phase 74: big files (up to ~1 GB) go up in 8 MB pieces that resume after a dropped connection;
 // a long document shows its reading progress (Pause / Resume / Cancel), its contents with section
 // summaries, and opens at a page (the links in her answers: /#view=library:<id>:<page>).
+// T175: Word documents and e-books have a contents too; a section opens at its text
+// (/#view=library:<id>:s<n>, n = its number in the contents).
 import { serverText, t } from './naming.js';
 import { addSaveButtons } from './save-to-pc.js';
 import { emptyState } from './tidy.js';
@@ -274,13 +276,27 @@ function showJob(d) {
   }
 }
 
+/** T175: where a Word document's or e-book's section summaries stand (nothing when there is nothing to say). */
+const SUMMARY_WORDS = {
+  writing: () => t('Writing the section summaries…'),
+  cap: () => t('Section summaries wait until tomorrow (today’s limit is used up).'),
+  private: () => t('No section summaries in private local mode: the background model is not on this computer.'),
+  failed: () => t('The section summaries could not be written just now. Open it again later to try again.'),
+};
+
 /** The contents of a long document: chapters and sections, their pages and summaries. */
-function showContents(d, sections) {
+function showContents(d, sections, summaries) {
   $('#lib-doc-overview-box').hidden = !d.overview;
   $('#lib-doc-overview').textContent = d.overview ?? '';
   $('#lib-doc-contents-box').hidden = !sections?.length;
+  const bySection = (sections ?? []).some((sec) => !sec.page && sec.pos !== null && sec.pos !== undefined);
+  $('#lib-doc-contents-pages').hidden = bySection;
+  $('#lib-doc-contents-sections').hidden = !bySection;
+  const note = SUMMARY_WORDS[summaries];
+  $('#lib-doc-contents-state').hidden = !note;
+  $('#lib-doc-contents-state').textContent = note ? note() : '';
   $('#lib-doc-contents').replaceChildren(
-    ...(sections ?? []).slice(0, 600).map((sec) => {
+    ...(sections ?? []).slice(0, 600).map((sec, i) => {
       const li = el('li', `lib-sec lib-sec-${Math.min(4, sec.level)}`);
       const head = el('div', 'lib-sec-head');
       head.append(el('span', 'lib-sec-title', sec.title));
@@ -288,6 +304,11 @@ function showContents(d, sections) {
         const go = el('button', 'ghost small lib-sec-page', sec.pageEnd > sec.page ? t('pages {a}–{b}', { a: sec.page, b: sec.pageEnd }) : t('page {n}', { n: sec.page }));
         go.type = 'button';
         go.addEventListener('click', () => void showPage(d, sec.page));
+        head.append(go);
+      } else if (sec.pos !== null && sec.pos !== undefined) {
+        const go = el('button', 'ghost small lib-sec-page', t('section {n}', { n: i + 1 }));
+        go.type = 'button';
+        go.addEventListener('click', () => void showSection(d, sections, i + 1));
         head.append(go);
       }
       li.append(head);
@@ -311,6 +332,22 @@ async function showPage(d, page) {
   $('#lib-doc-text-head').scrollIntoView({ block: 'start', behavior: 'smooth' });
   const first = [...$('#lib-doc-text').querySelectorAll('.lib-passage')].find((p) => p.dataset.place === `page ${page}`);
   first?.classList.add('lib-cited');
+}
+
+/** T175: shows the text from a section of a Word document or e-book on (n = its number in the contents). */
+async function showSection(d, sections, n) {
+  const sec = sections?.[n - 1];
+  if (!sec || sec.pos === null || sec.pos === undefined) return;
+  const r = await api(`/library/${d.id}/passages?from=${sec.pos}&limit=40`).catch(() => ({ passages: [] }));
+  textFrom = Infinity; // "Show more" goes on from the start view only
+  $('#lib-doc-text').replaceChildren();
+  showText(r.passages);
+  $('#lib-doc-more').hidden = true;
+  $('#lib-doc-page-row').hidden = false;
+  $('#lib-doc-page-note').textContent = t('From section {n}, {title}.', { n, title: sec.title });
+  $('#lib-doc-page-pdf').hidden = true;
+  $('#lib-doc-text-head').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  $('#lib-doc-text').querySelector('.lib-passage')?.classList.add('lib-cited');
 }
 
 async function openDoc(id, { quiet = false, page = 0 } = {}) {
@@ -341,7 +378,7 @@ async function openDoc(id, { quiet = false, page = 0 } = {}) {
   $('#lib-doc-pdf').hidden = d.kind !== 'pdf' || d.status !== 'ready';
   $('#lib-doc-pdf').href = `/api/library/${d.id}/file?inline=1`;
   showJob(d);
-  showContents(d, r.sections);
+  showContents(d, r.sections, r.summaries);
   $('#lib-doc-download').setAttribute('download', d.name);
   $('#lib-doc-download').parentElement.querySelector('.pc-save')?.remove();
   addSaveButtons($('#lib-doc-download').parentElement, { url: `/api/library/${d.id}/file`, name: d.name });
@@ -397,9 +434,12 @@ async function openDoc(id, { quiet = false, page = 0 } = {}) {
     $('#lib-doc-page-row').hidden = true;
     $('#lib-doc-text').replaceChildren();
     showText(r.passages);
-    if (page) await showPage(d, page);
+    // T175: "s4" is section 4 of a Word document or e-book; a number is a page.
+    const sec = /^s(\d+)$/.exec(String(page));
+    if (sec) await showSection(d, r.sections, Number(sec[1]));
+    else if (Number(page)) await showPage(d, Number(page));
   }
-  if (['waiting', 'reading'].includes(d.status) || ['waiting', 'learning'].includes(d.learn) || (jobRunning(d.job) && !d.job.paused && !d.job.needs)) scheduleRefresh();
+  if (['waiting', 'reading'].includes(d.status) || ['waiting', 'learning'].includes(d.learn) || (jobRunning(d.job) && !d.job.paused && !d.job.needs) || r.summaries === 'writing') scheduleRefresh();
 }
 
 function showText(passages) {

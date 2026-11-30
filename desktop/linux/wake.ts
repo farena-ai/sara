@@ -16,10 +16,11 @@ import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { MODEL_FILES, packFor, type PackFile } from '../../src/wake-pack.ts';
+import { BRAND } from '../../src/identity.ts';
 
 export const HELP = `Usage: sara wake --server https://sara.example.com [--device default]
 Listens for "Hey Sara" on this computer, in your desktop session (no sudo). First run: approve the
-displayed device code in Sara. Needs ALSA (libasound2) and one of pw-record, parecord or arecord.
+displayed device code in ${BRAND}. Needs ALSA (libasound2) and one of pw-record, parecord or arecord.
 The microphone is used on this computer only; nothing is sent until she hears her phrase.
 Ctrl+C stops and switches Hey Sara off on this computer.
 `;
@@ -163,7 +164,7 @@ async function installPack(server: string, token: string, dir: string): Promise<
 
 function notify(title: string, body: string): void {
   // Best effort: the desktop's own notification (org.freedesktop.Notifications through notify-send when present).
-  if (which('notify-send')) spawn('notify-send', ['--app-name=Sara', title, body], { stdio: 'ignore' }).on('error', () => {});
+  if (which('notify-send')) spawn('notify-send', [`--app-name=${BRAND}`, title, body], { stdio: 'ignore' }).on('error', () => {});
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -190,7 +191,7 @@ async function main(argv: string[]): Promise<number> {
   const stop = () => { child?.kill(); child = undefined; };
   const config = async () => {
     const c = await http(args.server, token, 'GET', '/api/wake/config?platform=linux&arch=x64');
-    if (c.status === 401) throw new Error('This computer was signed out of Sara. Run sara wake again to pair it.');
+    if (c.status === 401) throw new Error(`This computer was signed out of ${BRAND}. Run sara wake again to pair it.`);
     if (c.status !== 200) return;
     const ph = (c.json.phrases as { lines: string[] }[] | undefined) ?? [];
     lines = ph.flatMap((p) => p.lines).join('\n');

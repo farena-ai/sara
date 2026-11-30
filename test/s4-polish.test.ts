@@ -9,6 +9,9 @@ import test from 'node:test';
 import { ModelCatalog } from '../src/model-catalog.ts';
 import type { ChatRequest, Provider, ProviderConfig, StreamEvent } from '../src/providers/types.ts';
 import { SettingsStore } from '../src/settings.ts';
+import { runSafetyCheck } from '../src/safety-check.ts';
+import { makeApp, tempDir } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
@@ -31,18 +34,31 @@ test('S4 models: a provider\'s list names its embedding models apart from the on
   assert.deepEqual([...catalog.present('p')].sort(), ['bge-m3:latest', 'gemma4:12b', 'nomic-embed-text:latest', 'qwen3:8b']);
 });
 
-test('S4 page: the Meaning search row asks for embedding models and its empty choice is Off', () => {
+test('S4 page: the Meaning search row asks for embedding models and its empty choice is Off', async (t) => {
   const js = read('web', 'app.js');
   assert.match(js, /j\.id === 'embeddings' \? \{ kind: 'embedding', blank: t\('Off'\) \} : \{\}/);
   assert.match(js, /kind === 'embedding' \? \{ \.\.\.all, models: all\.embedding \?\? \[\]/);
   assert.match(js, /info\?\.meaningResting \? t\('This model has been answering slowly/);
-  assert.match(read('src', 'routes', 'models.ts'), /meaningResting: app\.toolMeaning\?\.resting === true/);
+  // T183: the route asked (not models.ts's text): the row hears when she stopped asking a slow model.
+  const srv = await routeServer(t);
+  assert.equal((await srv.call('/model-jobs')).json.meaningResting, false);
+  srv.app.toolMeaning = { resting: true } as never;
+  assert.equal((await srv.call('/model-jobs')).json.meaningResting, true);
 });
 
-test('S4 words: no backup yet is not "more than 2 days old"; every new string is in all five languages', () => {
-  const check = read('src', 'safety-check.ts');
-  assert.match(check, /back\?\.detail === 'no backups yet' \? T\(en\('Automatic backups are on; the first one has not been made yet\.'\)\)/);
-  assert.match(read('src', 'doctor.ts'), /'no backups yet'/, 'the words the check looks for are the ones the health row writes');
+test('S4 words: no backup yet is not "more than 2 days old"; every new string is in all five languages', async (t) => {
+  // T183: the check-up run on a new install (not doctor.ts's text): the health row's words are the ones the
+  // check looks for, so a new install hears "not made yet", never "more than 2 days old".
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  const now = new Date('2026-11-30T12:00:00Z');
+  const app = makeApp(dir, { now });
+  t.after(() => app.store.close());
+  app.settings.update({ backup: { auto: true } } as never);
+  const report = await runSafetyCheck({ app, dataDir: dir, sandbox: { mode: 'none', network: true, detail: 'tests' }, env: {}, platform: 'linux', updateStatus: () => ({ state: 'current' }) as never, version: '9.9.9', now: () => now }, 'cli', { log: false });
+  const backups = report.checks.find((c) => c.id === 'backups')!;
+  assert.equal(backups.line, 'Automatic backups are on; the first one has not been made yet.');
+  assert.equal(backups.status, 'amber');
   for (const lang of ['es', 'fr', 'de', 'pt-BR', 'it']) {
     const d = JSON.parse(read('web', 'i18n', `${lang}.json`)) as Record<string, string>;
     for (const key of ['Automatic backups are on; the first one has not been made yet.', 'A limit for each reply']) assert.ok(d[key] && d[key] !== key, `${lang}: ${key}`);

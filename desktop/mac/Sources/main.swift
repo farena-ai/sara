@@ -172,7 +172,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     buildMenu()
     let frame = NSRect(x: 0, y: 0, width: 1100, height: 780)
     window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-    window.title = "Sara"
+    window.title = appBrand
     window.titlebarAppearsTransparent = true
     window.minSize = NSSize(width: 380, height: 500)
     window.delegate = self
@@ -187,11 +187,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     // The product mark as a template image (scripts/brand-icons.py), so macOS colours it for the menu bar.
-    if let img = NSImage(named: "TrayTemplate") ?? NSImage(systemSymbolName: "heart.circle", accessibilityDescription: "Sara") {
+    if let img = NSImage(named: "TrayTemplate") ?? NSImage(systemSymbolName: "heart.circle", accessibilityDescription: appBrand) {
       img.isTemplate = true
       statusItem.button?.image = img
     } else { statusItem.button?.title = "S" }
-    statusItem.button?.toolTip = current.map { "Sara · \($0.name)" } ?? "Sara"
+    statusItem.button?.toolTip = current.map { "\(appBrand) · \($0.name)" } ?? appBrand
     // Phase 75 stage 2: the quick-ask shortcut (a clash is said once per start) and its page.
     quick = QuickAsk(app: self)
     ScreenCompanion.shared.sync(self)  // W0.5: the screen companion, when it was switched on
@@ -243,13 +243,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
   /// Returns true when it started (it then opens her page itself).
   func migrateFromDaemonIfNeeded() -> Bool {
     guard local.configured, local.readEnv()["SARA_MAC_RUN"] == "daemon" else { return false }
-    web.loadHTMLString(statusPage("Updating Sara…", "She now runs while you're signed in to this Mac."), baseURL: nil)
+    web.loadHTMLString(statusPage("Updating \(appBrand)…", "It now runs while you're signed in to this Mac."), baseURL: nil)
     DispatchQueue.global().async { [weak self] in
       guard let self else { return }
       let o = self.local.migrateFromDaemon() ?? LocalServer.Outcome()
       DispatchQueue.main.async {
         if o.needsApproval { return self.askForApproval(notes: o.notes, changing: true) }
-        if !o.ok { self.alert("Sara couldn't move to the new way of running", o.notes.joined(separator: "\n\n")) }
+        if !o.ok { self.alert("\(appBrand) couldn't move to the new way of running", o.notes.joined(separator: "\n\n")) }
         if self.server == nil { self.startFirstRun() } else if self.isLocalServer { self.waitForServer(notes: o.notes, changing: true) } else { self.openServer() }
       }
     }
@@ -276,7 +276,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     NSApp.setActivationPolicy(.accessory)
     if !prefs.bool(forKey: "toldMenuBar") {
       prefs.set(true, forKey: "toldMenuBar")
-      postNotification(title: "Sara is still here", body: "She keeps running in the menu bar so she can reach you. Click her icon there to quit.", conv: "")
+      postNotification(title: "\(appBrand) is still here", body: "It keeps running in the menu bar so she can reach you. Click its icon there to quit.", conv: "")
     }
     return false
   }
@@ -291,12 +291,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
   /// "Your Saras ▸" and, when the app carries her server, "Sara on this Mac ▸".
   func addSubmenus(to m: NSMenu) {
-    let saras = NSMenuItem(title: "Your Saras", action: nil, keyEquivalent: "")
+    let saras = NSMenuItem(title: "Your \(appBrand) servers", action: nil, keyEquivalent: "")
     saras.submenu = sarasMenu()
     liveSubmenus.append((item: saras, make: { [unowned self] in self.sarasMenu() }))
     m.addItem(saras)
     if local.hasBundledServer || local.configured {
-      let mac = NSMenuItem(title: "Sara on this Mac", action: nil, keyEquivalent: "")
+      let mac = NSMenuItem(title: "\(appBrand) on this Mac", action: nil, keyEquivalent: "")
       mac.submenu = thisMacMenu()
       liveSubmenus.append((item: mac, make: { [unowned self] in self.thisMacMenu() }))
       m.addItem(mac)
@@ -307,20 +307,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     let main = NSMenu()
     let appItem = NSMenuItem()
     let appMenu = NSMenu()
-    appMenu.addItem(withTitle: "About Sara", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
-    appMenu.addItem(withTitle: "Update Sara app", action: #selector(updateAppFromMenu), keyEquivalent: "").tag = AppDelegate.updateTag
+    appMenu.addItem(withTitle: "About \(appBrand)", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+    appMenu.addItem(withTitle: "Update \(appBrand) app", action: #selector(updateAppFromMenu), keyEquivalent: "").tag = AppDelegate.updateTag
     appMenu.addItem(.separator())
     appMenu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
     appMenu.addItem(.separator())
     addSubmenus(to: appMenu)
     appMenu.delegate = self
     appMenu.addItem(.separator())
-    appMenu.addItem(withTitle: "Hide Sara", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+    appMenu.addItem(withTitle: "Hide \(appBrand)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
     let others = appMenu.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
     others.keyEquivalentModifierMask = [.command, .option]
     appMenu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
     appMenu.addItem(.separator())
-    appMenu.addItem(withTitle: "Quit Sara", action: #selector(quit), keyEquivalent: "q")
+    appMenu.addItem(withTitle: "Quit \(appBrand)", action: #selector(quit), keyEquivalent: "q")
     appItem.submenu = appMenu
     main.addItem(appItem)
     let editItem = NSMenuItem()
@@ -354,7 +354,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     main.addItem(winItem)
     let helpItem = NSMenuItem()
     let help = NSMenu(title: "Help")
-    help.addItem(withTitle: "Sara Help", action: #selector(openHelp), keyEquivalent: "?")
+    help.addItem(withTitle: "\(appBrand) Help", action: #selector(openHelp), keyEquivalent: "?")
     helpItem.submenu = help
     main.addItem(helpItem)
     NSApp.mainMenu = main
@@ -364,7 +364,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
   func statusMenu() -> NSMenu {
     let m = NSMenu()
-    m.addItem(withTitle: "Open Sara", action: #selector(openFromMenu), keyEquivalent: "")
+    m.addItem(withTitle: "Open \(appBrand)", action: #selector(openFromMenu), keyEquivalent: "")
     m.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: "")
     // Phase 87/88: the hands items (status, Stop, Resume, the log, off) are put in each time the
     // menu opens (refreshHandsItems), so they follow the setting without a restart.
@@ -385,10 +385,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     m.addItem(keys)
     m.addItem(withTitle: "Help", action: #selector(openHelp), keyEquivalent: "")
     // N5: the app's own update (its title says what's there: refreshed each time the menu opens).
-    let upd = m.addItem(withTitle: "Update Sara app", action: #selector(updateAppFromMenu), keyEquivalent: "")
+    let upd = m.addItem(withTitle: "Update \(appBrand) app", action: #selector(updateAppFromMenu), keyEquivalent: "")
     upd.tag = AppDelegate.updateTag
     m.addItem(.separator())
-    m.addItem(withTitle: "Quit Sara", action: #selector(quit), keyEquivalent: "")
+    m.addItem(withTitle: "Quit \(appBrand)", action: #selector(quit), keyEquivalent: "")
     m.delegate = self
     return m
   }
@@ -449,8 +449,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     let value = htmlEscape(!typed.isEmpty ? typed : here == nil ? prefs.string(forKey: "lastServer") ?? "" : "")
     let back = here.map { "<button class=g id=k>Back to \(htmlEscape($0.name))</button>" } ?? ""
     let html = """
-    <!doctype html><html><head>\(pageStyle)</head><body><div class=c>\(pageLogo)<h1>\(here == nil ? "Connect to your Sara" : "Add a Sara")</h1>
-    <p>\(here == nil ? "Type the address you open Sara at in a web browser." : "Type the address of another Sara. Your other Saras stay signed in.")</p>
+    <!doctype html><html><head>\(pageStyle)</head><body><div class=c>\(pageLogo)<h1>\(here == nil ? "Connect to your \(appBrand) server" : "Add a \(appBrand) server")</h1>
+    <p>\(here == nil ? "Type the address you open \(appBrand) at in a web browser." : "Type the address of another \(appBrand) server. Your other servers stay signed in.")</p>
     <label for=u>Address</label><input id=u autofocus spellcheck=false placeholder='sara.example.com' value='\(value)'><p class=e id=e role=alert>\(htmlEscape(error))</p>
     <div class=row><button id=b>Continue</button>\(back)</div>
     <div class=sep><p class=small>Next you sign in with a code: on a device where you're signed in, open Settings → Connections → Devices and sign-in → <b>Add a phone or computer</b>.</p>\(local.hasBundledServer ? "<button class=g id=l>Run Sara on this Mac instead</button>" : "")</div></div><script>
@@ -467,14 +467,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
   func showOffline() {
     let why = isLocalServer
-      ? (local.stopped ? "She is stopped on this Mac. Start her from the menu bar: Sara on this Mac → Start." : "She runs on this Mac and may still be starting. If not, her log says why: Sara on this Mac → Open data folder → logs.")
-      : "Check your internet connection, that the address is right, and that Sara is running there. This page tries again by itself."
+      ? (local.stopped ? "It is stopped on this Mac. Start it from the menu bar: \(appBrand) on this Mac → Start." : "It runs on this Mac and may still be starting. If not, its log says why: \(appBrand) on this Mac → Open data folder → logs.")
+      : "Check your internet connection, that the address is right, and that \(appBrand) is running there. This page tries again by itself."
     // Phase 68: the other saved Saras are one click away.
     let others = Servers.list().filter { $0.id != Servers.activeId }.map { "<button class=g data-id='\(htmlEscape($0.id))'>\(htmlEscape($0.name))</button>" }.joined()
-    let othersBlock = others.isEmpty ? "" : "<div class=sep><p class=small>Your other Saras</p><div class=row style='margin-top:0'>" + others + "</div></div>"
+    let othersBlock = others.isEmpty ? "" : "<div class=sep><p class=small>Your other servers</p><div class=row style='margin-top:0'>" + others + "</div></div>"
     let html = """
-    <!doctype html><html><head>\(pageStyle)</head><body><div class=c>\(pageLogo)<h1>Can't reach your Sara</h1><p><b>\(htmlEscape(server ?? ""))</b> isn't answering.</p><p>\(htmlEscape(why))</p>
-    <div class=row><button id=r>Try again</button><button class=g id=s>Add a Sara</button></div>\(othersBlock)</div><script>
+    <!doctype html><html><head>\(pageStyle)</head><body><div class=c>\(pageLogo)<h1>Can't reach your \(appBrand) server</h1><p><b>\(htmlEscape(server ?? ""))</b> isn't answering.</p><p>\(htmlEscape(why))</p>
+    <div class=row><button id=r>Try again</button><button class=g id=s>Add a server</button></div>\(othersBlock)</div><script>
     document.getElementById('r').onclick=()=>webkit.messageHandlers.sara.postMessage({m:'retry'});
     for(const b of document.querySelectorAll('[data-id]'))b.onclick=()=>webkit.messageHandlers.sara.postMessage({m:'useServer',id:b.dataset.id});
     document.getElementById('s').onclick=()=>webkit.messageHandlers.sara.postMessage({m:'changeServer'});
@@ -504,7 +504,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
       prefs.set(o, forKey: "lastServer")
       // Phase 68: a saved server again, or a new one next to the others (nobody is signed out).
       if !Servers.list().contains(where: { $0.url == o }) && Servers.list().contains(where: { $0.url != o }) && !Servers.canHoldSeveral {
-        alert("Several Saras need macOS 14", "This Mac can keep one Sara signed in. Remove the other one first (Your Saras → Remove…), or update macOS.")
+        alert("Several servers need macOS 14", "This Mac can keep one \(appBrand) server signed in. Remove the other one first (Your \(appBrand) servers → Remove…), or update macOS.")
         return replyHandler(nil, nil)
       }
       useServer(Servers.idFor(o), path: "/pair")
@@ -646,7 +646,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
       guard let s = server else { return replyHandler(["logins": [] as [Any]], nil) }
       replyHandler(["logins": HandsLogins.views(server: s.lowercased())], nil)
     case "loginsRemove":
-      guard let s = server else { return replyHandler(nil, "Not connected to a Sara server.") }
+      guard let s = server else { return replyHandler(nil, "Not connected to a \(appBrand) server.") }
       let name = body["name"] as? String
       let all = body["all"] as? Bool == true
       if !all && (name ?? "").isEmpty { return replyHandler(nil, "Say which saved login to remove.") }
@@ -658,7 +658,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
       replyHandler(pmListDict(), nil)
     case "pmSet":
       let mid = body["manager"] as? String ?? ""
-      guard let i = handsPmIndex(mid), let sid = Servers.activeId else { return replyHandler(nil, "Not a password manager Sara knows.") }
+      guard let i = handsPmIndex(mid), let sid = Servers.activeId else { return replyHandler(nil, "Not a password manager \(appBrand) knows.") }
       let on = body["on"] as? Bool == true
       if on {
         guard Hands.shared?.pm.installed(i) == true else { return replyHandler(nil, "That password manager isn't installed on this Mac.") }
@@ -684,10 +684,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
       if let h = Hands.shared { DispatchQueue.global().async { h.pm.setKeepassDb(db) } }
       replyHandler(pmListDict(), nil)
     case "testNotification":
-      postNotification(title: body["title"] as? String ?? "Sara", body: body["body"] as? String ?? "", conv: "")
+      postNotification(title: body["title"] as? String ?? appBrand, body: body["body"] as? String ?? "", conv: "")
       replyHandler(true, nil)
     case "notify":
-      notifyFromPage(title: body["title"] as? String ?? "Sara", body: body["body"] as? String ?? "", conv: body["conv"] as? String ?? "")
+      notifyFromPage(title: body["title"] as? String ?? appBrand, body: body["body"] as? String ?? "", conv: body["conv"] as? String ?? "")
       replyHandler(true, nil)
     case "wake" where fromServer:
       // C17: Settings → Hey Sara on this Mac (Wake.swift).
@@ -877,7 +877,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
       at += 1
     }
     let h = Hands.shared
-    put(h?.statusLine ?? "Not connected to Sara", nil, 0, enabled: false)
+    put(h?.statusLine ?? "Not connected to \(appBrand)", nil, 0, enabled: false)
     put("Stop Sara on this Mac" + ((h?.hotkeyOk ?? false) ? "   ⌃⌥Esc" : ""), #selector(handsStopFromMenu), 1, enabled: h?.connected ?? false)
     if h?.paused ?? false { put("Resume Sara", #selector(handsResumeFromMenu), 2) }
     put("What Sara did on this Mac", #selector(handsLogFromMenu), 3)

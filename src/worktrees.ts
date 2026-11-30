@@ -10,8 +10,9 @@ import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, lstatSync, readdirSync, readFileSync, rmdirSync, rmSync, unlinkSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { GIT_SAFE } from './tools/coding.ts';
+import { GIT_SAFE, shq } from './tools/coding.ts';
 import { inside } from './tools/workspace.ts';
+import { hostFor, runOnHost, type WorkspaceHost } from './workspace-host.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 import { en, enf } from './i18n.ts';
 
@@ -65,13 +66,62 @@ export function cleanEnv(extra: Record<string, string> = {}): Record<string, str
  * the repository's code.
  */
 export function gitRunner(extraEnv: Record<string, string> = {}): GitRun {
-  return (cwd, args) =>
-    new Promise((done) => {
+  return (cwd, args) => {
+    // T181: a workspace on another machine runs its git there.
+    let there: WorkspaceHost | undefined;
+    try {
+      there = hostFor(cwd);
+    } catch (err) {
+      return Promise.resolve({ code: 1, out: (err as Error).message });
+    }
+    if (there) return gitThere(there, cwd, args, extraEnv);
+    return new Promise((done) => {
       execFile('git', [...GIT_SAFE, ...args], { cwd, env: cleanEnv(extraEnv), timeout: 60_000, maxBuffer: 4_000_000, windowsHide: true }, (err, stdout, stderr) => {
         const code = err ? (typeof (err as { code?: unknown }).code === 'number' ? ((err as { code: number }).code) : 1) : 0;
         done({ code, out: `${stdout}${stderr ? (stdout ? '\n' : '') + stderr : ''}`.trimEnd() });
       });
     });
+  };
+}
+
+/** T181: plain words when the workspace's other machine has no git. */
+export const gitMissing = (label: string) => `git is not installed on ${label}. Install it there (for example: sudo apt install git) to use task worktrees on that machine.`;
+
+/**
+ * T181: one git command on the machine a workspace runs on (src/workspace-host.ts), in `cwd` (a
+ * local path inside that workspace), with GIT_SAFE: stdout and stderr together, at most 60 seconds.
+ */
+export async function gitThere(host: WorkspaceHost, cwd: string, args: string[], env: Record<string, string> = {}): Promise<{ code: number | null; out: string }> {
+  const r = await runOnHost(host, `command -v git >/dev/null 2>&1 || exit 127\ngit ${[...GIT_SAFE, ...args].map(shq).join(' ')}`, cwd, { timeoutMs: 60_000, maxBytes: 4_000_000, signal: AbortSignal.timeout(90_000), env: { GIT_TERMINAL_PROMPT: '0', ...env } });
+  if (r.exitCode === 127 && !r.output.trim()) return { code: 127, out: gitMissing(host.label) };
+  return { code: r.exitCode, out: r.output.trimEnd() };
+}
+
+/** The other machine of a local path (undefined: this computer, or a setting that no longer works). */
+function machineOf(p: string): WorkspaceHost | undefined {
+  try {
+    return hostFor(p);
+  } catch {
+    return undefined;
+  }
+}
+
+/** T181: does a folder exist, here or on the workspace's other machine? */
+async function exists(p: string): Promise<boolean> {
+  const there = machineOf(p);
+  if (!there) return existsSync(p);
+  return there.stat(p, false).then(
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * For sync callers (the chat's tool folder, a team task's folder): a folder on another machine is
+ * taken as there (asking would cost a round trip each turn; the next command there says so if not).
+ */
+export function folderKnown(p: string): boolean {
+  return machineOf(p) ? true : existsSync(p);
 }
 
 /** A short branch-safe slug from the task. */
@@ -196,30 +246,45 @@ export class Worktrees {
     if (!task) throw new WorktreeError('state', en('Say what the task is.'));
     const repoRel = (o.repo || '.').replace(/\\/g, '/');
     const repoDir = this.repoOf({ repo: repoRel }, o.wsDir);
-    const top = (await this.#must(repoDir, ['rev-parse', '--show-toplevel'], 'state').catch(() => {
+    const notRepo = (err: unknown): never => {
+      // T181: no git on the other machine is said as that, not as "not a repository".
+      if (err instanceof WorktreeError && err.message.startsWith('git is not installed on ')) throw err;
       throw new WorktreeError('state', en('That folder is not a git repository yet.'));
-    })).trim();
-    if (resolve(top).toLowerCase() !== repoDir.toLowerCase() && !inside(o.wsDir, resolve(top))) throw new WorktreeError('state', en('That repository is outside the workspace.'));
+    };
+    if (machineOf(repoDir)) {
+      // On another machine its top folder is named there: where it is, relative to this folder.
+      const up = (await this.#must(repoDir, ['rev-parse', '--show-cdup'], 'state').catch(notRepo)).trim();
+      if (!inside(o.wsDir, resolve(repoDir, up || '.'))) throw new WorktreeError('state', en('That repository is outside the workspace.'));
+    } else {
+      const top = (await this.#must(repoDir, ['rev-parse', '--show-toplevel'], 'state').catch(notRepo)).trim();
+      if (resolve(top).toLowerCase() !== repoDir.toLowerCase() && !inside(o.wsDir, resolve(top))) throw new WorktreeError('state', en('That repository is outside the workspace.'));
+    }
     const base = (await this.#must(repoDir, ['rev-parse', '--abbrev-ref', 'HEAD'], 'base')).trim();
     if (!base || base === 'HEAD') throw new WorktreeError('base', en('The repository has no branch checked out (detached HEAD); switch to a branch first.'));
     const folder = (o.folder || SLUG_DIR).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
     if (!/^[\w.-]+(\/[\w.-]+)*$/.test(folder) || folder.split('/').some((p) => p === '..' || p.toLowerCase() === '.git')) throw new WorktreeError('state', en('That worktree folder name is not allowed.'));
     let slug = slugOf(task);
-    for (let i = 2; existsSync(join(repoDir, folder, slug)) || (await this.#git(repoDir, ['rev-parse', '--verify', '--quiet', `refs/heads/sara/${slug}`])).code === 0; i++) slug = `${slugOf(task).slice(0, 36)}-${i}`;
+    for (let i = 2; (await exists(join(repoDir, folder, slug))) || (await this.#git(repoDir, ['rev-parse', '--verify', '--quiet', `refs/heads/sara/${slug}`])).code === 0; i++) slug = `${slugOf(task).slice(0, 36)}-${i}`;
     const dir = `${folder}/${slug}`;
     const branch = `sara/${slug}`;
     // Relative paths (git 2.48+) keep the worktree working when the folder is seen from a sandbox.
     let add = await this.#git(repoDir, ['worktree', 'add', '--relative-paths', '-b', branch, dir, base]);
     if (add.code !== 0 && /relative-paths/.test(add.out)) add = await this.#git(repoDir, ['worktree', 'add', '-b', branch, dir, base]);
     if (add.code !== 0) throw new WorktreeError('git', add.out || 'git worktree add failed');
-    this.#exclude(repoDir, folder);
+    await this.#exclude(repoDir, folder);
     const now = this.#now().toISOString();
     const r = this.#db.prepare("INSERT INTO task_worktrees (conversation_id, workspace, repo, branch, base, dir, task, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)").run(o.conversationId, o.workspace, repoRel, branch, base, dir, task, now);
     return this.get(Number(r.lastInsertRowid))!;
   }
 
   /** Adds the worktree folder to .git/info/exclude (once). */
-  #exclude(repoDir: string, folder: string): void {
+  async #exclude(repoDir: string, folder: string): Promise<void> {
+    const there = machineOf(repoDir);
+    if (there) {
+      const line = shq(`/${folder}/`);
+      await runOnHost(there, `[ -d .git ] && [ ! -L .git ] || exit 0\nmkdir -p .git/info || exit 0\ngrep -qxF -- ${line} .git/info/exclude 2>/dev/null || printf '%s\\n' ${shq("# Sara's task worktrees")} ${line} >> .git/info/exclude`, repoDir, { timeoutMs: 30_000, maxBytes: 10_000, signal: AbortSignal.timeout(60_000) });
+      return;
+    }
     const gitDir = join(repoDir, '.git');
     try {
       if (!lstatSync(gitDir).isDirectory()) return; // the repository is itself a worktree or submodule
@@ -240,7 +305,7 @@ export class Worktrees {
 
   async status(rec: WorktreeRecord, wsDir: string): Promise<WorktreeStatus> {
     const dir = this.dirOf(rec, wsDir);
-    if (!existsSync(dir)) return { dirty: [], ahead: 0, commits: [] };
+    if (!(await exists(dir))) return { dirty: [], ahead: 0, commits: [] };
     const st = await this.#must(dir, ['status', '--porcelain', '--untracked-files=all']);
     const dirty = st.split('\n').map((l) => l.slice(3).trim()).filter(Boolean).slice(0, 200);
     const log = await this.#git(dir, ['log', '--reverse', '--format=%s', `${rec.base}..HEAD`]);
@@ -312,6 +377,20 @@ export class Worktrees {
   async #remove(rec: WorktreeRecord, wsDir: string): Promise<void> {
     const repoDir = this.repoOf(rec, wsDir);
     const dir = this.dirOf(rec, wsDir);
+    const there = machineOf(repoDir);
+    if (there) {
+      // T181: on the other machine. rm never follows a link inside the folder, and the folder itself
+      // must resolve inside the repository there (a link on the way is never followed out of it).
+      if (await exists(dir)) {
+        const r = await this.#git(repoDir, ['worktree', 'remove', '--force', rec.dir]);
+        if (await exists(dir)) {
+          const x = await runOnHost(there, `R=$(pwd -P); D=$(readlink -f -- ${shq(rec.dir)}) || exit 3; case "$D" in "$R"/?*) rm -rf -- "$D";; *) exit 4;; esac`, repoDir, { timeoutMs: 120_000, maxBytes: 10_000, signal: AbortSignal.timeout(150_000) });
+          if (x.exitCode !== 0 && r.code !== 0) throw new WorktreeError('git', r.out || en('The worktree folder could not be removed.'));
+        }
+      }
+      await this.#git(repoDir, ['worktree', 'prune']);
+      return;
+    }
     if (existsSync(dir)) {
       unlinkLinks(dir);
       const r = await this.#git(repoDir, ['worktree', 'remove', '--force', rec.dir]);

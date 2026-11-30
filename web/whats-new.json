@@ -2,6 +2,49 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.68.0",
+   "date": "2026-11-30",
+   "title": "Errands to the end, projects on a server",
+   "items": [
+    {
+     "id": "3-68-0-errands-run-to-the-end",
+     "kind": "new",
+     "text": "Errands run to the end, from finding someone to a booked time or a price comparison, and every message she sends asks you first."
+    },
+    {
+     "id": "3-68-0-business-workspaces-can-have-retention",
+     "kind": "new",
+     "text": "Business workspaces can have retention rules for chats, documents and the activity log, with a preview and a 7-day wait before anything goes.",
+     "link": "#view=business",
+     "owner": true,
+     "try": [
+      "business-retention"
+     ]
+    },
+    {
+     "id": "3-68-0-task-worktrees-work-in-a",
+     "kind": "new",
+     "text": "Task worktrees work in a project on a server: she starts, works in, merges or discards the worktree there, and says plainly when that server has no git."
+    },
+    {
+     "id": "3-68-0-a-long-copy-to-or",
+     "kind": "new",
+     "text": "A long copy to or from a server shows how far it is (\"45 MB of 120 MB (37%)\") on her step in the chat."
+    },
+    {
+     "id": "3-68-0-word-documents-and-epub-e-books",
+     "kind": "new",
+     "text": "Word documents and EPUB e-books in the Library have a contents, like long PDFs: the book's own table of contents or the document's headings, made on your device.",
+     "link": "#view=library"
+    },
+    {
+     "id": "3-68-0-install-it-for-me-for",
+     "kind": "new",
+     "text": "Install it for me for npm packages. When a project is missing a package or a tool server's npm package should be there, she offers one install."
+    }
+   ]
+  },
+  {
    "version": "3.67.0",
    "date": "2026-11-30",
    "title": "Crisis help for your country, he and they everywhere",
@@ -259,47 +302,6 @@
      "id": "3-61-0-google-chat-comes-with-sara",
      "kind": "new",
      "text": "Google Chat comes with Sara as a plugin: a Chat app in your own Google Cloud project, with Allow / Deny cards only you can answer."
-    }
-   ]
-  },
-  {
-   "version": "3.60.0",
-   "date": "2026-11-30",
-   "title": "See any file, plan first, longer coding runs",
-   "items": [
-    {
-     "id": "3-60-0-hosted-tool-servers-mcp-over",
-     "kind": "new",
-     "text": "Hosted tool servers (MCP over an address, like Linear's or GitHub's) can be signed in to: Sign in on the server's card opens the provider's own page.",
-     "try": [
-      "mcp-signin"
-     ]
-    },
-    {
-     "id": "3-60-0-coding-replies-run-until-the",
-     "kind": "new",
-     "text": "Coding replies run until the job is done: up to 120 steps and 1,000,000 tokens on a new install, on models with no per-use cost."
-    },
-    {
-     "id": "3-60-0-plan-first-in-coding-chats",
-     "kind": "new",
-     "text": "Plan first in coding chats (/plan or + → Plan first…): she only reads and searches, writes the plan, and one Go under her reply runs it with the usual approvals."
-    },
-    {
-     "id": "3-60-0-in-coding-chats-she-keeps",
-     "kind": "new",
-     "text": "In coding chats she keeps a task list for the job (done, doing, open) as one quiet checklist inside the run, and chat apps show it in her progress message."
-    },
-    {
-     "id": "3-60-0-she-can-read-any-file",
-     "kind": "new",
-     "text": "She can read any file in a coding project: pictures (she looks at them, or her picture model describes them), PDF, Word, Excel.",
-     "link": "#view=library"
-    },
-    {
-     "id": "3-60-0-in-coding-she-can-make",
-     "kind": "new",
-     "text": "In coding, she can make several changes across one or more files in one step; they land together or not at all."
     }
    ]
   }

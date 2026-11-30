@@ -104,9 +104,8 @@ for (const meta of [null, '{"custom":{"keep":true}}', '{ "importedFrom": "previo
     assert.throws(() => continuityForTurn(app, id)!.handoff({ targetId: current.id, text: 'Imported context', expectedId: 0 }), /unavailable/);
     await collect(runTurn(app, current.id, 'Actual owner request.', undefined, { noTools: true }));
     assert.ok(!liveNotes(app).includes('IMPORTED_HISTORY_SENTINEL'));
-    // The pre-existing Store transcript reader rejects malformed JSON. Preserve its bytes and
-    // denial above rather than broadening this fix into a historical-data repair operation.
-    if (meta === '{bad') return;
+    // T179: malformed JSON keeps its bytes and its denial above; the transcript reader now skips it
+    // with a note instead of throwing, so the chat stays usable.
     await collect(runTurn(app, id, 'FRESH_DIRECT_SENTINEL', undefined, { noTools: true }));
     assert.ok(service.list().sessions.some(s => s.id === id), 'fresh owner history remains usable');
     const page = service.read(id);

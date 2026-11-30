@@ -12,6 +12,7 @@ import { as400, HttpError, MAX_IMPORT, readJson, SECURITY_HEADERS, send } from '
 import { en } from '../i18n.ts';
 import { answerOcr, cancelJob, isPdfDoc, jobView, pauseJob, resumeJob } from '../library/bigread.ts';
 import { detectKind, SUPPORTED } from '../library/read.ts';
+import { wantSectionSummaries } from '../library/doc-contents.ts';
 import { cleanLibraryLimits, type LibraryDoc, libraryLimits, MAX_DOC_BYTES, sha256File } from '../library/store.ts';
 import { bodyToFile, CHUNK_BYTES, diskHasRoom, LibraryUploadError as LibUploadError, LibraryUploads } from '../library/uploads.ts';
 import { madeDocs, madeFile, madePreview } from '../documents/make.ts';
@@ -458,7 +459,10 @@ export function createLibraryRoutes(ctx: RouteCtx): RouteHandler {
       if (doc) {
         if (!c && method === 'GET') {
           const facts = app.memory?.fromDoc(doc.id).filter((m) => m.supersededBy === null) ?? [];
-          return send(res, 200, { doc: docView(doc), facts: facts.map((m) => ({ id: m.id, content: m.content, evidence: m.evidence })), sections: lib.sections(doc.id), passages: lib.passages(doc.id, { limit: 40 }) });
+          // T175: opening a long Word document or e-book writes its missing section summaries (in the background).
+          const summaries = await wantSectionSummaries(app, lib, doc);
+          const cur = lib.get(doc.id) ?? doc;
+          return send(res, 200, { doc: docView(cur), facts: facts.map((m) => ({ id: m.id, content: m.content, evidence: m.evidence })), sections: lib.sections(doc.id), summaries, passages: lib.passages(doc.id, { limit: 40 }) });
         }
         if (c === 'passages' && method === 'GET') {
           if (q.get('page')) return send(res, 200, { passages: lib.passagesAt(doc.id, Math.max(1, Number(q.get('page')) || 1), Math.min(200, Number(q.get('limit') ?? 40) || 40)) });

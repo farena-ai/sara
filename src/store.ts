@@ -179,7 +179,31 @@ function toConversation(r: Row): Conversation {
   };
 }
 
+/**
+ * T179: a message's metadata, read without ever throwing. Old native imports may carry metadata that
+ * isn't a JSON object (broken JSON, an array, false, null); the row keeps those bytes untouched, and
+ * readers get a note instead (`unreadableMeta`) plus `importedFrom`, so every check that leaves out
+ * imported lines leaves it out too (fails closed: never read as the owner's own words).
+ */
+export const UNREADABLE_META: Readonly<Record<string, unknown>> = Object.freeze({ importedFrom: 'unreadable', unreadableMeta: true });
+const warnedMeta = new Set<number>();
+export function readMessageMeta(raw: unknown, id?: number): Record<string, unknown> | undefined {
+  if (raw === null || raw === undefined || raw === '') return undefined;
+  try {
+    const v: unknown = JSON.parse(String(raw));
+    if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>;
+  } catch {
+    /* below */
+  }
+  if (id !== undefined && !warnedMeta.has(id) && warnedMeta.size < 1000) {
+    warnedMeta.add(id);
+    console.warn(`messages: the details kept with message ${id} could not be read; skipped (the stored text is unchanged)`);
+  }
+  return { ...UNREADABLE_META };
+}
+
 function toMessage(r: Row): StoredMessage {
+  const meta = readMessageMeta(r.meta, Number(r.id));
   return {
     id: Number(r.id),
     conversationId: String(r.conversation_id),
@@ -187,7 +211,7 @@ function toMessage(r: Row): StoredMessage {
     content: String(r.content),
     ownerOrigin: r.owner_origin === 'direct-v1' ? 'direct-v1' : null,
     createdAt: String(r.created_at),
-    ...(r.meta ? { meta: JSON.parse(String(r.meta)) as Record<string, unknown> } : {}),
+    ...(meta ? { meta } : {}),
   };
 }
 
@@ -304,7 +328,7 @@ END;`);
 }
 
 /** D1: the chat store's tables (conversations, messages, the word index, session handoffs, shared scenes). */
-export const STORE_SCHEMA = defineSchema('store', 1, (db) => {
+export const STORE_SCHEMA = defineSchema('store', 2, (db) => {
   db.exec(SCHEMA);
   migrate(db);
   installSessionHandoffSchema(db);
@@ -678,7 +702,9 @@ export class Store {
   updateMessageMeta(id: number, patch: Record<string, unknown>): void {
     const r = this.db.prepare('SELECT meta FROM messages WHERE id = ?').get(id) as Row | undefined;
     if (!r) return;
-    const meta = { ...(r.meta ? (JSON.parse(String(r.meta)) as Record<string, unknown>) : {}), ...patch };
+    // T179: unreadable old details are kept, as they were, next to the new ones (never dropped).
+    const had = readMessageMeta(r.meta, id);
+    const meta = { ...(had?.unreadableMeta === true ? { ...had, unreadableRaw: String(r.meta).slice(0, 100_000) } : had), ...patch };
     this.db.prepare('UPDATE messages SET meta = ? WHERE id = ?').run(JSON.stringify(meta), id);
   }
 
@@ -693,7 +719,7 @@ export class Store {
     // Phase 49: screenshots on her replies (the proof strip) count too.
     // Phase 115: pictures from other people (kept until the sweep removes them) count too.
     for (const r of this.db.prepare(`SELECT meta FROM messages WHERE meta LIKE '%"images"%' OR meta LIKE '%"proof"%' OR meta LIKE '%"othersPhotos"%'`).all() as Row[]) {
-      const m = JSON.parse(String(r.meta)) as { images?: unknown; proof?: unknown; othersPhotos?: unknown };
+      const m = (readMessageMeta(r.meta) ?? {}) as { images?: unknown; proof?: unknown; othersPhotos?: unknown };
       for (const list of [m.images, m.proof, m.othersPhotos]) if (Array.isArray(list)) for (const id of list) out.add(String(id));
     }
     return out;

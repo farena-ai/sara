@@ -11,9 +11,8 @@ import { ROOT } from './helpers.ts';
 const web = (f: string) => readFileSync(join(ROOT, 'web', f), 'utf8');
 
 test('Leftover 2: a command the person stopped reads "Stopped", not "Didn\'t work"', () => {
-  // The server's own words for a stopped command (src/tool-call.ts), for the owner or by name.
-  const chat = readFileSync(join(ROOT, 'src', 'tool-call.ts'), 'utf8');
-  assert.match(chat, /stopped this command before it finished\.\\n\$\{st\.output\}/);
+  // The server's own words for a stopped command are checked on a real stopped command in
+  // test/steer-interrupt.test.ts (T183); here, how the web reads them.
   assert.equal(stoppedByPerson({ status: 'error', output: 'The owner stopped this command before it finished.\nExit code 130' }), true);
   assert.equal(stoppedByPerson({ status: 'error', output: 'Alex stopped this command before it finished.\n' }), true);
   assert.equal(stoppedByPerson({ status: 'error', stopped: true, output: '' }), true);

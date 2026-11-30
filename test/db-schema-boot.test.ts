@@ -92,13 +92,21 @@ test('a 3.57.0 data folder: first start records versions and keeps every row, ob
       // A step may add columns at the end of a table (T144 watches, T159 planner); nothing else may change.
       const grown = (after: string[], was: string[]) =>
         after.map((a) => was.find((b) => b !== a && b.endsWith(')') && a.startsWith(b.slice(0, -1) + ', ') && a.endsWith(')')) ?? a);
-      assert.deepEqual(grown(first[f].schema, before[f].schema), before[f].schema, `${f}: schema objects unchanged but for added columns (only schema_versions is new)`);
+      // New tables (and their indexes) a later version adds are fine (T171 tool_vectors); what was there stays.
+      const nameOf = (o: string) => o.split(' ')[1];
+      const had = new Set(before[f].schema.map(nameOf));
+      // Triggers rewritten on purpose by a bumped step (test/db-schema.test.ts REPLACED): T180 scene_seat_scope.
+      const replaced = (o: string) => f === 'sara.db' && o.startsWith('trigger scene_seat_scope ');
+      const kept = first[f].schema.filter((o) => had.has(nameOf(o)) && !replaced(o));
+      assert.deepEqual(grown(kept, before[f].schema.filter((o) => !replaced(o))), before[f].schema.filter((o) => !replaced(o)), `${f}: schema objects unchanged but for added columns (only schema_versions is new)`);
       // A learn topic's waiting note is delivered (and cleared) on the first tick outside quiet hours: that
       // is the app working, not a migration, so the test compares the rows without it.
       // The same for the week the planner last planned (worker_goal_kv planWeek), set on its first tick.
       const strip = (t: string, rows: unknown[] | undefined) =>
         t === 'learn_topics' ? rows?.map((r) => (typeof r === 'string' ? r.replace(/"pending_note":(null|"[^"]*")/, '"pending_note":"?"') : r))
         : t === 'worker_goal_kv' ? rows?.map((r) => (typeof r === 'string' && r.startsWith('{"key":"planWeek"') ? '{"key":"planWeek"}' : r))
+        // The working-style night job's date (set by a first start after midnight).
+        : t === 'working_style_meta' ? rows?.map((r) => (typeof r === 'string' && r.startsWith('{"key":"night"') ? '{"key":"night"}' : r))
         : rows;
       // Added columns carry their defaults; the rows keep every value they had.
       const only = (rows: string[] | undefined, was: string[]) => {

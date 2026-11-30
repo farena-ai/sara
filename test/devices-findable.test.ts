@@ -6,7 +6,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { ROOT } from './helpers.ts';
+import { OwnerAuth } from '../src/auth.ts';
+import { formatSafety, runSafetyCheck } from '../src/safety-check.ts';
+import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
+import { settingsRail } from './helpers/settings-rail.ts';
 
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
 const html = read('web', 'index.html');
@@ -14,14 +18,28 @@ const nav = read('web', 'settings-nav.js');
 const app = read('web', 'app.js');
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-test('devices: Devices and sign-in leads Connections, its id (and every old link) unchanged', () => {
+test('devices: Devices and sign-in leads Connections, its id (and every old link) unchanged', async (t) => {
   assert.match(html, /<section class="settings-page" data-page="dh-devices" data-group="Connections" data-title="Devices and sign-in"/);
-  const order = /const SETTINGS_ORDER = \[([\s\S]*?)\];/.exec(nav)![1].match(/'([\w-]+)'/g)!.map((s) => s.slice(1, -1));
-  assert.equal(order[order.indexOf('co-phone') - 1], 'dh-devices', 'first in Connections, right before Phone');
+  // T183: the rail as settings-nav.js draws it (not its source text): first of the group's own pages,
+  // after the Apps and services hub, right before Phone.
+  const rail = await settingsRail();
+  t.after(rail.restore);
+  const conn = rail.groups.find((g) => g.group === 'Connections')!.pages;
+  assert.deepEqual(conn.slice(0, 3), ['co-services', 'dh-devices', 'co-phone'], 'first in Connections, right before Phone');
   // Old deep links (settings:dh-devices, the account page's button) still land.
-  assert.match(read('src', 'safety-check.ts'), /open: 'settings:dh-devices'/);
   assert.match(read('web', 'household.js'), /showSettingsTab\('dh-devices'\)/);
-  assert.match(read('src', 'safety-check.ts'), /'dh-devices': 'Connections → Devices and sign-in'/);
+  // T183: the safety check-up run (not its source text): with Adult mode on and no sign-in
+  // lock, its "Add a passkey" fixes open settings:dh-devices, and the CLI names that place in words.
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  const now = new Date('2026-11-30T12:00:00Z');
+  const app = makeApp(dir, { now });
+  t.after(() => app.store.close());
+  app.settings.update({ adultMode: { on: true, confirmedAt: now.toISOString() } } as never);
+  const report = await runSafetyCheck({ app, auth: new OwnerAuth(dir, () => now), dataDir: dir, sandbox: { mode: 'none', network: true, detail: 'tests' }, env: { SARA_HOST: '0.0.0.0' }, platform: 'linux', updateStatus: () => ({ state: 'current' }) as never, version: '9.9.9', now: () => now }, 'cli', { log: false });
+  const opens = report.checks.flatMap((c) => c.fixes.filter((f) => f.id === 'open-devices').map((f) => [c.id, f.open]));
+  assert.deepEqual(opens, [['adult-lock', 'settings:dh-devices']]);
+  assert.match(formatSafety(report, { fixes: true }), /→ Add a passkey: Opens Devices and sign-in\.\n {6}\(in Settings: Connections → Devices and sign-in\)/);
 });
 
 test('devices: Settings search and Ctrl K find it by the words people use', async () => {
@@ -50,7 +68,7 @@ test('devices: a Ctrl K action and a Help entry open the page and start the code
   assert.match(app, /\$\('#help-pair'\)\?\.addEventListener\('click', \(\) => \{\s*\$\('#help-menu'\)\.close\(\);\s*void startPairing\(\);/);
 });
 
-test('devices: every hint names Settings → Connections → Devices and sign-in', () => {
+test('devices: every hint names Settings → Connections → Devices and sign-in', async (t) => {
   assert.match(read('web', 'devices-path.js'), /t\('Settings → Connections → Devices and sign-in'\)/);
   assert.equal((read('web', 'pair.js').match(/devicesPath\(t\)/g) ?? []).length, 3);
   assert.equal((app.match(/\{ path: devicesPath\(t\) \}/g) ?? []).length, 2);
@@ -59,5 +77,9 @@ test('devices: every hint names Settings → Connections → Devices and sign-in
     assert.match(s, /Settings → Connections → Devices and sign-in/, f);
     assert.doesNotMatch(s, /Data (&amp;|&) health → Devices/, f);
   }
-  assert.match(read('src', 'server.ts'), /approveIn: 'Settings → Connections → Devices and sign-in'/);
+  // T183: what a new app is told when it asks for a sign-in code (the route, not server.ts's text).
+  const srv = await routeServer(t);
+  const start = await srv.call('/device/start', { method: 'POST', token: false, body: { name: 'sara-chat on Linux' } });
+  assert.equal(start.status, 200);
+  assert.equal(start.json.approveIn, 'Settings → Connections → Devices and sign-in');
 });

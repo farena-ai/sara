@@ -11,6 +11,7 @@ import { currentLang, locale, t } from './naming.js';
 import { icon } from './icons.js';
 import * as L from './calendar-logic.js';
 import * as Hol from './calendar-holidays.js';
+import { dateChip } from './date-chip.js';
 
 let ctx = null;
 const st = { view: 'month', anchor: '', data: null, results: null, q: '', hidden: new Set(), agendaDays: 30, focusDay: '', undo: null, drag: null, seq: 0, wide: true };
@@ -905,6 +906,8 @@ function moveControl(x) {
     closeSheet();
     void move(x, input.value);
   }));
+  // T172 (E2): the day as a chip that opens the picker (a move always needs a day: no ×).
+  dateChip(input, t, { clear: false });
   return wrap;
 }
 

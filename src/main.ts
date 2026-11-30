@@ -33,6 +33,7 @@ import { GmailOrganizer } from './gmail-organize.ts';
 import { createGmailOrganizeTools } from './tools/gmail-organize.ts';
 import { createGitHubTools } from './tools/github.ts';
 import { createWorktreeTools } from './tools/worktrees.ts';
+import { createNpmInstallTool } from './tools/npm-install.ts';
 import { createLspTools } from './tools/lsp.ts';
 import { gitRunner, Worktrees } from './worktrees.ts';
 import { LspEngine } from './lsp.ts';
@@ -109,8 +110,10 @@ import { createGiftTools } from './gifts.ts';
 import { localDate, memorySettings, MemoryWorker } from './memory-worker.ts';
 import { HistoryImporter } from './history-import/index.ts';
 import { cpuCapable, embedOnCpuMode, embedTarget, MemoryVectors } from './embeddings.ts';
-import { adoptMeaningSearchTimed, keepMeaningPace, meaningAdoptNote, restoreMeaningPace } from './meaning-auto.ts';
+import { adoptMeaningSearchTimed, keepMeaningPace, meaningAdoptNote, noteGraphicsCard, rememberCpuAuto, restoreCpuAuto, restoreMeaningPace } from './meaning-auto.ts';
+import { noteRunningVersion } from './how-she-did.ts';
 import { ToolMeaning } from './tool-meaning.ts';
+import { ToolVectorStore } from './tool-vectors.ts';
 import { createTeamTools, TeamManager } from './team.ts';
 import { createTeamRunTools, TeamRuns } from './team-runs.ts';
 import { createBoardTools, setUpBoard } from './board-work.ts';
@@ -1261,7 +1264,7 @@ const modelCatalog = isDemo
 const modelContext = new ModelContextStore(isDemo ? undefined : dataDir);
 // Ollama's "full window" ceiling follows the graphics memory (checked once, in the background).
 // 3.4.5: this computer's card counts only for an Ollama on this computer (src/model-context.ts daemonHardware).
-if (!isDemo) void detectHardware().then((hw) => { if (hw.gpu) modelContext.vramGb = hw.gpu.vramGb; else if (hw.basis === 'unified') modelContext.vramGb = hw.budgetGb; modelContext.hardwareKnown = true; }).catch(() => {});
+if (!isDemo) void detectHardware().then((hw) => { if (hw.gpu) modelContext.vramGb = hw.gpu.vramGb; else if (hw.basis === 'unified') modelContext.vramGb = hw.budgetGb; modelContext.hardwareKnown = true; noteGraphicsCard(hw.gpu?.name ?? ''); }).catch(() => {});
 
 function buildCompanion(space: Space, id: string, dir: string): Companion {
   const main = id === MAIN_ID;
@@ -1706,6 +1709,8 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
       app.worktrees = new Worktrees(store.db, () => app.now(), gitRunner(gitAuthorName(app.persona.name) ? { GIT_AUTHOR_NAME: gitAuthorName(app.persona.name)!, GIT_COMMITTER_NAME: gitAuthorName(app.persona.name)! } : {}));
       app.lsp = lspEngine;
       for (const t of createWorktreeTools(app)) tools.add(t);
+      // T176 (C34): Install it for me for a missing npm package (project or a tool server's folder; never global).
+      tools.add(createNpmInstallTool(app));
       for (const t of createLspTools(() => app.lsp, { writePermission: () => tools.permission('edit_file', app.settings.get().toolPermissions) })) tools.add(t);
     }
     // Phase 29: Home Assistant (off until the owner connects it).
@@ -1770,9 +1775,13 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   app.vectors = new MemoryVectors(store.db, memory, () => embedTarget(app));
   // Z7: the same embedding model also finds tools by what a message means (src/tool-meaning.ts).
   // T139 (C8): late again and again next to the chat model on an Ollama daemon: the processor, not a rest (Automatic).
-  app.toolMeaning = new ToolMeaning(() => embedTarget(app), undefined, { cpuFallback: (t) => embedOnCpuMode(app.settings.get()) === 'auto' && cpuCapable(t) });
+  app.toolMeaning = new ToolMeaning(() => embedTarget(app), undefined, { cpuFallback: (t) => embedOnCpuMode(app.settings.get()) === 'auto' && cpuCapable(t), onCpuAuto: (t) => rememberCpuAuto(app, t.model), store: new ToolVectorStore(store.db) });
   // T139: a "too slow" rest from before a restart goes on, so the model is not loaded again at once.
   restoreMeaningPace(app);
+  // T179 (C8): Automatic's move to the processor outlasts a restart (same model, same computer).
+  restoreCpuAuto(app);
+  // T179: which version runs, so her weekly look can say whether an update came this week.
+  noteRunningVersion(app.dataDir, info.version);
   let vectorTimer: EveryJob | undefined;
   // Q-ADDONS: her delayed start-up work is cancelled by stop(), so a companion retired right after
   // she was added never runs it on a closed database (that stopped the whole server).

@@ -247,6 +247,13 @@ test('the routes: the switch, the first-run notice, Show what’s sent, Reset th
   assert.equal(r.json.blocked, 'notice');
   r = await api('POST', '/hub/first-run', { action: 'shown' });
   assert.equal(r.json.blocked, null);
+  // Shown once is enough: a second 'shown' keeps the first time (T183: was a source-text check in phase114b).
+  const shownAt = state.get().noticeShownAt;
+  assert.ok(shownAt);
+  await new Promise((res) => setTimeout(res, 5));
+  r = await api('POST', '/hub/first-run', { action: 'shown' });
+  assert.equal(state.get().noticeShownAt, shownAt);
+  assert.equal(r.json.firstRun, true, 'shown is not dismissed');
   r = await api('GET', '/hub/preview');
   assert.deepEqual(Object.keys(r.json.payload), [...PING_KEYS]);
   assert.equal(r.json.payload.id, state.get().id);

@@ -19,6 +19,9 @@
 //        [--upstream http://127.0.0.1:11434/v1] [--ollama: the upstream is an Ollama daemon on another port, e.g. a tunnel] [--ctx 32768] [--only id,id] [--list-tools] [--out outputs/tool-evals/<date>]
 //   node scripts/eval-tools.ts --embed nomic-embed-text   with tools also picked by meaning (src/tool-meaning.ts)
 //   node scripts/eval-tools.ts --embed bge-m3 --adopt      the same, but she has to turn Meaning search on herself (src/meaning-auto.ts)
+//   node scripts/eval-tools.ts --cpu [--model m --upstream http://127.0.0.1:<tunnel>/v1 --ollama]   T174: the stand-in
+//        acts as an Ollama daemon that runs the model on the processor (/api/ps size_vram 0), so she sizes her
+//        prompt to the small context she picks (8k); the real model is asked with that same context.
 //   node scripts/eval-tools.ts --accounts [--model m]  B2: the cases for tools that need a connected account (mail,
 //        calendar, GitHub, Home Assistant, a paired computer), all faked locally (scripts/eval-tools-accounts.ts)
 //   A key for a hosted model is read from the EVAL_API_KEY environment variable (never written out).
@@ -55,6 +58,8 @@ export interface Seen {
   toolChars: number;
   /** Characters of the instructions (system messages). */
   systemChars: number;
+  /** --cpu: the context (num_ctx) she asked the daemon for. */
+  numCtx?: number;
 }
 
 /** What a model did first: the tools it called (in order) and whether it wrote words. */
@@ -194,6 +199,8 @@ export interface Summary {
   routeFresh: { asked: number; right: number; research: [number, number]; notResearch: [number, number] };
   toolsOffered: { median: number; max: number };
   toolChars: { median: number };
+  /** T171: the cases that want no tool (someone just talking): how many tools went with them. */
+  smallTalk: { cases: number; median: number; total: number };
   /** B2: the account cases (ids a-<area>-…, held out ah-<area>-…) by area: [offered, asked] and, with a model, [right, judged]. */
   areas?: Record<string, { offered: [number, number]; right?: [number, number] }>;
 }
@@ -240,6 +247,10 @@ export function summarize(results: CaseResult[]): Summary {
     })(),
     toolsOffered: { median: median(seen.map((s) => s.tools.length)), max: Math.max(0, ...seen.map((s) => s.tools.length)) },
     toolChars: { median: median(seen.map((s) => s.toolChars)) },
+    smallTalk: (() => {
+      const n = results.filter((r) => !r.want.length && r.seen).map((r) => r.seen!.tools.length);
+      return { cases: n.length, median: median(n), total: n.reduce((a, b) => a + b, 0) };
+    })(),
     ...(results.some((r) => /^ah?-/.test(r.id)) ? { areas: areasOf(results) } : {}),
   };
 }
@@ -287,6 +298,7 @@ export function report(results: CaseResult[], meta: { version: string; model?: s
   if (s.otherLanguagesFresh.offer.asked) out.push(`- **Other languages, second set** (written after the numbers were set, run as found): offered in ${s.otherLanguagesFresh.offer.offered} of ${s.otherLanguagesFresh.offer.asked} (${pct(s.otherLanguagesFresh.offer.offered, s.otherLanguagesFresh.offer.asked)}).`);
   if (s.routeFresh.asked) out.push(`- **Fresh routing cases:** research asks without the usual words reached the research model in ${s.routeFresh.research[0]} of ${s.routeFresh.research[1]}; messages that only sound like research stayed with the talking model in ${s.routeFresh.notResearch[0]} of ${s.routeFresh.notResearch[1]}.`);
   if (s.areas) for (const [k, a] of Object.entries(s.areas)) out.push(`- **${k}:** offered in ${a.offered[0]} of ${a.offered[1]}${a.right ? `; the model's first move right in ${a.right[0]} of ${a.right[1]}` : ''}.`);
+  if (s.smallTalk.cases) out.push(`- **Just talking** (${s.smallTalk.cases} cases that want no tool): ${s.smallTalk.median} tools on a typical one, ${s.smallTalk.total} in all.`);
   out.push(`- **Size:** ${s.toolsOffered.median} tools offered on a typical turn (most: ${s.toolsOffered.max}); the tool list is about ${Math.round(s.toolChars.median / 4).toLocaleString('en-US')} tokens.`, '');
   const bad = results.filter((r) => r.offered === false || r.routeOk === false || (r.verdict && r.verdict !== 'right') || r.error);
   if (bad.length) {
@@ -324,7 +336,7 @@ interface Waiting {
 
 async function main(): Promise<void> {
   const { values: opt } = parseArgs({
-    options: { model: { type: 'string' }, upstream: { type: 'string', default: 'http://127.0.0.1:11434/v1' }, only: { type: 'string' }, out: { type: 'string' }, 'list-tools': { type: 'boolean' }, 'turn-seconds': { type: 'string', default: '180' }, ctx: { type: 'string', default: '32768' }, embed: { type: 'string' }, adopt: { type: 'boolean' }, 'embed-upstream': { type: 'string', default: 'http://127.0.0.1:11434/v1' }, via: { type: 'string' }, 'cli-home': { type: 'string' }, 'cli-bin': { type: 'string' }, ollama: { type: 'boolean' }, accounts: { type: 'boolean' } },
+    options: { model: { type: 'string' }, upstream: { type: 'string', default: 'http://127.0.0.1:11434/v1' }, only: { type: 'string' }, out: { type: 'string' }, 'list-tools': { type: 'boolean' }, 'turn-seconds': { type: 'string', default: '180' }, ctx: { type: 'string', default: '32768' }, embed: { type: 'string' }, adopt: { type: 'boolean' }, 'embed-upstream': { type: 'string', default: 'http://127.0.0.1:11434/v1' }, via: { type: 'string' }, 'cli-home': { type: 'string' }, 'cli-bin': { type: 'string' }, ollama: { type: 'boolean' }, accounts: { type: 'boolean' }, cpu: { type: 'boolean' } },
   });
   if (opt.via && opt.via !== 'claude' && opt.via !== 'grok') throw new Error('--via takes claude or grok');
   if (opt.via && !opt.model) throw new Error('--via needs --model (e.g. sonnet, opus, grok-4.6)');
@@ -354,6 +366,10 @@ async function main(): Promise<void> {
 
   // The stand-in model provider: sees every request Sara makes.
   let waiting: Waiting | undefined;
+  /** T171: the embedding requests seen (texts, and when the last one was), for the warm-up. */
+  const embeds = { texts: 0, last: 0, open: 0 };
+  /** --cpu: she has asked the stand-in daemon about a model (so she knows its context and where it runs). */
+  let cpuShown = false;
   const provider: Server = createServer((req, res) => {
     void (async () => {
       if (req.url?.endsWith('/models')) {
@@ -362,16 +378,30 @@ async function main(): Promise<void> {
       }
       if (req.url?.endsWith('/embeddings') && opt.embed) {
         // --embed: her "Meaning search" job points here; the vectors come from the real embedding model.
-        const up = await fetch(`${opt['embed-upstream']!.replace(/\/+$/, '')}/embeddings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...(JSON.parse(await readBody(req)) as object), model: opt.embed }) });
+        const asked = JSON.parse(await readBody(req)) as { input?: unknown };
+        embeds.texts += Array.isArray(asked.input) ? asked.input.length : 1;
+        embeds.last = Date.now();
+        embeds.open++;
+        const up = await fetch(`${opt['embed-upstream']!.replace(/\/+$/, '')}/embeddings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...asked, model: opt.embed }) }).finally(() => (embeds.open--, (embeds.last = Date.now())));
         res.writeHead(up.status, { 'content-type': 'application/json' });
         return void res.end(await up.text());
       }
-      if (!req.url?.endsWith('/chat/completions')) {
+      // --cpu: an Ollama daemon (0.40 shapes) whose models all run on the processor.
+      if (opt.cpu && req.url && /^\/api\/(version|tags|show|ps)\b/.test(req.url)) {
+        await readBody(req);
+        const models = Object.values(ROUTE_MODELS).map((name) => ({ name, model: name, size: 4 * 1024 ** 3, size_vram: 0, details: { family: 'eval' } }));
+        const out = req.url.startsWith('/api/version') ? { version: '0.40.0' } : req.url.startsWith('/api/show') ? { model_info: { 'general.architecture': 'eval', 'eval.context_length': 262_144 }, capabilities: ['completion', 'tools'] } : { models };
+        if (req.url.startsWith('/api/show')) cpuShown = true;
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return void res.end(JSON.stringify(out));
+      }
+      const native = Boolean(opt.cpu && req.url === '/api/chat');
+      if (!native && !req.url?.endsWith('/chat/completions')) {
         res.writeHead(404, { 'content-type': 'application/json' });
         return void res.end('{"error":"not here"}');
       }
       const raw = await readBody(req);
-      let body: { model?: string; messages?: { role: string; content: unknown }[]; tools?: { function?: { name?: string } }[] };
+      let body: { model?: string; messages?: { role: string; content: unknown }[]; tools?: { function?: { name?: string } }[]; options?: { num_ctx?: number } };
       try {
         body = JSON.parse(raw);
       } catch {
@@ -390,6 +420,7 @@ async function main(): Promise<void> {
           tools: (body.tools ?? []).map((t) => t.function?.name ?? '').filter(Boolean),
           toolChars: JSON.stringify(body.tools ?? []).length,
           systemChars: (body.messages ?? []).filter((m) => m.role === 'system').reduce((n, m) => n + String(m.content ?? '').length, 0),
+          ...(body.options?.num_ctx ? { numCtx: body.options.num_ctx } : {}),
         };
         if (opt.model) {
           try {
@@ -398,7 +429,7 @@ async function main(): Promise<void> {
             if (cli) move = await moveViaCli(cli, opt.model, body as Parameters<typeof fromOpenAi>[0], TURN_MS);
             else {
               const up = ollama
-                ? await fetch(`${ollama}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: opt.model, messages: body.messages, tools: body.tools, stream: false, options: { num_ctx: Number(opt.ctx) } }), signal: AbortSignal.timeout(TURN_MS) })
+                ? await fetch(`${ollama}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: opt.model, messages: body.messages, tools: body.tools, stream: false, options: { num_ctx: body.options?.num_ctx ?? Number(opt.ctx) } }), signal: AbortSignal.timeout(TURN_MS) })
                 : await fetch(`${opt.upstream!.replace(/\/+$/, '')}/chat/completions`, {
                     method: 'POST',
                     headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
@@ -414,6 +445,10 @@ async function main(): Promise<void> {
           }
         }
         w!.done({ seen, ...(move ? { move } : {}), ...(error ? { error } : {}) });
+      }
+      if (native) {
+        res.writeHead(200, { 'content-type': 'application/x-ndjson' });
+        return void res.end(`${JSON.stringify({ model: body.model, message: { role: 'assistant', content: 'ok' }, done: true, done_reason: 'stop', prompt_eval_count: 10, eval_count: 1 })}\n`);
       }
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.end(okStream('ok'));
@@ -432,7 +467,7 @@ async function main(): Promise<void> {
     join(data, 'settings.json'),
     JSON.stringify({
       // --adopt: a second provider "on this computer" that has only the embedding model (as Ollama would).
-      providers: [{ id: 'eval', label: 'Eval', kind: 'openai-compatible', baseUrl: providerUrl, defaultModel: ROUTE_MODELS.chat }, ...(opt.adopt && opt.embed ? [{ id: 'eval-here', label: 'Eval, on this computer', kind: 'openai-compatible', baseUrl: providerUrl.replace(/\/v1$/, '/here/v1'), local: true, needsKey: false }] : [])],
+      providers: [{ id: 'eval', label: 'Eval', kind: 'openai-compatible', baseUrl: providerUrl, defaultModel: ROUTE_MODELS.chat, ...(opt.cpu ? { local: true, needsKey: false } : {}) }, ...(opt.adopt && opt.embed ? [{ id: 'eval-here', label: 'Eval, on this computer', kind: 'openai-compatible', baseUrl: providerUrl.replace(/\/v1$/, '/here/v1'), local: true, needsKey: false }] : [])],
       defaultProviderId: 'eval',
       defaultModel: ROUTE_MODELS.chat,
       autoJobs: [],
@@ -514,12 +549,39 @@ async function main(): Promise<void> {
       console.log(`Meaning search set itself to ${opt.embed} after ${Math.round((Date.now() - a0) / 1000)} s.`);
     }
 
+    if (opt.cpu) {
+      // --cpu: her model check finds the daemon; a warm-up turn (chat and coding) has her ask it about each model (its
+      // context and where it runs), as on a real install after the first chat.
+      await api('POST', '/providers/eval/models/refresh');
+      for (const mode of [{}, { mode: 'coding' }]) {
+        const warm = String((await api('POST', '/conversations', mode)).id);
+        await fetch(`${base}/api/conversations/${warm}/messages`, { method: 'POST', headers: { authorization: `Bearer ${token}`, origin: base, 'content-type': 'application/json' }, body: JSON.stringify({ content: 'hi' }), signal: AbortSignal.timeout(TURN_MS) }).then((r) => r.text());
+      }
+      const c0 = Date.now();
+      while (!cpuShown && Date.now() - c0 < 120_000) await new Promise((ok) => setTimeout(ok, 500));
+      if (!cpuShown) throw new Error(`--cpu: she never asked the stand-in daemon about a model:\n${log.slice(-1500)}`);
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+
     if (opt['list-tools']) {
       // Every tool she has here (name and what it says it does), for writing cases.
       const all = (await api('GET', '/tools')) as { tools?: { name: string; description?: string }[] };
       mkdirSync(outDir, { recursive: true });
       writeFileSync(join(outDir, 'tools.json'), JSON.stringify(all.tools ?? [], null, 1));
       for (const t of all.tools ?? []) console.log(`${t.name.padEnd(28)} ${String(t.description ?? '').replace(/\s+/g, ' ').slice(0, 110)}`);
+    }
+    if (opt.embed && !opt['list-tools']) {
+      // T171: a fresh install makes every tool's vector on its first turn; on an embedding model
+      // without a graphics card that takes longer than a turn waits, and three late turns in a row
+      // make meaning rest. One turn first, then the cases once the embedding model has gone quiet
+      // (an install that restarts reads them from its database instead: docs/TOOL_EVALS.md).
+      const w0 = Date.now();
+      const warm = String((await api('POST', '/conversations', {})).id);
+      await fetch(`${base}/api/conversations/${warm}/messages`, { method: 'POST', headers: { authorization: `Bearer ${token}`, origin: base, 'content-type': 'application/json' }, body: JSON.stringify({ content: 'Hello, can you help me with something later?' }), signal: AbortSignal.timeout(TURN_MS) })
+        .then((r) => r.text())
+        .catch(() => '');
+      while (Date.now() - w0 < 300_000 && !(embeds.texts > 1 && !embeds.open && Date.now() - embeds.last > 5000)) await new Promise((ok) => setTimeout(ok, 500));
+      console.log(`Warm-up: ${embeds.texts} texts embedded in ${Math.round((embeds.last - w0) / 100) / 10} s.`);
     }
     const results: CaseResult[] = [];
     for (const c of cases) {
@@ -547,14 +609,18 @@ async function main(): Promise<void> {
         ms: Date.now() - started,
       };
       results.push(res);
-      console.log(`${res.id.padEnd(28)} offered:${String(res.offered).padEnd(5)} route:${res.route.padEnd(9)}${res.verdict ? ` model:${res.verdict}${res.move?.calls.length ? ` (${res.move.calls.join(', ')})` : ''}` : ''}${res.error ? `  ! ${res.error}` : ''}`);
+      console.log(`${res.id.padEnd(28)} offered:${String(res.offered).padEnd(5)} route:${res.route.padEnd(9)}${seen?.numCtx ? ` ctx:${seen.numCtx} prompt:${seen.systemChars + seen.toolChars}` : ''}${res.verdict ? ` model:${res.verdict}${res.move?.calls.length ? ` (${res.move.calls.join(', ')})` : ''}` : ''}${res.error ? `  ! ${res.error}` : ''}`);
       if (opt['list-tools'] && seen) {
         console.log(seen.tools.join(' '));
         break;
       }
     }
     mkdirSync(outDir, { recursive: true });
-    const name = (opt.model ? `results-${opt.via ? `${opt.via}-` : ''}${opt.model.replace(/[^\w.-]+/g, '_')}` : 'results-offer') + (opt.embed ? '-meaning' : '') + (opt.accounts ? '-accounts' : '');
+    const name = (opt.model ? `results-${opt.via ? `${opt.via}-` : ''}${opt.model.replace(/[^\w.-]+/g, '_')}` : 'results-offer') + (opt.embed ? '-meaning' : '') + (opt.accounts ? '-accounts' : '') + (opt.cpu ? '-cpu' : '');
+    if (opt.cpu) {
+      const ctxs = results.map((r) => r.seen?.numCtx).filter((n): n is number => typeof n === 'number');
+      console.log(`--cpu: ${ctxs.filter((n) => n <= 8_192).length} of ${ctxs.length} turns at 8k or less; raised: ${ctxs.filter((n) => n > 8_192).length}.`);
+    }
     writeFileSync(join(outDir, `${name}.json`), JSON.stringify({ version, at, model: opt.model ?? null, embed: opt.embed ?? null, accounts: opt.accounts ? FAKE_ACCOUNTS : null, summary: summarize(results), results }, null, 1));
     const md = report(results, { version, at, ...(opt.model ? { model: opt.model } : {}), ...(opt.embed ? { embed: opt.embed } : {}), ...(opt.accounts ? { accounts: [...FAKE_ACCOUNTS] } : {}) });
     writeFileSync(join(outDir, `${name.replace('results', 'report')}.md`), md);

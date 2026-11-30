@@ -28,15 +28,17 @@ import { ERRAND_SENT } from './receipts.ts';
 import type { Permission, ToolContext } from './tools/types.ts';
 import { verifyAction, verifyState, VERIFIED, VERIFY_TOOLS } from './verify-action.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { goalFacts, ONLINE_SERVICE, priceIn, slotForPlanner, timesIn } from './errand-goal.ts';
+import { formatLocal, parseWhen } from './planner.ts';
 
 export const ERRAND = { max: 30, keepLog: 80, followUpDays: 5, maxFollowUps: 2, maxSteps: 12, taskTokens: 30_000, taskMinutes: 10 } as const;
 export const ERRAND_STATUSES = ['planning', 'working', 'waiting_you', 'waiting_others', 'done', 'stopped'] as const;
 export type ErrandStatus = (typeof ERRAND_STATUSES)[number];
-export const STEP_KINDS = ['research', 'message', 'form', 'browser', 'call', 'purchase', 'wait', 'decide'] as const;
+export const STEP_KINDS = ['research', 'message', 'form', 'browser', 'call', 'purchase', 'wait', 'decide', 'plan'] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 export type StepStatus = 'todo' | 'waiting_you' | 'waiting_others' | 'done' | 'skipped';
 /** What a waiting step needs from the person. */
-type Pending = 'send' | 'address' | 'follow_up' | 'form' | 'call' | 'purchase' | 'decide' | 'confirm' | 'browser' | 'tool' | 'retry';
+type Pending = 'send' | 'address' | 'follow_up' | 'form' | 'call' | 'purchase' | 'decide' | 'confirm' | 'browser' | 'tool' | 'retry' | 'reply';
 type Fact = 'amount' | 'date' | 'order' | 'merchant' | 'email' | 'emails' | 'phone' | 'url' | 'list';
 
 export interface Evidence {
@@ -93,6 +95,12 @@ export interface Step {
   signIn?: boolean;
   ask?: string;
   pending?: Pending;
+  /** T182 decide: what is picked (a time they offered); the choice becomes the errand's slot. */
+  pick?: 'time';
+  /** T182 message: an answer in the thread already started (to whoever replied); skipped when nothing was sent. */
+  thread?: boolean;
+  /** T182 plan: the Planner to-do this step added. */
+  taskId?: number;
 }
 export interface Contact {
   name?: string;
@@ -105,6 +113,9 @@ export interface Reply {
   summary: string;
   id: string;
   at: string;
+  /** T182: the times they offered and the price they quoted, as they wrote them. */
+  times?: string[];
+  price?: string;
 }
 export interface Errand {
   id: number;
@@ -129,6 +140,8 @@ export interface Errand {
   updatedAt: string;
   /** W4.1 Handle it: Pause holds the runner (the tick and Next) until Resume. */
   paused?: boolean;
+  /** T182: the chat it was started from (the final summary goes there too). */
+  origin?: string;
 }
 export interface StepDraft {
   text?: string;
@@ -146,6 +159,8 @@ export interface StepDraft {
   followUpDays?: number;
   needsOk?: boolean;
   signIn?: boolean;
+  pick?: 'time';
+  thread?: boolean;
 }
 export interface ErrandDraft {
   goal: string;
@@ -180,10 +195,11 @@ const W = (s: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${s})`, 'iu');
 /** Plain letters for the person's mail; she adjusts them when asked. */
 const LETTER = {
   refund: 'Hello {merchant|} support,\n\nI am writing about a charge{amount| of {amount}}{date| on {date}}{order| (order #{order})}. I would like to ask for a refund of this charge.\n\nCould you let me know when it is refunded, or what else you need from me?\n\nThank you,\n{owner}',
-  book: 'Hello,\n\nI would like to book {service|an appointment}{when| {when}}. Could you tell me which times you have open and the price?\n\nThank you,\n{owner}',
+  book: 'Hello,\n\nI would like to book an appointment{service| ({service})}{when| for {when}}. Could you tell me which times you have open and the price?\n\nThank you,\n{owner}',
   dispute: 'Hello {merchant|},\n\nI am writing to make a formal complaint about {about|my recent experience}{order| (order #{order})}{amount|, for {amount}}. {details|}\n\nI would like this put right. Please reply within 14 days with how you will resolve it.\n\nThank you,\n{owner}',
   quotes: 'Hello,\n\nI am looking for a quote for {service|a job}{place| in {place}}. {details|}Could you send me a price and when you could do it?\n\nThank you,\n{owner}',
   return: 'Hello {merchant|} support,\n\nI would like to return {item|an item} I bought{date| on {date}}{order| (order #{order})}{amount|, for {amount}}. It is within your return window{returnBy| (return by {returnBy})}.\n\nCould you send me a return label, or tell me how to send it back and get my refund?\n\nThank you,\n{owner}',
+  confirm: 'Hello,\n\nThank you for getting back to me. {slot} works for me: please book me in{service| for {service}} and confirm.\n\nThank you,\n{owner}',
   follow: 'Hello,\n\nI am following up on my email “{subject}” from {sent}. Could you let me know where this stands?\n\nThank you,\n{owner}',
 };
 const CALL_SCRIPT = 'Hi, this is {owner}. I’m calling about: {goal}. {ask|Could you help me with that, and what are the next steps?}';
@@ -248,6 +264,10 @@ export const TEMPLATES: Template[] = [
       { text: en('Pick the one you want'), kind: 'decide' },
       { text: en('Ask them for a booking'), kind: 'message', to: '{email}', subject: 'Booking request: {service|an appointment}', body: LETTER.book },
       { text: en('Wait for their answer (follow up after 2 days)'), kind: 'wait', followUpDays: 2 },
+      // T182: to the end: the time, its confirmation (asks with the exact text) and the Planner.
+      { text: en('Pick the time that works'), kind: 'decide', pick: 'time' },
+      { text: en('Confirm the time with them'), kind: 'message', thread: true, subject: 'Re: {subject}', body: LETTER.confirm },
+      { text: en('Put it in your Planner'), kind: 'plan' },
     ],
   },
   {
@@ -313,6 +333,8 @@ function cleanStep(d: StepDraft, collect?: Fact[]): Step | undefined {
   if (typeof d.followUpDays === 'number' && d.followUpDays > 0) s.followUpDays = Math.min(30, Math.round(d.followUpDays));
   if (d.needsOk === true) s.needsOk = true;
   if (d.signIn === true) s.signIn = true;
+  if (d.pick === 'time') s.pick = 'time';
+  if (d.thread === true) s.thread = true;
   return s;
 }
 
@@ -381,8 +403,9 @@ export function foundIn(text: string, own: string[] = []): Found[] {
 }
 
 /** A reply's own words: no quoted part, no signature line, two sentences at most. */
+const QUOTED = /\n\s*(?:On .{3,200}wrote:|-{2,}\s*Original Message\s*-{2,}|From: .+\n)/i;
 export function replySummary(text: string): string {
-  const cut = text.split(/\n\s*(?:On .{3,200}wrote:|-{2,}\s*Original Message\s*-{2,}|From: .+\n)/i)[0] ?? text;
+  const cut = text.split(QUOTED)[0] ?? text;
   const own = cut
     .split('\n')
     .filter((l) => !/^\s*>/.test(l))
@@ -417,6 +440,7 @@ interface Data {
   replies: Reply[];
   log: { at: string; text: string }[];
   paused?: boolean;
+  origin?: string;
 }
 
 /** D1: errands (versioned: src/db-schema.ts). */
@@ -493,6 +517,7 @@ export class Errands {
       createdAt: String(r.created_at),
       updatedAt: String(r.updated_at),
       ...(d.paused ? { paused: true } : {}),
+      ...(d.origin ? { origin: d.origin } : {}),
     };
   }
   list(o: { open?: boolean } = {}): Errand[] {
@@ -513,7 +538,7 @@ export class Errands {
     return e;
   }
   #save(e: Errand): Errand {
-    const data: Data = { steps: e.steps, contacts: e.contacts, facts: e.facts, found: e.found, replies: e.replies, log: e.log.slice(-ERRAND.keepLog), ...(e.paused ? { paused: true } : {}) };
+    const data: Data = { steps: e.steps, contacts: e.contacts, facts: e.facts, found: e.found, replies: e.replies, log: e.log.slice(-ERRAND.keepLog), ...(e.paused ? { paused: true } : {}), ...(e.origin ? { origin: e.origin } : {}) };
     const cur = e.steps.find((s) => s.status === 'waiting_you');
     e.needs = e.status === 'waiting_you' ? (cur?.ask ?? null) : null;
     this.#db
@@ -534,7 +559,17 @@ export class Errands {
     if (!goal) throw new ErrandError(400, en('Say what the errand is.'));
     const facts: Record<string, string> = {};
     if (draft.facts && typeof draft.facts === 'object') for (const [k, v] of Object.entries(draft.facts).slice(0, 20)) if (/^\w{1,30}$/.test(k) && v !== undefined && v !== null && String(v).trim()) facts[k] = line(v, 300);
+    // T182: what the goal's own words say (the service, the day, how many), where nothing else said it.
+    for (const [k, v] of Object.entries(goalFacts(goal))) if (!facts[k]) facts[k] = v;
     const p = planFor(goal, { ...(draft.template ? { template: draft.template } : {}), ...(draft.steps ? { steps: draft.steps } : {}), facts });
+    // T182: a service found online (insurance, a loan, a phone plan) is searched for, not looked up nearby.
+    if (p.template && ONLINE_SERVICE.test(facts.service ?? goal))
+      for (const s of p.steps)
+        if (s.tool === 'stores_near') {
+          s.tool = 'web_search';
+          s.args = { query: '{service} quote providers {place|}' };
+          s.text = en('Find providers online');
+        }
     // Template step texts in the person's language, with what is already known filled in.
     if (p.template) for (const s of p.steps) s.text = this.#T(s.text);
     const deadline = draft.deadline && !Number.isNaN(Date.parse(String(draft.deadline))) ? line(draft.deadline, 40) : null;
@@ -560,7 +595,7 @@ export class Errands {
     if (this.list({ open: true }).length >= ERRAND.max) throw new ErrandError(409, en('You have the most open errands this keeps.'));
     const p = this.plan(draft);
     const iso = this.#now().toISOString();
-    const data: Data = { steps: p.steps, contacts: [], facts: p.facts, found: [], replies: [], log: [{ at: iso, text: o.by === 'page' ? 'Planned on the Errands page.' : 'Started from the chat (you allowed the plan).' }] };
+    const data: Data = { steps: p.steps, contacts: [], facts: p.facts, found: [], replies: [], log: [{ at: iso, text: o.by === 'page' ? 'Planned on the Errands page.' : 'Started from the chat (you allowed the plan).' }], ...(o.by !== 'page' && o.conversationId ? { origin: o.conversationId } : {}) };
     const id = Number(
       this.#db
         .prepare('INSERT INTO errands (goal, template, status, data_json, deadline, budget, owner, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -590,6 +625,17 @@ export class Errands {
       }
       const msg = this.#app.store.addMessage(e.conversationId, 'assistant', text, { errand: { id: e.id } });
       this.#app.events?.publish({ type: 'message', conversationId: e.conversationId, message: msg, reason: 'reminder' });
+    } catch {
+      /* the chat was deleted */
+    }
+  }
+  /** T182: a line in another chat of hers (the one the errand started in), never a private one. */
+  #sayIn(e: Errand, conversationId: string, text: string): void {
+    try {
+      const c = this.#app.store.getConversation(conversationId);
+      if (!c || c.private) return;
+      const msg = this.#app.store.addMessage(conversationId, 'assistant', text, { errand: { id: e.id } });
+      this.#app.events?.publish({ type: 'message', conversationId, message: msg, reason: 'reminder' });
     } catch {
       /* the chat was deleted */
     }
@@ -675,7 +721,15 @@ export class Errands {
     const left = e.steps.filter((s) => s.status !== 'done' && s.status !== 'skipped').map((s) => s.text);
     // W4.1 Handle it reports back with receipts: each finished step's proof line.
     const receipts = e.facts.handleKind ? e.steps.filter((s) => s.status === 'done' && s.evidence?.line).map((s) => `- ${s.text}: ${clip(s.evidence!.line!, 160)}`) : [];
-    return [why ?? '', done.length ? `${T(en('Done:'))} ${done.join(' · ')}` : T(en('Nothing was done yet.')), left.length ? `${T(en('Not done:'))} ${left.join(' · ')}` : '', e.spent ? T(en('You paid {amount}.'), { amount: usd(e.spent) }) : '', receipts.length ? `${T(en('Receipts:'))}\n${receipts.join('\n')}` : ''].filter(Boolean).join('\n');
+    // T182: what came back (each answer with its price), the choice and the booked time.
+    const answers = e.replies.map((r) => `${r.from}${r.price ? ` (${r.price})` : ''}: ${clip(r.summary, 140)}`);
+    const planned = e.steps.some((s) => s.kind === 'plan' && s.status === 'done' && s.taskId);
+    const got = [
+      answers.length ? `${T(en('Answers:'))} ${answers.join(' · ')}` : '',
+      e.facts.choice ? T(en('Your choice: {choice}'), { choice: e.facts.choice }) : '',
+      e.facts.slot ? `${T(en('Time: {slot}'), { slot: e.facts.slot })}${planned ? ` (${T(en('in your Planner'))})` : ''}` : '',
+    ];
+    return [why ?? '', done.length ? `${T(en('Done:'))} ${done.join(' · ')}` : T(en('Nothing was done yet.')), ...got, left.length ? `${T(en('Not done:'))} ${left.join(' · ')}` : '', e.spent ? T(en('You paid {amount}.'), { amount: usd(e.spent) }) : '', receipts.length ? `${T(en('Receipts:'))}\n${receipts.join('\n')}` : ''].filter(Boolean).join('\n');
   }
   #end(e: Errand, status: 'done' | 'stopped', why?: string): Errand {
     e.status = status;
@@ -693,6 +747,8 @@ export class Errands {
     }
     const title = status === 'done' ? this.#T(en('Errand done: {goal}'), { goal: clip(e.goal, 60) }) : this.#T(en('Errand stopped: {goal}'), { goal: clip(e.goal, 60) });
     this.#say(saved, `${title}\n${saved.summary}`);
+    // T182: the final summary also goes back to the chat it was started from.
+    if (saved.origin && saved.origin !== saved.conversationId) this.#sayIn(saved, saved.origin, `${title}\n${saved.summary}`);
     void this.#push(saved, title, clip(saved.summary ?? '', 300));
     return saved;
   }
@@ -759,7 +815,7 @@ export class Errands {
   }
 
   /** The person's OK on the step that waits for them (with a choice, an address, an amount or a note). */
-  async approve(id: number, body: { choice?: string; to?: string; note?: string; amount?: number } = {}): Promise<Errand> {
+  async approve(id: number, body: { choice?: string; to?: string; note?: string; amount?: number; subject?: string; body?: string } = {}): Promise<Errand> {
     const e = this.#must(id);
     const i = e.steps.findIndex((s) => s.status === 'waiting_you');
     const s = e.steps[i];
@@ -770,6 +826,15 @@ export class Errands {
     try {
       const T = (x: string, p?: Record<string, unknown>) => this.#T(x, p);
       const note = line(body.note, 300) || undefined;
+      // T182: the person may change the exact words before it goes; what goes is what they saw.
+      if ((s.pending === 'send' || s.pending === 'follow_up') && s.draft) {
+        const subject = line(body.subject, 200);
+        const text = typeof body.body === 'string' ? body.body.replace(/\u0000/g, '').trim().slice(0, 4000) : '';
+        if ((subject && subject !== s.draft.subject) || (text && text !== s.draft.body)) {
+          s.draft = { ...s.draft, ...(subject ? { subject } : {}), ...(text ? { body: text } : {}) };
+          this.#log(e, 'You changed the email before it went.');
+        }
+      }
       switch (s.pending) {
         case 'send':
           await this.#send(e, s, s.draft!);
@@ -777,6 +842,16 @@ export class Errands {
         case 'follow_up':
           await this.#send(e, s, s.draft!, true);
           break;
+        case 'reply': {
+          // T182: they answered outside the mailbox (a call, a text): the person tells her what they said.
+          if (!note) throw new ErrandError(400, en('Say what they answered first.'));
+          const from = e.contacts[0]?.name ?? e.facts.choice ?? e.facts.merchant ?? T(en('Them'));
+          const times = timesIn(note);
+          const price = priceIn(note);
+          e.replies.push({ from, summary: note, id: `you-${e.replies.length + 1}`, at: this.#now().toISOString(), ...(times.length ? { times } : {}), ...(price ? { price } : {}) });
+          this.#done(e, s, T(en('Reply from {from}: {summary}'), { from, summary: note }), this.#you(note));
+          break;
+        }
         case 'address': {
           const to = line(body.to, 300);
           if (!/@/.test(to)) throw new ErrandError(400, en('Add an email address first.'));
@@ -791,6 +866,12 @@ export class Errands {
           const choice = line(body.choice, 120);
           if (!choice) throw new ErrandError(400, en('Pick one first.'));
           s.choice = choice;
+          if (s.pick === 'time') {
+            // T182: a time keeps the place already chosen; it becomes the errand's slot.
+            e.facts.slot = choice;
+            this.#done(e, s, T(en('You picked {slot}.'), { slot: choice }), this.#you());
+            break;
+          }
           const f = e.found.find((x) => x.name.toLowerCase() === choice.toLowerCase());
           if (f) {
             for (const k of ['email', 'phone', 'url'] as const) {
@@ -1036,7 +1117,36 @@ export class Errands {
         return this.#decide(e, s);
       case 'wait':
         return this.#waitStep(e, i);
+      case 'plan':
+        return this.#planStep(e, s);
     }
+  }
+
+  /**
+   * T182: the booked time as a to-do in the person's own Planner (their own list, nothing goes out;
+   * the `todo` tool set to never leaves it to them). Evidence: the to-do read back from the Planner.
+   */
+  #planStep(e: Errand, s: Step): void {
+    const T = (x: string, p?: Record<string, unknown>) => this.#T(x, p);
+    const slot = e.facts.slot ?? e.facts.when ?? '';
+    const who = e.facts.choice ?? e.contacts.find((c) => c.replied)?.name ?? e.contacts[0]?.name ?? e.facts.merchant ?? '';
+    const title = clip(`${e.facts.service ?? e.goal}${who && who !== e.facts.service ? ` · ${who}` : ''}`, 200);
+    const planner = this.#app.planner;
+    if (!planner || this.#permission('todo') === 'never') return this.#wait(e, s, 'confirm', T(en('Put it in your calendar yourself: {what}, {when}. Tap Done when it’s there.'), { what: title, when: slot || '—' }));
+    const tz = this.#app.settings.get().timeZone;
+    const at = slot ? parseWhen(slotForPlanner(slot), this.#now(), tz) : null;
+    const contact = e.contacts.find((c) => c.replied) ?? e.contacts[0];
+    const notes = [`Errand #${e.id}: ${e.goal}`, slot && !at ? `Time as they wrote it: ${slot}` : '', contact?.phone ? `Phone: ${contact.phone}` : e.facts.phone ? `Phone: ${e.facts.phone}` : '', contact?.email ? `Email: ${contact.email}` : ''].filter(Boolean).join('\n');
+    const task = planner.addTask({ title, notes, dueAt: at ? at.toISOString() : null, conversationId: e.conversationId });
+    s.taskId = task.id;
+    const back = planner.task(task.id);
+    const when = back?.dueAt ? formatLocal(back.dueAt, tz) : slot;
+    this.#done(
+      e,
+      s,
+      when ? T(en('Added to your Planner: {what}, {when}.'), { what: title, when }) : T(en('Added to your Planner: {what} (no time yet).'), { what: title }),
+      back ? { kind: 'tool', tool: 'todo', verified: 'verified', line: `${VERIFIED} read the to-do back from your Planner (#${back.id}${back.dueAt ? `, due ${when}` : ''}).`, ref: String(back.id), at: this.#now().toISOString() } : { kind: 'tool', tool: 'todo', verified: 'unverified', line: 'Could not verify: the to-do was not there when the Planner was read back.', at: this.#now().toISOString() },
+    );
   }
 
   #collect(e: Errand, s: Step, out: string): void {
@@ -1051,12 +1161,13 @@ export class Errands {
     if (want.includes('merchant')) set('merchant', FROM.exec(out)?.[1]);
     const emails = [...new Set((out.match(EMAIL) ?? []).map((x) => x.toLowerCase()))].filter((x) => !own.includes(x));
     if (want.includes('email')) set('email', emails[0]);
-    if (want.includes('emails') && emails.length) e.facts.emails = emails.slice(0, 3).join(', ');
+    const n = Math.min(5, Math.max(2, Number(e.facts.count) || 3));
+    if (want.includes('emails') && emails.length) e.facts.emails = emails.slice(0, n).join(', ');
     if (want.includes('phone')) set('phone', PHONE.exec(out)?.[0]);
     if (want.includes('url')) set('url', URL.exec(out)?.[0]);
     if (want.includes('list')) {
       const f = foundIn(out, own);
-      if (f.length) e.found = f.slice(0, 3);
+      if (f.length) e.found = f.slice(0, n);
       const fe = e.found.map((x) => x.email).filter(Boolean);
       if (fe.length && !e.facts.emails) e.facts.emails = fe.join(', ');
     }
@@ -1150,10 +1261,17 @@ export class Errands {
 
   async #message(e: Errand, s: Step, facts: Record<string, string>): Promise<void> {
     const T = (x: string, p?: Record<string, unknown>) => this.#T(x, p);
-    const to = fillIn(s.to ?? '{email}', facts)
+    if (s.thread && !e.steps.some((x) => x !== s && x.kind === 'message' && x.sentAt)) {
+      // T182: booked by a call or on their page: nothing to confirm by email.
+      s.status = 'skipped';
+      s.result = T(en('Nothing went by email, so there is nothing to confirm there.'));
+      return;
+    }
+    const answered = e.contacts.filter((c) => c.replied && c.email).map((c) => c.email!);
+    const to = (s.thread ? (answered.length ? answered.slice(0, 1).join(', ') : (e.facts.email ?? '')) : fillIn(s.to ?? '{email}', facts))
       .split(/[,;\s]+/)
       .filter((x) => /@/.test(x))
-      .slice(0, 3)
+      .slice(0, 5)
       .join(', ');
     if (!to) {
       // No address: their booking page (a form), else their number (a call), else ask the person.
@@ -1171,6 +1289,8 @@ export class Errands {
       return this.#wait(e, s, 'address', T(en('Who should this go to? Add their email address.')));
     }
     s.draft = { to, subject: clip(fillIn(s.subject ?? e.goal, facts), 200), body: fillIn(s.body ?? e.goal, facts) };
+    // T182: no mailbox here: the exact words to send yourself, then Done.
+    if (!this.#tool('mail_send')) return this.#wait(e, s, 'confirm', `${T(en('No mailbox is connected. Send this yourself to {to} and tap Done: “{subject}”'), { to, subject: s.draft.subject })}\n\n${s.draft.body}`);
     if ((e.sendWithoutAsking || this.#allowAll(e)) && this.#tool('mail_send') && this.#permission('mail_send') !== 'never') return this.#send(e, s, s.draft);
     this.#wait(e, s, 'send', `${T(en('Send this email to {to}: “{subject}”?'), { to, subject: s.draft.subject })}\n\n${s.draft.body}`);
   }
@@ -1179,8 +1299,10 @@ export class Errands {
   async #send(e: Errand, s: Step, draft: EmailDraft, followUp = false): Promise<void> {
     const T = (x: string, p?: Record<string, unknown>) => this.#T(x, p);
     const tool = this.#tool('mail_send');
-    if (!tool) return this.#wait(e, s, 'confirm', T(en('No mailbox is connected. Connect one in Settings, or send it yourself and tap Done.')));
-    if (this.#permission('mail_send') === 'never') return this.#wait(e, s, 'confirm', T(en('Sending email is turned off (mail_send is set to never). Turn it on, or send it yourself and tap Done.')));
+    // T182: handed over with the exact words, so the person can send them as they are.
+    const words = `\n\n${T(en('To: {to}'), { to: draft.to })}\n“${draft.subject}”\n\n${draft.body}`;
+    if (!tool) return this.#wait(e, s, 'confirm', T(en('No mailbox is connected. Connect one in Settings, or send it yourself and tap Done.')) + words);
+    if (this.#permission('mail_send') === 'never') return this.#wait(e, s, 'confirm', T(en('Sending email is turned off (mail_send is set to never). Turn it on, or send it yourself and tap Done.')) + words);
     const lines: string[] = [];
     let worst: Evidence | undefined;
     for (const to of draft.to.split(/,\s*/).filter(Boolean)) {
@@ -1194,7 +1316,8 @@ export class Errands {
       const ev = await this.#evidence('mail_send', args, out);
       if (!worst || ev.verified === 'unverified') worst = ev;
       lines.push(T(en('Sent to {to}: “{subject}”'), { to, subject: draft.subject }));
-      if (!e.contacts.some((c) => c.email?.toLowerCase() === to.toLowerCase())) e.contacts.push({ email: to });
+      const known = e.found.find((f) => f.email?.toLowerCase() === to.toLowerCase());
+      if (!e.contacts.some((c) => c.email?.toLowerCase() === to.toLowerCase())) e.contacts.push({ ...(known ? { name: known.name } : {}), email: to });
     }
     e.facts.subject = draft.subject;
     e.facts.sent = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', ...(this.#app.settings.get().timeZone ? { timeZone: this.#app.settings.get().timeZone } : {}) }).format(this.#now());
@@ -1216,6 +1339,7 @@ export class Errands {
 
   async #decide(e: Errand, s: Step): Promise<void> {
     const T = (x: string, p?: Record<string, unknown>) => this.#T(x, p);
+    if (s.pick === 'time') return this.#pickTime(e, s);
     const fromReplies = e.replies.map((r) => r.from);
     const options = s.options?.length ? s.options : e.found.length ? e.found.map((f) => f.name) : fromReplies;
     s.options = options.slice(0, 6);
@@ -1224,7 +1348,7 @@ export class Errands {
       const items = options.map((name) => {
         const f = e.found.find((x) => x.name === name);
         const r = e.replies.find((x) => x.from === name);
-        return { name, values: { ...(f?.phone ? { Phone: f.phone } : {}), ...(f?.url ? { Page: f.url } : {}), ...(f?.email ? { Email: f.email } : {}), ...(r ? { Answer: r.summary } : {}) } };
+        return { name, values: { ...(f?.phone ? { Phone: f.phone } : {}), ...(f?.url ? { Page: f.url } : {}), ...(f?.email ? { Email: f.email } : {}), ...(r?.price ? { Price: r.price } : {}), ...(r ? { Answer: r.summary } : {}) } };
       });
       try {
         s.result = clip(await tool.run({ title: e.goal, items }, this.#ctx(e)), 1500);
@@ -1235,10 +1359,37 @@ export class Errands {
     this.#wait(e, s, 'decide', options.length ? T(en('Pick one: {options}'), { options: options.join(' · ') }) : T(en('What do you choose? Say it in your own words.')));
   }
 
+  /**
+   * T182: the time to book. Already known (a time she was given, or the person's note on the call or
+   * form step that booked it): taken as it is. Else the times they offered in their answer, to pick
+   * from; else the person says it in their own words.
+   */
+  #pickTime(e: Errand, s: Step): void {
+    const T = (x: string, p?: Record<string, unknown>) => this.#T(x, p);
+    const before = e.steps.slice(0, e.steps.indexOf(s));
+    const noted = before.filter((x) => x.status === 'done' && x.evidence?.kind === 'you' && (x.kind === 'call' || x.kind === 'form' || x.kind === 'message')).flatMap((x) => timesIn(x.result ?? ''));
+    const known = e.facts.slot ?? noted[0];
+    if (known) {
+      e.facts.slot = known;
+      this.#done(e, s, T(en('Time: {slot}'), { slot: known }), this.#you());
+      return;
+    }
+    const offered = [...new Set(e.replies.flatMap((r) => r.times ?? []))].slice(0, 6);
+    s.options = offered;
+    if (offered.length) return this.#wait(e, s, 'decide', T(en('They offered: {options}. Which time works?'), { options: offered.join(' · ') }));
+    this.#wait(e, s, 'decide', e.replies.length ? T(en('Which time did they offer that works for you? Say it as they wrote it.')) : T(en('When is it booked for? Say the day and time.')));
+  }
+
   #waitStep(e: Errand, i: number): void {
     const s = e.steps[i]!;
     const T = (x: string, p?: Record<string, unknown>) => this.#T(x, p);
     const sent = e.steps.slice(0, i).some((x) => x.kind === 'message' && x.sentAt);
+    // T182: the person sent it themselves (no mailbox here): they tell her what came back.
+    const handed = e.steps.slice(0, i).some((x) => x.kind === 'message' && x.status === 'done' && x.evidence?.kind === 'you');
+    if (!sent && handed) {
+      if (s.status === 'waiting_you') return;
+      return this.#wait(e, s, 'reply', T(en('When they answer, tell her what they said (or skip this).')));
+    }
     if (!sent) {
       s.status = 'skipped';
       s.result = T(en('Nothing was sent, so there is nothing to wait for.'));
@@ -1283,9 +1434,14 @@ export class Errands {
         if (!contact && !inThread) continue;
         if (e.replies.some((r) => r.id === m.id)) continue;
         const summary = replySummary(m.text ?? '');
-        const who = contact?.name ?? m.from.replace(/\s*<[^>]+>/, '').trim() ?? from;
+        // T182: named as she found them, so the answers line up with the places she compares.
+        const who = contact?.name ?? e.found.find((f) => f.email?.toLowerCase() === from)?.name ?? m.from.replace(/\s*<[^>]+>/, '').trim() ?? from;
         if (contact) contact.replied = true;
-        e.replies.push({ from: who || from, summary, id: m.id, at: this.#now().toISOString() });
+        // T182: the times they offered and the price they quoted, from their own words (not the quoted part).
+        const ownText = (m.text ?? '').split(QUOTED)[0]!.split('\n').filter((l) => !/^\s*>/.test(l)).join('\n');
+        const times = timesIn(ownText);
+        const price = priceIn(ownText);
+        e.replies.push({ from: who || from, summary, id: m.id, at: this.#now().toISOString(), ...(times.length ? { times } : {}), ...(price ? { price } : {}) });
         const text = this.#T(en('Reply from {from}: {summary}'), { from: who || from, summary });
         const waitingOn = e.contacts.filter((c) => c.email && !c.replied);
         if (s.waitFor === 'all' && waitingOn.length) {
@@ -1317,6 +1473,8 @@ export class Errands {
       lines.push(`${i + 1}. [${mark[s.status]}] ${s.kind}: ${s.text}${s.result ? ` → ${clip(s.result.replace(/\s+/g, ' '), 300)}` : ''}`);
       if (s.evidence?.line) lines.push(`   ${s.kind === 'message' && s.sentAt && s.evidence.verified === 'verified' ? ERRAND_SENT : 'Evidence: '}${s.evidence.line}`);
     });
+    for (const r of e.replies.slice(-5)) lines.push(`Answer from ${r.from}${r.price ? ` (${r.price})` : ''}${r.times?.length ? ` · offered ${r.times.join(', ')}` : ''}: ${clip(r.summary, 200)}`);
+    if (e.facts.slot) lines.push(`Time: ${e.facts.slot}`);
     if (e.needs) lines.push(`Needs ${this.#app.settings.get().ownerName || 'you'}: ${clip(e.needs, 600)}`);
     if (e.summary) lines.push(`Summary: ${e.summary}`);
     return lines.join('\n');

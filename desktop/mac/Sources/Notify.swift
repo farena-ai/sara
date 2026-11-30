@@ -50,7 +50,7 @@ extension AppDelegate {
   func registerNoteCategories() {
     let allow = UNNotificationAction(identifier: "allow", title: "Allow", options: [])
     let deny = UNNotificationAction(identifier: "deny", title: "Deny", options: [.destructive])
-    let open = UNNotificationAction(identifier: "open", title: "Open in Sara", options: [.foreground])
+    let open = UNNotificationAction(identifier: "open", title: "Open in \(appBrand)", options: [.foreground])
     let done = UNNotificationAction(identifier: "done", title: "Done", options: [])
     let snooze = UNNotificationAction(identifier: "snooze", title: "Snooze 10 min", options: [])
     UNUserNotificationCenter.current().setNotificationCategories([

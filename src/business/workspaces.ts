@@ -1,6 +1,7 @@
 import { initializeAudit, appendAudit, readAudit, type AuditRecord, type AuditRow } from './audit.ts';
 import { installPages } from './pages-schema.ts';
 import { installTeamContent } from './team-schema.ts';
+import { installShareContent } from './share-schema.ts';
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -70,6 +71,7 @@ export function openWorkspaceDatabase(profile: BusinessProfile, workspaceId: str
     initializeAudit(db);
     installPages(db);
     installTeamContent(db);
+    installShareContent(db);
     return db;
   } catch (error) { db?.close(); throw error; }
 }

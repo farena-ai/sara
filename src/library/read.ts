@@ -22,12 +22,22 @@ export interface PageImage {
   mime: 'image/jpeg' | 'image/png';
   data: Buffer;
 }
+/** T175: an entry of a document's own table of contents (EPUB), pointing at a part. */
+export interface DocOutline {
+  title: string;
+  level: number;
+  /** Index into `parts`. */
+  part: number;
+  /** The link's #anchor inside that part, if it had one. */
+  anchor?: string;
+}
 export interface ReadResult {
   kind: DocKind;
   title?: string;
   parts: DocPart[];
   images: PageImage[];
   warnings: string[];
+  outline?: DocOutline[];
 }
 
 /** A problem worth telling the owner about, in words a beginner understands. */
@@ -276,6 +286,7 @@ function capChars(result: ReadResult, maxChars: number): ReadResult {
       if (room > 200) kept.push({ ...p, text: p.text.slice(0, room) });
       result.warnings.push(`This document is very long, so she only read the first ${maxChars.toLocaleString('en-US')} characters.`);
       result.parts = kept;
+      if (result.outline) result.outline = result.outline.filter((o) => o.part < kept.length);
       return result;
     }
     kept.push(p);

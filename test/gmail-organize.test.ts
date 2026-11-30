@@ -14,6 +14,7 @@ import { runTurn, type ChatEvent } from '../src/chat.ts';
 import { JobManager } from '../src/jobs.ts';
 import { setPrivateLocal } from '../src/net-guard.ts';
 import { ROOT, call as toolCall, listen, makeApp, readBody, tempDir, text, type TestApp } from './helpers.ts';
+import { gmailTodayHook } from '../src/today.ts';
 
 const TZ = 'America/Chicago';
 const NOW = new Date('2026-10-30T15:00:00Z');
@@ -218,8 +219,8 @@ test('gmail organize: count by paging ids (not the estimate), batchModify in chu
   gm.add(7, { at: () => midnightIn({ y: 2026, m: 10, d: 5 }, TZ) }); // newer: not matched
   const conv = app.store.createConversation();
   const prep = await tool.gmail_organize.prepare!({ action: 'archive', dates: 'Oct 1st, 2026 or older' }, { signal: new AbortController().signal, conversationId: conv.id });
-  assert.equal(prep.detail?.count, 2345);
-  assert.equal(prep.detail?.query, 'before:2026/10/02 in:inbox');
+  assert.equal((prep.detail?.kind === 'gmail' ? prep.detail.count : undefined), 2345);
+  assert.equal((prep.detail?.kind === 'gmail' ? prep.detail.query : undefined), 'before:2026/10/02 in:inbox');
   assert.match(prep.summary!, /^Archive 2,345 emails matching before:2026\/10\/02 in:inbox\?$/);
   const lists = gm.log.filter((l) => l.path.startsWith('/messages?'));
   assert.equal(lists.length, 5, '2,345 ids are 5 pages of 500');
@@ -351,7 +352,7 @@ test('gmail organize in a chat turn: count-first approval card (count, query, sa
     trashCard = ev;
     app.approvals.decide(ev.approvalId, false);
   });
-  assert.equal(trashCard?.detail?.alwaysAsks, true);
+  assert.equal((trashCard?.detail?.kind === 'gmail' ? trashCard.detail.alwaysAsks : undefined), true);
   assert.match(trashCard!.summary, /^Move to trash 5 emails/);
   assert.ok([...gm.msgs.values()].every((m) => !m.labels.has('TRASH')), 'denied: nothing moved');
 
@@ -460,9 +461,18 @@ test('gmail organize: a big set runs as a background job with progress, can be s
   assert.match(later.undoProblem(again.actionId!) ?? '', /no Gmail change|more than 30 days/);
 });
 
-test('gmail organize: a change she makes tells Today (the tile asks Gmail again; Phase 111 generation counter)', () => {
+test('gmail organize: a change she makes tells Today (the tile asks Gmail again; Phase 111 generation counter)', async (t) => {
   const src = readFileSync(join(ROOT, 'src', 'gmail-organize.ts'), 'utf8');
   assert.doesNotMatch(src, /from '\.\/today\.ts'/, 'no import cycle: Today is told through onChange');
-  assert.ok((src.match(/this\.#o\.onChange\?\.\(\)/g) ?? []).length >= 2, 'after a run (and every 1,000 on the way) and on Undo');
-  assert.match(readFileSync(join(ROOT, 'src', 'today.ts'), 'utf8'), /export function todayChanged\(app: AppContext, part: TodayPartName \| string\): void \{/);
+  // T183: run, not read as text: a run and its Undo each tell Today's mail tile (main.ts wires gmailTodayHook).
+  const { gm, app, google } = await setup(t);
+  gm.add(3, { labels: ['INBOX'] });
+  const told: string[] = [];
+  app.events!.subscribe((ev) => void (ev.type === 'today' && told.push(String((ev as { part: string }).part))));
+  const organizer = new GmailOrganizer(google, app.store.db, { timeZone: () => TZ, now: () => NOW, sleep: async () => {}, onChange: gmailTodayHook(app) });
+  const done = await organizer.run(await organizer.plan({ action: 'archive', query: 'from:shop.example' }, 'q'));
+  assert.ok(done.actionId);
+  assert.deepEqual(told, ['mail'], 'after a run');
+  await organizer.undo(done.actionId!);
+  assert.deepEqual(told, ['mail', 'mail'], 'and on Undo');
 });

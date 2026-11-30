@@ -15,6 +15,9 @@ export interface MadeRef {
 }
 export const PERMISSIONS: readonly Permission[] = ['auto', 'ask', 'never'];
 
+/** T172 (G1): what a picture handed to the picture model is: a web page's screenshot, any picture (a workspace file, a photo), a device's screen. */
+export type DescribeKind = 'page' | 'picture' | 'screen';
+
 export interface ToolContext {
   /** Absolute path of the conversation's workspace directory (created if missing). */
   workspaceDir: string;
@@ -26,6 +29,8 @@ export interface ToolContext {
   webTurn?: import('../web-guard.ts').WebTurn;
   /** X0 (src/taint.ts): other people's words (a page, an email, an MCP answer) are in play in this chat. */
   outsideWords?: boolean;
+  /** T180: tells the chat how far a long step is (bytes or items done, of the total); live only, never stored. */
+  progress?: import('../tool-progress.ts').ProgressReport;
   /** Conversation the call came from (planner tools deliver reminders there). */
   conversationId?: string;
   /** The companion's name (git commits in the workspace are made under it). */
@@ -43,7 +48,8 @@ export interface ToolContext {
   /** Phase 49: whether this turn's model can see pictures. */
   canSee?: boolean;
   /** Phase 49: a short description of a picture from the owner's picture (vision) model, if set. */
-  describeImage?: (img: { mime: string; data: string }) => Promise<string | undefined>;
+  /** T172: `kind` says what the picture is (default 'page': a screenshot of a web page), so the prompt fits it; T173: any other text is a question of its own. */
+  describeImage?: (img: { mime: string; data: string }, kind?: DescribeKind | (string & {})) => Promise<string | undefined>;
   /** Phase 49: the testing browser may open public web addresses (web tools allowed, not private). */
   webAllowed?: boolean;
   /**
@@ -144,7 +150,7 @@ export interface Prepared {
 }
 
 /** Extra structured content for an approval card (drawn by the web app; every value is plain text). */
-export type ApprovalDetail = GmailApproval;
+export type ApprovalDetail = GmailApproval | NpmApproval;
 
 /** Phase 96: a skill card (a script to run, a skill to save, a change to one). */
 export type SkillCard = SkillApproval | SkillDraftApproval | SkillChangeApproval;
@@ -225,6 +231,27 @@ export type GmailApproval = {
   /** M1: another mailbox than Gmail ("Outlook", "Mail") and its address. */
   provider?: string;
   account?: string;
+};
+
+/**
+ * T176 (C34): npm_install's card: what the registry says before anything runs. `source` is where
+ * the name came from (a store recipe, the tool server's settings, the project's package.json, or
+ * only her request); `lookAlike` is a known package the name only resembles (the card says so).
+ */
+export type NpmApproval = {
+  kind: 'npm';
+  name: string;
+  version: string;
+  publisher?: string;
+  command: string;
+  where: 'project' | 'tools';
+  folder: string;
+  server?: string;
+  source: 'store' | 'settings' | 'package.json' | 'request';
+  lookAlike?: string;
+  deprecated?: string;
+  /** A project install that adds the package to package.json. */
+  adds: boolean;
 };
 
 /** An error whose message is shown to the model as the tool result. */

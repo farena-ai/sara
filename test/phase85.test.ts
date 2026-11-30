@@ -494,9 +494,21 @@ test('rules: private sources only in private chats; other apps see exactly what 
   const b = s.app.requests.length;
   assert.equal(recallEvents(await drain(runTurn(s.app, partner.id, 'npm test fails again with a TypeError reading price in the cart'))).length, 0);
   assert.equal(s.app.requests.slice(b).flatMap(notesIn).length, 0);
-  // The turn's hooks (src/turn-hooks.ts) never build the hook for partner chats or groups.
-  const chat = readFileSync(join(ROOT, 'src', 'turn-hooks.ts'), 'utf8');
-  assert.match(chat, /const recallHook = app\.recall && !conv\.partner && !opts\.group/);
+  // Group chats (T183: a group turn run, not turn-hooks.ts's text): the same failing test in a room never
+  // brings a recall note, and nothing from the room is written as a lesson.
+  const room = store.createConversation({ mode: 'coding', workspace: 'main', private: true });
+  store.addMessage(room.id, 'user', 'npm test fails again with a TypeError reading price in the cart');
+  const before = s.recall.count();
+  s.app.script.push(text('on it'));
+  const g = s.app.requests.length;
+  const roomTurn = await drain(runTurn(s.app, room.id, 'npm test fails again with a TypeError reading price in the cart', undefined, { group: { ownerTurn: true, crisis: false, adult: false, note: 'A room with Mira.', others: ['Mira'] } }));
+  assert.ok(roomTurn.some((e) => e.type === 'done'), JSON.stringify(roomTurn.filter((e) => e.type === 'error')));
+  assert.equal(recallEvents(roomTurn).length, 0);
+  assert.equal(s.app.requests.slice(g).flatMap(notesIn).length, 0);
+  assert.equal(s.recall.count(), before, 'nothing indexed from the room');
+  // The same words in his own (private) coding chat do bring it: the room is what keeps it out.
+  s.app.script.push(text('on it'));
+  assert.ok(recallEvents(await drain(runTurn(s.app, store.createConversation({ mode: 'coding', workspace: 'main', private: true }).id, 'npm test fails again with a TypeError reading price in the cart'))).length > 0);
 });
 
 test('the switch: Off = no notes and no new lessons (signatures still kept); coding only by default; everywhere', async (t) => {

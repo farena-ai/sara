@@ -76,7 +76,7 @@ function rowFor(box, step) {
 function fillRow(step) {
   const li = step.li;
   li.className = `step ${step.status}${stoppedByPerson(step) ? ' stopped' : ''}`;
-  const verb = step.status === 'running' ? step.now : stoppedByPerson(step) ? t('Stopped: {what}', { what: step.done }) : step.status === 'waiting' ? t('Waiting for your OK: {what}', { what: String(step.now ?? step.done).replace(/[\s.…]+$/u, '') }) : step.status === 'denied' && step.timedOut ? t('Not approved in time: {what}', { what: step.done }) : step.status === 'denied' ? t('Not allowed: {what}', { what: step.done }) : step.status === 'error' ? t("Didn't work: {what}", { what: step.done }) : step.done;
+  const verb = step.status === 'running' ? nowWithProgress(step) : stoppedByPerson(step) ? t('Stopped: {what}', { what: step.done }) : step.status === 'waiting' ? t('Waiting for your OK: {what}', { what: String(step.now ?? step.done).replace(/[\s.…]+$/u, '') }) : step.status === 'denied' && step.timedOut ? t('Not approved in time: {what}', { what: step.done }) : step.status === 'denied' ? t('Not allowed: {what}', { what: step.done }) : step.status === 'error' ? t("Didn't work: {what}", { what: step.done }) : step.done;
   li.querySelector('.step-verb').textContent = verb;
   li.querySelector('.step-ms').textContent = step.ms !== undefined && step.status !== 'running' && step.status !== 'waiting' ? fmtDuration(step.ms) : '';
   const body = step.body;
@@ -166,7 +166,7 @@ function render(box) {
     } else groups.push({ ...s, n: 1 });
   }
   const said = (s) => (stoppedByPerson(s) ? t('Stopped: {what}', { what: s.done }) : s.status === 'error' ? t("Didn't work: {what}", { what: s.done }) : s.status === 'denied' && s.timedOut ? t('Not approved in time: {what}', { what: s.done }) : s.status === 'denied' ? t('Not allowed: {what}', { what: s.done }) : s.done);
-  const parts = groups.map((s) => (s.status === 'running' ? s.now : s.status === 'waiting' ? t('Waiting for your OK') : `${s.n > 1 ? `${said(s)} ×${s.n}` : said(s)}${s.ms !== undefined && s.kind !== 'memory' ? ` ${fmtDuration(s.ms)}` : ''}`));
+  const parts = groups.map((s) => (s.status === 'running' ? nowWithProgress(s) : s.status === 'waiting' ? t('Waiting for your OK') : `${s.n > 1 ? `${said(s)} ×${s.n}` : said(s)}${s.ms !== undefined && s.kind !== 'memory' ? ` ${fmtDuration(s.ms)}` : ''}`));
   // Long turns: the first two, the one running now, then "+3 more".
   const runningAt = groups.findIndex((s) => s.status === 'running' || s.status === 'waiting');
   const shown = parts.length > 4 ? [...parts.slice(0, 2), ...(runningAt >= 2 ? [parts[runningAt]] : []), t('+{n} more', { n: parts.length - (runningAt >= 2 ? 3 : 2) })] : parts;
@@ -214,11 +214,45 @@ export function runStep(box, id) {
   render(box);
 }
 
+// T180: how far a long step is ("45 MB of 120 MB (37%)"), from the server's step_progress events.
+// The same words as src/tool-progress.ts progressText, through t().
+function sizeWords(n) {
+  if (n >= 1024 ** 3) return t('{n} GB', { n: (n / 1024 ** 3).toFixed(n >= 100 * 1024 ** 3 ? 0 : 1) });
+  if (n >= 1024 ** 2) return t('{n} MB', { n: String(Math.round(n / 1024 ** 2)) });
+  return t('{n} KB', { n: String(Math.max(0, Math.round(n / 1024))) });
+}
+export function progressWords(p) {
+  const n = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
+  const done = n(p?.done);
+  if (done === undefined) return '';
+  const total = n(p?.total);
+  const items = p?.unit === 'items';
+  const d = items ? String(done) : sizeWords(done);
+  if (!total) return items ? t('{done} done', { done: d }) : t('{done} so far', { done: d });
+  const all = items ? String(total) : sizeWords(total);
+  if (items) return t('{done} of {total}', { done: d, total: all });
+  return t('{done} of {total} ({pct}%)', { done: d, total: all, pct: Math.min(100, Math.floor((Math.min(done, total) / total) * 100)) });
+}
+const nowWithProgress = (s) => (s.progress ? `${s.now} · ${s.progress}` : s.now);
+
+/** T180: a running step's progress (live only; a reload shows the finished step). Returns the words. */
+export function progressStep(box, ev) {
+  const s = find(box, ev.id);
+  if (!s || s.status !== 'running') return '';
+  const words = progressWords(ev);
+  if (!words || words === s.progress) return words;
+  s.progress = words;
+  fillRow(s);
+  render(box);
+  return words;
+}
+
 /** A call's result arrived. */
 export function finishStep(box, { id, status, output, ms, snapshotId, timedOut }) {
   const s = find(box, id);
   if (!s) return null;
   s.status = status;
+  delete s.progress;
   // 3.0.3: the approval card ran out unanswered ("Not approved in time"), not a "no".
   if (timedOut) s.timedOut = true;
   s.output = output;

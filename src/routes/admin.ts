@@ -2,6 +2,7 @@ import { companionOff } from '../companion-switch.ts';
 import { featureSettingsPatch, featureSettingsView } from '../features/index.ts';
 import { nextAskSettings, validNextAsk } from '../next-ask.ts';
 import { embedOnCpuMode } from '../embeddings.ts';
+import { forgetCpuAuto } from '../meaning-auto.ts';
 import { randomUUID } from 'node:crypto';
 import { PUBLIC_MCP_INVESTIGATIONS } from '../addons/discovery.ts';
 import { PUBLIC_DEVELOPER_CONNECTIONS } from '../addons/developer-connections.ts';
@@ -150,6 +151,8 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
           fallbackAfterSec: s.fallbackAfterSec ?? 60,
           // T139 (C8): where an Ollama on this computer runs the embedding model (Automatic when unset).
           embedOnCpu: embedOnCpuMode(s),
+          // T179 (C8): Automatic moved it to the processor (remembered across restarts until reset).
+          embedCpuAuto: embedOnCpuMode(s) === 'auto' && app.toolMeaning?.cpuAuto === true,
           defaultFallbacks: s.defaultFallbacks ?? [],
           autoJobs: s.autoJobs ?? [],
           // Model tests: test new models on your own hardware when they appear (off by default).
@@ -288,6 +291,13 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
           if (body.embedOnCpu !== 'auto' && body.embedOnCpu !== 'on' && body.embedOnCpu !== 'off') throw new HttpError(400, 'Meaning search runs on: Automatic, the processor or the graphics card.');
           // Automatic is what an unset setting means: only a real choice is written.
           if (body.embedOnCpu !== embedOnCpuMode(app.settings.get())) patch.embedOnCpu = body.embedOnCpu;
+          // T179: a choice other than Automatic ends Automatic's own move.
+          if (body.embedOnCpu !== 'auto') forgetCpuAuto(app);
+        }
+        // T179 (C8): "Try the graphics card again": Automatic starts over (new hardware, a new Ollama).
+        if (body.embedCpuReset !== undefined) {
+          if (body.embedCpuReset !== true) throw new HttpError(400, 'embedCpuReset must be true.');
+          forgetCpuAuto(app);
         }
         if (body.fallbackAfterSec !== undefined) {
           const n = Math.round(Number(body.fallbackAfterSec));

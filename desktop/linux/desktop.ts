@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { desktopActionVerdict, looksSecret } from '../../src/computer-policy.ts';
 import { BROWSER_APP, DESKTOP_INPUT_OPS, DESKTOP_LIMITS, blockedKind, changedWhy, encodePng, maskDesktopText, type DesktopHands, type DesktopShot } from '../../src/hands-desktop.ts';
 import { cropScale, decodePng, fillRect, parsePpm, type Rgb } from './pixels.ts';
+import { BRAND } from '../../src/identity.ts';
 
 export type RunResult = { code: number; stdout: Buffer; stderr: string };
 export type Run = (cmd: string, args: string[], opts?: { input?: string; env?: NodeJS.ProcessEnv; timeoutMs?: number }) => Promise<RunResult>;
@@ -316,7 +317,7 @@ export class LinuxDesktop implements DesktopHands {
     const { all, active } = await this.windows();
     const front = all.find((w) => w.id === (a.window ? String(a.window) : active));
     if (a.window && !front) fail('not_found', 'No such window (pc_windows lists them).');
-    if (front && (this.#hidden(front) || front.own)) fail('blocked_window', `That window is hidden from Sara (${this.#hidden(front) ?? 'Sara'}).`);
+    if (front && (this.#hidden(front) || front.own)) fail('blocked_window', `That window is hidden from Sara (${this.#hidden(front) ?? BRAND}).`);
     const v: View = { id: `v${++this.#viewN}`, at: this.#now, ox: 0, oy: 0, scale: 1, width: this.screen.w, height: this.screen.h, ...(front ? { window: front.id, signature: sig(front) } : {}) };
     this.#views.set(v.id, v);
     const base = { viewId: v.id, ...(front ? { window: { id: front.id, title: maskDesktopText(front.title), app: front.app } } : {}), coords: 'screen' };
@@ -449,7 +450,7 @@ export class LinuxDesktop implements DesktopHands {
       window = all.find((w) => w.id === v.window);
       if (!window) fail('stale_view', changedWhy('That window is not there any more'));
       const k = this.#hidden(window!);
-      if (k || window!.own) fail('denied_local', `That window is blocked on the computer (${k ?? 'Sara'}).`);
+      if (k || window!.own) fail('denied_local', `That window is blocked on the computer (${k ?? BRAND}).`);
       if (sig(window!) !== v.signature) fail('stale_view', changedWhy('The window moved, resized or changed its title'));
       if (window!.root) fail('denied_local', "I can't control windows running as administrator");
       if (BROWSER_APP.test(window!.app) || /firefox|chrom|brave|vivaldi|opera|epiphany|falkon/i.test(window!.app)) fail('denied_local', 'Sara cannot check the address of a browser window on Linux, so she does not act in it. Use her own browser (pc_browser_*) for web pages.');

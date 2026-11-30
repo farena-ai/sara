@@ -14,6 +14,7 @@ import type { ChatRequest, Provider, StreamEvent } from '../src/providers/types.
 import { createSaraServer } from '../src/server.ts';
 import type { Tool } from '../src/tools/types.ts';
 import { call, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
+import { stoppedByPerson } from '../web/step-words.js';
 
 const NOW = new Date('2026-11-11T15:00:00Z');
 const PO = { herName: 'Sara', namePrefix: false };
@@ -279,6 +280,11 @@ test('interrupt during a tool that changes things: never killed; she stops right
   assert.equal(s.sig.slow_cmd.aborted, true);
   const c1 = msgs(s, conv.id).find((m) => m.role === 'tool' && m.meta?.toolCallId === 'c1')!;
   assert.match(c1.content, /stopped/i);
+  // The server's own words for it (the web's step line reads them as "Stopped", not "Didn't work"; T183: was a
+  // source-text check of src/tool-call.ts in test/leftovers-web.test.ts).
+  assert.match(c1.content, /^Alex stopped this command before it finished\.\n/);
+  assert.equal(c1.meta?.status, 'error');
+  assert.equal(stoppedByPerson({ status: 'error', output: c1.content }), true);
   assert.equal(msgs(s, conv.id).at(-1)?.content, 'Stopped the build.');
 });
 

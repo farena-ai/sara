@@ -24,6 +24,7 @@ import { timeOf } from '../src/tools/work.ts';
 import { OwnerAuth } from '../src/auth.ts';
 import { createSaraServer } from '../src/server.ts';
 import type { Tool, ToolContext } from '../src/tools/types.ts';
+import { buildSystemPrompt } from '../src/persona.ts';
 import { listen, makeApp, readBody, ROOT, tempDir } from './helpers.ts';
 
 const ctx = (): ToolContext => ({ workspaceDir: '.', signal: new AbortController().signal, sandbox: { kind: 'none' } as never });
@@ -581,7 +582,21 @@ test('R6 wiring: tools registered, off in private chats, lean words, persona, ro
     assert.ok(lean.includes(`'${p}'`), `lean OFF ${p}`);
   }
   assert.match(lean, /workapps/);
-  assert.match(readFileSync(join(ROOT, 'src', 'persona.ts'), 'utf8'), /gdoc_read/);
+  // T183: her instructions built (not persona.ts's text): a Work apps section names the tools she has, and
+  // is left out when she has none of them.
+  {
+    const { dir, cleanup } = tempDir();
+    const app = makeApp(dir, { now: new Date('2026-11-18T12:00:00Z') });
+    try {
+      const ctx = { now: new Date('2026-11-18T12:00:00Z'), ownerName: 'Alex' };
+      const work = buildSystemPrompt(app.persona, { ...ctx, tools: ['gdoc_read', 'slack_post'] });
+      assert.match(work, /## Work apps\n[^#]*gdoc_read/);
+      assert.doesNotMatch(buildSystemPrompt(app.persona, { ...ctx, tools: ['remind'] }), /## Work apps/);
+    } finally {
+      app.store.close();
+      cleanup();
+    }
+  }
   assert.match(readFileSync(join(ROOT, 'src', 'server.ts'), 'utf8'), /\/book\//);
   const hh = readFileSync(join(ROOT, 'src', 'household.ts'), 'utf8');
   assert.match(hh, /'booking'/);

@@ -13,6 +13,7 @@ import { TeamManager } from '../src/team.ts';
 import { listDir, readFileTool, writeFileTool } from '../src/tools/builtin.ts';
 import { workspaceDir } from '../src/tools/workspace.ts';
 import { call, makeApp, ROOT, tempDir, text } from './helpers.ts';
+import { dueCallsOnTick } from './helpers/reminder-tick.ts';
 
 function rig(t: TestContext, start = '2026-11-04T12:00:00Z') {
   const { dir, cleanup } = tempDir();
@@ -186,5 +187,8 @@ test('crews: after a restart a run that was going is marked interrupted', (t) =>
 test('crews: crews.ts has no timer of its own and rides the reminder tick', () => {
   const src = readFileSync(join(ROOT, 'src', 'crews.ts'), 'utf8');
   assert.doesNotMatch(src, /setInterval|setTimeout\(|crontab|schtasks/);
-  assert.match(readFileSync(join(ROOT, 'src', 'reminders.ts'), 'utf8'), /this\.#app\.crews\?\.due\(now\)/);
+  { // T183: the tick itself, not its source text.
+    const { calls, now } = dueCallsOnTick('crews');
+    assert.deepEqual(calls, [now], 'crews rides the reminder tick');
+  }
 });

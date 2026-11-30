@@ -23,6 +23,7 @@ import { createSaraServer } from '../src/server.ts';
 import { createComputerTools, COMPUTER_TOOLS } from '../src/tools/computer.ts';
 import { connectWebSocket } from '../src/ws.ts';
 import { call, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const NOW = new Date();
 const browser = findBrowser();
@@ -170,8 +171,8 @@ test('the rules: exact current-origin match (look-alikes, http vs https, other p
   assert.equal(loginOrigin('HTTP://Example.TEST:80/a'), 'http://example.test');
   assert.equal(loginOrigin('http://example.test:8080/a'), 'http://example.test:8080');
   assert.equal(cleanLoginName('  Git\nHub  '), 'Git Hub');
-  assert.match(SAVE_LOGIN_WARNING, /never on Sara's server, and she never sees it/);
-  assert.match(SAVE_LOGIN_WARNING, /signing in yourself once and letting the Sara browser remember you is safer/);
+  assert.match(SAVE_LOGIN_WARNING, new RegExp(`never on the ${BRAND} server, and she never sees it`));
+  assert.match(SAVE_LOGIN_WARNING, new RegExp(`signing in yourself once and letting the ${BRAND} browser remember you is safer`));
   // A saved login asks every time, whatever the level.
   assert.deepEqual(loginVerdict().choices, ['once']);
   // She may only offer to save when the owner said so in so many words.

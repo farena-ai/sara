@@ -4,7 +4,8 @@
 // Holidays are computed by rule (Easter, nth weekdays, weekend substitutes, Japan's equinoxes and
 // in-between days); Hong Kong's lunar holidays can't be, so its list is a table for the years below and
 // any other year is "not known" (null: callers then behave as before). Crypto, currencies, futures and
-// unknown suffixes are null too. Used by the stocks ticker (src/tickers.ts: a closed market is not
+// unknown suffixes are null too. T177 added Milan, Madrid, Zurich, the Nordic markets, Shanghai, Shenzhen,
+// India, Korea, Taiwan, Singapore, São Paulo and Mexico City (see "more exchanges" below). Used by the stocks ticker (src/tickers.ts: a closed market is not
 // refreshed), the Today stock tile (src/stock-trackers.ts) and the "tell me when" price alerts
 // (src/live-watch.ts: no checks while the market is closed and its last prices are in).
 
@@ -42,6 +43,12 @@ interface Exchange {
   holidays: (year: number) => Days | null;
   /** "MM-DD" → the early close (minutes after midnight) for a year. */
   early: (year: number) => Map<string, number>;
+  /** T177: "MM-DD" → a late open (minutes after midnight) for a year (São Paulo's Ash Wednesday). */
+  late?: (year: number) => Map<string, number>;
+  /** T177: weekdays whose hours aren't published yet (a half day with no time given): not known (null). */
+  unknown?: (year: number) => Set<string>;
+  /** T177: hours that change through the year (São Paulo follows the US clock change); else `sessions`. */
+  sessionsFor?: (y: number, m: number, d: number) => [number, number][];
 }
 
 // ------------------------------------------------------------------ date rules
@@ -251,6 +258,216 @@ const halfDays = (list: string[], close: number) => (year: number) => {
 };
 const none = () => new Map<string, number>();
 
+// ------------------------------------------------------------------ T177: more exchanges
+// Each one checked on 2026-11-30 against the exchange's own published calendar (the URL by each). Rules
+// where both published years (and earlier years on the same page) follow them; tables for the lunar or
+// irregular ones, and a year with no published calendar is not known (null). Johannesburg is left out:
+// the JSE's own calendar could not be read, so its days can't be vouched for.
+
+/** "MM-DD" keys from a list (a table's year). */
+const days = (list: Record<string, string>): Days => new Map(Object.entries(list));
+/** A table by year: null for a year that isn't published. */
+const table = (by: Record<number, Record<string, string>>) => (y: number): Days | null => (by[y] ? days(by[y]) : null);
+/** Fixed dates that matter only on a weekday (no weekend moves). */
+const fixed = (list: [string, string][]): [string, string][] => list;
+/** The Friday from 19 to 25 June (Midsummer Eve in Sweden and Finland). */
+const midsummerEve = (y: number) => mmdd(6, 19 + ((5 - wday(y, 6, 19) + 7) % 7));
+/** Weekdays whose closure can't be vouched for (e.g. a day only ever seen on a weekend in the published years). */
+const unsure = (list: string[]) => (y: number) => new Set(list.filter((k) => {
+  const [m, d] = k.split('-').map(Number);
+  return !weekend(y, m, d);
+}));
+
+/**
+ * Milan (Euronext Milan, Borsa Italiana): its year end changed between the published years (Dec 24 and 31
+ * closed in 2026, half days with no time given yet in 2027), so a table, not a rule.
+ * Source: borsaitaliana.it calendario-borsa-orari-di-negoziazione (tradingcalendar-2026 and 2027 PDFs) and
+ * live.euronext.com trading-hours-holidays, read 2026-11-30.
+ */
+const MILAN = table({
+  2026: { '01-01': "New Year's Day", '04-03': 'Good Friday', '04-06': 'Easter Monday', '05-01': 'Labour Day', '12-24': 'Christmas Eve', '12-25': 'Christmas', '12-31': "New Year's Eve" },
+  2027: { '01-01': "New Year's Day", '03-26': 'Good Friday', '03-29': 'Easter Monday' },
+});
+
+/**
+ * Madrid (BME): Jan 1, Good Friday, Easter Monday, May 1, Dec 25; trading until 14:00 on Dec 24 and 31.
+ * Dec 26 fell on a weekend in both published years, so a weekday Dec 26 is not known.
+ * Source: bolsasymercados.es/ing/Media/Calendar (2026 and 2027), read 2026-11-30.
+ */
+function bmeHolidays(year: number): Days {
+  return new Map([['01-01', "New Year's Day"], [fromEaster(year, -2), 'Good Friday'], [fromEaster(year, 1), 'Easter Monday'], ['05-01', 'Labour Day'], ['12-25', 'Christmas']]);
+}
+
+/**
+ * Zurich (SIX Swiss Exchange): Jan 1–2, Good Friday, Easter Monday, May 1, Ascension, Whit Monday,
+ * Dec 24, 25, 31. Aug 1 and Dec 26 fell on weekends in both published years: not known on a weekday.
+ * Source: six-group.com trading-calendar-2026.pdf and trading-calendar-2027.pdf, read 2026-11-30.
+ */
+function sixHolidays(year: number): Days {
+  return new Map([
+    ['01-01', "New Year's Day"], ['01-02', "Berchtold's Day"], [fromEaster(year, -2), 'Good Friday'], [fromEaster(year, 1), 'Easter Monday'],
+    ['05-01', 'Labour Day'], [fromEaster(year, 39), 'Ascension Day'], [fromEaster(year, 50), 'Whit Monday'],
+    ['12-24', 'Christmas Eve'], ['12-25', 'Christmas'], ['12-31', "New Year's Eve"],
+  ]);
+}
+
+/**
+ * The Nordic markets, by rule (each matches the exchange's own lists for 2024–2027).
+ * Source: nasdaq.com/european-market-activity/trading-hours (Stockholm, Copenhagen, Helsinki) and
+ * live.euronext.com/en/resources/trading-hours-holidays (Oslo), read 2026-11-30.
+ */
+function stockholmHolidays(year: number): Days {
+  return new Map([
+    ...fixed([['01-01', "New Year's Day"], ['01-06', 'Epiphany'], ['05-01', 'Labour Day'], ['06-06', 'National Day'], ['12-24', 'Christmas Eve'], ['12-25', 'Christmas'], ['12-26', 'Boxing Day'], ['12-31', "New Year's Eve"]]),
+    [fromEaster(year, -2), 'Good Friday'], [fromEaster(year, 1), 'Easter Monday'], [fromEaster(year, 39), 'Ascension Day'], [midsummerEve(year), 'Midsummer Eve'],
+  ]);
+}
+/** Stockholm's 13:00 days: Jan 5, Maundy Thursday, Apr 30, the day before Ascension, the Friday before All Saints' Day. */
+function stockholmEarly(year: number): Map<string, number> {
+  const [, m, d] = shift(year, 10, 30, (5 - wday(year, 10, 30) + 7) % 7);
+  const list = ['01-05', fromEaster(year, -3), '04-30', fromEaster(year, 38), mmdd(m, d)];
+  return new Map(list.filter((k) => !stockholmHolidays(year).has(k)).filter((k) => {
+    const [mm, dd] = k.split('-').map(Number);
+    return !weekend(year, mm, dd);
+  }).map((k) => [k, 13 * 60]));
+}
+function osloHolidays(year: number): Days {
+  return new Map([
+    ...fixed([['01-01', "New Year's Day"], ['05-01', 'Labour Day'], ['05-17', 'Constitution Day'], ['12-24', 'Christmas Eve'], ['12-25', 'Christmas'], ['12-26', 'Boxing Day'], ['12-31', "New Year's Eve"]]),
+    [fromEaster(year, -3), 'Maundy Thursday'], [fromEaster(year, -2), 'Good Friday'], [fromEaster(year, 1), 'Easter Monday'],
+    [fromEaster(year, 39), 'Ascension Day'], [fromEaster(year, 50), 'Whit Monday'],
+  ]);
+}
+function copenhagenHolidays(year: number): Days {
+  return new Map([
+    ...fixed([['01-01', "New Year's Day"], ['06-05', 'Constitution Day'], ['12-24', 'Christmas Eve'], ['12-25', 'Christmas'], ['12-26', 'Boxing Day'], ['12-31', "New Year's Eve"]]),
+    [fromEaster(year, -3), 'Maundy Thursday'], [fromEaster(year, -2), 'Good Friday'], [fromEaster(year, 1), 'Easter Monday'],
+    [fromEaster(year, 39), 'Ascension Day'], [fromEaster(year, 40), 'Exchange holiday'], [fromEaster(year, 50), 'Whit Monday'],
+  ]);
+}
+function helsinkiHolidays(year: number): Days {
+  return new Map([
+    ...fixed([['01-01', "New Year's Day"], ['01-06', 'Epiphany'], ['05-01', 'Labour Day'], ['12-06', 'Independence Day'], ['12-24', 'Christmas Eve'], ['12-25', 'Christmas'], ['12-26', 'Boxing Day'], ['12-31', "New Year's Eve"]]),
+    [fromEaster(year, -2), 'Good Friday'], [fromEaster(year, 1), 'Easter Monday'], [fromEaster(year, 39), 'Ascension Day'], [midsummerEve(year), 'Midsummer Eve'],
+  ]);
+}
+
+/**
+ * Shanghai and Shenzhen: the State Council's holidays, weekdays only (the make-up working Saturdays and
+ * Sundays are never trading days). 2026 from the exchanges' notices of 2025-12-22:
+ * sse.com.cn/disclosure/announcement/general/c/c_20251222_10802507.shtml and
+ * szse.cn/disclosure/notice/t20251222_618087.html, read 2026-11-30. 2027: the State Council published its
+ * list on 2026-11-05 (gov.cn/zhengce/zhengceku/202611/content_7085102.htm) but the exchanges had not yet
+ * published their own closures, so 2027 is not known. Add it when they do (late December).
+ */
+const CHINA = table({
+  2026: {
+    '01-01': "New Year's Day", '01-02': "New Year's Day", '02-16': 'Spring Festival', '02-17': 'Spring Festival', '02-18': 'Spring Festival', '02-19': 'Spring Festival', '02-20': 'Spring Festival', '02-23': 'Spring Festival',
+    '04-06': 'Qingming Festival', '05-01': 'Labour Day', '05-04': 'Labour Day', '05-05': 'Labour Day', '06-19': 'Dragon Boat Festival', '09-25': 'Mid-Autumn Festival',
+    '10-01': 'National Day', '10-02': 'National Day', '10-05': 'National Day', '10-06': 'National Day', '10-07': 'National Day',
+  },
+});
+
+/**
+ * India (NSE and BSE list the same days for 2026, including the one-off closure for the Maharashtra
+ * municipal elections on 15 January). Source: NSE circular NSE/CMTR/71775 (2025-12-12,
+ * nsearchives.nseindia.com/content/circulars/CMTR71775.pdf) with CMTR72260; BSE notices 20251212-8 and
+ * 20260112-8, read 2026-11-30. 2027: not published yet (expected mid-December), so not known. The special
+ * weekend sessions (the Budget day, Diwali's Muhurat hour) are not modelled.
+ */
+const INDIA = table({
+  2026: {
+    '01-15': 'Municipal elections', '01-26': 'Republic Day', '03-03': 'Holi', '03-26': 'Shri Ram Navami', '03-31': 'Shri Mahavir Jayanti', '04-03': 'Good Friday', '04-14': 'Ambedkar Jayanti',
+    '05-01': 'Maharashtra Day', '05-28': 'Bakri Id', '06-26': 'Muharram', '09-14': 'Ganesh Chaturthi', '10-02': 'Gandhi Jayanti', '10-20': 'Dussehra',
+    '11-10': 'Diwali Balipratipada', '11-24': 'Guru Nanak Jayanti', '12-25': 'Christmas',
+  },
+});
+
+/**
+ * Korea (KRX, KOSPI and KOSDAQ): from KRX's own holiday lookup (open.krx.co.kr, MKD01100305), read
+ * 2026-11-30, including 2026's local elections (3 June) and the year-end closure (31 December). The first
+ * trading day of 2027 opens late at a time not yet announced, so it is not known; the 2027 exam-day late
+ * open (its date not yet set) is not modelled.
+ */
+const KOREA = table({
+  2026: {
+    '01-01': "New Year's Day", '02-16': 'Lunar New Year', '02-17': 'Lunar New Year', '02-18': 'Lunar New Year', '03-02': 'Independence Movement Day', '05-01': 'Labour Day', '05-05': "Children's Day",
+    '05-25': "Buddha's Birthday", '06-03': 'Local elections', '07-17': 'Constitution Day', '08-17': 'Liberation Day', '09-24': 'Chuseok', '09-25': 'Chuseok',
+    '10-05': 'National Foundation Day', '10-09': 'Hangul Day', '12-25': 'Christmas', '12-31': 'Year-end closure',
+  },
+  2027: {
+    '01-01': "New Year's Day", '02-08': 'Lunar New Year', '02-09': 'Lunar New Year', '03-01': 'Independence Movement Day', '05-03': 'Labour Day', '05-05': "Children's Day", '05-13': "Buddha's Birthday",
+    '07-19': 'Constitution Day', '08-16': 'Liberation Day', '09-14': 'Chuseok', '09-15': 'Chuseok', '09-16': 'Chuseok', '10-04': 'National Foundation Day', '10-11': 'Hangul Day',
+    '12-27': 'Christmas', '12-31': 'Year-end closure',
+  },
+});
+
+/**
+ * Taiwan (TWSE): from TWSE's own holiday schedule (twse.com.tw/rwd/en/holidaySchedule/holidaySchedule for
+ * 2026 and 2027), read 2026-11-30; the clearing-only days before Lunar New Year have no trading either.
+ */
+const TAIWAN = table({
+  2026: {
+    '01-01': "New Year's Day", '02-12': 'No trading (clearing only)', '02-13': 'No trading (clearing only)', '02-16': 'Lunar New Year', '02-17': 'Lunar New Year', '02-18': 'Lunar New Year', '02-19': 'Lunar New Year',
+    '02-20': 'Adjusted holiday', '02-27': 'Adjusted holiday', '04-03': 'Adjusted holiday', '04-06': 'Adjusted holiday', '05-01': 'Labour Day', '06-19': 'Dragon Boat Festival',
+    '09-25': 'Mid-Autumn Festival', '09-28': "Teachers' Day", '10-09': 'Adjusted holiday', '10-26': 'Adjusted holiday', '12-25': 'Constitution Day',
+  },
+  2027: {
+    '01-01': "New Year's Day", '02-02': 'No trading (clearing only)', '02-03': 'No trading (clearing only)', '02-04': 'Lunar New Year', '02-05': 'Lunar New Year', '02-08': 'Lunar New Year',
+    '02-09': 'Adjusted holiday', '02-10': 'Adjusted holiday', '03-01': 'Adjusted holiday', '04-05': 'Tomb Sweeping Day', '04-06': 'Adjusted holiday', '04-30': 'Adjusted holiday',
+    '06-09': 'Dragon Boat Festival', '09-15': 'Mid-Autumn Festival', '09-28': "Teachers' Day", '10-11': 'Adjusted holiday', '10-25': 'Taiwan Restoration Day',
+    '12-24': 'Adjusted holiday', '12-31': 'Adjusted holiday',
+  },
+});
+
+/**
+ * Singapore (SGX follows the Ministry of Manpower's public holidays; morning-only half days on the eves of
+ * Lunar New Year, Christmas and New Year). Source: sgx.com/securities/trading (hours, 2026 half days) and
+ * mom.gov.sg/employment-practices/public-holidays (2026, 2027), read 2026-11-30. SGX has not published its
+ * 2027 half days, so those three eves are not known.
+ */
+const SGX: Record<number, { days: Record<string, string>; half: string[]; unsure?: string[] }> = {
+  2026: {
+    days: { '01-01': "New Year's Day", '02-17': 'Lunar New Year', '02-18': 'Lunar New Year', '04-03': 'Good Friday', '05-01': 'Labour Day', '05-27': 'Hari Raya Haji', '06-01': 'Vesak Day', '08-10': 'National Day', '11-09': 'Deepavali', '12-25': 'Christmas' },
+    half: ['02-16', '12-24', '12-31'],
+  },
+  2027: {
+    days: { '01-01': "New Year's Day", '02-08': 'Lunar New Year', '03-10': 'Hari Raya Puasa', '03-26': 'Good Friday', '05-17': 'Hari Raya Haji', '05-20': 'Vesak Day', '08-09': 'National Day', '10-28': 'Deepavali' },
+    half: [],
+    unsure: ['02-05', '12-24', '12-31'],
+  },
+};
+
+/**
+ * São Paulo (B3): national holidays (no weekend moves), Carnival Monday and Tuesday, Good Friday, Corpus
+ * Christi, Dec 24 and 31; Ash Wednesday opens at 13:00. Source: B3 circulars OC 054/2025-VNC (2026
+ * calendar) and OC 057/2026-VNC of 2026-11-17 (2027 calendar), read 2026-11-30. Its hours follow the US clock change (circulars OC 005/2026-PRE and
+ * OC 050/2026-VNC): 10:00–17:00 while the US is on summer time, else 10:00–18:00.
+ */
+function b3Holidays(year: number): Days {
+  const out: Days = new Map([
+    ['01-01', "New Year's Day"], [fromEaster(year, -48), 'Carnival'], [fromEaster(year, -47), 'Carnival'], [fromEaster(year, -2), 'Good Friday'],
+    ['04-21', 'Tiradentes'], ['05-01', 'Labour Day'], [fromEaster(year, 60), 'Corpus Christi'], ['09-07', 'Independence Day'], ['10-12', 'Our Lady of Aparecida'],
+    ['11-02', "All Souls' Day"], ['11-15', 'Republic Day'], ['12-24', 'Christmas Eve'], ['12-25', 'Christmas'], ['12-31', "New Year's Eve"],
+  ]);
+  if (year >= 2024) out.set('11-20', 'Black Consciousness Day');
+  return out;
+}
+/** Whether a day falls in the US's summer time (from the second Sunday of March to the first Sunday of November). */
+const usSummer = (y: number, m: number, d: number) => {
+  const k = mmdd(m, d);
+  return k > mmdd(3, nthWeekday(y, 3, 0, 2)) && k <= mmdd(11, nthWeekday(y, 11, 0, 1));
+};
+
+/**
+ * Mexico City (BMV): its own holiday calendar for 2026 (bmv.com.mx/es/grupo-bmv/calendario-de-dias-festivos,
+ * read 2026-11-30); 2027 is not published, so not known. Hours (BMV's Manual Operativo v1.97, section 1.1.2):
+ * 8:30–15:00, one hour earlier while the US is on summer time.
+ */
+const MEXICO = table({
+  2026: { '01-01': "New Year's Day", '02-02': 'Constitution Day', '03-16': "Benito Juárez's Birthday", '04-02': 'Maundy Thursday', '04-03': 'Good Friday', '05-01': 'Labour Day', '09-16': 'Independence Day', '11-02': 'Day of the Dead', '11-16': 'Revolution Day', '12-25': 'Christmas' },
+});
+
 export const EXCHANGES: Record<string, Exchange> = {
   XNYS: { id: 'XNYS', city: 'New York', tz: 'America/New_York', sessions: [[570, 960]], holidays: usHolidays, early: usEarly },
   XTSE: { id: 'XTSE', city: 'Toronto', tz: 'America/Toronto', sessions: [[570, 960]], holidays: tsxHolidays, early: (y) => (tsxHolidays(y).has('12-24') ? none() : halfDays(['12-24'], 13 * 60)(y)) },
@@ -264,13 +481,48 @@ export const EXCHANGES: Record<string, Exchange> = {
     early: (y) => (HKEX[y] ? halfDays(HKEX[y].half, 720)(y) : none()),
   },
   XASX: { id: 'XASX', city: 'Sydney', tz: 'Australia/Sydney', sessions: [[600, 960]], holidays: asxHolidays, early: (y) => new Map([...halfDays(['12-24', '12-31'], 850)(y)].filter(([k]) => !asxHolidays(y).has(k))) },
+  // T177. Sessions end with the closing auction where it is short (Zurich, Stockholm, Oslo …).
+  XMIL: { id: 'XMIL', city: 'Milan', tz: 'Europe/Rome', sessions: [[540, 1050]], holidays: MILAN, early: none, unknown: (y) => (y === 2027 ? unsure(['12-24', '12-31'])(y) : new Set()) },
+  XMAD: { id: 'XMAD', city: 'Madrid', tz: 'Europe/Madrid', sessions: [[540, 1050]], holidays: bmeHolidays, early: (y) => new Map([...halfDays(['12-24', '12-31'], 840)(y)].filter(([k]) => !bmeHolidays(y).has(k))), unknown: unsure(['12-26']) },
+  XSWX: { id: 'XSWX', city: 'Zurich', tz: 'Europe/Zurich', sessions: [[540, 1050]], holidays: sixHolidays, early: none, unknown: unsure(['08-01', '12-26']) },
+  XSTO: { id: 'XSTO', city: 'Stockholm', tz: 'Europe/Stockholm', sessions: [[540, 1050]], holidays: stockholmHolidays, early: stockholmEarly },
+  XOSL: { id: 'XOSL', city: 'Oslo', tz: 'Europe/Oslo', sessions: [[540, 985]], holidays: osloHolidays, early: (y) => new Map([[fromEaster(y, -4), 785]]) },
+  XCSE: { id: 'XCSE', city: 'Copenhagen', tz: 'Europe/Copenhagen', sessions: [[540, 1020]], holidays: copenhagenHolidays, early: none },
+  XHEL: { id: 'XHEL', city: 'Helsinki', tz: 'Europe/Helsinki', sessions: [[600, 1110]], holidays: helsinkiHolidays, early: none },
+  XSHG: { id: 'XSHG', city: 'Shanghai', tz: 'Asia/Shanghai', sessions: [[570, 690], [780, 900]], holidays: CHINA, early: none },
+  XSHE: { id: 'XSHE', city: 'Shenzhen', tz: 'Asia/Shanghai', sessions: [[570, 690], [780, 900]], holidays: CHINA, early: none },
+  XNSE: { id: 'XNSE', city: 'Mumbai', tz: 'Asia/Kolkata', sessions: [[555, 930]], holidays: INDIA, early: none },
+  XBOM: { id: 'XBOM', city: 'Mumbai', tz: 'Asia/Kolkata', sessions: [[555, 930]], holidays: INDIA, early: none },
+  XKRX: { id: 'XKRX', city: 'Seoul', tz: 'Asia/Seoul', sessions: [[540, 930]], holidays: KOREA, early: none, unknown: (y) => new Set(y === 2027 ? ['01-04'] : []) },
+  XTAI: { id: 'XTAI', city: 'Taipei', tz: 'Asia/Taipei', sessions: [[540, 810]], holidays: TAIWAN, early: none },
+  XSES: {
+    id: 'XSES', city: 'Singapore', tz: 'Asia/Singapore', sessions: [[540, 720], [780, 1020]],
+    holidays: (y) => (SGX[y] ? days(SGX[y].days) : null),
+    early: (y) => (SGX[y] ? halfDays(SGX[y].half, 720)(y) : none()),
+    unknown: (y) => unsure(SGX[y]?.unsure ?? [])(y),
+  },
+  XBSP: {
+    id: 'XBSP', city: 'São Paulo', tz: 'America/Sao_Paulo', sessions: [[600, 1080]], holidays: b3Holidays, early: none,
+    late: (y) => new Map([[fromEaster(y, -46), 780]]),
+    sessionsFor: (y, m, d) => (usSummer(y, m, d) ? [[600, 1020]] : [[600, 1080]]),
+  },
+  XMEX: {
+    id: 'XMEX', city: 'Mexico City', tz: 'America/Mexico_City', sessions: [[510, 900]], holidays: MEXICO, early: none,
+    sessionsFor: (y, m, d) => (usSummer(y, m, d) ? [[450, 840]] : [[510, 900]]),
+  },
 };
 // Euronext's other cash markets keep Paris's hours and calendar.
 const EURONEXT = new Set(['PA', 'AS', 'BR', 'LS']);
-const SUFFIX: Record<string, string> = { TO: 'XTSE', V: 'XTSE', NE: 'XTSE', CN: 'XTSE', L: 'XLON', IL: 'XLON', DE: 'XETR', T: 'XTKS', HK: 'XHKG', AX: 'XASX' };
+const SUFFIX: Record<string, string> = {
+  TO: 'XTSE', V: 'XTSE', NE: 'XTSE', CN: 'XTSE', L: 'XLON', IL: 'XLON', DE: 'XETR', T: 'XTKS', HK: 'XHKG', AX: 'XASX',
+  MI: 'XMIL', MC: 'XMAD', SW: 'XSWX', ST: 'XSTO', OL: 'XOSL', CO: 'XCSE', HE: 'XHEL', SS: 'XSHG', SZ: 'XSHE',
+  NS: 'XNSE', BO: 'XBOM', KS: 'XKRX', KQ: 'XKRX', TW: 'XTAI', TWO: 'XTAI', SI: 'XSES', SA: 'XBSP', MX: 'XMEX',
+};
 const INDEX: Record<string, string> = {
   '^GSPC': 'XNYS', '^DJI': 'XNYS', '^IXIC': 'XNYS', '^NDX': 'XNYS', '^RUT': 'XNYS', '^NYA': 'XNYS', '^VIX': 'XNYS',
   '^GSPTSE': 'XTSE', '^FTSE': 'XLON', '^FTMC': 'XLON', '^GDAXI': 'XETR', '^FCHI': 'XPAR', '^AEX': 'XPAR', '^N225': 'XTKS', '^HSI': 'XHKG', '^AXJO': 'XASX', '^AORD': 'XASX',
+  '^IBEX': 'XMAD', '^SSMI': 'XSWX', '^OMX': 'XSTO', '^OMXC25': 'XCSE', '^OMXH25': 'XHEL', '^NSEI': 'XNSE', '^NSEBANK': 'XNSE', '^BSESN': 'XBOM',
+  '^KS11': 'XKRX', '^KQ11': 'XKRX', '^TWII': 'XTAI', '^STI': 'XSES', '^BVSP': 'XBSP', '^MXX': 'XMEX',
 };
 
 /** A symbol's exchange; undefined for crypto, currencies, futures, other indexes and unknown suffixes. */
@@ -316,9 +568,13 @@ function sessionsOn(x: Exchange, y: number, m: number, d: number): { list: [numb
   if (weekend(y, m, d)) return { list: [] };
   const name = hol.get(mmdd(m, d));
   if (name) return { list: [], holiday: name };
+  if (x.unknown?.(y).has(mmdd(m, d))) return null;
+  let list = x.sessionsFor?.(y, m, d) ?? x.sessions;
+  const opens = x.late?.(y).get(mmdd(m, d));
+  if (opens !== undefined) list = list.filter(([, e]) => e > opens).map(([s, e]) => [Math.max(s, opens), e] as [number, number]);
   const close = x.early(y).get(mmdd(m, d));
-  if (close === undefined) return { list: x.sessions };
-  return { list: x.sessions.filter(([s]) => s < close).map(([s, e]) => [s, Math.min(e, close)] as [number, number]), early: true };
+  if (close === undefined) return { list };
+  return { list: list.filter(([s]) => s < close).map(([s, e]) => [s, Math.min(e, close)] as [number, number]), early: true };
 }
 
 /** Whether a symbol's market is open now, and when it closes or opens next; null when not known. */
@@ -343,7 +599,8 @@ export function exchangeStatus(x: Exchange, t: number): MarketStatus | null {
     for (let k = 1; k <= 21 && !opensAt; k++) {
       const [y, m, d] = shift(w.y, w.m, w.d, k);
       const day = sessionsOn(x, y, m, d);
-      if (!day) return null;
+      // T177: the next open falls on a day not known yet (an unpublished year): closed, with no next open.
+      if (!day) break;
       if (day.list.length) opensAt = at(y, m, d, day.list[0][0]);
     }
   // The last session's end: earlier today, else the last trading day before.
@@ -359,6 +616,21 @@ export function exchangeStatus(x: Exchange, t: number): MarketStatus | null {
     }
   const why: ClosedWhy = today.holiday ? 'holiday' : weekend(w.y, w.m, w.d) ? 'weekend' : later && done ? 'break' : later ? 'before' : 'after';
   return { ...base, open: false, why, ...(today.holiday ? { holiday: today.holiday } : {}), ...(opensAt ? { opensAt } : {}), ...(closedAt ? { closedAt } : {}) };
+}
+
+/** The quiet note a stock shows about its market (the ticker's popover, T177: each row of the Today stock tile); undefined when not known. */
+export interface MarketBrief {
+  open: boolean;
+  /** Open: when it closes; closed: when it opens next (ISO). */
+  at?: string;
+  holiday?: true;
+  early?: true;
+}
+export function marketBrief(symbol: string, now: number): MarketBrief | undefined {
+  const s = marketStatus(symbol, now);
+  if (!s) return undefined;
+  const at = s.open ? s.closesAt : s.opensAt;
+  return { open: s.open, ...(at ? { at } : {}), ...(s.why === 'holiday' ? { holiday: true as const } : {}), ...(s.open && s.early ? { early: true as const } : {}) };
 }
 
 /** US stock market hours: 9:30–16:00 New York time, Monday to Friday, closed on its holidays, 13:00 on its short days. */

@@ -35,6 +35,7 @@ import { destFor, postAlert } from './destinations.ts';
 import { resolveFor, type AppContext } from './chat.ts';
 import { en, trOwner } from './i18n.ts';
 import { searchConfig } from './integrations.ts';
+import { paceKey, SEARCH_PACE, searchCool, searchTurn } from './search-pace.ts';
 import { complete } from './life.ts';
 import { modelSizeB } from './modelpicks.ts';
 import { billingOf, findPrice, priceTable } from './usage.ts';
@@ -383,16 +384,28 @@ export async function fetchPageRetrying(url: string, signal: AbortSignal, seams?
   return last;
 }
 
-/** 3.1.2: one web search with a retry for what passes (timeouts, 429, 5xx). Throws when it keeps failing. */
-export async function searchRetrying(cfg: NonNullable<ReturnType<typeof searchConfig>>, q: string, count: number, signal: AbortSignal): Promise<SearchResult[]> {
+/**
+ * 3.1.2: one web search with a retry for what passes (timeouts, 429, 5xx). Throws when it keeps failing.
+ * T172 (C23): every run's searches on one key share a pace (src/search-pace.ts): `who` (the run) is
+ * spaced from other runs' searches, and a 429 or 5xx cools the key for all of them.
+ */
+export async function searchRetrying(cfg: NonNullable<ReturnType<typeof searchConfig>>, q: string, count: number, signal: AbortSignal, who = 'search'): Promise<SearchResult[]> {
+  const key = paceKey(cfg);
+  const gap = (cfg.provider === 'searxng' ? SEARCH_PACE.ownGapMs : SEARCH_PACE.gapMs) * ((researchDeps.retryMs ?? 1000) / 1000);
+  let last: unknown;
   for (let attempt = 1; ; attempt++) {
+    if (!(await searchTurn(key, who, gap, signal))) throw last ?? new Error('Stopped.');
     try {
       return await runSearch(cfg, q, count, signal);
     } catch (err) {
-      if (signal.aborted || attempt >= RESEARCH.tries) throw err;
+      last = err;
       const m = (err as Error).message;
-      if (!/HTTP (429|5\d\d)|timed? ?out|fetch failed|ECONNRESET|socket/i.test(m) && (err as Error).name !== 'TimeoutError') throw err;
-      if (!(await pause(backoff(attempt), signal))) throw err;
+      const passes = /HTTP (429|5\d\d)|timed? ?out|fetch failed|ECONNRESET|socket/i.test(m) || (err as Error).name === 'TimeoutError';
+      if (signal.aborted || !passes) throw err;
+      // The key's limit (or the service) needs a rest: every run waits it out, this one too.
+      if (/HTTP (429|5\d\d)/.test(m)) searchCool(key, backoff(attempt));
+      if (attempt >= RESEARCH.tries) throw err;
+      if (!/HTTP (429|5\d\d)/.test(m) && !(await pause(backoff(attempt), signal))) throw err;
     }
   }
 }
@@ -941,7 +954,7 @@ export class Research {
             // S1: his own files first (the same words looked up in his Library).
             if (run.reach.library) for (const c of this.#libraryHits(todo.q, todo.step).reverse()) if (!tried.has(c.url) && !queue.some((x) => x.url === c.url)) queue.unshift(c);
             try {
-              if (cfg) results = await searchRetrying(cfg, todo.q, perSearch, ctl.read.signal);
+              if (cfg) results = await searchRetrying(cfg, todo.q, perSearch, ctl.read.signal, `research:${id}`);
             } catch (err) {
               if (ctl.read.signal.aborted) break;
               if (!this.#closed) console.warn(`research: search failed: ${(err as Error).message}`);

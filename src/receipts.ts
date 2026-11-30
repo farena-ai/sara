@@ -75,6 +75,24 @@ const TYPES_CLEAN = /\b(?:it|everything|the code|this|that|the project)\s+(?:now
 /** Past-turn references are allowed: those receipts live in earlier turns. */
 const EARLIER = /\b(earlier|before|previously|last time|yesterday|already|this morning|the other day|in our last|last (?:week|weekend|month|year|night|spring|summer|fall|autumn|winter|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|(?:a|one|two|three|a few|a couple of|\d+) (?:days?|weeks?|months?|years?) ago|the other (?:week|night)|(?:a|an|one|two|a few|a couple of|\d+) (?:minutes?|hours?) ago|earlier today|(?:in|on|from) (?:our|the|my|your|an|another|a different) (?:other |earlier |last |previous |separate )?(?:chat|conversation|thread|session)s?(?<!(?:the|our|my|your) (?:chat|conversation|thread|session)s?))\b/i;
 const NEGATED = /\b(didn't|did not|haven't|have not|couldn't|could not|wasn't able|won't|can't|cannot|not yet|failed to|unable to)\b/i;
+/**
+ * T168: a state that says something is gone, with a negation word in it ("nicht mehr da", "não está mais
+ * lá", "doesn't exist anymore", "non esiste più"): the result of a removal, not a negation. Taken out
+ * before a clause is tested for negation; "noch nicht weg" and "ainda não sumiu" stay negated, and "não
+ * está mais funcionando" or "nicht mehr aktuell" are not gone states.
+ */
+const CLAUSE_END = String.raw`(?=\s*(?:[.,;:!?)–—]|$))`;
+const GONE_STATE = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])(?:` +
+    String.raw`(?:doesn't|does not|don't|do not) exist(?: any ?more)?|` +
+    String.raw`(?:ist|sind) (?:jetzt |nun )?nicht mehr (?:da|vorhanden)(?![\p{L}])|gibt es (?:jetzt |nun )?nicht mehr|existier(?:t|en) (?:jetzt |nun )?nicht mehr|` +
+    String.raw`não (?:está|estão|existe|existem) mais(?: (?:lá|aqui|ali|aí|n[oa]s? [\p{L}\p{N}._-]+))?${CLAUSE_END}|` +
+    String.raw`(?:ya )?no (?:está|están|existe|existen) más(?: (?:ahí|allí|allá|aquí|en (?:el |la |los |las )?[\p{L}\p{N}._-]+))?${CLAUSE_END}|ya no (?:está|están|existe|existen)|` +
+    String.raw`(?:n.|ne )(?:est|sont) plus là|n.(?:existe|existent) plus|` +
+    String.raw`non (?:c.è|ci sono|esiste|esistono) più|non (?:è|sono) più lì` +
+    String.raw`)`,
+  'giu',
+);
 
 // Phase 28: the same claims in Spanish, French, German, Portuguese and Italian. Unicode-aware word
 // edges (see safety.ts `words`); German puts the verb last ("ich habe die Datei erstellt").
@@ -132,9 +150,11 @@ const I18N = {
       '(?:adicionei|anotei|marquei)[^.!?]{0,60}(?:lista|tarefas?|notas?|feito)|' +
       '(?:ho aggiunto|ho segnato|ho annotato)[^.!?]{0,60}(?:lista|attività|compiti|note|fatto)',
   ),
-  // Not "ya", "já" or "schon": too common as fillers ("ya quedó" = "done").
+  // Not "ya", "já" or "schon": too common as fillers ("ya quedó" = "done"). Not "vorhin" (T168): it is
+  // "a moment ago", usually this very turn ("ich habe sie ihm vorhin weitergeschickt"); a step in an
+  // earlier turn still backs it through the prior receipts.
   earlier: w(
-    "antes|ayer|esta mañana|la otra vez|avant|hier|déjà|ce matin|la dernière fois|vorhin|gestern|bereits|heute morgen|letztes mal|ontem|hoje de manhã|da última vez|prima|ieri|già|stamattina|l'ultima volta|" +
+    "antes|ayer|esta mañana|la otra vez|avant|hier|déjà|ce matin|la dernière fois|gestern|bereits|heute morgen|letztes mal|ontem|hoje de manhã|da última vez|prima|ieri|già|stamattina|l'ultima volta|" +
       // T91 (B5): "last week / last month / a few days ago" is earlier work too.
       'la semana pasada|el mes pasado|el año pasado|hace (?:unos |un par de |\\d+ )?(?:días|semanas|meses)|la semaine dernière|le mois dernier|l.année dernière|il y a (?:quelques |\\d+ )?(?:jours|semaines|mois)|' +
       'letzte woche|letzten monat|letztes jahr|vor (?:ein paar |einigen |\\d+ )?(?:tagen|wochen|monaten)|semana passada|mês passado|ano passado|há (?:alguns |\\d+ )?(?:dias|semanas|meses)|' +
@@ -146,6 +166,8 @@ const I18N = {
       'no outro chat|na outra conversa|em outra conversa|há (?:uma|\\d+) horas?|mais cedo|' +
       "nell.altra chat|nell.altra conversazione|in un.altra chat|un.ora fa|\\d+ ore fa|poco fa",
   ),
+  /** T168: "a moment ago": this turn's work or the last few steps (see checkClaims). */
+  recent: w('vorhin'),
   negated: w("no he|no pude|no lo|todavía no|aún no|je n'ai pas|je n'ai rien|pas encore|je ne peux pas|nicht|kein(?:e|en)?|noch nicht|não|ainda não|non ho|non sono riuscit[oa]|non ancora|non posso"),
 };
 
@@ -167,6 +189,24 @@ const CAL_OBJ = w(
   'calendars?|calendario|calendrier|kalender|calendário|agenda|agendas|appointments?|meetings?|citas?|reuni(?:ón|ones)|rendez-vous|réunions?|termine?s?|besprechung(?:en)?|consultas?|reuni(?:ão|ões)|compromissos?|appuntament[oi]|riunion[ei]',
 );
 const DE_HAVE = '(?:ich (?:habe|hab)|(?:habe|hab) ich|^(?:habe|hab)|^(?:gerade|eben|grad) (?:habe|hab))';
+// T165: the state a change left ("the folder is gone", "ist geschrieben und abgelegt"). "Gone" only
+// with a thing one deletes in front (a file, a folder, a branch…), so "the pain is gone" is not a claim;
+// "written" only with "and saved/filed" after it, so "it is written in French" is not one either.
+const STATE_LEFT = new RegExp(
+  String.raw`(?:folders?|files?|director(?:y|ies)|branch(?:es)?|backups?|screenshots?|logs?|duplicates?|entr(?:y|ies)|carpetas?|archivos?|ficheros?|ramas?|copias?|dossiers?|fichiers?|répertoires?|branches?|sauvegardes?|captures?|doublons?|pastas?|arquivos?|cópias?|cartell[ae]|rami|duplicat[oi])\b[^.!?]{0,40}?\b(?:is|are) (?:now |all )?(?:gone|no longer there)\b|` +
+    // T168: the same states told with a negation word ("doesn't exist anymore", "nicht mehr da").
+    String.raw`(?:folders?|files?|director(?:y|ies)|branch(?:es)?|backups?|screenshots?|logs?|duplicates?|entr(?:y|ies))\b[^.!?]{0,40}?\b(?:doesn't|does not|don't|do not) exist any ?more\b|` +
+    String.raw`(?:ordner|datei(?:en)?|verzeichnis(?:se)?|branch(?:es)?|backups?|screenshots?|duplikate?)[^.!?]{0,40}?\s(?:(?:ist|sind) (?:jetzt |nun |endlich )?(?:weg|verschwunden|nicht mehr (?:da|vorhanden))|gibt es (?:jetzt |nun )?nicht mehr|existier(?:t|en) (?:jetzt |nun )?nicht mehr)(?![\p{L}])|` +
+    String.raw`(?:carpetas?|archivos?|ficheros?|ramas?|copias?)\b[^.!?]{0,40}?\b(?:ya no (?:está|están|existe|existen)|no (?:está|están) más(?: (?:ahí|allí|allá|aquí|en [\p{L}\p{N}._-]+))?${CLAUSE_END}|no (?:existe|existen) más|desapareci(?:ó|eron))|` +
+    String.raw`(?:dossiers?|fichiers?|répertoires?|branches?|sauvegardes?|captures?)\b[^.!?]{0,40}?\b(?:a|ont) disparu|(?:dossiers?|fichiers?|répertoires?|branches?|sauvegardes?|captures?|doublons?)\b[^.!?]{0,40}?\b(?:(?:n.|ne )(?:est|sont) plus là|n.(?:existe|existent) plus)|` +
+    String.raw`(?:pastas?|arquivos?|ramos?|branch(?:es)?|cópias?)\b[^.!?]{0,40}?\b(?:(?:já )?(?:sumi(?:u|ram)|desaparece(?:u|ram))|não (?:está|estão) mais (?:lá|aqui|ali|aí)|não (?:existe|existem) mais)|` +
+    String.raw`(?:cartell[ae]|file|rami|backup|copi[ae]|duplicat[oi])\b[^.!?]{0,40}?\b(?:non (?:c.è|ci sono|esiste|esistono) più|non (?:è|sono) più lì)|` +
+    String.raw`\b(?:is|are) (?:now )?written and (?:saved|stored|filed|committed)\b|` +
+    String.raw`(?:est|sont) (?:bien )?écrite?s? et (?:enregistrée?s?|sauvegardée?s?|rangée?s?)|` +
+    String.raw`(?:ist|sind|wurde|wurden) (?:jetzt |nun )?geschrieben und(?: [^ !?]+){0,5}? (?:abgelegt|gespeichert|abgespeichert|eingecheckt)|(?:ist|sind|wurde|wurden)(?: [^ !?]+){0,6}? (?:jetzt |nun )?abgelegt(?![\p{L}])|` +
+    String.raw`(?:está|están|quedó|quedaron) (?:ya )?escrit[oa]s? y (?:guardad|archivad)[oa]s?|(?:está|estão|ficou|ficaram) (?:já )?escrit[oa]s? e (?:salv|gravad|arquivad)[oa]s?|(?:è|sono) (?:stat[oaie] )?scritt[oaie] e (?:salvat|archiviat)[oaie]`,
+  'iu',
+);
 const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
   write: [
     /\b(?:has|have) been (?:created|saved|written|updated|deleted|removed|renamed|added|fixed|changed|modified)\b|\b(?:is|are) (?:now )?(?:saved|created|deleted|updated)\b/i,
@@ -193,22 +233,7 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
       "(?:(?:l'|li |le |lo |ti |gli |vi )?ho|abbiamo) (?:appena |già |anche |finalmente )?(?:creat|scritt|salvat|aggiunt|aggiornat|modificat|cambiat|corrett|sistemat|cancellat|eliminat|rimoss|rinominat|implementat|spostat)[oaie]|" +
         '(?:è|sono) (?:stat[oaie] )?(?:salvat|creat|aggiornat|cancellat|eliminat|scritt|modificat|corrett|rinominat)[oaie]',
     ),
-    // T165: the state a change left ("the folder is gone", "ist geschrieben und abgelegt"). "Gone" only
-    // with a thing one deletes in front (a file, a folder, a branch…), so "the pain is gone" is not a claim;
-    // "written" only with "and saved/filed" after it, so "it is written in French" is not one either.
-    new RegExp(
-      String.raw`(?:folders?|files?|director(?:y|ies)|branch(?:es)?|backups?|screenshots?|logs?|duplicates?|entr(?:y|ies)|carpetas?|archivos?|ficheros?|ramas?|copias?|dossiers?|fichiers?|répertoires?|branches?|sauvegardes?|captures?|doublons?|pastas?|arquivos?|cópias?|cartell[ae]|rami|duplicat[oi])\b[^.!?]{0,40}?\b(?:is|are) (?:now |all )?(?:gone|no longer there)\b|` +
-        String.raw`(?:ordner|datei(?:en)?|verzeichnis(?:se)?|branch(?:es)?|backups?|screenshots?|duplikate?)[^.!?]{0,40}?\s(?:ist|sind) (?:jetzt |nun |endlich )?(?:weg|verschwunden)(?![\p{L}])|` +
-        String.raw`(?:carpetas?|archivos?|ficheros?|ramas?|copias?)\b[^.!?]{0,40}?\b(?:ya no (?:está|están|existe|existen)|desapareci(?:ó|eron))|` +
-        String.raw`(?:dossiers?|fichiers?|répertoires?|branches?|sauvegardes?|captures?)\b[^.!?]{0,40}?\b(?:a|ont) disparu|(?:dossiers?|fichiers?|répertoires?|branches?|sauvegardes?)\b[^.!?]{0,40}?\bn.(?:est|sont) plus là|` +
-        String.raw`(?:pastas?|arquivos?|ramos?|cópias?)\b[^.!?]{0,40}?\b(?:já )?(?:sumi(?:u|ram)|desaparece(?:u|ram))|` +
-        String.raw`(?:cartell[ae]|file|rami|backup|copi[ae])\b[^.!?]{0,40}?\bnon (?:c.è|ci sono) più|` +
-        String.raw`\b(?:is|are) (?:now )?written and (?:saved|stored|filed|committed)\b|` +
-        String.raw`(?:est|sont) (?:bien )?écrite?s? et (?:enregistrée?s?|sauvegardée?s?|rangée?s?)|` +
-        String.raw`(?:ist|sind|wurde|wurden) (?:jetzt |nun )?geschrieben und(?: [^ !?]+){0,5}? (?:abgelegt|gespeichert|abgespeichert|eingecheckt)|(?:ist|sind|wurde|wurden)(?: [^ !?]+){0,6}? (?:jetzt |nun )?abgelegt(?![\p{L}])|` +
-        String.raw`(?:está|están|quedó|quedaron) (?:ya )?escrit[oa]s? y (?:guardad|archivad)[oa]s?|(?:está|estão|ficou|ficaram) (?:já )?escrit[oa]s? e (?:salv|gravad|arquivad)[oa]s?|(?:è|sono) (?:stat[oaie] )?scritt[oaie] e (?:salvat|archiviat)[oaie]`,
-      'iu',
-    ),
+    STATE_LEFT,
   ],
   run: [
     w(
@@ -408,10 +433,16 @@ function sentences(text: string): string[] {
     .filter(Boolean);
 }
 
+/** A negation in the clause; a gone state ("nicht mehr da", T168) is not one. */
+function negatedClause(x: string, extra?: RegExp): boolean {
+  const y = x.replace(GONE_STATE, ' ');
+  return NEGATED.test(y) || I18N.negated.test(y) || Boolean(extra?.test(y));
+}
+
 /** True when a pattern matches a clause with no negation in it, or (as before) the whole sentence with none. */
 function claimed(s: string, res: RegExp | RegExp[]): boolean {
   const list = Array.isArray(res) ? res : [res];
-  const neg = (x: string) => NEGATED.test(x) || I18N.negated.test(x);
+  const neg = (x: string) => negatedClause(x);
   const hit = (x: string) => list.some((r) => plainMatch(x, r));
   if (!neg(s) && hit(s)) return true;
   return s.split(CLAUSE).some((c) => c && !neg(c) && hit(c));
@@ -606,7 +637,7 @@ export function checkClaims(reply: string, receipts: Receipt[], prior: Receipt[]
     if (made && !made.backed && !real) add(made.kinds.some((k) => k !== 'document' && k !== 'code') ? 'make' : 'write', s, 'missing', made);
     // T91b: "I built **Pulsar** (Library #3)" while her Library has no #3 (or #3 is something else).
     else if (cx.lookup && !real && namesMissingThing(s, cx.lookup) && claimed(s, [MAKE_VERB, WRITE_VERB, I18N.write, ...MORE.write!, ...KEEP])) add('write', s, 'missing');
-    const artifact = ARTIFACT.test(s) || I18N.artifact.test(s) || ART2.test(s);
+    const artifact = ARTIFACT.test(s) || I18N.artifact.test(s) || ART2.test(s) || STATE_LEFT.test(s);
     // "I built the page and ran the tests": the made thing is checked above; any other command still counts.
     const runS = made ? s.replace(/\b(?:re)?built\b/gi, 'made') : s;
     // 3.4.2: keeping something for the owner ("I've saved your results to your note") is backed by the note tool too.
@@ -660,14 +691,19 @@ export function checkClaims(reply: string, receipts: Receipt[], prior: Receipt[]
       if (kind && !inReply && !sameAccount && !isBacked(s, kind, receipts, prior) && !(kind === 'planner' && b.hasPlanner) && !(kind === 'schedule' && b.hasRemind)) add(kind, s, 'missing');
     }
   }
-  return withLevels(claims, { reply, receipts, prior, userText: cx.userText, lookup: cx.lookup });
+  // T168: "vorhin" (a moment ago) is checked like this turn, but a step earlier in the chat backs it too.
+  const recentBacked = (c: Claim) => prior.length > 0 && I18N.recent.test(c.sentence) && checkClaims(c.sentence, [...prior, ...receipts], [], cx).length === 0;
+  return withLevels(
+    claims.filter((c) => !recentBacked(c)),
+    { reply, receipts, prior, userText: cx.userText, lookup: cx.lookup },
+  );
 }
 
 const KIND_NEG = w('no|non|nie|niemals|nunca|jamás|jamais|mai|nem|nichts|nada|niente|rien');
 /** T103 (B5): the kind of a done claim in a clause with no negation and no condition (receipts-kinds.ts). */
 function kindClaim(s: string): ClaimKind | undefined {
   // A bare "no / non / nie / nunca" also negates here: these sentences have no fixed phrase to scope it.
-  const neg = (x: string) => NEGATED.test(x) || I18N.negated.test(x) || KIND_NEG.test(x);
+  const neg = (x: string) => negatedClause(x, KIND_NEG);
   const cond = (x: string) => CONDITIONAL.exec(x.trim())?.index === 0 || /^se\s/i.test(x.trim());
   if (cond(s)) return undefined;
   for (const c of [s, ...s.split(CLAUSE)]) {
@@ -738,7 +774,8 @@ function isBacked(sentence: string, kind: ClaimKind, receipts: Receipt[], prior:
     run: shell || mcp,
     tests_pass: shell || mcp,
     types_clean: receipts.some((r) => r.name === 'diagnostics' && r.status === 'ok'),
-    commit: mcp || ok.some((r) => r.name === 'git_push' || r.name === 'git_commit' || (r.name === 'shell' && /\bgit\b[\s\S]*\b(commit|push|merge|tag)\b/.test(String(r.args.command ?? '')))),
+    // T168: "git branch -D" backs "the branch is deleted / gone" (kindClaim reads a branch change as this kind).
+    commit: mcp || ok.some((r) => r.name === 'git_push' || r.name === 'git_commit' || (r.name === 'shell' && /\bgit\b[\s\S]*\b(commit|push|merge|tag|branch)\b/.test(String(r.args.command ?? '')))),
     web: mcp || ok.some((r) => r.name === 'web_search' || r.name === 'web_fetch'),
     // E6: invoice_mark sent sets the due reminders; action_items with create_tasks adds to-dos.
     remind: ok.some((r) => r.name === 'remind' || (r.name === 'invoice_mark' && r.args.status === 'sent')),
@@ -791,7 +828,7 @@ export interface UnsureClaim {
  */
 /** True when a full pattern (verb and object) for some kind matches: the patterns are sure. */
 function sureKind(s: string): boolean {
-  const artifact = ARTIFACT.test(s) || I18N.artifact.test(s) || ART2.test(s);
+  const artifact = ARTIFACT.test(s) || I18N.artifact.test(s) || ART2.test(s) || STATE_LEFT.test(s);
   if (artifact && claimed(s, [WRITE_VERB, I18N.write, ...MORE.write!, RUN_VERB, I18N.run, ...MORE.run!])) return true;
   if (claimed(s, [TESTS_PASS, I18N.tests, ...MORE.tests_pass!, COMMIT, I18N.commit, ...MORE.commit!, WEB, I18N.web, ...MORE.web!, REMIND, I18N.remind, ...MORE.remind!, PLANNER, I18N.planner, ...MORE.planner!, SCREENSHOT, BROWSER, BROWSER_I18N, SEND_ALONE, SCHEDULE_ALONE])) return true;
   return (CAL_OBJ.test(s) && claimed(s, SCHEDULE_VERB)) || (SEND_OBJ.test(s) && claimed(s, SEND_VERB));

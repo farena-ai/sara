@@ -120,11 +120,12 @@ export async function getDiff(app: AppContext, ctx: ToolContext, target: ReviewT
 }
 
 /** The coding model reviews the diff. */
-export async function reviewDiff(app: AppContext, conv: Conversation, diff: string, label: string, project?: string): Promise<CodeReview> {
+export async function reviewDiff(app: AppContext, conv: Conversation, diff: string, label: string, project?: string, signal?: AbortSignal): Promise<CodeReview> {
   const parsed = parseDiff(diff);
   if (!parsed.files.length) throw new ToolError(`There are no changes in ${label}.`);
   const prompt = `Review ${label} as a careful senior engineer.${project ? `\n\nAbout the project:\n${clip(project, 1500)}` : ''}\n\nThe diff:\n\`\`\`diff\n${clip(diff, 60_000)}\n\`\`\`\n\nLook for bugs, missing cases and tests, security problems, unclear names, and anything against the project's style. Be specific and brief; praise nothing. Only comment on lines in the diff (new-file line numbers).\nReturn ONLY JSON: {"summary":"<2-3 sentences>","verdict":"approve"|"changes","comments":[{"file":"<path>","line":<number or null>,"severity":"must"|"should"|"nit","comment":"<what and why, with a fix>"}]}`;
-  const text = await complete(app, { ...conv, providerId: null, model: null, mode: 'coding' }, [{ role: 'user', content: prompt }], 3000, 'coding');
+  // T172: `signal` ends the call (a team task's clock or Stop).
+  const text = await complete(app, { ...conv, providerId: null, model: null, mode: 'coding' }, [{ role: 'user', content: prompt }], 3000, 'coding', signal);
   let j: { summary?: unknown; verdict?: unknown; comments?: unknown };
   try {
     j = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));

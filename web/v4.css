@@ -311,8 +311,9 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 .cmp-think svg.ic { opacity: 0.75; }
 .cmp-think[data-level="thorough"], .cmp-think[data-level="max"] { color: var(--text-1); }
 .cmp-think[data-level="max"] svg.ic { color: var(--accent-solid); opacity: 1; }
-.cmp-think-pop { width: min(320px, calc(100vw - 32px)); }
-.cmp-think-pop .cmp-model-opt-sub { max-width: 60%; }
+/* T170: room for the longest hint ("am gründlichsten, am langsamsten") without cutting it. */
+.cmp-think-pop { width: min(352px, calc(100vw - 32px)); }
+.cmp-think-pop .cmp-model-opt-sub { max-width: 64%; }
 #composer > #cmp-think-pop { background: var(--surface-1); -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (min-width: 761px) {
   #composer { flex-wrap: wrap; row-gap: var(--s-05); }
@@ -423,6 +424,10 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 .checkup-dialog { display: grid; gap: 10px; min-width: 0; max-width: 640px; }
 .checkup-dialog .route-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .checkup-dialog .route-row select { flex: 1 1 12rem; min-width: 0; width: auto; }
+/* T170: the model list, its name box and a "couldn't load" note: the note gets its own line instead of squeezing the box. */
+.checkup-dialog .route-row .model-chooser { flex: 1 1 100%; flex-wrap: wrap; }
+.checkup-dialog .route-row .model-chooser > input { flex: 1 1 10rem; min-width: 8rem; }
+.checkup-dialog .route-row .model-chooser > small { flex: 1 1 100%; }
 .ck-plan { display: grid; gap: 4px; padding: 8px 12px; border-radius: var(--r-control, 10px); background: var(--surface-2); }
 .ck-plan p { margin: 0; overflow-wrap: anywhere; }
 .ck-plan .ck-paid { color: var(--warn); font-weight: 600; }
@@ -532,3 +537,10 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 .hist-found { list-style: none; padding: 0; margin: var(--s-1) 0 var(--s-15); }
 .hist-found li { margin: var(--s-1) 0; }
 .hist-found code { overflow-wrap: anywhere; }
+/* T182: errands in progress on the Planner's To-do tab; an errand email's words, editable before it goes. */
+.pl-errands { border-left: 3px solid var(--accent-solid); background: var(--accent-soft); border-radius: 8px; padding: var(--s-2) var(--s-25); margin: var(--s-2) 0; display: grid; gap: var(--s-1); }
+.pl-errands-h { margin: 0; font-size: 12.5px; color: var(--accent-solid); }
+.pl-errands-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-1); }
+.pl-errands > button { justify-self: start; }
+#errands .er-draft { display: grid; gap: var(--s-1); }
+#errands .er-draft-body, #errands .er-reply { width: 100%; resize: vertical; font: inherit; }

@@ -14,6 +14,8 @@ import { createPeopleTiesTools } from '../src/people-ties.ts';
 import { ROOT, makeApp, tempDir } from './helpers.ts';
 import { noteRoom } from '../src/bridges/rooms.ts';
 import { keepRoom, logLine, setRoom } from '../src/bridges/keepup.ts';
+import { TILES } from '../src/today-layout.ts';
+import { dueCallsOnTick } from './helpers/reminder-tick.ts';
 
 const DAY = 86_400_000;
 // Example addresses are built at run time (never realistic-looking fixed ids in tests).
@@ -233,8 +235,11 @@ test('S4.8 wiring: Today tile, page markup, docs', () => {
   const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
   assert.match(html, /id="td-people"/);
   assert.match(html, /id="ppl-ties-on"/);
-  assert.match(readFileSync(join(ROOT, 'src', 'today-layout.ts'), 'utf8'), /td-people/);
+  assert.ok(TILES.some((x) => x.id === 'td-people'), 'a Today tile (T183: the layout list, not its text)');
   assert.match(readFileSync(join(ROOT, 'web', 'today.js'), 'utf8'), /td-people/);
-  assert.match(readFileSync(join(ROOT, 'src', 'reminders.ts'), 'utf8'), /peopleTies\?\.due/);
+  { // T183: the tick itself, not its source text.
+    const { calls, now } = dueCallsOnTick('peopleTies');
+    assert.deepEqual(calls, [now], 'people ties rides the reminder tick');
+  }
   assert.match(readFileSync(join(ROOT, 'docs', 'PEOPLE.md'), 'utf8'), /## Keeping in touch/);
 });

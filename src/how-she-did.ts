@@ -3,14 +3,17 @@
 // kept in chats, tool results, the receipt check's flags, the memory worker's state) and, for the
 // owner, the last no-model eval page of this version in docs/results. No message text, nothing sent
 // anywhere: each line is an en() template with numbers and model or tool names.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AppContext } from './chat.ts';
 import { en } from './i18n.ts';
 
-/** A reply that took longer than this counts as slow (the time from his message to her last word). */
+/** A reply that took longer than this counts as slow (the time from his message to her last word); T179: the weekly check-in's setting changes it. */
 export const SLOW_TURN_MS = 60_000;
+/** T179: the setting's range, in seconds. */
+export const SLOW_SECONDS_MIN = 10;
+export const SLOW_SECONDS_MAX = 600;
 const TOP = 3;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -52,6 +55,10 @@ export interface HowSheDid {
   corrections: { claims: number; replies: number };
   memory: { chats: number };
   evals?: { version: string; ok: number; all: number; failed: string[] };
+  /** T179 (owner only): the versions she was updated to this week, or [] when she ran one version all week; absent when unknown. */
+  updates?: string[];
+  /** T179: the version she runs now (with `updates`). */
+  version?: string;
   /** The plain sentences, in order; one sentence for an empty week. */
   lines: HowLine[];
 }
@@ -67,6 +74,15 @@ const meta = (v: unknown): Record<string, unknown> => {
 const top = (m: Map<string, number>) => [...m].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
 const list = (xs: { name: string; n: number }[]) => xs.slice(0, TOP).map((x) => `${x.name} × ${x.n}`).join(', ');
 const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+
+/** The version in package.json (empty when it can't be read). */
+function runningVersion(root: string): string {
+  try {
+    return String((JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version?: string }).version ?? '');
+  } catch {
+    return '';
+  }
+}
 
 /** The newest `docs/results/<version>-evals.md` of this version (written by `eval:all --save`), read for its counts. */
 export function evalPageOf(root: string): HowSheDid['evals'] {
@@ -84,8 +100,54 @@ export function evalPageOf(root: string): HowSheDid['evals'] {
   }
 }
 
-/** The week from `from` to `to` (ISO), counted. `root` is where package.json and docs/results are. */
-export function howSheDid(app: AppContext, from: string, to: string, opts: { root?: string } = {}): HowSheDid {
+// T179: which version ran when, so the weekly look can say whether an update came this week.
+// <data>/versions-run.json: one row per version change seen at start-up (the first row is only where
+// the record begins, not an update). Kept short; read and written by nothing else.
+const VERSIONS_FILE = 'versions-run.json';
+const VERSIONS_KEEP = 30;
+interface VersionRun {
+  version: string;
+  at: string;
+  /** The record began here (an install, or the first start with this record): not an update. */
+  first?: true;
+}
+function readRuns(dataDir: string): VersionRun[] {
+  try {
+    const j = JSON.parse(readFileSync(join(dataDir, VERSIONS_FILE), 'utf8')) as { runs?: unknown };
+    return Array.isArray(j.runs) ? (j.runs as VersionRun[]).filter((r) => r && typeof r.version === 'string' && typeof r.at === 'string' && !Number.isNaN(Date.parse(r.at))) : [];
+  } catch {
+    return [];
+  }
+}
+/** At start-up: notes the running version when it differs from the last one noted. Never throws. */
+export function noteRunningVersion(dataDir: string, version: string, now: Date = new Date()): void {
+  try {
+    if (!version) return;
+    const runs = readRuns(dataDir);
+    if (runs.at(-1)?.version === version) return;
+    runs.push({ version, at: now.toISOString(), ...(runs.length ? {} : { first: true as const }) });
+    const file = join(dataDir, VERSIONS_FILE);
+    writeFileSync(`${file}.tmp`, JSON.stringify({ runs: runs.slice(-VERSIONS_KEEP) }, null, 1));
+    renameSync(`${file}.tmp`, file);
+  } catch {
+    /* a read-only data folder: the weekly look just doesn't say */
+  }
+}
+/**
+ * The versions she was updated to between `from` and `to` ([] = none), or undefined when the record
+ * doesn't reach back to `from` and shows no update since (then nobody knows).
+ */
+export function updatesBetween(dataDir: string, from: string, to: string): string[] | undefined {
+  const runs = readRuns(dataDir);
+  const inWeek = runs.filter((r) => !r.first && r.at >= from && r.at < to).map((r) => r.version);
+  const start = runs[0];
+  if (!start || Date.parse(start.at) > Date.parse(from)) return inWeek.length ? inWeek : undefined;
+  return inWeek;
+}
+
+/** The week from `from` to `to` (ISO), counted. `root` is where package.json and docs/results are; `slowMs` the slow mark (T179). */
+export function howSheDid(app: AppContext, from: string, to: string, opts: { root?: string; slowMs?: number } = {}): HowSheDid {
+  const slowMs = opts.slowMs && Number.isFinite(opts.slowMs) && opts.slowMs > 0 ? opts.slowMs : SLOW_TURN_MS;
   const db = app.store.db;
   const has = (t: string) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t));
 
@@ -129,7 +191,7 @@ export function howSheDid(app: AppContext, from: string, to: string, opts: { roo
   if (has('runs') && has('run_steps')) {
     const rows = db
       .prepare("SELECT r.id, (SELECT s.model FROM run_steps s WHERE s.run_id = r.id AND s.model IS NOT NULL ORDER BY s.idx DESC LIMIT 1) AS model FROM runs r WHERE r.kind = 'turn' AND r.parent_run_id IS NULL AND r.started_at >= ? AND r.started_at < ? AND r.ms > ?")
-      .all(from, to, SLOW_TURN_MS) as Row[];
+      .all(from, to, slowMs) as Row[];
     for (const r of rows) {
       slowN++;
       bump(slowBy, String(r.model ?? '?'));
@@ -142,15 +204,19 @@ export function howSheDid(app: AppContext, from: string, to: string, opts: { roo
 
   // The owner only: the eval page of the version he runs.
   const evals = app.member ? undefined : evalPageOf(opts.root ?? ROOT);
+  // T179: and whether she was updated this week (the record in her data folder).
+  const updates = app.member ? undefined : updatesBetween(app.dataDir, from, to);
+  const version = updates ? runningVersion(opts.root ?? ROOT) : undefined;
 
   const h: Omit<HowSheDid, 'lines'> = {
     failed: { n: failedN, why },
     tools: top(toolFails).slice(0, 5),
     fallbacks: { n: fallbacks, models: top(fellFrom) },
-    slow: { n: slowN, seconds: SLOW_TURN_MS / 1000, models: top(slowBy) },
+    slow: { n: slowN, seconds: Math.round(slowMs / 1000), models: top(slowBy) },
     corrections: { claims, replies },
     memory: { chats: memChats },
     ...(evals ? { evals } : {}),
+    ...(updates && version ? { updates, version } : {}),
   };
   return { ...h, lines: howLines(h) };
 }
@@ -168,6 +234,11 @@ export function howLines(h: Omit<HowSheDid, 'lines'>): HowLine[] {
   if (h.corrections.claims) out.push({ key: en('Corrections the receipt check added: {n} sentences no tool backed up, in {replies} of my replies.'), params: { n: h.corrections.claims, replies: h.corrections.replies } });
   if (h.memory.chats) out.push({ key: en('Chats whose memory notes could not be written: {n}.'), params: { n: h.memory.chats } });
   if (!out.length) out.push({ key: HOW_EMPTY, params: {} });
+  // T179: whether an update came this week, right before what the checks of this version say.
+  if (h.updates && h.version) {
+    if (h.updates.length) out.push({ key: en('I was updated this week, to {list}.'), params: { list: h.updates.join(', ') } });
+    else out.push({ key: en('No update this week: I ran {version} all week.'), params: { version: h.version } });
+  }
   if (h.evals) {
     out.push({ key: en('The checks for this version ({version}) that need no model: {ok} of {all} ended well.'), params: { version: h.evals.version, ok: h.evals.ok, all: h.evals.all } });
     if (h.evals.failed.length) out.push({ key: en('Checks that failed: {list}.'), params: { list: h.evals.failed.join(', ') } });

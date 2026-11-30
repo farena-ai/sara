@@ -472,6 +472,8 @@ export class ModelContextStore {
   readonly #now: () => Date;
   #data: Record<string, ProviderEntry> = {};
   readonly #inflight = new Map<string, Promise<void>>();
+  /** T174: when a model of an Ollama daemon was last asked about on its own (key|model → ms). */
+  readonly #modelTried = new Map<string, number>();
   /** This computer's graphics memory (GB), for Ollama daemons on this computer only. */
   vramGb: number | undefined;
   /** 3.4.5: this computer's hardware has been checked (no vramGb then = no graphics card). */
@@ -521,14 +523,20 @@ export class ModelContextStore {
     const now = this.#now().getTime();
     const fresh = e?.checkedAt && now - Date.parse(e.checkedAt) < REFRESH_MS;
     const triedLately = e?.triedAt && now - Date.parse(e.triedAt) < RETRY_MS;
-    if ((fresh && e.models[model]) || triedLately) {
+    // T174: another model of an Ollama daemon whose list was just checked is asked about on its first
+    // use (its /api/show, once per RETRY_MS), so it never runs without its num_ctx until the next check.
+    const mk = `${k}|${model}`;
+    const firstUse = Boolean(e && !e.models[model] && !e.models[`${model}:latest`] && isOllamaDaemon(provider.config) && now - (this.#modelTried.get(mk) ?? -Infinity) >= RETRY_MS);
+    if ((fresh && e.models[model]) || (triedLately && !firstUse)) {
       if (ps) await raceFor(ps, waitMs);
       return;
     }
-    let p = this.#inflight.get(k);
+    const fk = firstUse ? mk : k;
+    if (firstUse) this.#modelTried.set(mk, now);
+    let p = this.#inflight.get(fk);
     if (!p) {
-      p = this.#refresh(provider, model, k).finally(() => this.#inflight.delete(k));
-      this.#inflight.set(k, p);
+      p = this.#refresh(provider, model, k).finally(() => this.#inflight.delete(fk));
+      this.#inflight.set(fk, p);
     }
     await raceFor(ps ? Promise.all([p, ps]).then(() => undefined) : p, waitMs);
   }
@@ -539,7 +547,8 @@ export class ModelContextStore {
     this.#data[k] = { ...(old ?? { models: {} }), triedAt: at };
     try {
       const got = await provider.modelLimits!(model, AbortSignal.timeout(15_000));
-      if (got && Object.keys(got).length) this.#data[k] = { checkedAt: at, triedAt: at, models: { ...(old?.models ?? {}), ...got } };
+      // What came in meanwhile for other models (their own first-use checks) is kept.
+      if (got && Object.keys(got).length) this.#data[k] = { checkedAt: at, triedAt: at, models: { ...(old?.models ?? {}), ...(this.#data[k]?.models ?? {}), ...got } };
     } catch {
       /* offline or refused: the last known numbers stay */
     }
@@ -573,4 +582,7 @@ export function lookupTable(config: Pick<ProviderConfig, 'kind'>, model: string)
 }
 
 export const isSubscription = (config: Pick<ProviderConfig, 'kind'>): boolean => SUBSCRIPTION_KINDS.includes(config.kind);
-export const cloudThroughDaemon = (config: Pick<ProviderConfig, 'kind' | 'baseUrl'>, model: string): boolean => isOllamaDaemon(config) && isCloudModelName(model);
+// T164: Ollama also speaks the Anthropic Messages API (/v1/messages): a provider of that kind pointed at the
+// daemon reaches the same cloud model, so it gets the same history (it fell back to the 12k default).
+export const cloudThroughDaemon = (config: Pick<ProviderConfig, 'kind' | 'baseUrl'>, model: string): boolean =>
+  isCloudModelName(model) && (isOllamaDaemon(config) || (config.kind === 'anthropic' && isOllamaDaemon({ kind: 'openai-compatible', baseUrl: config.baseUrl })));

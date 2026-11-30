@@ -174,8 +174,9 @@ export const workPlanTool: Tool = {
 // ------------------------------------------------------------------------------------------------
 
 /** What a turn is for the plan: 'first' (read and plan only), 'go' (run the plan), or neither. */
-export function planMode(conv: Pick<Conversation, 'mode' | 'partner'>, opts: { planFirst?: boolean; planGo?: boolean; group?: unknown; replay?: unknown }): 'first' | 'go' | undefined {
-  if (conv.mode !== 'coding' || conv.partner || opts.group || opts.replay) return undefined;
+export function planMode(conv: Pick<Conversation, 'mode' | 'partner'>, opts: { planFirst?: boolean; planGo?: boolean; planChat?: boolean; group?: unknown; replay?: unknown }): 'first' | 'go' | undefined {
+  // T172: /plan from a chat app (planChat) works in the owner's own chat there, not only a coding chat.
+  if ((conv.mode !== 'coding' && !opts.planChat) || conv.partner || opts.group || opts.replay) return undefined;
   return opts.planFirst ? 'first' : opts.planGo ? 'go' : undefined;
 }
 

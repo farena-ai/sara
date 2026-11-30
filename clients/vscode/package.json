@@ -1,8 +1,8 @@
 {
   "name": "sara-vscode",
-  "displayName": "Sara",
-  "description": "Sara, your self-hosted companion and coding partner, in VS Code: the same memory and personality, with the open file and selection as context.",
-  "version": "1.67.0",
+  "displayName": "Noetrel",
+  "description": "Noetrel, the self-hosted home of your AI companion and coding partner, in VS Code: the same memory and personality, with the open file and selection as context.",
+  "version": "1.68.0",
   "publisher": "sara-local",
   "private": true,
   "license": "MIT",
@@ -16,7 +16,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,
-      "description": "Sara sends the open file to your own server with your sign-in, so it only runs in folders you trust."
+      "description": "Noetrel sends the open file to your own server with your sign-in, so it only runs in folders you trust."
     },
     "virtualWorkspaces": false
   },
@@ -32,7 +32,7 @@
       "activitybar": [
         {
           "id": "sara",
-          "title": "Sara",
+          "title": "Noetrel",
           "icon": "media/sara.svg"
         }
       ]
@@ -49,35 +49,35 @@
     "commands": [
       {
         "command": "sara.signIn",
-        "title": "Sara: Sign in"
+        "title": "Noetrel: Sign in"
       },
       {
         "command": "sara.signOut",
-        "title": "Sara: Sign out of this server"
+        "title": "Noetrel: Sign out of this server"
       },
       {
         "command": "sara.switchServer",
-        "title": "Sara: Switch server"
+        "title": "Noetrel: Switch server"
       },
       {
         "command": "sara.addServer",
-        "title": "Sara: Add a server"
+        "title": "Noetrel: Add a server"
       },
       {
         "command": "sara.askSelection",
-        "title": "Sara: Ask about selection"
+        "title": "Noetrel: Ask about selection"
       },
       {
         "command": "sara.explainFile",
-        "title": "Sara: Explain this file"
+        "title": "Noetrel: Explain this file"
       },
       {
         "command": "sara.sendToLibrary",
-        "title": "Sara: Send file to her library"
+        "title": "Noetrel: Send file to her library"
       },
       {
         "command": "sara.newConversation",
-        "title": "Sara: New conversation"
+        "title": "Noetrel: New conversation"
       }
     ],
     "menus": {
@@ -101,13 +101,13 @@
       ]
     },
     "configuration": {
-      "title": "Sara",
+      "title": "Noetrel",
       "properties": {
         "sara.server": {
           "type": "string",
           "default": "",
           "scope": "application",
-          "description": "Before 1.8: your Sara server's address. Servers are now added with Sara: Add a server and switched with Sara: Switch server (kept in VS Code's secret storage); this is only read once to move an old sign-in over."
+          "description": "Before 1.8: your Noetrel server's address. Servers are now added with Noetrel: Add a server and switched with Noetrel: Switch server (kept in VS Code's secret storage); this is only read once to move an old sign-in over."
         },
         "sara.maxContextChars": {
           "type": "number",

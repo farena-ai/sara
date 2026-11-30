@@ -10,14 +10,14 @@ import { type AppContext, resolveChain } from '../chat.ts';
 import { type Expressive, EXPRESSIVE_SAMPLE, type VoiceTone } from '../expressive.ts';
 import { isGroupChannel } from '../group.ts';
 import { as400, cookies, HttpError, readJson, readRaw, safeDecode, SECURITY_HEADERS, send } from '../http.ts';
-import { en, trOwner } from '../i18n.ts';
+import { appLanguage, en, reasonText, trOwner } from '../i18n.ts';
 import { OPENAI_LIVE_MODELS, OPENAI_LIVE_VOICES } from '../live.ts';
 import { billingOf } from '../usage.ts';
 import { DESCRIBE_PER_CALL, frameReaders } from '../live-frames.ts';
 import { cleanTalk } from '../talk.ts';
 import { interpLang } from '../interpreter.ts';
 import { privateLocalOn } from '../net-guard.ts';
-import { localVoiceInstallable, localVoiceMissing, localVoiceSupported } from '../platform.ts';
+import { localVoiceInstallable, localVoiceMissingText, localVoiceSupported } from '../platform.ts';
 import { cancelInstall, engineAfterInstall, INSTALL_MB, installJob, MULTI_MB, startInstall, STREAM_MB } from '../voice-install.ts';
 import type { Conversation as VideoConv } from '../store.ts';
 import { cameraState, type CameraTarget, checkFrame, FRAME_MAX_BYTES, modelSees, parseVideoSettings, VideoError, videoSettings } from '../video.ts';
@@ -166,7 +166,8 @@ export function createVoiceRoutes(ctx: RouteCtx): RouteHandler {
           settings: cfg(),
           local: app.voice?.available ?? { stt: false, tts: false },
           localSupported: localVoiceSupported(),
-          ...(localVoiceSupported() ? {} : { localNote: `${localVoiceMissing()}.` }),
+          // T172: in the app's language (the system's name stays as it is).
+          ...(localVoiceSupported() ? {} : { localNote: reasonText(localVoiceMissingText(), appLanguage(app.settings.get())) }),
           voices: app.voice?.voices() ?? [],
           notes: { hear: speech.canHearNotes(), send: speech.canSendNotes() },
           expressiveSample: EXPRESSIVE_SAMPLE,

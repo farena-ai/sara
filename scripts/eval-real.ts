@@ -11,7 +11,7 @@
 //        [--only id,id] [--redo id,id] [--fresh] [--no-judge] [--judge-only] [--list]
 //        [--cap-tokens 3000000] [--cap-minutes 360] [--turn-seconds 600] [--out outputs/real-runs/<date>]
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -19,6 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { closeEvalApp, removeEvalDir } from './eval-cleanup.ts';
 import { createAskEverythingTool } from '../src/ask-everything.ts';
 import { OwnerAuth } from '../src/auth.ts';
 import { Automations } from '../src/automations.ts';
@@ -862,7 +863,8 @@ try {
   writeFileSync(join(OUT, 'report.md'), report());
   if (opt.publish) { const f = join(ROOT, 'docs', 'results', `real-runs-${today}-${opt.publish}.json`); writeFileSync(f, JSON.stringify(realSummary(results as never, opt.publish, TASKS.map((t) => t.id)), null, 1) + '\n'); log(`published ${f} (rebuild the page: node scripts/bench-compare.ts --page)`); }
   for (const s of servers) { s.closeAllConnections?.(); s.close(); }
-  for (const n of nodes) { try { n.app.research?.close?.(); n.app.store.close(); } catch {} try { rmSync(n.dir, { recursive: true, force: true, maxRetries: 5 }); } catch (e) { log(`left ${n.dir}: ${(e as Error).message}`); } }
+  // T179 (B8): every store a world opened is closed before its folder goes (Windows keeps open files).
+  for (const n of nodes) { for (const f of closeEvalApp(n.app)) log(`could not close ${f}`); removeEvalDir(n.dir, log); }
   log(`report: ${join(OUT, 'report.md')}`);
 }
 process.exit(0);

@@ -17,6 +17,7 @@ import { Scrapbook } from '../src/scrapbook.ts';
 import { createSaraServer } from '../src/server.ts';
 import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
 import { navModule } from './web-nav.ts';
+import { settingsRail, settingsSections } from './helpers/settings-rail.ts';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const PNG2 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
@@ -153,16 +154,32 @@ test('sidebar: every place keeps its button id, More holds the rest, her and Set
   for (const v of ['today', 'planner', 'memory', 'library', 'scrapbook', 'moments', 'story', 'her', 'team', 'help']) assert.match(app, new RegExp(`\\b${v}: `), v);
 });
 
-test('settings: groups and order cover every page; page ids unchanged', () => {
+test('settings: groups and order cover every page; page ids unchanged', async () => {
   const pages = [...html.matchAll(/class="settings-page[^"]*" data-page="([\w-]+)" data-group="([^"]+)"/g)].map((m) => ({ page: m[1], group: m[2] }));
   assert.equal(pages.length, 87); // T130 adds Tickers; T89 adds Tailscale (a tile of Apps and services); V5.1 adds Action timeline (a section of Reports); V2.6 adds Car and house upkeep (a section of My details); R4 adds iPhone Shortcuts; N6 adds What Sara knows; N4 adds My details; N2 adds Automations; N1 adds How she did; E1 adds Data sources; E6 adds Business details; M1 adds Email and calendar; C14 adds Spotify; EC26 adds At work; EC25 adds Trust report; EC17 adds Retention and legal hold; EC7 adds Microsoft Teams; EC1 adds Slack; R1A adds Session continuity; Q4 Operations and Q3 Recovery remain accounted for below; V1 adds Appearance; EC4/EC5 add Audit trail and Policy; EC11/EC15 add Shared links and Usage reports.
   // SETTINGS3: the chat apps are back in Connections (tiles of Apps and services); Data & health became Privacy & system.
   assert.deepEqual(pages.filter(p => p.page === 'co-continuity'), [{ page: 'co-continuity', group: 'Connections' }]);
   assert.deepEqual(pages.filter(p => p.page === 'dh-operations'), [{ page: 'dh-operations', group: 'Privacy & system' }]);
-  const order = /const SETTINGS_ORDER = \[([\s\S]*?)\];/.exec(app)![1].match(/'([\w-]+)'/g)!.map((s) => s.slice(1, -1));
-  assert.deepEqual([...order].sort(), pages.map((p) => p.page).sort(), 'SETTINGS_ORDER lists every page once');
-  const groups = [...(/const SETTINGS_GROUPS = \[([\s\S]*?)\];/.exec(app)![1].matchAll(/name: '([^']+)'/g))].map((m) => m[1]);
-  for (const p of pages) assert.ok(groups.includes(p.group), `group ${p.group} has a header`);
+  // T183: the rail as settings-nav.js draws it (in the desktop app, where every page shows), not its
+  // source lists. Every page is reached once, for the owner or (member pages) a household member: its
+  // own entry, a section of a host page that has one, or a tile of Apps and services; under its group.
+  const secs = settingsSections();
+  const reach = (id: string): string => {
+    const s = secs.find((x) => x['data-page'] === id)!;
+    return s['data-host'] ? reach(s['data-host']) : s['data-tile'] !== undefined ? 'co-services' : id;
+  };
+  for (const member of [false, true]) {
+    const rail = await settingsRail({ desktop: true, member });
+    rail.restore();
+    const entries = rail.groups.flatMap((g) => g.pages);
+    assert.equal(new Set(entries).size, entries.length, 'no entry twice');
+    const mine = pages.filter((p) => p.page !== 'ab-recipes' && 'data-member-only' in secs.find((x) => x['data-page'] === p.page)! === member);
+    for (const p of mine) {
+      assert.ok(entries.includes(reach(p.page)), `${p.page} is reached from the rail`);
+      assert.equal(rail.groups.find((g) => g.pages.includes(reach(p.page)))!.group, p.group.replace(/&amp;/g, '&'), `${p.page}: under its group`);
+    }
+    if (!member) assert.deepEqual([...rail.order].sort(), mine.map((p) => p.page).sort(), 'every owner page once (Recipes is part of Skills)');
+  }
   // Every page has its one-line description.
   const tips = JSON.parse(readFileSync(join(ROOT, 'web', 'tips.json'), 'utf8')).pages as Record<string, [string, string]>;
   for (const p of pages) assert.ok(tips[p.page]?.[0], p.page);

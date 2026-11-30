@@ -15,6 +15,10 @@ import { setPrivateLocal } from '../src/net-guard.ts';
 import { ReminderScheduler } from '../src/reminders.ts';
 import { createLongGoalTools } from '../src/tools/long-goals.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { dueCallsOnTick } from './helpers/reminder-tick.ts';
+import { buildSystemPrompt } from '../src/persona.ts';
+import { TILES } from '../src/today-layout.ts';
+import { routeServer } from './helpers/route.ts';
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
@@ -148,7 +152,10 @@ test('S3 the tick: checks at most hourly, nudges once before a checkpoint, quiet
   assert.equal(r.pushed.length, n, 'no push in quiet hours');
   assert.ok(r.said(g.id).some((m) => /payoff letter/.test(m)));
   assert.ok(!/setInterval/.test(readFileSync(join(ROOT, 'src', 'long-goals.ts'), 'utf8')), 'no timer of its own');
-  assert.ok(readFileSync(join(ROOT, 'src', 'reminders.ts'), 'utf8').includes('this.#app.longGoals?.due(now)'));
+  { // T183: the tick itself, not its source text.
+    const { calls, now } = dueCallsOnTick('longGoals');
+    assert.deepEqual(calls, [now], 'long goals rides the reminder tick');
+  }
 });
 
 test('S3 slips: a missed checkpoint becomes a proposal; only the person applies it; dates move in the linked engines', (t) => {
@@ -297,20 +304,31 @@ test('S3 Today tile: active goals with progress and the next step; a proposal fi
   void g;
 });
 
-test('S3 wiring: tick, tools, routes, persona, page, tile, docs and strings', () => {
+test('S3 wiring: tick, tools, routes, persona, page, tile, docs and strings', async (t) => {
   const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
   assert.match(read('src', 'main.ts'), /createLongGoalTools/);
-  assert.match(read('src', 'server.ts'), /createLongGoalRoutes/);
-  assert.match(read('src', 'household.ts'), /'goal-plans'/);
-  assert.match(read('src', 'persona.ts'), /## Goals over days/);
-  assert.match(read('src', 'lean.ts'), /goal_\(create\|status\|update\)/);
+  // T183: asked, not read as text. The routes answer, for the owner and for a household member (their own goals).
+  for (const mode of ['owner', 'member'] as const) {
+    const srv = await routeServer(t, { mode });
+    const list = await srv.call('/goal-plans');
+    assert.equal(list.status, 200, mode);
+  }
+  // Her instructions say how goals work when she has the goal tools, and not otherwise.
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  const app = makeApp(dir, { now: new Date('2026-11-16T15:00:00Z') });
+  t.after(() => app.store.close());
+  const ctx = { now: new Date('2026-11-16T15:00:00Z'), ownerName: 'Alex' };
+  assert.match(buildSystemPrompt(app.persona, { ...ctx, tools: createLongGoalTools(() => app).map((x) => x.spec.name) }), /## Goals over days/);
+  assert.doesNotMatch(buildSystemPrompt(app.persona, { ...ctx, tools: [] }), /## Goals over days/);
+  // The goal tools are one lean family (familyOf, checked on the tools above).
   const html = read('web', 'index.html');
   assert.match(html, /<dialog id="goals"/);
   assert.match(html, /data-dest="goals"/);
   assert.match(html, /id="td-goals"/);
   assert.match(read('web', 'nav.js'), /'goals'/);
   assert.match(read('web', 'today.js'), /\{ id: 'td-goals'/);
-  assert.match(read('src', 'today-layout.ts'), /\{ id: 'td-goals'/);
+  assert.deepEqual(TILES.find((x) => x.id === 'td-goals')?.section, 'needs', 'a Today tile (T183: the layout list, not its text)');
   assert.match(read('docs', 'GOALS.md'), /## Goals over days/);
   assert.match(read('CHANGELOG.md'), /Goals over days/);
   const web = read('web', 'long-goals.js');

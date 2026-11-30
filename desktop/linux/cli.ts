@@ -19,13 +19,14 @@ import { DBus } from './dbus.ts';
 import { LinuxDesktop, describeCaps, detectLinuxDesktop } from './desktop.ts';
 import { LinuxHands, normalizeServer, linuxBrowser } from './hands.ts';
 import { Portal } from './portals.ts';
+import { BRAND } from '../../src/identity.ts';
 import { KeyringStore, PrivateStore, type SecretStore } from './secrets.ts';
 
 const localText = (s: string) => maskSecrets(s).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ');
 
 export const HELP = `Usage: sara hands --server https://sara.example.com [--desktop] [--checks] [--local-only]
 Run as your desktop user, without sudo, in a visible terminal. Requires Node 24 and Chrome/Chromium.
-First run: approve the displayed device code in Sara, then confirm your identity to pair hands.
+First run: approve the displayed device code in ${BRAND}, then confirm your identity to pair hands.
 Browser use is explicitly confirmed locally. --checks separately offers read-only system check-ups.
 --manager bitwarden|1password|keepassxc opts in locally (repeat for several).
 --keepass-db /path/to/database.kdbx selects your database; you unlock it yourself.
@@ -108,7 +109,7 @@ async function api(server: string, path: string, body: unknown, token = '', sign
   // Device-side network, outside src/: exact server origin only, no redirect following.
   const r = await fetch(new URL(path, server), { method: 'POST', redirect: 'error', signal: AbortSignal.any([AbortSignal.timeout(15_000), ...(signal ? [signal] : [])]), headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
   const data = await r.json() as Record<string, any>;
-  if (!r.ok) throw new Error(`Sara ${path}: HTTP ${r.status}. ${String(data.error ?? '').slice(0, 200)}`);
+  if (!r.ok) throw new Error(`${BRAND} ${path}: HTTP ${r.status}. ${String(data.error ?? '').slice(0, 200)}`);
   return data;
 }
 export async function pair(server: string, name: string, out: (s: string) => void, signal?: AbortSignal): Promise<{ token: string; expiresAt: string }> {

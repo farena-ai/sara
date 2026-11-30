@@ -215,6 +215,16 @@ export function errorText(ev: { message: string; key?: string; params?: Record<s
   return ev.key ? tr(ev.key, lang, ev.params) : tr(ev.message, lang);
 }
 
+/**
+ * T172: any text the server made (a fixed en() text or an enf() one with its values) in a language:
+ * the reasons bridges put inside a sentence of hers, like "I couldn't listen to that: {error}".
+ * Text that was never marked stays as it came.
+ */
+export function reasonText(text: string, lang: Lang | string | undefined): string {
+  const k = keyedText(text);
+  return k ? tr(k.key, lang, k.params) : tr(text, lang);
+}
+
 /** tr() in the owner's app language (Settings → You → Language). */
 export function trOwner(text: string, s: Pick<Settings, 'language' | 'languageDetected'>, params?: Record<string, unknown>, who?: Identity): string {
   return tr(text, appLanguage(s), params, who);

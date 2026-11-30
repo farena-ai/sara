@@ -919,6 +919,9 @@ html.shell .td-scroll { padding-top: calc(var(--titlebar) + clamp(12px, 2.4vw, 2
 #td-stocks .p2s-who { display: flex; flex-direction: column; min-width: 0; }
 #td-stocks .p2s-sym { font-weight: 700; letter-spacing: .02em; }
 #td-stocks .p2s-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#td-stocks .p2s-mkt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .78em; }
+#td-stocks .p2s-mkt::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); margin-right: var(--s-1); vertical-align: middle; }
+#td-stocks .p2s-mkt-open::before { background: var(--success); }
 #td-stocks .p2s-price { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #td-stocks .p2s-num { font-weight: 600; }
 #td-stocks .p2s-bell { font-size: .7rem; font-weight: 400; }

@@ -21,6 +21,7 @@ import { defaultPrefs, getLayout, normalizePrefs, putLayout, resetLayout, setSee
 import { awayVoiceFor, todayLoaders } from '../src/today-parts.ts';
 import type { ProviderConfig } from '../src/providers/types.ts';
 import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
 
 const LOCAL: ProviderConfig = { id: 'l', label: 'Local', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:11434/v1', local: true, defaultModel: 'local-m' };
 
@@ -253,8 +254,19 @@ test('112.7 phone-app requests never get adults-only photos; Esc/back closes an 
   await buildToday(app, { parts: ['moments'], phoneApp: true, loaders: allParts() });
   await buildToday(app, { parts: ['moments'], phoneApp: false, loaders: allParts() });
   assert.equal(asked[0], false, 'in the phone apps: never adults-only photos');
-  // The route reads the app's own marker for that (fromPhoneApp), as before.
-  assert.match(readFileSync(join(ROOT, 'src', 'routes', 'planner.ts'), 'utf8'), /const phoneApp = fromPhoneApp\(req\);[\s\S]{0,400}phoneApp,/);
+  // The route tells them apart by the app's own marker (T183: GET /api/today asked, not planner.ts's text).
+  const via: boolean[] = [];
+  const otd: boolean[] = [];
+  const srv = await routeServer(t, {
+    setup: (a) => {
+      a.settings.update({ adultMode: { on: true, confirmedAt: NOW.toISOString() } } as never);
+      (a as AppContext).moments = { list: ({ adultOk }: { adultOk: boolean }) => (via.push(adultOk), []), onThisDay: (_n: Date, _tz: string, o: { adultOk: boolean }) => void otd.push(o.adultOk) } as never;
+    },
+  });
+  await srv.call('/today?parts=moments&fresh=1', { headers: { 'user-agent': 'Mozilla/5.0 (Linux; Android 15) SaraPhone/1' } });
+  await srv.call('/today?parts=moments&fresh=1', { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/150' } });
+  assert.deepEqual(via, [false, true], 'the phone app never asks for adults-only photos; a browser may');
+  assert.deepEqual(otd, [false, true], 'On this day too');
   const m = await load('today.js');
   assert.equal(m.escAction({ menu: true, sheet: true }), 'menu');
   assert.equal(m.escAction({ sheet: true }), 'sheet');

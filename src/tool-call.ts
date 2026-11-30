@@ -52,6 +52,7 @@ import { interruptible } from './pending.ts';
 import { blockedOutput, LOOP_NOTE, LoopGuard, toolsPausedNote, type GuardHit } from './loop-guard.ts';
 import { EDITOR_TOOLS, editorCalls } from './editor-link.ts';
 import type { DocsFirstTurn } from './docs-first.ts';
+import { withProgress } from './tool-progress.ts';
 import { BOT_WALL_TOOLS, cutOffCall, cutOffLine, NOT_IN_TIME, OFFSERVER_TOOL, PEER_ANSWER_TOOLS, prepareCall, READ_AFTER_PEER, TOOL_RESULT_LIMIT, UI_OUTPUT_LIMIT, verifyDeps, type AfterTool, type AppContext, type BeforeModelCall, type BeforeTool, type BeforeToolResult, type CallEnd, type ChatEvent, type CodeInner, type TurnHooks, type TurnOptions } from './chat.ts';
 
 /**
@@ -127,7 +128,7 @@ export interface ToolCallEnv {
   readonly docsFirst: DocsFirstTurn | undefined;
   projectRefDue: boolean;
   // Pictures and screens
-  readonly describeImage: ((img: ImageData) => Promise<string | undefined>) | undefined;
+  readonly describeImage: ((img: ImageData, kind?: import('./tools/types.ts').DescribeKind | (string & {})) => Promise<string | undefined>) | undefined;
   readonly screenModel: { local: boolean; describe: (img: { mime: string; data: string; }) => Promise<string | undefined>; } | undefined;
   readonly seesShots: (p: Provider, m: string) => boolean;
   // Sessions, scenes and worktrees
@@ -688,7 +689,7 @@ async function* runTool(env: ToolCallEnv, st: CallState): AsyncGenerator<ChatEve
       st.output = r.output;
       st.codeInner = r.inner;
       if (!r.ok) st.status = 'error';
-    } else st.output = editorAsk ? await editorAsk.result : await tool.run(call.arguments, toolContext(env, st, toolSignal));
+    } else st.output = editorAsk ? await editorAsk.result : yield* withProgress(call.id, call.name, (progress) => tool.run(call.arguments, { ...toolContext(env, st, toolSignal), progress }));
     if (preCommit?.note) st.output = `${preCommit.note}\n${st.output}`;
     if (st.tried && st.sbDecision === 'ran') st.output = `[tried in a sandbox copy first: ${changesLine(st.tried.changes)}; the owner chose to run it for real]\n${st.output}`;
   } catch (err) {

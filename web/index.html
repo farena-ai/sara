@@ -1567,6 +1567,7 @@
         </div>
         <datalist id="project-names"></datalist>
         <label class="row small"><input id="task-show-done" type="checkbox"> Show completed</label>
+        <section id="pl-errands" class="pl-errands" hidden></section>
         <div id="task-list"></div>
       </div>
 
@@ -2619,7 +2620,9 @@
         </div>
         <div id="lib-doc-contents-box" hidden>
           <h3>Contents</h3>
-          <p class="muted small">Chapters and sections with their pages, and a short summary of each. Press a page to read the text from there.</p>
+          <p id="lib-doc-contents-pages" class="muted small">Chapters and sections with their pages, and a short summary of each. Press a page to read the text from there.</p>
+          <p id="lib-doc-contents-sections" class="muted small" hidden>Chapters and sections, with a short summary of each in long documents. Press a section to read the text from there.</p>
+          <p id="lib-doc-contents-state" class="muted small" hidden></p>
           <ol id="lib-doc-contents" class="lib-contents"></ol>
         </div>
         <section id="lib-doc-studio" class="dstu" hidden data-nodirty>
@@ -4067,6 +4070,8 @@
         <div id="routes"></div>
         <!-- T139 (C8): an Ollama on this computer may run the embedding model on the processor. -->
         <label class="inline">Meaning search runs on <select id="jobs-embed-cpu"><option value="auto">Automatic</option><option value="on">The processor</option><option value="off">Wherever Ollama puts it</option></select></label>
+        <!-- T179 (C8): Automatic moved it to the processor; kept across restarts until reset. -->
+        <p id="jobs-embed-cpu-auto" class="muted small" hidden>Automatic moved it to the processor: it kept answering late next to the chat model. <button id="jobs-embed-cpu-reset" type="button" class="ghost">Try the graphics card again</button></p>
       </details>
       <details class="jobs-more">
         <summary>If the default model fails or is slow</summary>
@@ -4454,6 +4459,7 @@
         <label>Day <select id="hw-day" data-nodirty data-noauto><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></label>
         <label>Time <input id="hw-time" type="time" value="17:00" data-nodirty data-noauto></label>
       </div>
+      <label class="row">A reply is slow after <input id="hw-slow" type="number" min="10" max="600" step="5" value="60" class="tiny" aria-label="Seconds before a reply counts as slow" data-nodirty data-noauto> seconds</label>
       <p class="small"><button id="hw-now" type="button" class="ghost">Show me now</button> <span id="hw-status" class="muted small" role="status"></span></p>
       <h3>Yearly look back</h3>
       <p class="muted small">On the anniversary of your first message, she writes a look back at your year together from Your story (milestones, promises, projects, moments) and sends it like her other messages, outside quiet hours. You can also ask for one any time on the Your story page.</p>

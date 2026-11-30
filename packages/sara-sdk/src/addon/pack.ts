@@ -12,6 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { checkManifest, permissionLines, type Manifest } from './kit.ts';
 import { hashFiles, imageType, readAddonFiles, sha256, STORE_LIMITS, zipStored, type AddonFile } from './files.ts';
 import { runtimeSource } from './runtime-source.ts';
+import { SDK_BRAND } from '../brand.ts';
 
 export const MANIFEST_FILE = 'sara-plugin.json';
 
@@ -185,12 +186,12 @@ export async function packAddon(dir: string, o: { sdkVersion: string; sara?: str
     checks,
     ready,
     madeWith: `@farena-ai/sara-sdk ${o.sdkVersion}`.trim(),
-    submit: "Nothing was sent. Submitting to the Sara Store is the owner's own step on his Sara: sara submit <folder> --name \"Your name\" (or Get more → Submit yours). The Sara team reviews it before anything is listed.",
+    submit: `Nothing was sent. Submitting to the ${SDK_BRAND} Store is the owner's own step on their ${SDK_BRAND} server: sara submit <folder> --name "Your name" (or noetrel submit, or Get more → Submit yours). The ${SDK_BRAND} team reviews it before anything is listed.`,
   };
   if (o.sara) {
     const host = await hostReport(o.sara, zipPath);
     listing.host = host;
-    lines.push(`${host.ready ? '✓' : '✗'} Sara ${host.sara}'s own store checks (sara pack, fenced smoke test${host.smoke === 'ran' ? '' : ' skipped'})`);
+    lines.push(`${host.ready ? '✓' : '✗'} ${SDK_BRAND} ${host.sara}'s own store checks (sara pack, fenced smoke test${host.smoke === 'ran' ? '' : ' skipped'})`);
     for (const r of host.results) if (!r.ok) lines.push(...r.problems.map((p) => `    ${r.id}: ${p}`));
     if (!host.ready) ready = false;
     listing.ready = ready;
@@ -198,7 +199,7 @@ export async function packAddon(dir: string, o: { sdkVersion: string; sara?: str
   const listingPath = join(out, `${base}.listing.json`);
   writeFileSync(listingPath, `${JSON.stringify(listing, null, 2)}\n`);
   lines.push(`Wrote ${zipPath} (${zip.length} bytes, sha256 ${sha256(zip)})`, `  and ${listingPath}.`);
-  lines.push(ready ? 'Ready for the store. Nothing was sent: to offer it, run `sara submit <folder> --name "Your name"` on your Sara (the owner\'s step).' : 'Not ready: fix the ✗ lines, then pack again.');
+  lines.push(ready ? `Ready for the store. Nothing was sent: to offer it, run \`sara submit <folder> --name "Your name"\` (or noetrel submit) on your ${SDK_BRAND} server (the owner's step).` : 'Not ready: fix the ✗ lines, then pack again.');
   return { code: ready ? 0 : 1, ready, lines, zipPath, listingPath, listing };
 }
 

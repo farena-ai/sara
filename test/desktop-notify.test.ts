@@ -75,7 +75,7 @@ test('Windows: approvals: a toast with the command, Allow / Deny wired to the tr
   const n = fn(c, 'static void notifyApprovals(const std::wstring& lines) {', '/** {a:\'reminder\'');
   assert.match(n, /<action content=\\"Allow\\" arguments=\\"" \+ saratoast::xml\(L"a=allow" \+ base\)/);
   assert.match(n, /<action content=\\"Deny\\" arguments=\\"" \+ saratoast::xml\(L"a=deny" \+ base\)/);
-  assert.match(n, /<action content=\\"Open in Sara\\"/);
+  assert.match(n, /<action content=\\"Open in " BRAND_W L"\\"/);
   // The text shows what she wants to run (summary and the command) so the OK is informed.
   assert.match(n, /saratoast::xml\(clip\(f\[2\], 160\)\)/);
   assert.match(n, /saratoast::xml\(clip\(f\[3\], 300\)\)/);

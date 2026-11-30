@@ -13,9 +13,11 @@
 //     computer can't use it);
 //   - what goes back to the server: names, sites, when saved and last used. Never a username or password.
 
+import { BRAND } from './identity.ts';
+
 /** The warning in the consent window (the design's words; {site} is the page's origin). */
 export const SAVE_LOGIN_WARNING =
-  "Saving this password lets Sara sign in to {site} for you on this computer. It's stored encrypted here, never on Sara's server, and she never sees it. Anyone who can use your account on this computer could use it too. Save it only if you're comfortable; signing in yourself once and letting the Sara browser remember you is safer.";
+  `Saving this password lets Sara sign in to {site} for you on this computer. It's stored encrypted here, never on the ${BRAND} server, and she never sees it. Anyone who can use your account on this computer could use it too. Save it only if you're comfortable; signing in yourself once and letting the ${BRAND} browser remember you is safer.`;
 /** The box under the warning (unticked until the person ticks it). */
 export const SAVE_LOGIN_TICK = 'I understand';
 /** At most this many logins per server on one computer. */

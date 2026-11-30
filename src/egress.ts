@@ -9,7 +9,10 @@ import { request as httpRequest, createServer as createHttpServer, type Incoming
 import { request as httpsRequest } from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { connect, createServer as createNetServer, isIP, type Socket } from 'node:net';
-import { BRAND } from './identity.ts';
+
+/** The product name (src/identity.ts BRAND). A copy: this file runs alone inside the sandbox and the container sidecar, so it imports only Node built-ins. */
+export const EGRESS_BRAND = 'Noetrel';
+const BRAND = EGRESS_BRAND;
 
 export class EgressError extends Error {}
 

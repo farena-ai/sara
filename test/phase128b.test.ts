@@ -16,6 +16,8 @@ import { withAppMenuTable } from '../src/guide-commands.ts';
 import { MEMBER_ROUTES } from '../src/household.ts';
 import { satisfies } from '../src/plugins/manifest.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
+import { checklist } from '../src/checklist.ts';
 
 const PKG_VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 // PL2b ships in 2.61.1; until the release bumps package.json the test runs as 2.61.1.
@@ -98,7 +100,24 @@ test('128b.2 OLD_TABS, every openSettings / showSettingsTab / settings: link, th
     for (const m of src.matchAll(/['`]settings:([\w-]+)['`]/g)) assert.ok(ids.has(m[1]), `${f}: settings:${m[1]}`);
   }
   assert.ok(n > 20, `${n} openSettings calls`);
-  for (const m of readFileSync(join(ROOT, 'src', 'checklist.ts'), 'utf8').matchAll(/open: 'settings:([\w-]+)'/g)) assert.ok(ids.has(m[1]), `checklist: ${m[1]}`);
+  // T183: the checklist as she shows it (every use path, owner and member), not checklist.ts's text.
+  {
+    const { dir, cleanup } = tempDir();
+    const sara = makeApp(dir, { now: new Date('2026-11-02T12:00:00Z') });
+    try {
+      const opens = new Set<string>();
+      for (const usePath of ['company', 'coding', 'both'] as const) {
+        sara.settings.update({ usePath } as never);
+        for (const member of [false, true]) for (const it of checklist(sara as Any, { devices: [], pushDevices: 0, personaCustom: false, member }).items) opens.add(it.open);
+      }
+      const pages = [...opens].filter((o) => o.startsWith('settings:')).map((o) => o.slice(9));
+      assert.ok(pages.length >= 8, `${pages.length} checklist pages`);
+      for (const p of pages) assert.ok(ids.has(p), `checklist: ${p}`);
+    } finally {
+      sara.store.close();
+      cleanup();
+    }
+  }
   const tours = app.slice(app.indexOf('function makeTours'), app.indexOf('function runTour'));
   for (const m of tours.matchAll(/(?:settingsAt\('|data-page=\\?")([\w-]+)/g)) assert.ok(ids.has(m[1]), `tour: ${m[1]}`);
   // The first tour's step on Settings → Her still points at the same button.
@@ -194,7 +213,7 @@ test('128b.3 N30: search returns the expected first page for 30 terms; routine a
 });
 
 // ---------- the / menu (N19, Q5) ----------
-test('128b.4 N19: the / menu opens on / at position 0 only, owner-only commands only for the owner, own-chat commands only in own chats', async () => {
+test('128b.4 N19: the / menu opens on / at position 0 only, owner-only commands only for the owner, own-chat commands only in own chats', async (t) => {
   const { dir, cleanup } = tempDir();
   try {
     const sara = makeApp(dir, { now: new Date('2026-11-02T12:00:00Z') });
@@ -218,11 +237,21 @@ test('128b.4 N19: the / menu opens on / at position 0 only, owner-only commands 
     assert.ok(shared.includes('stop') && shared.includes('new'));
     // The household route list lets a member read their short list.
     assert.ok(MEMBER_ROUTES.has('chat-menu'));
-    assert.match(readFileSync(join(ROOT, 'src', 'routes', 'admin.ts'), 'utf8'), /a === 'chat-menu' && !b && method === 'GET'\) return send\(res, 200, \{ commands: appMenu\(app, \{ member: Boolean\(opts\.member\) \}\) \}\)/);
     sara.store.close?.();
   } finally {
     cleanup();
   }
+  // T183: the app's / menu comes from GET /api/chat-menu: the owner gets the whole menu (the route asked,
+  // not admin.ts's source text).
+  const srv = await routeServer(t);
+  const menu = await srv.call('/chat-menu');
+  assert.equal(menu.status, 200);
+  assert.deepEqual((menu.json.commands as { name: string }[]).map((c) => c.name), appMenu(srv.app as Any, { member: false }).map((c) => c.name));
+  assert.deepEqual((menu.json.commands as { name: string }[]).map((c) => c.name), APP_MENU.map((c) => c.name));
+  const asMember = await routeServer(t, { mode: 'member' });
+  const short = ((await asMember.call('/chat-menu')).json.commands as { name: string }[]).map((c) => c.name);
+  assert.deepEqual(short, appMenu(asMember.app as Any, { member: true }).map((c) => c.name));
+  assert.ok(!short.includes('goal') && short.includes('stop'), 'a member gets the short list');
   // Keyboard and touch: ↑ ↓ Enter Tab Escape, a listbox with aria-activedescendant, 44 px rows, a ?.
   const js = web('slash.js');
   for (const k of ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape']) assert.ok(js.includes(`'${k}'`), k);

@@ -1,4 +1,7 @@
 // T143: WebSocket upgrades through a preview (hot reload of Vite, Next, webpack dev servers).
+// T179: EventSource streams (webpack-hot-middleware) go through src/preview.ts's normal requests
+// under the same rules: the same count per preview, the port re-checked before a stream starts,
+// closed with the preview, and no idle time-out while the dev server keeps it open.
 //
 // The same rules as the preview's HTTP requests (src/preview.ts):
 // - Authorised by the preview token in the address only, and only from the sandboxed app itself
@@ -121,8 +124,12 @@ export function joinUpgrade(client: Duplex, head: Buffer, port: number, request:
  * A small script put into preview pages: a dev server's hot-reload client opens its socket at a
  * root path ("ws://host/?token=…", "/_next/webpack-hmr", "/ws"), which would miss the preview's
  * sub-path. Sockets to the page's own host are put under the preview; others are left alone.
- * It runs inside the sandboxed page, with nothing the app's own scripts don't have.
+ * T179: the same for EventSource streams (webpack-hot-middleware's "/__webpack_hmr"), which stay
+ * http(s). It runs inside the sandboxed page, with nothing the app's own scripts don't have.
  */
 export function socketShim(base: string): string {
-  return `<script>(()=>{const b=${JSON.stringify(base)},W=window.WebSocket;if(!W||W.__preview)return;const f=(u)=>{try{const x=new URL(String(u),location.href);if(x.host===location.host&&!x.pathname.startsWith(b))x.pathname=b+x.pathname.slice(1);if(x.protocol==='http:')x.protocol='ws:';else if(x.protocol==='https:')x.protocol='wss:';return x.href}catch{return u}};class P extends W{constructor(u,p){if(p===undefined)super(f(u));else super(f(u),p)}}P.__preview=1;window.WebSocket=P})()</script>`;
+  return `<script>(()=>{const b=${JSON.stringify(base)},f=(u,s)=>{try{const x=new URL(String(u),location.href);if(x.host===location.host&&!x.pathname.startsWith(b))x.pathname=b+x.pathname.slice(1);if(s){if(x.protocol==='http:')x.protocol='ws:';else if(x.protocol==='https:')x.protocol='wss:'}return x.href}catch{return u}},W=window.WebSocket,E=window.EventSource;if(W&&!W.__preview){class P extends W{constructor(u,p){if(p===undefined)super(f(u,1));else super(f(u,1),p)}}P.__preview=1;window.WebSocket=P}if(E&&!E.__preview){class Q extends E{constructor(u,o){if(o===undefined)super(f(u,0));else super(f(u,0),o)}}Q.__preview=1;window.EventSource=Q}})()</script>`;
 }
+
+/** T179: a request for an EventSource stream (hot reload over server-sent events). */
+export const wantsEventStream = (h: IncomingHttpHeaders, method: string): boolean => method === 'GET' && /text\/event-stream/i.test(String(h.accept ?? ''));

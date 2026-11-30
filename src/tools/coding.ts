@@ -14,7 +14,8 @@ import { MAX_JOB_MS } from '../jobs.ts';
 import { nativeOf, runCommand, type Bind } from './sandbox.ts';
 import { clip, num, str, ToolError, type Tool, type ToolContext } from './types.ts';
 import { resolveInside } from './workspace.ts';
-import { hostFor } from '../workspace-host.ts';
+import { hostFor, remoteWorkspacesExist } from '../workspace-host.ts';
+import { delegateThere } from '../delegate-remote.ts';
 import { cleanBudget, type UsageNumbers } from '../usage.ts';
 import { PROVIDER_PRESETS } from '../providers/registry.ts';
 import { coAuthorOf, withCoAuthor } from '../coding-depth.ts';
@@ -250,14 +251,28 @@ export function createCodingTools(app: AppContext): Tool[] {
       parameters: obj({ agent: { type: 'string', enum: ['claude', 'grok'] }, task: { type: 'string' }, timeout_minutes: { type: 'integer', description: 'Default 30, max 60' }, budget_tokens: { type: 'integer', description: "Optional token budget (default: the owner's job budget in Settings)" }, budget_usd: { type: 'number', description: 'Optional dollar budget (Claude Code counts it)' } }, ['agent', 'task']),
     },
     // Only inside bubblewrap: the agents run without their own per-step prompts, which is only
-    // acceptable where they can't see Sara's data or the rest of the server.
-    isAvailable: () => Boolean(app.jobs && app.subscriptions && (app.subscriptions.claudeStatus().signedIn || app.subscriptions.grokStatus().signedIn) && app.sandbox.mode === 'bwrap'),
+    // acceptable where they can't see Sara's data or the rest of the server. T181: or on a workspace
+    // that runs on another machine, with that machine's own agent and sign-in (it is its own boundary).
+    isAvailable: () => Boolean(app.jobs && ((app.subscriptions && (app.subscriptions.claudeStatus().signedIn || app.subscriptions.grokStatus().signedIn) && app.sandbox.mode === 'bwrap') || remoteWorkspacesExist())),
     summarize: (a) => `${a.agent === 'grok' ? 'Grok Build' : 'Claude Code'} works on: ${String(a.task ?? '').slice(0, 160)}`,
     async run(args, ctx) {
       const subs = app.subscriptions!;
       const kind = str(args, 'agent') === 'grok' ? 'grok' : 'claude';
       const task = str(args, 'task').trim();
       if (task.length < 10 || task.length > 8000) throw new ToolError('Describe the task in 10 to 8000 characters.');
+      // T181: a workspace on another machine: the agent runs there (src/delegate-remote.ts).
+      let there;
+      try {
+        there = hostFor(ctx.workspaceDir);
+      } catch (err) {
+        throw new ToolError((err as Error).message);
+      }
+      if (there) {
+        const at = convWorkspace(app, ctx);
+        const given = cleanBudget({ tokens: args.budget_tokens, usd: args.budget_usd });
+        return delegateThere(app, ctx, there, { kind, task, minutes: Math.min(60, Math.max(5, num(args, 'timeout_minutes', 30))), budget: given.tokens || given.usd ? given : cleanBudget(app.settings.get().jobBudget), ...at, report: agentReport });
+      }
+      if (!app.subscriptions || app.sandbox.mode !== 'bwrap') throw new ToolError('Handing a task to Claude Code or Grok Build works inside the Linux sandbox, or in a project that runs on another machine (Runs on, in the project).');
       if (kind === 'claude' ? !subs.claudeStatus().signedIn : !subs.grokStatus().signedIn) throw new ToolError(`${kind === 'claude' ? 'Claude' : 'Grok'} isn't signed in (Settings → Models & usage → Providers and plans → Subscriptions).`);
       const { conversationId, workspace } = convWorkspace(app, ctx);
       const rt = subs.agent(kind);

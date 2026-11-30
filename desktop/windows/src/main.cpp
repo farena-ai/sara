@@ -69,6 +69,7 @@
 #include "hands.h"
 #include "hands-files.h"  // 3.5.x: "Which folders" (a picked folder is checked there)
 #include "app-update.h"
+#include "brand.h"
 #include <propkey.h>
 #include <propvarutil.h>
 #include <set>
@@ -634,7 +635,7 @@ static bool installIfNeeded() {
     ComPtr<IShellLinkW> link;
     if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link)))) {
       link->SetPath(target.c_str());
-      link->SetDescription(L"Noetrel: your own AI companion");
+      link->SetDescription(BRAND_W L": your own AI companion");
       link->SetIconLocation(target.c_str(), 0);
       stampLink(link.Get());  // Phase 75 stage 3: toasts and taskbar pins know it's Sara
       ComPtr<IPersistFile> file;
@@ -646,7 +647,7 @@ static bool installIfNeeded() {
   HKEY k;
   if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SaraDesktop", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) == ERROR_SUCCESS) {
     auto put = [&](const wchar_t* name, const std::wstring& v) { RegSetValueExW(k, name, 0, REG_SZ, (const BYTE*)v.c_str(), (DWORD)((v.size() + 1) * sizeof(wchar_t))); };
-    put(L"DisplayName", L"Noetrel");
+    put(L"DisplayName", BRAND_W);
     put(L"DisplayVersion", kVersion);
     put(L"Publisher", L"Backstage Coding");
     put(L"DisplayIcon", target);
@@ -668,10 +669,10 @@ static void uninstall() {
     // it (and, with a server, asks about her data).
     std::wstring unins = exeDir() + L"\\unins000.exe";
     if (GetFileAttributesW(unins.c_str()) != INVALID_FILE_ATTRIBUTES) ShellExecuteW(nullptr, L"open", unins.c_str(), nullptr, exeDir().c_str(), SW_SHOWNORMAL);
-    else MessageBoxW(nullptr, L"Sara was installed with Sara-Setup. Remove her from Settings → Apps → Sara.", L"Sara", MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST);
+    else MessageBoxW(nullptr, BRAND_W L" was installed with Sara-Setup. Remove it from Settings → Apps → " BRAND_W L".", BRAND_W, MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST);
     return;
   }
-  if (MessageBoxW(nullptr, L"Remove Sara from this computer? Your conversations stay on your Sara server; this only removes the app here.", L"Sara", MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST) != IDYES) return;
+  if (MessageBoxW(nullptr, L"Remove " BRAND_W L" from this computer? Your conversations stay on your " BRAND_W L" server; this only removes the app here.", BRAND_W, MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST) != IDYES) return;
   if (HWND other = FindWindowW(kWindowClass, nullptr)) {  // 3.5.2: titled with her name
     // Quit the running app and wait for it (and its WebView) to finish, so nothing is rewritten afterwards.
     DWORD pid = 0;
@@ -1093,7 +1094,7 @@ static void addTray() {
   g_tray.uCallbackMessage = WM_APP_TRAY;
   g_tray.hIcon = (HICON)LoadImageW(g_inst, MAKEINTRESOURCEW(IDI_SARA), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
   g_tray.hBalloonIcon = (HICON)LoadImageW(g_inst, MAKEINTRESOURCEW(IDI_SARA), IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), 0);
-  if (!g_tray.szTip[0]) wcscpy_s(g_tray.szTip, L"Sara");
+  if (!g_tray.szTip[0]) wcscpy_s(g_tray.szTip, BRAND_W);
   if (!Shell_NotifyIconW(NIM_ADD, &g_tray)) logLine(L"tray icon failed (" + std::to_wstring(GetLastError()) + L")");
 }
 
@@ -1178,7 +1179,7 @@ static void registerShortcut(bool tell) {
     logLine(std::wstring(L"quick ask: ") + s->label + L" is used by another app (" + std::to_wstring(GetLastError()) + L")");
     if (tell) {
       g_pendingConv.clear();
-      notifyPlain(L"Choose another shortcut for Ask Sara", std::wstring(s->label) + L" is already used by another app. Right-click Sara's icon next to the clock → Quick ask shortcut to pick another one.");
+      notifyPlain(L"Choose another shortcut for Ask Sara", std::wstring(s->label) + L" is already used by another app. Right-click the " BRAND_W L" icon next to the clock → Quick ask shortcut to pick another one.");
     }
   }
 }
@@ -2423,7 +2424,7 @@ static std::wstring toastIconPath() {
 
 /** Once at start: who she is to Windows, her toast registration and the activator for clicks. */
 static void initToasts() {
-  saratoast::registerApp(aumid(), toastClsidText(), testRun() ? L"Sara (test)" : L"Sara", toastIconPath(), exePath());
+  saratoast::registerApp(aumid(), toastClsidText(), testRun() ? BRAND_W L" (test)" : BRAND_W, toastIconPath(), exePath());
   saratoast::state().onActivate = [](const std::wstring& who, const std::wstring& args) {
     if (!who.empty() && _wcsicmp(who.c_str(), aumid()) != 0) return;
     if (g_toastQueue.size() < 20) g_toastQueue.push_back(args.substr(0, 2048));
@@ -2496,7 +2497,7 @@ static void notifyApprovals(const std::wstring& lines) {
                      L"<text placement=\"attribution\">Allow only if you expected this</text></binding></visual><actions>"
                      L"<action content=\"Allow\" arguments=\"" + saratoast::xml(L"a=allow" + base) + L"\" activationType=\"background\"/>"
                      L"<action content=\"Deny\" arguments=\"" + saratoast::xml(L"a=deny" + base) + L"\" activationType=\"background\"/>"
-                     L"<action content=\"Open in Sara\" arguments=\"" + saratoast::xml(L"a=open" + base) + L"\" activationType=\"foreground\"/></actions></toast>";
+                     L"<action content=\"Open in " BRAND_W L"\" arguments=\"" + saratoast::xml(L"a=open" + base) + L"\" activationType=\"foreground\"/></actions></toast>";
     if (g_toastOk && saratoast::show(x, tag, L"approval")) g_toastApprovals[id] = tag;
     else if (!g_toastOk) {
       // No toasts here: one balloon (no buttons); the tray menu's "Now" has Allow / Deny.
@@ -3428,7 +3429,7 @@ static void trayMenu() {
           AppendMenuW(sub, MF_STRING, ID_ALLOW0 + i, L"Allow");
           AppendMenuW(sub, MF_STRING, ID_DENY0 + i, L"Deny");
           AppendMenuW(sub, MF_SEPARATOR, 0, nullptr);
-          AppendMenuW(sub, MF_STRING, ID_NOW0 + i, L"Open in Sara");
+          AppendMenuW(sub, MF_STRING, ID_NOW0 + i, L"Open in " BRAND_W);
           AppendMenuW(m, MF_POPUP, (UINT_PTR)sub, menuText(it.text).c_str());  // "Wants to: …" ▸ Allow / Deny / Open
         } else {
           AppendMenuW(m, MF_STRING, ID_NOW0 + i, menuText(it.text).c_str());  // "Writing tests… 4 min" (opens its chat)
@@ -3441,14 +3442,14 @@ static void trayMenu() {
     // The app's own update (src/app-update.cpp).
     auto st = saraupdate::status();
     std::wstring how = updateHow();
-    if (st.state == saraupdate::State::Ready) AppendMenuW(m, MF_STRING, ID_APP_UPDATE, (L"Update Sara app to " + st.latest).c_str());
-    else if (st.state == saraupdate::State::Downloading) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, (L"Downloading Sara app " + st.latest + L"\u2026").c_str());
-    else if (st.state == saraupdate::State::Installing) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, (L"Installing Sara app " + st.latest + L"\u2026").c_str());
+    if (st.state == saraupdate::State::Ready) AppendMenuW(m, MF_STRING, ID_APP_UPDATE, (L"Update " BRAND_W L" app to " + st.latest).c_str());
+    else if (st.state == saraupdate::State::Downloading) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, (L"Downloading " BRAND_W L" app " + st.latest + L"\u2026").c_str());
+    else if (st.state == saraupdate::State::Installing) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, (L"Installing " BRAND_W L" app " + st.latest + L"\u2026").c_str());
     else if (st.state == saraupdate::State::Available && !st.latest.empty())
-      AppendMenuW(m, MF_STRING, ID_APP_UPDATE, (how == L"server" ? L"Sara " + st.latest + L" is out: Settings\u2026" : how == L"manual" ? L"Download Sara app " + st.latest + L"\u2026" : L"Update Sara app to " + st.latest).c_str());
+      AppendMenuW(m, MF_STRING, ID_APP_UPDATE, (how == L"server" ? BRAND_W L" " + st.latest + L" is out: Settings\u2026" : how == L"manual" ? L"Download " BRAND_W L" app " + st.latest + L"\u2026" : L"Update " BRAND_W L" app to " + st.latest).c_str());
     if (st.state >= saraupdate::State::Available && st.state <= saraupdate::State::Installing) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
   }
-  AppendMenuW(m, MF_STRING, ID_OPEN, L"Open Sara");
+  AppendMenuW(m, MF_STRING, ID_OPEN, L"Open " BRAND_W);
   AppendMenuW(m, MF_STRING | needsServer, ID_SETTINGS, L"Settings…");
   // Phase 87: Stop her on this computer, and switch "Let Sara use this computer" off.
   if (handsOn()) {
@@ -3467,8 +3468,8 @@ static void trayMenu() {
   for (size_t i = 0; i < list.size() && i < 50; i++)
     AppendMenuW(saras, MF_STRING | (list[i].id == g_profile ? MF_CHECKED : 0), ID_SERVER0 + i, (serverLabel(list[i]) + saracounts::menuCount(unreadOf(list[i].id))).c_str());
   if (!list.empty()) AppendMenuW(saras, MF_SEPARATOR, 0, nullptr);
-  AppendMenuW(saras, MF_STRING, ID_CHANGE, L"Add a Sara…");
-  AppendMenuW(m, MF_POPUP, (UINT_PTR)saras, L"Your Saras");
+  AppendMenuW(saras, MF_STRING, ID_CHANGE, L"Add a " BRAND_W L" server…");
+  AppendMenuW(m, MF_POPUP, (UINT_PTR)saras, L"Your " BRAND_W L" servers");
   AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
   AppendMenuW(m, MF_STRING | (startAtLogin() ? MF_CHECKED : 0), ID_LOGIN, L"Start with Windows");
   // Phase 75 stage 2: the quick-ask shortcut (a clash with another app is marked).
@@ -3486,7 +3487,7 @@ static void trayMenu() {
   AppendMenuW(m, MF_STRING | (sendToOn() ? MF_CHECKED : 0), ID_SENDTO, L"Send to Sara in Explorer");
   AppendMenuW(m, MF_STRING | needsServer, ID_HELP, L"Help");
   AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-  AppendMenuW(m, MF_STRING, ID_QUIT, L"Quit Sara");
+  AppendMenuW(m, MF_STRING, ID_QUIT, L"Quit " BRAND_W);
   SetMenuDefaultItem(m, ID_OPEN, FALSE);  // bold: what a click on the icon does
   POINT pt;
   GetCursorPos(&pt);
@@ -3550,16 +3551,16 @@ static void showSetup(const std::wstring& error = L"", const std::wstring& typed
   Profile here = g_profile.empty() ? Profile{} : loadProfile(g_profile);
   bool adding = !here.url.empty();
   std::wstring html = pageHead() + L"<body><div class=c>" + logoHtml() + L"<h1>" +
-                      (adding ? L"Add a Sara" : L"Connect to your Sara") + L"</h1><p>" +
-                      (adding ? L"Type the address of another Sara. Your other Saras stay signed in."
-                              : L"Type the address you open Sara at in a web browser.") +
+                      (adding ? L"Add a " BRAND_W L" server" : L"Connect to your " BRAND_W L" server") + L"</h1><p>" +
+                      (adding ? L"Type the address of another " BRAND_W L" server. Your other servers stay signed in."
+                              : L"Type the address you open " BRAND_W L" at in a web browser.") +
                       L"</p><label for=u>Address</label><input id=u autofocus spellcheck=false placeholder='sara.example.com' value='" +
                       htmlEscape(!typed.empty() ? typed : adding ? L"" : getPref(L"lastServer")) + L"'><p class=e id=e role=alert>" + htmlEscape(error) +
                       L"</p><div class=row><button id=b>Continue</button>" +
                       (adding ? L"<button class=g id=k>Back to " + htmlEscape(here.name) + L"</button>" : L"") +
                       L"</div><div class=sep><p class=small>Next you sign in with a code: on a device where you're signed in, open "
                       L"Settings → Connections → Devices and sign-in → <b>Add a phone or computer</b>.</p>" +
-                      (port.empty() ? L"" : L"<button class=g id=l>Use the Sara on this computer</button>") +
+                      (port.empty() ? L"" : L"<button class=g id=l>Use the " BRAND_W L" server on this computer</button>") +
                       L"</div></div><script>const $=(i)=>document.getElementById(i);const k=$('k');if(k)k.onclick=()=>chrome.webview.postMessage({m:'retry'});"
                       L"const go=()=>chrome.webview.postMessage({m:'setServer',url:$('u').value});"
                       L"const l=$('l');if(l)l.onclick=()=>chrome.webview.postMessage({m:'useLocal'});"
@@ -3577,16 +3578,16 @@ static bool serverIsLocal() {
 
 static void showOffline() {
   std::wstring why = serverIsLocal()
-      ? L"She runs on this computer and may still be starting. If she doesn't answer in a minute, open a terminal and run <b>sara status</b> (and <b>sara logs</b>)."
-      : L"Check your internet connection, that the address is right, and that Sara is running there. This page tries again by itself.";
+      ? L"The server runs on this computer and may still be starting. If it doesn't answer in a minute, open a terminal and run <b>sara status</b> (and <b>sara logs</b>)."
+      : L"Check your internet connection, that the address is right, and that " BRAND_W L" is running there. This page tries again by itself.";
   // Phase 68: the other saved Saras are one click away.
   std::wstring others;
   for (auto& p : profiles())
     if (p.id != g_profile) others += L"<button class=g data-id='" + htmlEscape(p.id) + L"'>" + htmlEscape(p.name) + L"</button>";
   std::wstring html = pageHead() + L"<body><div class=c>" + logoHtml() +
-                      L"<h1>Can't reach your Sara</h1><p><b>" + htmlEscape(g_server) + L"</b> isn't answering.</p><p>" + why +
-                      L"</p><div class=row><button id=r>Try again</button><button class=g id=s>Add a Sara</button></div>" +
-                      (others.empty() ? L"" : L"<div class=sep><p class=small>Your other Saras</p><div class=row style='margin-top:0'>" + others + L"</div></div>") +
+                      L"<h1>Can't reach your " BRAND_W L" server</h1><p><b>" + htmlEscape(g_server) + L"</b> isn't answering.</p><p>" + why +
+                      L"</p><div class=row><button id=r>Try again</button><button class=g id=s>Add a server</button></div>" +
+                      (others.empty() ? L"" : L"<div class=sep><p class=small>Your other servers</p><div class=row style='margin-top:0'>" + others + L"</div></div>") +
                       L"</div><script>document.getElementById('r').onclick=()=>chrome.webview.postMessage({m:'retry'});"
                       L"for(const b of document.querySelectorAll('[data-id]'))b.onclick=()=>chrome.webview.postMessage({m:'useServer',id:b.dataset.id});"
                       L"document.getElementById('s').onclick=()=>chrome.webview.postMessage({m:'changeServer'});setTimeout(()=>chrome.webview.postMessage({m:'retry'}),30000);</script></body></html>";
@@ -3897,7 +3898,7 @@ static void removeDuplicateInstalls() {
       if (e.root == HKEY_LOCAL_MACHINE) {
         if (getPref(L"duplicateTold") == normDir(e.loc)) continue;
         setPref(L"duplicateTold", normDir(e.loc));
-        said = L"An older copy of Sara for all users (" + e.ver + L") is still in Settings \u2192 Apps. Remove it there as an administrator; her data stays.";
+        said = L"An older copy of " BRAND_W L" for all users (" + e.ver + L") is still in Settings \u2192 Apps. Remove it there as an administrator; your data stays.";
         logLine(L"duplicate install (all users) at " + e.loc + L": told the person");
         continue;
       }
@@ -3906,7 +3907,7 @@ static void removeDuplicateInstalls() {
       if (unins.empty() || !fileExists(unins)) continue;
       std::wstring args = L"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /KEEPDATA";
       ShellExecuteW(nullptr, L"open", unins.c_str(), args.c_str(), nullptr, SW_HIDE);
-      said = L"Sara was listed twice in Settings \u2192 Apps; the older copy (" + e.ver + L") is being removed. Her data stays.";
+      said = BRAND_W L" was listed twice in Settings \u2192 Apps; the older copy (" + e.ver + L") is being removed. Your data stays.";
       logLine(L"duplicate install (this user) at " + e.loc + L": removing it");
     }
     // The old self-installed entry (release only): Setup owns Sara now.
@@ -3919,9 +3920,9 @@ static void removeDuplicateInstalls() {
     if (!owned) DeleteFileW((loc + L"\\Sara.exe").c_str());
     RegDeleteTreeW(HKEY_CURRENT_USER, sd.c_str());
     logLine(L"removed the old SaraDesktop entry (" + loc + L")");
-    if (said.empty()) said = L"Sara was listed twice in Settings \u2192 Apps; the older entry is removed. Her data stays.";
+    if (said.empty()) said = BRAND_W L" was listed twice in Settings \u2192 Apps; the older entry is removed. Your data stays.";
   }
-  if (!said.empty()) notifyPlain(L"One Sara again", said);
+  if (!said.empty()) notifyPlain(BRAND_W L" is listed once again", said);
 }
 
 static void initUpdates() {
@@ -3948,7 +3949,7 @@ static void initUpdates() {
   if (!result.empty()) {
     logLine(L"app update: " + result);
     g_pendingConv.clear();
-    notifyPlain(ok ? L"Sara app updated" : L"The app update didn't install", result);
+    notifyPlain(ok ? BRAND_W L" app updated" : L"The app update didn't install", result);
   }
   SetTimer(g_wnd, kUpdateTimer, testNumber(L"SARA_UPDATE_TICK_MS", 60000), nullptr);
 }
@@ -3991,7 +3992,7 @@ static void onUpdateChanged() {
   if (about.empty() || about == g_updateTold) return;
   g_updateTold = about;
   g_pendingConv.clear();
-  if (st.state == saraupdate::State::Ready) notifyPlain(L"Sara app " + st.latest + L" is ready", L"Update now from Sara's icon next to the clock, or in the Sara window.");
+  if (st.state == saraupdate::State::Ready) notifyPlain(BRAND_W L" app " + st.latest + L" is ready", L"Update now from the " BRAND_W L" icon next to the clock, or in the " BRAND_W L" window.");
   else notifyPlain(L"App update", st.message);
 }
 /** Update now (the tray menu, the page's banner, the server's Update it). */
@@ -4311,7 +4312,7 @@ static void onMessage(const std::wstring& json, const std::wstring& source) {
     return reply(id, sarahands::loginsJson(g_server, loginsFile()));
   }
   if (kind == L"loginsRemove") {
-    if (g_server.empty()) return reply(id, L"null", L"Not connected to a Sara server.");
+    if (g_server.empty()) return reply(id, L"null", L"Not connected to a " BRAND_W L" server.");
     std::wstring err;
     int n = sarahands::forgetLogin(g_server, loginsFile(), toUtf8(m[L"name"]), m[L"all"] == L"true", err);
     if (!err.empty()) return reply(id, L"null", err);
@@ -4322,7 +4323,7 @@ static void onMessage(const std::wstring& json, const std::wstring& source) {
   if (kind == L"pmList") return reply(id, sarahands::managersJson());
   if (kind == L"pmSet") {
     const wchar_t* k = pmKey(m[L"manager"]);
-    if (!k || g_server.empty()) return reply(id, L"null", L"Not a password manager Sara knows.");
+    if (!k || g_server.empty()) return reply(id, L"null", L"Not a password manager " BRAND_W L" knows.");
     std::string mid = toUtf8(m[L"manager"]);
     bool on = m[L"on"] == L"true";
     if (on) {
@@ -4550,7 +4551,7 @@ static void createController() {
               LPWSTR title = nullptr, body = nullptr;
               n->get_Title(&title);
               n->get_Body(&body);
-              notifyFromPage(title ? title : L"Sara", body ? body : L"", L"");
+              notifyFromPage(title ? title : BRAND_W, body ? body : L"", L"");
               CoTaskMemFree(title);
               CoTaskMemFree(body);
               n->ReportShown();
@@ -4595,7 +4596,7 @@ static void createWebView() {
       nullptr, userData.c_str(), nullptr,
       Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([](HRESULT res, ICoreWebView2Environment* env) -> HRESULT {
         if (FAILED(res) || !env) {
-          if (MessageBoxW(g_wnd, L"Sara needs Microsoft Edge WebView2, which is part of Windows 11 and most Windows 10 PCs. Open the download page?", L"Sara", MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND) == IDYES)
+          if (MessageBoxW(g_wnd, BRAND_W L" needs Microsoft Edge WebView2, which is part of Windows 11 and most Windows 10 PCs. Open the download page?", BRAND_W, MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND) == IDYES)
             ShellExecuteW(nullptr, L"open", L"https://developer.microsoft.com/microsoft-edge/webview2/", nullptr, nullptr, SW_SHOWNORMAL);
           PostQuitMessage(1);
           return S_OK;
@@ -4605,7 +4606,7 @@ static void createWebView() {
         return S_OK;
       }).Get());
   if (FAILED(hr)) {
-    MessageBoxW(g_wnd, L"Sara couldn't start Microsoft Edge WebView2.", L"Sara", MB_ICONERROR);
+    MessageBoxW(g_wnd, BRAND_W L" couldn't start Microsoft Edge WebView2.", BRAND_W, MB_ICONERROR);
     PostQuitMessage(1);
   }
 }
@@ -4823,7 +4824,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
           g_toldAboutTray = true;
           setPref(L"toldTray", L"1");
           g_pendingConv.clear();
-          notifyPlain(L"Sara is still here", L"She keeps running next to the clock so she can reach you. Right-click her icon to quit.");
+          notifyPlain(BRAND_W L" is still here", L"It keeps running next to the clock so she can reach you. Right-click its icon to quit.");
         }
         return 0;
       }
@@ -5243,7 +5244,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int show) {
   if (swscanf_s(place.c_str(), L"%d,%d,%d,%d,%d", &l, &t, &r, &b, &mx) == 5 && r - l > 300 && b - t > 300) {
     x = l; y = t; w = r - l; hgt = b - t; maximized = mx == 1;
   }
-  g_wnd = CreateWindowExW(0, kWindowClass, testRun() ? L"Sara (TEST)" : L"Sara", WS_OVERLAPPEDWINDOW, x, y, w, hgt, nullptr, nullptr, inst, nullptr);
+  g_wnd = CreateWindowExW(0, kWindowClass, testRun() ? BRAND_W L" (TEST)" : BRAND_W, WS_OVERLAPPEDWINDOW, x, y, w, hgt, nullptr, nullptr, inst, nullptr);
   applyTheme();
   if (g_customFrame) {
     extendFrame();

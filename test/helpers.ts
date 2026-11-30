@@ -187,7 +187,7 @@ export const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8
  * A fake browser (Phase 49; shared since E3): answers DevTools commands and records them. `checks`
  * queues the results of the next browser_check calls (then the default: one pass, one overflow fail).
  */
-export async function fakeCdp(o: { checks?: { ok: boolean; detail?: string }[][] } = {}) {
+export async function fakeCdp(o: { checks?: { ok: boolean; detail?: string }[][]; marks?: object[] } = {}) {
   const calls: { method: string; params: Record<string, unknown>; sessionId?: string }[] = [];
   let pageTitle = 'Todo app';
   const srv = createServer((_q, s) => s.end());
@@ -210,6 +210,8 @@ export async function fakeCdp(o: { checks?: { ok: boolean; detail?: string }[][]
           return void setTimeout(() => event('Page.loadEventFired', {}), 20);
         case 'Runtime.evaluate': {
           const e = String(m.params.expression);
+          // T173: the page marks before and after an action (src/browser-verify.ts), when a test gives them.
+          if (e.startsWith('(function (t) {') && o.marks) return reply({ result: { value: o.marks.shift() } });
           // Phase 87: every page read is the shared page agent followed by .call("<fn>", <json>).
           const fn = /\.call\("(\w+)", ([\s\S]*)\)$/.exec(e);
           if (fn?.[1] === 'find') {

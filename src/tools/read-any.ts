@@ -143,7 +143,7 @@ async function showPicture(ctx: ToolContext, bytes: Buffer, mime: string): Promi
       return `It couldn't be passed to you as a picture (${(err as Error).message})`;
     }
   }
-  const described = await ctx.describeImage?.({ mime, data: bytes.toString('base64') }).catch(() => undefined);
+  const described = await ctx.describeImage?.({ mime, data: bytes.toString('base64') }, 'picture').catch(() => undefined);
   if (described) return `Your model can't see pictures, so the picture model described it:\n${described}`;
   return "Your model can't see pictures and no picture model is set (Settings → Which model does what → Vision), so you can't see what it shows; say so honestly instead of guessing.";
 }

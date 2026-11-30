@@ -181,10 +181,110 @@ test('T161: the standalone copies of the name and the public pages follow BRAND'
 test('T161 fix: the update runner (copied and run alone) imports only Node built-ins, and its brand copy is BRAND', async () => {
   const { readFileSync } = await import('node:fs');
   const { join } = await import('node:path');
-  const src = readFileSync(join(import.meta.dirname, '..', 'src', 'update-apply.ts'), 'utf8');
-  const relative = [...src.matchAll(/^import [^;]* from '(\.[^']+)'/gm)].map((m) => m[1]);
-  assert.deepEqual(relative, [], 'the runner is copied alone: no imports of other Noetrel files');
+  // Every file that runs alone (copied, or bound into a sandbox or container): Node built-ins only.
+  for (const f of ['update-apply.ts', 'egress.ts', 'install-scope.ts', 'mcp-bridge.ts', 'self-code-runner.ts']) {
+    const src = readFileSync(join(import.meta.dirname, '..', 'src', f), 'utf8');
+    const relative = [...src.matchAll(/^import [^;]* from '(\.[^']+)'/gm)].map((m) => m[1]);
+    assert.deepEqual(relative, [], `${f} runs alone: no imports of other Noetrel files`);
+  }
+  assert.equal((await import('../src/egress.ts')).EGRESS_BRAND, (await import('../src/identity.ts')).BRAND);
   const { RUNNER_BRAND } = await import('../src/update-apply.ts');
   const { BRAND } = await import('../src/identity.ts');
   assert.equal(RUNNER_BRAND, BRAND);
+});
+
+// T167: the clients and apps that can't read src/identity.ts (the VS Code extension, the Windows and Mac
+// apps, the add-on kit) each keep one copy of the name, checked here; the Linux commands, `sara pack` /
+// `sara submit` and the MCP tool descriptions use BRAND itself. Ids, command names, setting keys,
+// window classes, file names and her own name stay.
+const APP_SARA = /\b(?:Open|Quit|Hide|About) Sara\b(?!['’])|\bSaras\b|\bAdd a Sara\b|\byour Sara\b(?!['’])|\bSara Help\b|^Sara on this (?:Mac|computer)\b|\bSara · |\bConnect(?:ed|ing) to Sara\b|\bSara['’]s (?:icon|menu bar icon|usual port|planner)\b|\bSara (?:is still here|is updated|tries again|couldn't start|needs Microsoft|is running|is stopped|is set up|is waiting for your OK|didn't start|keeps)\b|\ba Sara somewhere else\b|\bsigned out of Sara\b|\bdevice code in Sara\b|\bSara team\b/;
+// Literals that match on purpose (keep this list short): an identifier, and her hands (her name).
+const NATIVE_KEPT = [
+  "# Sara's command line tool (made by the Sara app)", // Server.swift cliMarker: finds the file an older app wrote
+  'Unlock your keyring and restart Sara hands', // "Sara hands" is her hands on Linux
+];
+const LITERAL = /L?(["'`])((?:\\.|(?!\1)[^\\\n])*)\1/g;
+/** Every one-line string literal outside comment lines, with where it is. */
+function literals(rel: string): { at: string; text: string }[] {
+  const out: { at: string; text: string }[] = [];
+  read(rel).split('\n').forEach((line, i) => {
+    if (/^\s*(?:\/\/|\*|\/\*|#)/.test(line)) return;
+    for (const m of line.matchAll(LITERAL)) out.push({ at: `${rel}:${i + 1}`, text: m[2] });
+  });
+  return out;
+}
+const filesIn = (dir: string, ext: RegExp) => readdirSync(join(ROOT, dir)).filter((f) => ext.test(f)).map((f) => `${dir}/${f}`);
+const productWords = (rels: string[]) =>
+  rels.flatMap(literals).filter((l) => (PRODUCT_SARA.test(l.text) || APP_SARA.test(l.text)) && !NATIVE_KEPT.includes(l.text)).map((l) => `${l.at}: ${l.text.slice(0, 120)}`);
+
+test('T167: the VS Code extension shows BRAND; its id, commands and setting keys stay', async () => {
+  const { createRequire } = await import('node:module');
+  const P = createRequire(import.meta.url)('../clients/vscode/profiles.js') as { BRAND: string; statusText: (s: unknown) => { text: string; tooltip: string } };
+  assert.equal(P.BRAND, BRAND);
+  type Pkg = { name: string; publisher: string; displayName: string; contributes: { viewsContainers: { activitybar: { id: string; title: string }[] }; views: Record<string, unknown>; commands: { command: string; title: string }[]; configuration: { title: string; properties: Record<string, unknown> } } };
+  const pkg = JSON.parse(read('clients/vscode/package.json')) as Pkg;
+  assert.equal(pkg.displayName, BRAND);
+  assert.equal(pkg.contributes.viewsContainers.activitybar[0].title, BRAND);
+  assert.equal(pkg.contributes.configuration.title, BRAND);
+  for (const c of pkg.contributes.commands) assert.ok(c.title.startsWith(`${BRAND}: `), c.title);
+  // Identifiers: an update must keep the installed extension, its key bindings and settings.
+  assert.deepEqual([pkg.name, pkg.publisher, pkg.contributes.viewsContainers.activitybar[0].id, Object.keys(pkg.contributes.views)[0]], ['sara-vscode', 'sara-local', 'sara', 'sara']);
+  for (const c of pkg.contributes.commands) assert.match(c.command, /^sara\.[a-zA-Z]+$/);
+  assert.deepEqual(Object.keys(pkg.contributes.configuration.properties), ['sara.server', 'sara.maxContextChars']);
+  // The status bar: signed out it names the product; signed in, the product on that server.
+  assert.equal(P.statusText({ version: 2, servers: [] }).text, `$(account) ${BRAND}: sign in`);
+  const signedIn = { version: 2, active: 's1', servers: [{ id: 's1', name: 'Mira', url: 'https://mira.example.com', token: 't' }] };
+  assert.match(P.statusText(signedIn).tooltip, new RegExp(`^${BRAND} on Mira \\(mira\\.example\\.com\\)`));
+  const words = [JSON.stringify(pkg), ...['extension.js', 'profiles.js', 'media/panel.js'].flatMap((f) => literals(`clients/vscode/${f}`).map((l) => l.text))];
+  assert.deepEqual(words.filter((w) => PRODUCT_SARA.test(w) || APP_SARA.test(w) || /\bSara: /.test(w)), []);
+});
+
+test('T167: the Windows, Mac and Linux apps name themselves BRAND in menus, titles and dialogs', () => {
+  assert.equal(one('desktop/windows/src/brand.h', /#define BRAND_W L"([^"]*)"/), BRAND);
+  assert.equal(one('desktop/windows/src/brand.h', /#define BRAND_A "([^"]*)"/), BRAND);
+  assert.equal(one('desktop/mac/Sources/Brand.swift', /let appBrand = "([^"]*)"/), BRAND);
+  for (const rc of ['desktop/windows/src/sara.rc', 'desktop/windows/src/service.rc']) {
+    assert.equal(one(rc, /VALUE "ProductName", "([^"]*)"/), BRAND, rc);
+    assert.match(one(rc, /VALUE "FileDescription", "([^"]*)"/), new RegExp(`^${BRAND}\\b`), rc);
+  }
+  const win = filesIn('desktop/windows/src', /\.(cpp|h)$/);
+  const mac = filesIn('desktop/mac/Sources', /\.swift$/);
+  const linux = filesIn('desktop/linux', /\.ts$/);
+  assert.deepEqual(productWords([...win, ...mac, ...linux]), [], 'write BRAND_W, BRAND_A, appBrand or BRAND for the product; "Sara" is her name');
+  // One place to rename: outside the brand files the name is spelled only in the Start-menu link's
+  // file name (a file the app also cleans up under its old name).
+  const spelled = [...win, ...mac].flatMap(literals).filter((l) => /Noetrel/.test(l.text) && !/brand\.h|Brand\.swift/.test(l.at) && !/^\\\\Noetrel\.lnk$/.test(l.text));
+  assert.deepEqual(spelled.map((l) => `${l.at}: ${l.text}`), []);
+  // The window and the tray / menu bar start with the product's name until her name replaces it.
+  assert.match(read('desktop/windows/src/main.cpp'), /CreateWindowExW\(0, kWindowClass, testRun\(\) \? BRAND_W L" \(TEST\)" : BRAND_W,/);
+  assert.match(read('desktop/windows/src/main.cpp'), /wcscpy_s\(g_tray\.szTip, BRAND_W\)/);
+  assert.match(read('desktop/mac/Sources/main.swift'), /window\.title = appBrand/);
+});
+
+test('T167: sara pack / sara submit and the add-on kit name the product BRAND', async () => {
+  const { SDK_BRAND } = await import('../packages/sara-sdk/src/brand.ts');
+  assert.equal(SDK_BRAND, BRAND);
+  const { HELP } = await import('../packages/sara-sdk/src/cli.ts');
+  assert.match(HELP, new RegExp(`a ${BRAND} add-on`));
+  assert.match(HELP, /sara submit <folder>; noetrel submit works too/);
+  const sdk = [...filesIn('packages/sara-sdk/src', /\.ts$/), ...filesIn('packages/sara-sdk/src/addon', /\.ts$/)];
+  assert.deepEqual(productWords(sdk), []);
+  const { runPack, runSubmit } = await import('../src/store/pack-cli.ts');
+  const said: string[] = [];
+  assert.equal((await runPack([], { saraVersion: '9.9.9', log: (l) => said.push(l) })).code, 2);
+  assert.equal(await runSubmit(['--github'], { saraVersion: '9.9.9', log: (l: string) => said.push(l) } as unknown as Parameters<typeof runSubmit>[1]), 0);
+  assert.deepEqual(said, ['Usage: sara pack <folder>   (noetrel pack works too)', `The ${BRAND} team reviews submissions sent from ${BRAND} itself: no account is needed. A GitHub pull request is not used for now.`]);
+  assert.deepEqual(productWords(filesIn('src/store', /^(pack|pack-cli|checks|smoke|locales|qualified)\.ts$/)), []);
+});
+
+test('T167: the MCP tools describe the planner, library and approvals as in BRAND', async () => {
+  const { describeTools } = await import('../src/mcp-server.ts');
+  const texts: string[] = [];
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k === 'description' && typeof x === 'string') texts.push(x); else walk(x);
+  };
+  walk(describeTools());
+  assert.deepEqual(texts.filter((t) => PRODUCT_SARA.test(t) || APP_SARA.test(t)), []);
+  assert.ok(texts.filter((t) => t.includes(`in ${BRAND}`)).length >= 10);
 });

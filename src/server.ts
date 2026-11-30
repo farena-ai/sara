@@ -14,6 +14,7 @@ import { mailAccountsForState } from './mail/accounts.ts';
 import { netFetch, privateLocalOn } from './net-guard.ts';
 import { createReadStream, existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { appLanguage, disclosureUnnamed, en, trOwner } from './i18n.ts';
+import { progressText } from './tool-progress.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { qrSvg } from './qr.ts';
@@ -51,6 +52,7 @@ import { answerAside } from './btw.ts';
 import { suggestNextAsk } from './next-ask.ts';
 import { nextSession, parseCommand, runCommand, type BridgeAdapter } from './bridges/commands.ts';
 import { roomChip, roomOfConversation, roomsByKey } from './bridges/rooms.ts';
+import { passChatFilesToCall } from './live-files.ts';
 import { cameraState, FRAME_MAX_BYTES, SAFETY_PAUSE_MS, VideoSessions, videoSettings } from './video.ts';
 import { disclosureText } from './safety.ts';
 import { needsName } from './name-first.ts';
@@ -434,6 +436,8 @@ export function createSaraServer(opts: ServerOptions): Server {
   // Phase 26: Sara calls you (rings every signed-in app; the first to answer gets the call).
   app.calls ??= new CallBroker(app, { canCall: () => speech.hasXai(), canSpeak: () => speech.canSendNotes() || ((app.settings.get().voice?.tts ?? 'local') === 'local' && Boolean(app.voice)) });
   app.calls.setInCall(() => Boolean(liveCall && !liveCall.ended));
+  // T178: chat apps pass the owner's photos and documents into the live call too (src/live-files.ts).
+  app.liveCallNow = () => (liveCall && !liveCall.ended ? liveCall : undefined);
   // Phase 69: video calls (the owner's optional camera): limits and, for classic calls, the newest
   // picture, in memory only (src/video.ts).
   const videos = new VideoSessions();
@@ -1057,6 +1061,11 @@ export function createSaraServer(opts: ServerOptions): Server {
         todayNeeds();
         turn.status = 'running';
         turn.detail = ev.summary;
+        turn.step = ev.summary;
+        break;
+      case 'step_progress':
+        // T180: another device watching sees how far the step is ("SSH: copy … · 45 MB of 120 MB (37%)").
+        turn.detail = `${turn.step ?? ev.name} · ${progressText(ev, 'en')}`;
         break;
       case 'sandbox_running':
         // Phase 80: the command is being tried in a throwaway copy first.
@@ -2960,6 +2969,8 @@ export function createSaraServer(opts: ServerOptions): Server {
               if (!policy().editorsOn) throw policy().refusal('editors');
             }
             const editorOpts = editor ? { editor, externalApp: true } : {};
+            // T173: photos and documents sent while a live call runs here reach the call too (src/live-files.ts).
+            if ((images.length || docs.length) && cx === app && !offRecord && liveCall && !liveCall.ended && liveCall.conversationId === b) void passChatFilesToCall(app, liveCall, conv, images, docs.map((d) => d.id), content);
             // Phase 69: a classic video call: the newest camera picture goes with this message (in memory
             // only, never saved), unless the camera was paused by a safety block meanwhile.
             const blockedAt = cx.store.lastSafetyEventAt('minor_sexual_block', b)?.getTime();

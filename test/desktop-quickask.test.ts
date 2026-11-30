@@ -114,7 +114,7 @@ test('Windows: the shortcut is registered, unregistered, changeable; clashes are
   assert.match(c, /case WM_HOTKEY:[\s\S]{0,120}quickAskHotkey\(\)/);
   // A second press while it's in front hides it, as toggleQuickAsk() does.
   assert.match(c, /static void quickAskHotkey\(\) \{\s+if \(quickAskVisible\(\) && GetForegroundWindow\(\) == g_qa\) return hideQuickAsk\(\);/);
-  assert.match(c, /is already used by another app\. Right-click Sara's icon/);
+  assert.match(c, /is already used by another app\. Right-click the " BRAND_W L" icon/);
   assert.match(c, /L"  \(used by another app\)"/);
   assert.match(c, /L"Quick ask shortcut"/);
   // The page's settings can change it through the bridge (and read the choices).
@@ -164,10 +164,10 @@ test('tray / menu bar: her face and mood, "Now" with Allow / Deny / Open, mood i
   assert.match(c, /L"Now: nothing running" : L"Now"/);
   assert.match(c, /AppendMenuW\(sub, MF_STRING, ID_ALLOW0 \+ i, L"Allow"\)/);
   assert.match(c, /AppendMenuW\(sub, MF_STRING, ID_DENY0 \+ i, L"Deny"\)/);
-  assert.match(c, /AppendMenuW\(sub, MF_STRING, ID_NOW0 \+ i, L"Open in Sara"\)/);
+  assert.match(c, /AppendMenuW\(sub, MF_STRING, ID_NOW0 \+ i, L"Open in " BRAND_W\)/);
   assert.match(c, /tip \+= L" · " \+ g_now\.mood;/);
-  // Every item the tray menu had before stays.
-  for (const item of ['Open Sara', 'Settings…', 'Your Saras', 'Add a Sara…', 'Start with Windows', 'Help', 'Quit Sara']) assert.ok(c.includes(`L"${item}"`), item);
+  // Every item the tray menu had before stays (T167: the product's name is BRAND_W).
+  for (const item of ['L"Open " BRAND_W', 'L"Settings…"', 'L"Your " BRAND_W L" servers"', 'L"Add a " BRAND_W L" server…"', 'L"Start with Windows"', 'L"Help"', 'L"Quit " BRAND_W']) assert.ok(c.includes(item), item);
   const s = swift();
   assert.match(s, /head\.attributedTitle = title/);
   assert.match(s, /head\.image = img/);
@@ -175,7 +175,7 @@ test('tray / menu bar: her face and mood, "Now" with Allow / Deny / Open, mood i
   assert.match(s, /statusItem\?\.button\?\.toolTip = tip/);
   assert.match(s, /Timer\.scheduledTimer\(withTimeInterval: 45, repeats: true\)/);
   const m = mainSwift();
-  for (const item of ['Open Sara', 'Settings…', 'Open at login', 'Help', 'Quit Sara']) assert.ok(m.includes(`"${item}"`), item);
+  for (const item of ['Open \\(appBrand)', 'Settings…', 'Open at login', 'Help', 'Quit \\(appBrand)']) assert.ok(m.includes(`"${item}"`), item);
   assert.match(m, /refreshNowItems\(in: menu\)/);
 });
 

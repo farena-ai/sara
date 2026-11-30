@@ -97,7 +97,32 @@ content) until released; editing stays possible and every version is kept. For o
 *Download their pages* gives a JSON file of the pages they created, the versions they saved and their
 comments; *Delete their comments and name* removes their comments and mentions and their name from
 pages they wrote (the pages stay for the team). It is refused while a workspace they wrote in is held.
-Pages follow the workspace's retention: kept until deleted. Design: ops/C16_DESIGN.md.
+Pages are kept until deleted (retention rules below cover chats, files and the activity log, not
+pages). Design: ops/C16_DESIGN.md.
+
+## Retention, sharing and a member who leaves
+
+**Retention and sharing** in Organization administration, per workspace (organization
+administrators only):
+
+- **Retention:** how long *Chats* (counted from the last message), *Documents and files* (from when
+  they were added) and the *Activity log* (at least 90 days) are kept: 30 days to 7 years, or *Keep
+  until deleted* (the default; an update never adds a rule). *Preview* lists what the next run would
+  delete before anything is saved. A new or shorter rule starts 7 days after it is saved. Rules are
+  checked every hour; each run that deletes writes one line (how many items, never what) in the
+  workspace and organization audit. A legal hold pauses deletion until it is released. A deleted
+  chat or document takes its comments, versions, citations and shares with it.
+- **Sharing outside this workspace:** *Off* (the default), *Managers can share*, or *Managers and
+  contributors can share*. Under an open chat or document, *Share with* picks a colleague in the
+  organization who is not in the workspace, with *Can view*, *Can view and comment* or *Can view,
+  comment and edit* (documents only: each save is a new version, every version is kept). They find it
+  under **Shared with me** and see only that item. The person who shared, a workspace manager or an
+  organization administrator can *Stop sharing*; turning sharing off ends every share of the
+  workspace (turning it on again does not bring them back). Guests only get view access. Members of
+  the workspace see who has access and can answer comments.
+- **A member is leaving:** *Download everything they wrote* gives one JSON file with the chats they
+  started, their messages, documents and files, their comments and document versions, their page
+  work and the shares they gave or received. Nothing is deleted.
 
 ## What stays separate
 

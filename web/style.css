@@ -1404,15 +1404,17 @@ p:has(> #dc-status:empty):not(:has(> button:not([hidden]))) { display: none; }
 
 /* Phase 51: start from a character (gallery), bring your history, imported replies */
 .gallery-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--s-25); margin: var(--s-15) 0 var(--s-2); }
-.gallery-card { display: flex; flex-direction: column; gap: var(--s-15); border: 1px solid var(--border); border-radius: 12px; padding: var(--s-25) var(--s-3); background: var(--panel-2); min-width: 0; }
+.gallery-card { display: flex; flex-direction: column; gap: var(--s-15); border: 1px solid var(--border); border-radius: 12px; padding: var(--s-25) var(--s-3); background: var(--panel-2); min-width: 0; overflow-wrap: anywhere; }
 .gallery-card.picked { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.gallery-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); }
+.gallery-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s-2); }
 .gallery-pitch { margin: 0; font-size: 13px; }
 .gallery-tags { display: flex; flex-wrap: wrap; gap: var(--s-1); }
 .gallery-tag { font-size: 11px; border: 1px solid var(--border); border-radius: 999px; padding: 1px var(--s-2); color: var(--muted); }
 .gallery-line { margin: 0; font-style: italic; overflow-wrap: anywhere; }
 .gallery-actions { display: flex; gap: var(--s-15); margin-top: auto; flex-wrap: wrap; }
-.hist-card { border: 1px solid var(--border); border-radius: 12px; padding: var(--s-25) var(--s-3); margin: var(--s-2) 0; background: var(--panel-2); }
+/* T180 (E7): a long title or path with no spaces wraps inside the card instead of widening the page on a phone. */
+.hist-card { border: 1px solid var(--border); border-radius: 12px; padding: var(--s-25) var(--s-3); margin: var(--s-2) 0; background: var(--panel-2); min-width: 0; overflow-wrap: anywhere; }
+.hist-found { overflow-wrap: anywhere; }
 .hist-card progress { width: 100%; accent-color: var(--accent); }
 .hist-titles { margin: var(--s-1) 0 var(--s-15); padding-left: var(--s-5); color: var(--muted); }
 .msg.assistant.imported { opacity: 0.92; border-style: dashed; }
@@ -3282,6 +3284,7 @@ dialog#mx-editor:not(#_) { width: min(1180px, 96vw); max-height: 94vh; overflow:
 .date-chip-clear[hidden] { display: none; }
 .date-chip-clear { border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; padding: var(--s-1); cursor: pointer; border-radius: 999px; }
 .date-chip-clear:hover { color: var(--text); }
+.date-chip-btn:focus-visible, .date-chip-clear:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 2px; }
 .date-chip > input.date-chip-input { position: absolute; min-width: 0; max-width: 1px; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 /* T151 (E2, P5/P6, web/her-tabs.js): Name and personality in three tabs; the relationship as one line. */
 .hc-tabs { margin: 0 0 var(--s-3); }

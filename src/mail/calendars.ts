@@ -46,7 +46,7 @@ export function googleSource(g: GoogleAccount, chosen: string[] | undefined): Ca
 }
 
 /** Every calendar source of this person, in account order (Google first, as in the account list). */
-export function calendarSources(app: { google?: AppContext['google']; mailAccounts?: AppContext['mailAccounts']; member?: unknown }): CalSource[] {
+export function calendarSources(app: { google?: AppContext['google']; mailAccounts?: AppContext['mailAccounts']; member?: unknown; timeZone?: () => string | undefined }): CalSource[] {
   const accts = app.mailAccounts as (Accts & Partial<Pick<Accts, 'googleAccounts' | 'chosenCalendars'>>) | undefined;
   const out: CalSource[] = [];
   const chosen = (id: string) => (typeof accts?.chosenCalendars === 'function' ? accts.chosenCalendars(id) : undefined);
@@ -73,7 +73,8 @@ export function calendarSources(app: { google?: AppContext['google']; mailAccoun
   // HANDSFREE 3a: calendars added by link (read only), labeled by the name the person gave them.
   const links = (accts as { calendarLinks?: { sources(tz?: string): CalSource[] } } | undefined)?.calendarLinks;
   // T163: a published calendar's floating times and series step in the owner's zone when it names none.
-  const tz = (app as { settings?: { get(): { timeZone?: string } } }).settings?.get().timeZone;
+  // T168: the chat's calendar tools have no settings here and pass the zone themselves.
+  const tz = app.timeZone ? app.timeZone() : (app as { settings?: { get(): { timeZone?: string } } }).settings?.get().timeZone;
   if (links && typeof links.sources === 'function') out.push(...links.sources(tz));
   return out;
 }

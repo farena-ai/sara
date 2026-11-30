@@ -11,6 +11,8 @@ export interface PartialArgs {
   values: Record<string, string>;
   /** The string field still being written, if the text stops inside one. */
   open?: string;
+  /** T179: the object or array field still being written, and where its value starts in the text. */
+  openValue?: { key: string; at: number };
 }
 
 const ESCAPES: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
@@ -104,10 +106,33 @@ export function partialArgs(json: string): PartialArgs {
       i = v.end;
     } else {
       const end = skipValue(json, i);
-      if (end < 0) return { values };
+      if (end < 0) return json[i] === '[' || json[i] === '{' ? { values, openValue: { key: key.text, at: i } } : { values };
       values[key.text] = json.slice(i, end).trim();
       i = end;
     }
+  }
+}
+
+/**
+ * T179 (G9): the edits of an `edit_file` list (`edits: [{ path?, old_string, new_string }]`) read so
+ * far, the last one possibly half written. `text` is the list's JSON from its "[" on.
+ */
+export function partialEdits(text: string): PartialArgs[] {
+  const out: PartialArgs[] = [];
+  let i = 0;
+  while (isSpace(text[i])) i++;
+  if (text[i] !== '[') return out;
+  i++;
+  for (;;) {
+    while (isSpace(text[i]) || text[i] === ',') i++;
+    if (text[i] !== '{') return out;
+    const end = skipValue(text, i);
+    if (end < 0) {
+      out.push(partialArgs(text.slice(i)));
+      return out;
+    }
+    out.push(partialArgs(text.slice(i, end)));
+    i = end;
   }
 }
 
@@ -135,6 +160,8 @@ export interface ToolBuilding {
   chars: number;
   /** True when `preview` is only the end of a longer text. */
   cut: boolean;
+  /** T179: an edit_file list: how many edits so far (the preview is the newest one's text). */
+  edits?: number;
 }
 
 export interface ToolStreamOptions {
@@ -202,7 +229,20 @@ export class ToolStreamTracker {
   #event(index: number, b: Building): ToolBuilding {
     b.dirty = false;
     b.sent = true;
-    const { values, open } = partialArgs(b.args);
+    const top = partialArgs(b.args);
+    let { values, open } = top;
+    // T179 (G9): edit_file with a list of edits: the newest edit's text, in its file (or the call's).
+    let edits: number | undefined;
+    if (b.name === 'edit_file' && values.new_string === undefined) {
+      const list = values.edits !== undefined ? partialEdits(values.edits) : top.openValue?.key === 'edits' ? partialEdits(b.args.slice(top.openValue.at)) : [];
+      const last = list.at(-1);
+      if (last) {
+        edits = list.length;
+        const own = PATH_FIELDS.some((f) => f in last.values);
+        values = { ...(own ? {} : Object.fromEntries(PATH_FIELDS.filter((f) => f in values && open !== f).map((f) => [f, values[f]]))), ...last.values };
+        open = last.open;
+      }
+    }
     const kind = FILE_TOOLS.has(b.name) ? 'file' : 'other';
     const pathField = PATH_FIELDS.find((f) => typeof values[f] === 'string' && values[f] && open !== f);
     const path = pathField ? this.#redact(values[pathField].slice(0, 300)) : undefined;
@@ -236,6 +276,6 @@ export class ToolStreamTracker {
       b.withheld = true;
       preview = '';
     }
-    return { type: 'tool_building', index, ...(b.id ? { id: b.id } : {}), name: b.name, kind, ...(path ? { path } : {}), preview: this.#redact(preview), lines, chars: b.args.length, cut };
+    return { type: 'tool_building', index, ...(b.id ? { id: b.id } : {}), name: b.name, kind, ...(path ? { path } : {}), preview: this.#redact(preview), lines, chars: b.args.length, cut, ...(edits ? { edits } : {}) };
   }
 }

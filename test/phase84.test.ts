@@ -22,6 +22,7 @@ import type { Tool } from '../src/tools/types.ts';
 import { workspaceDir } from '../src/tools/workspace.ts';
 import { priceTable, UsageStore } from '../src/usage.ts';
 import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
 
 const NOW = new Date('2026-10-30T15:00:00Z');
 const usage = (input: number, output: number): StreamEvent => ({ type: 'usage', input, output });
@@ -554,7 +555,11 @@ test('routes: create (estimate), confirm to start, live result, apply; owner-onl
     assert.equal(r?.ownerOnly, true);
   }
   // The demo: not a demo read.
-  assert.match(readFileSync(join(ROOT, 'src', 'server.ts'), 'utf8'), /const DEMO_READS = new Set\(\[(?![^\]]*'evals')/);
+  // T183: the demo server asked (not server.ts's DEMO_READS text): Evals is not a demo read, Today is.
+  const demo = await routeServer(t, { mode: 'demo' });
+  assert.equal((await demo.call('/evals')).status, 403);
+  assert.equal((await demo.call('/evals/schedule')).status, 403);
+  assert.equal((await demo.call('/today')).status, 200, 'the demo itself works');
 });
 
 test('the Evals window: owner-only place in the sidebar, tips, translations, no inline styles, ES modules parse, a fresh app cache', () => {

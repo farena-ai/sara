@@ -13,7 +13,7 @@ import type { AppContext } from './chat.ts';
 import { DataError, LEAGUES, MORE_LEAGUES, leagueDef, type Game, type Quote, type Screen } from './data-sources.ts';
 import { openFeed } from './feed-together.ts';
 import { en, enf } from './i18n.ts';
-import { marketStatus, refreshWait, usMarketOpen as usOpen } from './market-hours.ts';
+import { marketBrief, refreshWait, usMarketOpen as usOpen } from './market-hours.ts';
 import { localDate } from './memory-worker.ts';
 import { privateLocalOn } from './net-guard.ts';
 
@@ -325,11 +325,9 @@ export const usMarketOpen = (t: number): boolean => usOpen(t);
 export function withMarkets(d: TickerData, now: number): TickerData {
   if (d.kind !== 'stocks' || !d.items.length) return d;
   const items = (d.items as StockItem[]).map((it) => {
-    const s = marketStatus(it.symbol, now);
+    const market = marketBrief(it.symbol, now);
     const { market: _old, ...rest } = it;
-    if (!s) return rest;
-    const at = s.open ? s.closesAt : s.opensAt;
-    return { ...rest, market: { open: s.open, ...(at ? { at } : {}), ...(s.why === 'holiday' ? { holiday: true } : {}), ...(s.open && s.early ? { early: true } : {}) } };
+    return market ? { ...rest, market } : rest;
   });
   return { ...d, items, live: refreshWait(items.map((i) => i.symbol), now, 1, 1).open };
 }

@@ -10,6 +10,7 @@ import { ID_RE } from './addon/kit.ts';
 import { readFakes, QuickHost, runTests, type Backend } from './addon/harness.ts';
 import { buildAddon, packAddon } from './addon/pack.ts';
 import { runtimeFiles, templateFiles } from './addon/template.ts';
+import { SDK_BRAND } from './brand.ts';
 
 const SDK_VERSION: string = (() => {
   try {
@@ -19,7 +20,7 @@ const SDK_VERSION: string = (() => {
   }
 })();
 
-export const HELP = `sara-addon: make, test and pack a Sara add-on (docs/ADDON_KIT.md)
+export const HELP = `sara-addon: make, test and pack a ${SDK_BRAND} add-on (docs/ADDON_KIT.md)
 
   sara-addon create <name> [--dir <parent>] [--author "Your name"]
       A working add-on folder: a tool, a setting with its ? tip, a page (a card), tests.
@@ -27,13 +28,13 @@ export const HELP = `sara-addon: make, test and pack a Sara add-on (docs/ADDON_K
       Writes sara-plugin.json from main.mjs (--check: only says whether it is current).
   sara-addon test [folder] [--sara <sara checkout>]
       Starts the add-on in its own permission-limited process and runs tests/*.test.mjs.
-      --sara: a throwaway Sara from that checkout, in this process, with the add-on installed
-      through Sara's real review/install/switch-on path.
+      --sara: a throwaway ${SDK_BRAND} from that checkout, in this process, with the add-on installed
+      through ${SDK_BRAND}'s real review/install/switch-on path.
   sara-addon dev [folder] --sara <sara checkout> [--port <n>]
-      The same throwaway Sara in your browser (127.0.0.1) until Ctrl+C; type /try <tool> {json}.
+      The same throwaway ${SDK_BRAND} in your browser (127.0.0.1) until Ctrl+C; type /try <tool> {json}.
   sara-addon pack [folder] [--sara <sara checkout>] [--out <folder>]
       Store checks, then out/<id>-<version>.sarapack.zip and out/<id>-<version>.listing.json.
-      Sends nothing: submitting is your own step on your Sara (sara submit <folder>).
+      Sends nothing: submitting is your own step on your ${SDK_BRAND} server (sara submit <folder>; noetrel submit works too).
   sara-addon update [folder]
       Refreshes the kit's runtime files (sara-addon.mjs, sara-addon.d.mts, sara-plugin.mjs).
 `;
@@ -50,7 +51,7 @@ function saraRoot(args: string[]): string | undefined {
   const s = opt(args, '--sara') ?? process.env.SARA_SOURCE;
   if (!s) return undefined;
   const root = resolve(s);
-  if (!existsSync(join(root, 'src', 'addons', 'kit-host.ts'))) throw new Error(`${root} isn't a Sara source folder with the add-on kit host (src/addons/kit-host.ts, Sara 3.32 or later).`);
+  if (!existsSync(join(root, 'src', 'addons', 'kit-host.ts'))) throw new Error(`${root} isn't a ${SDK_BRAND} source folder with the add-on kit host (src/addons/kit-host.ts, version 3.32 or later).`);
   return root;
 }
 
@@ -90,7 +91,7 @@ export async function main(argv: string[], log: (s: string) => void = (s) => con
       }
       mkdirSync(join(dest, 'shots'), { recursive: true });
       const b = buildAddon(dest);
-      log([`Made ${dest}`, ...b.lines, '', 'Next:', `  cd ${id}`, '  sara-addon test                  # your add-on in its own process, tests/ against it', '  sara-addon test --sara <sara>    # the same tests in a throwaway Sara with it installed', '  sara-addon pack                  # the store bundle and its listing (nothing is sent)'].join('\n'));
+      log([`Made ${dest}`, ...b.lines, '', 'Next:', `  cd ${id}`, '  sara-addon test                  # your add-on in its own process, tests/ against it', `  sara-addon test --sara <sara>    # the same tests in a throwaway ${SDK_BRAND} with it installed`, '  sara-addon pack                  # the store bundle and its listing (nothing is sent)'].join('\n'));
       return b.code;
     }
     if (cmd === 'update') {
@@ -125,7 +126,7 @@ export async function main(argv: string[], log: (s: string) => void = (s) => con
       const dir = folder();
       const root = saraRoot(args);
       if (!root) {
-        log('dev needs a Sara source folder: sara-addon dev --sara <folder of a Sara checkout>.');
+        log(`dev needs a ${SDK_BRAND} source folder: sara-addon dev --sara <folder of a ${SDK_BRAND} checkout>.`);
         return 2;
       }
       const b = buildAddon(dir);

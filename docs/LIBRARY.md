@@ -104,6 +104,14 @@ scanned pages and makes meaning-search vectors, whatever was approved before.
   itself in the browser's viewer (`/api/library/<id>/file?inline=1#page=412`, with byte ranges).
 - The **library tool** gives her `search`, `read` (from a place, e.g. `page 412`, looked up
   directly), `contents` (chapters and sections with their pages and summaries) and `list`.
+- **Word and EPUB** (T175) have no pages, so their contents point at passages: the e-book's own
+  table of contents (EPUB 3 nav, else the EPUB 2 NCX) or the heading styles / h1-h6, made on the
+  device while the document is read (`src/library/doc-contents.ts`). Sections are numbered as the
+  contents lists them; she cites `[section 4](/#view=library:<document>:s4)`, the tool reads from
+  `section 4`, and the link opens the Library at that section. Section summaries and the overview
+  are written only when the owner opens a long one (60,000+ characters) or asks her for its
+  contents: by the background model, chat first, at most 200 calls a day, and never in private
+  local mode unless that model is on this computer.
 
 ## Read together
 
@@ -283,7 +291,5 @@ file); importing brings citations back.
 
 ## Not yet
 
-- EPUB and Word books get passages and key points but no contents or section summaries yet (the
-  structure phase is for paged documents).
 - Measured on the development PC only; the "small server" numbers are this PC with a 256 MB reader
   limit and the gentle speed (see RESULTS.md), not a real small server.

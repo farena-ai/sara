@@ -55,9 +55,9 @@ export interface JobSpec {
   binds?: Bind[];
   sandbox?: SandboxInfo;
   /** Runs before the command (e.g. an undo point); its return value is passed to `after`. */
-  before?: () => Record<string, unknown>;
+  before?: () => Record<string, unknown> | Promise<Record<string, unknown>>;
   /** Turns the raw run into the job's result (e.g. the agent's final message, files changed). */
-  after?: (r: RunResult, before: Record<string, unknown>) => Record<string, unknown>;
+  after?: (r: RunResult, before: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>;
   /** Phase 52: stop cleanly when the model calls inside the job reach this. */
   budget?: Budget;
   /**
@@ -220,7 +220,7 @@ export class JobManager {
       let pre: Record<string, unknown> = {};
       let run: RunResult;
       try {
-        pre = spec.before?.() ?? {};
+        pre = (await spec.before?.()) ?? {};
         const wsDir = workspaceDir(workspacesBase(app), spec.workspace);
         run = await runCommand(spec.command, wsDir, spec.sandbox ?? { ...app.sandbox, network: app.settings.get().shellNetwork ?? true }, {
           timeoutMs: spec.keep ? 0 : Math.min(MAX_JOB_MS, spec.timeoutMs),
@@ -271,7 +271,7 @@ export class JobManager {
       // A long-running job's saved output stops at maxBytes: the tail is then its latest output.
       job.tail = app.redactor.redact(run.output.includes('[output truncated at') && rawTail ? rawTail : run.output).slice(-TAIL) + (run.timedOut ? `\n[stopped: took longer than ${Math.round(spec.timeoutMs / 60_000)} minutes]` : '');
       try {
-        if (spec.after) job.result = { ...spec.after(run, pre), ...(job.result?.budget ? { budget: job.result.budget } : {}) };
+        if (spec.after) job.result = { ...(await spec.after(run, pre)), ...(job.result?.budget ? { budget: job.result.budget } : {}) };
       } catch (err) {
         job.result = { error: (err as Error).message };
       }

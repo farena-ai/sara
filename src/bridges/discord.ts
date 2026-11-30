@@ -17,7 +17,8 @@ import { accessInfo } from '../platform.ts';
 import { copyOwnerTurnToRoom, roomConversation, roomNote } from './room.ts';
 import { netFetch, openWebSocket, privateLocalOn } from '../net-guard.ts';
 import { randomInt } from 'node:crypto';
-import { appLanguage, en, errorText, tr } from '../i18n.ts';
+import { appLanguage, en, errorText, reasonText, tr } from '../i18n.ts';
+import { passBridgeFilesToCall } from '../live-files.ts';
 import { debugLine } from '../log.ts';
 import type { AppContext, ChatEvent } from '../chat.ts';
 import type { HubEvent } from '../events.ts';
@@ -38,7 +39,7 @@ import { adultModeOn } from '../settings.ts';
 import { readFileSync } from 'node:fs';
 import { nameCalled } from './rules.ts';
 import { choiceButton } from '../choices.ts';
-import { afterTurnExtras, askerLanguage, BUSY_COMMANDS, chatButton, chatsSettings, OWNER_ONLY_COMMANDS, commandAllowed, DESCRIPTIONS, DISCORD_LOCALES, DISCORD_NAMES, isCommandName, MENU_COMMANDS, menuHash, modelChoices, nearlyFullOffer, nextSession, OTHER_LANGS, ownerLanguage, parseCommand, runCommand, say, setSessionModel, type Asker, type BridgeAdapter, type CommandReply, type ModelPick, type ParsedCommand, type Place } from './commands.ts';
+import { afterTurnExtras, askerLanguage, BUSY_COMMANDS, chatButton, chatsSettings, OWNER_ONLY_COMMANDS, commandAllowed, DESCRIPTIONS, DISCORD_LOCALES, DISCORD_NAMES, isCommandName, MENU_COMMANDS, menuHash, modelChoices, nearlyFullOffer, nextSession, OTHER_LANGS, ownerLanguage, parseCommand, planGoTarget, runCommand, say, setSessionModel, type Asker, type BridgeAdapter, type CommandReply, type ModelPick, type ParsedCommand, type Place } from './commands.ts';
 import { channelProjectId, discordRoomName, noteRoom, roomOf, roomStale } from './rooms.ts';
 import { deleteLine, editLine, keepRoomByKey, leftRoom, logLine, maybeSummarize, noteHerLine, reading, setSeesAll, type KeepRoom, type Who } from './keepup.ts';
 import { roomTurn } from './now.ts';
@@ -241,6 +242,9 @@ export class DiscordBridge {
   #link: { code: string; expires: number; misses: number } | undefined;
   #unsubscribe: (() => void) | undefined;
   readonly #nsfw = new Map<string, boolean>();
+  /** T178: the language other people use, for her few fixed lines to them: their own (seen on a / command or button), else the server's. */
+  readonly #userLocale = new Map<string, string>();
+  readonly #guildLocale = new Map<string, string>();
   /** Phase 108 (B3): channel names and servers from GET /channels (refreshed at most daily) and server names. */
   readonly #chanInfo = new Map<string, { name?: string; guildId?: string }>();
   readonly #guildNames = new Map<string, { name?: string; at: number }>();
@@ -317,6 +321,8 @@ export class DiscordBridge {
     }).concat(
       // Phase 116 (BR2 §5.7): /steer, /queue and /btw, each with a required text.
       BUSY_COMMANDS.map((n) => ({ type: 1, name: n, name_localizations: {}, description: say(app, 'en', DESCRIPTIONS[n]).slice(0, 100), description_localizations: loc(DESCRIPTIONS[n]), contexts: [0, 1], default_member_permissions: null, options: [opt('text', n === 'btw' ? en('Your side question') : en('What to tell her'), 3, { required: true, max_length: 2000 })] })) as never[],
+      // T178 (G3): /plan <what to do>, or /plan go (owner only like /steer; checked again when used).
+      [{ type: 1, name: 'plan', name_localizations: {}, description: say(app, 'en', DESCRIPTIONS.plan).slice(0, 100), description_localizations: loc(DESCRIPTIONS.plan), contexts: [0, 1], default_member_permissions: null, options: [opt('text', en('What to plan, or go to run the plan'), 3, { required: true, max_length: 2000 })] }] as never[],
     );
   }
 
@@ -522,6 +528,7 @@ export class DiscordBridge {
     // Phase 110 (CH4, §7.3): edits and deletes in a room she keeps up with (covered by GUILD_MESSAGES).
     else if (p.op === 0 && p.t === 'MESSAGE_UPDATE') this.handleUpdate(p.d as Partial<DMessage> & { id: string; channel_id: string });
     else if (p.op === 0 && p.t === 'MESSAGE_DELETE') this.handleDelete(p.d as { id: string; channel_id: string });
+    else if (p.op === 0 && p.t === 'GUILD_CREATE') this.#noteLocale(undefined, (p.d as { id?: string }).id, (p.d as { preferred_locale?: string }).preferred_locale);
     else if (p.op === 0 && p.t === 'GUILD_DELETE') this.#leftGuild((p.d as { id: string; unavailable?: boolean }));
     // C24 / T78: someone joined or left a server with a channel linked to a group chat (sent with the Server Members intent, asked for while a channel is linked).
     else if (p.op === 0 && p.t === 'GUILD_MEMBER_REMOVE') await this.memberLeft(p.d as { guild_id: string; user: DUser });
@@ -535,6 +542,7 @@ export class DiscordBridge {
 
   /** Phase 107: interactions by type first: commands, autocomplete, then buttons and selects. */
   async #onInteraction(i: DInteraction): Promise<void> {
+    this.#noteLocale((i.user ?? i.member?.user)?.id, undefined, i.locale);
     if (i.type === 2) return this.#onCommand(i);
     if (i.type === 4) return this.#onAutocomplete(i);
     if (i.data?.custom_id?.startsWith('md:')) return this.#onModelPick(i);
@@ -564,11 +572,39 @@ export class DiscordBridge {
       const r = chatButton(this.#app, i.data.custom_id);
       return void (await this.#rest('POST', `/interactions/${i.id}/${i.token}/callback`, { type: 7, data: { ...(r?.edit ? { content: r.edit } : {}), components: [] } }));
     }
+    // T178 (G3): Go under her /plan answer, the same as /plan go (owner only, checked here; that plan must still be waiting in this channel).
+    if (i.data?.custom_id?.startsWith('pg:')) {
+      const cb = (body: Record<string, unknown>) => this.#rest('POST', `/interactions/${i.id}/${i.token}/callback`, body);
+      if (!who || !isDiscordOwner(discordSettings(this.#app), who.id)) return void (await cb({ type: 4, data: { content: say(this.#app, askerLanguage(i.locale), en('Only the owner can answer that.')), flags: 64 } }));
+      const channelId = i.channel_id ?? i.channel?.id ?? '';
+      const at = this.#placeOf(who.id, i.guild_id);
+      const conv = planGoTarget(this.#app, i.data.custom_id);
+      const ok = Boolean(channelId && (at.place === 'owner-dm' || at.place === 'work-room') && conv && conv.channelKey === channelId);
+      if (!ok) return void (await cb({ type: 7, data: { content: this.#tr(en('No longer waiting')), components: [] } }));
+      // Type 7: the row stays, without its button (pressed once).
+      await cb({ type: 7, data: { components: [] } });
+      return this.#typedCommand({ id: i.message?.id ?? i.id, channel_id: channelId, ...(i.guild_id ? { guild_id: i.guild_id } : {}), author: who, content: '/plan go' }, { name: 'plan', args: 'go', form: 'typed' }, at.place, true, Boolean(i.guild_id) && (await this.#isNsfw(channelId)));
+    }
     const m = i.data?.custom_id?.match(/^ap:([\w-]+):([01])$/);
     let reply = 'Only the owner can answer that.';
     if (m && who && isDiscordOwner(discordSettings(this.#app), who.id)) reply = decideAnyCompanion(this.#app, m[1], m[2] === '1') ? this.#tr(m[2] === '1' ? en('Allowed.') : en('Denied.')) : this.#tr('That request is no longer waiting.');
     // Type 4 = reply with a message (ephemeral flag 64).
     await this.#rest('POST', `/interactions/${i.id}/${i.token}/callback`, { type: 4, data: { content: reply, flags: 64 } });
+  }
+
+  /** T178: keeps a person's (or a server's) Discord locale, a few hundred at most. */
+  #noteLocale(userId: string | undefined, guildId: string | undefined, locale: string | undefined): void {
+    const map = userId ? this.#userLocale : this.#guildLocale;
+    const key = userId ?? guildId;
+    if (!key || !locale) return;
+    map.delete(key);
+    map.set(key, locale);
+    if (map.size > 500) map.delete(map.keys().next().value!);
+  }
+
+  /** T178: the language for someone other than the owner: theirs, else the server's, else English. */
+  #otherLang(userId: string, guildId: string | undefined): string {
+    return askerLanguage(this.#userLocale.get(userId) ?? (guildId ? this.#guildLocale.get(guildId) : undefined));
   }
 
   /** Phase 107: where a command was used and by whom (the server decides; menus are only a display). */
@@ -595,6 +631,16 @@ export class DiscordBridge {
               const content = place === 'owner-dm' ? text : `[${(asker.name ?? 'someone').replace(/[[\]]/g, '')}]: ${text}`;
               return this.#enqueue(conv, channelId, content, ownerSide, false, [], { place, lang: ownerSide ? ownerLanguage(app) : 'en', userId: asker.userId, ...(asker.name ? { name: asker.name } : {}), ...(asker.msgId ? { msgId: asker.msgId } : {}) }, {}, kind, false);
             },
+            // T172 (G3): /plan and /plan go, only on his side (his DM or a room he works in).
+            ...(ownerSide
+              ? {
+                  plan: (mode: 'first' | 'go', text: string) => {
+                    const conv = app.store.currentChannelConversation(channel, channelId, 'owner') ?? this.#newConversation(channel, channelId, place === 'owner-dm', place === 'work-room');
+                    const content = place === 'owner-dm' ? text : `[${(asker.name ?? 'someone').replace(/[[\]]/g, '')}]: ${text}`;
+                    return this.#enqueue(conv, channelId, content, true, false, [], { place, lang: ownerLanguage(app), userId: asker.userId, ...(asker.name ? { name: asker.name } : {}), ...(asker.msgId ? { msgId: asker.msgId } : {}) }, { planChat: true, ...(mode === 'first' ? { planFirst: true } : { planGo: true }) }, 'queue', false);
+                  },
+                }
+              : {}),
           }
         : {}),
       currentSession: () => app.store.currentChannelConversation(channel, channelId, ownerSide ? 'owner' : 'partner'),
@@ -621,7 +667,7 @@ export class DiscordBridge {
     const lang = at.fromOwner ? ownerLanguage(app) : askerLanguage(i.locale);
     const asker: Asker = who.bot ? 'bot' : at.fromOwner ? 'owner' : 'person';
     const opt = (n: string) => String(i.data?.options?.find((o) => o.name === n)?.value ?? '');
-    const cmd: ParsedCommand = { name, args: name === 'new' ? (opt('for') === 'room' ? 'room' : '') : name === 'model' ? opt('name') : name === 'remember' || name === 'steer' || name === 'queue' || name === 'btw' ? opt('text') : name === 'continue' ? opt('which') : '', form: 'native' };
+    const cmd: ParsedCommand = { name, args: name === 'new' ? (opt('for') === 'room' ? 'room' : '') : name === 'model' ? opt('name') : name === 'remember' || name === 'steer' || name === 'queue' || name === 'btw' || name === 'plan' ? opt('text') : name === 'continue' ? opt('which') : '', form: 'native' };
     if (!at.reachable || !commandAllowed(at.place, asker, name)) {
       const r = at.reachable ? await runCommand({ app, bridge: 'discord', place: at.place, who: asker, lang, cmd, adapter: this.#adapter(channelId, at.place, false) }) : { text: say(app, lang, en('Only the person who runs me can use that here.')) };
       return void (await callback({ type: 4, data: { content: r.text || '…', flags: 64, allowed_mentions: { parse: [] } } }));
@@ -683,7 +729,7 @@ export class DiscordBridge {
   /** Phase 107: a typed command (/new, !new, "Sara new") in a message that reached her. */
   async #typedCommand(msg: DMessage, cmd: ParsedCommand, place: Place, fromOwner: boolean, nsfw: boolean): Promise<void> {
     const app = this.#app;
-    const lang = fromOwner ? ownerLanguage(app) : 'en';
+    const lang = fromOwner ? ownerLanguage(app) : this.#otherLang(msg.author.id, msg.guild_id);
     const r = await runCommand({ app, bridge: 'discord', place, who: fromOwner ? 'owner' : 'person', lang, cmd, adapter: this.#adapter(msg.channel_id, place, nsfw, { userId: msg.author.id, name: msg.author.global_name || msg.author.username, msgId: msg.id }) });
     if (!r.text && !r.choices?.length) return;
     const extra = this.#components(r, lang);
@@ -1079,7 +1125,7 @@ export class DiscordBridge {
   async #linkedRoom(msg: DMessage, room: GroupRoom, text: string, fromOwner: boolean, cfg: DiscordSettings): Promise<void> {
     const app = this.#app;
     if (!fromOwner && !cfg.allowServers) return;
-    const lang = fromOwner ? ownerLanguage(app) : 'en';
+    const lang = fromOwner ? ownerLanguage(app) : this.#otherLang(msg.author.id, msg.guild_id);
     // T78: a reply to one of the companions' webhook posts calls on the room too.
     const ref = msg.referenced_message as { webhook_id?: string } | null | undefined;
     const calledHere = this.#called(msg, cfg) || Boolean(ref?.webhook_id && ref.webhook_id === this.#hookOf(msg.channel_id)?.id);
@@ -1088,10 +1134,10 @@ export class DiscordBridge {
     const note = (msg.attachments ?? []).find((a) => (a.content_type ?? '').startsWith('audio/'));
     if (note && !text && (fromOwner || calledHere)) {
       try {
-        if ((note.size ?? 0) > MAX_NOTE_BYTES) throw new Error('that voice message is too long for me.');
+        if ((note.size ?? 0) > MAX_NOTE_BYTES) throw new Error(en('that voice message is too long for me.'));
         heard = await speechOf(app).hearNote(note.url, {}, MAX_NOTE_BYTES);
       } catch (err) {
-        if (calledHere) await this.send(msg.channel_id, fromOwner ? this.#tr("I couldn't listen to that: {error}", { error: (err as Error).message }) : "Sorry, I can't listen to voice messages right now.");
+        if (calledHere) await this.send(msg.channel_id, fromOwner ? this.#tr("I couldn't listen to that: {error}", { error: reasonText((err as Error).message, appLanguage(this.#app.settings.get())) }) : say(app, lang, en("Sorry, I can't listen to voice messages right now.")));
         return;
       }
       if (!heard) {
@@ -1226,13 +1272,14 @@ export class DiscordBridge {
     const note = msg.attachments?.find((a) => (a.content_type ?? '').startsWith('audio/'));
     if (!text && note && !isBot) {
       try {
-        if ((note.size ?? 0) > MAX_NOTE_BYTES) throw new Error('that voice message is too long for me.');
+        if ((note.size ?? 0) > MAX_NOTE_BYTES) throw new Error(en('that voice message is too long for me.'));
         heard = await speechOf(this.#app).hearNote(note.url, {}, MAX_NOTE_BYTES);
       } catch (err) {
-        await this.send(msg.channel_id, isOwnerDm ? this.#tr("I couldn't listen to that: {error}", { error: (err as Error).message }) : "Sorry, I can't listen to voice messages right now.");
+        // T178: someone else's voice message gets this in their language (theirs, else the server's).
+        await this.send(msg.channel_id, isOwnerDm ? this.#tr("I couldn't listen to that: {error}", { error: reasonText((err as Error).message, appLanguage(this.#app.settings.get())) }) : say(this.#app, this.#otherLang(msg.author.id, msg.guild_id), en("Sorry, I can't listen to voice messages right now.")));
         return;
       }
-      if (!heard) return void (await this.send(msg.channel_id, isOwnerDm ? this.#tr("I couldn't make out any words in that one. Try again?") : "I couldn't make out any words in that one. Try again?"));
+      if (!heard) return void (await this.send(msg.channel_id, isOwnerDm ? this.#tr("I couldn't make out any words in that one. Try again?") : say(this.#app, this.#otherLang(msg.author.id, msg.guild_id), en("I couldn't make out any words in that one. Try again?"))));
     }
     const isOwner = isOwnerDm || ownerWork;
     // Phase 115 (BR1 §4.2): pictures are seen like a photo from the app (2.47 filtered them out and
@@ -1249,7 +1296,7 @@ export class DiscordBridge {
     let extra: TurnExtra = {};
     let pictureText = '';
     if (pictures.length) {
-      const lang = isOwner ? ownerLanguage(this.#app) : 'en';
+      const lang = isOwner ? ownerLanguage(this.#app) : this.#otherLang(msg.author.id, msg.guild_id);
       const line = (t: string) => this.send(msg.channel_id, say(this.#app, lang, t));
       const who = isOwner ? 'owner' : 'person';
       if (!isOwner && !othersPhotosOn(this.#app, 'discord', msg.channel_id)) await line(PHOTOS_OFF_LINE);
@@ -1305,7 +1352,7 @@ export class DiscordBridge {
     const content = isDm ? said : `[${name}]: ${said.replace(new RegExp(`<@!?${this.#me?.id}>`, 'g'), `@${this.#app.persona.name}`)}`;
     const voice = speechOf(this.#app).replyWithVoice(Boolean(heard));
     if (isBot && !(await this.#takeBotTurn(msg.channel_id, cfg))) return;
-    const where = { place: (isOwnerDm ? 'owner-dm' : ownerWork ? 'work-room' : 'room') as Place, lang: isOwner ? ownerLanguage(this.#app) : 'en', userId: msg.author.id, name, msgId: msg.id, replyTo: msg.message_reference?.message_id ?? msg.referenced_message?.id ?? null, timer: turnTimer(o.receivedAt) };
+    const where = { place: (isOwnerDm ? 'owner-dm' : ownerWork ? 'work-room' : 'room') as Place, lang: isOwner ? ownerLanguage(this.#app) : this.#otherLang(msg.author.id, msg.guild_id), userId: msg.author.id, name, msgId: msg.id, replyTo: msg.message_reference?.message_id ?? msg.referenced_message?.id ?? null, timer: turnTimer(o.receivedAt) };
     const line = await this.#enqueue(conv, msg.channel_id, content, isOwner, voice, docs, where, extra, isBot ? 'queue' : undefined);
     if (line) await this.send(msg.channel_id, line);
   }
@@ -1320,6 +1367,8 @@ export class DiscordBridge {
     where.timer?.queued();
     // 2026-11-28: who wrote it, for her exclusivity (src/exclusivity.ts); decided per message author.
     if (!isOwner && where.userId) extra = { ...extra, partnerAuthor: { platform: 'discord', id: where.userId, ...(where.name ? { name: where.name } : {}), ...(isDiscordOwner(discordSettings(app), where.userId) ? { owner: true } : {}) } };
+    // T178: the owner's photos and documents also reach a live call running now (src/live-files.ts).
+    if (extra.images?.length || docs.length) void passBridgeFilesToCall(app, conv, { fromOwner: isDiscordOwner(discordSettings(app), where.userId), place: where.place, ...(extra.images ? { imageIds: extra.images } : {}), docIds: docs.map((d) => d.id), content });
     const pend = pendingFor(app);
     const runner = async (item?: PendingItem) => {
       if (item?.kind === 'steer') await this.send(channelId, say(app, where.lang, PENDING_LINES.moved)).catch(() => undefined);

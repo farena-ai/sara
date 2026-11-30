@@ -2,7 +2,8 @@
 // (model → tool calls → results → model …) with streaming and persistence.
 import { runCodeCall, runToolCall, type ToolCallEnv } from './tool-call.ts';
 import { afterEmptyReply, afterFailedCall, type EmptyState } from './turn-failure.ts';
-import { lateNotes, stepContext, stepSystem, type TurnContextState } from './turn-context.ts';
+import { lateNotes, stepContext, stepSystem, type StepSystemInput, type TurnContextState } from './turn-context.ts';
+import { fitSmallPrompt, smallPromptChars } from './small-prompt.ts';
 import { turnHooks } from './turn-hooks.ts';
 import { turnMemory, turnReminders } from './turn-memory.ts';
 import { turnRoute } from './turn-route.ts';
@@ -16,6 +17,7 @@ import { talkNote } from './talk.ts';
 import { homeVoiceTurn } from './home-voice.ts';
 import { asksHowAmIDoing } from './her-week-words.ts';
 import { existsSync, readFileSync } from 'node:fs';
+import { folderKnown } from './worktrees.ts';
 import { withKeyRotation } from './key-rotation.ts';
 import { policy } from './policy-profile.ts';
 import { autoHistory, charsPerToken, CHARS_PER_TOKEN, cloudThroughDaemon, daemonHardware, isOllamaDaemon, localNumCtx, lookupTable, refreshPs, type DaemonHardware, type HistoryBudget, type HistoryMode } from './model-context.ts';
@@ -348,6 +350,8 @@ export interface AppContext {
   events?: EventHub;
   /** Phase 26: Sara calls you. */
   calls?: import('./calls.ts').CallBroker;
+  /** T178: the live call running now (one at a time; set by the server), so chat apps can pass files into it. */
+  liveCallNow?: () => (import('./live-files.ts').CallPort & { readonly conversationId: string; readonly ended: boolean }) | undefined;
   /** Phase 29: delivers reminders (also place reminders, when the phone says "arrived"). */
   reminders?: import('./reminders.ts').ReminderScheduler;
   /** Phase 30: Sara's log file (recent problems, download). */
@@ -497,6 +501,8 @@ export type ChatEvent =
   | { type: 'editor_call'; callId: string; id: string; name: string; summary: string; args: Record<string, unknown>; approved: boolean }
   /** An approved tool has started running. */
   | { type: 'tool_running'; id: string; name: string; summary: string }
+  // T180: how far a running step is (an SSH copy's bytes), from the tool's own reports (src/tool-progress.ts).
+  | import('./tool-progress.ts').StepProgressEvent
   /** Phase 75: `card` is a small structured result (src/cards.ts) the app draws as a result card. */
   | { type: 'tool_result'; id: string; name: string; status: 'ok' | 'error' | 'denied'; output: string; ms: number; snapshotId?: string; card?: Card; timedOut?: true }
   /** Receipt check: claims in a reply that the tool log does not support. */
@@ -1057,7 +1063,7 @@ export function visionOnThisComputer(app: AppContext, route: { providerId: strin
 export const LIVE_DATA_TOOL = (name: string): boolean => /^(market_quote|sports_scores|sports_schedule|sports_standings|odds_lines|watch_add|portfolio_show|team_follow|schedule_to_calendar|team_news|odds_compare)$/.test(name);
 export const OFFSERVER_TOOL = (name: string) =>
   name === 'send_file' || name.startsWith('support_') || ['gdoc_', 'gsheet_', 'excel_', 'word_', 'slack_'].some((p) => name.startsWith(p)) || name === 'teams_post' || name === 'web_fetch' || name === 'web_search' || name === 'find_product' || name === 'stores_near' || name.startsWith('product_watch_') || name === 'delegate_task' || name === 'git_push' || name === 'list_share' || name === 'task_assign' || name === 'invoice_send' || name.startsWith('errand_') || name === 'phone_call' || LIVE_DATA_TOOL(name) || name.startsWith('home_') || name.startsWith('mcp_') || name.startsWith('gmail_') || name.startsWith('mail_') || name.startsWith('calendar_') || name.startsWith('github_') ||
-  name === 'records_report' || name === 'friend_time';
+  name === 'records_report' || name === 'friend_time' || name === 'npm_install';
 
 /**
  * Size of the conversation history sent to a model whose window isn't known (characters, about 4
@@ -1403,6 +1409,8 @@ export interface TurnOptions {
   /** G3: Plan first (read and plan only, src/work-plan.ts), or Go on that plan. Coding chats only. */
   planFirst?: boolean;
   planGo?: boolean;
+  /** T172: /plan from a chat app (the owner's own chat or work room): Plan first outside a coding chat. */
+  planChat?: boolean;
   /** Feature 4: the outbox key of a message written offline (saved as `meta.clientKey`; it is stored once). */
   clientKey?: string;
   /** Answer the last owner message again without adding a new one (Continue after a restart/error). */
@@ -2857,7 +2865,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   const worktreeFolder = (): string => {
     const t = !opts.replay && conv.mode === 'coding' ? app.worktrees?.active(conv.id) : undefined;
     const d = t ? app.worktrees!.dirOf(t, wsRoot) : '';
-    return d && existsSync(d) ? d : wsRoot;
+    return d && folderKnown(d) ? d : wsRoot;
   };
   try {
     // Phase 83: a branch works in its own copy of the workspace, never the real one.
@@ -2882,6 +2890,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   if (app.modelContext && !opts.replay) await app.modelContext.prime(provider, model, 1500);
   const budgetOf = (c: { provider: Provider; model: string }): ResolvedBudget => historyBudgetFor(app, conv, c);
   const turnHistory = budgetOf({ provider, model });
+  // T174: a small context (a processor daemon's 8k): her instructions and tools are sized to fit it (src/small-prompt.ts).
+  const promptFit = opts.replay ? undefined : smallPromptChars(turnHistory.numCtx);
   const budget0 = turnHistory.chars;
   const budget = saver.on ? Math.round(budget0 * SAVER.historyShare) : budget0;
   debugLine(app.log, () => `turn ${conv.id.slice(0, 8)}: history budget ${budget} characters (mode ${turnHistory.mode}, window ${turnHistory.windowTokens || 'unknown'} tokens, limits from ${turnHistory.source}${turnHistory.capped ? `, capped: ${turnHistory.capped}` : ''}${turnHistory.numCtx ? `, num_ctx ${turnHistory.numCtx}` : ''}${saver.on ? ', saver on' : ''})`);
@@ -2996,7 +3006,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   }
   // Phase 123 part A (LEAN §4.3, §4.4): which eligible tools are OFFERED as schemas this turn. The
   // run gate below keeps checking `tools` (the eligible list), so nothing about permissions changes.
-  const lean = await turnToolsFor(app, conv, opts, { text, userMsg, tools, provider, model, external });
+  const lean = await turnToolsFor(app, conv, opts, { text, userMsg, tools, provider, model, external, small: promptFit !== undefined });
   const { turnTools, writeLoads } = lean;
   // G3: Plan first offers and runs only the tools that read (src/work-plan.ts); Go and other turns as before.
   tools = planFirstTools(planMode(conv, opts), lean.tools, turnTools);
@@ -3095,8 +3105,9 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     ({ tools, toolsBeforePause, crisisSteer, innerState } = steerState);
     const bySkill = yield* skillModelStep(app, conv, skillTurn, turnSkills, { provider, model, chain, ci });
     if (bySkill) ({ provider, model, chain, ci } = bySkill);
-    // C1: her instructions for this step (stepSystem in src/turn-context.ts).
-    const system = stepSystem(app, conv, opts, { s, now, safetyNotes, tools, turnTools, workNow, projectText, recipesText, skillsCatalog, injection: cx.injection, peopleText, memCfg, lastTime, recalled, libraryText, innerState, gapHours, peopleGate, appSafe, nudge, adultOn, pickupNote, mentionText, text, replaySystem, model });
+    // C1: her instructions for this step (stepSystem in src/turn-context.ts); T174: sized to a small context.
+    const sysIn: StepSystemInput = { s, now, safetyNotes, tools, turnTools, workNow, projectText, recipesText, skillsCatalog, injection: cx.injection, peopleText, memCfg, lastTime, recalled, libraryText, innerState, gapHours, peopleGate, appSafe, nudge, adultOn, pickupNote, mentionText, text, replaySystem, model };
+    const system = promptFit && ci === 0 ? fitSmallPrompt((offered) => stepSystem(app, conv, opts, { ...sysIn, tools: offered }), turnTools, tools, promptFit, text, conv.mode === 'coding' || isWorkChannel(conv.channel)).system : stepSystem(app, conv, opts, sysIn);
     // 3.4.3: the talking model can't see this turn's photos: a model the owner set up that can reads
     // them into text first (the owner is told which); with none, she is told plainly they didn't reach her.
     const turnPhotoIds = Array.isArray(userMsg?.meta?.images) ? (userMsg.meta.images as string[]) : [];

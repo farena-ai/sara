@@ -26,6 +26,7 @@ import { PreviewManager, type PreviewJobs } from '../src/preview.ts';
 import { RunStore, runSettings } from '../src/runs.ts';
 import { createSaraServer } from '../src/server.ts';
 import { createComputerTools } from '../src/tools/computer.ts';
+import { createCodingTools } from '../src/tools/coding.ts';
 import { TUNNEL_LIMITS, TunnelError } from '../src/tunnel.ts';
 import { connectWebSocket, type WsConnection } from '../src/ws.ts';
 import { call, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
@@ -514,11 +515,20 @@ test('the browser-mode eval runs in the reference hands and writes success and a
 });
 
 test('the debug loop is taught in her tool descriptions; the page, help and cache', () => {
-  const src = readFileSync(join(ROOT, 'src', 'tools', 'computer.ts'), 'utf8');
-  assert.match(src, /The debug loop: open → pc_browser_logs \(errors first\) → pc_browser_look → fix the code in your workspace → hot reload or pc_browser_navigate reload → logs and look again/);
-  assert.match(src, /app_port/);
-  assert.match(src, /since=<the last number>/);
-  assert.match(readFileSync(join(ROOT, 'src', 'tools', 'coding.ts'), 'utf8'), /pc_browser_open with app_port/);
+  // T183: the descriptions she is given (the tools' specs), not the files' text.
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: NOW });
+  try {
+    const specs = new Map([...createComputerTools(app), ...createCodingTools(app)].map((x) => [x.spec.name, x.spec]));
+    const open = specs.get('pc_browser_open')!;
+    assert.match(open.description, /The debug loop: open → pc_browser_logs \(errors first\) → pc_browser_look → fix the code in your workspace → hot reload or pc_browser_navigate reload → logs and look again/);
+    assert.ok('app_port' in ((open.parameters as { properties: Record<string, unknown> }).properties), 'pc_browser_open takes app_port');
+    assert.match(specs.get('pc_browser_logs')!.description, /since=<the last number>/);
+    assert.match(specs.get('start_job')!.description, /pc_browser_open with app_port/);
+  } finally {
+    app.store.close();
+    cleanup();
+  }
   const web = (f: string) => readFileSync(join(ROOT, 'web', f), 'utf8');
   const html = web('index.html');
   for (const idv of ['cu-tunnels', 'cu-tunnel-try']) assert.match(html, new RegExp(`id="${idv}"`), idv);

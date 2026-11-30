@@ -312,6 +312,9 @@ export function walkLocal(path: string, maxFiles = MAX_COPY_FILES): LocalTree {
 }
 
 /** Size of everything under a local path (no links followed), 0 when it is not there yet. */
+/** T180: smaller uploads are over before a size check would come back. */
+const UP_WATCH_MIN = 8 * 1024 * 1024;
+
 function localBytes(path: string): number {
   let st;
   try {
@@ -968,6 +971,22 @@ export class SshManager {
     return { file: this.#bins.ssh, args: [...this.sshOptions(s, 'key', s.key.path), cmdline], env: this.#baseEnv() };
   }
 
+  /**
+   * T181: ssh that keeps one local port forward open (127.0.0.1:<local> here → 127.0.0.1:<remote>
+   * there) and runs nothing else: an app preview of a workspace on this server. The same checks and
+   * options as workspaceArgv, except that this one forward is allowed.
+   */
+  workspaceForwardArgv(id: string, localPort: number, remotePort: number): { file: string; args: string[]; env: Record<string, string> } {
+    const ok = (p: number) => Number.isInteger(p) && p >= 1 && p <= 65535;
+    if (!ok(localPort) || !ok(remotePort)) throw new SshError(en('Pick a port between 1024 and 65535.'), 'BAD_COMMAND');
+    const base = this.workspaceArgv(id, 'true');
+    const args = base.args.slice(0, -1);
+    const clear = args.findIndex((a, i) => a === '-o' && args[i + 1] === 'ClearAllForwardings=yes');
+    if (clear >= 0) args.splice(clear, 2);
+    args.splice(args.lastIndexOf('--'), 0, '-N', '-o', 'ExitOnForwardFailure=yes', '-L', `127.0.0.1:${localPort}:127.0.0.1:${remotePort}`);
+    return { ...base, args };
+  }
+
   /** Runs one command on a server with her key (or the saved password). */
   async exec(id: string, command: string, opts: { timeoutMs?: number; signal?: AbortSignal; maxBytes?: number; verbose?: boolean } = {}): Promise<RunResult> {
     const s = this.get(id);
@@ -1053,13 +1072,16 @@ export class SshManager {
    * caller already checked (the tool keeps it inside the workspace). A download lands in a private
    * temp folder first, is watched while it comes (stopped once it passes the limit), and moves into
    * place only when its size is fine and `checkLocal` accepts every file's final path.
+   * T180: `onProgress` hears how far it is (bytes of the total): a download from the same watch, an
+   * upload of 8 MB or more by asking the server for the size every few seconds (scp prints no
+   * progress without a terminal).
    */
   async copy(
     id: string,
     direction: 'up' | 'down',
     localPath: string,
     remotePath: string,
-    opts: { timeoutMs?: number; signal?: AbortSignal; maxBytes?: number; checkLocal?: (file: string) => void; pollMs?: number } = {},
+    opts: { timeoutMs?: number; signal?: AbortSignal; maxBytes?: number; checkLocal?: (file: string) => void; pollMs?: number; onProgress?: (done: number, total: number) => void; upPollMs?: number } = {},
   ): Promise<CopyResult> {
     const s = this.get(id);
     this.#checkReach(s.host);
@@ -1085,6 +1107,38 @@ export class SshManager {
     const timeoutOf = (bytes: number) => opts.timeoutMs ?? Math.min(6 * 3_600_000, Math.max(300_000, 60_000 + Math.ceil(bytes / 1000))); // at least 1 MB/s
     let tmp: string | undefined;
     let poll: NodeJS.Timeout | undefined;
+    const progress = (done: number, total: number) => {
+      try {
+        opts.onProgress?.(done, total);
+      } catch {
+        /* a listener's trouble never stops the copy */
+      }
+    };
+    // T180: an upload is watched from the server's side (the size there, less what was there before).
+    const watchUp = async (target: string, total: number, base: number, work: () => Promise<unknown>): Promise<void> => {
+      if (!opts.onProgress || total < UP_WATCH_MIN) {
+        await work();
+        return;
+      }
+      let busy = false;
+      let stopped = false;
+      const timer = setInterval(() => {
+        if (busy || stopped) return;
+        busy = true;
+        void this.#stat(this.get(id), shell, target, false, signal)
+          .then((st) => { if (!stopped && st.kind !== 'none') progress(Math.max(0, Math.min(total, st.bytes - base)), total); })
+          .catch(() => { /* only a progress line */ })
+          .finally(() => { busy = false; });
+      }, opts.upPollMs ?? 3000);
+      timer.unref?.();
+      try {
+        await work();
+      } finally {
+        stopped = true;
+        clearInterval(timer);
+      }
+      progress(total, total);
+    };
     try {
       const scp = async (sources: string[], target: string, o: { recursive: boolean; remoteIs: 'source' | 'target'; signal?: AbortSignal; timeoutMs: number }): Promise<RunResult> => {
         const once = async (p: typeof proto, legacy: boolean): Promise<RunResult> => {
@@ -1129,11 +1183,12 @@ export class SshManager {
           if (there.kind === 'other') throw new SshError(enf('{file} on {name} is not a plain file or folder.', { file: remote, name: s.name }), 'BAD_PATH');
           // Onto an existing folder: the file goes inside it, under its own name (like cp and scp).
           if (there.kind === 'dir') remote = `${remote}/${basename(localPath)}`;
-          await scp([localPath], remote, { recursive: false, remoteIs: 'target', timeoutMs: timeoutOf(t.bytes), ...(signal ? { signal } : {}) });
+          const target = remote;
+          await watchUp(target, t.bytes, 0, () => scp([localPath], target, { recursive: false, remoteIs: 'target', timeoutMs: timeoutOf(t.bytes), ...(signal ? { signal } : {}) }));
         } else {
           if (there.kind === 'file' || there.kind === 'other') throw new SshError(enf('{file} on {name} is a file, not a folder: give a folder path for a folder.', { file: remote, name: s.name }), 'BAD_PATH');
-          if (there.kind === 'none') await scp([localPath], remote, { recursive: true, remoteIs: 'target', timeoutMs: timeoutOf(t.bytes), ...(signal ? { signal } : {}) });
-          else {
+          if (there.kind === 'none') await watchUp(remote, t.bytes, 0, () => scp([localPath], remote, { recursive: true, remoteIs: 'target', timeoutMs: timeoutOf(t.bytes), ...(signal ? { signal } : {}) }));
+          else await watchUp(remote, t.bytes, there.bytes, async () => {
             // The folder is there already: what is inside goes into it (same names replaced, the rest kept).
             const entries = readdirSync(localPath).map((n) => join(localPath, n));
             for (let i = 0; i < entries.length; ) {
@@ -1145,7 +1200,7 @@ export class SshManager {
               }
               await scp(batch, `${remote}/`, { recursive: true, remoteIs: 'target', timeoutMs: timeoutOf(t.bytes), ...(signal ? { signal } : {}) });
             }
-          }
+          });
         }
         result = { bytes: t.bytes, remotePath: remote, localPath, folder: t.kind === 'dir', files: t.files };
       } else {
@@ -1163,7 +1218,7 @@ export class SshManager {
           if (n > max) {
             over = n;
             stop.abort();
-          }
+          } else if (n > 0) progress(Math.min(n, there.bytes), there.bytes);
         }, opts.pollMs ?? 1000);
         poll.unref?.();
         const both = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
@@ -1186,6 +1241,7 @@ export class SshManager {
         if (folder !== st.isDirectory() || (!folder && !st.isFile())) throw new SshError(en('What came down is not what the server said was there.'), 'COPY_FAILED');
         const got = localBytes(to);
         if (got > max) throw tooBig(got);
+        progress(got, Math.max(got, there.bytes));
         // Where it goes: a file onto an existing folder here goes inside it, under its own name.
         let dest = localPath;
         let destSt;

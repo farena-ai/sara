@@ -625,7 +625,7 @@ export function routeCalendarTools(googleTools: Tool[], accounts: MailAccounts, 
   const byName = new Map(googleTools.map((t) => [t.spec.name, t]));
   // MULTIMAIL: Outlook calendars and app-password mailboxes with CalDAV turned on (iCloud, Fastmail, Yahoo).
   const msCal = () => accounts.list().filter((a) => (a.kind === 'microsoft' || a.kind === 'imap') && a.calendar && !a.problem);
-  const sources = () => calendarSources({ mailAccounts: accounts, google: accounts.googleOf?.('google'), member: accounts.member });
+  const sources = () => calendarSources({ mailAccounts: accounts, google: accounts.googleOf?.('google'), member: accounts.member, timeZone });
   /** Which account an event id came from (merged calendar_events), for remove/update without `account`. */
   const eventOf = new Map<string, string>();
   const gFor = (a: MailAccountInfo, name: string) => (a.id !== 'google' && googleFor ? googleFor(a.id)?.get(name) : byName.get(name));

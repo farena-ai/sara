@@ -11,6 +11,7 @@ import { librarySection } from './library/use.ts';
 import { recipesSection } from './recipes.ts';
 import { loadedSkills, SKILL_KEEP_MESSAGES, skillsSection } from './skill-tools.ts';
 import { ensureLeanTables, familyOf, FIND_TOOLS, leanFor, leanOff, leanSettings, loadRows, writeLoad, type TurnTools } from './lean.ts';
+import { planMode } from './work-plan.ts';
 import { type Conversation, type StoredMessage } from './store.ts';
 import { type Tool } from './tools/types.ts';
 import { RunRecorder } from './runs.ts';
@@ -85,7 +86,7 @@ export async function* turnSections(app: AppContext, conv: Conversation, opts: T
  * about permissions changes. Moved unchanged out of runTurnInner; `tools` comes back without
  * find_tools when the turn is not lean.
  */
-export async function turnToolsFor(app: AppContext, conv: Conversation, opts: TurnOptions, x: { text: string; userMsg: StoredMessage; tools: Tool[]; provider: Provider; model: string; external: boolean }) {
+export async function turnToolsFor(app: AppContext, conv: Conversation, opts: TurnOptions, x: { text: string; userMsg: StoredMessage; tools: Tool[]; provider: Provider; model: string; external: boolean; small?: boolean }) {
   const { store } = app;
   const { text, userMsg, provider, model, external } = x;
   let tools = x.tools;
@@ -105,7 +106,7 @@ export async function turnToolsFor(app: AppContext, conv: Conversation, opts: Tu
     const recentMsgs = store.messages(conv.id).slice(-SKILL_KEEP_MESSAGES);
     const skillText = [String((userMsg.meta?.autoSkill as { text?: string } | undefined)?.text ?? ''), ...recentMsgs.filter((m) => m.role === 'tool' && typeof m.meta?.skill === 'string').map((m) => m.content)].join('\n');
     const ownerTurnIds = store.messages(conv.id).filter((m) => m.role === 'user' && !m.meta?.steer).map((m) => m.id).reverse();
-    turnTools = leanFor(leanSet, leanPlace ? tools : tools.filter((t) => t.spec.name !== FIND_TOOLS), { text, mode: conv.mode === 'coding' || isWorkChannel(conv.channel) ? 'coding' : 'chat', local: provider.config.local === true && !isCloudModelName(model), turnId: userMsg.id, ownerTurnIds, skillText, goal: Boolean(opts.persist), permission: (n: string) => app.tools.permission(n, app.settings.get().toolPermissions), ...(!leanPlace || chatOff || opts.replay ? { force: 'off' as const } : {}) }, loads, [...loads.filter((r) => r.pinned).map((r) => r.tool), ...readTogetherPins(app, conv)]);
+    turnTools = leanFor(leanSet, leanPlace ? tools : tools.filter((t) => t.spec.name !== FIND_TOOLS), { text, mode: conv.mode === 'coding' || isWorkChannel(conv.channel) || planMode(conv, opts) ? 'coding' : 'chat', local: provider.config.local === true && !isCloudModelName(model), turnId: userMsg.id, ownerTurnIds, skillText, goal: Boolean(opts.persist), permission: (n: string) => app.tools.permission(n, app.settings.get().toolPermissions), ...(!leanPlace || chatOff || opts.replay ? { force: 'off' as const } : x.small ? { force: 'on' as const } : {}) }, loads, [...loads.filter((r) => r.pinned).map((r) => r.tool), ...readTogetherPins(app, conv)]);
     if (!turnTools.lean) tools = tools.filter((t) => t.spec.name !== FIND_TOOLS);
     // Z7: on top of the words, the few tools nearest to what the message means (the embedding model of
     // memory's meaning search; none, slow or failing = the words alone). A private chat only with an

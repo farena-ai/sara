@@ -19,6 +19,7 @@ import { createTravelTools } from '../src/tools/travel.ts';
 import type { Tool } from '../src/tools/types.ts';
 import { TRAVEL } from './travel-fixtures.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { dueCallsOnTick } from './helpers/reminder-tick.ts';
 
 const HOUR = 3600_000;
 const MIN = 60_000;
@@ -321,7 +322,10 @@ test('S6 Today tile: the next trip with what comes next; the inbox tile stops li
 test('S6 wiring and strings', () => {
   const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
   assert.match(read('src', 'main.ts'), /new Travel\(app, store\.db\)/);
-  assert.match(read('src', 'reminders.ts'), /this\.#app\.travel\?\.due\(now\)/);
+  { // T183: the tick itself, not its source text.
+    const { calls, now } = dueCallsOnTick('travel');
+    assert.deepEqual(calls, [now], 'travel rides the reminder tick');
+  }
   assert.match(read('src', 'inbox', 'helper.ts'), /this\.#app\.travel\?\.observe\(/);
   const html = read('web', 'index.html');
   assert.match(html, /<dialog id="trips"/);

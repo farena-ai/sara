@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Errands to the end and projects on a server, in 3.68
+
+Ask her to find a plumber for Thursday or get three insurance quotes, and she sees it through, asking you before every
+message she sends. Projects that live on a server get previews and separate work copies there, long steps show their
+progress, and business workspaces get retention rules and sharing.
+
 ## Crisis help for your country, he and they in every language, in 3.67
 
 Crisis help now understands everyday words in six languages and gives the line for your own country. A companion who

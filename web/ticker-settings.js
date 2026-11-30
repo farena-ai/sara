@@ -10,7 +10,7 @@ let view = null;
 const $ = (s) => document.querySelector(s);
 
 const CATEGORY_NAMES = {
-  top: () => t('Top stories'), world: () => t('World'), us: () => t('U.S.'), business: () => t('Business'), technology: () => t('Technology'),
+  top: () => t('Top stories'), world: () => t('World'), us: () => t('United States'), business: () => t('Business and markets'), technology: () => t('Technology'),
   science: () => t('Science'), health: () => t('Health'), politics: () => t('Politics'), sports: () => t('Sports'), entertainment: () => t('Arts and entertainment'),
 };
 /** The league list in three groups, NCAA together. */

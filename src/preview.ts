@@ -19,13 +19,19 @@
 // - T143: WebSocket upgrades (hot reload) pass to the same port under the same rules, only from
 //   the sandboxed app itself (src/preview-ws.ts); pages get a small script that keeps a dev
 //   server's hot-reload socket inside the preview.
+// - T181: a job on a workspace that runs on another machine (src/workspace-host.ts) is checked there
+//   (its own process listens on that port there, src/workspace-remote.ts), and the preview talks to
+//   a local port forward to 127.0.0.1:<port> there (ssh -N -L, on 127.0.0.1 here only), closed with
+//   the last preview of it. Event streams (EventSource) pass as they come, without the idle limit.
 import { randomBytes } from 'node:crypto';
 import { request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Job } from './jobs.ts';
 import { treeListensOn } from './ports.ts';
-import { joinUpgrade, MAX_PREVIEW_SOCKETS, previewSocketAllowed, refusePreviewUpgrade, socketShim, upgradeRequest } from './preview-ws.ts';
+import { joinUpgrade, MAX_PREVIEW_SOCKETS, previewSocketAllowed, refusePreviewUpgrade, socketShim, upgradeRequest, wantsEventStream } from './preview-ws.ts';
 import { BRAND } from './identity.ts';
+import { remoteRunOf, type RemoteRun } from './workspace-host.ts';
+import { openForward, remoteListener, type ListenerAnswer } from './workspace-remote.ts';
 
 export const PREVIEW_TTL_MS = 12 * 60 * 60_000;
 export const MAX_PREVIEW_BODY = 10 * 1024 * 1024;
@@ -75,6 +81,8 @@ export interface Preview {
   jobLabel: string;
   createdAt: number;
   expiresAt: number;
+  /** T181: the other machine the app runs on (absent: this computer). */
+  on?: string;
 }
 
 /** What the manager needs from the background jobs. */
@@ -87,6 +95,9 @@ interface Entry extends Preview {
   jobs: PreviewJobs;
   checkedAt: number;
   checking?: boolean;
+  /** T181: the local end of the port forward to the app there, and how to let it go. */
+  upstream?: number;
+  release?: () => void;
 }
 
 export interface PreviewOptions {
@@ -96,6 +107,12 @@ export interface PreviewOptions {
   owns?: (pid: number, port: number) => Promise<boolean>;
   /** Ports Sara herself listens on (never previewed). */
   ownPorts?: () => number[];
+  /** T181: the command on another machine a job's process runs (tests inject a stand-in). */
+  remoteRun?: (pid: number) => RemoteRun | undefined;
+  /** T181: who listens on a port there. */
+  remoteOwns?: (run: RemoteRun, port: number) => Promise<ListenerAnswer>;
+  /** T181: a local port forward to a port there. */
+  forward?: (run: RemoteRun, port: number) => Promise<{ localPort: number; release: () => void }>;
 }
 
 /** Ports a job's output mentions (e.g. "Local: http://localhost:5173/"), most recent first. */
@@ -110,18 +127,32 @@ export function portsInOutput(text: string): number[] {
 
 export class PreviewManager {
   readonly #entries = new Map<string, Entry>();
-  /** T143: open WebSockets per preview token (closed with the preview). */
+  /** T143: open WebSockets per preview token (closed with the preview); T179: and EventSource streams. */
   readonly #sockets = new Map<string, Set<Duplex>>();
   readonly #now: () => number;
   readonly #ttl: number;
   readonly #owns: (pid: number, port: number) => Promise<boolean>;
   readonly #ownPorts: () => number[];
+  readonly #remoteRun: (pid: number) => RemoteRun | undefined;
+  readonly #remoteOwns: (run: RemoteRun, port: number) => Promise<ListenerAnswer>;
+  readonly #forward: (run: RemoteRun, port: number) => Promise<{ localPort: number; release: () => void }>;
 
   constructor(opts: PreviewOptions = {}) {
     this.#now = opts.now ?? Date.now;
     this.#ttl = opts.ttlMs ?? PREVIEW_TTL_MS;
     this.#owns = opts.owns ?? ((pid, port) => treeListensOn(pid, port));
     this.#ownPorts = opts.ownPorts ?? (() => []);
+    this.#remoteRun = opts.remoteRun ?? remoteRunOf;
+    this.#remoteOwns = opts.remoteOwns ?? ((run, port) => remoteListener(run, port));
+    this.#forward = opts.forward ?? ((run, port) => openForward(run.host, port));
+  }
+
+  /** T181: does the job with this process (here, or its command there) still own the port? */
+  async #ownsNow(pid: number | undefined, port: number): Promise<boolean> {
+    if (!pid) return false;
+    const run = this.#remoteRun(pid);
+    if (run) return (await this.#remoteOwns(run, port).catch(() => 'unknown' as const)) === 'own';
+    return this.#owns(pid, port).catch(() => false);
   }
 
   /**
@@ -154,20 +185,46 @@ export class PreviewManager {
       ports = [...new Set(jobs.flatMap((j) => portsInOutput(j.tail)))];
       if (!ports.length) throw new PreviewError("I couldn't find a port in your jobs' output yet. Say which port the app listens on.");
     }
+    let elsewhere: { label: string; answers: Set<ListenerAnswer> } | undefined;
     for (const port of ports) {
-      if (this.#ownPorts().includes(port)) throw new PreviewError(`That's ${BRAND}'s own port; previews are only for apps you run.`);
       for (const job of jobs) {
         const pid = spec.jobs.pidOf(job.id);
-        if (!pid || !(await this.#owns(pid, port))) continue;
+        const run = pid ? this.#remoteRun(pid) : undefined;
+        // Her own port only matters here: a port on the other machine is that machine's.
+        if (!run && this.#ownPorts().includes(port)) throw new PreviewError(`That's ${BRAND}'s own port; previews are only for apps you run.`);
+        if (!pid) continue;
+        let upstream: { localPort: number; release: () => void } | undefined;
+        if (run) {
+          // T181: checked there; then a local port forward to that port there.
+          const answer = await this.#remoteOwns(run, port).catch((err: Error) => {
+            throw new PreviewError(err.message);
+          });
+          elsewhere ??= { label: run.host.label, answers: new Set() };
+          elsewhere.answers.add(answer);
+          if (answer !== 'own') continue;
+          upstream = await this.#forward(run, port).catch((err: Error) => {
+            throw new PreviewError(err.message);
+          });
+        } else if (!(await this.#owns(pid, port))) continue;
         // One preview per workspace and port: a new one replaces the old link.
         for (const [t, e] of this.#entries) if (e.workspace === spec.workspace && e.port === port) this.#drop(t);
         this.#sweep();
-        if (this.#entries.size >= MAX_PREVIEWS) throw new PreviewError(`Already ${MAX_PREVIEWS} previews open; stop one first (preview_stop).`);
+        if (this.#entries.size >= MAX_PREVIEWS) {
+          upstream?.release();
+          throw new PreviewError(`Already ${MAX_PREVIEWS} previews open; stop one first (preview_stop).`);
+        }
         const now = this.#now();
-        const entry: Entry = { token: randomBytes(16).toString('hex'), conversationId: spec.conversationId, workspace: spec.workspace, port, path, jobId: job.id, jobLabel: job.label.slice(0, 120), createdAt: now, expiresAt: now + this.#ttl, jobs: spec.jobs, checkedAt: now };
+        const entry: Entry = { token: randomBytes(16).toString('hex'), conversationId: spec.conversationId, workspace: spec.workspace, port, path, jobId: job.id, jobLabel: job.label.slice(0, 120), createdAt: now, expiresAt: now + this.#ttl, jobs: spec.jobs, checkedAt: now, ...(run && upstream ? { on: run.host.label, upstream: upstream.localPort, release: upstream.release } : {}) };
         this.#entries.set(entry.token, entry);
         return view(entry);
       }
+    }
+    if (elsewhere) {
+      const a = elsewhere.answers;
+      const which = spec.port !== undefined ? `port ${spec.port}` : `the ports in your jobs' output (${ports.join(', ')})`;
+      if (a.has('unknown') && !a.has('other') && !a.has('free')) throw new PreviewError(`I can't tell which program listens on ${which} on ${elsewhere.label}: that needs /proc (Linux) or lsof there.`);
+      if (a.has('other')) throw new PreviewError(`Something else listens on ${which} on ${elsewhere.label}, not one of your running background jobs in this workspace. Start the app as a background job (start_job) on a free port, listening on 127.0.0.1.`);
+      throw new PreviewError(`Nothing listens on ${which} on ${elsewhere.label} yet. The app must run as a background job (start_job) and listen on 127.0.0.1${spec.port !== undefined ? `:${spec.port}` : ''} there; check it with job_status.`);
     }
     throw new PreviewError(
       `${spec.port !== undefined ? `Port ${spec.port} isn't` : `None of the ports in your jobs' output (${ports.join(', ')}) is`} opened by one of your running background jobs in this workspace. The app must run as a background job (start_job) and listen on 127.0.0.1${spec.port !== undefined ? `:${spec.port}` : ''}; check it with job_status${process.platform === 'linux' ? ' (and that commands may use the network: previews need it)' : ''}.`,
@@ -191,8 +248,7 @@ export class PreviewManager {
     // Every so often: is her job still the one listening there? (Checked in the background.)
     if (this.#now() - e.checkedAt > RECHECK_MS && !e.checking) {
       e.checking = true;
-      const pid = e.jobs.pidOf(e.jobId);
-      void (pid ? this.#owns(pid, e.port) : Promise.resolve(false)).then((ok) => {
+      void this.#ownsNow(e.jobs.pidOf(e.jobId), e.port).then((ok) => {
         e.checking = false;
         e.checkedAt = this.#now();
         if (!ok) this.#drop(e.token);
@@ -212,7 +268,9 @@ export class PreviewManager {
 
   /** Forgets a preview and closes its open sockets. */
   #drop(token: string): boolean {
+    const e = this.#entries.get(token);
     const had = this.#entries.delete(token);
+    e?.release?.();
     const open = this.#sockets.get(token);
     this.#sockets.delete(token);
     for (const s of open ?? []) s.destroy();
@@ -249,12 +307,11 @@ export class PreviewManager {
     const target = safeTarget(m[2]);
     const request = target ? upgradeRequest(req.headers, entry.port, target) : undefined;
     if (!request) return refusePreviewUpgrade(socket, 400, 'Bad Request');
-    if (this.#ownPorts().includes(entry.port)) return refusePreviewUpgrade(socket, 403, 'Forbidden');
+    if (!entry.upstream && this.#ownPorts().includes(entry.port)) return refusePreviewUpgrade(socket, 403, 'Forbidden');
     const open = this.#sockets.get(entry.token) ?? new Set<Duplex>();
     if (open.size >= MAX_PREVIEW_SOCKETS) return refusePreviewUpgrade(socket, 429, 'Too Many Requests');
     // A socket stays open for long: check now that her job still owns the port.
-    const pid = entry.jobs.pidOf(entry.jobId);
-    const owned = pid ? await this.#owns(pid, entry.port).catch(() => false) : false;
+    const owned = await this.#ownsNow(entry.jobs.pidOf(entry.jobId), entry.port);
     if (!owned) {
       this.#drop(entry.token);
       return refusePreviewUpgrade(socket, 404, 'Not Found');
@@ -268,7 +325,7 @@ export class PreviewManager {
       clearTimeout(ends);
       open.delete(socket);
     });
-    joinUpgrade(socket, head, entry.port, request, (app) => {
+    joinUpgrade(socket, head, entry.upstream ?? entry.port, request, (app) => {
       open.add(app);
       app.once('close', () => open.delete(app));
     });
@@ -318,8 +375,20 @@ export class PreviewManager {
       return plain(res, 413, `Request body too large for a preview (max ${MAX_PREVIEW_BODY / 1024 / 1024} MB).`);
     }
     const headers = forwardHeaders(req.headers, entry.port, body.length);
+    // T179: an EventSource stream stays open like a socket: the same limits and the same check first.
+    const open = this.#sockets.get(entry.token) ?? new Set<Duplex>();
+    if (wantsEventStream(req.headers, method)) {
+      if (this.#ownPorts().includes(entry.port)) return plain(res, 403, 'Forbidden');
+      if (open.size >= MAX_PREVIEW_SOCKETS) return plain(res, 429, 'Too many open hot-reload connections for this preview.');
+      const pid = entry.jobs.pidOf(entry.jobId);
+      const owned = pid ? await this.#owns(pid, entry.port).catch(() => false) : false;
+      if (!owned || this.#entries.get(entry.token) !== entry) {
+        this.#drop(entry.token);
+        return plain(res, 404, 'This preview link has ended or never existed. Ask her for a new one.');
+      }
+    }
     await new Promise<void>((done) => {
-      const up = httpRequest({ host: '127.0.0.1', port: entry.port, method, path: rest, headers, setHost: false, timeout: 30_000, agent: false }, (r) => {
+      const up = httpRequest({ host: '127.0.0.1', port: entry.upstream ?? entry.port, method, path: rest, headers, setHost: false, timeout: 30_000, agent: false }, (r) => {
         const out: Record<string, string> = {};
         for (const [k, v] of Object.entries(r.headers)) {
           if (!BACK.has(k) || v === undefined) continue;
@@ -331,9 +400,48 @@ export class PreviewManager {
           else out.location = loc;
         }
         const type = (out['content-type'] ?? '').toLowerCase();
+        if (type.startsWith('text/event-stream')) {
+          // T179: a hot-reload stream: no idle time-out, headers at once, closed with the preview.
+          if (this.#entries.get(entry.token) !== entry) {
+            r.destroy();
+            plain(res, 404, 'This preview link has ended or never existed. Ask her for a new one.');
+            return done();
+          }
+          up.setTimeout(0);
+          const client = req.socket;
+          // The set as it is now (a socket may have opened one while this waited).
+          const live = this.#sockets.get(entry.token) ?? open;
+          this.#sockets.set(entry.token, live);
+          live.add(client);
+          const ends = setTimeout(() => client.destroy(), Math.max(0, entry.expiresAt - this.#now()));
+          ends.unref();
+          res.once('close', () => {
+            clearTimeout(ends);
+            live.delete(client);
+            r.destroy();
+          });
+          res.writeHead(r.statusCode ?? 200, { ...out, ...PREVIEW_HEADERS });
+          res.flushHeaders();
+          r.on('data', (c: Buffer) => res.write(c));
+          r.on('end', () => {
+            res.end();
+            done();
+          });
+          r.on('error', () => {
+            res.destroy();
+            done();
+          });
+          r.on('close', done);
+          return;
+        }
         const rewrite = !out['content-encoding'] && method !== 'HEAD' && (type.startsWith('text/html') || type.startsWith('text/css'));
         if (!rewrite) {
           res.writeHead(r.statusCode ?? 502, { ...out, ...PREVIEW_HEADERS });
+          // T181: an event stream (EventSource) may stay quiet for long: no idle limit, headers at once.
+          if (type.startsWith('text/event-stream')) {
+            up.setTimeout(0);
+            res.flushHeaders();
+          }
           let size = 0;
           r.on('data', (c: Buffer) => {
             size += c.length;
@@ -390,7 +498,7 @@ export class PreviewManager {
   }
 }
 
-const view = (e: Entry): Preview => ({ token: e.token, conversationId: e.conversationId, workspace: e.workspace, port: e.port, path: e.path, jobId: e.jobId, jobLabel: e.jobLabel, createdAt: e.createdAt, expiresAt: e.expiresAt });
+const view = (e: Entry): Preview => ({ token: e.token, conversationId: e.conversationId, workspace: e.workspace, port: e.port, path: e.path, jobId: e.jobId, jobLabel: e.jobLabel, createdAt: e.createdAt, expiresAt: e.expiresAt, ...(e.on ? { on: e.on } : {}) });
 
 /** The address of a preview inside Sara ("/preview/<token>/<path>"). */
 export const previewUrl = (p: Preview, path = p.path): string => `/preview/${p.token}/${cleanStartPath(path).slice(1)}`;

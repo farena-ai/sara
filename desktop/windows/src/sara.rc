@@ -22,9 +22,9 @@ BEGIN
     BLOCK "040904b0"
     BEGIN
       VALUE "CompanyName", "Backstage Coding"
-      VALUE "FileDescription", "Sara"
+      VALUE "FileDescription", "Noetrel"
       VALUE "FileVersion", SARA_APP_VERSION
-      VALUE "ProductName", "Sara"
+      VALUE "ProductName", "Noetrel"
       VALUE "ProductVersion", SARA_APP_VERSION
       VALUE "OriginalFilename", "Sara.exe"
     END
