@@ -30,6 +30,7 @@ import { fixRecipesOf } from './fix-recipes.ts';
 import { selfCodeOf, type ChangeStatus, type CodeChange } from './self-code.ts';
 import type { Settings } from './settings.ts';
 import { cleanChange, patchFor, SUPPORT_ALLOW, SUPPORT_HOURS, SupportError, supportOf, valueAt, type SupportLink } from './support.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const REPAIR_SCOPES = ['look', 'each', 'pass'] as const;
 export type RepairScope = (typeof REPAIR_SCOPES)[number];
@@ -201,6 +202,11 @@ export function stepShape(x: unknown, n: number): PlanStep {
   }
 }
 
+/** D1: the remote-repair tables (versioned: src/db-schema.ts). */
+const REMOTE_REPAIR_SCHEMA = defineSchema('remote-repair', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class RemoteRepair {
   readonly #db: DatabaseSync;
   readonly #sp: SupportLink;
@@ -214,7 +220,7 @@ export class RemoteRepair {
   constructor(o: { dataDir: string; messenger: Messenger; support: SupportLink; now: () => Date; deps: HelpedDeps }) {
     this.#db = new DatabaseSync(join(o.dataDir, 'remote-repair.db'));
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
-    this.#db.exec(SCHEMA);
+    ensureSchema(this.#db, REMOTE_REPAIR_SCHEMA);
     this.#sp = o.support;
     this.#m = o.messenger;
     this.#now = o.now;

@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, openSync, readSync, closeSync, fstatSync, constants } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { resolveInside } from '../tools/workspace.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export type FindingSource = 'security' | 'advisory' | 'sandbox' | 'contradiction' | 'threat' | 'redteam';
 export const FINDING_SOURCES: readonly FindingSource[] = ['security', 'advisory', 'sandbox', 'contradiction', 'threat', 'redteam'];
@@ -138,6 +139,38 @@ export function fingerprint(f: Pick<NewFinding, 'source' | 'rule' | 'file' | 'qu
   return createHash('sha256').update([workspace ?? '', f.source, f.rule, f.file ?? '', quote, extra].join('\u0000')).digest('hex').slice(0, 24);
 }
 
+/** D1: the security-findings tables (versioned: src/db-schema.ts). */
+const FINDINGS_SCHEMA = defineSchema('security-findings', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS findings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id INTEGER,
+    step INTEGER,
+    conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL,
+    workspace TEXT,
+    source TEXT NOT NULL,
+    origin TEXT NOT NULL DEFAULT 'code',
+    severity TEXT NOT NULL,
+    rule TEXT NOT NULL,
+    title TEXT NOT NULL,
+    file TEXT,
+    line INTEGER,
+    quote TEXT,
+    advice TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open',
+    reason TEXT,
+    fix_branch TEXT,
+    fix TEXT,
+    meta TEXT,
+    fingerprint TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS findings_ws ON findings(workspace, status);
+  CREATE INDEX IF NOT EXISTS findings_conv ON findings(conversation_id, id);
+  CREATE INDEX IF NOT EXISTS findings_run ON findings(run_id);
+  CREATE INDEX IF NOT EXISTS findings_fp ON findings(fingerprint);`);
+});
+
 export class FindingStore {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
@@ -147,34 +180,7 @@ export class FindingStore {
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS findings (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      run_id INTEGER,
-      step INTEGER,
-      conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL,
-      workspace TEXT,
-      source TEXT NOT NULL,
-      origin TEXT NOT NULL DEFAULT 'code',
-      severity TEXT NOT NULL,
-      rule TEXT NOT NULL,
-      title TEXT NOT NULL,
-      file TEXT,
-      line INTEGER,
-      quote TEXT,
-      advice TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'open',
-      reason TEXT,
-      fix_branch TEXT,
-      fix TEXT,
-      meta TEXT,
-      fingerprint TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS findings_ws ON findings(workspace, status);
-    CREATE INDEX IF NOT EXISTS findings_conv ON findings(conversation_id, id);
-    CREATE INDEX IF NOT EXISTS findings_run ON findings(run_id);
-    CREATE INDEX IF NOT EXISTS findings_fp ON findings(fingerprint);`);
+    ensureSchema(db, FINDINGS_SCHEMA);
   }
 
   #view(r: Row): Finding {

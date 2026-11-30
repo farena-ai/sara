@@ -26,6 +26,7 @@ import { policy } from './policy-profile.ts';
 import { importedOther, type Conversation, type StoredMessage } from './store.ts';
 import { learnDay, myDayOf } from './my-day.ts';
 import { spaceOf, type Space } from './work-profile.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const STYLE = { halfLifeDays: 45, heldAt: 0.5, fadeBelow: 0.35, retireBelow: 0.15, stated: 0.9, noteChars: 700, hoursMin: 20, hoursDays: 5, hoursShare: 0.6, seenKeepDays: 60 } as const;
 
@@ -202,14 +203,9 @@ const CHANNEL = /^(?:web|telegram|discord|plugin-[a-z0-9-]+)$/;
 const DAY = 86_400_000;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export class WorkingStyle {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-
-  constructor(app: AppContext, db: DatabaseSync) {
-    this.#app = app;
-    this.#db = db;
-    db.exec(`
+/** D1: the working style tables (versioned: src/db-schema.ts). */
+const WORKING_STYLE_SCHEMA = defineSchema('working-style', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS working_traits (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   side TEXT NOT NULL,
@@ -241,6 +237,16 @@ CREATE INDEX IF NOT EXISTS working_trait_evidence_trait ON working_trait_evidenc
 CREATE TABLE IF NOT EXISTS working_style_seen (message_id INTEGER PRIMARY KEY, conversation_id TEXT NOT NULL, side TEXT NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS working_style_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
+});
+
+export class WorkingStyle {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+
+  constructor(app: AppContext, db: DatabaseSync) {
+    this.#app = app;
+    this.#db = db;
+    ensureSchema(db, WORKING_STYLE_SCHEMA);
   }
 
   // ---- settings

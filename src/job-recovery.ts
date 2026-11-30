@@ -3,6 +3,7 @@ import type { AppContext } from './chat.ts';
 import type { Job, JobSpec } from './jobs.ts';
 import { recoveryScope } from './recovery-scope.ts';
 import { cleanBudget, type Budget } from './usage.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 export type JobIntent =
   | { kind: 'command'; command: string }
   | { kind: 'agent'; agent: 'claude' | 'grok'; task: string };
@@ -24,6 +25,13 @@ type Checkpoint = {
   timeoutMs: number;
   budget: Budget;
 };
+/** D1: the job recovery table (versioned: src/db-schema.ts). */
+const JOB_RECOVERY_SCHEMA = defineSchema('job-recovery', 1, (db) => {
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS job_recovery(job_id INTEGER PRIMARY KEY, payload TEXT, reason TEXT, updated_at TEXT NOT NULL)',
+  );
+});
+
 export class JobRecoveryStore {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
@@ -32,9 +40,7 @@ export class JobRecoveryStore {
     this.#app = app;
     this.#db = db;
     this.#scope = recoveryScope(db);
-    db.exec(
-      'CREATE TABLE IF NOT EXISTS job_recovery(job_id INTEGER PRIMARY KEY, payload TEXT, reason TEXT, updated_at TEXT NOT NULL)',
-    );
+    ensureSchema(db, JOB_RECOVERY_SCHEMA);
   }
   #context(id: number) {
     return `${this.#scope}:job:${id}:v1`;

@@ -68,6 +68,7 @@ import { analyze, type Entry } from './security/threat-graph.ts';
 import type { Conversation } from './store.ts';
 import { lessonText, normalizeMessage } from './triggers.ts';
 import { workspaceDir, workspacesBase } from './tools/workspace.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Settings (Settings → Skills & tools → Coding projects → Red-team before shipping)
@@ -209,21 +210,26 @@ interface Candidate {
 
 /** How long a reproduction waits for an answer to a break that was not a hang (see #patient). */
 const REPRO_WAIT_MS = 15_000;
+/** D1: the redteam tables (versioned: src/db-schema.ts). */
+const REDTEAM_SCHEMA = defineSchema('redteam', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS redteam_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace TEXT NOT NULL,
+    conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL,
+    run_id INTEGER,
+    status TEXT NOT NULL,
+    report TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS redteam_ws ON redteam_runs(workspace, id);`);
+});
+
 export class RedTeamStore {
   readonly #db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.#db = db;
-    db.exec(`CREATE TABLE IF NOT EXISTS redteam_runs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      workspace TEXT NOT NULL,
-      conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL,
-      run_id INTEGER,
-      status TEXT NOT NULL,
-      report TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS redteam_ws ON redteam_runs(workspace, id);`);
+    ensureSchema(db, REDTEAM_SCHEMA);
   }
   create(r: Omit<RedTeamReport, 'id'>): RedTeamReport {
     const now = new Date().toISOString();

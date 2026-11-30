@@ -12,6 +12,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext } from './chat.ts';
 import { en } from './i18n.ts';
 import { cleanRunPlan, type RunPlan, type RunRole, type RunStepPlan, type TeamRun } from './team-runs.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const RECIPE_KIND = 'sara-team-recipe';
 export const JOB = '{job}';
@@ -53,14 +54,9 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 type Row = Record<string, string | number | null>;
 
-export class TeamRecipes {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-
-  constructor(app: AppContext, db: DatabaseSync) {
-    this.#app = app;
-    this.#db = db;
-    db.exec(`CREATE TABLE IF NOT EXISTS team_recipes (
+/** D1: team recipes tables (versioned: src/db-schema.ts). */
+const TEAM_RECIPES_SCHEMA = defineSchema('team-recipes', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS team_recipes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
@@ -69,6 +65,16 @@ export class TeamRecipes {
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 )`);
+});
+
+export class TeamRecipes {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+
+  constructor(app: AppContext, db: DatabaseSync) {
+    this.#app = app;
+    this.#db = db;
+    ensureSchema(db, TEAM_RECIPES_SCHEMA);
   }
 
   #view(r: Row): TeamRecipe {

@@ -10,6 +10,7 @@ import type { AppContext } from './chat.ts';
 import { vaultKeyFor } from './chat.ts';
 import type { Memory, MemoryStore } from './memory.ts';
 import type { ProviderConfig } from './providers/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS memory_vectors (
@@ -144,6 +145,11 @@ export function turnEmbedTarget(app: AppContext): EmbedTarget | undefined {
   return app.toolMeaning?.resting ? undefined : embedTarget(app);
 }
 
+/** D1: memory vectors (versioned: src/db-schema.ts). */
+export const MEMORY_VECTORS_SCHEMA = defineSchema('embeddings', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class MemoryVectors {
   readonly #db: DatabaseSync;
   readonly #mem: MemoryStore;
@@ -156,7 +162,7 @@ export class MemoryVectors {
     this.#db = db;
     this.#mem = mem;
     this.#target = target;
-    db.exec(SCHEMA);
+    ensureSchema(db, MEMORY_VECTORS_SCHEMA);
   }
 
   #candidates(): Memory[] {

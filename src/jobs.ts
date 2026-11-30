@@ -17,6 +17,7 @@ import { billingOf, cleanBudget, overBudget, usageScope, type Budget, type Usage
 import type { ProviderConfig } from './providers/types.ts';
 import { RunRecorder, filesNamed } from './runs.ts';
 import { JobRecoveryStore, type JobIntent, type JobRecoveryView, type RestartReview } from './job-recovery.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /** 'budget': stopped cleanly at its token / $ budget (Phase 52; can be continued with more). */
 export type JobStatus = 'running' | 'ok' | 'failed' | 'stopped' | 'interrupted' | 'budget';
@@ -79,6 +80,23 @@ const TAIL = 4000;
 export const MAX_JOB_MS = 60 * 60_000;
 const MAX_RUNNING = 3;
 
+/** D1: the background jobs table (versioned: src/db-schema.ts). */
+const JOBS_SCHEMA = defineSchema('jobs', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id TEXT NOT NULL,
+    workspace TEXT NOT NULL,
+    label TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'command',
+    status TEXT NOT NULL,
+    exit_code INTEGER,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    tail TEXT NOT NULL DEFAULT '',
+    result TEXT
+  )`);
+});
+
 export class JobManager {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
@@ -94,19 +112,7 @@ export class JobManager {
   constructor(app: AppContext, db: DatabaseSync) {
     this.#app = app;
     this.#db = db;
-    db.exec(`CREATE TABLE IF NOT EXISTS jobs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      conversation_id TEXT NOT NULL,
-      workspace TEXT NOT NULL,
-      label TEXT NOT NULL,
-      kind TEXT NOT NULL DEFAULT 'command',
-      status TEXT NOT NULL,
-      exit_code INTEGER,
-      started_at TEXT NOT NULL,
-      ended_at TEXT,
-      tail TEXT NOT NULL DEFAULT '',
-      result TEXT
-    )`);
+    ensureSchema(db, JOBS_SCHEMA);
     this.#recovery = new JobRecoveryStore(app, db);
     // Jobs that were running when the server stopped did not finish.
     db.prepare("UPDATE jobs SET status = 'interrupted', ended_at = ? WHERE status = 'running'").run(app.now().toISOString());

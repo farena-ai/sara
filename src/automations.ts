@@ -37,6 +37,7 @@ import { calendarEvents, hasCalendar, type TodayEvent } from './today.ts';
 import { createFillDocumentTool, findForm } from './tools/fill-document.ts';
 import { timeOf } from './tools/work.ts';
 import type { Permission, Tool, ToolContext } from './tools/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const AUTOMATION = { max: 50, keepRuns: 50, failPause: 3, lateMs: 12 * 3600_000, calendarEveryMs: 5 * 60_000, taskTokens: 40_000, taskMinutes: 15, seenRing: 100 } as const;
 export const EVERY = ['day', 'weekdays', 'week', 'month'] as const;
@@ -395,19 +396,9 @@ interface RunCtx {
   allowed?: number;
 }
 
-export class Automations {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-  readonly #o: AutomationOptions;
-  readonly #running = new Set<number>();
-  readonly #work = new Set<Promise<unknown>>();
-  #calBusy = false;
-
-  constructor(app: AppContext, db: DatabaseSync = app.store.db, o: AutomationOptions = {}) {
-    this.#app = app;
-    this.#db = db;
-    this.#o = o;
-    db.exec(`
+/** D1: automations and their runs (versioned: src/db-schema.ts). */
+export const AUTOMATIONS_SCHEMA = defineSchema('automations', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS automations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -440,8 +431,23 @@ CREATE TABLE IF NOT EXISTS automation_runs (
 );
 CREATE INDEX IF NOT EXISTS automation_runs_a ON automation_runs (automation_id, id);
 `);
-    // V3.2: a replayed run points at the run whose input it reused.
-    if (!(db.prepare('PRAGMA table_info(automation_runs)').all() as { name: string }[]).some((c) => c.name === 'replay_of')) db.exec('ALTER TABLE automation_runs ADD COLUMN replay_of INTEGER');
+  // V3.2: a replayed run points at the run whose input it reused.
+  if (!(db.prepare('PRAGMA table_info(automation_runs)').all() as { name: string }[]).some((c) => c.name === 'replay_of')) db.exec('ALTER TABLE automation_runs ADD COLUMN replay_of INTEGER');
+});
+
+export class Automations {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+  readonly #o: AutomationOptions;
+  readonly #running = new Set<number>();
+  readonly #work = new Set<Promise<unknown>>();
+  #calBusy = false;
+
+  constructor(app: AppContext, db: DatabaseSync = app.store.db, o: AutomationOptions = {}) {
+    this.#app = app;
+    this.#db = db;
+    this.#o = o;
+    ensureSchema(db, AUTOMATIONS_SCHEMA);
     // A restart ends what was running (a run waiting for an OK keeps waiting).
     db.prepare("UPDATE automation_runs SET outcome = 'failed', summary = 'interrupted by a restart', ended_at = at WHERE outcome = 'running'").run();
   }

@@ -24,6 +24,7 @@ import { careCheckedIn, careTick } from './caregiver.ts';
 import { setHealthTerms } from './health-terms.ts';
 import { en, trOwner } from './i18n.ts';
 import { zonedParts, zonedToUtc } from './planner.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const NOT_ADVICE = 'Your own log, not medical advice. Ask a doctor or pharmacist about anything here.';
 
@@ -114,6 +115,11 @@ export interface HealthBind {
   checkedIn?: (status: CheckinStatus) => void;
 }
 
+/** D1: the health log's items (health.db) (versioned: src/db-schema.ts). */
+const HEALTH_LOG_SCHEMA = defineSchema('health-log', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS items (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, at TEXT NOT NULL, data BLOB NOT NULL); CREATE INDEX IF NOT EXISTS items_kind_at ON items (kind, at);');
+});
+
 export class HealthLog {
   readonly dir: string;
   readonly #db: DatabaseSync;
@@ -132,7 +138,8 @@ export class HealthLog {
     }
     this.#key = Buffer.from(readFileSync(kf, 'utf8').trim(), 'base64');
     this.#db = new DatabaseSync(join(this.dir, 'health.db'));
-    this.#db.exec('PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS items (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, at TEXT NOT NULL, data BLOB NOT NULL); CREATE INDEX IF NOT EXISTS items_kind_at ON items (kind, at);');
+    this.#db.exec('PRAGMA journal_mode = WAL;');
+    ensureSchema(this.#db, HEALTH_LOG_SCHEMA);
     this.#terms();
   }
 

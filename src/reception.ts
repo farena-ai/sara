@@ -28,6 +28,7 @@ import { cleanOrigins } from './other-apps.ts';
 import { minorSexualMatch } from './safety.ts';
 import type { Conversation } from './store.ts';
 import { bookingFor, whenText } from './workapps/booking.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export interface ReceptionSettings {
   on: boolean;
@@ -216,19 +217,24 @@ export function topicOf(question: string, hits: number, facts: string): Topic {
 
 type Row = Record<string, unknown>;
 
+/** D1: the reception tables (versioned: src/db-schema.ts). */
+const RECEPTION_SCHEMA = defineSchema('reception', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS reception_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS reception_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, question TEXT NOT NULL, kind TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS reception_approved (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL, lang TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, log_id INTEGER);
+    CREATE TABLE IF NOT EXISTS reception_followups (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, chat TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL, outcome TEXT NOT NULL DEFAULT '');`);
+  // W3.5: older logs gain the reply, the visitor page and the language.
+  const cols = new Set((db.prepare('PRAGMA table_info(reception_log)').all() as Row[]).map((r) => String(r.name)));
+  for (const c of ['reply', 'chat', 'lang']) if (!cols.has(c)) db.exec(`ALTER TABLE reception_log ADD COLUMN ${c} TEXT NOT NULL DEFAULT ''`);
+});
+
 export class ReceptionStore {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS reception_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS reception_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, question TEXT NOT NULL, kind TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS reception_approved (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL, lang TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, log_id INTEGER);
-      CREATE TABLE IF NOT EXISTS reception_followups (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, chat TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL, outcome TEXT NOT NULL DEFAULT '');`);
-    // W3.5: older logs gain the reply, the visitor page and the language.
-    const cols = new Set((db.prepare('PRAGMA table_info(reception_log)').all() as Row[]).map((r) => String(r.name)));
-    for (const c of ['reply', 'chat', 'lang']) if (!cols.has(c)) db.exec(`ALTER TABLE reception_log ADD COLUMN ${c} TEXT NOT NULL DEFAULT ''`);
+    ensureSchema(db, RECEPTION_SCHEMA);
   }
   #get(key: string): string | undefined {
     const r = this.#db.prepare('SELECT value FROM reception_state WHERE key = ?').get(key) as Row | undefined;

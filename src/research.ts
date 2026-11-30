@@ -45,6 +45,7 @@ import type { RoutePurpose } from './settings.ts';
 import { guardedGet, type GuardedGetSeams } from './tools/builtin.ts';
 import { runSearch, type SearchResult } from './tools/search.ts';
 import { isBotWall } from './web-guard.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /** Test seams only (never set by the app): where a checked page address connects; retry pace; page timeout. */
 export const researchDeps: { seams?: GuardedGetSeams; retryMs?: number; fetchTimeoutMs?: number } = {};
@@ -424,6 +425,25 @@ const safeDecode = (s: string) => {
 };
 const pick = <T extends number>(list: readonly T[], v: unknown, fallback: T): T => ((list as readonly number[]).includes(Number(v)) ? (Number(v) as T) : fallback);
 
+/** D1: the research tables (versioned: src/db-schema.ts). */
+const RESEARCH_SCHEMA = defineSchema('research', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS research_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, status TEXT NOT NULL, plan TEXT NOT NULL,
+    searched TEXT NOT NULL DEFAULT '[]', report TEXT, report_doc INTEGER, cut TEXT, error TEXT,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS research_sources (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER NOT NULL, n INTEGER, step INTEGER NOT NULL, url TEXT NOT NULL,
+    title TEXT NOT NULL, status TEXT NOT NULL, reason TEXT, detail TEXT, chars INTEGER NOT NULL DEFAULT 0, text TEXT, at TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS research_sources_run ON research_sources(run_id);`);
+  // 3.1.2: additive columns (a run's checkpoint, budget and progress; a source's summary).
+  const add = (table: string, cols: [string, string][]) => {
+    const have = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as Row[]).map((r) => String(r.name)));
+    for (const [c, type] of cols) if (!have.has(c)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${c} ${type}`);
+  };
+  add('research_runs', [['goal', "TEXT NOT NULL DEFAULT 'report'"], ['conv', 'TEXT'], ['budget', 'TEXT'], ['progress', 'TEXT'], ['queue', "TEXT NOT NULL DEFAULT '[]'"], ['pause', 'TEXT'], ['tokens', 'INTEGER NOT NULL DEFAULT 0'], ['elapsed_ms', 'INTEGER NOT NULL DEFAULT 0'], ['mode', "TEXT NOT NULL DEFAULT 'full'"], ['topic_id', 'INTEGER'], ['reach', 'TEXT'], ['queue_pos', 'INTEGER']]);
+  add('research_sources', [['via', "TEXT NOT NULL DEFAULT 'page'"], ['summary', 'TEXT']]);
+});
+
 export class Research {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
@@ -433,21 +453,7 @@ export class Research {
   constructor(app: AppContext, db: DatabaseSync) {
     this.#app = app;
     this.#db = db;
-    db.exec(`CREATE TABLE IF NOT EXISTS research_runs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, status TEXT NOT NULL, plan TEXT NOT NULL,
-      searched TEXT NOT NULL DEFAULT '[]', report TEXT, report_doc INTEGER, cut TEXT, error TEXT,
-      created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS research_sources (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER NOT NULL, n INTEGER, step INTEGER NOT NULL, url TEXT NOT NULL,
-      title TEXT NOT NULL, status TEXT NOT NULL, reason TEXT, detail TEXT, chars INTEGER NOT NULL DEFAULT 0, text TEXT, at TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS research_sources_run ON research_sources(run_id);`);
-    // 3.1.2: additive columns (a run's checkpoint, budget and progress; a source's summary).
-    const add = (table: string, cols: [string, string][]) => {
-      const have = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as Row[]).map((r) => String(r.name)));
-      for (const [c, type] of cols) if (!have.has(c)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${c} ${type}`);
-    };
-    add('research_runs', [['goal', "TEXT NOT NULL DEFAULT 'report'"], ['conv', 'TEXT'], ['budget', 'TEXT'], ['progress', 'TEXT'], ['queue', "TEXT NOT NULL DEFAULT '[]'"], ['pause', 'TEXT'], ['tokens', 'INTEGER NOT NULL DEFAULT 0'], ['elapsed_ms', 'INTEGER NOT NULL DEFAULT 0'], ['mode', "TEXT NOT NULL DEFAULT 'full'"], ['topic_id', 'INTEGER'], ['reach', 'TEXT'], ['queue_pos', 'INTEGER']]);
-    add('research_sources', [['via', "TEXT NOT NULL DEFAULT 'page'"], ['summary', 'TEXT']]);
+    ensureSchema(db, RESEARCH_SCHEMA);
     // After a restart: a plan being drafted gets the simple plan; a working run is paused at its
     // last checkpoint (resumeInterrupted() picks it up; Resume does too).
     for (const r of db.prepare(`SELECT id, question FROM research_runs WHERE status = 'planning'`).all() as Row[]) {

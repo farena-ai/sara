@@ -134,10 +134,7 @@ export interface Settings {
   exclusivity?: Partial<import('./exclusivity.ts').Exclusivity>;
   /** T59 and before: Check her edits (src/diagnostics.ts preciseSettings; read and checked there). */
   precise?: { checks?: Partial<import('./diagnostics.ts').PreciseSettings['checks']>; refs?: Partial<import('./diagnostics.ts').PreciseSettings['refs']> };
-  /** T53: look in her memory and on the web before she answers a factual question (default 'auto'). */
-  lookFirst?: 'auto' | 'offer' | 'off';
-  /** F12 (src/grok-search.ts): the Grok subscription may use its own web and X search instead of hers (off by default). */
-  grokWebSearch?: boolean;
+  // D3: lookFirst (T53) and grokWebSearch (F12) are declared by their own src/features/<name>.ts.
   /** T77: Suggest my next message (src/next-ask.ts): every chat, project chats only (default) or off; `paid` = also on a model that charges per use. */
   nextAsk?: { mode?: 'on' | 'projects' | 'off'; paid?: boolean };
   /** Model tests (src/model-tests.ts): `autoNew` tests new models on the owner's own hardware after a list refresh (off by default). */

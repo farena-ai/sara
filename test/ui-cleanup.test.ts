@@ -16,6 +16,7 @@ import { MomentsStore, MomentsWorker } from '../src/moments.ts';
 import { Scrapbook } from '../src/scrapbook.ts';
 import { createSaraServer } from '../src/server.ts';
 import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
+import { navModule } from './web-nav.ts';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const PNG2 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
@@ -133,14 +134,15 @@ const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
 const app = ['app.js', 'settings-nav.js', 'tours.js', 'setup-wizard.js'].map((f) => readFileSync(join(ROOT, 'web', f), 'utf8')).join('\n');
 const nav = readFileSync(join(ROOT, 'web', 'nav.js'), 'utf8');
 
-test('sidebar: every place keeps its button id, More holds the rest, her and Settings/Help sit below', () => {
+test('sidebar: every place keeps its button id, More holds the rest, her and Settings/Help sit below', async () => {
   assert.match(html, /<link rel="stylesheet" href="\/style.css">\s*<link rel="stylesheet" href="\/ui-tidy.css">/);
   for (const id of ['open-today', 'open-planner', 'open-memory', 'open-library', 'open-scrapbook', 'open-moments', 'open-story', 'open-team', 'open-sara', 'open-settings', 'open-help', 'side-more', 'side-more-menu', 'side-pinned', 'toggle-sidebar', 'team-dot']) assert.match(html, new RegExp(`id="${id}"`), id);
   const dests = [...html.matchAll(/class="side-dest" data-dest="(\w+)"/g)].map((m) => m[1]);
-  const listed = /export const DESTS = \[([^\]]+)\]/.exec(nav)![1].match(/\w+/g);
-  assert.deepEqual(dests, listed, 'nav.js lists every place in the page');
+  // D3: the lists are made with the features' places (web/features.js), so they are read as values.
+  const navM = await navModule();
+  assert.deepEqual(dests, navM.DESTS, 'nav.js lists every place in the page');
   // V3 (docs/ops/V3_DESIGN.md §2): Add-ons became a place, pinned on new devices.
-  assert.match(nav, /export const DEFAULT_PINS = \['today', 'planner', 'calendar', 'library', 'addons', 'moments'\]/);
+  assert.deepEqual(navM.DEFAULT_PINS, ['today', 'planner', 'calendar', 'library', 'addons', 'moments']);
   // The More button says what it does; icon-only buttons have names.
   assert.match(html, /id="side-more"[^>]*aria-expanded="false"[^>]*aria-controls="side-more-menu"/);
   assert.match(html, /id="open-help"[^>]*aria-label="Help"/);

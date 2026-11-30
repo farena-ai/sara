@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Store } from './store.ts';
 import type { Tool } from './tools/types.ts';
 import { str, ToolError } from './tools/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type ScrapKind = 'moment' | 'joke' | 'photo';
 
@@ -36,26 +37,31 @@ const toEntry = (r: Row): ScrapEntry => ({
   createdAt: String(r.created_at),
 });
 
+/** D1: the scrapbook tables (versioned: src/db-schema.ts). */
+const SCRAPBOOK_SCHEMA = defineSchema('scrapbook', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS scrapbook (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    text TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    conversation_id TEXT,
+    message_id INTEGER,
+    image TEXT,
+    added_by TEXT NOT NULL DEFAULT 'owner',
+    created_at TEXT NOT NULL
+  )`);
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS scrapbook_msg ON scrapbook(message_id, kind) WHERE message_id IS NOT NULL');
+  // Photos taken out of the scrapbook only ("Remove from scrapbook"): the messages keep them.
+  db.exec('CREATE TABLE IF NOT EXISTS scrapbook_hidden (image TEXT PRIMARY KEY, hidden_at TEXT NOT NULL)');
+});
+
 export class Scrapbook {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS scrapbook (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      kind TEXT NOT NULL,
-      text TEXT NOT NULL,
-      note TEXT NOT NULL DEFAULT '',
-      conversation_id TEXT,
-      message_id INTEGER,
-      image TEXT,
-      added_by TEXT NOT NULL DEFAULT 'owner',
-      created_at TEXT NOT NULL
-    )`);
-    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS scrapbook_msg ON scrapbook(message_id, kind) WHERE message_id IS NOT NULL');
-    // Photos taken out of the scrapbook only ("Remove from scrapbook"): the messages keep them.
-    db.exec('CREATE TABLE IF NOT EXISTS scrapbook_hidden (image TEXT PRIMARY KEY, hidden_at TEXT NOT NULL)');
+    ensureSchema(db, SCRAPBOOK_SCHEMA);
   }
 
   add(e: { kind: ScrapKind; text: string; note?: string; conversationId?: string | null; messageId?: number | null; image?: string | null; addedBy?: 'owner' | 'sara' }): ScrapEntry {

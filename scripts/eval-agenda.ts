@@ -42,6 +42,8 @@ const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) 
 
 function say(text: string): number {
   const m = app.store.addMessage(conv.id, 'user', text);
+  // As the owner's own chat turn does (src/owner-evidence.ts): only his direct messages feed her agenda.
+  app.store.markDirectOwnerMessage(m.id);
   agenda.planNew();
   return m.id;
 }
@@ -71,7 +73,9 @@ for (let week = 0; week < 30; week++) {
         // He answers most of her messages an hour later.
         if (rand() < 0.85) {
           clock.now = new Date(clock.now.getTime() + 3_600_000 - 1);
-          app.store.addMessage(conv.id, 'user', 'It went fine, thanks for asking!');
+          // She writes in the conversation she chose (sentConversation); he answers there.
+          const to = res.itemId ? agenda.store.items().find((x) => x.id === res.itemId)?.sentConversation : undefined;
+          app.store.markDirectOwnerMessage(app.store.addMessage(to ?? conv.id, 'user', 'It went fine, thanks for asking!').id);
         }
       }
     }
@@ -91,7 +95,7 @@ for (const e of expected) {
   if (!it) continue;
   planned++;
   if (it.status === 'sent' || it.status === 'done') {
-    const sentAt = app.store.messages(conv.id).find((m) => m.id === it.messageId)?.createdAt ?? '';
+    const sentAt = app.store.messages(it.sentConversation ?? conv.id).find((m) => m.id === it.messageId)?.createdAt ?? '';
     if (sentAt.slice(0, 10) === e.day) rightDay++;
     else if (sentAt.slice(0, 10) === addDays(e.day, 1)) nextDay++;
     else wrong.push({ item: it.what, expected: e.day, sent: sentAt });

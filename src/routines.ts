@@ -33,6 +33,7 @@ import { reviewSettings } from './review.ts';
 import { GITHUB_VAULT } from './tools/coding.ts';
 import { watchSettings } from './issues.ts';
 import type { Tool } from './tools/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const ENGINES = ['briefing', 'review', 'reminder', 'leaveBy', 'githubWatch', 'ciWatch', 'loop', 'safetyWeekly'] as const;
 export type Engine = (typeof ENGINES)[number];
@@ -197,6 +198,11 @@ export class RoutineError extends Error {
 
 // ------------------------------------------------------------------ the gallery
 
+/** D1: the routines tables (versioned: src/db-schema.ts). */
+const ROUTINES_SCHEMA = defineSchema('routines', 1, (db) => {
+  db.exec(SQL);
+});
+
 export class Routines {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
@@ -206,7 +212,7 @@ export class Routines {
     this.#app = app;
     this.#db = db;
     this.#dir = dir;
-    db.exec(SQL);
+    ensureSchema(db, ROUTINES_SCHEMA);
   }
 
   #T(text: string, params?: Record<string, unknown>): string {

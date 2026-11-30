@@ -15,7 +15,7 @@ html.shell .offv { top: var(--titlebar, 0px); }
 .offv-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s-3);
   padding: max(10px, env(safe-area-inset-top)) 16px 10px;
   background: color-mix(in srgb, var(--warn) 18%, var(--surface-1));
   border-bottom: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line));
@@ -25,26 +25,26 @@ html.shell .offv { top: var(--titlebar, 0px); }
 .offv button { font: inherit; color: inherit; cursor: pointer; }
 .offv-retry, .offv-small, .offv-back {
   min-height: 36px;
-  padding: 0 14px;
+  padding: 0 var(--s-35);
   border: 1px solid var(--line);
   border-radius: var(--r-2, 8px);
   background: var(--surface-1);
 }
-.offv-small { min-height: 30px; padding: 0 10px; font-size: 13px; }
-.offv .primary { min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--r-2, 8px); background: var(--btn-fill); color: var(--on-btn); font-weight: 600; }
+.offv-small { min-height: 30px; padding: 0 var(--s-25); font-size: 13px; }
+.offv .primary { min-height: 40px; padding: 0 var(--s-4); border: 0; border-radius: var(--r-2, 8px); background: var(--btn-fill); color: var(--on-btn); font-weight: 600; }
 .offv-small.primary { min-height: 30px; }
 .offv-retry:disabled { opacity: 0.6; cursor: default; }
 .offv button:focus-visible, .offv-input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .offv-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 300px) 1fr; }
-.offv-side { overflow: auto; padding: 12px; border-right: 1px solid var(--line); background: var(--surface-1); }
-.offv-h { margin: 14px 6px 6px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
-.offv-h-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.offv-h-row .offv-small { margin-top: 8px; }
+.offv-side { overflow: auto; padding: var(--s-3); border-right: 1px solid var(--line); background: var(--surface-1); }
+.offv-h { margin: var(--s-35) var(--s-15) var(--s-15); font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
+.offv-h-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.offv-h-row .offv-small { margin-top: var(--s-2); }
 .offv-list { list-style: none; margin: 0; padding: 0; }
 .offv-item {
   display: block;
   width: 100%;
-  padding: 8px 10px;
+  padding: var(--s-2) var(--s-25);
   border: 0;
   border-radius: var(--r-2, 8px);
   background: none;
@@ -56,27 +56,27 @@ html.shell .offv { top: var(--titlebar, 0px); }
 .offv-item:hover { background: var(--surface-2); }
 .offv-item.on { background: var(--surface-3); font-weight: 600; }
 .offv-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.offv-pane-head { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.offv-pane-head { display: flex; align-items: center; gap: var(--s-25); padding: var(--s-25) var(--s-4); border-bottom: 1px solid var(--line); }
 .offv-back { display: none; }
 .offv-title { margin: 0; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.offv-msgs { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-.offv-muted { color: var(--text-2); margin: 10px 6px; }
-.offv-center { text-align: center; margin: 24px auto; max-width: 460px; }
-.offv-msg { max-width: min(720px, 86%); padding: 8px 12px; border-radius: 14px; background: var(--surface-1); border: 1px solid var(--line); }
+.offv-msgs { flex: 1; overflow: auto; padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-25); }
+.offv-muted { color: var(--text-2); margin: var(--s-25) var(--s-15); }
+.offv-center { text-align: center; margin: var(--s-6) auto; max-width: 460px; }
+.offv-msg { max-width: min(720px, 86%); padding: var(--s-2) var(--s-3); border-radius: 14px; background: var(--surface-1); border: 1px solid var(--line); }
 .offv-msg.user { align-self: flex-end; background: color-mix(in srgb, var(--accent) 16%, var(--surface-1)); }
 .offv-msg.waiting { border-style: dashed; border-color: color-mix(in srgb, var(--warn) 60%, var(--line)); background: var(--surface-1); }
 .offv-msg.refused { border-color: var(--danger); }
 /* V5.6: the phone's own small model answered while the server is away. */
 .offv-msg.offline-answer { border-style: dashed; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .offv-thinking { align-self: flex-start; margin: 0; font-style: italic; }
-.offv-who { font-size: 12px; font-weight: 600; color: var(--text-3); margin-bottom: 2px; }
+.offv-who { font-size: 12px; font-weight: 600; color: var(--text-3); margin-bottom: var(--s-05); }
 .offv-text, .offv-note { white-space: pre-wrap; overflow-wrap: anywhere; }
-.offv-note { padding: 4px 2px; }
-.offv-wait { margin-top: 4px; font-size: 12px; color: var(--text-2); }
+.offv-note { padding: var(--s-1) var(--s-05); }
+.offv-wait { margin-top: var(--s-1); font-size: 12px; color: var(--text-2); }
 .offv-msg.refused .offv-wait { color: var(--danger); }
-.offv-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.offv-compose { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface-1); }
-.offv-input { flex: 1 1 240px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-2, 8px); background: var(--surface-0); color: var(--text-1); font: inherit; resize: vertical; }
+.offv-acts { display: flex; flex-wrap: wrap; gap: var(--s-15); margin-top: var(--s-15); }
+.offv-compose { display: flex; gap: var(--s-2); align-items: flex-end; flex-wrap: wrap; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface-1); }
+.offv-input { flex: 1 1 240px; min-width: 0; padding: var(--s-2) var(--s-25); border: 1px solid var(--line); border-radius: var(--r-2, 8px); background: var(--surface-0); color: var(--text-1); font: inherit; resize: vertical; }
 .offv-title-input { flex-basis: 100%; }
 .offv-msg .offv-input { width: 100%; min-width: 260px; }
 /* Phones: the list, then one chat or note with Back. */
@@ -97,7 +97,7 @@ html.shell .offv { top: var(--titlebar, 0px); }
   transform: translateX(-50%);
   z-index: 2147483001;
   max-width: calc(100vw - 32px);
-  padding: 10px 16px;
+  padding: var(--s-25) var(--s-4);
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface-2);
@@ -108,16 +108,16 @@ html.shell .offv { top: var(--titlebar, 0px); }
 .offv-note-pop[hidden] { display: none; }
 /* Phones: above the message box and the bottom bar. */
 @media (max-width: 799px) { .offv-note-pop { bottom: calc(140px + env(safe-area-inset-bottom)); } }
-.offv-note-pop .offv-small { margin-left: 10px; }
+.offv-note-pop .offv-small { margin-left: var(--s-25); }
 
 /* R9: Today's snapshot and shopping mode (web/offline-view.js). */
-.offv-greet { font-size: 1.15em; font-weight: 600; color: var(--text-1); margin: 4px 0 8px; }
-.offv-tile { border: 1px solid var(--line); border-radius: var(--r-card, 12px); background: var(--surface-1); padding: 8px 12px; margin: 0 0 8px; }
-.offv-tile-h { margin: 0 0 4px; font-size: 1em; color: var(--text-1); }
-.offv-tile-list { margin: 0; padding-left: 18px; color: var(--text-1); }
+.offv-greet { font-size: 1.15em; font-weight: 600; color: var(--text-1); margin: var(--s-1) 0 var(--s-2); }
+.offv-tile { border: 1px solid var(--line); border-radius: var(--r-card, 12px); background: var(--surface-1); padding: var(--s-2) var(--s-3); margin: 0 0 var(--s-2); }
+.offv-tile-h { margin: 0 0 var(--s-1); font-size: 1em; color: var(--text-1); }
+.offv-tile-list { margin: 0; padding-left: var(--s-5); color: var(--text-1); }
 .offv-tile-list li { overflow-wrap: anywhere; }
-.offv-shop-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.offv-shop-item { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-card, 12px); background: var(--surface-1); }
+.offv-shop-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-1); }
+.offv-shop-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-25); min-height: 48px; padding: var(--s-15) var(--s-25); border: 1px solid var(--line); border-radius: var(--r-card, 12px); background: var(--surface-1); }
 .offv-shop-item input { width: 24px; height: 24px; flex: 0 0 auto; accent-color: var(--accent); }
 .offv-shop-label { flex: 1 1 0; min-width: 0; font-size: 1.05em; color: var(--text-1); overflow-wrap: anywhere; cursor: pointer; }
 .offv-shop-item.done .offv-shop-label { text-decoration: line-through; color: var(--text-2); }

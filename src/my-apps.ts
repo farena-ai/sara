@@ -21,6 +21,7 @@ import { HttpError, readJson, readRaw, send } from './http.ts';
 import { en, enf } from './i18n.ts';
 import { SHARE_EXPIRY } from './share.ts';
 import { isCanvasToken, serveCanvas } from './canvas.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const APP_LIMITS = {
   files: 60,
@@ -139,6 +140,13 @@ const OPEN = new Map<string, MyApps>();
 const token = () => randomBytes(16).toString('base64url');
 const KEY_RE = /^[A-Za-z0-9._-]{1,64}$/;
 
+/** D1: my apps' tables (apps.db) (versioned: src/db-schema.ts). */
+const MY_APPS_SCHEMA = defineSchema('my-apps', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS apps (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created TEXT NOT NULL, updated TEXT NOT NULL, current INTEGER NOT NULL, open_token TEXT NOT NULL UNIQUE, share_token TEXT UNIQUE, share_until TEXT);
+    CREATE TABLE IF NOT EXISTS versions (app_id INTEGER NOT NULL, n INTEGER NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL, files TEXT NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY (app_id, n));
+    CREATE TABLE IF NOT EXISTS data (app_id INTEGER NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (app_id, key));`);
+});
+
 export class MyApps {
   readonly dir: string;
   readonly space: string;
@@ -151,10 +159,8 @@ export class MyApps {
     this.#now = now;
     mkdirSync(this.dir, { recursive: true });
     this.#db = new DatabaseSync(join(this.dir, 'apps.db'));
-    this.#db.exec(`PRAGMA journal_mode = WAL;
-      CREATE TABLE IF NOT EXISTS apps (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created TEXT NOT NULL, updated TEXT NOT NULL, current INTEGER NOT NULL, open_token TEXT NOT NULL UNIQUE, share_token TEXT UNIQUE, share_until TEXT);
-      CREATE TABLE IF NOT EXISTS versions (app_id INTEGER NOT NULL, n INTEGER NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL, files TEXT NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY (app_id, n));
-      CREATE TABLE IF NOT EXISTS data (app_id INTEGER NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (app_id, key));`);
+    this.#db.exec('PRAGMA journal_mode = WAL;');
+    ensureSchema(this.#db, MY_APPS_SCHEMA);
   }
 
   /** The apps of a space folder (one instance per folder in this process). */

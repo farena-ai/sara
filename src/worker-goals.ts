@@ -22,6 +22,8 @@ import { localDate } from './memory-worker.ts';
 import { dayStartUtc } from './planner.ts';
 import { weekSlot } from './workforce.ts';
 import type { Worker, WorkerJob, Workers } from './workers.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
+import { WORKERS_SCHEMA } from './workers.ts';
 
 export const GOALS = { maxGoals: 24, maxChain: 4, maxDepth: 5, maxSuggestions: 10, maxPlanItems: 30 } as const;
 export type GoalKind = 'jobs' | 'number';
@@ -106,16 +108,9 @@ const PROGRESS_RE = /^\s*PROGRESS:\s*(-?\d+(?:[.,]\d+)?)\s*$/gim;
 const NEXT_RE = /^\s*NEXT:\s*(.{3,160})$/gim;
 const money = (usd: number) => `$${usd < 0.01 && usd > 0 ? usd.toFixed(3) : usd.toFixed(2)}`;
 
-export class WorkerGoals {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-  readonly #wk: Workers;
-
-  constructor(app: AppContext, db: DatabaseSync, workers: Workers) {
-    this.#app = app;
-    this.#db = db;
-    this.#wk = workers;
-    db.exec(`
+/** D1: the worker goals tables (versioned: src/db-schema.ts). */
+const WORKER_GOALS_SCHEMA = defineSchema('worker-goals', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS worker_goals (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   worker_id INTEGER NOT NULL,
@@ -144,9 +139,21 @@ CREATE TABLE IF NOT EXISTS worker_plans (
 );
 CREATE TABLE IF NOT EXISTS worker_goal_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
-    const cols = new Set((db.prepare('PRAGMA table_info(worker_jobs)').all() as { name: string }[]).map((c) => c.name));
-    if (!cols.has('goal_id')) db.exec('ALTER TABLE worker_jobs ADD COLUMN goal_id INTEGER');
-    if (!cols.has('from_job')) db.exec('ALTER TABLE worker_jobs ADD COLUMN from_job INTEGER');
+  const cols = new Set((db.prepare('PRAGMA table_info(worker_jobs)').all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has('goal_id')) db.exec('ALTER TABLE worker_jobs ADD COLUMN goal_id INTEGER');
+  if (!cols.has('from_job')) db.exec('ALTER TABLE worker_jobs ADD COLUMN from_job INTEGER');
+}, { after: () => [WORKERS_SCHEMA] });
+
+export class WorkerGoals {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+  readonly #wk: Workers;
+
+  constructor(app: AppContext, db: DatabaseSync, workers: Workers) {
+    this.#app = app;
+    this.#db = db;
+    this.#wk = workers;
+    ensureSchema(db, WORKER_GOALS_SCHEMA);
   }
 
   #now(): Date {

@@ -35,6 +35,7 @@ import { distinctWords } from './common-words.ts';
 import { slugify, uniqueName } from './skills.ts';
 import { guardedGet, type GuardedGetSeams } from './tools/builtin.ts';
 import { runSearch } from './tools/search.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /** Test seams only (never set by the app): where a checked address connects; the pause between site pages. */
 export const learnDeps: { seams?: GuardedGetSeams; delayMs?: number; retryMs?: number } = {};
@@ -259,6 +260,22 @@ interface ReadPage {
   at: string;
 }
 
+/** D1: the learning topics and runs (versioned: src/db-schema.ts). */
+const LEARN_SCHEMA = defineSchema('learn', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS learn_topics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, subject TEXT NOT NULL, site TEXT, depth TEXT NOT NULL,
+    refresh TEXT NOT NULL, notify INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, skill TEXT, error TEXT,
+    last_run_at TEXT, last_good_at TEXT, next_due_at TEXT, pending_note TEXT, created_at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS learn_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, topic_id INTEGER NOT NULL, at TEXT NOT NULL, pages INTEGER NOT NULL DEFAULT 0,
+    failed INTEGER NOT NULL DEFAULT 0, tokens INTEGER NOT NULL DEFAULT 0, outcome TEXT NOT NULL, note TEXT, changes TEXT, error TEXT);
+  CREATE INDEX IF NOT EXISTS learn_runs_topic ON learn_runs(topic_id);`);
+  // 3.1.2: additive columns (a topic made from a research run; partial notes).
+  const have = new Set((db.prepare('PRAGMA table_info(learn_topics)').all() as Row[]).map((r) => String(r.name)));
+  if (!have.has('seed_run')) db.exec('ALTER TABLE learn_topics ADD COLUMN seed_run INTEGER');
+  if (!have.has('partial')) db.exec('ALTER TABLE learn_topics ADD COLUMN partial INTEGER NOT NULL DEFAULT 0');
+});
+
 export class Learning {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
@@ -268,18 +285,7 @@ export class Learning {
   constructor(app: AppContext, db: DatabaseSync) {
     this.#app = app;
     this.#db = db;
-    db.exec(`CREATE TABLE IF NOT EXISTS learn_topics (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, subject TEXT NOT NULL, site TEXT, depth TEXT NOT NULL,
-      refresh TEXT NOT NULL, notify INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, skill TEXT, error TEXT,
-      last_run_at TEXT, last_good_at TEXT, next_due_at TEXT, pending_note TEXT, created_at TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS learn_runs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, topic_id INTEGER NOT NULL, at TEXT NOT NULL, pages INTEGER NOT NULL DEFAULT 0,
-      failed INTEGER NOT NULL DEFAULT 0, tokens INTEGER NOT NULL DEFAULT 0, outcome TEXT NOT NULL, note TEXT, changes TEXT, error TEXT);
-    CREATE INDEX IF NOT EXISTS learn_runs_topic ON learn_runs(topic_id);`);
-    // 3.1.2: additive columns (a topic made from a research run; partial notes).
-    const have = new Set((db.prepare('PRAGMA table_info(learn_topics)').all() as Row[]).map((r) => String(r.name)));
-    if (!have.has('seed_run')) db.exec('ALTER TABLE learn_topics ADD COLUMN seed_run INTEGER');
-    if (!have.has('partial')) db.exec('ALTER TABLE learn_topics ADD COLUMN partial INTEGER NOT NULL DEFAULT 0');
+    ensureSchema(db, LEARN_SCHEMA);
     // After a restart a run that was working goes back in the queue (it starts again from the top).
     db.prepare(`UPDATE learn_topics SET status = 'queued' WHERE status = 'learning'`).run();
   }

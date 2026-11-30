@@ -2,23 +2,23 @@
 .choice-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
+  gap: var(--s-2);
+  margin-top: var(--s-25);
 }
 .choice-card .choice-opts {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s-15);
 }
 .choice-card button.choice-opt,
 .choice-card button.choice-other {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: var(--s-05);
   width: 100%;
   min-height: 44px;
-  padding: 9px 14px;
+  padding: var(--s-25) var(--s-35);
   text-align: left;
   border-radius: var(--r-control);
   border: 1px solid var(--hairline-strong);
@@ -60,7 +60,7 @@
 .choice-card button.choice-send {
   align-self: flex-end;
   min-height: 40px;
-  padding: 8px 18px;
+  padding: var(--s-2) var(--s-5);
 }
 .choice-card button:disabled {
   cursor: default;

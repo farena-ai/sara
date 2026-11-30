@@ -30,6 +30,7 @@ import { privateLocalOn } from './net-guard.ts';
 import type { RunnerPlan, RunnerResult } from './self-code-runner.ts';
 
 import { applyPatchTo, cleanPath, isApplied, isTestFile, makePatch, parsePatch, PROTECTED_PATHS, protectedReason, readOrNull, testWeakening, type FileChange } from './self-code-rules.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 // The rules (protected paths, test weakening, the patch format) live in src/self-code-rules.ts.
 export { applyPatchTo, cleanPath, formatPatch, isApplied, makePatch, parsePatch, PROTECTED_PATHS, protectedReason, testWeakening, type FileChange, type FilePatch } from './self-code-rules.ts';
 const patchPaths = (patch: string) => parsePatch(patch).map((f) => f.path);
@@ -544,6 +545,26 @@ export function selfCodeSettings(raw: Record<string, unknown> | undefined): Self
   };
 }
 
+/** D1: the self-code tables (versioned: src/db-schema.ts). */
+const SELF_CODE_SCHEMA = defineSchema('self-code', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS self_code_changes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    request TEXT NOT NULL,
+    summary TEXT,
+    status TEXT NOT NULL,
+    note TEXT,
+    note_params TEXT,
+    files TEXT NOT NULL DEFAULT '[]',
+    checks TEXT,
+    cost_usd REAL NOT NULL DEFAULT 0,
+    base_version TEXT NOT NULL DEFAULT '',
+    applied_at TEXT,
+    ticket TEXT
+  )`);
+});
+
 export class SelfCode {
   readonly #d: SelfCodeDeps;
   readonly #dir: string;
@@ -553,22 +574,7 @@ export class SelfCode {
   constructor(d: SelfCodeDeps) {
     this.#d = d;
     this.#dir = join(d.dataDir, SNAP);
-    d.db.exec(`CREATE TABLE IF NOT EXISTS self_code_changes (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      request TEXT NOT NULL,
-      summary TEXT,
-      status TEXT NOT NULL,
-      note TEXT,
-      note_params TEXT,
-      files TEXT NOT NULL DEFAULT '[]',
-      checks TEXT,
-      cost_usd REAL NOT NULL DEFAULT 0,
-      base_version TEXT NOT NULL DEFAULT '',
-      applied_at TEXT,
-      ticket TEXT
-    )`);
+    ensureSchema(d.db, SELF_CODE_SCHEMA);
   }
 
   #now = () => (this.#d.now ?? (() => new Date()))();

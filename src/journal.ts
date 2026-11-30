@@ -26,6 +26,7 @@ import { HttpError, readJson, readRaw, SECURITY_HEADERS, send } from './http.ts'
 import { en } from './i18n.ts';
 import { localDate } from './memory-worker.ts';
 import { isWav } from './voice.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const MOODS = ['great', 'good', 'okay', 'low', 'rough'] as const;
 export type Mood = (typeof MOODS)[number];
@@ -84,6 +85,11 @@ const OPEN = new Map<string, JournalBook>();
 type Row = { id: number | bigint; day: string; at: string; data: Uint8Array; has: number | bigint };
 type Sealed = { text: string; mood: Mood | null; spoken: boolean; seconds: number; edited: boolean };
 
+/** D1: the journal's entries (journal.db) (versioned: src/db-schema.ts). */
+const JOURNAL_SCHEMA = defineSchema('journal', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, at TEXT NOT NULL, data BLOB NOT NULL, audio BLOB); CREATE INDEX IF NOT EXISTS entries_day ON entries (day);');
+});
+
 export class JournalBook {
   readonly dir: string;
   readonly #db: DatabaseSync;
@@ -101,7 +107,8 @@ export class JournalBook {
     }
     this.#key = Buffer.from(readFileSync(kf, 'utf8').trim(), 'base64');
     this.#db = new DatabaseSync(join(this.dir, 'journal.db'));
-    this.#db.exec('PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, at TEXT NOT NULL, data BLOB NOT NULL, audio BLOB); CREATE INDEX IF NOT EXISTS entries_day ON entries (day);');
+    this.#db.exec('PRAGMA journal_mode = WAL;');
+    ensureSchema(this.#db, JOURNAL_SCHEMA);
   }
 
   /** The book in a space folder (one instance per folder in this process). */

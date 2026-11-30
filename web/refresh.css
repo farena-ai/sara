@@ -27,18 +27,18 @@
 :where(:root:not([data-palette="classic"])[data-theme="light"]) :is(.v4-card, #today .td-tile) { box-shadow: var(--p4-elev-1); }
 
 /* ---- 5. Chat: your turns in a soft bubble, more air between turns, polished code ---- */
-:where(:root:not([data-palette="classic"])) .msg.user { align-self: flex-start; width: fit-content; max-width: min(760px, calc(100% - 44px)); margin-top: var(--p4-sp-4); padding: 8px 16px 10px; border: 1px solid transparent; border-radius: var(--p4-r-lg); background: var(--p4-user-fill); }
+:where(:root:not([data-palette="classic"])) .msg.user { align-self: flex-start; width: fit-content; max-width: min(760px, calc(100% - 44px)); margin-top: var(--p4-sp-4); padding: var(--s-2) var(--s-4) var(--s-25); border: 1px solid transparent; border-radius: var(--p4-r-lg); background: var(--p4-user-fill); }
 :where(:root:not([data-palette="classic"])) .msg.user::before { top: 10px; }
 :where(:root:not([data-palette="classic"])) .msg.user.steer { border-color: var(--p4-border-strong); }
 :where(:root:not([data-palette="classic"])) .msg.her.run-start { margin-top: var(--p4-sp-4); }
 :where(:root:not([data-palette="classic"])) .msg-head-time { color: var(--text-3); font-size: var(--p4-fs-xs); font-variant-numeric: tabular-nums; }
 :where(:root:not([data-palette="classic"])) .msg .md { line-height: var(--p4-lh-body); }
 :where(:root:not([data-palette="classic"])) .msg .md .code-block { min-width: min(560px, 100%); max-width: 100%; margin: var(--p4-sp-2) 0 var(--p4-sp-3); border: 1px solid var(--p4-border); border-radius: var(--p4-r-md); background: var(--p4-code-fill); box-shadow: var(--p4-elev-1); }
-:where(:root:not([data-palette="classic"])) .msg .md .code-head { min-height: 34px; padding: 3px 6px 3px 14px; border-bottom: 1px solid var(--p4-border); background: var(--p4-code-head); color: var(--text-3); font: 500 var(--p4-fs-xs)/1.4 var(--font-mono); letter-spacing: .02em; }
-:where(:root:not([data-palette="classic"])) .msg .md .code-head button { min-height: 26px; padding: 2px 10px; border-radius: 6px; font-family: var(--font-ui); }
-:where(:root:not([data-palette="classic"])) .msg .md pre { padding: 12px 16px 14px; line-height: 1.6; }
+:where(:root:not([data-palette="classic"])) .msg .md .code-head { min-height: 34px; padding: var(--s-1) var(--s-15) var(--s-1) var(--s-35); border-bottom: 1px solid var(--p4-border); background: var(--p4-code-head); color: var(--text-3); font: 500 var(--p4-fs-xs)/1.4 var(--font-mono); letter-spacing: .02em; }
+:where(:root:not([data-palette="classic"])) .msg .md .code-head button { min-height: 26px; padding: var(--s-05) var(--s-25); border-radius: 6px; font-family: var(--font-ui); }
+:where(:root:not([data-palette="classic"])) .msg .md pre { padding: var(--s-3) var(--s-4) var(--s-35); line-height: 1.6; }
 :where(:root:not([data-palette="classic"])) .msg .md pre code { font-family: var(--font-mono); font-size: var(--p4-fs-sm); }
-:where(:root:not([data-palette="classic"])) .msg .md :not(pre) > code { padding: 1px 6px; border: 1px solid var(--p4-border); border-radius: 6px; background: var(--surface-2); font-family: var(--font-mono); font-size: .88em; }
+:where(:root:not([data-palette="classic"])) .msg .md :not(pre) > code { padding: 1px var(--s-15); border: 1px solid var(--p4-border); border-radius: 6px; background: var(--surface-2); font-family: var(--font-mono); font-size: .88em; }
 :where(:root:not([data-palette="classic"])) .msg .md .md-table { border-color: var(--p4-border); border-radius: var(--p4-r-md); }
 :where(:root:not([data-palette="classic"])) .msg-actions { transition: opacity var(--p4-dur) var(--p4-ease); }
 :where(:root:not([data-palette="classic"])) .msg-actions .msg-ic { border-radius: var(--p4-r-sm); }

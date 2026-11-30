@@ -6,6 +6,7 @@
 // SARA_REPORT_INBOX=1 to accept them (public, size- and rate-limited).
 import { netFetch } from './net-guard.ts';
 import type { DatabaseSync } from 'node:sqlite';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const REPORT_REASONS = ['harmful', 'sexual', 'hateful', 'false', 'other'] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
@@ -71,6 +72,11 @@ export interface InboxReport {
 
 export const validReason = (r: unknown): r is ReportReason => typeof r === 'string' && (REPORT_REASONS as readonly string[]).includes(r);
 
+/** D1: the reports tables (versioned: src/db-schema.ts). */
+const REPORTS_SCHEMA = defineSchema('reports', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class ReportStore {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
@@ -81,7 +87,7 @@ export class ReportStore {
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
-    db.exec(SCHEMA);
+    ensureSchema(db, REPORTS_SCHEMA);
   }
 
   add(r: { messageId?: number; conversationId?: string; text: string; reason: ReportReason; note?: string; model?: string }): Report {

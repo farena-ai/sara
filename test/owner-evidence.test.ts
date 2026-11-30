@@ -129,14 +129,19 @@ test('E2: JSON imports never inherit trusted message or memory origin; legacy no
 
 test('E2: migration backfills document-derived provenance without promoting legacy sourceless notes', async () => {
   const { MemoryStore } = await import('../src/memory.ts');
+  const { Store } = await import('../src/store.ts'); const { join } = await import('node:path');
   const t=tempDir(); const clock={now:new Date('2026-11-05T15:00:00Z')}; const app=makeApp(t.dir,clock);
   try {
     const doc=app.memory!.add({kind:'date',content:'Document interview',conversationId:null,sourceMessageId:null,sourceDocId:7,happenedOn:'2026-11-01'});
     const legacy=app.memory!.add({kind:'date',content:'Legacy interview',conversationId:null,sourceMessageId:null,evidence:'You added this.',happenedOn:'2026-11-01'});
-    app.store.db.exec('ALTER TABLE memories DROP COLUMN origin');
-    const mem=new MemoryStore(app.store.db,()=>clock.now);
-    assert.equal(mem.get(doc.id)!.origin,'derived'); assert.equal(mem.get(legacy.id)!.origin,null);
-  } finally { app.store.close(); t.cleanup(); }
+    // An older database as a restart opens it: no origin column and no recorded schema version (D1).
+    app.store.db.exec("ALTER TABLE memories DROP COLUMN origin; DELETE FROM schema_versions WHERE module='memory'");
+    app.store.close(); const reopened=new Store(join(t.dir,'sara.db'),()=>clock.now);
+    try {
+      const mem=new MemoryStore(reopened.db,()=>clock.now);
+      assert.equal(mem.get(doc.id)!.origin,'derived'); assert.equal(mem.get(legacy.id)!.origin,null);
+    } finally { reopened.close(); }
+  } finally { t.cleanup(); }
 });
 
 test('E2: current origin metadata including explicit false external markers cannot become evidence', async () => {

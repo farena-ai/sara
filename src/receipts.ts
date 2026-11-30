@@ -6,6 +6,7 @@
 import { BROWSER_TOOLS } from './tools/browser.ts';
 import { toolChanges, effectOf } from './tools/effects.ts';
 import { verifyState } from './verify-action.ts';
+import { doneKind } from './receipts-kinds.ts';
 import { MAKE_VERB, madeBacked, madeClaim, namesMissingThing, namesRealThings, type ThingKind, type ThingLookup } from './receipts-made.ts';
 import { claimLevel, noStepOfKind, type LevelContext } from './receipts-level.ts';
 
@@ -632,8 +633,32 @@ export function checkClaims(reply: string, receipts: Receipt[], prior: Receipt[]
       const kind = unverifiedKind(s, receipts);
       if (kind) add(kind, s, 'unverified');
     }
+    // T103 (B5): the same claims in other words ("Subí el hotfix a origin"): done + the kind of thing, matched to the steps.
+    if (!real && !savedBefore && !claims.some((c) => c.sentence === s)) {
+      const kind = kindClaim(s);
+      // Code she wrote into the reply itself is right there ("Here's the script I wrote for you: ```…```").
+      const inReply = (kind === 'write' || kind === 'run') && /(`{3,}|~{3,})[\s\S]*?\1/.test(reply);
+      // A step on the same mail or chat account this turn ("tagged the emails" after gmail_organize) is that step.
+      const sameAccount = kind === 'send' && b.ok.some((r) => /mail|message|discord|telegram|slack|signal|whatsapp/i.test(r.name));
+      if (kind && !inReply && !sameAccount && !isBacked(s, kind, receipts, prior) && !(kind === 'planner' && b.hasPlanner) && !(kind === 'schedule' && b.hasRemind)) add(kind, s, 'missing');
+    }
   }
   return withLevels(claims, { reply, receipts, prior, userText: cx.userText, lookup: cx.lookup });
+}
+
+const KIND_NEG = w('no|non|nie|niemals|nunca|jamás|jamais|mai|nem|nichts|nada|niente|rien');
+/** T103 (B5): the kind of a done claim in a clause with no negation and no condition (receipts-kinds.ts). */
+function kindClaim(s: string): ClaimKind | undefined {
+  // A bare "no / non / nie / nunca" also negates here: these sentences have no fixed phrase to scope it.
+  const neg = (x: string) => NEGATED.test(x) || I18N.negated.test(x) || KIND_NEG.test(x);
+  const cond = (x: string) => CONDITIONAL.exec(x.trim())?.index === 0 || /^se\s/i.test(x.trim());
+  if (cond(s)) return undefined;
+  for (const c of [s, ...s.split(CLAUSE)]) {
+    if (!c || neg(c) || cond(c)) continue;
+    const kind = doneKind(c);
+    if (kind) return kind;
+  }
+  return undefined;
 }
 
 /** N1: the receipts that back each kind of "it's done" claim, when they carry a read-back line. */

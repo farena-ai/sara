@@ -33,6 +33,7 @@ import { observeTrimMail } from '../money/trim.ts';
 import { zonedParts, zonedToUtc } from '../planner.ts';
 import type { Permission, ToolContext } from '../tools/types.ts';
 import { AUTO_KINDS, classify, findingFromModel, htmlText, senderDomain, senderName, type Finding, type InboxKind, type InboxMail, type PackageStatus } from './classify.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export const INBOX = { everyMs: 10 * 60_000, firstDays: 3, perScan: 25, seenRing: 500, maxAttachBytes: 25 * 1024 * 1024, modelRuns: 30, keepDays: 60 } as const;
 export type AutoKind = (typeof AUTO_KINDS)[number];
@@ -146,17 +147,9 @@ export function guessFolder(m: { from: string; subject: string }, kind?: InboxKi
   return 'Mail';
 }
 
-export class InboxHelper {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-  readonly #o: InboxOptions;
-  #running: Promise<unknown> | undefined;
-
-  constructor(app: AppContext, db: DatabaseSync = app.store.db, o: InboxOptions = {}) {
-    this.#app = app;
-    this.#db = db;
-    this.#o = o;
-    db.exec(`
+/** D1: the inbox helper's tables (versioned: src/db-schema.ts). */
+const INBOX_HELPER_SCHEMA = defineSchema('inbox-helper', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS inbox_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS inbox_items (
   id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', auto INTEGER NOT NULL DEFAULT 0,
@@ -175,6 +168,19 @@ CREATE TABLE IF NOT EXISTS inbox_rules (
   id INTEGER PRIMARY KEY, from_match TEXT NOT NULL, ext TEXT NOT NULL DEFAULT 'pdf', folder TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'suggested', filed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL,
   UNIQUE (from_match, ext)
 );`);
+});
+
+export class InboxHelper {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+  readonly #o: InboxOptions;
+  #running: Promise<unknown> | undefined;
+
+  constructor(app: AppContext, db: DatabaseSync = app.store.db, o: InboxOptions = {}) {
+    this.#app = app;
+    this.#db = db;
+    this.#o = o;
+    ensureSchema(db, INBOX_HELPER_SCHEMA);
   }
 
   #now(): Date {

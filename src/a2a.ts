@@ -21,6 +21,7 @@ import type { AppContext, ChatEvent, OutsidePolicy } from './chat.ts';
 import { KeyLimiter } from './other-apps.ts';
 import { CRISIS_RESOURCES, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
 import { SECURITY_HEADERS } from './http.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const A2A_VERSION = '1.0';
 export const A2A_CHANNEL = 'a2a';
@@ -376,16 +377,21 @@ const json = <T>(v: unknown, d: T): T => {
   }
 };
 
+/** D1: A2A peers and tasks (versioned: src/db-schema.ts). */
+export const A2A_SCHEMA = defineSchema('a2a', 1, (db) => {
+  db.exec(SCHEMA);
+  // Additive (Phase 100 as built): the outbound task's last snapshot from the peer.
+  const cols = new Set((db.prepare('PRAGMA table_info(a2a_tasks)').all() as Row[]).map((r) => String(r.name)));
+  if (!cols.has('snapshot')) db.exec('ALTER TABLE a2a_tasks ADD COLUMN snapshot TEXT');
+});
+
 export class A2AStore {
   readonly db: DatabaseSync;
   readonly #now: () => Date;
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.db = db;
     this.#now = now;
-    db.exec(SCHEMA);
-    // Additive (Phase 100 as built): the outbound task's last snapshot from the peer.
-    const cols = new Set((db.prepare('PRAGMA table_info(a2a_tasks)').all() as Row[]).map((r) => String(r.name)));
-    if (!cols.has('snapshot')) db.exec('ALTER TABLE a2a_tasks ADD COLUMN snapshot TEXT');
+    ensureSchema(db, A2A_SCHEMA);
   }
   now(): string {
     return this.#now().toISOString();

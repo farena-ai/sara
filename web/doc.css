@@ -2,63 +2,63 @@
    Phase 75 (stage 3): on the design tokens of theme.css (Night by default, Day when picked on this
    device, the same as the app; web/theme-boot.js sets it before anything draws). */
 body { margin: 0; background: var(--page-glow), var(--surface-0); background-attachment: fixed; color: var(--text-1); font: 16px/1.6 var(--font-ui); -webkit-font-smoothing: antialiased; }
-main { max-width: 760px; margin: 0 auto; padding: 40px 22px 80px; }
-h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.02em; font-weight: 650; } h2 { font-size: 19px; margin: 30px 0 6px; letter-spacing: var(--tracking-tight); font-weight: 650; }
+main { max-width: 760px; margin: 0 auto; padding: var(--s-10) var(--s-6) 80px; }
+h1 { font-size: 28px; margin: 0 0 var(--s-1); letter-spacing: -0.02em; font-weight: 650; } h2 { font-size: 19px; margin: var(--s-8) 0 var(--s-15); letter-spacing: var(--tracking-tight); font-weight: 650; }
 p, li { color: var(--text-1); } .muted { color: var(--text-2); font-size: 14px; } a { color: var(--accent-text); }
 a:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 4px; }
-code { background: var(--surface-2); border: 1px solid var(--hairline); padding: 1px 5px; border-radius: 5px; font-family: var(--font-mono); font-size: .92em; }
+code { background: var(--surface-2); border: 1px solid var(--hairline); padding: 1px var(--s-15); border-radius: 5px; font-family: var(--font-mono); font-size: .92em; }
 em, strong, b { color: var(--text-1); }
 
 /* Help page */
-.wrap { display: grid; grid-template-columns: 230px 1fr; max-width: 1080px; margin: 0 auto; gap: 34px; padding: 34px 22px 90px; }
-nav { position: sticky; top: 20px; align-self: start; max-height: calc(100vh - 40px); overflow-y: auto; font-size: 14px; padding: 12px; border: 1px solid var(--hairline-strong); border-radius: 18px; background: var(--glass); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; }
-nav a { display: block; padding: 5px 10px; border-radius: 8px; color: var(--text-2); text-decoration: none; }
+.wrap { display: grid; grid-template-columns: 230px 1fr; max-width: 1080px; margin: 0 auto; gap: 34px; padding: 34px var(--s-6) 90px; }
+nav { position: sticky; top: 20px; align-self: start; max-height: calc(100vh - 40px); overflow-y: auto; font-size: 14px; padding: var(--s-3); border: 1px solid var(--hairline-strong); border-radius: 18px; background: var(--glass); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; }
+nav a { display: block; padding: var(--s-15) var(--s-25); border-radius: 8px; color: var(--text-2); text-decoration: none; }
 nav a:hover { background: color-mix(in srgb, var(--surface-3) 70%, transparent); color: var(--text-1); }
-nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; margin-bottom: 14px; color: var(--text-1); letter-spacing: var(--tracking-tight); }
+nav .brand { display: flex; align-items: center; gap: var(--s-25); font-weight: 650; font-size: 18px; margin-bottom: var(--s-35); color: var(--text-1); letter-spacing: var(--tracking-tight); }
 nav .brand img { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 1px var(--hairline-strong), 0 0 14px -3px var(--accent-glow); }
 body.help main { max-width: none; margin: 0; padding: 0; min-width: 0; }
-body.help h1 { font-size: 30px; margin: 0 0 6px; } body.help h2 { font-size: 21px; margin: 44px 0 8px; padding-top: 14px; border-top: 1px solid var(--hairline-strong); } h3 { font-size: 16px; margin: 20px 0 4px; font-weight: 600; }
-table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 10px 0; }
-th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--hairline-strong); vertical-align: top; }
+body.help h1 { font-size: 30px; margin: 0 0 var(--s-15); } body.help h2 { font-size: 21px; margin: 44px 0 var(--s-2); padding-top: var(--s-35); border-top: 1px solid var(--hairline-strong); } h3 { font-size: 16px; margin: var(--s-5) 0 var(--s-1); font-weight: 600; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; margin: var(--s-25) 0; }
+th, td { text-align: left; padding: var(--s-2) var(--s-25); border-bottom: 1px solid var(--hairline-strong); vertical-align: top; }
 th { color: var(--text-2); font-weight: 600; }
-.tip { background: linear-gradient(165deg, color-mix(in srgb, var(--surface-2) 92%, var(--accent-to)), var(--surface-1) 75%); border: 1px solid var(--hairline-strong); border-radius: 14px; padding: 10px 14px; margin: 12px 0; box-shadow: var(--glow-edge); }
-@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; gap: 10px; } nav { position: static; max-height: none; display: flex; flex-wrap: wrap; gap: 4px; } nav .brand { width: 100%; } nav a { padding: 3px 8px; border: 1px solid var(--hairline-strong); } }
+.tip { background: linear-gradient(165deg, color-mix(in srgb, var(--surface-2) 92%, var(--accent-to)), var(--surface-1) 75%); border: 1px solid var(--hairline-strong); border-radius: 14px; padding: var(--s-25) var(--s-35); margin: var(--s-3) 0; box-shadow: var(--glow-edge); }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; gap: var(--s-25); } nav { position: static; max-height: none; display: flex; flex-wrap: wrap; gap: var(--s-1); } nav .brand { width: 100%; } nav a { padding: var(--s-1) var(--s-2); border: 1px solid var(--hairline-strong); } }
 
 /* Phase 34: the dial guide */
-.guide-dials { width: 100%; border-collapse: collapse; margin: 6px 0 14px; font-size: 14px; }
-.guide-dials th, .guide-dials td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--hairline-strong); }
+.guide-dials { width: 100%; border-collapse: collapse; margin: var(--s-15) 0 var(--s-35); font-size: 14px; }
+.guide-dials th, .guide-dials td { text-align: left; vertical-align: top; padding: var(--s-15) var(--s-2); border-bottom: 1px solid var(--hairline-strong); }
 .guide-dials th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); }
 .guide-dials td:first-child { width: 22%; }
 .small { font-size: 12px; }
-@media (max-width: 640px) { .guide-dials { font-size: 13px; } .guide-dials td, .guide-dials th { padding: 5px 4px; } }
+@media (max-width: 640px) { .guide-dials { font-size: 13px; } .guide-dials td, .guide-dials th { padding: var(--s-15) var(--s-1); } }
 
 /* Phase 114 (PL1d): the How do I…? index (generated from howto.json by scripts/gen-guide.ts) */
-h4 { font-size: 15px; margin: 16px 0 4px; font-weight: 600; color: var(--text-2); }
+h4 { font-size: 15px; margin: var(--s-4) 0 var(--s-1); font-weight: 600; color: var(--text-2); }
 .howto-q { border-bottom: 1px solid var(--hairline); }
-.howto-q summary { cursor: pointer; padding: 6px 0; }
+.howto-q summary { cursor: pointer; padding: var(--s-15) 0; }
 .howto-q summary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 4px; }
-.howto-q ol { margin: 0 0 10px; }
+.howto-q ol { margin: 0 0 var(--s-25); }
 .howto-q:target, h4:target { scroll-margin-top: 16px; }
 
 /* W2.5: help search results (web/help-find.js), shared look on /help and in the Help window. */
 .hf-box:empty { display: none; }
-.hf-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-.hf-hit { padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--surface-1); min-width: 0; }
-.hf-head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.hf-kind, .hf-en { font-size: 11px; line-height: 1.4; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--hairline-strong); color: var(--text-2); }
+.hf-list { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-2); }
+.hf-hit { padding: var(--s-25) var(--s-3); border: 1px solid var(--hairline); border-radius: 12px; background: var(--surface-1); min-width: 0; }
+.hf-head { display: flex; gap: var(--s-15); align-items: center; flex-wrap: wrap; }
+.hf-kind, .hf-en { font-size: 11px; line-height: 1.4; padding: 1px var(--s-2); border-radius: 999px; border: 1px solid var(--hairline-strong); color: var(--text-2); }
 .hf-en { border-style: dashed; }
-.hf-title { display: block; text-align: left; font-weight: 600; margin: 4px 0 2px; padding: 0; background: none; border: 0; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.hf-title { display: block; text-align: left; font-weight: 600; margin: var(--s-1) 0 var(--s-05); padding: 0; background: none; border: 0; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
 .hf-place { overflow-wrap: anywhere; }
-.hf-text { margin: 4px 0 0; color: var(--text-2); overflow-wrap: anywhere; }
-.hf-acts { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; align-items: center; }
-.hf-video { display: block; width: 100%; max-width: 640px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--hairline); }
-.hf-none { margin: 8px 0 0; }
+.hf-text { margin: var(--s-1) 0 0; color: var(--text-2); overflow-wrap: anywhere; }
+.hf-acts { display: flex; gap: var(--s-35); flex-wrap: wrap; margin-top: var(--s-15); align-items: center; }
+.hf-video { display: block; width: 100%; max-width: 640px; margin-top: var(--s-2); border-radius: 10px; border: 1px solid var(--hairline); }
+.hf-none { margin: var(--s-2) 0 0; }
 
-.help-find { margin: 14px 0 6px; }
-.help-find input[type=search] { width: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--hairline-strong); background: var(--surface-1); color: var(--text-1); font: inherit; }
+.help-find { margin: var(--s-35) 0 var(--s-15); }
+.help-find input[type=search] { width: 100%; box-sizing: border-box; padding: var(--s-25) var(--s-35); border-radius: 12px; border: 1px solid var(--hairline-strong); background: var(--surface-1); color: var(--text-1); font: inherit; }
 .help-find input[type=search]:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
 .help-find .linkish { background: none; border: 0; padding: 0; color: var(--accent-text); font: inherit; cursor: pointer; text-decoration: underline; }
 .help-find .small { font-size: 14px; }
-.help-doc { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--hairline-strong); border-radius: 14px; background: var(--surface-1); }
-.help-doc h3 { margin: 6px 0 2px; }
+.help-doc { margin-top: var(--s-25); padding: var(--s-35) var(--s-4); border: 1px solid var(--hairline-strong); border-radius: 14px; background: var(--surface-1); }
+.help-doc h3 { margin: var(--s-15) 0 var(--s-05); }
 .help-doc .hd-text { white-space: pre-line; }

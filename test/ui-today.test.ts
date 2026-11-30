@@ -195,7 +195,7 @@ test('Today: a view over the chat column (not a window), old ids and deep link k
   assert.match(web('her-panel.js') + todayJs, /dialog\[open\]:not\(#today\)/);
   // Opening a conversation leaves Today.
   assert.match(app, /async function openConversation\(id\) \{\n {2}if \(todayOpen\(\)\) closeToday\(\{ focus: false \}\);/);
-  assert.match(app, /async function newConversation\(projectId = null, offRecord = false\) \{\n {2}if \(todayOpen\(\)\) closeToday\(\{ focus: false \}\);/);
+  assert.match(app, /async function newConversation\(projectId = null, offRecord = false, neverStored = false\) \{\n {2}if \(todayOpen\(\)\) closeToday\(\{ focus: false \}\);/);
 });
 
 test('Today: five sections, each a 12-column grid (S/M/L spans by container width); reduced motion; title strip', () => {

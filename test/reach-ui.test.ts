@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { ROOT } from './helpers.ts';
 
@@ -56,11 +57,13 @@ test('reach UI: Health shows the real answer, not "open the address you use now"
   assert.match(page('dh-health'), /<div id="reach-line"/);
 });
 
-test('reach UI: findable by Ctrl K and the settings search; turning access on asks first', () => {
+test('reach UI: findable by Ctrl K and the settings search; turning access on asks first', async () => {
   assert.match(app, /add\('away', 'phone', t\('Use Sara away from home'\), \(\) => openAway\(\)/);
   assert.match(app, /add\('phone-app', 'phone', t\('Connect the Sara phone app'\)/);
-  const kw = read('web', 'settings-search.js');
-  for (const k of ['add a computer', 'add desktop', 'away from home', 'tailscale', 'use on my phone outside']) assert.ok(kw.includes(`'${k}'`), k);
+  // D3: Tailscale's words come from its feature file (web/features.js), so they are read as values.
+  const { SETTINGS_KEYWORDS } = await import(pathToFileURL(join(ROOT, 'web', 'settings-search.js')).href);
+  const kw: string[] = Object.values(SETTINGS_KEYWORDS as Record<string, string[]>).flat();
+  for (const k of ['add a computer', 'add desktop', 'away from home', 'tailscale', 'use on my phone outside']) assert.ok(kw.includes(k), k);
   assert.match(reach, /if \(!confirm\(t\('Turn on secure access with Tailscale\?/);
   assert.match(reach, /body: \{ action: 'on', confirm: true \}/);
   assert.match(reach, /if \(!confirm\(t\('Turn off secure access\?/);

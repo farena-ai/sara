@@ -189,7 +189,8 @@ export interface TurnJobInput {
 
 /**
  * Phase 38: which job a chat turn is. Photos go to the vision model (a Pictures route, or Auto for
- * pictures), research asks to the research model; an adult turn with an Adult route stays a turn.
+ * pictures; not in a coding conversation), research asks to the research model; an adult turn with an
+ * Adult route stays a turn.
  */
 export function turnJob(s: Settings, conv: Pick<Conversation, 'mode' | 'private'>, input: TurnJobInput): { job: Job; privateVisionOff: boolean; toVision: boolean; researchSet: boolean } {
   const routes = s.routes ?? {};
@@ -197,7 +198,10 @@ export function turnJob(s: Settings, conv: Pick<Conversation, 'mode' | 'private'
   // Phase 115 (BR1, §4.5): a private conversation with a picture model that isn't on this computer
   // stays on its local chain; the talking model gets a note instead of the picture (no throw).
   const privateVisionOff = Boolean(conv.private && input.photos && visionSet && !routeIsLocal(s, routes.vision!));
-  const toVision = input.photos && (visionSet || autoOn(s, 'vision')) && !privateVisionOff;
+  // T103 (B7): in a coding conversation the Coding model keeps the turn (it has the tools and the work); a
+  // screenshot is seen by it or read into words for it by the Pictures model. Before, the Pictures model
+  // (often a small model without tools) took over the whole coding turn.
+  const toVision = input.photos && conv.mode !== 'coding' && (visionSet || autoOn(s, 'vision')) && !privateVisionOff;
   const researchSet = conv.mode !== 'coding' && Boolean(routes.research || autoOn(s, 'research'));
   const job: Job = input.adult && routes.adult ? 'turn' : toVision ? 'vision' : researchSet && input.research ? 'research' : input.quick ? 'quick' : 'turn';
   return { job, privateVisionOff, toVision, researchSet };

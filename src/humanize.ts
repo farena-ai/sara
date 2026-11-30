@@ -20,6 +20,7 @@ import { HttpError } from './http.ts';
 import { complete } from './life.ts';
 import { backgroundConversation, type Conversation } from './store.ts';
 import { personaStyle, signOffNote } from './persona-style.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type WritingStyle = 'natural' | 'as-written';
 export const WRITING_STYLES: readonly WritingStyle[] = ['natural', 'as-written'];
@@ -362,12 +363,17 @@ export interface WritingPrefs {
   style: WritingStyle;
   card: StyleCard | null;
 }
+/** D1: each space's writing default and style card (versioned: src/db-schema.ts). */
+const WRITING_PREFS_SCHEMA = defineSchema('writing-prefs', 1, (db) => {
+  db.exec("CREATE TABLE IF NOT EXISTS writing_prefs (id INTEGER PRIMARY KEY CHECK (id = 1), style TEXT NOT NULL DEFAULT 'as-written', card TEXT, updated_at TEXT)");
+});
+
 /** Each space's writing default and style card (its own store.db). */
 export class WritingPrefsStore {
   readonly #db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.#db = db;
-    db.exec("CREATE TABLE IF NOT EXISTS writing_prefs (id INTEGER PRIMARY KEY CHECK (id = 1), style TEXT NOT NULL DEFAULT 'as-written', card TEXT, updated_at TEXT)");
+    ensureSchema(db, WRITING_PREFS_SCHEMA);
   }
   get(): WritingPrefs {
     const r = this.#db.prepare('SELECT style, card FROM writing_prefs WHERE id = 1').get() as { style: string; card: string | null } | undefined;

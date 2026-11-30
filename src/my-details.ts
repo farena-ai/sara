@@ -9,6 +9,7 @@
 // with a card network's prefix) or an SSN, wherever they are typed, and there are no fields for them.
 import type { DatabaseSync } from 'node:sqlite';
 import { en } from './i18n.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export interface Address {
   line1?: string;
@@ -245,13 +246,18 @@ export function detailLines(d: MyDetails): string[] {
   return out;
 }
 
+/** D1: my details and their prefs (versioned: src/db-schema.ts). */
+const MY_DETAILS_SCHEMA = defineSchema('my-details', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS my_details (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL, updated_at TEXT NOT NULL)');
+  db.exec('CREATE TABLE IF NOT EXISTS my_details_prefs (id INTEGER PRIMARY KEY CHECK (id = 1), leave_store_tab INTEGER NOT NULL DEFAULT 0)');
+});
+
 /** Each person's details in their own space's store.db (one row). */
 export class MyDetailsStore {
   readonly #db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.#db = db;
-    db.exec('CREATE TABLE IF NOT EXISTS my_details (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL, updated_at TEXT NOT NULL)');
-    db.exec('CREATE TABLE IF NOT EXISTS my_details_prefs (id INTEGER PRIMARY KEY CHECK (id = 1), leave_store_tab INTEGER NOT NULL DEFAULT 0)');
+    ensureSchema(db, MY_DETAILS_SCHEMA);
   }
   /** N4: after a store check in the person's own browser, leave the store's tab open (default: close it). */
   leaveStoreTab(): boolean {

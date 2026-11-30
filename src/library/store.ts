@@ -12,6 +12,7 @@ import { type EmbedTarget, embedPaced, embedTexts } from '../embeddings.ts';
 import { ftsQuery } from '../memory.ts';
 import type { Settings } from '../settings.ts';
 import { exactScores, VectorIndex } from './vectors.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 const MB = 1024 * 1024;
 /**
@@ -465,6 +466,16 @@ function splitLong(text: string, size: number): string[] {
   return out;
 }
 
+/** D1: the library's tables and word index (versioned: src/db-schema.ts). */
+export const LIBRARY_SCHEMA = defineSchema('library-store', 1, (db) => {
+  db.exec(SCHEMA);
+  for (const [table, col, sql] of MIGRATIONS) {
+    const cols = (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+    if (!cols.includes(col)) db.exec(sql);
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS library_passages_page ON library_passages(doc_id, page)');
+});
+
 export class LibraryStore {
   readonly db: DatabaseSync;
   readonly dir: string;
@@ -477,12 +488,7 @@ export class LibraryStore {
     this.db = db;
     this.dir = join(dataDir, 'library');
     this.#now = now;
-    db.exec(SCHEMA);
-    for (const [table, col, sql] of MIGRATIONS) {
-      const cols = (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
-      if (!cols.includes(col)) db.exec(sql);
-    }
-    db.exec('CREATE INDEX IF NOT EXISTS library_passages_page ON library_passages(doc_id, page)');
+    ensureSchema(db, LIBRARY_SCHEMA);
   }
 
   /** Where a document's original is kept. */

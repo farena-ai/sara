@@ -22,6 +22,7 @@ import { policy } from './policy-profile.ts';
 import { teamHelpers, type HelperDef } from './team.ts';
 import { WorkerGoals } from './worker-goals.ts';
 import { workforceTick } from './workforce.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const WORKER = { maxWorkers: 12, maxQueued: 50, backoffMs: [60_000, 5 * 60_000, 30 * 60_000], minJobTokens: 10_000, maxBundle: 12, version: 1 } as const;
 /** The tool groups a worker may be allowed (each a few of her tools). */
@@ -142,19 +143,9 @@ const clean = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008
 const int = (v: unknown, d: number, lo: number, hi: number) => (v === undefined || v === null || v === '' ? d : Math.min(hi, Math.max(lo, Math.round(Number(v)) || d)));
 const HAND_RE = /^\s*HAND TO ([^:\n]{1,40}):\s*(.{3,500})$/gim;
 
-export class Workers {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-  readonly #o: WorkersOptions;
-  readonly #live = new Map<number, { handle: WorkerHandle; done: Promise<void>; why?: 'owner' | 'timeout' }>();
-  /** W3.4 (docs/design/W3WORKFORCE.md): goals, caps per goal, hand-off chains, the weekly plan. */
-  readonly goals: WorkerGoals;
-
-  constructor(app: AppContext, db: DatabaseSync, o: WorkersOptions = {}) {
-    this.#app = app;
-    this.#db = db;
-    this.#o = o;
-    db.exec(`
+/** D1: the workers tables (versioned: src/db-schema.ts). */
+export const WORKERS_SCHEMA = defineSchema('workers', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS workers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -204,6 +195,21 @@ CREATE TABLE IF NOT EXISTS worker_alerts (
   sent_at TEXT
 );
 `);
+});
+
+export class Workers {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+  readonly #o: WorkersOptions;
+  readonly #live = new Map<number, { handle: WorkerHandle; done: Promise<void>; why?: 'owner' | 'timeout' }>();
+  /** W3.4 (docs/design/W3WORKFORCE.md): goals, caps per goal, hand-off chains, the weekly plan. */
+  readonly goals: WorkerGoals;
+
+  constructor(app: AppContext, db: DatabaseSync, o: WorkersOptions = {}) {
+    this.#app = app;
+    this.#db = db;
+    this.#o = o;
+    ensureSchema(db, WORKERS_SCHEMA);
     this.goals = new WorkerGoals(app, db, this);
     // Durable across a restart: a job that was running goes back in the queue (its try counts).
     const iso = this.#now().toISOString();

@@ -31,6 +31,7 @@ import { checkCompanion, MINORS_REFUSAL, type CompanionReport } from './checks.t
 import { jsonOf, LICENSE_WORDS, PACK_FILE, STORE_COMPANION_LIMITS, type PackManifest } from './format.ts';
 import { fillNames } from './scrub.ts';
 import { LOCAL_VOICES, voiceWords } from './voices.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export const PACK_CARD_MS = 15 * 60_000;
 export const MAX_STAGED = 3;
@@ -61,11 +62,9 @@ export interface PackInstallRow {
   installed_at: string;
   updated_at: string;
 }
-export class PackInstalls {
-  readonly db: DatabaseSync;
-  constructor(db: DatabaseSync) {
-    this.db = db;
-    db.exec(`CREATE TABLE IF NOT EXISTS pack_installs (
+/** D1: the pack-installs tables (versioned: src/db-schema.ts). */
+const PACK_INSTALLS_SCHEMA = defineSchema('pack-installs', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS pack_installs (
   companion_id TEXT PRIMARY KEY,
   pack_id      TEXT NOT NULL,
   version      TEXT NOT NULL,
@@ -84,6 +83,13 @@ export class PackInstalls {
   updated_at   TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS pack_installs_pack ON pack_installs(pack_id);`);
+});
+
+export class PackInstalls {
+  readonly db: DatabaseSync;
+  constructor(db: DatabaseSync) {
+    this.db = db;
+    ensureSchema(db, PACK_INSTALLS_SCHEMA);
   }
   all(): PackInstallRow[] {
     return this.db.prepare('SELECT * FROM pack_installs ORDER BY installed_at').all() as unknown as PackInstallRow[];

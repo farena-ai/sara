@@ -12,6 +12,7 @@ import { en, trOwner } from './i18n.ts';
 import { noteNudgeReminder } from './nudges.ts';
 import { purchases, type Purchase } from './money/purchases.ts';
 import { looksLikeCard, looksLikeSsn, myDetailsFor } from './my-details.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type UpkeepPlace = 'car' | 'home';
 
@@ -106,17 +107,22 @@ export interface UpkeepFound {
 }
 
 type Row = Record<string, unknown>;
+/** D1: upkeep tables (versioned: src/db-schema.ts). */
+const UPKEEP_SCHEMA = defineSchema('upkeep', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS upkeep_items (id INTEGER PRIMARY KEY, place TEXT NOT NULL, car TEXT, key TEXT NOT NULL, title TEXT NOT NULL,
+      every_miles INTEGER, every_months INTEGER, start_date TEXT NOT NULL, remind INTEGER NOT NULL DEFAULT 1, reminder_id INTEGER, reminder_for TEXT,
+      errand_id INTEGER, created_at TEXT NOT NULL)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS upkeep_log (id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL, date TEXT NOT NULL, miles INTEGER, note TEXT NOT NULL DEFAULT '',
+      cost_cents INTEGER, source TEXT NOT NULL DEFAULT 'you', purchase_id INTEGER, created_at TEXT NOT NULL)`);
+  db.exec('CREATE TABLE IF NOT EXISTS upkeep_miles (id INTEGER PRIMARY KEY, car TEXT NOT NULL, date TEXT NOT NULL, miles INTEGER NOT NULL)');
+  db.exec('CREATE TABLE IF NOT EXISTS upkeep_skip (purchase_id INTEGER PRIMARY KEY)');
+});
+
 const stores = new WeakMap<DatabaseSync, DatabaseSync>();
 function db(app: AppContext): DatabaseSync {
   const d = app.store.db;
   if (!stores.has(d)) {
-    d.exec(`CREATE TABLE IF NOT EXISTS upkeep_items (id INTEGER PRIMARY KEY, place TEXT NOT NULL, car TEXT, key TEXT NOT NULL, title TEXT NOT NULL,
-      every_miles INTEGER, every_months INTEGER, start_date TEXT NOT NULL, remind INTEGER NOT NULL DEFAULT 1, reminder_id INTEGER, reminder_for TEXT,
-      errand_id INTEGER, created_at TEXT NOT NULL)`);
-    d.exec(`CREATE TABLE IF NOT EXISTS upkeep_log (id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL, date TEXT NOT NULL, miles INTEGER, note TEXT NOT NULL DEFAULT '',
-      cost_cents INTEGER, source TEXT NOT NULL DEFAULT 'you', purchase_id INTEGER, created_at TEXT NOT NULL)`);
-    d.exec('CREATE TABLE IF NOT EXISTS upkeep_miles (id INTEGER PRIMARY KEY, car TEXT NOT NULL, date TEXT NOT NULL, miles INTEGER NOT NULL)');
-    d.exec('CREATE TABLE IF NOT EXISTS upkeep_skip (purchase_id INTEGER PRIMARY KEY)');
+    ensureSchema(d, UPKEEP_SCHEMA);
     stores.set(d, d);
   }
   return d;

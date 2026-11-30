@@ -7,6 +7,7 @@
 // answer with the cool-off instead). Each person's log lives in their own space's store.db.
 import type { DatabaseSync } from 'node:sqlite';
 import { parseOdds, priceOf, parlay, type OddsPrice } from './odds-math.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export type BetMarket = 'moneyline' | 'spread' | 'total' | 'prop' | 'parlay';
 export const BET_MARKETS: readonly BetMarket[] = ['moneyline', 'spread', 'total', 'prop', 'parlay'];
@@ -58,7 +59,8 @@ interface Row {
 
 export class BetError extends Error {}
 
-function ensure(db: DatabaseSync): void {
+/** D1: sports-bets tables (versioned: src/db-schema.ts). */
+const SPORTS_BETS_SCHEMA = defineSchema('sports-bets', 1, (db) => {
   db.exec(`CREATE TABLE IF NOT EXISTS sports_bets (
     id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, sport TEXT NOT NULL, league TEXT, event TEXT NOT NULL, market TEXT NOT NULL,
     pick TEXT NOT NULL, line REAL, odds TEXT NOT NULL, decimal REAL NOT NULL, stake REAL NOT NULL, book TEXT, notes TEXT,
@@ -68,6 +70,10 @@ function ensure(db: DatabaseSync): void {
   db.exec(`CREATE TABLE IF NOT EXISTS sports_odds_snapshots (
     event_id TEXT NOT NULL, market TEXT NOT NULL, outcome TEXT NOT NULL, point REAL, decimal REAL NOT NULL, books INTEGER NOT NULL, start TEXT, at TEXT NOT NULL)`);
   db.exec('CREATE INDEX IF NOT EXISTS sports_odds_snapshots_ev ON sports_odds_snapshots (event_id, market, at)');
+});
+
+function ensure(db: DatabaseSync): void {
+  ensureSchema(db, SPORTS_BETS_SCHEMA);
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;

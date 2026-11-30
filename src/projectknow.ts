@@ -15,6 +15,7 @@ import { repoFromRemote } from './tools/github.ts';
 import { ToolError, type Tool } from './tools/types.ts';
 import { resolveInside, workspaceDir, workspacesBase } from './tools/workspace.ts';
 import { ProjectCheckpointStore } from './project-checkpoints.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export interface ProjectFacts {
   /** Folder of the repository inside the workspace ('.' for the workspace itself). */
@@ -195,16 +196,9 @@ export function scanProject(ws: string, dir: string): ProjectFacts {
 
 const FRESH_MS = 3600_000;
 
-export class ProjectKnowledgeStore {
-  readonly checkpoints: ProjectCheckpointStore;
-  readonly #db: DatabaseSync;
-  readonly #app: AppContext;
-
-  constructor(app: AppContext, db: DatabaseSync) {
-    this.#app = app;
-    this.#db = db;
-    this.checkpoints = new ProjectCheckpointStore(app, db);
-    db.exec(`
+/** D1: the projectknow tables (versioned: src/db-schema.ts). */
+const PROJECTKNOW_SCHEMA = defineSchema('projectknow', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS project_knowledge (
   workspace TEXT NOT NULL,
   path TEXT NOT NULL,
@@ -220,6 +214,18 @@ CREATE TABLE IF NOT EXISTS project_notes (
   text TEXT NOT NULL,
   at TEXT NOT NULL
 );`);
+});
+
+export class ProjectKnowledgeStore {
+  readonly checkpoints: ProjectCheckpointStore;
+  readonly #db: DatabaseSync;
+  readonly #app: AppContext;
+
+  constructor(app: AppContext, db: DatabaseSync) {
+    this.#app = app;
+    this.#db = db;
+    this.checkpoints = new ProjectCheckpointStore(app, db);
+    ensureSchema(db, PROJECTKNOW_SCHEMA);
   }
 
   #ws(workspace: string): string {

@@ -17,6 +17,7 @@ import type { InboxMail } from '../inbox/classify.ts';
 import { cancelLink, mailSubs, MoneyHubError, subscriptionsOf } from './hub.ts';
 import { moneyStore, type MoneyStore } from './store.ts';
 import { awakeNow } from '../my-day.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export type TrimGroup = 'video' | 'music' | 'storage' | 'news' | 'fitness' | 'books';
 export type TrimReason =
@@ -83,10 +84,14 @@ const title = (s: string) => s.replace(/\s+(?:usa|us|uk|inc|llc|com)$/i, '').rep
 
 // ---------------------------------------------------------------- mail signals
 
-function ensure(s: MoneyStore): void {
-  s.db.exec(`CREATE TABLE IF NOT EXISTS money_trim_mail (
+/** D1: trim signals from mail (versioned: src/db-schema.ts). */
+const MONEY_TRIM_SCHEMA = defineSchema('money-trim', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS money_trim_mail (
     id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, key TEXT NOT NULL, name TEXT NOT NULL, signal TEXT NOT NULL,
     cents INTEGER, every TEXT, at TEXT NOT NULL)`);
+});
+function ensure(s: MoneyStore): void {
+  ensureSchema(s.db, MONEY_TRIM_SCHEMA);
 }
 
 const UNUSED = /\bwe miss you\b|\bhaven'?t (?:watched|listened|used|logged in|signed in|opened|visited|read|played)\b|\bhave not (?:watched|listened|used|logged in|signed in)\b|\bit'?s been a while since you\b|\bcome back (?:and|to) (?:watch|listen|enjoy)\b/i;

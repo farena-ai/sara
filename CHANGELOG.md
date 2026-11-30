@@ -5,6 +5,28 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.58.0 (2026-11-29): Check your model, chats never stored, holidays
+
+- Fixed: the model check-up no longer marks a plain "I don't have that in my notes" as a miss; it grades memory the same way as the memory test.
+- New: Never stored chats, stricter than Off the record: nothing of the chat is written anywhere (no memory, title, log line, notification or search index), and it is gone when you close it. Start one from the small arrow beside Off the record, or type Never stored in Ctrl+K.
+- New: a chat with its own thinking level shows it quietly in the header when it differs from everywhere else; the first choice now reads "Same as everywhere" and names that level.
+- Fixed: a tool server's tool no longer asks again after only its spacing or the order of its options changed, and an update never makes an allowed tool ask again; allowing a tool in Settings → Tools now keeps the text it has at that moment, and the card says quietly why it asks.
+- Fixed: the "Sara finished" phone notification no longer quotes an off-the-record reply.
+- New: the Calendar shows public holidays for your country (worked out on your device, nothing looked up), with the observed day when a holiday falls on a weekend; pick the country or None next to Holidays under the calendar.
+- New: on a phone or tablet, hold an item on the Calendar, then drag it to another day or time; the page still scrolls when you swipe, and Undo works as with the mouse.
+- Fixed: in German, the Calendar's Edit title keeps the capital letter of the noun.
+- Fixed: when she says she pushed code, put something in your calendar, set a reminder or ran a command in other words (in any of the six languages) with no step that did it, the check now notices; a true reply is still left alone.
+- Fixed: a screenshot in a coding chat stays with your Coding model (it sees it, or your Pictures model describes it for it) instead of the Pictures model taking over the coding work.
+- Fixed: memory notes from a cloud model that thinks before it answers were cut off and lost; the second try now gives it room.
+- Fixed: on a phone, searching Settings stopped after the first letter because the results hid the search box; the box now stays above the results while you type.
+- Fixed: a Settings search that matched many single settings (like "models") squeezed its list of pages to a sliver, or to nothing on a phone; every matching page now shows.
+- New: Planner, Library, Calendar and Settings share one page header: the same title size with her accent mark, the same quieter line under it and the same spacing.
+- Fixed: on a phone, + Project, Off the record, the chat settings chip, her status line and the + and Send buttons are now easy 44 px taps.
+- Fixed: on a phone, a tap on + or Send no longer misses while the keyboard is closing.
+- Fixed: the `sara hands` command in her install card wraps inside the card on a phone instead of being cut off; the Default look "?" stays beside its label.
+
+- New: Model check-up, in Settings → Which model does what (and Check-up… on the Talking row): pick a model, see how many calls it makes and whether it is paid by use, press Start, and in about a minute get plain words on what it does well and badly (tools said your own way, a hard talk, her notes about you, staying herself), with another model to try when it is weak. Results are kept per model.
+- Fixed: the agenda eval counted nothing since her agenda only follows your own direct messages; `npm run eval:all` now also runs it and the made-things receipt eval, can add the short model evals on a cloud model (`--model`), and writes each release's page with a table against the last release.
 ## 3.57.0 (2026-11-29): A calendar of everything she knows for you
 
 - New: Calendar, right under Planner in the sidebar: one month, week, day or list view of everything she knows is coming up (your calendars, to-dos, reminders, bills, birthdays and dates, her plans, packages, trips and the family calendar), each kind in its own colour with a legend that shows or hides it.

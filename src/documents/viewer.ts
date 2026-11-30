@@ -20,6 +20,7 @@ import type { ServerResponse } from 'node:http';
 import type { AppContext } from '../chat.ts';
 import { esc, makeHtml } from './html.ts';
 import type { DocSpec } from './spec.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 /** The policy a viewer page is served with. `run`: a web page whose scripts may run (in the sandbox). */
 export function viewerCsp(o: { run: boolean; net?: boolean }): string {
@@ -154,6 +155,11 @@ export function passagesViewPage(name: string, passages: { place: string; headin
   return stillPage(name, `<h1>${esc(name)}</h1>${body}`);
 }
 
+/** D1: the viewer's per-document internet switch (versioned: src/db-schema.ts). */
+export const VIEWER_NET_SCHEMA = defineSchema('documents-viewer', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS viewer_net (key TEXT PRIMARY KEY, at TEXT NOT NULL)');
+});
+
 /**
  * The per-document "Let it load from the internet" switch, in this companion's own database (so
  * one companion's choice never reaches another's documents). Keys: `made:<family>`, `lib:<id>`, `file:<id>`.
@@ -162,7 +168,7 @@ export class ViewerNet {
   readonly #db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.#db = db;
-    db.exec('CREATE TABLE IF NOT EXISTS viewer_net (key TEXT PRIMARY KEY, at TEXT NOT NULL)');
+    ensureSchema(db, VIEWER_NET_SCHEMA);
   }
   get(key: string): boolean {
     return Boolean(this.#db.prepare('SELECT 1 FROM viewer_net WHERE key = ?').get(key));

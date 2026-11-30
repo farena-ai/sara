@@ -335,7 +335,34 @@ export function summaryModels(app: AppContext, conv: Conversation): { provider: 
   return out.slice(0, 4);
 }
 
-export async function summarizeConversation(app: AppContext, mem: MemoryStore, conversationId: string, opts: { signal?: AbortSignal; fromId?: number; throughId?: number } = {}): Promise<SummarizeResult> {
+const ITEM = (extra: Record<string, unknown> = {}, required: string[] = ['what', 'message_id', 'quote']) => ({
+  type: 'object',
+  properties: { what: { type: 'string' }, message_id: { type: 'integer' }, quote: { type: 'string' }, ...extra },
+  required,
+});
+const ABOUT = { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, relation: { type: 'string' }, alias: { type: 'string' } }, required: ['name'] } };
+const FACT = { type: 'object', properties: { fact: { type: 'string' }, message_id: { type: 'integer' }, quote: { type: 'string' }, about: ABOUT, category: { type: ['string', 'null'] } }, required: ['fact', 'message_id', 'quote'] };
+/**
+ * B6: the memory notes' answer shape (the prompt's JSON as a JSON Schema). Only sent when a caller
+ * asks for it (opts.shape): the memory eval measures it before it becomes the default.
+ */
+export const MEMORY_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    summary: { type: 'string' },
+    facts: { type: 'array', items: FACT },
+    sara: { type: 'array', items: { type: 'object', properties: { fact: { type: 'string' }, message_id: { type: 'integer' }, quote: { type: 'string' } }, required: ['fact', 'message_id', 'quote'] } },
+    dates: { type: 'array', items: ITEM({ date: { type: 'string' }, about: ABOUT }, ['what', 'date', 'message_id', 'quote']) },
+    decisions: { type: 'array', items: ITEM() },
+    promises: { type: 'array', items: ITEM({ who: { type: 'string', enum: ['owner', 'sara'] }, due: { type: ['string', 'null'] } }, ['who', 'what', 'message_id', 'quote']) },
+    milestones: { type: 'array', items: ITEM() },
+    kept: { type: 'array', items: { type: 'object', properties: { promise: { type: 'integer' }, message_id: { type: 'integer' }, quote: { type: 'string' } }, required: ['promise', 'message_id', 'quote'] } },
+    outdated: { type: 'array', items: { type: 'object', properties: { note: { type: 'integer' }, message_id: { type: 'integer' }, quote: { type: 'string' } }, required: ['note', 'message_id', 'quote'] } },
+  },
+  required: ['summary', 'facts', 'sara', 'dates', 'decisions', 'promises', 'milestones', 'kept', 'outdated'],
+};
+
+export async function summarizeConversation(app: AppContext, mem: MemoryStore, conversationId: string, opts: { signal?: AbortSignal; fromId?: number; throughId?: number; shape?: boolean } = {}): Promise<SummarizeResult> {
   const conv = app.store.getConversation(conversationId);
   if (!conv) return { factIds: [], droppedFacts: 0, through: 0, error: 'Conversation not found' };
   // Phase 100 (STAPLES §8.2): another agent's words are untrusted text, never facts about the owner.
@@ -398,6 +425,9 @@ export async function summarizeConversation(app: AppContext, mem: MemoryStore, c
       const { provider, model } = choices[Math.floor(n / 2)]!;
       const tryNo = n % 2;
       let out = '';
+      // B6: a cloud model that thinks anyway (deepseek-v4.1-flash ignores "no thinking") spends the
+      // first budget thinking and its notes are cut off or empty; the second try gets room for both.
+      const room = tryNo ? SUMMARY_MAX_TOKENS * 8 : SUMMARY_MAX_TOKENS;
       const messages = [
         { role: 'system' as const, content: 'You write concise, factual memory notes. Output only valid JSON.' },
         { role: 'user' as const, content: tryNo ? `${prompt}\n\nYour previous answer was not valid JSON. Return only the JSON object.` : prompt },
@@ -406,9 +436,9 @@ export async function summarizeConversation(app: AppContext, mem: MemoryStore, c
       const timeout = AbortSignal.timeout(SUMMARY_TIMEOUT_MS);
       const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
       try {
-        for await (const ev of provider.stream({ model, messages, temperature: 0.2, maxTokens: SUMMARY_MAX_TOKENS, reasoning: 'none', signal })) {
+        for await (const ev of provider.stream({ model, messages, temperature: 0.2, maxTokens: room, reasoning: 'none', signal, ...(opts.shape ? { json: { schema: MEMORY_SCHEMA } } : {}) })) {
           if (ev.type === 'text') out += ev.text;
-          if (out.length > SUMMARY_MAX_TOKENS * 6) break;
+          if (out.length > room * 6) break;
         }
       } catch (err) {
         // The owner stopping it ends it; one model failing lets the next one try.

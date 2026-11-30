@@ -8,6 +8,8 @@ import { workspaceRef, type WorkspaceRef } from './runs.ts';
 import type { Conversation } from './store.ts';
 import { ToolError, type Tool } from './tools/types.ts';
 import { resolveInside, WORKSPACE_NAME_RE, workspacesBase } from './tools/workspace.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
+import { STORE_SCHEMA } from './store.ts';
 
 export interface CheckpointInput { logic: string; blockers: string[]; nextSteps: string[] }
 export interface ProjectCheckpoint extends CheckpointInput {
@@ -60,29 +62,34 @@ type Row = { id: number; workspace: string; path: string; logic: string; blocker
 const record = (r: Row): ProjectCheckpoint => ({ id: r.id, workspace: r.workspace, path: r.path, logic: r.logic, blockers: JSON.parse(r.blockers), nextSteps: JSON.parse(r.next_steps), createdAt: r.created_at, sourceConversationId: r.source_conversation_id, sourceThroughMessageId: r.source_through_message_id, basis: parseRef(r.basis) });
 const parseRef = (v: unknown): WorkspaceRef | null => { try { return typeof v === 'string' && v ? JSON.parse(v) as WorkspaceRef : null; } catch { return null; } };
 
+/** D1: the project-checkpoints tables (versioned: src/db-schema.ts). */
+const PROJECT_CHECKPOINTS_SCHEMA = defineSchema('project-checkpoints', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS project_checkpoints (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, workspace TEXT NOT NULL, path TEXT NOT NULL,
+    logic TEXT NOT NULL, blockers TEXT NOT NULL, next_steps TEXT NOT NULL, created_at TEXT NOT NULL,
+    source_conversation_id TEXT REFERENCES conversations(id) ON DELETE CASCADE,
+    source_through_message_id INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS project_checkpoints_scope ON project_checkpoints(workspace, path, id DESC);
+  CREATE TRIGGER IF NOT EXISTS checkpoint_source_delete AFTER DELETE ON messages BEGIN
+    DELETE FROM project_checkpoints WHERE source_conversation_id = OLD.conversation_id AND source_through_message_id >= OLD.id;
+  END;
+  CREATE TRIGGER IF NOT EXISTS checkpoint_source_edit AFTER UPDATE OF content, meta, conversation_id ON messages
+  WHEN OLD.content IS NOT NEW.content OR OLD.conversation_id IS NOT NEW.conversation_id
+    OR (CASE WHEN json_valid(NEW.meta) THEN json_extract(NEW.meta, '$.forgotten') ELSE 0 END) = 1
+  BEGIN
+    DELETE FROM project_checkpoints WHERE source_conversation_id = OLD.conversation_id AND source_through_message_id >= OLD.id;
+  END;`);
+  // R1C (additive): the workspace manifest a checkpoint was saved on. Old rows stay NULL.
+  if (!(db.prepare('PRAGMA table_info(project_checkpoints)').all() as { name: string }[]).some(c => c.name === 'basis')) db.exec('ALTER TABLE project_checkpoints ADD COLUMN basis TEXT');
+}, { after: () => [STORE_SCHEMA] });
+
 export class ProjectCheckpointStore {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
   constructor(app: AppContext, db: DatabaseSync) {
     this.#app = app; this.#db = db;
-    db.exec(`CREATE TABLE IF NOT EXISTS project_checkpoints (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, workspace TEXT NOT NULL, path TEXT NOT NULL,
-      logic TEXT NOT NULL, blockers TEXT NOT NULL, next_steps TEXT NOT NULL, created_at TEXT NOT NULL,
-      source_conversation_id TEXT REFERENCES conversations(id) ON DELETE CASCADE,
-      source_through_message_id INTEGER
-    );
-    CREATE INDEX IF NOT EXISTS project_checkpoints_scope ON project_checkpoints(workspace, path, id DESC);
-    CREATE TRIGGER IF NOT EXISTS checkpoint_source_delete AFTER DELETE ON messages BEGIN
-      DELETE FROM project_checkpoints WHERE source_conversation_id = OLD.conversation_id AND source_through_message_id >= OLD.id;
-    END;
-    CREATE TRIGGER IF NOT EXISTS checkpoint_source_edit AFTER UPDATE OF content, meta, conversation_id ON messages
-    WHEN OLD.content IS NOT NEW.content OR OLD.conversation_id IS NOT NEW.conversation_id
-      OR (CASE WHEN json_valid(NEW.meta) THEN json_extract(NEW.meta, '$.forgotten') ELSE 0 END) = 1
-    BEGIN
-      DELETE FROM project_checkpoints WHERE source_conversation_id = OLD.conversation_id AND source_through_message_id >= OLD.id;
-    END;`);
-    // R1C (additive): the workspace manifest a checkpoint was saved on. Old rows stay NULL.
-    if (!(db.prepare('PRAGMA table_info(project_checkpoints)').all() as { name: string }[]).some(c => c.name === 'basis')) db.exec('ALTER TABLE project_checkpoints ADD COLUMN basis TEXT');
+    ensureSchema(db, PROJECT_CHECKPOINTS_SCHEMA);
   }
   #scope(workspace: string, path: string): void {
     if (!ownerApp(this.#app)) throw new CheckpointError(403, en('Project checkpoints are available only in your own coding space.'));

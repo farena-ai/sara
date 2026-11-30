@@ -19,15 +19,15 @@ test('V4e: the composer controls share one height and the split Send reads as on
   assert.match(css, /\.send-more-wrap \{ align-self: center; margin-left: calc\(-1 \* var\(--cmp-gap\)\); \}/);
   assert.match(css, /#composer #send\.busy-send \{[^}]*border-radius: 10px 0 0 10px;/);
   assert.match(css, /#composer \.send-more \{[^}]*border-radius: 0 10px 10px 0; background: var\(--btn-fill\);/);
-  // Phones: a little taller, same rule.
-  assert.match(css, /@media \(max-width: 520px\) \{\s*:where\(:root:not\(\[data-palette="classic"\]\)\) #composer \{ --cmp-h: 40px;/);
+  // Phones: a little taller (T100: 44 px, the tap size), same rule.
+  assert.match(css, /@media \(max-width: 520px\) \{\s*:where\(:root:not\(\[data-palette="classic"\]\)\) #composer \{ --cmp-h: var\(--tap\);/);
 });
 
 test('V4e: Today keeps How do I…?, the safety line and the routine offer on the content column', () => {
   // The block had margin: 0 (stuck to the left edge of the wide scroll area): auto sides centre it like the hero.
   assert.match(read('web', 'kit.css'), /#today \.td-howto \{ margin: 0 auto var\(--s-4\); \}/);
   const css = read('web', 'v4-pages.css');
-  assert.match(css, /#today \.td-begin \{ display: grid; grid-template-columns: minmax\(0, 1fr\);[^}]*margin-bottom: 22px; \}/);
+  assert.match(css, /#today \.td-begin \{ display: grid; grid-template-columns: minmax\(0, 1fr\);[^}]*margin-bottom: var\(--s-6\); \}/);
   assert.match(css, /#today \.td-safety-line \{ display: flex;[^}]*width: 100%;[^}]*background: var\(--danger-soft\);[^}]*white-space: normal;/);
   assert.match(css, /#today \.td-safety-line \.td-safety-dot \{ color: var\(--danger\);/);
   assert.match(css, /#today \.td-begin \.rt-sub::before \{ content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var\(--accent-solid\);/);

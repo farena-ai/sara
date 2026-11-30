@@ -23,6 +23,7 @@ import { zonedParts } from './planner.ts';
 import { preflight } from './chat.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { normalizeMessage } from './triggers.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type LoopState = 'draft' | 'active' | 'ticking' | 'paused' | 'done' | 'ended' | 'stopped';
 export const FINAL_LOOP: readonly LoopState[] = ['done', 'ended', 'stopped'];
@@ -281,6 +282,15 @@ function atLocal(hhmm: string, now: Date, tz?: string): Date {
 
 // ------------------------------------------------------------------ the store and the clock
 
+/** D1: chat loops (versioned: src/db-schema.ts). */
+const LOOPS_SCHEMA = defineSchema('loops', 1, (db) => {
+  db.exec(SQL);
+  // Phase 121 (additive): routine loops' clock schedule and their routine.
+  const cols = new Set((db.prepare('PRAGMA table_info(chat_loops)').all() as Row[]).map((r) => String(r.name)));
+  if (!cols.has('schedule')) db.exec('ALTER TABLE chat_loops ADD COLUMN schedule TEXT');
+  if (!cols.has('routine_id')) db.exec('ALTER TABLE chat_loops ADD COLUMN routine_id INTEGER');
+});
+
 export class Loops {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
@@ -289,11 +299,7 @@ export class Loops {
   constructor(app: AppContext, db: DatabaseSync = app.store.db) {
     this.#app = app;
     this.#db = db;
-    db.exec(SQL);
-    // Phase 121 (additive): routine loops' clock schedule and their routine.
-    const cols = new Set((db.prepare('PRAGMA table_info(chat_loops)').all() as Row[]).map((r) => String(r.name)));
-    if (!cols.has('schedule')) db.exec('ALTER TABLE chat_loops ADD COLUMN schedule TEXT');
-    if (!cols.has('routine_id')) db.exec('ALTER TABLE chat_loops ADD COLUMN routine_id INTEGER');
+    ensureSchema(db, LOOPS_SCHEMA);
     this.ledger = new DailyLedger(db, () => localDate(app.now(), app.settings.get().timeZone));
   }
 

@@ -15,6 +15,7 @@ import { exactDates, gmailDates } from './gmail-dates.ts';
 import type { JobManager } from './jobs.ts';
 import type { ApprovalDetail } from './tools/types.ts';
 import { cardFor } from './cards.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
 
@@ -190,18 +191,9 @@ export const TODAY_EVERY = 500;
 
 const ID_RE = /^[\w-]{6,64}$/;
 
-export class GmailOrganizer {
-  readonly #google: GoogleAccount;
-  readonly #db: DatabaseSync;
-  readonly #o: Required<Pick<Opts, 'timeZone' | 'now' | 'sleep' | 'cap' | 'backgroundOver' | 'backoffMs'>> & Opts;
-  /** Plans counted for an approval card, used by the run that follows (10 minutes). */
-  readonly #plans = new Map<string, Plan>();
-
-  constructor(google: GoogleAccount, db: DatabaseSync, opts: Opts) {
-    this.#google = google;
-    this.#db = db;
-    this.#o = { now: () => new Date(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)), cap: ORGANIZE_CAP, backgroundOver: BACKGROUND_OVER, backoffMs: 1000, ...opts };
-    db.exec(`CREATE TABLE IF NOT EXISTS gmail_actions (
+/** D1: Gmail organize actions (versioned: src/db-schema.ts). */
+export const GMAIL_ACTIONS_SCHEMA = defineSchema('gmail-organize', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS gmail_actions (
       id TEXT PRIMARY KEY,
       created_at TEXT NOT NULL,
       conversation_id TEXT,
@@ -216,8 +208,22 @@ export class GmailOrganizer {
       undone_at TEXT,
       undo_of TEXT
     )`);
-    // Phase 111: the label's name, for Today's "She organized today" (additive).
-    if (!(db.prepare('PRAGMA table_info(gmail_actions)').all() as { name: string }[]).some((c) => c.name === 'label_name')) db.exec('ALTER TABLE gmail_actions ADD COLUMN label_name TEXT');
+  // Phase 111: the label's name, for Today's "She organized today" (additive).
+  if (!(db.prepare('PRAGMA table_info(gmail_actions)').all() as { name: string }[]).some((c) => c.name === 'label_name')) db.exec('ALTER TABLE gmail_actions ADD COLUMN label_name TEXT');
+});
+
+export class GmailOrganizer {
+  readonly #google: GoogleAccount;
+  readonly #db: DatabaseSync;
+  readonly #o: Required<Pick<Opts, 'timeZone' | 'now' | 'sleep' | 'cap' | 'backgroundOver' | 'backoffMs'>> & Opts;
+  /** Plans counted for an approval card, used by the run that follows (10 minutes). */
+  readonly #plans = new Map<string, Plan>();
+
+  constructor(google: GoogleAccount, db: DatabaseSync, opts: Opts) {
+    this.#google = google;
+    this.#db = db;
+    this.#o = { now: () => new Date(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)), cap: ORGANIZE_CAP, backgroundOver: BACKGROUND_OVER, backoffMs: 1000, ...opts };
+    ensureSchema(db, GMAIL_ACTIONS_SCHEMA);
     // Older than the undo window (and a day's grace): the ids aren't needed any more.
     db.prepare('DELETE FROM gmail_actions WHERE created_at < ?').run(new Date(this.#o.now().getTime() - (UNDO_DAYS + 1) * 86_400_000).toISOString());
   }

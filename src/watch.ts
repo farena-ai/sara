@@ -27,6 +27,7 @@ import { quietNow } from './life.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { normalizeMessage } from './triggers.ts';
 import { inside, isSecretPath, WORKSPACE_NAME_RE, workspacesBase } from './tools/workspace.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const WATCH = {
   maxActive: 5,
@@ -132,7 +133,8 @@ interface Row {
 /** A refusal reason for the path checks (shown in the app as words; never a host detail). */
 class PathRefused extends Error {}
 
-function ensureTables(db: DatabaseSync): void {
+/** D1: the file watches tables (versioned: src/db-schema.ts). */
+const WATCH_SCHEMA = defineSchema('watch', 1, (db) => {
   db.exec(`
     CREATE TABLE IF NOT EXISTS env_watches (
       id INTEGER PRIMARY KEY AUTOINCREMENT, path_abs TEXT NOT NULL, root_kind TEXT NOT NULL, root_dir TEXT NOT NULL,
@@ -150,6 +152,10 @@ function ensureTables(db: DatabaseSync): void {
   // E4 follow-up: the per-watch "Also send to" bridges (JSON list; empty = web push and the card only).
   const cols = (db.prepare('PRAGMA table_info(env_watches)').all() as { name: string }[]).map((c) => c.name);
   if (!cols.includes('also_to')) db.exec("ALTER TABLE env_watches ADD COLUMN also_to TEXT NOT NULL DEFAULT '[]'");
+});
+
+function ensureTables(db: DatabaseSync): void {
+  ensureSchema(db, WATCH_SCHEMA);
 }
 
 /** Bridges a watch may also ping: the owner's own linked chat on each, nothing else. */

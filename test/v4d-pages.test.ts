@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { ROOT } from './helpers.ts';
+import { navModule } from './web-nav.ts';
 
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
 const SCOPE = ':where(:root:not([data-palette="classic"]))';
@@ -109,8 +110,7 @@ test('V4d Today: every card type is still on the page, rendered and restyled', (
 
 test('V4d places: Planner, Library, Evals, every place under More and Settings get the V4 page look', async () => {
   const css = read('web', 'v4-pages.css');
-  const nav = read('web', 'nav.js');
-  const dests = JSON.parse(nav.match(/export const DESTS = (\[[^\]]*\])/)![1].replace(/'/g, '"')) as string[];
+  const dests = (await navModule()).DESTS as string[];
   // T95: Calendar is a view over the chat like Today (web/calendar.css), not a window.
   const pages = dests.filter((d) => d !== 'today' && d !== 'calendar' && d !== 'addons');
   assert.ok(pages.length >= 9);

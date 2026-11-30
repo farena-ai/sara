@@ -31,6 +31,7 @@ import { repairFixed, repairSettings, type Problem, type Repair, type RepairRun 
 import { cleanPath, parsePatch } from './self-code-rules.ts';
 import { selfCodeOf, type CodeChange } from './self-code.ts';
 import { SupportError, supportOf, type SupportLink } from './support.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export interface Signature {
   problem: string;
@@ -205,6 +206,11 @@ repairFixed.add((rep, run, p) => {
 const SCHEMA = `CREATE TABLE IF NOT EXISTS fix_recipes (id TEXT PRIMARY KEY, side TEXT NOT NULL, link TEXT NOT NULL, peer TEXT NOT NULL, key TEXT NOT NULL, recipe TEXT NOT NULL, status TEXT NOT NULL, run INTEGER, change INTEGER, ticket TEXT, local TEXT, created_at TEXT NOT NULL, UNIQUE (side, link, key));`;
 type Row = Record<string, unknown>;
 
+/** D1: fix recipes in fix-recipes.db (versioned: src/db-schema.ts). */
+export const FIX_RECIPES_SCHEMA = defineSchema('fix-recipes', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class FixRecipes {
   readonly #db: DatabaseSync;
   readonly #sp: SupportLink;
@@ -216,7 +222,7 @@ export class FixRecipes {
   constructor(o: { dataDir: string; messenger: Messenger; support: SupportLink; now: () => Date; deps: RecipeDeps }) {
     this.#db = new DatabaseSync(join(o.dataDir, 'fix-recipes.db'));
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
-    this.#db.exec(SCHEMA);
+    ensureSchema(this.#db, FIX_RECIPES_SCHEMA);
     this.#sp = o.support;
     this.#now = o.now;
     this.deps = o.deps;

@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { constants } from 'node:buffer';
 import { createHash } from 'node:crypto';
+import { featureBackupSkip } from './features/index.ts';
 
 export const BACKUP_FORMAT = 'sara-backup';
 export const BACKUP_VERSION = 1;
@@ -148,6 +149,7 @@ const sideDbOf = (rel: string, full: string): string | undefined => {
   const base = m[2] ? full.slice(0, -m[2].length) : full;
   return isSqliteFile(base) ? m[1] : undefined;
 };
+const FEATURE_BACKUP_SKIP = featureBackupSkip();
 function walk(root: string, dir: string, out: FileRef[], sideDbs?: Set<string>): void {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
@@ -157,8 +159,8 @@ function walk(root: string, dir: string, out: FileRef[], sideDbs?: Set<string>):
     if (dir !== root && /^companions\/[^/]+\/sara\.db(-wal|-shm)?$/.test(rel)) continue;
     // T62: another companion's code snapshots (her own projects' undo copies) stay out, like the first's.
     if (/^(members\/[^/]+\/)?companions\/[^/]+\/snapshots$/.test(rel)) continue;
-    // T89: a companion's own Tailscale device (its keys): a restored copy signs in again, never a cloned device.
-    if (/^(companions\/[^/]+\/)?tailscale-node$/.test(rel)) continue;
+    // D3: paths features keep out of backups (src/features/<name>.ts backupSkip; T89: her own Tailscale device's keys).
+    if (FEATURE_BACKUP_SKIP.some((r) => r.test(rel))) continue;
     // Phase 71: household members' databases (members/<id>/sara.db and their companions') too.
     if (/^members\/[^/]+\/(companions\/[^/]+\/)?sara\.db(-wal|-shm)?$/.test(rel)) continue;
     const st = statSync(full, { throwIfNoEntry: false });

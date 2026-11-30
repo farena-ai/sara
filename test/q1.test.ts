@@ -237,7 +237,7 @@ test('Q1 unrelated core autosave does not select the inferred model after cancel
   const listeners = src.slice(src.indexOf("$('#load-models').addEventListener"), src.indexOf('// PL2d: the Settings list'));
   const env: any = { $: dom.document.querySelector, state: { providers: { providers: [{ id: 'fixture' }] } },
     currentLang: () => 'en', applyLanguage: async () => {}, rerenderAfterLanguage: async () => {},
-    api: async (_url: string, opts: any) => writes.push(opts.body), loadModels() {},
+    api: async (_url: string, opts: any) => writes.push(opts.body), loadModels() {}, renderConvSummary() {},
   };
   runInNewContext(declarations + '\n' + save + '\n' + listeners + '\nglobalThis.save = saveCoreSettings;', env);
   await env.save();

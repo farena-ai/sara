@@ -12,6 +12,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext } from './chat.ts';
 import { formatLocal, parseWhen } from './planner.ts';
 import { ToolError, type Tool } from './tools/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ---------------------------------------------------------------------------------------------
 // input and math (pure)
@@ -346,13 +347,18 @@ CREATE INDEX IF NOT EXISTS decisions_created ON decisions(created_at DESC);`;
 
 type DbRow = Record<string, unknown>;
 
+/** D1: saved decisions (versioned: src/db-schema.ts). */
+export const DECISIONS_SCHEMA = defineSchema('decisions', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class DecisionStore {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
-    db.exec(SCHEMA);
+    ensureSchema(db, DECISIONS_SCHEMA);
   }
   #row(r: DbRow): Decision {
     const s = (k: string) => (r[k] === null || r[k] === undefined ? null : String(r[k]));

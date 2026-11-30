@@ -41,6 +41,7 @@ import { stripImageMeta } from './image-meta.ts';
 import type { Conversation } from './store.ts';
 import { gatherStory, keepTrueQuotes, storyFacts } from './story.ts';
 import { VoiceError } from './voice.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const MAX_PICKS = 12;
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
@@ -91,6 +92,11 @@ export class LaneError extends Error {
 
 const OPEN = new Map<string, LaneBook>();
 
+/** D1: memory lane stories (lane.db) (versioned: src/db-schema.ts). */
+const MEMORY_LANE_SCHEMA = defineSchema('memory-lane', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS stories (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, data BLOB NOT NULL, audio BLOB)');
+});
+
 export class LaneBook {
   readonly dir: string;
   readonly #db: DatabaseSync;
@@ -107,7 +113,7 @@ export class LaneBook {
     }
     this.#key = Buffer.from(readFileSync(kf, 'utf8').trim(), 'base64');
     this.#db = new DatabaseSync(join(this.dir, 'lane.db'));
-    this.#db.exec('CREATE TABLE IF NOT EXISTS stories (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, data BLOB NOT NULL, audio BLOB)');
+    ensureSchema(this.#db, MEMORY_LANE_SCHEMA);
   }
   close(): void {
     try {

@@ -4,6 +4,7 @@
 // days; `plugin_kv` is each plugin's own small store; `budget_ledger` counts a plugin's model use
 // per day (source = 'plugin:<id>', §2.1.5).
 import type { DatabaseSync } from 'node:sqlite';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS plugins (
@@ -63,15 +64,20 @@ export interface LogRow {
 const KV_MAX_KEYS = 200;
 export const KV_MAX_VALUE = 64 * 1024;
 
+/** D1: the plugins-store tables (versioned: src/db-schema.ts). */
+const PLUGINS_STORE_SCHEMA = defineSchema('plugins-store', 1, (db) => {
+  db.exec(SCHEMA);
+  const cols = (db.prepare('PRAGMA table_info(plugins)').all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes('status_note')) db.exec('ALTER TABLE plugins ADD COLUMN status_note TEXT');
+});
+
 export class PluginStore {
   readonly db: DatabaseSync;
   readonly now: () => Date;
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.db = db;
     this.now = now;
-    db.exec(SCHEMA);
-    const cols = (db.prepare('PRAGMA table_info(plugins)').all() as { name: string }[]).map((c) => c.name);
-    if (!cols.includes('status_note')) db.exec('ALTER TABLE plugins ADD COLUMN status_note TEXT');
+    ensureSchema(db, PLUGINS_STORE_SCHEMA);
   }
 
   all(): PluginRow[] {

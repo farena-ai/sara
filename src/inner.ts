@@ -4,6 +4,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { zonedParts } from './planner.ts';
 import { attributableClauses, legacyAttributionIn } from './attunement.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export interface InnerState {
   /** -1 (low) .. 1 (great). */
@@ -118,6 +119,11 @@ export interface InnerOptions {
   closenessRate?: () => number;
 }
 
+/** D1: her inner state row (versioned: src/db-schema.ts). */
+const INNER_SCHEMA = defineSchema('inner', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS sara_state (id INTEGER PRIMARY KEY CHECK (id = 1), state TEXT NOT NULL)');
+});
+
 export class InnerStore {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
@@ -127,7 +133,7 @@ export class InnerStore {
     this.#db = db;
     this.#now = now;
     this.#opts = opts;
-    db.exec('CREATE TABLE IF NOT EXISTS sara_state (id INTEGER PRIMARY KEY CHECK (id = 1), state TEXT NOT NULL)');
+    ensureSchema(db, INNER_SCHEMA);
   }
 
   /** Current state with time decay applied (not saved). */

@@ -144,7 +144,7 @@ test('T95.4 filters, the phone rule, search words and the .ics file', () => {
 test('T95.5 the sidebar: Calendar is a place under Planner, pinned by default, and once on devices that saved their pins', async () => {
   // nav.js in Node: its naming.js import becomes a small stand-in.
   const stub = 'const t = (s) => s;';
-  const src = web('nav.js').replace(/^import \{[^}]*\} from '\.\/naming\.js';$/m, stub).replace(/from '\.\/icons\.js';/, `from '${pathToFileURL(join(ROOT, 'web', 'icons.js')).href}';`);
+  const src = web('nav.js').replace(/^import \{[^}]*\} from '\.\/naming\.js';$/m, stub).replace(/from '\.\/(icons|features)\.js';/g, (_m, f) => `from '${pathToFileURL(join(ROOT, 'web', `${f}.js`)).href}';`);
   const nav = await import(`data:text/javascript;base64,${Buffer.from(src).toString('base64')}`);
   assert.deepEqual(nav.DESTS.slice(0, 3), ['today', 'planner', 'calendar']);
   assert.deepEqual(nav.DEFAULT_PINS.slice(0, 3), ['today', 'planner', 'calendar']);

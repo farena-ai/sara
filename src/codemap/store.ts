@@ -13,6 +13,7 @@ import { cosine, type EmbedTarget, embedPaced, embedTexts } from '../embeddings.
 import { ftsQuery } from '../memory.ts';
 import { chunkLines, extract, identWords, type Imp, type Lang, langOf } from './extract.ts';
 import { IgnoreRules } from './ignore.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export const MAX_FILE_BYTES = 1024 * 1024;
 /** Most files a map takes (a workspace with more is mapped up to this many). */
@@ -23,9 +24,8 @@ const VECTOR_BATCH = 32;
 /** Meaning-search floor for code chunks (nomic-embed-text: related code ~0.5+, unrelated ~0.3-0.45). */
 export const CHUNK_MIN_SCORE = 0.45;
 
+const PRAGMAS = 'PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;';
 const SCHEMA = `
-PRAGMA journal_mode = WAL;
-PRAGMA synchronous = NORMAL;
 CREATE TABLE IF NOT EXISTS files (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   path TEXT NOT NULL UNIQUE,
@@ -178,6 +178,12 @@ export function normRel(p: string): string {
     .replace(/\/{2,}/g, '/');
 }
 
+/** D1: the code map's tables and word index (versioned: src/db-schema.ts). */
+export const CODEMAP_SCHEMA = defineSchema('codemap-store', 1, (db) => {
+  db.exec(SCHEMA);
+  db.exec(FTS);
+});
+
 export class CodeMapStore {
   readonly root: string;
   readonly db: DatabaseSync;
@@ -200,8 +206,8 @@ export class CodeMapStore {
     this.root = root;
     if (dbPath !== ':memory:') mkdirSync(join(dbPath, '..'), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(dbPath);
-    this.db.exec(SCHEMA);
-    this.db.exec(FTS);
+    this.db.exec(PRAGMAS);
+    ensureSchema(this.db, CODEMAP_SCHEMA);
   }
 
   close(): void {

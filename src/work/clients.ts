@@ -6,6 +6,7 @@
 // (`workOnBiz`, called by src/biz/store.ts). Money is whole cents; nothing here calls a model.
 import type { DatabaseSync } from 'node:sqlite';
 import { releaseBilled } from './time.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export const STAGES = ['lead', 'quoted', 'won', 'invoiced', 'paid', 'lost'] as const;
 export type Stage = (typeof STAGES)[number];
@@ -71,20 +72,25 @@ const toClient = (r: Row): Client => ({
   createdAt: String(r.created_at),
 });
 
+/** D1: the work clients tables (versioned: src/db-schema.ts). */
+const WORK_CLIENTS_SCHEMA = defineSchema('work-clients', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS work_clients (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT 'lead',
+      value_cents INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL DEFAULT 'USD', next_step TEXT NOT NULL DEFAULT '', next_date TEXT,
+      rate_cents INTEGER NOT NULL DEFAULT 0, person_id INTEGER, stage_at TEXT NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS work_client_moves (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL, at TEXT NOT NULL, from_stage TEXT, to_stage TEXT NOT NULL, why TEXT NOT NULL DEFAULT '');`);
+  // U4.29: terms, address and phone (added to older databases in place).
+  const have = new Set((db.prepare('PRAGMA table_info(work_clients)').all() as Row[]).map((r) => String(r.name)));
+  for (const [col, def] of [['terms_days', 'INTEGER'], ['address', "TEXT NOT NULL DEFAULT ''"], ['phone', "TEXT NOT NULL DEFAULT ''"]] as const) if (!have.has(col)) db.exec(`ALTER TABLE work_clients ADD COLUMN ${col} ${def}`);
+});
+
 export class ClientStore {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS work_clients (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT 'lead',
-      value_cents INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL DEFAULT 'USD', next_step TEXT NOT NULL DEFAULT '', next_date TEXT,
-      rate_cents INTEGER NOT NULL DEFAULT 0, person_id INTEGER, stage_at TEXT NOT NULL, created_at TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS work_client_moves (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL, at TEXT NOT NULL, from_stage TEXT, to_stage TEXT NOT NULL, why TEXT NOT NULL DEFAULT '');`);
-    // U4.29: terms, address and phone (added to older databases in place).
-    const have = new Set((db.prepare('PRAGMA table_info(work_clients)').all() as Row[]).map((r) => String(r.name)));
-    for (const [col, def] of [['terms_days', 'INTEGER'], ['address', "TEXT NOT NULL DEFAULT ''"], ['phone', "TEXT NOT NULL DEFAULT ''"]] as const) if (!have.has(col)) db.exec(`ALTER TABLE work_clients ADD COLUMN ${col} ${def}`);
+    ensureSchema(db, WORK_CLIENTS_SCHEMA);
   }
 
   list(): Client[] {

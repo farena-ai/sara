@@ -11,6 +11,7 @@ import { policy } from './policy-profile.ts';
 import type { Conversation } from './store.ts';
 import type { Tool } from './tools/types.ts';
 import { WORKSPACE_NAME_RE } from './tools/workspace.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type WorkTone = 'professional' | 'formal' | 'brief';
 export type Space = 'work' | 'personal';
@@ -101,10 +102,15 @@ export function mergeWorkProfile(app: Pick<AppContext, 'settings'>, body: unknow
 
 // ---------------------------------------------------------------- spaces
 
+/** D1: the work spaces tables (versioned: src/db-schema.ts). */
+const WORK_SPACES_SCHEMA = defineSchema('work-profile', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS work_spaces (conversation_id TEXT PRIMARY KEY, at TEXT NOT NULL)');
+});
+
 const READY = new WeakSet<DatabaseSync>();
 function ready(db: DatabaseSync): DatabaseSync {
   if (!READY.has(db)) {
-    db.exec('CREATE TABLE IF NOT EXISTS work_spaces (conversation_id TEXT PRIMARY KEY, at TEXT NOT NULL)');
+    ensureSchema(db, WORK_SPACES_SCHEMA);
     READY.add(db);
   }
   return db;

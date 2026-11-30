@@ -12,6 +12,7 @@
 // household members and kid mode). T3 (src/self-code.ts) reads repair.permission / repair.fullUntil.
 import type { DatabaseSync } from 'node:sqlite';
 import { en, fill } from './i18n.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ---- the permission (Settings → Privacy & system → Health → Self-repair) -------------------------------
 export const REPAIR_PERMISSIONS = ['auto1', 'ask'] as const;
@@ -332,6 +333,25 @@ export async function detectProblems(env: RepairEnv, o: { deep?: boolean; db?: b
 export const DETECT_EVERY_MS = 15 * 60_000;
 type Act = { steps: RepairStep[]; snapshot: unknown; changed: boolean; undoable: boolean; result?: RepairResult };
 
+/** D1: the repair tables (versioned: src/db-schema.ts). */
+const REPAIR_SCHEMA = defineSchema('repair', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS repair_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    level INTEGER NOT NULL,
+    problem TEXT NOT NULL,
+    title TEXT NOT NULL,
+    params TEXT,
+    steps TEXT NOT NULL DEFAULT '[]',
+    snapshot TEXT,
+    result TEXT NOT NULL,
+    undone INTEGER NOT NULL DEFAULT 0,
+    undoable INTEGER NOT NULL DEFAULT 0,
+    by TEXT NOT NULL DEFAULT 'owner',
+    trial_until TEXT,
+    at TEXT NOT NULL
+  )`);
+});
+
 export class Repair {
   readonly env: RepairEnv;
   readonly #db: DatabaseSync;
@@ -342,21 +362,7 @@ export class Repair {
   constructor(env: RepairEnv, db: DatabaseSync) {
     this.env = env;
     this.#db = db;
-    db.exec(`CREATE TABLE IF NOT EXISTS repair_runs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      level INTEGER NOT NULL,
-      problem TEXT NOT NULL,
-      title TEXT NOT NULL,
-      params TEXT,
-      steps TEXT NOT NULL DEFAULT '[]',
-      snapshot TEXT,
-      result TEXT NOT NULL,
-      undone INTEGER NOT NULL DEFAULT 0,
-      undoable INTEGER NOT NULL DEFAULT 0,
-      by TEXT NOT NULL DEFAULT 'owner',
-      trial_until TEXT,
-      at TEXT NOT NULL
-    )`);
+    ensureSchema(db, REPAIR_SCHEMA);
   }
 
   /** The last list (no new checks). */

@@ -12,6 +12,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeFileAtomic } from './fs-util.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
+import { MEMORY_SCHEMA } from './memory.ts';
 
 export const CIRCLES = ['family', 'partner', 'friend', 'work', 'neighbour', 'other'] as const;
 export type Circle = (typeof CIRCLES)[number];
@@ -383,6 +385,26 @@ export const BACKFILL_BATCH = 40;
 /** A proposed card becomes active on its own after this many conversations mention it. */
 export const AUTO_ACTIVE_CONVERSATIONS = 3;
 
+/** D1: the people tables (versioned: src/db-schema.ts). */
+export const PEOPLE_SCHEMA = defineSchema('people', 1, (db) => {
+  db.exec(SCHEMA);
+  // Additive columns beyond the design's table (STAPLES §9.11): where a card came from, his photo,
+  // and per fact: private and "held on several cards until resolved".
+  const has = (t: string) => new Set((db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name));
+  const pc = has('people');
+  for (const [c, type] of [['origin', 'TEXT'], ['photo', 'TEXT']]) if (!pc.has(c)) db.exec(`ALTER TABLE people ADD COLUMN ${c} ${type}`);
+  const fc = has('person_facts');
+  for (const [c, type] of [['private', 'INTEGER NOT NULL DEFAULT 0'], ['pending', 'TEXT'], ['room_id', 'INTEGER']]) if (!fc.has(c)) db.exec(`ALTER TABLE person_facts ADD COLUMN ${c} ${type}`);
+  // Phase 110 (CH4, §7.8): room people linked to cards by platform user id (never by name alone).
+  db.exec(`CREATE TABLE IF NOT EXISTS people_rooms (
+  person_id INTEGER NOT NULL, room_id INTEGER NOT NULL, platform_user_id TEXT NOT NULL,
+  use_in_own INTEGER NOT NULL DEFAULT 0,
+  share_rooms INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (person_id, room_id)
+)`);
+  db.exec('CREATE TABLE IF NOT EXISTS memory_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+}, { after: () => [MEMORY_SCHEMA] });
+
 export class PeopleStore {
   readonly db: DatabaseSync;
   readonly #now: () => Date;
@@ -396,22 +418,7 @@ export class PeopleStore {
     this.#now = opts.now ?? (() => new Date());
     this.photoDir = opts.photoDir;
     this.#ownWords = opts.ownWords ?? (() => []);
-    db.exec(SCHEMA);
-    // Additive columns beyond the design's table (STAPLES §9.11): where a card came from, his photo,
-    // and per fact: private and "held on several cards until resolved".
-    const has = (t: string) => new Set((db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name));
-    const pc = has('people');
-    for (const [c, type] of [['origin', 'TEXT'], ['photo', 'TEXT']]) if (!pc.has(c)) db.exec(`ALTER TABLE people ADD COLUMN ${c} ${type}`);
-    const fc = has('person_facts');
-    for (const [c, type] of [['private', 'INTEGER NOT NULL DEFAULT 0'], ['pending', 'TEXT'], ['room_id', 'INTEGER']]) if (!fc.has(c)) db.exec(`ALTER TABLE person_facts ADD COLUMN ${c} ${type}`);
-    // Phase 110 (CH4, §7.8): room people linked to cards by platform user id (never by name alone).
-    db.exec(`CREATE TABLE IF NOT EXISTS people_rooms (
-  person_id INTEGER NOT NULL, room_id INTEGER NOT NULL, platform_user_id TEXT NOT NULL,
-  use_in_own INTEGER NOT NULL DEFAULT 0,
-  share_rooms INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (person_id, room_id)
-)`);
-    db.exec('CREATE TABLE IF NOT EXISTS memory_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    ensureSchema(db, PEOPLE_SCHEMA);
   }
 
   #ts(): string {

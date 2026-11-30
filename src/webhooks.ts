@@ -56,6 +56,7 @@ import {
   type VerifyKind,
 } from './webhook-verify.ts';
 import { BotFrameworkAuth } from './plugins/botframework-auth.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const HOOK_CHANNEL = 'webhook';
 export const HOOKS_PROJECT = 'Hooks';
@@ -256,15 +257,20 @@ export function cleanAction(v: unknown, base?: HookAction): HookAction {
 /** "Weaker" hooks (§3.3, §15 q12): no signature over the body. */
 export const weakKind = (k: VerifyKind): boolean => k === 'url' || k === 'header';
 
+/** D1: the webhooks tables (versioned: src/db-schema.ts). */
+const HOOKS_SCHEMA = defineSchema('webhooks', 1, (db) => {
+  db.exec(SCHEMA);
+  const cols = new Set((db.prepare('PRAGMA table_info(hooks)').all() as Row[]).map((r) => String(r.name)));
+  for (const [c, def] of EXTRA_COLUMNS) if (!cols.has(c)) db.exec(`ALTER TABLE hooks ADD COLUMN ${c} ${def}`);
+});
+
 export class HookStore {
   readonly db: DatabaseSync;
   readonly now: () => Date;
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.db = db;
     this.now = now;
-    db.exec(SCHEMA);
-    const cols = new Set((db.prepare('PRAGMA table_info(hooks)').all() as Row[]).map((r) => String(r.name)));
-    for (const [c, def] of EXTRA_COLUMNS) if (!cols.has(c)) db.exec(`ALTER TABLE hooks ADD COLUMN ${c} ${def}`);
+    ensureSchema(db, HOOKS_SCHEMA);
   }
   #ts(): string {
     return this.now().toISOString();

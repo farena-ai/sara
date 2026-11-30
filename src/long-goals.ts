@@ -21,6 +21,7 @@ import { appLanguage, en, trOwner } from './i18n.ts';
 import { quietNow } from './life.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { zonedParts, zonedToUtc } from './planner.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const GOAL = { max: 20, maxMilestones: 10, keepHistory: 60, checkEveryMs: 3600_000, weekMs: 7 * 24 * 3600_000, slipDays: 2 } as const;
 export const GOAL_STATUSES = ['active', 'paused', 'done', 'stopped'] as const;
@@ -116,16 +117,9 @@ interface Data {
   proposal: Proposal | null;
 }
 
-export class LongGoals {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-  readonly #o: LongGoalOptions;
-
-  constructor(app: AppContext, db: DatabaseSync = app.store.db, o: LongGoalOptions = {}) {
-    this.#app = app;
-    this.#db = db;
-    this.#o = o;
-    db.exec(`
+/** D1: the long goals table (versioned: src/db-schema.ts). */
+const LONG_GOALS_SCHEMA = defineSchema('long-goals', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS long_goals (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,
@@ -139,6 +133,18 @@ CREATE TABLE IF NOT EXISTS long_goals (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );`);
+});
+
+export class LongGoals {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+  readonly #o: LongGoalOptions;
+
+  constructor(app: AppContext, db: DatabaseSync = app.store.db, o: LongGoalOptions = {}) {
+    this.#app = app;
+    this.#db = db;
+    this.#o = o;
+    ensureSchema(db, LONG_GOALS_SCHEMA);
   }
 
   #now(): Date {

@@ -158,6 +158,21 @@ replaced. The owner token and setup code are printed once at start-up straight t
 you share a log (for a bug report), still read it: it can name your server's folders, models and
 connected services. See [INSTALL.md → Logs](INSTALL.md#logs).
 
+## Off the record and Never stored
+
+**Off the record** keeps a chat only in the server's memory: no memory notes, not in backups, gone
+when you close it or the server restarts. **Never stored** (the arrow beside Off the record, or
+"Never stored" in Ctrl+K) is the stricter kind: the chat runs in a context built from an allowlist
+(`src/never-stored.ts`), so nothing that could write is there: no memory, people, plans, skills or
+learning, no search index, no run records, no log lines about it (not even its id at the Debug level), no
+plugins, no notifications, no health or usage line linked to it, and it keeps no title on disk.
+Its messages live in memory only. What still happens: the safety layer works as everywhere (crisis
+help, the minor block, the adult gate), and the cost of each model call is counted with no link to
+the chat, so spend limits keep working. A model's context size, learned from any chat, may be
+cached. Proven by `test/t101-never-stored.test.ts`: after such a chat no file in the data folder
+(databases with their WAL, logs) holds a word of it. Off the record replies are no longer quoted in
+the "Sara finished" phone notification either.
+
 ## Deleting, editing or forgetting while she is still working
 
 A reply can take many model calls (tool rounds, a retry when a server is busy, another model taking

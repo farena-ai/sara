@@ -18,6 +18,7 @@ import type { SharedBoardStore } from './shared-boards.ts';
 import type { Tool } from './tools/types.ts';
 import type { ActItem } from './phone-actions.ts';
 import { awakeNow } from './my-day.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Kid-safe member mode: the profile and its checks
@@ -414,6 +415,11 @@ export interface GroceryItem {
 // The store
 // ------------------------------------------------------------------------------------------------
 
+/** D1: the family database's tables (versioned: src/db-schema.ts). */
+export const FAMILY_SCHEMA = defineSchema('family', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class FamilyStore {
   readonly db: DatabaseSync;
   readonly #now: () => Date;
@@ -425,7 +431,7 @@ export class FamilyStore {
     mkdirSync(dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;');
-    this.db.exec(SCHEMA);
+    ensureSchema(this.db, FAMILY_SCHEMA);
     this.#now = now;
     this.photoDir = join(dirname(file), 'family-photos');
   }

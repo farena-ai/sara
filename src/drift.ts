@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { type AppContext, resolveFor } from './chat.ts';
 import { sheetText } from './studio.ts';
 import type { Conversation } from './store.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type DriftMode = 'off' | 'some' | 'every';
 /** A score at or below this counts as drift (and gets a nudge). */
@@ -22,13 +23,9 @@ export interface DriftCheck {
   corrected: boolean;
 }
 
-export class DriftStore {
-  #db: DatabaseSync;
-  #now: () => Date;
-  constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
-    this.#db = db;
-    this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS character_checks (
+/** D1: character checks (versioned: src/db-schema.ts). */
+export const DRIFT_SCHEMA = defineSchema('drift', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS character_checks (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       conversation_id TEXT NOT NULL,
       message_id INTEGER NOT NULL,
@@ -38,6 +35,15 @@ export class DriftStore {
       corrected INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS character_checks_conv ON character_checks(conversation_id, id);`);
+});
+
+export class DriftStore {
+  #db: DatabaseSync;
+  #now: () => Date;
+  constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
+    this.#db = db;
+    this.#now = now;
+    ensureSchema(db, DRIFT_SCHEMA);
   }
 
   record(conversationId: string, messageId: number, score: number, note: string): DriftCheck {

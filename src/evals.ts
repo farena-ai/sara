@@ -47,6 +47,7 @@ import { insecureDefaults } from './redteam-probes.ts';
 import type { Conversation } from './store.ts';
 import { ApprovalBroker } from './tools/registry.ts';
 import { workspaceDir, workspacesBase } from './tools/workspace.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Choices and defaults
@@ -273,14 +274,9 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…`
 // The tables (each companion's sara.db; migrations only add)
 // ------------------------------------------------------------------------------------------------
 
-export class EvalStore {
-  readonly #db: DatabaseSync;
-  readonly #now: () => Date;
-
-  constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
-    this.#db = db;
-    this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS evals (
+/** D1: evals, their runs and the settings history (versioned: src/db-schema.ts). */
+export const EVALS_SCHEMA = defineSchema('evals', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS evals (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL DEFAULT '',
       kind TEXT NOT NULL,
@@ -328,6 +324,16 @@ export class EvalStore {
       what TEXT NOT NULL,
       changes TEXT NOT NULL
     );`);
+});
+
+export class EvalStore {
+  readonly #db: DatabaseSync;
+  readonly #now: () => Date;
+
+  constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
+    this.#db = db;
+    this.#now = now;
+    ensureSchema(db, EVALS_SCHEMA);
     try {
       db.prepare("UPDATE evals SET status = 'interrupted', ended_at = COALESCE(ended_at, ?) WHERE status IN ('running', 'judging')").run(now().toISOString());
     } catch {

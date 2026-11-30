@@ -30,6 +30,7 @@ import { str, ToolError } from './tools/types.ts';
 import { billingOf, costOf, findPrice, priceTable, usageScope } from './usage.ts';
 import { modelSeesByName, ollamaSees } from './video.ts';
 import { everyJob, type EveryJob } from './tick-jobs.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type MomentsMode = 'all' | 'pinned' | 'off';
 export const MOMENTS_MODES: readonly MomentsMode[] = ['all', 'pinned', 'off'];
@@ -144,50 +145,55 @@ export interface SyncHints {
   sceneOf?: (image: string) => string | undefined;
 }
 
+/** D1: moments and albums (versioned: src/db-schema.ts). */
+const MOMENTS_SCHEMA = defineSchema('moments', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS moments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL DEFAULT 'photo',
+    image TEXT,
+    conversation_id TEXT,
+    message_id INTEGER,
+    scrap_id INTEGER,
+    source TEXT NOT NULL DEFAULT 'owner',
+    pinned INTEGER NOT NULL DEFAULT 0,
+    hand INTEGER NOT NULL DEFAULT 0,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    caption TEXT NOT NULL DEFAULT '',
+    caption_state TEXT NOT NULL DEFAULT 'pending',
+    caption_tries INTEGER NOT NULL DEFAULT 0,
+    text TEXT NOT NULL DEFAULT '',
+    place TEXT NOT NULL DEFAULT '',
+    outfit TEXT NOT NULL DEFAULT '',
+    us INTEGER NOT NULL DEFAULT 0,
+    adult INTEGER NOT NULL DEFAULT 0,
+    backfill INTEGER NOT NULL DEFAULT 0,
+    taken_at TEXT NOT NULL,
+    added_at TEXT NOT NULL
+  )`);
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS moments_photo ON moments(message_id, image) WHERE message_id IS NOT NULL AND image IS NOT NULL');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS moments_scrap ON moments(scrap_id) WHERE scrap_id IS NOT NULL AND image IS NULL');
+  db.exec(`CREATE TABLE IF NOT EXISTS moment_albums (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    cover INTEGER,
+    created_at TEXT NOT NULL
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS moment_album_items (
+    album_id INTEGER NOT NULL,
+    moment_id INTEGER NOT NULL,
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (album_id, moment_id)
+  )`);
+  db.exec('CREATE TABLE IF NOT EXISTS moment_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+});
+
 export class MomentsStore {
   readonly db: DatabaseSync;
   readonly #now: () => Date;
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.db = db;
     this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS moments (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      kind TEXT NOT NULL DEFAULT 'photo',
-      image TEXT,
-      conversation_id TEXT,
-      message_id INTEGER,
-      scrap_id INTEGER,
-      source TEXT NOT NULL DEFAULT 'owner',
-      pinned INTEGER NOT NULL DEFAULT 0,
-      hand INTEGER NOT NULL DEFAULT 0,
-      hidden INTEGER NOT NULL DEFAULT 0,
-      caption TEXT NOT NULL DEFAULT '',
-      caption_state TEXT NOT NULL DEFAULT 'pending',
-      caption_tries INTEGER NOT NULL DEFAULT 0,
-      text TEXT NOT NULL DEFAULT '',
-      place TEXT NOT NULL DEFAULT '',
-      outfit TEXT NOT NULL DEFAULT '',
-      us INTEGER NOT NULL DEFAULT 0,
-      adult INTEGER NOT NULL DEFAULT 0,
-      backfill INTEGER NOT NULL DEFAULT 0,
-      taken_at TEXT NOT NULL,
-      added_at TEXT NOT NULL
-    )`);
-    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS moments_photo ON moments(message_id, image) WHERE message_id IS NOT NULL AND image IS NOT NULL');
-    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS moments_scrap ON moments(scrap_id) WHERE scrap_id IS NOT NULL AND image IS NULL');
-    db.exec(`CREATE TABLE IF NOT EXISTS moment_albums (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      cover INTEGER,
-      created_at TEXT NOT NULL
-    )`);
-    db.exec(`CREATE TABLE IF NOT EXISTS moment_album_items (
-      album_id INTEGER NOT NULL,
-      moment_id INTEGER NOT NULL,
-      added_at TEXT NOT NULL,
-      PRIMARY KEY (album_id, moment_id)
-    )`);
-    db.exec('CREATE TABLE IF NOT EXISTS moment_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    ensureSchema(db, MOMENTS_SCHEMA);
   }
 
   meta(key: string): string | undefined {

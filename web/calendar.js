@@ -7,14 +7,16 @@
 // see it, change it or remove it; drag to move (with Undo). Every change goes through the existing routes
 // and her calendar tools, so Today and Planner follow. Pure helpers: web/calendar-logic.js.
 // Every value from the server is set as text (nothing becomes markup).
-import { locale, t } from './naming.js';
+import { currentLang, locale, t } from './naming.js';
 import { icon } from './icons.js';
 import * as L from './calendar-logic.js';
+import * as Hol from './calendar-holidays.js';
 
 let ctx = null;
 const st = { view: 'month', anchor: '', data: null, results: null, q: '', hidden: new Set(), agendaDays: 30, focusDay: '', undo: null, drag: null, seq: 0, wide: true };
 const HIDDEN_KEY = 'sara.calHidden';
 const VIEW_KEY = 'sara.calView';
+const HOL_KEY = 'sara.calHolidays';
 const HOUR_PX = 44;
 
 const $ = (s) => document.querySelector(s);
@@ -55,10 +57,10 @@ const weekStart = () => L.weekStartFor(locale());
 
 /** The legend's names (literal t() calls, so the extractor finds them). */
 function kindWords() {
-  return { event: t('Events'), task: t('To-dos'), reminder: t('Reminders'), bill: t('Bills'), date: t('Birthdays and dates'), leave: t('Leave by'), plan: t('Her plans'), package: t('Packages'), trip: t('Trips'), family: t('Family') };
+  return { event: t('Events'), task: t('To-dos'), reminder: t('Reminders'), bill: t('Bills'), date: t('Birthdays and dates'), holiday: t('Holidays'), leave: t('Leave by'), plan: t('Her plans'), package: t('Packages'), trip: t('Trips'), family: t('Family') };
 }
 function kindOne(k) {
-  return { event: t('Event'), task: t('To-do'), reminder: t('Reminder'), bill: t('Bill'), date: t('Birthday or date'), leave: t('Leave by'), plan: t('Her plan'), package: t('Package'), trip: t('Trip'), family: t('Family event'), 'all day': t('all day') }[k] ?? k;
+  return { event: t('Event'), task: t('To-do'), reminder: t('Reminder'), bill: t('Bill'), date: t('Birthday or date'), holiday: t('Holiday'), leave: t('Leave by'), plan: t('Her plan'), package: t('Package'), trip: t('Trip'), family: t('Family event'), 'all day': t('all day') }[k] ?? k;
 }
 const fmt = (o) => {
   try {
@@ -89,7 +91,46 @@ const said = (s) => (s ? t(s) : '');
 
 // ---------- loading ----------
 
-const shown = () => (st.data?.items ?? []).filter((x) => !st.hidden.has(x.kind));
+const shown = () => withHolidays(st.data?.items ?? [], st.data?.from, st.data?.to).filter((x) => !st.hidden.has(x.kind));
+
+// ---------- holidays (T102: worked out here, web/calendar-holidays.js) ----------
+
+/** The browser's languages, for "Automatic" when the time zone says nothing. */
+const browserLocales = () => [...(navigator.languages ?? []), navigator.language].filter(Boolean);
+/** The place this device shows holidays for ('' for none). */
+const holidayPlace = () => Hol.holidayPlace(Hol.holidayChoice(store.get(HOL_KEY)), tz(), browserLocales());
+/** A place's name in the app's language ("United States", "United Kingdom (Scotland)"). */
+function placeName(code) {
+  const p = Hol.HOLIDAY_PLACES.find((x) => x.code === code);
+  if (!p) return '';
+  let name = p.region;
+  try {
+    name = new Intl.DisplayNames([locale()], { type: 'region' }).of(p.region) ?? p.region;
+  } catch {
+    /* older browsers: the code */
+  }
+  const part = { 'England and Wales': t('England and Wales'), Scotland: t('Scotland'), 'Northern Ireland': t('Northern Ireland') }[p.part];
+  return part ? `${name} (${part})` : name;
+}
+const holCache = { key: '', items: [] };
+/** The items plus the holidays of this device's place between two days. */
+function withHolidays(items, from, to) {
+  const place = holidayPlace();
+  if (!place || !from || !to) return items;
+  const key = `${place}|${from}|${to}|${currentLang()}`;
+  if (holCache.key !== key) {
+    holCache.key = key;
+    holCache.items = Hol.holidayItems(place, from, to, {
+      lang: currentLang(),
+      words: {
+        observed: (name, style) => (style === 'observed' ? t('{name} (observed)', { name }) : t('{name} (substitute day)', { name })),
+        source: placeName(place),
+        readOnly: t('Public holidays are worked out on this device. Pick the country under the calendar.'),
+      },
+    });
+  }
+  return [...items, ...holCache.items];
+}
 
 async function load({ fresh = false } = {}) {
   if (!st.anchor) st.anchor = st.view === 'month' ? `${todayDay().slice(0, 7)}-01` : todayDay();
@@ -154,8 +195,13 @@ function renderLegend() {
   const box = $('#cal-legend');
   box.replaceChildren();
   const words = kindWords();
-  const present = new Set((st.data?.items ?? []).map((x) => x.kind));
+  const present = new Set(withHolidays(st.data?.items ?? [], st.data?.from, st.data?.to).map((x) => x.kind));
+  const place = holidayPlace();
   for (const k of L.KINDS) {
+    if (k === 'holiday' && !place) {
+      box.append(holidayPicker(''));
+      continue;
+    }
     const on = !st.hidden.has(k);
     const b = btn(`cal-chip k-${k}${present.has(k) ? '' : ' cal-chip-none'}`, '', () => {
       if (st.hidden.has(k)) st.hidden.delete(k);
@@ -168,7 +214,35 @@ function renderLegend() {
     b.append(el('i', 'cal-swatch'), el('span', '', words[k]));
     b.title = on ? t('Hide {kind}', { kind: words[k] }) : t('Show {kind}', { kind: words[k] });
     box.append(b);
+    if (k === 'holiday') box.append(holidayPicker(place));
   }
+}
+
+/** Which country's public holidays show (this device): Automatic, None or a country. */
+function holidayPicker(place) {
+  const choice = Hol.holidayChoice(store.get(HOL_KEY));
+  const wrap = el('label', `cal-hol${place ? '' : ' is-none'}`);
+  const sel = el('select', 'cal-hol-pick');
+  const auto = Hol.autoPlace(tz(), browserLocales());
+  const opt = (value, text) => {
+    const o = el('option', '', text);
+    o.value = value;
+    o.dataset.raw = '';
+    return o;
+  };
+  sel.append(opt('auto', auto ? t('Automatic: {place}', { place: placeName(auto) }) : t('Automatic: none here')), opt('none', t('None')));
+  for (const p of Hol.HOLIDAY_PLACES) sel.append(opt(p.code, placeName(p.code)));
+  sel.value = choice;
+  sel.title = t('Public holidays to show: worked out on this device, nothing is looked up.');
+  sel.setAttribute('aria-label', t('Holidays from'));
+  sel.addEventListener('change', () => {
+    store.set(HOL_KEY, sel.value);
+    render();
+    $('#cal-legend .cal-hol-pick')?.focus();
+  });
+  if (!place) wrap.append(el('i', 'cal-swatch k-holiday'), el('span', 'cal-hol-l', t('Holidays')));
+  wrap.append(sel);
+  return wrap;
 }
 
 function renderTrouble() {
@@ -206,12 +280,18 @@ function chip(x, { time = true, bar = false } = {}) {
       b.classList.remove('is-dragging');
       for (const n of document.querySelectorAll('.cal-drop')) n.classList.remove('cal-drop');
     });
+    // Touch screens: hold, then drag (T102, below).
+    b.addEventListener('touchstart', (e) => touchStart(e, x, b), { passive: true });
   }
   return b;
 }
 
+/** Drop places by node, for touch drag (which finds them by where the finger is). */
+const zones = new WeakMap();
 /** A place items can be dropped on: a day (and, in the grids, a time from where it lands). */
 function dropZone(node, day, timeAt) {
+  node.classList.add('cal-dz');
+  zones.set(node, { day, timeAt });
   node.addEventListener('dragover', (e) => {
     if (!st.drag) return;
     e.preventDefault();
@@ -417,11 +497,7 @@ function gridView(days) {
   days.forEach((d) => {
     const col = el('div', `cal-col${d === todayDay() ? ' is-today' : ''}`);
     col.dataset.day = d;
-    const at = (e) => {
-      const r = col.getBoundingClientRect();
-      const min = Math.round(((e.clientY - r.top) / (24 * HOUR_PX)) * 1440 / 15) * 15;
-      return Math.max(0, Math.min(1440 - 15, min));
-    };
+    const at = (e) => L.snapMinutes(e.clientY - col.getBoundingClientRect().top, HOUR_PX);
     col.addEventListener('click', (e) => {
       if (e.target !== col && !e.target.classList?.contains('cal-block')) return;
       const min = Math.floor(at(e) / 30) * 30;
@@ -472,6 +548,144 @@ function scrollGrid() {
   // The now line (with two hours before it), else the first item, but never past 7 AM; a little room above the hour label.
   const target = nowLine ? parseFloat(nowLine.style.top) - 2 * HOUR_PX : items.length ? Math.min(...items) - HOUR_PX / 2 : 7 * HOUR_PX;
   sc.scrollTop = Math.max(0, Math.min(target, 7 * HOUR_PX) - 12);
+}
+
+// ---------- touch drag (T102): hold an item, then drag it to another day or time ----------
+// A finger that moves before the hold is a scroll (nothing happens). After the hold the item lifts: a
+// copy follows the finger, the day (and, in the grids, the time) under it is marked, and the view scrolls
+// at its edges. Letting go moves it with the same Undo as the mouse. The Move field in the item's sheet
+// stays the other way (and the phone month, which shows dots, uses it).
+
+let touch = null;
+const clock = () => performance.now();
+function touchStart(e, x, node) {
+  if (touch) cancelTouch();
+  if (e.touches.length !== 1) return;
+  const p = e.touches[0];
+  // The browser's own long-press drag would take the touch away.
+  node.draggable = false;
+  touch = { s: L.press(null, { type: 'down', x: p.clientX, y: p.clientY, t: clock() }), item: x, node, ghost: null, zone: null, mark: null, raf: 0 };
+  touch.timer = setTimeout(() => {
+    if (!touch) return;
+    touch.s = L.press(touch.s, { type: 'hold', t: clock() });
+    if (touch.s.phase === 'lifted') lift();
+  }, L.HOLD_MS);
+}
+function lift() {
+  const t0 = touch;
+  const r = t0.node.getBoundingClientRect();
+  t0.dx = Math.min(t0.s.x - r.left, 120);
+  t0.dy = Math.min(t0.s.y - r.top, 40);
+  const g = t0.node.cloneNode(true);
+  g.removeAttribute('id');
+  g.className = `${t0.node.className} cal-ghost`;
+  g.setAttribute('aria-hidden', 'true');
+  g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${Math.min(Math.max(r.width, 120), 240)}px;height:${Math.min(r.height, 80)}px`;
+  document.body.append(g);
+  t0.ghost = g;
+  t0.timeText = g.querySelector('.cal-time')?.textContent ?? '';
+  t0.node.classList.add('is-lifted');
+  document.documentElement.classList.add('cal-touch-drag');
+  try {
+    navigator.vibrate?.(12);
+  } catch {
+    /* no vibration */
+  }
+  $('#cal-status').textContent = t('Drag to another day, then let go.');
+  follow();
+  const loop = () => {
+    if (touch !== t0) return;
+    const sc = scroller();
+    if (sc) {
+      const rr = sc.getBoundingClientRect();
+      const v = L.edgeSpeed(t0.s.y, rr.top, rr.bottom);
+      if ((v < 0 && sc.scrollTop > 0) || (v > 0 && sc.scrollTop + sc.clientHeight < sc.scrollHeight)) {
+        sc.scrollTop += v;
+        follow();
+      }
+    }
+    t0.raf = requestAnimationFrame(loop);
+  };
+  t0.raf = requestAnimationFrame(loop);
+}
+/** The part of the view that scrolls under the finger: the hours in the grids, else the body. */
+const scroller = () => document.querySelector('#cal-body .cal-gscroll') ?? $('#cal-body');
+/** Moves the copy and marks the drop place under the finger (with the time, in the grids). */
+function follow() {
+  const t0 = touch;
+  t0.ghost.style.left = `${t0.s.x - t0.dx}px`;
+  t0.ghost.style.top = `${t0.s.y - t0.dy}px`;
+  const list = [];
+  for (const n of document.querySelectorAll('#cal-body .cal-dz')) {
+    const r = n.getBoundingClientRect();
+    // Only the part that shows (the hours scroll under the all-day row).
+    const clip = (n.closest('.cal-gscroll') ?? $('#cal-body')).getBoundingClientRect();
+    list.push({ n, rect: { left: Math.max(r.left, clip.left), right: Math.min(r.right, clip.right), top: Math.max(r.top, clip.top), bottom: Math.min(r.bottom, clip.bottom) } });
+  }
+  const z = L.pickZone(list, t0.s.x, t0.s.y);
+  const info = z ? zones.get(z.n) : null;
+  // In the grids the copy's top edge is the new start.
+  const minutes = info?.timeAt && !t0.item.allDay ? L.snapMinutes(t0.s.y - t0.dy - z.n.getBoundingClientRect().top, HOUR_PX) : undefined;
+  if (t0.zone?.n !== z?.n) {
+    t0.zone?.n.classList.remove('cal-drop');
+    z?.n.classList.add('cal-drop');
+  }
+  t0.zone = z && info ? { n: z.n, day: info.day, minutes } : null;
+  const time = t0.ghost.querySelector('.cal-time');
+  if (minutes === undefined) {
+    t0.mark?.remove();
+    t0.mark = null;
+    if (time) time.textContent = t0.timeText;
+    return;
+  }
+  const words = new Date(Date.UTC(2000, 0, 1, Math.floor(minutes / 60), minutes % 60)).toLocaleTimeString(locale(), { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' });
+  // The copy says where it lands.
+  if (time) time.textContent = words;
+  if (!t0.mark || t0.mark.parentNode !== z.n) {
+    t0.mark?.remove();
+    t0.mark = el('div', 'cal-drop-at');
+    t0.mark.setAttribute('aria-hidden', 'true');
+    t0.mark.append(el('span', ''));
+    z.n.append(t0.mark);
+  }
+  t0.mark.style.top = `${(minutes / 60) * HOUR_PX}px`;
+  t0.mark.firstChild.textContent = words;
+}
+function endTouch() {
+  const t0 = touch;
+  touch = null;
+  if (!t0) return null;
+  clearTimeout(t0.timer);
+  cancelAnimationFrame(t0.raf);
+  t0.node.draggable = true;
+  t0.node.classList.remove('is-lifted');
+  t0.ghost?.remove();
+  t0.mark?.remove();
+  t0.zone?.n.classList.remove('cal-drop');
+  document.documentElement.classList.remove('cal-touch-drag');
+  if (t0.ghost) $('#cal-status').textContent = '';
+  return t0;
+}
+const cancelTouch = () => void endTouch();
+function onTouchMove(e) {
+  if (!touch) return;
+  if (e.touches.length !== 1) return cancelTouch();
+  const p = e.touches[0];
+  touch.s = L.press(touch.s, { type: 'move', x: p.clientX, y: p.clientY, t: clock() });
+  if (touch.s.phase === 'cancelled') return cancelTouch();
+  if (touch.s.phase !== 'lifted' || !touch.ghost) return;
+  // Lifted: the finger drags the item, not the page.
+  if (e.cancelable) e.preventDefault();
+  follow();
+}
+function onTouchEnd(e) {
+  if (!touch) return;
+  const lifted = touch.s.phase === 'lifted' && Boolean(touch.ghost);
+  const t0 = endTouch();
+  if (!lifted) return;
+  // No click after a drop (the item's sheet would open).
+  if (e.cancelable) e.preventDefault();
+  if (t0.zone) void move(t0.item, t0.zone.day, t0.zone.minutes);
 }
 
 // ---------- agenda and search ----------
@@ -537,6 +751,7 @@ function onSearch() {
     try {
       const d = await ctx.api(`/calendar?from=${from}&to=${to}&q=${encodeURIComponent(q)}`);
       if ($('#cal-search').value.trim() !== q) return;
+      d.items = [...d.items, ...withHolidays([], from, to).filter((x) => L.matches(x, q))].sort((a, b) => (a.allDay ? `${a.start}T00:00` : L.wall(a.start, tz())).localeCompare(b.allDay ? `${b.start}T00:00` : L.wall(b.start, tz())));
       st.results = d;
       render();
     } catch (err) {
@@ -783,7 +998,7 @@ function openAdd({ day, minutes, allDay = false, item } = {}) {
     }
   });
   show();
-  openSheet(item ? t('Edit {kind}', { kind: kindOne(item.kind).toLowerCase() }) : t('Add on {day}', { day: dayWords(first, { weekday: 'long', month: 'long', day: 'numeric' }) }), form);
+  openSheet(item ? t('Edit {kind}', { kind: currentLang() === 'de' ? kindOne(item.kind) : kindOne(item.kind).toLowerCase() }) : t('Add on {day}', { day: dayWords(first, { weekday: 'long', month: 'long', day: 'numeric' }) }), form);
   title.focus();
 }
 
@@ -968,7 +1183,7 @@ function openExport() {
   acts.append(btn('', t('Download .ics'), async () => {
     try {
       const d = await ctx.api(`/calendar?from=${a.value}&to=${b.value < a.value ? a.value : b.value}`);
-      const items = d.items.filter((x) => !st.hidden.has(x.kind) && !x.series);
+      const items = withHolidays(d.items, d.from, d.to).filter((x) => !st.hidden.has(x.kind) && !x.series);
       const text = L.toIcs(items, { name: t('Sara calendar'), kindOf: kindOne });
       const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
       const link = el('a');
@@ -1105,6 +1320,15 @@ export function initCalendar(c) {
     void load({ fresh: true });
   });
   $('#cal-toast-undo').addEventListener('click', () => void undoMove());
+  // Touch drag: the finger's moves (not passive: a lifted item keeps the page from scrolling).
+  document.addEventListener('touchmove', onTouchMove, { passive: false });
+  document.addEventListener('touchend', onTouchEnd, { passive: false });
+  document.addEventListener('touchcancel', cancelTouch);
+  // A scroll that started first is not a drag; nor is the long-press menu.
+  document.addEventListener('scroll', () => touch && !touch.ghost && cancelTouch(), { capture: true, passive: true });
+  document.addEventListener('contextmenu', (e) => {
+    if (touch && e.target instanceof Element && e.target.closest('#calendar')) e.preventDefault();
+  });
   // Keys on the calendar (not while typing): T today, M/W/D/A views, N add, / search, Page Up/Down, Esc back.
   document.addEventListener('keydown', (e) => {
     if (d.hidden || e.defaultPrevented || sheet().open) return;

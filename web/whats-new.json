@@ -2,6 +2,46 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.58.0",
+   "date": "2026-11-29",
+   "title": "Check your model, chats never stored, holidays",
+   "items": [
+    {
+     "id": "3-58-0-never-stored-chats-stricter-than",
+     "kind": "new",
+     "text": "Never stored chats, stricter than Off the record: nothing of the chat is written anywhere (no memory, title, log line, notification or search index)."
+    },
+    {
+     "id": "3-58-0-a-chat-with-its-own",
+     "kind": "new",
+     "text": "A chat with its own thinking level shows it quietly in the header when it differs from everywhere else."
+    },
+    {
+     "id": "3-58-0-the-calendar-shows-public-holidays",
+     "kind": "new",
+     "text": "The Calendar shows public holidays for your country (worked out on your device, nothing looked up), with the observed day when a holiday falls on a weekend."
+    },
+    {
+     "id": "3-58-0-on-a-phone-or-tablet",
+     "kind": "new",
+     "text": "On a phone or tablet, hold an item on the Calendar, then drag it to another day or time; the page still scrolls when you swipe, and Undo works as with the mouse."
+    },
+    {
+     "id": "3-58-0-planner-library-calendar-and-settings",
+     "kind": "new",
+     "text": "Planner, Library, Calendar and Settings share one page header: the same title size with her accent mark, the same quieter line under it and the same spacing."
+    },
+    {
+     "id": "3-58-0-model-check-up-in-settings-which",
+     "kind": "new",
+     "text": "Model check-up, in Settings → Which model does what (and Check-up… on the Talking row): pick a model, see how many calls it makes and whether it is paid by use.",
+     "try": [
+      "model-checkup"
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.57.0",
    "date": "2026-11-29",
    "title": "A calendar of everything she knows for you",
@@ -281,18 +321,6 @@
      "id": "3-52-0-after-a-new-look-her",
      "kind": "new",
      "text": "After a new look, her moving pictures can be made by themselves on your own computer (Off, Only on my PC, Always; never a paid service by itself)."
-    }
-   ]
-  },
-  {
-   "version": "3.51.1",
-   "date": "2026-11-28",
-   "title": "Grok replies that use her tools no longer stall",
-   "items": [
-    {
-     "id": "3-51-1-with-grok-on-your-subscription",
-     "kind": "fixed",
-     "text": "With Grok on your subscription, a reply that needed her memory or another of her tools could stop for five minutes and fail."
     }
    ]
   }

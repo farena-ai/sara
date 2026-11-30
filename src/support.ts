@@ -18,6 +18,7 @@ import type { AppContext } from './chat.ts';
 import { en } from './i18n.ts';
 import type { Messenger } from './messages.ts';
 import type { Settings } from './settings.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const SUPPORT_HOURS = [1, 24, 168] as const;
 const SKEW_MS = 5 * 60_000;
@@ -174,6 +175,11 @@ CREATE TABLE IF NOT EXISTS sp_log (n INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT 
 CREATE TABLE IF NOT EXISTS sp_seen (id TEXT PRIMARY KEY, at TEXT NOT NULL);
 `;
 
+/** D1: the support link tables (versioned: src/db-schema.ts). */
+const SUPPORT_SCHEMA = defineSchema('support', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class SupportLink {
   readonly #db: DatabaseSync;
   readonly #rate = new Map<string, { min: number; n: number }>();
@@ -186,7 +192,7 @@ export class SupportLink {
   constructor(o: { dataDir: string; messenger: Messenger; now: () => Date }) {
     this.#db = new DatabaseSync(join(o.dataDir, 'support.db'));
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
-    this.#db.exec(SCHEMA);
+    ensureSchema(this.#db, SUPPORT_SCHEMA);
     this.#m = o.messenger;
     this.#now = o.now;
     o.messenger.whenClosed(() => this.close());

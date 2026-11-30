@@ -16,6 +16,7 @@ import { zonedToUtc } from './planner.ts';
 import { backgroundConversation } from './store.ts';
 import type { Tool } from './tools/types.ts';
 import { ToolError } from './tools/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 const DAY = 86_400_000;
 /** How far ahead reminders are armed, and how often the tick looks. */
@@ -54,6 +55,11 @@ const money = (v: unknown): number | null => {
 };
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
+/** D1: gift ideas and dates (versioned: src/db-schema.ts). */
+export const GIFTS_SCHEMA = defineSchema('gifts', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class Gifts {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
@@ -62,7 +68,7 @@ export class Gifts {
   constructor(app: AppContext) {
     this.#app = app;
     this.#db = app.store.db;
-    this.#db.exec(SCHEMA);
+    ensureSchema(this.#db, GIFTS_SCHEMA);
     const people = app.people;
     if (people) {
       // Chain with S4's hooks (PeopleTies sets them first): forget/merge stay exact.

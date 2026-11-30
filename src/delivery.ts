@@ -4,6 +4,7 @@ import type { AppContext } from './chat.ts';
 import type { Vault } from './vault.ts';
 import { Redactor } from './redact.ts';
 import { recoveryScope } from './recovery-scope.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type DeliveryState = 'queued' | 'attempted' | 'acknowledged' | 'failed' | 'outcome_unknown';
 export type DeliveryResolution = 'confirmed_received' | 'confirmed_not_received' | 'dismissed';
@@ -57,6 +58,20 @@ const STATES: DeliveryState[] = ['queued', 'attempted', 'acknowledged', 'failed'
 const RESOLUTIONS: DeliveryResolution[] = ['confirmed_received', 'confirmed_not_received', 'dismissed'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+/** D1: the outbound delivery ledger (versioned: src/db-schema.ts). */
+export const DELIVERY_SCHEMA = defineSchema('delivery', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS deliveries (
+      id TEXT PRIMARY KEY, bridge TEXT NOT NULL, operation TEXT NOT NULL, destination TEXT NOT NULL,
+      logical_key TEXT UNIQUE, nonce TEXT NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, payload TEXT, refs TEXT, reason TEXT,
+      resolution TEXT, resolved_at TEXT, held INTEGER NOT NULL DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS deliveries_updated ON deliveries(updated_at);`);
+  const columns = db.prepare('PRAGMA table_info(deliveries)').all() as unknown as { name: string }[];
+  if (!columns.some(column => column.name === 'held')) db.exec('ALTER TABLE deliveries ADD COLUMN held INTEGER NOT NULL DEFAULT 0');
+  if (!columns.some(column => column.name === 'archived_at')) db.exec('ALTER TABLE deliveries ADD COLUMN archived_at TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS deliveries_archived ON deliveries(archived_at,updated_at)');
+});
+
 /** Per-space evidence only: construction recovers uncertainty but never dispatches work. */
 export class DeliveryStore {
   readonly db: DatabaseSync;
@@ -75,16 +90,7 @@ export class DeliveryStore {
       for (const secret of vault.values().filter(Boolean).sort((a, b) => b.length - a.length)) clean = clean.split(secret).join('[REDACTED]');
       return clean;
     };
-    db.exec(`CREATE TABLE IF NOT EXISTS deliveries (
-      id TEXT PRIMARY KEY, bridge TEXT NOT NULL, operation TEXT NOT NULL, destination TEXT NOT NULL,
-      logical_key TEXT UNIQUE, nonce TEXT NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, payload TEXT, refs TEXT, reason TEXT,
-      resolution TEXT, resolved_at TEXT, held INTEGER NOT NULL DEFAULT 0);
-      CREATE INDEX IF NOT EXISTS deliveries_updated ON deliveries(updated_at);`);
-    const columns = db.prepare('PRAGMA table_info(deliveries)').all() as unknown as { name: string }[];
-    if (!columns.some(column => column.name === 'held')) db.exec('ALTER TABLE deliveries ADD COLUMN held INTEGER NOT NULL DEFAULT 0');
-    if (!columns.some(column => column.name === 'archived_at')) db.exec('ALTER TABLE deliveries ADD COLUMN archived_at TEXT');
-    db.exec('CREATE INDEX IF NOT EXISTS deliveries_archived ON deliveries(archived_at,updated_at)');
+    ensureSchema(db, DELIVERY_SCHEMA);
     this.recoverInterrupted();
   }
 

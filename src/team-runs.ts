@@ -33,6 +33,7 @@ import type { ToolSpec } from './providers/types.ts';
 import type { Tool } from './tools/types.ts';
 import { workspaceDir, workspacesBase } from './tools/workspace.ts';
 import { usageScope, type UsageScope } from './usage.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const TEAM_RUN = { maxRoles: 6, maxSteps: 10, parallel: 3, maxCheckRounds: 2, maxMoves: 12, maxLive: 2 } as const;
 export type RoleKind = 'researcher' | 'drafter' | 'checker' | 'custom';
@@ -293,18 +294,9 @@ interface Live {
   started: number;
 }
 
-export class TeamRuns {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-  readonly #live = new Map<number, Live>();
-  /** U3.16: saved team recipes (the plan's shape, {job} for the job text). */
-  readonly recipes: TeamRecipes;
-
-  constructor(app: AppContext, db: DatabaseSync) {
-    this.#app = app;
-    this.#db = db;
-    this.recipes = new TeamRecipes(app, db);
-    db.exec(`
+/** D1: team runs tables (versioned: src/db-schema.ts). */
+const TEAM_RUNS_SCHEMA = defineSchema('team-runs', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS team_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   conversation_id TEXT NOT NULL,
@@ -326,6 +318,20 @@ CREATE TABLE IF NOT EXISTS team_runs (
 );
 CREATE INDEX IF NOT EXISTS team_runs_conv ON team_runs(conversation_id, id);
 `);
+});
+
+export class TeamRuns {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+  readonly #live = new Map<number, Live>();
+  /** U3.16: saved team recipes (the plan's shape, {job} for the job text). */
+  readonly recipes: TeamRecipes;
+
+  constructor(app: AppContext, db: DatabaseSync) {
+    this.#app = app;
+    this.#db = db;
+    this.recipes = new TeamRecipes(app, db);
+    ensureSchema(db, TEAM_RUNS_SCHEMA);
     // A run that was going when the server stopped: what it found and drafted stays; it doesn't restart by itself.
     db.prepare("UPDATE team_runs SET status = 'interrupted', ended_at = ? WHERE status IN ('running', 'paused')").run(app.now().toISOString());
   }

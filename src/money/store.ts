@@ -7,6 +7,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { categorize, merchantKey, ruleFor, type Rule, type Tx } from './budget.ts';
 import type { HoldingIn, TxIn } from './parse.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export interface Holding extends HoldingIn {
   id: number;
@@ -65,37 +66,42 @@ const toBill = (r: Row): Bill => ({
   createdAt: String(r.created_at),
 });
 
+/** D1: the money tables (versioned: src/db-schema.ts). */
+const MONEY_STORE_SCHEMA = defineSchema('money-store', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS money_holdings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', qty REAL NOT NULL,
+    cost INTEGER, cash INTEGER, imported_at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS money_tx (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, date TEXT NOT NULL, description TEXT NOT NULL, merchant TEXT NOT NULL,
+    amount INTEGER NOT NULL, account TEXT NOT NULL, category TEXT NOT NULL, bank_category TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS money_tx_date ON money_tx(date);
+  CREATE TABLE IF NOT EXISTS money_rules (merchant TEXT PRIMARY KEY, category TEXT NOT NULL, created_at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS money_limits (category TEXT PRIMARY KEY, cents INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS money_bills (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER, repeat TEXT NOT NULL, due_day INTEGER, due_date TEXT,
+    autopay INTEGER NOT NULL DEFAULT 0, lead_days INTEGER NOT NULL DEFAULT 3, reminder_id INTEGER, paid_for TEXT, paid_at TEXT,
+    done INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS money_state (key TEXT PRIMARY KEY, json TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS money_imports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, account TEXT NOT NULL, rows INTEGER NOT NULL, added INTEGER NOT NULL,
+    duplicates INTEGER NOT NULL, from_day TEXT, to_day TEXT, at TEXT NOT NULL);`);
+  // U4.20: which import a row came from, and whether its account was only the file's name.
+  for (const col of ['import_id INTEGER', 'acct_guess INTEGER NOT NULL DEFAULT 0']) {
+    try {
+      db.exec(`ALTER TABLE money_tx ADD COLUMN ${col}`);
+    } catch {
+      /* already there */
+    }
+  }
+});
+
 export class MoneyStore {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS money_holdings (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', qty REAL NOT NULL,
-      cost INTEGER, cash INTEGER, imported_at TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS money_tx (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, date TEXT NOT NULL, description TEXT NOT NULL, merchant TEXT NOT NULL,
-      amount INTEGER NOT NULL, account TEXT NOT NULL, category TEXT NOT NULL, bank_category TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS money_tx_date ON money_tx(date);
-    CREATE TABLE IF NOT EXISTS money_rules (merchant TEXT PRIMARY KEY, category TEXT NOT NULL, created_at TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS money_limits (category TEXT PRIMARY KEY, cents INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS money_bills (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER, repeat TEXT NOT NULL, due_day INTEGER, due_date TEXT,
-      autopay INTEGER NOT NULL DEFAULT 0, lead_days INTEGER NOT NULL DEFAULT 3, reminder_id INTEGER, paid_for TEXT, paid_at TEXT,
-      done INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS money_state (key TEXT PRIMARY KEY, json TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS money_imports (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, account TEXT NOT NULL, rows INTEGER NOT NULL, added INTEGER NOT NULL,
-      duplicates INTEGER NOT NULL, from_day TEXT, to_day TEXT, at TEXT NOT NULL);`);
-    // U4.20: which import a row came from, and whether its account was only the file's name.
-    for (const col of ['import_id INTEGER', 'acct_guess INTEGER NOT NULL DEFAULT 0']) {
-      try {
-        db.exec(`ALTER TABLE money_tx ADD COLUMN ${col}`);
-      } catch {
-        /* already there */
-      }
-    }
+    ensureSchema(db, MONEY_STORE_SCHEMA);
   }
 
   get db(): DatabaseSync {

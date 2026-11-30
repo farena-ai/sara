@@ -13,6 +13,7 @@ import { lettersPdfCantShow, makePdf } from './pdf.ts';
 import { makePptx } from './pptx.ts';
 import { cleanSpec, DocError, type DocFormat, type DocSpec, fileName, type ImageLookup, LIMITS, MIME, type Picture } from './spec.ts';
 import { makeCsv, makeXlsx } from './xlsx.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export const MAX_PICTURE_BYTES = 8 * 1024 * 1024;
 
@@ -91,15 +92,20 @@ const toMade = (r: Row): MadeDoc => ({
   spec: JSON.parse(String(r.spec)) as DocSpec,
 });
 
-export class MadeDocs {
-  readonly #db: DatabaseSync;
-  constructor(db: DatabaseSync) {
-    this.#db = db;
-    db.exec(`CREATE TABLE IF NOT EXISTS made_docs (
+/** D1: made documents (versioned: src/db-schema.ts). */
+export const MADE_DOCS_SCHEMA = defineSchema('documents-make', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS made_docs (
       id INTEGER PRIMARY KEY AUTOINCREMENT, family INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1,
       format TEXT NOT NULL, title TEXT NOT NULL, name TEXT NOT NULL, bytes INTEGER NOT NULL DEFAULT 0, spec TEXT NOT NULL,
       library_id INTEGER, conversation_id TEXT, created_at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS made_docs_family ON made_docs(family, version);`);
+});
+
+export class MadeDocs {
+  readonly #db: DatabaseSync;
+  constructor(db: DatabaseSync) {
+    this.#db = db;
+    ensureSchema(db, MADE_DOCS_SCHEMA);
   }
   add(m: Omit<MadeDoc, 'id' | 'family'> & { family?: number }): MadeDoc {
     const r = this.#db

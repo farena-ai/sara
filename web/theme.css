@@ -356,6 +356,17 @@ html.ios-short-view { --safe-b: 0px; }
   --h-control: 34px;
   --h-row: 34px;
   --pad-card: 16px;
+  /* T100 (E2): the half steps of the 4 px spacing grid (--s-1 to --s-8 are in the Classic block above) and
+     its larger steps. Every padding, margin and gap in web/*.css uses these; 0 and 1 px stay plain. */
+  --s-05: 2px;
+  --s-15: 6px;
+  --s-25: 10px;
+  --s-35: 14px;
+  --s-7: 28px;
+  --s-10: 40px;
+  --s-12: 48px;
+  /* T100 (E2): the one page header (.page-head, .page-title, .page-sub in web/v4-pages.css). */
+  --page-title-size: 22px;
   /* SETTINGS3: the Settings rail and the one control width of a settings row (web/settings3.css). */
   --s3-rail-w: 268px;
   --s3-control-w: 232px;

@@ -17,6 +17,7 @@ import { en, trOwner } from './i18n.ts';
 import type { Task } from './planner.ts';
 import { toolChanges } from './tools/effects.ts';
 import { workspaceDir, workspacesBase } from './tools/workspace.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const TIMELINE_KINDS = ['files', 'settings', 'mail', 'calendar', 'planner', 'other'] as const;
 export type TimelineKind = (typeof TIMELINE_KINDS)[number];
@@ -129,19 +130,24 @@ interface DbRow {
   why?: string | null;
 }
 
+/** D1: the action timeline tables (versioned: src/db-schema.ts). */
+const TIMELINE_SCHEMA = defineSchema('timeline', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS action_timeline (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, conversation_id TEXT, tool TEXT NOT NULL,
+      kind TEXT NOT NULL, summary TEXT NOT NULL, undo TEXT, never TEXT, reverted_at TEXT, revert_note TEXT, title TEXT, params TEXT)`);
+  db.exec('CREATE INDEX IF NOT EXISTS action_timeline_at ON action_timeline(at)');
+  // W5.5: the row's cause + rule (small JSON). Older tables get the column; their rows stay NULL.
+  const cols = db.prepare('PRAGMA table_info(action_timeline)').all() as { name: string }[];
+  if (!cols.some((c) => c.name === 'why')) db.exec('ALTER TABLE action_timeline ADD COLUMN why TEXT');
+});
+
 export class ActionTimeline {
   readonly db: DatabaseSync;
   readonly #now: () => Date;
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.db = db;
     this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS action_timeline (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, conversation_id TEXT, tool TEXT NOT NULL,
-      kind TEXT NOT NULL, summary TEXT NOT NULL, undo TEXT, never TEXT, reverted_at TEXT, revert_note TEXT, title TEXT, params TEXT)`);
-    db.exec('CREATE INDEX IF NOT EXISTS action_timeline_at ON action_timeline(at)');
-    // W5.5: the row's cause + rule (small JSON). Older tables get the column; their rows stay NULL.
-    const cols = db.prepare('PRAGMA table_info(action_timeline)').all() as { name: string }[];
-    if (!cols.some((c) => c.name === 'why')) db.exec('ALTER TABLE action_timeline ADD COLUMN why TEXT');
+    ensureSchema(db, TIMELINE_SCHEMA);
   }
 
   record(r: { tool: string; kind: TimelineKind; summary: string; conversationId?: string | null; undo?: Undo; never?: string; title?: string; params?: Record<string, string | number>; why?: ActionWhy }): TimelineRow {

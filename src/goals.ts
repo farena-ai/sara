@@ -39,6 +39,7 @@ import {
 import { CRISIS_RESOURCES } from './safety.ts';
 import { billingOf } from './usage.ts';
 import { workspaceRef, type WorkspaceRef } from './runs.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type GoalState = 'draft' | 'running' | 'checking' | 'paused' | 'stuck' | 'done' | 'stopped';
 export const FINAL_GOAL: readonly GoalState[] = ['stuck', 'done', 'stopped'];
@@ -280,6 +281,13 @@ const fmtTime = (ms: number) => {
 };
 const CAP_WORDS: Record<Dimension, string> = { tokens: 'its token budget', usd: 'its dollar budget', minutes: 'its time limit', steps: 'its round limit' };
 
+/** D1: chat goals and their checks (versioned: src/db-schema.ts). */
+export const GOALS_SCHEMA = defineSchema('goals', 1, (db) => {
+  db.exec(SQL);
+  // R1C (additive): the workspace manifest each check ran on. Old rows stay NULL (basis unknown).
+  if (!(db.prepare('PRAGMA table_info(goal_checks)').all() as Row[]).some((c) => c.name === 'basis')) db.exec('ALTER TABLE goal_checks ADD COLUMN basis TEXT');
+});
+
 export class Goals {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
@@ -291,9 +299,7 @@ export class Goals {
   constructor(app: AppContext, db: DatabaseSync = app.store.db) {
     this.#app = app;
     this.#db = db;
-    db.exec(SQL);
-    // R1C (additive): the workspace manifest each check ran on. Old rows stay NULL (basis unknown).
-    if (!(db.prepare('PRAGMA table_info(goal_checks)').all() as Row[]).some((c) => c.name === 'basis')) db.exec('ALTER TABLE goal_checks ADD COLUMN basis TEXT');
+    ensureSchema(db, GOALS_SCHEMA);
   }
 
   // ------------------------------------------------------------------ reading

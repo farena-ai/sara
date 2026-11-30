@@ -12,6 +12,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { GIT_SAFE } from './tools/coding.ts';
 import { inside } from './tools/workspace.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type WorktreeState = 'active' | 'merged' | 'pr' | 'discarded';
 export interface WorktreeRecord {
@@ -136,6 +137,11 @@ const row = (r: Record<string, unknown>): WorktreeRecord => ({
   endedAt: r.ended_at ? String(r.ended_at) : null,
 });
 
+/** D1: the task worktrees tables (versioned: src/db-schema.ts). */
+const WORKTREES_SCHEMA = defineSchema('worktrees', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS task_worktrees (id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL, workspace TEXT NOT NULL, repo TEXT NOT NULL, branch TEXT NOT NULL, base TEXT NOT NULL, dir TEXT NOT NULL, task TEXT NOT NULL, state TEXT NOT NULL, pr_url TEXT, created_at TEXT NOT NULL, ended_at TEXT)`);
+});
+
 export class Worktrees {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
@@ -144,7 +150,7 @@ export class Worktrees {
     this.#db = db;
     this.#now = now;
     this.#git = git;
-    db.exec(`CREATE TABLE IF NOT EXISTS task_worktrees (id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL, workspace TEXT NOT NULL, repo TEXT NOT NULL, branch TEXT NOT NULL, base TEXT NOT NULL, dir TEXT NOT NULL, task TEXT NOT NULL, state TEXT NOT NULL, pr_url TEXT, created_at TEXT NOT NULL, ended_at TEXT)`);
+    ensureSchema(db, WORKTREES_SCHEMA);
   }
 
   get(id: number): WorktreeRecord | undefined {

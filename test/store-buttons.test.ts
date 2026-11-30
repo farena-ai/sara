@@ -20,7 +20,7 @@ test('store: card actions are quiet, left-aligned, normal-size buttons (touch ke
 
 test('store: tabs match the V4 segmented tabs of the other pages', () => {
   const css = read('web', 'store.css');
-  assert.ok(css.includes(`${V4} .sto-seg { display: flex; flex-wrap: wrap; gap: 2px; width: fit-content; max-width: 100%; margin: 8px 0 12px; padding: 3px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2); }`));
+  assert.ok(css.includes(`${V4} .sto-seg { display: flex; flex-wrap: wrap; gap: var(--s-05); width: fit-content; max-width: 100%; margin: var(--s-2) 0 var(--s-3); padding: var(--s-1); border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2); }`));
   assert.ok(css.includes(`${V4} .sto-seg button[aria-selected="true"] { border-color: var(--acc-line); background: var(--accent-soft); color: var(--text-1); box-shadow: 0 0 14px -6px var(--acc-glow); }`));
   // The same look as web/v4-pages.css .tabs .tab.active.
   assert.match(read('web', 'v4-pages.css'), /\.tabs \.tab:is\(\.active, \[aria-selected="true"\]\) \{ border-color: var\(--acc-line\); background: var\(--accent-soft\); color: var\(--text-1\); box-shadow: 0 0 14px -6px var\(--acc-glow\); \}/);

@@ -14,7 +14,7 @@ test('coding chat: the header marks coding chats and chats in a coding project',
 test('coding chat: no mood line; the AI badge is never removed, only shortened', () => {
   const css = read('web', 'style.css');
   assert.ok(css.includes('#main.coding-chat #sara-status { display: none; }'));
-  assert.ok(css.includes('#main.coding-chat #chat-head .ai-badge:not(#_) { gap: 0; padding: 0 8px; font-size: 0; }'));
+  assert.ok(css.includes('#main.coding-chat #chat-head .ai-badge:not(#_) { gap: 0; padding: 0 var(--s-2); font-size: 0; }'));
   assert.ok(css.includes('#main.coding-chat #chat-head .ai-badge::before { content: "AI";'));
   assert.ok(css.includes('#main.coding-chat:lang(de) #chat-head .ai-badge::before { content: "KI"; }'));
   for (const f of ['style.css', 'v4.css', 'v4-pages.css', 'look.css']) assert.doesNotMatch(read('web', f), /coding-chat[^{]*\.ai-badge[^{]*\{[^}]*display: none/, f);

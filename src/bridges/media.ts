@@ -27,8 +27,9 @@ import { localDate } from '../memory-worker.ts';
 import { MINOR_BLOCK_REPLY, minorSexualMatch } from '../safety.ts';
 import { cheapCall, fenceLines } from '../cheap.ts';
 import { MAX_IMAGE_BYTES, MAX_IMAGES_PER_MESSAGE, UploadError } from '../uploads.ts';
-import { rooms } from './rooms.ts';
+import { rooms, ROOMS_SCHEMA } from './rooms.ts';
 import type { Place } from './commands.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export const MAX_PHOTO_IN_BYTES = MAX_IMAGE_BYTES;
 export const MAX_PHOTOS_IN = MAX_IMAGES_PER_MESSAGE;
@@ -87,10 +88,8 @@ export function progressSettings(app: AppContext): ProgressSettings {
 
 // ------------------------------------------------------------------ tables (additive, §4.11)
 
-const ready = new WeakSet<object>();
-export function mediaDb(app: AppContext): AppContext['store']['db'] {
-  const db = rooms(app);
-  if (ready.has(db)) return db;
+/** D1: shared files, bridge progress and the media columns on rooms (versioned: src/db-schema.ts). */
+export const MEDIA_SCHEMA = defineSchema('bridges-media', 1, (db) => {
   db.exec(`CREATE TABLE IF NOT EXISTS shared_files (
   id TEXT PRIMARY KEY,
   conversation_id TEXT NOT NULL,
@@ -115,6 +114,13 @@ CREATE TABLE IF NOT EXISTS bridge_progress (
   const cols = new Set((db.prepare('PRAGMA table_info(rooms)').all() as { name: string }[]).map((c) => c.name));
   if (!cols.has('photos_from_others')) db.exec('ALTER TABLE rooms ADD COLUMN photos_from_others INTEGER');
   if (!cols.has('progress')) db.exec('ALTER TABLE rooms ADD COLUMN progress INTEGER');
+}, { after: () => [ROOMS_SCHEMA] });
+
+const ready = new WeakSet<object>();
+export function mediaDb(app: AppContext): AppContext['store']['db'] {
+  const db = rooms(app);
+  if (ready.has(db)) return db;
+  ensureSchema(db, MEDIA_SCHEMA);
   ready.add(db);
   return db;
 }

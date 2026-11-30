@@ -11,6 +11,7 @@ import { cosine, embedPaced, embedTarget, type EmbedTarget, embedTexts, turnEmbe
 import { ftsQuery } from './memory.ts';
 import { num, str, ToolError, type Tool } from './tools/types.ts';
 import { WORKSPACE_NAME_RE } from './tools/workspace.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const MAX_TITLE = 120;
 export const MAX_WHEN = 400;
@@ -120,6 +121,11 @@ function cleanWorkspace(w: unknown): string | null {
 
 const sigOf = (model: string, r: Recipe) => `${model}:${createHash('sha1').update(`${r.title}\n${r.whenToUse}\n${r.steps}`).digest('hex').slice(0, 12)}`;
 
+/** D1: the recipes tables (versioned: src/db-schema.ts). */
+const RECIPES_SCHEMA = defineSchema('recipes', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class RecipeStore {
   readonly db: DatabaseSync;
   readonly #now: () => Date;
@@ -127,7 +133,7 @@ export class RecipeStore {
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.db = db;
     this.#now = now;
-    db.exec(SCHEMA);
+    ensureSchema(db, RECIPES_SCHEMA);
   }
 
   get(id: number): Recipe | undefined {

@@ -22,6 +22,7 @@ import { adultModeOn, ROUTE_PURPOSES, type ModelRoute, type RoutePurpose } from 
 import { billingOf } from './usage.ts';
 import { modelSeesByName } from './video.ts';
 import { cleanReply, TASK_SET, TASKS, tasksFor, type TestTask } from './model-test-tasks.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type Billing = 'local' | 'subscription' | 'api';
 export interface ModelRef {
@@ -178,7 +179,8 @@ export function plainReason(reason: string, pass: boolean, error?: string | null
 
 // ---------- storage ----------
 
-function ensureTables(db: DatabaseSync): void {
+/** D1: model test results and runs (versioned: src/db-schema.ts). */
+const MODEL_TESTS_SCHEMA = defineSchema('model-tests', 1, (db) => {
   db.exec(`CREATE TABLE IF NOT EXISTS model_test_results (
     provider_id TEXT NOT NULL, model TEXT NOT NULL, task_id TEXT NOT NULL, task_set INTEGER NOT NULL,
     pass INTEGER NOT NULL, reason TEXT NOT NULL, error TEXT, first_ms INTEGER, total_ms INTEGER, at TEXT NOT NULL, run TEXT,
@@ -192,6 +194,9 @@ function ensureTables(db: DatabaseSync): void {
     ['error', 'TEXT'],
   ] as const)
     if (!cols.has(name)) db.exec(`ALTER TABLE model_test_runs ADD COLUMN ${name} ${type}`);
+});
+function ensureTables(db: DatabaseSync): void {
+  ensureSchema(db, MODEL_TESTS_SCHEMA);
 }
 
 /** How long the last finished run is still shown by /status when nothing runs (a day). */

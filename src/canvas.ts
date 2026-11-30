@@ -20,6 +20,7 @@ import type { AppContext } from './chat.ts';
 import { HttpError, readJson, readRaw, send } from './http.ts';
 import { en, enf, trOwner } from './i18n.ts';
 import { APP_HEADERS, myAppsFor, MyApps, mySpaceDir } from './my-apps.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const CANVAS_LIMITS = {
   canvases: 200,
@@ -183,6 +184,11 @@ function cleanHtml(v: unknown): string {
   return html;
 }
 
+/** D1: the canvases table in canvas.db (versioned: src/db-schema.ts). */
+export const CANVAS_SCHEMA = defineSchema('canvas', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS canvases (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, source TEXT NOT NULL, own TEXT NOT NULL, html TEXT, chart TEXT, token TEXT NOT NULL UNIQUE, conversation TEXT, created TEXT NOT NULL, updated TEXT NOT NULL);`);
+});
+
 export class CanvasStore {
   readonly space: string;
   readonly #db: DatabaseSync;
@@ -194,8 +200,8 @@ export class CanvasStore {
     const dir = join(spaceDir, 'canvas');
     mkdirSync(dir, { recursive: true });
     this.#db = new DatabaseSync(join(dir, 'canvas.db'));
-    this.#db.exec(`PRAGMA journal_mode = WAL;
-      CREATE TABLE IF NOT EXISTS canvases (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, source TEXT NOT NULL, own TEXT NOT NULL, html TEXT, chart TEXT, token TEXT NOT NULL UNIQUE, conversation TEXT, created TEXT NOT NULL, updated TEXT NOT NULL);`);
+    this.#db.exec('PRAGMA journal_mode = WAL;');
+    ensureSchema(this.#db, CANVAS_SCHEMA);
   }
   static open(spaceDir: string, space: string, now: () => Date = () => new Date()): CanvasStore {
     let s = OPEN.get(spaceDir);

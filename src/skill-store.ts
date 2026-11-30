@@ -26,6 +26,7 @@ import { BODY_TOKENS_ADVISED, describeFrom, diag, type Diag, estimateTokens, par
 import { WORKSPACE_NAME_RE } from './tools/workspace.ts';
 import { readTextInside } from './codemap/safe-read.ts';
 import { zipStored } from './zip-write.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /** C6: 'topic' = a knowledge skill from Learn a topic (src/learn.ts). */
 export type SkillSource = 'made' | 'recipe' | 'imported' | 'learned' | 'topic' | 'plugin' | 'builtin';
@@ -253,6 +254,18 @@ function fileList(dir: string): string[] {
   }
 }
 
+/** D1: the skill store tables (versioned: src/db-schema.ts). */
+const SKILL_STORE_SCHEMA = defineSchema('skill-store', 1, (db) => {
+  db.exec(SCHEMA);
+  const cols = new Set((db.prepare('PRAGMA table_info(skills)').all() as Row[]).map((r) => String(r.name)));
+  if (!cols.has('pinned')) db.exec('ALTER TABLE skills ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0');
+  if (!cols.has('scripts_auto')) db.exec('ALTER TABLE skills ADD COLUMN scripts_auto INTEGER NOT NULL DEFAULT 0');
+  if (!cols.has('approved_runs')) db.exec('ALTER TABLE skills ADD COLUMN approved_runs INTEGER NOT NULL DEFAULT 0');
+  // Phase 97 (ST2, additive): the skill check's outcome.
+  if (!cols.has('no_auto')) db.exec('ALTER TABLE skills ADD COLUMN no_auto INTEGER NOT NULL DEFAULT 0');
+  if (!cols.has('check_state')) db.exec('ALTER TABLE skills ADD COLUMN check_state TEXT');
+});
+
 export class SkillStore {
   readonly db: DatabaseSync;
   readonly opts: SkillStoreOptions;
@@ -266,14 +279,7 @@ export class SkillStore {
     this.db = db;
     this.opts = opts;
     this.#now = opts.now ?? (() => new Date());
-    db.exec(SCHEMA);
-    const cols = new Set((db.prepare('PRAGMA table_info(skills)').all() as Row[]).map((r) => String(r.name)));
-    if (!cols.has('pinned')) db.exec('ALTER TABLE skills ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0');
-    if (!cols.has('scripts_auto')) db.exec('ALTER TABLE skills ADD COLUMN scripts_auto INTEGER NOT NULL DEFAULT 0');
-    if (!cols.has('approved_runs')) db.exec('ALTER TABLE skills ADD COLUMN approved_runs INTEGER NOT NULL DEFAULT 0');
-    // Phase 97 (ST2, additive): the skill check's outcome.
-    if (!cols.has('no_auto')) db.exec('ALTER TABLE skills ADD COLUMN no_auto INTEGER NOT NULL DEFAULT 0');
-    if (!cols.has('check_state')) db.exec('ALTER TABLE skills ADD COLUMN check_state TEXT');
+    ensureSchema(db, SKILL_STORE_SCHEMA);
   }
 
   // ---------------------------------------------------------------------------------------------

@@ -72,3 +72,14 @@ test('T47 memory: a conversation with a model of its own still has other models 
   assert.equal(r.factIds.length, 1);
   assert.deepEqual(app.requests.map((q) => q.model), ['pinned', 'pinned', 'bg', 'bg', 'grown']);
 });
+
+test('T103 (B6) memory: a model whose notes were cut off gets more room on its second try; the shape is only sent when asked', async (t) => {
+  const { app, conv, good } = setup(t, false);
+  app.script.push(text('{"summary": "Alex talked about Lis'), good);
+  const r = await summarizeConversation(app, app.memory!, conv.id);
+  assert.equal(r.error, undefined);
+  const room = app.requests.map((q) => q.maxTokens ?? 0);
+  assert.equal(room.length, 2);
+  assert.ok(room[1] > room[0] * 2, `second try has room: ${room.join(', ')}`);
+  assert.equal(app.requests[0].json, undefined, 'no answer shape by default');
+});

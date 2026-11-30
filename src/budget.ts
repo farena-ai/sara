@@ -16,6 +16,7 @@ import type { Billing } from './usage.ts';
 import { trOwner } from './i18n.ts';
 import type { Settings } from './settings.ts';
 import type { ChatMessage, Provider } from './providers/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /** The degrade ladder, in order (§2.6). */
 export type Rung = 'smaller-model' | 'fewer-tools' | 'summarize-stop';
@@ -601,6 +602,11 @@ export interface LedgerRow {
   runs: number;
 }
 
+/** D1: the daily spend ledger (versioned: src/db-schema.ts). */
+export const LEDGER_SCHEMA = defineSchema('budget-ledger', 1, (db) => {
+  db.exec(LEDGER_SQL);
+});
+
 /** What a source spent today, and adding to it. `day()` gives the owner's local day (YYYY-MM-DD). */
 export class DailyLedger {
   readonly #db: import('node:sqlite').DatabaseSync;
@@ -608,7 +614,7 @@ export class DailyLedger {
   constructor(db: import('node:sqlite').DatabaseSync, day: () => string) {
     this.#db = db;
     this.#day = day;
-    db.exec(LEDGER_SQL);
+    ensureSchema(db, LEDGER_SCHEMA);
   }
   day(): string {
     return this.#day();

@@ -15,6 +15,7 @@ import { detectExplicit } from './safety.ts';
 import type { Settings } from './settings.ts';
 import { adultModeOn } from './settings.ts';
 import type { Conversation } from './store.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type ExclusivityMode = 'owner' | 'allowed' | 'anyone';
 export interface Exclusivity {
@@ -121,12 +122,9 @@ export function committedNote(owner: string, where: 'partner' | 'group'): string
 
 // ------------------------------------------------------------------ the count (her own database)
 
-const ready = new WeakSet<object>();
-type Db = AppContext['store']['db'];
-function db(app: Pick<AppContext, 'store'>): Db {
-  const d = app.store.db;
-  if (ready.has(d)) return d;
-  d.exec(`CREATE TABLE IF NOT EXISTS exclusivity_attempts (
+/** D1: declined exclusivity attempts and notes (versioned: src/db-schema.ts). */
+export const EXCLUSIVITY_SCHEMA = defineSchema('exclusivity', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS exclusivity_attempts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   platform TEXT NOT NULL,
   person_id TEXT NOT NULL,
@@ -141,6 +139,14 @@ CREATE TABLE IF NOT EXISTS exclusivity_notes (
   day TEXT NOT NULL,
   PRIMARY KEY (platform, person_id, day)
 );`);
+});
+
+const ready = new WeakSet<object>();
+type Db = AppContext['store']['db'];
+function db(app: Pick<AppContext, 'store'>): Db {
+  const d = app.store.db;
+  if (ready.has(d)) return d;
+  ensureSchema(d, EXCLUSIVITY_SCHEMA);
   ready.add(d);
   return d;
 }

@@ -5,6 +5,7 @@ import { freemem, loadavg } from 'node:os';
 import { statfsSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { everyJob, type EveryJob } from './tick-jobs.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const SAMPLE_MS = 5 * 60_000;
 const KEEP_DAYS = 31;
@@ -21,6 +22,21 @@ export interface HealthBucket {
   replyMs: number | null;
   rssMb: number | null;
 }
+
+/** D1: health samples (versioned: src/db-schema.ts). */
+export const HEALTH_SAMPLES_SCHEMA = defineSchema('health-history', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS health_samples (
+      t TEXT PRIMARY KEY,
+      problems INTEGER NOT NULL DEFAULT 0,
+      turns INTEGER NOT NULL DEFAULT 0,
+      failed INTEGER NOT NULL DEFAULT 0,
+      reply_ms INTEGER,
+      rss_mb INTEGER,
+      load REAL,
+      disk_free_gb REAL,
+      mem_free_mb INTEGER
+    )`);
+});
 
 export class HealthHistory {
   readonly #db: DatabaseSync;
@@ -39,17 +55,7 @@ export class HealthHistory {
     this.#now = opts.now ?? (() => new Date());
     this.#problems = opts.problems ?? (() => 0);
     this.#dataDir = opts.dataDir;
-    db.exec(`CREATE TABLE IF NOT EXISTS health_samples (
-      t TEXT PRIMARY KEY,
-      problems INTEGER NOT NULL DEFAULT 0,
-      turns INTEGER NOT NULL DEFAULT 0,
-      failed INTEGER NOT NULL DEFAULT 0,
-      reply_ms INTEGER,
-      rss_mb INTEGER,
-      load REAL,
-      disk_free_gb REAL,
-      mem_free_mb INTEGER
-    )`);
+    ensureSchema(db, HEALTH_SAMPLES_SCHEMA);
   }
 
   /** A chat turn finished: when its reply started (ms), and whether it failed. */

@@ -6,11 +6,11 @@
 #composer #send.busy-send {
   width: auto;
   min-width: 44px;
-  padding: 0 14px 0 12px;
+  padding: 0 var(--s-35) 0 var(--s-3);
   border-radius: var(--r-pill) 0 0 var(--r-pill);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s-15);
 }
 #composer #send .send-label { font-size: var(--fs-small); font-weight: 600; white-space: nowrap; }
 .send-more-wrap { position: relative; flex: none; display: flex; }
@@ -29,15 +29,15 @@
 }
 #composer .send-more svg { width: 18px; height: 18px; }
 #composer .send-more[hidden] { display: none; }
-.send-menu { top: auto; left: auto; right: 0; bottom: calc(100% + 10px); width: min(300px, calc(100vw - 24px)); padding: 6px; }
+.send-menu { top: auto; left: auto; right: 0; bottom: calc(100% + 10px); width: min(300px, calc(100vw - 24px)); padding: var(--s-15); }
 .send-menu .pop-item {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: var(--s-05);
   width: 100%;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: var(--s-2) var(--s-3);
   border-radius: var(--r-control);
   text-align: left;
   color: var(--text-1);
@@ -59,9 +59,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px var(--s-2);
+  gap: var(--s-1) var(--s-2);
   max-width: 100%;
-  padding: 4px 4px 4px var(--s-3);
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
   border: 1px solid var(--hairline-strong);
   border-radius: var(--r-card);
   background: var(--surface-2);
@@ -75,7 +75,7 @@
 .msg.was-saying.collapsed > :not(.saying-toggle) { display: none; }
 .msg.was-saying .saying-preview { color: var(--text-1); font-style: normal; }
 .msg.was-saying:not(.collapsed) .saying-preview { display: none; }
-.msg.was-saying .saying-toggle { display: block; min-height: 32px; margin: 0 0 4px; padding: 0; color: var(--text-2); font-style: italic; text-align: left; }
+.msg.was-saying .saying-toggle { display: block; min-height: 32px; margin: 0 0 var(--s-1); padding: 0; color: var(--text-2); font-style: italic; text-align: left; }
 .pending-chip.stale { border-style: dashed; }
 .pending-chip .pending-text { min-width: 0; overflow-wrap: anywhere; }
 .pending-chip .pending-text { flex: 1 1 12em; }
@@ -103,11 +103,11 @@
 
 /* In the turn: his note she took, and the loop guard's line. */
 .msg.user.steer { border-style: dashed; }
-.steer-from { display: block; margin-bottom: 2px; }
-.guard-flag { margin: 2px 0 6px; padding-left: var(--s-2); border-left: 2px solid var(--warn); }
+.steer-from { display: block; margin-bottom: var(--s-05); }
+.guard-flag { margin: var(--s-05) 0 var(--s-15); padding-left: var(--s-2); border-left: 2px solid var(--warn); }
 
 @media (max-width: 520px) {
-  #composer #send.busy-send { padding: 0 10px; }
+  #composer #send.busy-send { padding: 0 var(--s-25); }
   #composer #send .send-label { max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; }
 }
 /* On a phone the label would squeeze the text box: the icon stays, and the ▾ menu names the choice. */

@@ -23,6 +23,7 @@ import { looksLikeCard, looksLikeSsn, luhn } from './my-details.ts';
 import { zonedToUtc } from './planner.ts';
 import { embedTarget } from './embeddings.ts';
 import { AMOUNT_LABELS_IN, DATE_LABELS_IN, dateReIn, detectDocLang, docTypeIn, isoDateIn, moneyAt, moneyIn, NAME_LABELS_IN, NUMBER_LABELS_IN } from './facts-lang.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const FACT_GROUPS = ['people', 'home', 'vehicles', 'health', 'work', 'money', 'dates', 'other'] as const;
 export type FactGroup = (typeof FACT_GROUPS)[number];
@@ -426,6 +427,11 @@ export class FactsError extends Error {
   }
 }
 
+/** D1: world facts (versioned: src/db-schema.ts). */
+export const FACTS_SCHEMA = defineSchema('facts', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class WorldFacts {
   readonly db: DatabaseSync;
   #app: AppContext;
@@ -433,7 +439,7 @@ export class WorldFacts {
   constructor(app: AppContext, db: DatabaseSync) {
     this.#app = app;
     this.db = db;
-    db.exec(SCHEMA);
+    ensureSchema(db, FACTS_SCHEMA);
   }
 
   #now(): Date {

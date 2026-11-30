@@ -13,6 +13,7 @@ import { aisleOf, FamilyError, type FamilyAccess, type FamilyPerson, type Family
 import { en } from './i18n.ts';
 import { zonedParts, zonedToUtc } from './planner.ts';
 import type { SharedBoardStore } from './shared-boards.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 type Row = Record<string, string | number | null>;
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -339,13 +340,18 @@ export function planOf(store: FamilyStore, now: () => Date = () => new Date()): 
   return p;
 }
 
+/** D1: family recipes, meals and food preferences (versioned: src/db-schema.ts). */
+export const FAMILY_PLAN_SCHEMA = defineSchema('family-plan', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class FamilyPlan {
   readonly #s: FamilyStore;
   readonly #now: () => Date;
   constructor(store: FamilyStore, now: () => Date) {
     this.#s = store;
     this.#now = now;
-    store.db.exec(SCHEMA);
+    ensureSchema(store.db, FAMILY_PLAN_SCHEMA);
   }
   get #db() {
     return this.#s.db;

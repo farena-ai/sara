@@ -5,7 +5,9 @@
 // added in chat, by MCP's add_task or on the board shows up here; Done ⇄ status 'done'.
 import type { DatabaseSync } from 'node:sqlite';
 import type { PlannerStore, Task, TaskChange } from './planner.ts';
+import { PLANNER_SCHEMA } from './planner.ts';
 import { cleanLimits, type TeamLimits } from './team.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type ColumnRole = 'todo' | 'doing' | 'waiting' | 'done' | 'other';
 export const ROLES: readonly ColumnRole[] = ['todo', 'doing', 'waiting', 'done', 'other'];
@@ -128,8 +130,8 @@ CREATE TABLE IF NOT EXISTS card_activity (
 CREATE INDEX IF NOT EXISTS card_activity_task ON card_activity(task_id, id);
 `;
 
-/** The board's columns on `tasks` (additive; old rows keep NULLs and land in To do / Done by status). */
-export function migrateBoard(db: DatabaseSync): void {
+/** D1: boards, columns, labels and the board columns on tasks (versioned: src/db-schema.ts). */
+export const BOARD_SCHEMA = defineSchema('board', 1, (db) => {
   db.exec(SCHEMA);
   const cols = new Set((db.prepare('PRAGMA table_info(tasks)').all() as Row[]).map((r) => String(r.name)));
   const add = (name: string, def: string) => {
@@ -145,6 +147,11 @@ export function migrateBoard(db: DatabaseSync): void {
   // Kept apart from `boards.kind` in the design's SQL: a board with a project is the project's board.
   const bcols = new Set((db.prepare('PRAGMA table_info(boards)').all() as Row[]).map((r) => String(r.name)));
   if (!bcols.has('kind')) db.exec("ALTER TABLE boards ADD COLUMN kind TEXT NOT NULL DEFAULT 'custom'");
+}, { after: () => [PLANNER_SCHEMA] });
+
+/** The board's columns on `tasks` (additive; old rows keep NULLs and land in To do / Done by status). */
+export function migrateBoard(db: DatabaseSync): void {
+  ensureSchema(db, BOARD_SCHEMA);
 }
 
 /** Lines of a `- [ ]` / `- [x]` checklist in the notes. */

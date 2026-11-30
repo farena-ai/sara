@@ -14,6 +14,7 @@ import { type FetchWords, FeedError, fetchPublic, type OpenFeedOptions } from '.
 import { en } from './i18n.ts';
 import { blocksToParts, htmlToText } from './library/html.ts';
 import { toPassages } from './library/store.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /** One passage as read together (a library row, or a passage of an opened article). */
 export interface Psg { ord: number; place: string; heading: string | null; text: string }
@@ -113,16 +114,21 @@ export function findQuote(passages: readonly Psg[], quote: string, near: readonl
 
 type Row = Record<string, unknown>;
 
+/** D1: the read-together-place tables (versioned: src/db-schema.ts). */
+const READING_PLACES_SCHEMA = defineSchema('read-together-place', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS reading_places (
+    conversation_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
+    source TEXT NOT NULL, doc_id INTEGER, url TEXT, name TEXT NOT NULL, ord INTEGER NOT NULL,
+    place TEXT NOT NULL DEFAULT '', mode TEXT NOT NULL, highlights TEXT NOT NULL DEFAULT '[]', at TEXT NOT NULL)`);
+});
+
 /** F7: the last place of each chat, in the companion's own database (one row per chat). */
 export class ReadingPlaces {
   readonly #db: DatabaseSync;
 
   constructor(db: DatabaseSync) {
     this.#db = db;
-    db.exec(`CREATE TABLE IF NOT EXISTS reading_places (
-      conversation_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
-      source TEXT NOT NULL, doc_id INTEGER, url TEXT, name TEXT NOT NULL, ord INTEGER NOT NULL,
-      place TEXT NOT NULL DEFAULT '', mode TEXT NOT NULL, highlights TEXT NOT NULL DEFAULT '[]', at TEXT NOT NULL)`);
+    ensureSchema(db, READING_PLACES_SCHEMA);
   }
 
   get(conversationId: string): SavedPlace | undefined {

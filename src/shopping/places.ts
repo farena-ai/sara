@@ -7,6 +7,7 @@
 // netFetch (src/net-guard.ts), so private local mode refuses it like any other outside request.
 import type { DatabaseSync } from 'node:sqlite';
 import { netFetch } from '../net-guard.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export const SHOP_UA = 'Sara/1 (self-hosted AI companion; product finder; https://github.com/farena-ai/sara)';
 export const OVERPASS_ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
@@ -106,6 +107,11 @@ export function parseStores(body: unknown, from: { lat: number; lon: number }): 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** OpenStreetMap lookups with the services' manners: one request a second, cached, mirrors in turn. */
+/** D1: the store finder cache tables (versioned: src/db-schema.ts). */
+const SHOP_CACHE_SCHEMA = defineSchema('shopping-places', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS shop_cache (key TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)');
+});
+
 export class OsmPlaces {
   readonly #db: DatabaseSync;
   readonly #fetch: FetchLike;
@@ -118,7 +124,7 @@ export class OsmPlaces {
     this.#fetch = o.fetch ?? ((u, i) => netFetch(u, i));
     this.#now = o.now ?? Date.now;
     this.#pace = o.paceMs ?? 1100;
-    db.exec('CREATE TABLE IF NOT EXISTS shop_cache (key TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)');
+    ensureSchema(db, SHOP_CACHE_SCHEMA);
   }
 
   #cached<T>(key: string, ttl: number): T | undefined {

@@ -11,6 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { between, checklistOf, DEFAULT_COLUMNS, LABEL_COLORS, MAX_LABELS, ROLES, tickChecklist, type Activity, type ActivityWhat, type CardWork, type ColumnRole, type Label, type LabelColor, type Who } from './board.ts';
 import type { CardSource, WorkCard } from './board-work.ts';
 import { cleanLimits, type TeamLimits } from './team.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 const STEP = 1024;
 type Row = Record<string, string | number | null>;
@@ -96,6 +97,17 @@ const bid = (id: string | number): number | undefined => {
   return m ? Number(m[1]) : undefined;
 };
 
+/** D1: the shared boards tables (versioned: src/db-schema.ts). */
+const SHARED_BOARDS_SCHEMA = defineSchema('shared-boards', 1, (db) => {
+  db.exec(SCHEMA);
+  // N7 (docs/WORK_AND_TEAMS.md): who ticked a card off.
+  try {
+    db.exec('ALTER TABLE shared_tasks ADD COLUMN done_by TEXT');
+  } catch {
+    /* already there */
+  }
+});
+
 export class SharedBoardStore {
   readonly db: DatabaseSync;
   /** Told after a change: which board, and whose spaces should hear about it. */
@@ -105,13 +117,7 @@ export class SharedBoardStore {
     if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
-    this.db.exec(SCHEMA);
-    // N7 (docs/WORK_AND_TEAMS.md): who ticked a card off.
-    try {
-      this.db.exec('ALTER TABLE shared_tasks ADD COLUMN done_by TEXT');
-    } catch {
-      /* already there */
-    }
+    ensureSchema(this.db, SHARED_BOARDS_SCHEMA);
   }
 
   /** N7: told when a card is given to someone (a person id), so their space can tell them. */

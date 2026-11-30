@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { AddressInfo } from 'node:net';
 import { deliveryFor, DeliveryStore } from '../src/delivery.ts';
 import { createSaraServer } from '../src/server.ts';
@@ -49,7 +50,7 @@ test('recent human resolution cannot immediately archive an old interrupted deli
  assert.equal(raw.updated_at,OLD);assert.equal(raw.resolution,'dismissed');assert.ok(String(raw.resolved_at)>BEFORE);
 });
 test('archive migrates an old database without losing ledger rows',t=>{
- const {app,d,add}=fixture(t);const id=add();if(app.store.db.prepare('PRAGMA table_info(deliveries)').all().some(c=>c.name==='archived_at'))app.store.db.exec('DROP INDEX IF EXISTS deliveries_archived; ALTER TABLE deliveries DROP COLUMN archived_at');const restored=new DeliveryStore(app.store.db,app.vault);assert.deepEqual(restored.archive(BEFORE),{archived:1,remaining:0});assert.equal(restored.page({filter:'archived'}).deliveries[0].id,id);
+ const {app,d,add,dir}=fixture(t);const id=add();if(app.store.db.prepare('PRAGMA table_info(deliveries)').all().some(c=>c.name==='archived_at'))app.store.db.exec("DROP INDEX IF EXISTS deliveries_archived; ALTER TABLE deliveries DROP COLUMN archived_at");app.store.db.exec("DELETE FROM schema_versions WHERE module='delivery'");const reopened=new DatabaseSync(join(dir,'sara.db'));const restored=new DeliveryStore(reopened,app.vault);assert.deepEqual(restored.archive(BEFORE),{archived:1,remaining:0});assert.equal(restored.page({filter:'archived'}).deliveries[0].id,id);reopened.close();
 });
 async function httpFixture(t:import('node:test').TestContext,role:'owner'|'demo'|'member'='owner'){
  const f=fixture(t);const auth=new OwnerAuth(f.dir);const member={id:'synthetic',name:'Alex',createdAt:OLD,status:'active',ownerConfirmed18At:OLD,memberConfirmed18At:OLD,limits:{models:[],messagesPerDay:0,costPerDay:0,voice:false,pictures:false}} satisfies MemberRecord;

@@ -27,6 +27,7 @@ import { privateLocalOn } from './net-guard.ts';
 import { KEY_SHAPED, Redactor } from './redact.ts';
 import { peerRate } from './support.ts';
 import { HARD_LIMIT_TOOL } from './team-runs.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const MARKET = { titleChars: 80, descChars: 600, payloadChars: 32_000, bodyChars: 24_000, tools: 20, settings: 20, commentChars: 300, whyChars: 300, listings: 200, comments: 20, skewMs: 5 * 60_000 } as const;
 export const KINDS = ['skill', 'template', 'automation', 'team', 'addon', 'worker'] as const;
@@ -246,6 +247,11 @@ export interface Place {
   host: boolean;
 }
 
+/** D1: the market's tables (market.db) (versioned: src/db-schema.ts). */
+const MARKET_SCHEMA = defineSchema('market', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class Market {
   readonly #db: DatabaseSync;
   readonly #rate = new Map<string, { min: number; n: number }>();
@@ -258,7 +264,7 @@ export class Market {
   constructor(o: { dataDir: string; messenger: Messenger; now: () => Date; deps: MarketDeps }) {
     this.#db = new DatabaseSync(join(o.dataDir, 'market.db'));
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
-    this.#db.exec(SCHEMA);
+    ensureSchema(this.#db, MARKET_SCHEMA);
     this.#m = o.messenger;
     this.#now = o.now;
     this.deps = o.deps;

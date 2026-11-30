@@ -37,8 +37,8 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  margin-bottom: 18px;
-  padding: 22px 26px;
+  margin-bottom: var(--s-5);
+  padding: var(--s-6) var(--s-7);
   border: 1px solid var(--v4-card-line);
   border-radius: 18px;
   background: radial-gradient(420px 220px at 70px 50%, var(--acc-haze), transparent 72%), var(--v4-card-bg);
@@ -46,13 +46,13 @@
   backdrop-filter: blur(18px);
   box-shadow: var(--v4-card-shadow);
 }
-:where(:root:not([data-palette="classic"])) #today:not(.td-ff-phone) .td-hero { grid-template-columns: auto minmax(0, 1fr); gap: 6px 26px; }
-:where(:root:not([data-palette="classic"])) #today:not(.td-ff-phone) .td-face-wrap { grid-column: 1; grid-row: 1; align-self: center; gap: 8px; }
+:where(:root:not([data-palette="classic"])) #today:not(.td-ff-phone) .td-hero { grid-template-columns: auto minmax(0, 1fr); gap: var(--s-15) var(--s-7); }
+:where(:root:not([data-palette="classic"])) #today:not(.td-ff-phone) .td-face-wrap { grid-column: 1; grid-row: 1; align-self: center; gap: var(--s-2); }
 :where(:root:not([data-palette="classic"])) #today:not(.td-ff-phone) .td-hello { grid-column: 2; grid-row: 1; }
 :where(:root:not([data-palette="classic"])) #today .td-hero::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--acc-line), transparent); opacity: .8; }
 :where(:root:not([data-palette="classic"])) #today .td-date { color: var(--text-3); font: 600 11px/1.2 var(--font-ui); letter-spacing: .08em; }
 :where(:root:not([data-palette="classic"])) #today #td-greeting { font-family: var(--font-ui); font-size: clamp(24px, 2.5vw, 32px); font-weight: 600; letter-spacing: -0.02em; }
-:where(:root:not([data-palette="classic"])) #today .td-back { height: 28px; min-height: 0; padding: 0 10px 0 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 12px; box-shadow: none; }
+:where(:root:not([data-palette="classic"])) #today .td-back { height: 28px; min-height: 0; padding: 0 var(--s-25) 0 var(--s-15); border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 12px; box-shadow: none; }
 :where(:root:not([data-palette="classic"])) #today .td-back:hover { color: var(--text-1); border-color: color-mix(in srgb, var(--line) 50%, var(--text-3)); }
 
 /* Her face: the orb is her presence; her portrait stays as the user chose it (large, small or hidden). */
@@ -70,10 +70,10 @@
 :where(:root.v4-own-face:not([data-palette="classic"]):not([data-portrait="hidden"])) #today .td-orb { inset: auto -4px -4px auto; width: 36px; height: 36px; }
 :where(:root.v4-own-face:not([data-palette="classic"]):not([data-portrait="hidden"])) #today .td-face { box-shadow: 0 0 0 1px var(--line), 0 0 28px -6px var(--acc-glow); }
 :where(:root:not([data-palette="classic"])) #today .td-face-btn:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 6px; }
-:where(:root:not([data-palette="classic"])) #today .td-ai { height: 22px; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--text-3); font-size: 11px; line-height: 20px; }
+:where(:root:not([data-palette="classic"])) #today .td-ai { height: 22px; padding: 0 var(--s-25); border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--text-3); font-size: 11px; line-height: 20px; }
 
 /* Her mood line: a V4 chip whose dot follows her state. */
-:where(:root:not([data-palette="classic"])) #today .td-mood { height: auto; min-height: 28px; padding: 4px 12px 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--text-1); font-size: 13px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:where(:root:not([data-palette="classic"])) #today .td-mood { height: auto; min-height: 28px; padding: var(--s-1) var(--s-3) var(--s-1) var(--s-25); border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--text-1); font-size: 13px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 :where(:root:not([data-palette="classic"])) #today .td-mood .hp-dot { width: 7px; height: 7px; background: var(--success); box-shadow: 0 0 8px color-mix(in srgb, var(--success) 70%, transparent); }
 :where(:root:not([data-palette="classic"])):is([data-her-state="thinking"], [data-her-state="listening"], [data-her-state="speaking"]) #today .td-mood .hp-dot { background: var(--accent-solid); box-shadow: 0 0 10px var(--acc-glow); animation: v4d-breathe 2.4s ease-in-out infinite; }
 :where(:root:not([data-palette="classic"])) #today .td-mood-text { color: var(--text-2); }
@@ -82,14 +82,14 @@
 
 /* ---------- V4 buttons (Today's actions and the places) ---------- */
 :where(:root:not([data-palette="classic"])) :is(#today #td-ask, #today .td-actions > button:not(.ghost)) {
-  height: 38px; min-height: 0; padding: 0 18px; border: 0; border-radius: 10px;
+  height: 38px; min-height: 0; padding: 0 var(--s-5); border: 0; border-radius: 10px;
   background: var(--btn-fill); color: var(--on-btn); font-size: 13.5px; font-weight: 600;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-solid) 30%, transparent) inset, 0 8px 24px -10px var(--acc-glow);
 }
 :where(:root:not([data-palette="classic"])) #today #td-ask:hover { filter: brightness(1.08); }
 :where(:root:not([data-palette="classic"])) #today .td-actions .td-hbtn,
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs, #settings) button.ghost:not(.icon, .tip, .tab, .linkish) {
-  min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--v4-r-ctl);
+  min-height: 32px; padding: 0 var(--s-3); border: 1px solid var(--line); border-radius: var(--v4-r-ctl);
   background: var(--surface-2); color: var(--text-1); font-size: 13px; font-weight: 500; box-shadow: none;
 }
 :where(:root:not([data-palette="classic"])) #today .td-actions .td-hbtn { height: 38px; min-height: 0; border-radius: 10px; }
@@ -99,8 +99,8 @@
 :where(:root:not([data-palette="classic"])) :is(#today, #planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs, #settings) button:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 2px; box-shadow: 0 0 0 4px var(--accent-soft); }
 
 /* ---------- Today: section heads ---------- */
-:where(:root:not([data-palette="classic"])) #today .td-tiles { gap: 24px; }
-:where(:root:not([data-palette="classic"])) #today .td-sec-h { gap: 10px; color: var(--text-3); font: var(--v4-label); letter-spacing: .08em; }
+:where(:root:not([data-palette="classic"])) #today .td-tiles { gap: var(--s-6); }
+:where(:root:not([data-palette="classic"])) #today .td-sec-h { gap: var(--s-25); color: var(--text-3); font: var(--v4-label); letter-spacing: .08em; }
 :where(:root:not([data-palette="classic"])) #today .td-sec-h::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-solid); box-shadow: 0 0 8px var(--acc-glow); }
 :where(:root:not([data-palette="classic"])) #today .td-sec-h::after { background: linear-gradient(90deg, var(--line), transparent); }
 :where(:root:not([data-palette="classic"])) #today .td-sec-toggle { color: var(--text-3); font: var(--v4-label); letter-spacing: .08em; }
@@ -114,7 +114,7 @@
   backdrop-filter: blur(16px);
   box-shadow: var(--v4-card-shadow);
 }
-:where(:root:not([data-palette="classic"])) #today .td-tile { gap: 10px; padding: 14px 16px; }
+:where(:root:not([data-palette="classic"])) #today .td-tile { gap: var(--s-25); padding: var(--s-35) var(--s-4); }
 :where(:root:not([data-palette="classic"])) :is(#today .td-tile, #today .today-start, #today .td-begin .rcard)::after { display: none; }
 :where(:root:not([data-palette="classic"])) #today .td-tile:hover { border-color: color-mix(in srgb, var(--line) 55%, var(--text-3)); box-shadow: var(--v4-card-hover); }
 :where(:root:not([data-palette="classic"])) #today .td-tile:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 2px; }
@@ -127,7 +127,7 @@
 :where(:root:not([data-palette="classic"])) #today .td-tile-ic { width: 24px; height: 24px; margin-right: 0; border: 1px solid var(--acc-line); border-radius: 7px; background: var(--accent-soft); color: var(--accent-text); box-shadow: 0 0 12px -4px var(--acc-glow); }
 :where(:root:not([data-palette="classic"])) #today .td-tile-ic svg.ic { width: 13px; height: 13px; }
 :where(:root:not([data-palette="classic"])) #today .td-tile-head .td-count { color: var(--text-3); font-family: var(--font-ui); font-size: 12px; font-variant-numeric: tabular-nums; }
-:where(:root:not([data-palette="classic"])) #today .td-tile-head .td-count.td-needs { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-weight: 600; line-height: 20px; text-align: center; }
+:where(:root:not([data-palette="classic"])) #today .td-tile-head .td-count.td-needs { min-width: 20px; height: 20px; padding: 0 var(--s-15); border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-weight: 600; line-height: 20px; text-align: center; }
 :where(:root:not([data-palette="classic"])) #today .td-tile-head > .td-more { width: 30px; height: 30px; min-height: 0; margin: -4px -6px -4px auto; border: 1px solid transparent; border-radius: 8px; color: var(--text-3); }
 :where(:root:not([data-palette="classic"])) #today .td-tile-head > .td-more:hover { background: var(--surface-3); color: var(--text-1); }
 :where(:root:not([data-palette="classic"])) #today .td-link { min-height: 28px; color: var(--accent-text); font-size: 12.5px; font-weight: 500; }
@@ -146,7 +146,7 @@
 :where(:root:not([data-palette="classic"])) #today .td-wx-spark { height: 36px; }
 :where(:root:not([data-palette="classic"])) :is(#today .td-wx-spark .spark-line, #today .td-usage-spark .spark-line) { stroke: var(--accent-solid); stroke-width: 1.6; filter: drop-shadow(0 0 4px var(--acc-glow)); }
 :where(:root:not([data-palette="classic"])) :is(#today .td-wx-spark, #today .td-usage-spark) .spark-stop-a { stop-color: var(--accent-solid); stop-opacity: .22; }
-:where(:root:not([data-palette="classic"])) #today .td-wx-hour { padding: 6px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); box-shadow: none; }
+:where(:root:not([data-palette="classic"])) #today .td-wx-hour { padding: var(--s-15) var(--s-1); border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); box-shadow: none; }
 :where(:root:not([data-palette="classic"])) #today .td-wx-h { color: var(--text-3); font-size: 11px; }
 
 /* Your day: the timeline rail and dots in the accent, Now as a glowing line. */
@@ -181,15 +181,15 @@
 :where(:root:not([data-palette="classic"])) #today .td-progress::-webkit-progress-value { background: var(--accent-solid); }
 
 /* Now (phones and tablets), Getting started, Next steps, routines, the away note, the ask row. */
-:where(:root:not([data-palette="classic"])) #today .td-nowcard { padding: 14px 16px; }
+:where(:root:not([data-palette="classic"])) #today .td-nowcard { padding: var(--s-35) var(--s-4); }
 :where(:root:not([data-palette="classic"])) #today .td-now-h { color: var(--text-2); font: var(--v4-label); letter-spacing: .08em; text-transform: uppercase; }
-:where(:root:not([data-palette="classic"])) #today .today-start { padding: 16px 18px; }
+:where(:root:not([data-palette="classic"])) #today .today-start { padding: var(--s-4) var(--s-5); }
 :where(:root:not([data-palette="classic"])) #today .today-start-head h3 { color: var(--text-1); font: 600 14px var(--font-ui); letter-spacing: -.01em; }
 :where(:root:not([data-palette="classic"])) #today .start-item { border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); box-shadow: none; }
 :where(:root:not([data-palette="classic"])) #today .start-item.next { border-color: var(--acc-line); background: var(--surface-1); box-shadow: 0 0 0 1px var(--acc-line) inset, 0 10px 26px -18px var(--acc-glow); }
 :where(:root:not([data-palette="classic"])) #today .start-item.done { background: var(--surface-2); opacity: .8; }
-:where(:root:not([data-palette="classic"])) #today .td-begin .rcard { padding: 12px 14px; }
-:where(:root:not([data-palette="classic"])) #today .td-away { padding: 6px 6px 6px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--v4-card-bg); box-shadow: var(--v4-card-shadow); }
+:where(:root:not([data-palette="classic"])) #today .td-begin .rcard { padding: var(--s-3) var(--s-35); }
+:where(:root:not([data-palette="classic"])) #today .td-away { padding: var(--s-15) var(--s-15) var(--s-15) var(--s-4); border: 1px solid var(--line); border-radius: 12px; background: var(--v4-card-bg); box-shadow: var(--v4-card-shadow); }
 :where(:root:not([data-palette="classic"])) #today .td-away::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-solid); box-shadow: 0 0 8px var(--acc-glow); }
 :where(:root:not([data-palette="classic"])) #today .td-ask-any { height: 46px; border: 1px solid var(--line); border-radius: 16px; background: var(--glass); color: var(--text-3); text-align: left; box-shadow: none; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
 :where(:root:not([data-palette="classic"])) #today .td-ask-any::after { display: none; }
@@ -213,14 +213,14 @@
 :where(:root:not([data-palette="classic"])) .td-menu-item:hover:not(:disabled) { background: var(--accent-soft); }
 
 /* Phones: the compact header keeps its grid; the orb is the 48 px face. */
-:where(:root:not([data-palette="classic"])) #today.td-ff-phone .td-hero { padding: 14px; border-radius: 16px; background: radial-gradient(200px 120px at 30px 50%, var(--acc-haze), transparent 72%), var(--v4-card-bg); }
+:where(:root:not([data-palette="classic"])) #today.td-ff-phone .td-hero { padding: var(--s-35); border-radius: 16px; background: radial-gradient(200px 120px at 30px 50%, var(--acc-haze), transparent 72%), var(--v4-card-bg); }
 :where(:root:not([data-palette="classic"])) #today.td-ff-phone .td-face-btn { width: 46px; }
 :where(:root:not([data-palette="classic"]):not(.v4-own-face)) #today.td-ff-phone .td-face { width: 20px; height: 20px; right: -3px; bottom: -3px; }
 :where(:root.v4-own-face:not([data-palette="classic"]):not([data-portrait="hidden"])) #today.td-ff-phone .td-orb { width: 20px; height: 20px; }
 :where(:root:not([data-palette="classic"])) #today.td-ff-phone #td-greeting { font-size: 19px; }
 :where(:root:not([data-palette="classic"])) #today.td-ff-phone .td-hbtn { width: 40px; min-width: 40px; height: 40px; padding: 0; }
 :where(:root:not([data-palette="classic"])) #today.td-ff-phone #td-ask { height: 40px; }
-:where(:root:not([data-palette="classic"])) #today.td-ff-phone .td-tile { padding: 12px 14px; }
+:where(:root:not([data-palette="classic"])) #today.td-ff-phone .td-tile { padding: var(--s-3) var(--s-35); }
 
 /* ---------- the places: Planner, Memory, Library, Scrapbook, Moments, Your story, Team, Findings, Evals ---------- */
 :where(:root:not([data-palette="classic"])) :is(dialog#planner, dialog#memory, dialog#library, dialog#scrapbook, dialog#moments, dialog#story, dialog#team, dialog#findings, dialog#evals, dialog#errands, dialog#goals, #trips, #money, #bizpack, #health, #trips, dialog#family, dialog#msgs) {
@@ -235,19 +235,28 @@
 :where(:root:not([data-palette="classic"]))[data-theme="light"] :is(dialog#planner, dialog#memory, dialog#library, dialog#scrapbook, dialog#moments, dialog#story, dialog#team, dialog#findings, dialog#evals, dialog#errands, dialog#goals, #trips, #money, #bizpack, #health, #trips, dialog#family, dialog#msgs) { background: radial-gradient(600px 160px at 0 0, color-mix(in srgb, var(--accent-solid) 5%, transparent), transparent 70%), var(--surface-1); }
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs)::backdrop { background: color-mix(in srgb, var(--surface-0) 55%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 /* The page head: a clear title with an accent mark, the explanation quieter under it. */
-:where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs) .settings-body h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; color: var(--text-1); font: 600 20px/1.25 var(--font-ui); letter-spacing: -.015em; }
+:where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs) .settings-body h2 { display: flex; align-items: center; gap: var(--s-25); margin: 0 0 var(--s-1); color: var(--text-1); font: 600 var(--page-title-size)/1.25 var(--font-ui); letter-spacing: -.015em; }
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs) .settings-body h2::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-solid); box-shadow: 0 0 0 3px var(--accent-soft), 0 0 12px var(--acc-glow); }
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs) .settings-body > :is(p.muted, section > p.muted):first-of-type { color: var(--text-2); font-size: 13px; line-height: 1.55; }
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs, #settings) .settings-body h3 { color: var(--text-2); font: var(--v4-label); letter-spacing: .07em; text-transform: uppercase; }
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs, #settings) .muted { color: var(--text-3); }
 
+/* T100 (E2): the one page header. Planner, Library, Calendar and Settings (and the windows above) share
+   the title (one size, --page-title-size, with her accent mark), the quieter line under it, and the
+   spacing between title, line and actions (.page-head). Today keeps its own greeting. */
+:where(:root:not([data-palette="classic"])) .page-head { gap: var(--s-1) var(--s-2); }
+:where(:root:not([data-palette="classic"])) :is(.page-title, .page-head > h2) { display: flex; align-items: center; gap: var(--s-25); margin: 0; color: var(--text-1); font: 600 var(--page-title-size)/1.25 var(--font-ui); letter-spacing: -.015em; }
+:where(:root:not([data-palette="classic"])) :is(.page-title, .page-head > h2)::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-solid); box-shadow: 0 0 0 3px var(--accent-soft), 0 0 12px var(--acc-glow); }
+:where(:root:not([data-palette="classic"])) :is(dialog, section, header, form) p.page-sub.page-sub { margin: var(--s-1) 0 var(--s-3); color: var(--text-2); font-size: 13px; line-height: 1.55; }
+:where(:root:not([data-palette="classic"])) .cal-top.page-head { gap: var(--s-2) var(--s-3); }
+
 /* Tabs: a V4 segmented control (the picked one in the accent, softly lit). */
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs, #settings) .tabs {
-  display: flex; flex-wrap: wrap; gap: 2px; width: fit-content; max-width: 100%; margin: 8px 0 12px; padding: 3px;
+  display: flex; flex-wrap: wrap; gap: var(--s-05); width: fit-content; max-width: 100%; margin: var(--s-2) 0 var(--s-3); padding: var(--s-1);
   border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2);
 }
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs, #settings) .tabs .tab {
-  height: 30px; min-height: 0; padding: 0 12px; border: 1px solid transparent; border-radius: 8px;
+  height: 30px; min-height: 0; padding: 0 var(--s-3); border: 1px solid transparent; border-radius: 8px;
   background: none; color: var(--text-2); font-size: 13px; font-weight: 500; box-shadow: none;
 }
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs, #settings) .tabs .tab:hover { background: var(--surface-3); color: var(--text-1); }
@@ -262,7 +271,7 @@
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs) input:is([type="checkbox"], [type="radio"]) { accent-color: var(--accent-solid); }
 /* The main action of a row or a page (Add, Add documents, Run…): the V4 primary. */
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs) :is(.add-row > button:not(.ghost), .file-button, button.primary, .ev-run, .actions > button:not(.ghost, .danger, .linkish)) {
-  min-height: 34px; padding: 0 14px; border: 0; border-radius: var(--v4-r-ctl); background: var(--btn-fill); color: var(--on-btn); font-weight: 600;
+  min-height: 34px; padding: 0 var(--s-35); border: 0; border-radius: var(--v4-r-ctl); background: var(--btn-fill); color: var(--on-btn); font-weight: 600;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-solid) 30%, transparent) inset, 0 6px 20px -8px var(--acc-glow);
 }
 /* The close button of a place: a small round icon, not a pink ring. */
@@ -278,28 +287,28 @@
 /* Tables (Evals, usage, findings): V4 heads and hairlines, tabular numbers. */
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs, #settings) table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-variant-numeric: tabular-nums; }
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs, #settings) th { background: var(--surface-2); color: var(--text-3); font: var(--v4-label); letter-spacing: .06em; text-transform: uppercase; text-align: left; }
-:where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs, #settings) :is(th, td) { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+:where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs, #settings) :is(th, td) { padding: var(--s-2) var(--s-25); border-bottom: 1px solid var(--line); }
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs, #settings) tr:last-child > td { border-bottom: 0; }
 /* Empty states: a quiet dashed panel instead of a lone grey line. */
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs) :is(.empty, .lib-empty, .is-empty:not(.team-cols), #lib-summary:not(:empty), .ev-empty, .fd-empty) {
-  padding: 16px; border: 1px dashed color-mix(in srgb, var(--line) 40%, var(--text-3)); border-radius: 12px; background: color-mix(in srgb, var(--surface-2) 60%, transparent); color: var(--text-3); text-align: center;
+  padding: var(--s-4); border: 1px dashed color-mix(in srgb, var(--line) 40%, var(--text-3)); border-radius: 12px; background: color-mix(in srgb, var(--surface-2) 60%, transparent); color: var(--text-3); text-align: center;
 }
 /* Library: the drop zone as a V4 panel. */
 :where(:root:not([data-palette="classic"])) #library .lib-drop { border: 1px dashed var(--acc-line); border-radius: 14px; background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface-2); box-shadow: none; }
 /* Fresh pass: the Library's other ways in (feed, research, learned topics, meetings) as one row of
    buttons, not four stacked lines. */
-:where(:root:not([data-palette="classic"])) #library .lib-ways { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 10px 0; }
-:where(:root:not([data-palette="classic"])) #library .lib-ways > p { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+:where(:root:not([data-palette="classic"])) #library .lib-ways { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin: var(--s-25) 0; }
+:where(:root:not([data-palette="classic"])) #library .lib-ways > p { display: inline-flex; align-items: center; gap: var(--s-1); margin: 0; }
 /* Fresh pass: Memory's add row: the date column as wide as its label and tip, so both labels sit on one line. */
 @media (min-width: 600px) {
   :where(:root:not([data-palette="classic"])) #memory .mem-add { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 }
 /* Fresh pass: her page's two picture links read as two links, not one. */
-:where(:root:not([data-palette="classic"])) #avatar-ap-link { margin-left: 12px; }
+:where(:root:not([data-palette="classic"])) #avatar-ap-link { margin-left: var(--s-3); }
 /* Evals: its sections as V4 cards. */
 :where(:root:not([data-palette="classic"])) #evals :is(.ev-new, .ev-past, .ev-report, .ev-card) { border: 1px solid var(--line); border-radius: var(--v4-r-card); background: var(--v4-card-bg); box-shadow: var(--v4-card-shadow); }
 /* Fresh pass: the words and controls inside those cards keep off the card edge. */
-:where(:root:not([data-palette="classic"])) #evals :is(.ev-new, .ev-past) { padding: 14px 16px; }
+:where(:root:not([data-palette="classic"])) #evals :is(.ev-new, .ev-past) { padding: var(--s-35) var(--s-4); }
 /* "How do I…?" bars inside the places. */
 :where(:root:not([data-palette="classic"])) :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #trips, #money, #bizpack, #health, #trips, #family, #msgs) :is(.howto, details.howto) { border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); box-shadow: none; }
 
@@ -314,10 +323,10 @@
 :root[data-palette="classic"] :is(.group-chev, .group-folder, .gb-ic) { display: none; }
 :where(:root:not([data-palette="classic"])) .group-arrow { display: none; }
 :where(:root:not([data-palette="classic"])) #conversations .conv-group { margin-bottom: 1px; }
-:where(:root:not([data-palette="classic"])) #conversations .group-head { position: relative; gap: 0; min-height: 32px; padding-right: 2px; border-radius: 8px; }
+:where(:root:not([data-palette="classic"])) #conversations .group-head { position: relative; gap: 0; min-height: 32px; padding-right: var(--s-05); border-radius: 8px; }
 :where(:root:not([data-palette="classic"])) #conversations .group-head:hover { background: var(--surface-3); }
 :where(:root:not([data-palette="classic"])) #conversations .group-toggle {
-  display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 32px; padding: 0 6px 0 4px; border-radius: 8px;
+  display: flex; align-items: center; gap: var(--s-2); min-width: 0; min-height: 32px; padding: 0 var(--s-15) 0 var(--s-1); border-radius: 8px;
   color: var(--text-2); font: 500 13px/1.2 var(--font-ui); letter-spacing: 0; text-transform: none;
 }
 :where(:root:not([data-palette="classic"])) #conversations .group-toggle:hover { color: var(--text-1); background: none; }
@@ -327,7 +336,7 @@
 :where(:root:not([data-palette="classic"])) #conversations .group-toggle .group-icon { flex: none; width: 16px; height: 16px; margin: 0; color: var(--text-3); }
 :where(:root:not([data-palette="classic"])) #conversations .group-toggle[aria-expanded="true"] .group-icon { color: var(--accent-text); }
 :where(:root:not([data-palette="classic"])) #conversations .group-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:where(:root:not([data-palette="classic"])) #conversations .group-n { flex: none; min-width: 20px; padding: 0 6px; border-radius: 6px; background: var(--surface-2); color: var(--text-3); font-size: 11px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+:where(:root:not([data-palette="classic"])) #conversations .group-n { flex: none; min-width: 20px; padding: 0 var(--s-15); border-radius: 6px; background: var(--surface-2); color: var(--text-3); font-size: 11px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
 :where(:root:not([data-palette="classic"])) #conversations .group-btn { display: none; flex: none; width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--text-3); font-size: 14px; opacity: 1; }
 :where(:root:not([data-palette="classic"])) #conversations .group-head:is(:hover, :focus-within) .group-btn { display: grid; place-items: center; }
 :where(:root:not([data-palette="classic"])) #conversations .group-head:is(:hover, :focus-within) .group-n { display: none; }
@@ -340,9 +349,9 @@
   :where(:root:not([data-palette="classic"])) #conversations .group-toggle { min-height: 44px; }
 }
 /* Sessions under a folder: indented on a thin rail, each with a dot for its state. */
-:where(:root:not([data-palette="classic"])) #conversations .conv-group > :is(a.conv, .conv-room-head, .group-empty, .conv-more-row, .see-more) { margin-left: 14px; }
+:where(:root:not([data-palette="classic"])) #conversations .conv-group > :is(a.conv, .conv-room-head, .group-empty, .conv-more-row, .see-more) { margin-left: var(--s-35); }
 :where(:root:not([data-palette="classic"])) #conversations .conv-group:has(> a.conv) { background: linear-gradient(var(--line), var(--line)) 11px 32px / 1px calc(100% - 38px) no-repeat; }
-:where(:root:not([data-palette="classic"])) #conversations a.conv { display: flex; align-items: center; gap: 8px; }
+:where(:root:not([data-palette="classic"])) #conversations a.conv { display: flex; align-items: center; gap: var(--s-2); }
 :where(:root:not([data-palette="classic"])) #conversations a.conv::after { content: none; }
 :where(:root:not([data-palette="classic"])) #conversations a.conv > .working-dot { display: none; }
 :where(:root:not([data-palette="classic"])) #conversations a.conv[data-state]::before { content: ""; position: static; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); box-shadow: none; opacity: .55; }
@@ -353,7 +362,7 @@
 /* 3.0.3: a chat that needs you: the row's dot turns red (its reason stays in .conv-needs for screen readers and on hover). */
 :where(:root:not([data-palette="classic"])) #conversations a.conv[data-needs]::before { border: 0; background: var(--danger); opacity: 1; box-shadow: 0 0 0 3px var(--danger-soft); animation: none; }
 :where(:root:not([data-palette="classic"])) #conversations a.conv > .conv-needs { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
-:where(:root:not([data-palette="classic"])) #conversations .group-needs { flex: none; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger-fill); color: var(--on-danger); font-size: 10.5px; font-weight: 650; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+:where(:root:not([data-palette="classic"])) #conversations .group-needs { flex: none; min-width: 18px; padding: 0 var(--s-15); border-radius: 9px; background: var(--danger-fill); color: var(--on-danger); font-size: 10.5px; font-weight: 650; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
 :where(:root:not([data-palette="classic"])) #conversations a.conv.active[data-state]::before { left: auto; top: auto; bottom: auto; width: 6px; height: 6px; border-radius: 50%; }
 :where(:root:not([data-palette="classic"]))[data-motion="off"] #conversations a.conv[data-state="working"]::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { :where(:root:not([data-palette="classic"])) #conversations a.conv[data-state="working"]::before { animation: none; } }
@@ -388,25 +397,25 @@
 :where(:root:not([data-palette="classic"])) .presence > .living-canvas { border-radius: inherit; }
 :where(:root:not([data-palette="classic"])) .presence.living-on { animation: none; }
 :where(:root:not([data-palette="classic"])) .presence.living-on > .presence-head { visibility: hidden; }
-:where(:root:not([data-palette="classic"])) .ap-avatar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: -2px 0 8px; }
+:where(:root:not([data-palette="classic"])) .ap-avatar-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-15) var(--s-25); margin: -2px 0 var(--s-2); }
 :where(:root:not([data-palette="classic"])) .ap-fit { max-width: min(92vw, 460px); }
-:where(:root:not([data-palette="classic"])) .ap-fit-stage { position: relative; width: min(80vw, 400px); aspect-ratio: 1; margin: 8px auto; touch-action: none; user-select: none; }
+:where(:root:not([data-palette="classic"])) .ap-fit-stage { position: relative; width: min(80vw, 400px); aspect-ratio: 1; margin: var(--s-2) auto; touch-action: none; user-select: none; }
 :where(:root:not([data-palette="classic"])) .ap-fit-stage > img { display: block; width: 100%; height: 100%; object-fit: fill; border-radius: var(--v4-r-card, 14px); }
 :where(:root:not([data-palette="classic"])) .ap-fit-dot { position: absolute; width: 16px; height: 16px; min-width: 0; padding: 0; margin: -8px 0 0 -8px; border-radius: 50%; border: 2px solid var(--accent-solid); background: radial-gradient(circle, var(--accent-solid) 0 1.5px, transparent 2px); box-shadow: 0 0 0 1px var(--surface-1), 0 0 10px -2px var(--acc-glow); cursor: grab; touch-action: none; }
 :where(:root:not([data-palette="classic"])) .ap-fit-dot::before { content: ""; position: absolute; inset: -12px; } /* a bigger touch target than it looks */
 :where(:root:not([data-palette="classic"])) .ap-fit-dot.ap-fit-mouth { width: 22px; height: 12px; margin: -6px 0 0 -11px; border-radius: 6px; }
-:where(:root:not([data-palette="classic"])) .ap-fit-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+:where(:root:not([data-palette="classic"])) .ap-fit-acts { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
 
 /* ---------- run cards: one line when folded (web/run-timeline.js), a chevron that turns ---------- */
 :where(:root:not([data-palette="classic"])) .steps.v4-run > .steps-sum { cursor: pointer; }
 :where(:root:not([data-palette="classic"])) .steps.v4-run > .steps-sum:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: -2px; }
-:where(:root:not([data-palette="classic"])) .v4-run-chev { flex: none; width: 8px; height: 8px; margin: 0 2px 0 2px; border-right: 1.5px solid var(--text-3); border-bottom: 1.5px solid var(--text-3); transform: rotate(-45deg); transition: transform var(--dur-2, .2s) var(--ease-std, ease); }
+:where(:root:not([data-palette="classic"])) .v4-run-chev { flex: none; width: 8px; height: 8px; margin: 0 var(--s-05) 0 var(--s-05); border-right: 1.5px solid var(--text-3); border-bottom: 1.5px solid var(--text-3); transform: rotate(-45deg); transition: transform var(--dur-2, .2s) var(--ease-std, ease); }
 :where(:root:not([data-palette="classic"])) .steps.v4-run[open] .v4-run-chev { transform: rotate(45deg) translate(-2px, -2px); }
 :where(:root:not([data-palette="classic"])) .steps.v4-run:not([open]) .v4-run-foot { display: none; }
 @media (max-width: 480px) { :where(:root:not([data-palette="classic"])) .steps.v4-run .v4-run-fold { display: none; } }
 :root[data-palette="classic"] .v4-run-chev { display: none; }
 /* The memory step: what it means, under its line. */
-:where(:root:not([data-palette="classic"])) .step.memory .step-sub { margin: 2px 0 0 26px; color: var(--text-3); font-size: 12px; }
+:where(:root:not([data-palette="classic"])) .step.memory .step-sub { margin: var(--s-05) 0 0 var(--s-7); color: var(--text-3); font-size: 12px; }
 :root[data-palette="classic"] .step.memory .step-sub { display: none; }
 
 /* ---------- motion: off with the setting or the system ---------- */
@@ -421,11 +430,11 @@
 /* V4e: one content column. The safety line is a full-width alert row on the column (not a floating
    chip), the routine offer's label is a section head like YOUR DAY, and the block keeps its distance
    from the next head. */
-:where(:root:not([data-palette="classic"])) #today .td-begin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 22px; }
-:where(:root:not([data-palette="classic"])) #today .td-safety-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; margin: 0; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--line)); border-radius: var(--v4-r-card); background: var(--danger-soft); color: var(--text-1); font-size: 13px; font-weight: 600; line-height: 1.35; white-space: normal; text-align: left; justify-content: flex-start; }
+:where(:root:not([data-palette="classic"])) #today .td-begin { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-35); margin-bottom: var(--s-6); }
+:where(:root:not([data-palette="classic"])) #today .td-safety-line { display: flex; align-items: center; gap: var(--s-25); width: 100%; min-height: 42px; margin: 0; padding: 0 var(--s-35); border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--line)); border-radius: var(--v4-r-card); background: var(--danger-soft); color: var(--text-1); font-size: 13px; font-weight: 600; line-height: 1.35; white-space: normal; text-align: left; justify-content: flex-start; }
 :where(:root:not([data-palette="classic"])) #today .td-safety-line:hover { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, transparent); }
 :where(:root:not([data-palette="classic"])) #today .td-safety-line .td-safety-dot { color: var(--danger); font-size: 10px; }
-:where(:root:not([data-palette="classic"])) #today .td-begin .rt-sub { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; color: var(--text-3); font: var(--v4-label); letter-spacing: .08em; text-transform: uppercase; }
+:where(:root:not([data-palette="classic"])) #today .td-begin .rt-sub { display: flex; align-items: center; gap: var(--s-25); margin: 0 0 var(--s-25); color: var(--text-3); font: var(--v4-label); letter-spacing: .08em; text-transform: uppercase; }
 :where(:root:not([data-palette="classic"])) #today .td-begin .rt-sub::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-solid); box-shadow: 0 0 8px var(--acc-glow); }
 :where(:root:not([data-palette="classic"])) #today .td-begin .rt-sub::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
 

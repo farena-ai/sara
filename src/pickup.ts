@@ -15,6 +15,7 @@ import { ownChat } from './mentions.ts';
 import { isWorkChannel } from './safety.ts';
 import { adultModeOn } from './settings.ts';
 import type { Conversation, StoredMessage } from './store.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ---------------------------------------------------------------- settings (§3.3)
 
@@ -142,6 +143,11 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS chat_pickups (
 CREATE INDEX IF NOT EXISTS chat_pickups_target ON chat_pickups(target_id, state);
 CREATE UNIQUE INDEX IF NOT EXISTS chat_pickups_one ON chat_pickups(target_id) WHERE state = 'active';`;
 
+/** D1: the pickup tables (versioned: src/db-schema.ts). */
+const PICKUP_SCHEMA = defineSchema('pickup', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 const byDb = new WeakMap<DatabaseSync, Pickups>();
 /** The owner's pickups (undefined for members, the demo and off the record). */
 export function pickupsFor(app: AppContext): Pickups | undefined {
@@ -163,7 +169,7 @@ export class Pickups {
   constructor(app: AppContext) {
     this.app = app;
     this.db = app.store.db;
-    this.db.exec(SCHEMA);
+    ensureSchema(this.db, PICKUP_SCHEMA);
     // §5.7: after a restart, offers are asked for again; active pickups stay (they cost nothing).
     this.db.exec("DELETE FROM chat_pickups WHERE state = 'offered'");
   }

@@ -16,6 +16,7 @@ import { leanLang, TEXT_LANGS, type TextLang } from './lang-text.ts';
 import { MeetingError, type MeetingLine, type MeetingStatus } from './meetings.ts';
 import { privateLocalOn } from './net-guard.ts';
 import type { Conversation } from './store.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const CAPTIONS = {
   /** Lines per model call. */
@@ -92,6 +93,13 @@ export function parseTranslation(text: string, ns: number[]): Map<number, string
   return out;
 }
 
+/** D1: meeting captions (versioned: src/db-schema.ts). */
+const MEETING_CAPTIONS_SCHEMA = defineSchema('meeting-captions', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS meeting_captions (
+    meeting_id INTEGER NOT NULL, n INTEGER NOT NULL, lang TEXT NOT NULL, text TEXT NOT NULL,
+    PRIMARY KEY (meeting_id, n, lang))`);
+});
+
 export class Captions {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
@@ -104,9 +112,7 @@ export class Captions {
   constructor(app: AppContext, db: DatabaseSync) {
     this.#app = app;
     this.#db = db;
-    db.exec(`CREATE TABLE IF NOT EXISTS meeting_captions (
-      meeting_id INTEGER NOT NULL, n INTEGER NOT NULL, lang TEXT NOT NULL, text TEXT NOT NULL,
-      PRIMARY KEY (meeting_id, n, lang))`);
+    ensureSchema(db, MEETING_CAPTIONS_SCHEMA);
   }
 
   close(): void {

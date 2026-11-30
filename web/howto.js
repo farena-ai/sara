@@ -7,6 +7,7 @@
 //   showMe(selector)             → scrolls to the control and pulses it (the tour's ring colour)
 //
 // No DOM work at import time, so the data helpers can be checked in Node.
+import { FEATURE_VIEWS, insertAfter } from './features.js';
 
 let data = null;
 let loading = null;
@@ -130,11 +131,9 @@ export function howtoBlock(id, { t = (s) => s, open = '', doc = document, about 
 }
 
 /** Where each view's block goes: after the window's title and its one intro (Today: under the hero). */
-export const VIEW_HOWTO = {
+const BASE_VIEW_HOWTO = {
   today: '#today .td-hero',
   planner: '#planner',
-  // T95: the Calendar's block sits under its legend.
-  calendar: '#calendar .cal-foot',
   // PL2c (N21): a How do I…? per Planner tab that had none.
   'planner-reminders': '#planner .tab-panel[data-panel="reminders"]',
   'planner-repeats': '#planner .tab-panel[data-panel="repeats"]',
@@ -148,6 +147,12 @@ export const VIEW_HOWTO = {
   findings: '#findings',
   evals: '#evals',
 };
+// D3: a feature's own view says where its block goes (src/features/<name>.ts `view.howto`; T95: the
+// Calendar's sits under its legend), placed after the view it follows.
+const FEATURE_HOWTO = Object.fromEntries(FEATURE_VIEWS.filter((v) => v.howto).map((v) => [v.id, v.howto]));
+export const VIEW_HOWTO = Object.fromEntries(
+  insertAfter(Object.keys(BASE_VIEW_HOWTO), FEATURE_VIEWS.filter((v) => v.howto).map((v) => ({ item: v.id, after: v.after }))).map((id) => [id, FEATURE_HOWTO[id]?.at ?? BASE_VIEW_HOWTO[id]]),
+);
 /** Puts the "How do I…?" block into every view once (the content is static; the windows keep it). */
 export function mountViewHowtos(t = (s) => s, doc = document) {
   for (const [id, sel] of Object.entries(VIEW_HOWTO)) {
@@ -160,8 +165,8 @@ export function mountViewHowtos(t = (s) => s, doc = document) {
       host.after(block);
       continue;
     }
-    if (id === 'calendar') {
-      block.classList.add('cal-howto');
+    if (FEATURE_HOWTO[id]?.append) {
+      if (FEATURE_HOWTO[id].cls) block.classList.add(FEATURE_HOWTO[id].cls);
       host.append(block);
       continue;
     }

@@ -14,6 +14,7 @@ import { en } from '../i18n.ts';
 import { zonedParts, zonedToUtc } from '../planner.ts';
 import { allEvents, calendarSources } from '../mail/calendars.ts';
 import type { CalendarEventOut } from '../mail/types.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export interface BookingWindow {
   /** 0 = Sunday … 6 = Saturday */
@@ -151,13 +152,18 @@ const toRequest = (r: Row): BookingRequest => ({
   createdAt: String(r.created_at),
 });
 
+/** D1: the booking page tables (versioned: src/db-schema.ts). */
+const BOOKING_SCHEMA = defineSchema('workapps-booking', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS booking_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS booking_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, start TEXT NOT NULL, end_at TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, event_id TEXT, outcome TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS booking_requests_start ON booking_requests(start);`);
+});
+
 export class BookingStore {
   readonly #db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.#db = db;
-    db.exec(`CREATE TABLE IF NOT EXISTS booking_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS booking_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, start TEXT NOT NULL, end_at TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, event_id TEXT, outcome TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
-      CREATE INDEX IF NOT EXISTS booking_requests_start ON booking_requests(start);`);
+    ensureSchema(db, BOOKING_SCHEMA);
   }
   #get(key: string): string | undefined {
     const r = this.#db.prepare('SELECT value FROM booking_state WHERE key = ?').get(key) as Row | undefined;

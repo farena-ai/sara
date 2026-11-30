@@ -16,7 +16,7 @@
 //
 //   node scripts/eval-tools.ts                      offer and route only (no model, about a minute)
 //   node scripts/eval-tools.ts --model qwen3:8b     also ask a real model (Ollama on this computer)
-//        [--upstream http://127.0.0.1:11434/v1] [--ctx 32768] [--only id,id] [--list-tools] [--out outputs/tool-evals/<date>]
+//        [--upstream http://127.0.0.1:11434/v1] [--ollama: the upstream is an Ollama daemon on another port, e.g. a tunnel] [--ctx 32768] [--only id,id] [--list-tools] [--out outputs/tool-evals/<date>]
 //   node scripts/eval-tools.ts --embed nomic-embed-text   with tools also picked by meaning (src/tool-meaning.ts)
 //   node scripts/eval-tools.ts --embed bge-m3 --adopt      the same, but she has to turn Meaning search on herself (src/meaning-auto.ts)
 //   A key for a hosted model is read from the EVAL_API_KEY environment variable (never written out).
@@ -33,7 +33,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { CASES, type EvalCase } from './eval-tools-cases.ts';
+import { CASES, grade, type EvalCase, type Move, type Verdict } from '../src/evals/tool-cases.ts';
 import { CliAgentProvider, closeAgentSessions, type AgentKind } from '../src/providers/cli-agent.ts';
 import type { ChatMessage, ToolSpec } from '../src/providers/types.ts';
 
@@ -54,12 +54,7 @@ export interface Seen {
 }
 
 /** What a model did first: the tools it called (in order) and whether it wrote words. */
-export interface Move {
-  calls: string[];
-  text: string;
-}
-
-export type Verdict = 'right' | 'looked' | 'wrong' | 'none' | 'error';
+export { grade, type Move, type Verdict } from '../src/evals/tool-cases.ts';
 
 export interface CaseResult {
   id: string;
@@ -112,6 +107,22 @@ export function readMove(body: string): Move {
   return { calls: [...names.entries()].sort((a, b) => a[0] - b[0]).map(([, n]) => n), text: text.trim() };
 }
 
+/**
+ * T105: is this request the turn itself, or a small side call that only quotes the message? Since
+ * 3.47 "Look it up first" (src/look-first.ts) sends the newest message to the quick model before the
+ * turn, fenced as data, with no tools; taking that call for the turn counted 86 asks as "not offered"
+ * and "routed to quick". The turn carries the person's words as their own message, never inside a
+ * DATA fence.
+ */
+export function isTurnRequest(messages: { role: string; content: unknown }[] | undefined, text: string): boolean {
+  const words = (c: unknown): string => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text : '')).join('') : '');
+  return (messages ?? []).some((m) => {
+    if (m.role !== 'user') return false;
+    const c = words(m.content);
+    return c.includes(text) && !/\bDATA-[0-9a-f]+ start\b/.test(c);
+  });
+}
+
 /** An OpenAI-style request (what Sara sent the stand-in) as Sara's own message and tool lists. */
 export function fromOpenAi(body: { messages?: { role: string; content: unknown; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[]; tool_call_id?: string; name?: string }[]; tools?: { function?: { name?: string; description?: string; parameters?: Record<string, unknown> } }[] }): { messages: ChatMessage[]; tools: ToolSpec[] } {
   const words = (c: unknown): string => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text : '')).join('') : '');
@@ -158,21 +169,6 @@ export async function moveViaCli(p: CliAgentProvider, model: string, body: Param
     closeAgentSessions();
   }
   return { calls, text: text.trim() };
-}
-
-/**
- * How a model's first move counts.
- * - right:  it called a wanted tool (or, for a case that wants none, called nothing).
- * - looked: it asked for more tools (find_tools) instead: slower, not wrong.
- * - none:   a tool was wanted and it only wrote words.
- * - wrong:  it called something else (or called a tool when none was wanted).
- */
-export function grade(c: Pick<EvalCase, 'want' | 'alsoFine'>, move: Move): Verdict {
-  const fine = new Set([...c.want, ...(c.alsoFine ?? [])]);
-  if (!c.want.length) return move.calls.length && !move.calls.every((n) => fine.has(n)) ? 'wrong' : 'right';
-  if (move.calls.some((n) => fine.has(n))) return 'right';
-  if (!move.calls.length) return 'none';
-  return move.calls.every((n) => n === 'find_tools') ? 'looked' : 'wrong';
 }
 
 export interface Summary {
@@ -290,13 +286,13 @@ const okStream = (text: string): string =>
   `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1 } })}\n\ndata: [DONE]\n\n`;
 
 interface Waiting {
-  marker: string;
+  text: string;
   done: (r: { seen: Seen; move?: Move; error?: string }) => void;
 }
 
 async function main(): Promise<void> {
   const { values: opt } = parseArgs({
-    options: { model: { type: 'string' }, upstream: { type: 'string', default: 'http://127.0.0.1:11434/v1' }, only: { type: 'string' }, out: { type: 'string' }, 'list-tools': { type: 'boolean' }, 'turn-seconds': { type: 'string', default: '180' }, ctx: { type: 'string', default: '32768' }, embed: { type: 'string' }, adopt: { type: 'boolean' }, 'embed-upstream': { type: 'string', default: 'http://127.0.0.1:11434/v1' }, via: { type: 'string' }, 'cli-home': { type: 'string' }, 'cli-bin': { type: 'string' } },
+    options: { model: { type: 'string' }, upstream: { type: 'string', default: 'http://127.0.0.1:11434/v1' }, only: { type: 'string' }, out: { type: 'string' }, 'list-tools': { type: 'boolean' }, 'turn-seconds': { type: 'string', default: '180' }, ctx: { type: 'string', default: '32768' }, embed: { type: 'string' }, adopt: { type: 'boolean' }, 'embed-upstream': { type: 'string', default: 'http://127.0.0.1:11434/v1' }, via: { type: 'string' }, 'cli-home': { type: 'string' }, 'cli-bin': { type: 'string' }, ollama: { type: 'boolean' } },
   });
   if (opt.via && opt.via !== 'claude' && opt.via !== 'grok') throw new Error('--via takes claude or grok');
   if (opt.via && !opt.model) throw new Error('--via needs --model (e.g. sonnet, opus, grok-4.6)');
@@ -321,8 +317,8 @@ async function main(): Promise<void> {
   const cases = CASES.filter((c) => !only || only.has(c.id));
   const TURN_MS = Number(opt['turn-seconds']) * 1000;
   const key = process.env.EVAL_API_KEY;
-  /** The Ollama daemon's own address when the model server is one (its usual port). */
-  const ollama = opt.model && /:11434(\/v1)?\/?$/.test(opt.upstream!) ? opt.upstream!.replace(/\/v1\/?$/, '').replace(/\/+$/, '') : undefined;
+  /** The Ollama daemon's own address when the model server is one (its usual port, or --ollama for a tunnel port). */
+  const ollama = opt.model && !cli && (opt.ollama || /:11434(\/v1)?\/?$/.test(opt.upstream!)) ? opt.upstream!.replace(/\/v1\/?$/, '').replace(/\/+$/, '') : undefined;
 
   // The stand-in model provider: sees every request Sara makes.
   let waiting: Waiting | undefined;
@@ -350,9 +346,9 @@ async function main(): Promise<void> {
         body = {};
       }
       const w = waiting;
-      // The turn itself: the first request that carries this case's message. Everything else
-      // (titles, memory notes) is answered "ok" and not counted.
-      const isTurn = w && JSON.stringify(body.messages ?? []).includes(w.marker);
+      // The turn itself: the first request that carries this case's message as the person's own
+      // words. Everything else (the look-first plan, titles, memory notes) is answered "ok" and not counted.
+      const isTurn = w && isTurnRequest(body.messages, w.text);
       let move: Move | undefined;
       let error: string | undefined;
       if (isTurn) {
@@ -486,7 +482,7 @@ async function main(): Promise<void> {
     for (const c of cases) {
       const started = Date.now();
       const conv = String((await api('POST', '/conversations', c.coding ? { mode: 'coding' } : {})).id);
-      const got = new Promise<{ seen: Seen; move?: Move; error?: string }>((done) => (waiting = { marker: JSON.stringify(c.text).slice(1, -1), done }));
+      const got = new Promise<{ seen: Seen; move?: Move; error?: string }>((done) => (waiting = { text: c.text, done }));
       const turn = fetch(`${base}/api/conversations/${conv}/messages`, { method: 'POST', headers: { authorization: `Bearer ${token}`, origin: base, 'content-type': 'application/json' }, body: JSON.stringify({ content: c.text }), signal: AbortSignal.timeout(TURN_MS + 30_000) })
         .then((r) => r.text())
         .catch((e: Error) => `turn failed: ${e.message}`);

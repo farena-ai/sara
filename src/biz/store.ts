@@ -9,6 +9,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { zonedParts, zonedToUtc } from '../planner.ts';
 import { totals, type Line, type LineIn } from './money.ts';
 import { workOnBiz, type BizEvent } from '../work/clients.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export type InvoiceKind = 'invoice' | 'quote';
 export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'accepted' | 'void';
@@ -147,13 +148,9 @@ const toExpense = (r: Row): Expense => ({
   createdAt: String(r.created_at),
 });
 
-export class BizStore {
-  readonly #db: DatabaseSync;
-  readonly #now: () => Date;
-  constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
-    this.#db = db;
-    this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS biz_details (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL);
+/** D1: business invoices, expenses and details (versioned: src/db-schema.ts). */
+export const BIZ_SCHEMA = defineSchema('biz-store', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS biz_details (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS biz_invoices (
       id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, year INTEGER NOT NULL, seq INTEGER NOT NULL, number TEXT NOT NULL,
       client_name TEXT NOT NULL, client_email TEXT NOT NULL DEFAULT '', client_address TEXT NOT NULL DEFAULT '',
@@ -166,6 +163,15 @@ export class BizStore {
       category TEXT NOT NULL, currency TEXT NOT NULL, doc_id INTEGER, doc_name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS biz_expenses_date ON biz_expenses(date);
     CREATE TABLE IF NOT EXISTS biz_state (key TEXT PRIMARY KEY, json TEXT NOT NULL);`);
+});
+
+export class BizStore {
+  readonly #db: DatabaseSync;
+  readonly #now: () => Date;
+  constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
+    this.#db = db;
+    this.#now = now;
+    ensureSchema(db, BIZ_SCHEMA);
   }
 
   // ---------- business details ----------

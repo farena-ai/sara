@@ -47,6 +47,7 @@ import { MAX_DESCRIPTION, serializeSkill, SKILL_NAME_RE, slugify, uniqueName } f
 import type { Conversation } from './store.ts';
 import { normalizeCommand, sigOf, stepFailed } from './triggers.ts';
 import { everyJob, type EveryJob } from './tick-jobs.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Settings (per companion: `skillLearning`; Settings → Skills & tools → Skills → Skills she learns)
@@ -539,11 +540,16 @@ const parse = <T>(v: unknown, d: T): T => {
   }
 };
 
+/** D1: skill learning tables (versioned: src/db-schema.ts). */
+const LEARNING_SCHEMA = defineSchema('skill-learning', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class LearningStore {
   readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.db = db;
-    db.exec(SCHEMA);
+    ensureSchema(db, LEARNING_SCHEMA);
   }
 
   #cand(r: Row): Candidate {

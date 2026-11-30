@@ -5,6 +5,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Tool } from './tools/types.ts';
 import { str, ToolError } from './tools/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export interface Activity {
   id: string;
@@ -96,6 +97,12 @@ export interface SharedItem {
   doneAt: string | null;
 }
 
+/** D1: together tables (versioned: src/db-schema.ts). */
+const TOGETHER_SCHEMA = defineSchema('together', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS together_activity (conversation_id TEXT PRIMARY KEY, kind TEXT NOT NULL, topic TEXT, started_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS shared_items (id INTEGER PRIMARY KEY AUTOINCREMENT, list TEXT NOT NULL, title TEXT NOT NULL, note TEXT, added_by TEXT NOT NULL, added_at TEXT NOT NULL, done_at TEXT);`);
+});
+
 export class TogetherStore {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
@@ -103,8 +110,7 @@ export class TogetherStore {
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS together_activity (conversation_id TEXT PRIMARY KEY, kind TEXT NOT NULL, topic TEXT, started_at TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS shared_items (id INTEGER PRIMARY KEY AUTOINCREMENT, list TEXT NOT NULL, title TEXT NOT NULL, note TEXT, added_by TEXT NOT NULL, added_at TEXT NOT NULL, done_at TEXT);`);
+    ensureSchema(db, TOGETHER_SCHEMA);
   }
 
   activity(conversationId: string): { kind: string; topic: string | null; startedAt: string } | undefined {

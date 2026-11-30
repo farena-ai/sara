@@ -19,6 +19,7 @@ import { policy } from './policy-profile.ts';
 import { cleanLimits, teamHelpers, type TeamLimits, type TeamStep } from './team.ts';
 import { isSecretPath, resolveInside, workspaceDir, workspacesBase } from './tools/workspace.ts';
 import { usageLine } from './usage.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const CREW = { maxCrews: 12, maxMembers: 4, minMembers: 1, missedSlotMs: 6 * 3600_000 } as const;
 export type CrewSchedule = { kind: 'manual' } | { kind: 'daily'; time: string } | { kind: 'weekly'; day: number; time: string };
@@ -103,15 +104,9 @@ export function loadCrewTemplates(dir: string = join(import.meta.dirname, '..', 
   return out;
 }
 
-export class Crews {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-  readonly #done = new Map<number, Promise<CrewRun>>();
-
-  constructor(app: AppContext, db: DatabaseSync) {
-    this.#app = app;
-    this.#db = db;
-    db.exec(`
+/** D1: crews and their runs (versioned: src/db-schema.ts). */
+export const CREWS_SCHEMA = defineSchema('crews', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS crews (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -144,6 +139,17 @@ CREATE TABLE IF NOT EXISTS crew_runs (
 );
 CREATE INDEX IF NOT EXISTS crew_runs_crew ON crew_runs(crew_id, id);
 `);
+});
+
+export class Crews {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+  readonly #done = new Map<number, Promise<CrewRun>>();
+
+  constructor(app: AppContext, db: DatabaseSync) {
+    this.#app = app;
+    this.#db = db;
+    ensureSchema(db, CREWS_SCHEMA);
     // A run that was going when the server stopped: its team task is interrupted too (the Team page resumes it).
     db.prepare("UPDATE crew_runs SET status = 'interrupted', ended_at = ? WHERE status = 'running'").run(this.#now().toISOString());
   }

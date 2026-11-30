@@ -16,6 +16,7 @@ import { homeTapOnly } from './home-voice.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { en } from './i18n.ts';
 import type { Vault } from './vault.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const ACT_PREFIX = 'sara_act.';
 export const ACT_VAULT = 'phone:act-key';
@@ -68,6 +69,11 @@ export class ActError extends Error {
   }
 }
 
+/** D1: the phone-actions tables (versioned: src/db-schema.ts). */
+const PHONE_ACTIONS_SCHEMA = defineSchema('phone-actions', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 /** Mints and checks action tokens for one space (its own key in its own vault, its own used list). */
 export class PhoneActions {
   readonly #db: DatabaseSync;
@@ -81,7 +87,7 @@ export class PhoneActions {
     this.#vault = vault;
     this.space = opts.space ?? 'owner';
     this.#now = opts.now ?? (() => Date.now());
-    db.exec(SCHEMA);
+    ensureSchema(db, PHONE_ACTIONS_SCHEMA);
   }
 
   #secret(): Buffer {

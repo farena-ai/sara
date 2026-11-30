@@ -18,6 +18,7 @@ import type { PlannerStore, Project } from '../planner.ts';
 import type { Conversation } from '../store.ts';
 import { installSessionRoomInvalidation } from '../session-handoffs.ts';
 import { installSceneRoomInvalidation } from '../shared-scenes.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export type ChannelKind = 'telegram' | 'discord' | 'plugin';
 export interface ChannelProject {
@@ -109,9 +110,14 @@ interface FiledRecord {
   moved: { id: string; projectId: number }[];
 }
 
+/** D1: the small key-value table the channel filing uses (versioned: src/db-schema.ts). */
+export const ROOMS_KV_SCHEMA = defineSchema('bridges-rooms-kv', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS memory_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+});
+
 function kv(app: AppContext): { get: (k: string) => string | undefined; set: (k: string, v: string) => void } {
   const db = app.store.db;
-  db.exec('CREATE TABLE IF NOT EXISTS memory_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  ensureSchema(db, ROOMS_KV_SCHEMA);
   return {
     get: (k) => (db.prepare('SELECT value FROM memory_kv WHERE key = ?').get(k) as { value: string } | undefined)?.value,
     set: (k, v) => void db.prepare('INSERT INTO memory_kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, v),
@@ -192,9 +198,9 @@ export interface Room {
   checkedAt: string | null;
 }
 
-/** The B3 table, with the columns CH4 uses already in place (§7.3), so CH4 needs no ALTER of its own. */
-function roomsTable(app: AppContext): void {
-  app.store.db.exec(`CREATE TABLE IF NOT EXISTS rooms (
+/** D1: the bridges' rooms table (versioned: src/db-schema.ts). */
+export const ROOMS_SCHEMA = defineSchema('bridges-rooms', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS rooms (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   bridge TEXT NOT NULL,
   key TEXT NOT NULL,
@@ -209,6 +215,11 @@ function roomsTable(app: AppContext): void {
   checked_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
   UNIQUE (bridge, key)
 )`);
+});
+
+/** The B3 table, with the columns CH4 uses already in place (§7.3), so CH4 needs no ALTER of its own. */
+function roomsTable(app: AppContext): void {
+  ensureSchema(app.store.db, ROOMS_SCHEMA);
   installSessionRoomInvalidation(app.store.db);
   installSceneRoomInvalidation(app.store.db);
 }

@@ -94,6 +94,10 @@ is saved like any other conversation.
 **Off the record** (🕶): a conversation that's never saved and never remembered: it's not in
 backups and it's gone when you close it or the server restarts. No tools or photos there.
 
+**Never stored**: stricter than off the record: nothing of the chat is written anywhere, not even a
+log line or a title; it lives only while it's open. Start one with the small arrow beside Off the
+record.
+
 **Partner chat**: a chat with someone other than you, on Telegram or Discord. She tells them she's
 an AI, keeps it separate from your chats, uses no tools there and shares nothing about you.
 

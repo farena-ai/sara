@@ -232,7 +232,7 @@
       </div>
       <div class="side-tools">
         <button id="new-project" type="button" class="ghost small" title="Group conversations, to-dos and notes for one project">+ Project</button>
-        <button id="new-offrecord" type="button" class="ghost small" title="A conversation that is never saved: no memory, not in backups, gone when you close it"><i class="ic" data-icon="offrecord"></i>Off the record</button>
+        <button id="new-offrecord" type="button" class="ghost small" title="A conversation that is never saved: no memory, not in backups, gone when you close it"><i class="ic" data-icon="offrecord"></i>Off the record</button><button id="new-offrecord-more" type="button" class="ghost small" aria-haspopup="menu" aria-label="More private chats" title="More private chats: Never stored">⌄</button>
         <button id="new-group" type="button" class="ghost small" title="A group chat with two to four of your companions" hidden><i class="ic" data-icon="group"></i>Group</button>
       </div>
       <div class="side-search"><input id="conv-search" type="search" placeholder="Search everything" autocomplete="off" aria-label="Search conversations, memories, notes, to-dos and files"><button id="side-cmd" type="button" class="side-cmd" title="Jump to any page, setting, chat or project (Ctrl+K)" aria-label="Jump to anything"><kbd>Ctrl K</kbd></button></div>
@@ -435,6 +435,8 @@
       <div id="editing" class="editing-bar" hidden>Editing your last message <button id="edit-cancel" type="button" class="ghost small">Cancel</button></div>
       <div id="demo-bar" class="offrecord-bar" hidden>👋 <strong>Demo.</strong> Conversations here aren't saved and disappear after a few hours; please don't share personal information. On your own server Sara also remembers, plans, codes and connects to your mail, calendar and phone.</div>
       <div id="offrecord-bar" class="offrecord-bar" hidden>🕶 <strong>Off the record.</strong> Nothing here is saved: she won't remember it, it isn't in backups, and it's gone when you close it or the server restarts. No tools or photos here. <button id="offrecord-end" type="button" class="ghost small">Close it now</button></div>
+      <!-- T101 (C5): the stricter kind: nothing of it is written anywhere (src/never-stored.ts). -->
+      <div id="never-bar" class="offrecord-bar never-bar" hidden>🕶 <strong>Never stored.</strong> Nothing of this chat is written anywhere: no memory, no title, no log line. It lives only while it's open. No tools or photos here. <button id="never-end" type="button" class="ghost small">Close it now</button></div>
       <div id="jobs-strip" class="jobs-strip" hidden></div>
       <div id="hf-banner" class="hf-banner" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="hf-text" class="hf-text"></span> <button id="hf-log" type="button" class="ghost small">Steps</button> <button id="hf-stop" type="button" class="danger small">Stop</button><ol id="hf-steps" class="hf-steps" hidden></ol></div>
       <!-- W0.7: Always allow everything is on (web/always-allow.js). -->
@@ -685,9 +687,9 @@
       <section id="calendar" tabindex="-1" class="cal-view" aria-labelledby="cal-title" hidden>
         <div class="cal-wrap">
           <header class="cal-head">
-            <div class="cal-top">
+            <div class="cal-top page-head">
               <button id="cal-back" type="button" class="ghost small td-back" title="Back to the conversation (Esc)"><i class="ic" data-icon="back"></i>Chat</button>
-              <h2 id="cal-title" class="cal-title" tabindex="-1">Calendar</h2>
+              <h2 id="cal-title" class="cal-title page-title" tabindex="-1">Calendar</h2>
               <span id="cal-status" class="muted small cal-status" role="status"></span>
               <span class="cal-top-end">
                 <label class="cal-search-wrap"><i class="ic" data-icon="search"></i><input id="cal-search" type="search" placeholder="Search the calendar" aria-label="Search the calendar" autocomplete="off"></label>
@@ -963,6 +965,21 @@
       <p id="mtest-status" class="muted small" role="status"></p>
       <div id="mtest-progress" class="mtest-progress" hidden></div>
       <div id="mtest-done" class="mtest-results" hidden></div>
+    </div>
+  </dialog>
+  <!-- T96 (F2): the model check-up (web/model-checkup.js). -->
+  <dialog id="checkup-dialog" aria-labelledby="checkup-title">
+    <div class="settings-body checkup-dialog">
+      <h2 id="checkup-title">Model check-up</h2>
+      <p class="muted small">A short test of one model with made-up messages: tools said your own way, a hard talk, her notes about you, and staying herself. Nothing of yours is sent, and nothing runs until you press Start.</p>
+      <div id="checkup-pick" class="route-row"></div>
+      <div id="checkup-plan" class="ck-plan small" aria-live="polite" hidden></div>
+      <div class="add-row"><button id="checkup-start" type="button" disabled>Start the check-up</button> <button id="checkup-stop" type="button" class="ghost" hidden>Stop</button> <span id="checkup-status" class="muted small" role="status"></span></div>
+      <div id="checkup-report" class="ck-report" aria-live="polite"></div>
+      <details id="checkup-earlier" class="ck-earlier" hidden>
+        <summary class="muted">Other models checked</summary>
+        <ul id="checkup-list" class="ck-list"></ul>
+      </details>
     </div>
   </dialog>
   <dialog id="mtest-why" class="small-dialog" aria-labelledby="mtest-why-title">
@@ -1492,8 +1509,8 @@
   </dialog>
   <dialog id="planner">
     <form method="dialog" class="settings-body">
-      <h2>Planner</h2>
-      <p class="muted small">Your to-dos, reminders and notes. Sara can add, check off and look these up when you ask her; reminders pop up in chat at the time you set.</p>
+      <h2 class="page-title">Planner</h2>
+      <p class="muted small page-sub">Your to-dos, reminders and notes. Sara can add, check off and look these up when you ask her; reminders pop up in chat at the time you set.</p>
       <p class="actions-left"><button id="review-now" type="button" class="ghost small"><i class="ic" data-icon="calendar"></i>Review my week</button> <span id="review-status" class="muted small" role="status"></span></p>
       <div class="tabs" role="tablist">
         <button type="button" class="tab active" data-tab="tasks">To-do</button>
@@ -2343,8 +2360,8 @@
   <dialog id="library" aria-label="Library">
     <form method="dialog" class="settings-body">
       <section id="lib-home">
-        <h2>Her library</h2>
-        <p class="muted small">Give her documents to keep: PDFs, Word, Excel and PowerPoint files, e-books, web pages, notes and spreadsheets (CSV). Scanned pages and photos of pages are read by her picture model. She reads each one, remembers the key points (you can check them) and looks things up in it when you ask, saying where she found it.</p>
+        <h2 class="page-title">Her library</h2>
+        <p class="muted small page-sub">Give her documents to keep: PDFs, Word, Excel and PowerPoint files, e-books, web pages, notes and spreadsheets (CSV). Scanned pages and photos of pages are read by her picture model. She reads each one, remembers the key points (you can check them) and looks things up in it when you ask, saying where she found it.</p>
         <div class="lib-drop" id="lib-drop" data-nodirty>
           <button type="button" class="file-button" data-pick="lib-file">Add documents</button><input id="lib-file" type="file" multiple hidden>
           <span class="muted small drop-hint">or drop files here</span>
@@ -2875,9 +2892,9 @@
         <!-- T63: the model has one place, the message box (web/chat-model.js). -->
         <p class="muted small cs-model-where">Pick this chat's model in the message box, next to + (on a phone: in the + menu).</p>
         <p id="cs-status" class="muted small"></p>
-        <label>Thinking <button type="button" class="tip" data-tip="How hard she thinks in this chat only. Quick answers sooner; Thorough takes longer and helps with hard questions. Same as Settings follows Settings → Models &amp; usage → Default model.">?</button>
+        <label>Thinking <button type="button" class="tip" data-tip="How hard she thinks in this chat only. Quick answers sooner; Thorough takes longer and helps with hard questions. Same as everywhere follows Settings → Models &amp; usage → Default model.">?</button>
           <select id="cs-thinking">
-            <option value="">Same as Settings</option>
+            <option value="">Same as everywhere</option>
             <option value="quick">Quick: answers sooner</option>
             <option value="balanced">Balanced (the model decides)</option>
             <option value="thorough">Thorough: for hard questions</option>
@@ -3038,7 +3055,7 @@
         <nav id="settings-nav-list" aria-label="Settings pages"></nav>
       </aside>
       <div class="settings-main">
-        <header class="settings-page-head">
+        <header class="settings-page-head page-head">
           <button id="settings-back" type="button" class="ghost small" aria-label="All settings">‹ All settings</button>
           <button id="settings-results-back" type="button" class="ghost small" hidden>Back to results</button>
           <nav id="settings-crumbs" class="settings-crumbs" aria-label="Breadcrumb"></nav>
@@ -3951,6 +3968,7 @@
       <div class="jobs-top">
         <button id="jobs-recommend" type="button" class="ghost">✨ Use recommended</button>
         <button id="mtest-open" type="button" class="ghost" data-mtest hidden>Test my models…</button>
+        <button id="checkup-open" type="button" class="ghost">Model check-up…</button>
         <span id="jobs-status" class="muted small" role="status"></span>
       </div>
       <!-- T49: model tests (web/model-tests.js): the live line while a run goes on. -->

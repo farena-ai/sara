@@ -17,6 +17,7 @@ import { privateLocalOn } from './net-guard.ts';
 import { zonedParts, zonedToUtc } from './planner.ts';
 import { signSupport, SupportError, supportOf, type SupportScope } from './support.ts';
 import { calendarEvents, hasCalendar } from './today.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const FT_OPS = ['ask', 'busy', 'pick', 'cancel'] as const;
 export const FT_PARTS = ['day', 'evening', 'any'] as const;
@@ -145,6 +146,11 @@ export function pickTimes(busy: Block[], minutes: number, now: Date, to: Date, t
 
 type Row = Record<string, unknown>;
 
+/** D1: friend time in friend-time.db (versioned: src/db-schema.ts). */
+export const FRIEND_TIME_SCHEMA = defineSchema('friend-time', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class FriendTime {
   readonly #db: DatabaseSync;
   readonly #m: Messenger;
@@ -166,7 +172,7 @@ export class FriendTime {
     this.#m = app.messages;
     this.#db = new DatabaseSync(join(app.dataDir, 'friend-time.db'));
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
-    this.#db.exec(SCHEMA);
+    ensureSchema(this.#db, FRIEND_TIME_SCHEMA);
     this.#m.whenClosed(() => this.close());
   }
   close(): void {

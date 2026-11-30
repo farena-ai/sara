@@ -13,6 +13,7 @@ import { SettingsStore, type Settings } from './settings.ts';
 import { ToolRegistry } from './tools/registry.ts';
 import type { Permission, Tool } from './tools/types.ts';
 import type { ProviderConfig } from './providers/types.ts';
+import { featureCompanionKeys, featureDefaults, featureInheritKeys } from './features/index.ts';
 
 export const COMPANIONS_DIR = 'companions';
 export const MAIN_ID = 'main';
@@ -23,8 +24,10 @@ export const MAIN_ID = 'main';
  * 18+ confirmation). T62: so are the companion side (on/off), her work profile and the synced app
  * look; a companion with no value of her own has the default (companion side on, no work profile).
  */
-export const COMPANION_KEYS = ['persona', 'voice', 'adultMode', 'memory', 'proactive', 'calls', 'briefing', 'weeklyReview', 'leaveBy', 'disclosureAcceptedAt', 'photos', 'wardrobe', 'faceLock', 'companionModel', 'story', 'moments', 'presence', 'skillLearning', 'plugins', 'agenda', 'usePath', 'companion', 'workProfile', 'appearance', 'exclusivity', 'aliveAuto', 'discord', 'telegram', 'chats', 'ownProviders', 'home', 'phoneCalls'] as const satisfies readonly (keyof Settings)[];
-type CompanionKey = (typeof COMPANION_KEYS)[number];
+// D3: a feature's own keys are declared in its src/features/<name>.ts (companionKeys) and added here.
+const BASE_COMPANION_KEYS = ['persona', 'voice', 'adultMode', 'memory', 'proactive', 'calls', 'briefing', 'weeklyReview', 'leaveBy', 'disclosureAcceptedAt', 'photos', 'wardrobe', 'faceLock', 'companionModel', 'story', 'moments', 'presence', 'skillLearning', 'plugins', 'agenda', 'usePath', 'companion', 'workProfile', 'appearance', 'exclusivity', 'aliveAuto', 'discord', 'telegram', 'chats', 'ownProviders', 'home', 'phoneCalls'] as const satisfies readonly (keyof Settings)[];
+export const COMPANION_KEYS: readonly (keyof Settings)[] = [...BASE_COMPANION_KEYS, ...featureCompanionKeys()];
+type CompanionKey = keyof Settings;
 const isCompanionKey = (k: string): k is CompanionKey => (COMPANION_KEYS as readonly string[]).includes(k);
 
 /**
@@ -33,15 +36,17 @@ const isCompanionKey = (k: string): k is CompanionKey => (COMPANION_KEYS as read
  * her own reads the server's (the main companion's); a change made while she is open is hers alone.
  * Clearing hers (`clearOwn`) makes her follow the main companion again.
  */
-export const INHERIT_KEYS = ['routes', 'defaultModel', 'defaultProviderId', 'defaultFallbacks', 'autoJobs', 'fallbackAfterSec', 'modelAutoSwitch', 'thinking', 'lookFirst', 'precise', 'toolPermissions', 'mcpPolicy'] as const satisfies readonly (keyof Settings)[];
-export type InheritKey = (typeof INHERIT_KEYS)[number];
+// D3: a feature's keys (T53 lookFirst…) are declared in its src/features/<name>.ts (inheritKeys) and added here.
+const BASE_INHERIT_KEYS = ['routes', 'defaultModel', 'defaultProviderId', 'defaultFallbacks', 'autoJobs', 'fallbackAfterSec', 'modelAutoSwitch', 'thinking', 'precise', 'toolPermissions', 'mcpPolicy'] as const satisfies readonly (keyof Settings)[];
+export const INHERIT_KEYS: readonly (keyof Settings)[] = [...BASE_INHERIT_KEYS, ...featureInheritKeys()];
+export type InheritKey = keyof Settings;
 export const isInheritKey = (k: string): k is InheritKey => (INHERIT_KEYS as readonly string[]).includes(k);
 
 /** The same value, whatever the order of an object's keys (arrays keep their order). */
 const canon = (v: unknown): unknown => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter((k) => (v as Record<string, unknown>)[k] !== undefined).map((k) => [k, canon((v as Record<string, unknown>)[k])])) : v);
 const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 /** What a missing value means (as the settings pages show it), so saving the page unchanged is no choice. */
-const INHERIT_DEFAULTS: Partial<Record<InheritKey, unknown>> = { routes: {}, defaultFallbacks: [], autoJobs: [], fallbackAfterSec: 60, modelAutoSwitch: true, thinking: 'balanced', lookFirst: 'auto', toolPermissions: {}, mcpPolicy: {} };
+const INHERIT_DEFAULTS: Partial<Record<InheritKey, unknown>> = { routes: {}, defaultFallbacks: [], autoJobs: [], fallbackAfterSec: 60, modelAutoSwitch: true, thinking: 'balanced', toolPermissions: {}, mcpPolicy: {}, ...featureDefaults() };
 
 /** A companion's settings: her own keys from her folder, the rest from the server's settings. */
 export class CompanionSettings extends SettingsStore {

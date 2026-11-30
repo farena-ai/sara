@@ -27,6 +27,7 @@ import { adultModeOn } from './settings.ts';
 import { mcpToolName } from './tools/mcp.ts';
 import { en } from './i18n.ts';
 import { ToolError } from './tools/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type EditOp = 'inpaint' | 'outpaint' | 'upscale' | 'background' | 'restyle';
 export const EDIT_OPS: readonly EditOp[] = ['inpaint', 'outpaint', 'upscale', 'background', 'restyle'];
@@ -402,6 +403,14 @@ const MEDIA_FILE = /\.(?:png|jpe?g|webp|gif|mp4|webm)$/i;
 const POLL_MS = 2000;
 const NOT_CONNECTED = en("ComfyUI isn't connected: add it in Settings → Skills & tools → Tool servers (the comfyui-mcp server), with ComfyUI running on this computer.");
 
+/** D1: media versions (versioned: src/db-schema.ts). */
+const MEDIA_STUDIO_SCHEMA = defineSchema('media-studio', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS media_versions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, family INTEGER NOT NULL, library_id INTEGER NOT NULL, parent_id INTEGER,
+    op TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS media_versions_family ON media_versions(family, id);`);
+});
+
 /** One space's picture editing and video jobs (the owner's). */
 export class MediaStudio {
   readonly #app: AppContext;
@@ -414,10 +423,7 @@ export class MediaStudio {
     this.#app = app;
     this.#db = db;
     this.#deps = deps;
-    db.exec(`CREATE TABLE IF NOT EXISTS media_versions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, family INTEGER NOT NULL, library_id INTEGER NOT NULL, parent_id INTEGER,
-      op TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS media_versions_family ON media_versions(family, id);`);
+    ensureSchema(db, MEDIA_STUDIO_SCHEMA);
   }
 
   prefs(): MediaPrefs {

@@ -7,6 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { HttpError } from './http.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 const KEY = /^[A-Za-z0-9_-]{8,80}$/;
 
@@ -43,6 +44,11 @@ export class InFlightKeys {
   }
 }
 
+/** D1: client idempotency keys (versioned: src/db-schema.ts). */
+const OFFLINE_KEYS_SCHEMA = defineSchema('offline-keys', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS client_keys (scope TEXT NOT NULL, key TEXT NOT NULL, result TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (scope, key))');
+});
+
 /** Keys of things that aren't messages (notes added offline): the result is remembered for 30 days. */
 export class ClientKeys {
   #db: DatabaseSync;
@@ -50,7 +56,7 @@ export class ClientKeys {
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
-    db.exec('CREATE TABLE IF NOT EXISTS client_keys (scope TEXT NOT NULL, key TEXT NOT NULL, result TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (scope, key))');
+    ensureSchema(db, OFFLINE_KEYS_SCHEMA);
   }
   /** What a key's first request answered, if it was seen before. */
   seen(scope: string, key: string): unknown {

@@ -17,6 +17,7 @@ import type { InboxMail, Finding } from '../inbox/classify.ts';
 import { MoneyHubError } from './hub.ts';
 import { subscriptionCharge } from './trim.ts';
 import { moneyStore, type MoneyStore } from './store.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export type PurchaseSource = 'mail' | 'photo' | 'hand';
 export type PurchaseStatus = 'open' | 'kept' | 'returned';
@@ -98,11 +99,15 @@ CREATE TABLE IF NOT EXISTS money_purchases (
 );
 CREATE TABLE IF NOT EXISTS money_purchase_seen (ref TEXT PRIMARY KEY, at TEXT NOT NULL);
 `;
+/** D1: purchases and the mail seen for them (versioned: src/db-schema.ts). */
+const MONEY_PURCHASES_SCHEMA = defineSchema('money-purchases', 1, (db) => {
+  db.exec(SCHEMA);
+});
 const ready = new WeakSet<MoneyStore>();
 function store(app: AppContext): MoneyStore {
   const s = moneyStore(app);
   if (!ready.has(s)) {
-    s.db.exec(SCHEMA);
+    ensureSchema(s.db, MONEY_PURCHASES_SCHEMA);
     ready.add(s);
   }
   return s;

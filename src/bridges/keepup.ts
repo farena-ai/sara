@@ -23,7 +23,8 @@ import { detectCrisis, detectExplicit, minorSexualMatch } from '../safety.ts';
 import type { Conversation } from '../store.ts';
 import { sensitiveWord, topicWords } from '../titles.ts';
 import { billingOf, costOf, findPrice, priceTable } from '../usage.ts';
-import { discordRoomName, rooms as roomsDb, type Room } from './rooms.ts';
+import { discordRoomName, ROOMS_SCHEMA, rooms as roomsDb, type Room } from './rooms.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export const KEEP_DAYS = 7;
 export const LINE_CHARS = 2000;
@@ -136,15 +137,20 @@ CREATE TABLE IF NOT EXISTS room_week_people (
 CREATE TABLE IF NOT EXISTS memory_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
+/** D1: room lines, summaries and the keep-up columns on rooms (versioned: src/db-schema.ts). */
+export const KEEPUP_SCHEMA = defineSchema('bridges-keepup', 1, (db) => {
+  db.exec(SCHEMA);
+  const cols = new Set((db.prepare('PRAGMA table_info(rooms)').all() as { name: string }[]).map((c) => c.name));
+  // Two settings the §7.3 table doesn't have: the summary model pick and "read the last day".
+  if (!cols.has('summary_model')) db.exec('ALTER TABLE rooms ADD COLUMN summary_model TEXT');
+  if (!cols.has('read_last_day')) db.exec('ALTER TABLE rooms ADD COLUMN read_last_day INTEGER NOT NULL DEFAULT 1');
+}, { after: () => [ROOMS_SCHEMA] });
+
 const ready = new WeakSet<object>();
 export function keepDb(app: AppContext): Db {
   const db = roomsDb(app);
   if (!ready.has(db)) {
-    db.exec(SCHEMA);
-    const cols = new Set((db.prepare('PRAGMA table_info(rooms)').all() as { name: string }[]).map((c) => c.name));
-    // Two settings the §7.3 table doesn't have: the summary model pick and "read the last day".
-    if (!cols.has('summary_model')) db.exec('ALTER TABLE rooms ADD COLUMN summary_model TEXT');
-    if (!cols.has('read_last_day')) db.exec('ALTER TABLE rooms ADD COLUMN read_last_day INTEGER NOT NULL DEFAULT 1');
+    ensureSchema(db, KEEPUP_SCHEMA);
     ready.add(db);
   }
   return db;

@@ -13,6 +13,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { netFetch, privateLocalOn } from '../net-guard.ts';
 import { pkgKey, type Ecosystem, type Pkg } from './deps.ts';
 import type { FindingSeverity } from './findings.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export const OSV_URL = 'https://api.osv.dev';
 export const CLEAN_TTL_S = 6 * 3600;
@@ -72,6 +73,24 @@ export function fixedVersion(v: { affected?: { package?: { name?: string; ecosys
   return undefined;
 }
 
+/** D1: the security-advisories tables (versioned: src/db-schema.ts). */
+const ADVISORIES_SCHEMA = defineSchema('security-advisories', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS advisory_cache (
+    ecosystem TEXT NOT NULL,
+    name TEXT NOT NULL,
+    version TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    ttl_s INTEGER NOT NULL,
+    verdict TEXT NOT NULL,
+    PRIMARY KEY (ecosystem, name, version)
+  );
+  CREATE TABLE IF NOT EXISTS advisory_vulns (
+    id TEXT PRIMARY KEY,
+    fetched_at TEXT NOT NULL,
+    data TEXT NOT NULL
+  );`);
+});
+
 export class OsvClient {
   readonly #db: DatabaseSync;
   readonly #base: string;
@@ -89,20 +108,7 @@ export class OsvClient {
     this.#fetch = opts.fetch ?? ((url, init) => netFetch(url, init));
     this.#now = opts.now ?? (() => new Date());
     this.#timeout = opts.timeoutMs ?? 15_000;
-    db.exec(`CREATE TABLE IF NOT EXISTS advisory_cache (
-      ecosystem TEXT NOT NULL,
-      name TEXT NOT NULL,
-      version TEXT NOT NULL,
-      fetched_at TEXT NOT NULL,
-      ttl_s INTEGER NOT NULL,
-      verdict TEXT NOT NULL,
-      PRIMARY KEY (ecosystem, name, version)
-    );
-    CREATE TABLE IF NOT EXISTS advisory_vulns (
-      id TEXT PRIMARY KEY,
-      fetched_at TEXT NOT NULL,
-      data TEXT NOT NULL
-    );`);
+    ensureSchema(db, ADVISORIES_SCHEMA);
   }
 
   /** One HTTP call, queued behind any other (never two at once from this space). */

@@ -1,5 +1,5 @@
 import { companionOff } from '../companion-switch.ts';
-import { lookFirstMode } from '../look-first.ts';
+import { featureSettingsPatch, featureSettingsView } from '../features/index.ts';
 import { nextAskSettings, validNextAsk } from '../next-ask.ts';
 import { randomUUID } from 'node:crypto';
 import { PUBLIC_MCP_INVESTIGATIONS } from '../addons/discovery.ts';
@@ -42,6 +42,7 @@ import { onThisComputer } from '../private-local.ts';
 import { qrSvg } from '../qr.ts';
 import { ROUTE_PURPOSES, type RoutePurpose, type Settings, USE_PATHS, type UsePath, usePathOf } from '../settings.ts';
 import { MCP_PRESETS, type McpServerConfig, mcpVaultKey, validateMcpConfig, mcpToolName } from '../tools/mcp.ts';
+import { newlyAllowed } from '../tools/mcp-pins.ts';
 import { catalogCard, catalogConfig, catalogDeps, MCP_CATALOG, runnerFound } from '../mcp-catalog.ts';
 import { recipeEdit } from '../store/install.ts';
 import { parseRecipe, type McpRecipe } from '../store/format.ts';
@@ -114,12 +115,11 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
           // 3.4.1: Auto (the default), the whole window, or a fixed size; and what that means with her default model.
           historyBudgetMode: historyMode(s),
           thinking: s.thinking ?? 'balanced',
-          // T53: look first, then answer. T54: the companion side (on unless switched off).
-          lookFirst: lookFirstMode(s),
-          // F12: Grok searches the web itself (Settings → Subscriptions → Grok; off by default).
-          grokWebSearch: s.grokWebSearch === true,
+          // D3: the settings features declare (src/features/: T53 lookFirst, F12 grokWebSearch…).
+          ...featureSettingsView(s),
           // T77: Suggest my next message (project chats by default; paid models only when he says so).
           nextAsk: nextAskSettings(s),
+          // T54: the companion side (on unless switched off).
           companion: { on: !companionOff(s) },
           historyBudget: budgetView(app),
           defaultProviderId: s.defaultProviderId ?? null,
@@ -185,14 +185,8 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
           if (body.thinking !== 'quick' && body.thinking !== 'balanced' && body.thinking !== 'thorough') throw new HttpError(400, 'Pick Quick, Balanced or Thorough.');
           patch.thinking = body.thinking;
         }
-        if (body.lookFirst !== undefined) {
-          if (body.lookFirst !== 'auto' && body.lookFirst !== 'offer' && body.lookFirst !== 'off') throw new HttpError(400, 'Pick Look it up first, Offer to look it up or Off.');
-          patch.lookFirst = body.lookFirst;
-        }
-        if (body.grokWebSearch !== undefined) {
-          if (typeof body.grokWebSearch !== 'boolean') throw new HttpError(400, 'Grok searching the web itself is on or off.');
-          patch.grokWebSearch = body.grokWebSearch;
-        }
+        // D3: the settings features declare, each checked by its own file (src/features/).
+        Object.assign(patch, featureSettingsPatch(body, app.settings.get()));
         if (body.nextAsk !== undefined) {
           const v = validNextAsk(body.nextAsk, nextAskSettings(app.settings.get()));
           if (!v.ok) throw new HttpError(400, v.error);
@@ -363,6 +357,7 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
       if (method === 'PUT') {
         const body = await readJson(req);
         const patch: Partial<Settings> = {};
+        const saved0 = app.settings.get().toolPermissions;
         if (body.permissions !== undefined) {
           if (!body.permissions || typeof body.permissions !== 'object') throw new HttpError(400, 'permissions must be an object');
           const saved = app.settings.get().toolPermissions;
@@ -388,6 +383,8 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
           patch.contradict = { on: c.on === undefined ? cur.on : Boolean(c.on), mode: CONTRADICT_MODES.includes(c.mode as ContradictMode) ? (c.mode as ContradictMode) : cur.mode };
         }
         app.settings.update(patch);
+        // T101 (C11): a tool-server tool allowed now is pinned at what it says now.
+        if (patch.toolPermissions) for (const n of newlyAllowed(saved0, patch.toolPermissions)) app.mcp?.pins?.allowedNow(n);
         return send(res, 200, { ok: true });
       }
     }
@@ -403,7 +400,10 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
       const policy = body.policy as ServerPolicy;
       // EC5: a server choice that would let a tool past the admin's ceiling is refused.
       if ((policy === 'all' || policy === 'safe') && serverTools(app.mcp, server).some((t) => pinPolicy().ceiling(t.key, app.tools.get(t.key)))) throw pinPolicy().refusal('tools');
-      app.settings.update({ toolPermissions: applyServerPolicy(s.toolPermissions ?? {}, policy, server, serverTools(app.mcp, server)), mcpPolicy: { ...(s.mcpPolicy ?? {}), [server]: policy } });
+      const perms = applyServerPolicy(s.toolPermissions ?? {}, policy, server, serverTools(app.mcp, server));
+      app.settings.update({ toolPermissions: perms, mcpPolicy: { ...(s.mcpPolicy ?? {}), [server]: policy } });
+      // T101 (C11): the tools this choice lets run on their own are pinned at what they say now.
+      for (const n of newlyAllowed(s.toolPermissions, perms)) app.mcp?.pins?.allowedNow(n);
       return send(res, 200, { ok: true, server, policy, ...coverage(server, serverTools(app.mcp, server)) });
     }
 

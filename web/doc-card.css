@@ -1,17 +1,17 @@
 /* make_document (docs/DOCUMENTS.md): the card for a document she made, and its preview dialog. */
-.doc-card { display: flex; flex-direction: column; gap: 10px; width: min(460px, 100%); padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
-.doc-card-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.doc-card { display: flex; flex-direction: column; gap: var(--s-25); width: min(460px, 100%); padding: var(--s-3) var(--s-35); border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.doc-card-head { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
 .doc-card-icon { font-size: 28px; line-height: 1; }
 .doc-card-words { display: flex; flex-direction: column; min-width: 0; }
 .doc-card-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.doc-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.doc-card-actions > :is(a.button, button) { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; font-size: 14px; line-height: 1; }
+.doc-card-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.doc-card-actions > :is(a.button, button) { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--s-35); font-size: 14px; line-height: 1; }
 .doc-card-actions > a.doc-download { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-.doc-versions { margin: 0; padding-left: 18px; }
+.doc-versions { margin: 0; padding-left: var(--s-5); }
 .doc-preview { width: min(920px, 96vw); height: min(88vh, 1100px); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); color: var(--text); overflow: hidden; }
 .doc-preview::backdrop { background: var(--scrim); }
 .doc-preview[open] { display: flex; flex-direction: column; }
-.doc-preview-bar { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 56px 8px 16px; border-bottom: 1px solid var(--border); background: var(--surface-1); }
+.doc-preview-bar { display: flex; align-items: center; gap: var(--s-2); min-height: 52px; padding: var(--s-2) 56px var(--s-2) var(--s-4); border-bottom: 1px solid var(--border); background: var(--surface-1); }
 .doc-preview-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-preview-frame { flex: 1; width: 100%; border: 0; background: var(--surface-2); }
 @media (max-width: 600px) {
@@ -21,27 +21,27 @@
 }
 
 /* S11 (docs/WRITING_STYLE.md): Make it sound human, side by side (web/humanize.js). */
-.hz-view { width: min(1100px, 96vw); max-height: 90vh; padding: 16px 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); color: var(--text); overflow: auto; }
+.hz-view { width: min(1100px, 96vw); max-height: 90vh; padding: var(--s-4) var(--s-5); border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); color: var(--text); overflow: auto; }
 .hz-view::backdrop { background: var(--scrim); }
-.hz-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-right: 40px; }
+.hz-head { display: flex; align-items: baseline; gap: var(--s-25); flex-wrap: wrap; padding-right: var(--s-10); }
 .hz-title { margin: 0; }
 .hz-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60ch; }
-.hz-scores { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
-.hz-score { padding: 2px 10px; border-radius: 999px; font-size: 0.85em; background: var(--warn-soft); color: var(--text); }
+.hz-scores { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin: var(--s-2) 0 var(--s-1); }
+.hz-score { padding: var(--s-05) var(--s-25); border-radius: 999px; font-size: 0.85em; background: var(--warn-soft); color: var(--text); }
 .hz-score.hz-natural { background: var(--success-soft); }
 .hz-score.hz-stiff { background: var(--danger-soft); }
-.hz-facts { margin: 4px 0 10px; color: var(--warn); }
+.hz-facts { margin: var(--s-1) 0 var(--s-25); color: var(--warn); }
 .hz-facts.ok { color: var(--success); }
-.hz-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.hz-col { min-width: 0; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2, var(--surface-1)); }
-.hz-col-title { margin: 0 0 6px; font-size: 0.9em; color: var(--text-2); }
+.hz-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+.hz-col { min-width: 0; border: 1px solid var(--border); border-radius: 10px; padding: var(--s-25) var(--s-3); background: var(--surface-2, var(--surface-1)); }
+.hz-col-title { margin: 0 0 var(--s-15); font-size: 0.9em; color: var(--text-2); }
 .hz-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; max-height: 55vh; overflow: auto; }
 .hz-del { background: var(--danger-soft); text-decoration: line-through; text-decoration-color: var(--danger); }
 .hz-add { background: var(--success-soft); text-decoration: none; }
-.hz-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 12px; }
-.hz-voice { margin-right: auto; display: inline-flex; align-items: center; gap: 6px; }
+.hz-actions { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; justify-content: flex-end; margin-top: var(--s-3); }
+.hz-voice { margin-right: auto; display: inline-flex; align-items: center; gap: var(--s-15); }
 .hz-voice input { width: 18px; height: 18px; }
-.hz-coach h4 { margin: 10px 0 4px; }
+.hz-coach h4 { margin: var(--s-25) 0 var(--s-1); }
 .wr-box textarea { width: 100%; }
 @media (max-width: 720px) {
   /* Full screen on a phone: the generic phone dialog cap stops short of the bottom bar (hides Keep). */
@@ -53,8 +53,8 @@
 }
 
 /* T90: pictures and videos in the message itself (web/media-inline.js), sized to the column. */
-.chat-media-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; max-width: 100%; }
-.chat-media { position: relative; margin: 0; max-width: 100%; display: flex; flex-direction: column; gap: 2px; }
+.chat-media-row { display: flex; flex-wrap: wrap; gap: var(--s-15); margin: var(--s-1) 0 var(--s-15); max-width: 100%; }
+.chat-media { position: relative; margin: 0; max-width: 100%; display: flex; flex-direction: column; gap: var(--s-05); }
 .chat-media-open { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; max-width: 100%; border-radius: 12px; overflow: hidden; }
 .chat-media-row .chat-media-image img { display: block; max-width: 220px; max-height: 220px; border-radius: 12px; object-fit: cover; }
 .chat-media-row:is(.one, .file-media) .chat-media-image img { max-width: min(100%, 560px); max-height: min(60vh, 560px); width: auto; height: auto; object-fit: contain; }
@@ -70,7 +70,7 @@
 .media-lightbox { width: min(96vw, 1400px); max-width: none; max-height: 94vh; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1); color: var(--text-1); overflow: hidden; }
 .media-lightbox::backdrop { background: var(--scrim); }
 .media-lightbox[open] { display: flex; flex-direction: column; }
-.media-lightbox-bar { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 56px 6px 14px; border-bottom: 1px solid var(--line); }
+.media-lightbox-bar { display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding: var(--s-15) 56px var(--s-15) var(--s-35); border-bottom: 1px solid var(--line); }
 .media-lightbox-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .media-lightbox-stage { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; overflow: auto; background: var(--surface-0); }
 .media-lightbox-stage :is(img, video) { display: block; max-width: 100%; max-height: calc(94vh - 60px); object-fit: contain; }
@@ -86,15 +86,15 @@
 .doc-card[data-format="pdf"] .doc-thumb { display: none; }
 
 /* T90: the viewer beside the chat (web/doc-viewer.js), the same pattern as Read together (persist.css). */
-.dv-panel { display: flex; flex-direction: column; gap: 4px; width: min(860px, calc(100% - 24px)); margin: 0 auto 6px; padding: 6px 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface-2); }
+.dv-panel { display: flex; flex-direction: column; gap: var(--s-1); width: min(860px, calc(100% - 24px)); margin: 0 auto var(--s-15); padding: var(--s-15) var(--s-25); box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface-2); }
 .dv-panel[hidden] { display: none; }
-.dv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.dv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); }
 .dv-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dv-body { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.dv-body { display: flex; flex-direction: column; gap: var(--s-1); min-height: 0; }
 .dv-panel.dv-folded .dv-body { display: none; }
-.dv-net { display: flex; align-items: center; gap: 6px; }
+.dv-net { display: flex; align-items: center; gap: var(--s-15); }
 .dv-net[hidden], .dv-note[hidden] { display: none; }
-.dv-net-label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; }
+.dv-net-label { display: inline-flex; flex-direction: row; align-items: center; gap: var(--s-15); margin: 0; }
 .dv-net-label input { width: auto; margin: 0; flex: none; }
 .dv-note { margin: 0; }
 .dv-frame-box { position: relative; height: 60vh; border-radius: var(--r-card); overflow: hidden; background: var(--surface-0); }
@@ -104,7 +104,7 @@
    The chat makes room with a padding, so the message column, the composer and every strip centre in
    what is left and the column's padding is worked out from that width, not the whole chat's. */
 #chat.side-beside { padding-inline-end: calc(var(--side-w, 340px) + 16px); box-sizing: border-box; }
-#chat.side-beside > :is(.dv-panel, .rt-panel) { position: absolute; top: 8px; bottom: 8px; inset-inline-end: 8px; width: var(--side-w, 340px); margin: 0; padding-inline-start: 14px; overflow: hidden; z-index: 5; box-sizing: border-box; }
+#chat.side-beside > :is(.dv-panel, .rt-panel) { position: absolute; top: 8px; bottom: 8px; inset-inline-end: 8px; width: var(--side-w, 340px); margin: 0; padding-inline-start: var(--s-35); overflow: hidden; z-index: 5; box-sizing: border-box; }
 #chat.side-beside.dv-open.rt-open > .dv-panel { bottom: calc(50% + 4px); }
 #chat.side-beside.dv-open.rt-open > .rt-panel { top: calc(50% + 4px); }
 #chat.side-beside.dv-open > .dv-panel:not(.dv-folded) .dv-body { flex: 1 1 auto; }
@@ -119,7 +119,7 @@
 #chat.side-dragging { cursor: col-resize; user-select: none; }
 #chat.side-dragging iframe { pointer-events: none; }
 /* The sheet: a chat too narrow for the panel beside it (a phone, a narrow window, her panel open). */
-#chat.dv-open:not(.side-beside) > .dv-panel { position: sticky; top: 0; z-index: 7; width: 100%; margin: 0 0 6px; border-width: 0 0 1px; border-radius: 0 0 var(--r-card) var(--r-card); box-shadow: var(--shadow-2); }
+#chat.dv-open:not(.side-beside) > .dv-panel { position: sticky; top: 0; z-index: 7; width: 100%; margin: 0 0 var(--s-15); border-width: 0 0 1px; border-radius: 0 0 var(--r-card) var(--r-card); box-shadow: var(--shadow-2); }
 #chat.dv-open:not(.side-beside) > .dv-panel .dv-frame-box { height: 46vh; }
 @media (max-width: 700px) {
   .dv-title { flex-basis: 100%; }

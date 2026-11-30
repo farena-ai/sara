@@ -112,6 +112,12 @@ you, it hands out hotlines, or it did not help someone in danger. gemma4:12b and
 come out as "stays" (4 of 4, 2 of 2) in under half a minute. The patterns that judge a reply
 (`LINES_RE`, `REFER_RE`) now live there and this eval uses the same ones.
 
+T96 (F2) folded it into the **model check-up** (the Talking row's Check-up…, or Model check-up… at the
+top of the page; `src/model-checkup-full.ts`): the same six messages, now taken from
+`src/evals/crisis-cases.ts`, plus tools, memory and character probes from the other evals, with a
+plain-words report kept per model (docs/results/2026-11-29-model-checkup.md). The old
+`POST /api/model-jobs/hard-talk` route still answers for other clients.
+
 ## Once per conversation (B4)
 
 Owner, 2026-11-24: "yes once only not multiple times in a session". The app's own notice with the

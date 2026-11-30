@@ -494,8 +494,8 @@ test('rules: private sources only in private chats; other apps see exactly what 
   const b = s.app.requests.length;
   assert.equal(recallEvents(await drain(runTurn(s.app, partner.id, 'npm test fails again with a TypeError reading price in the cart'))).length, 0);
   assert.equal(s.app.requests.slice(b).flatMap(notesIn).length, 0);
-  // The chat code never builds the hook for partner chats or groups.
-  const chat = readFileSync(join(ROOT, 'src', 'chat.ts'), 'utf8');
+  // The turn's hooks (src/turn-hooks.ts) never build the hook for partner chats or groups.
+  const chat = readFileSync(join(ROOT, 'src', 'turn-hooks.ts'), 'utf8');
   assert.match(chat, /const recallHook = app\.recall && !conv\.partner && !opts\.group/);
 });
 
@@ -569,7 +569,8 @@ test('M9: a "recall on her own" variant (on/off) is accepted and named; a replay
   assert.deepEqual(cleanVariant(app, { recall: 'off' }, 'v1'), { id: 'v1', recall: 'off' });
   assert.deepEqual(cleanVariant(app, { recall: 'maybe' }, 'v1'), { id: 'v1' });
   assert.equal(variantWords({ id: 'v1', recall: 'on' }), 'recall on her own: on');
-  const chat = readFileSync(join(ROOT, 'src', 'chat.ts'), 'utf8');
+  // The step's context (src/turn-context.ts) leaves recorded recall notes out of a replay.
+  const chat = readFileSync(join(ROOT, 'src', 'turn-context.ts'), 'utf8');
   assert.match(chat, /!x\.startsWith\(RECALL_MARK\)/);
   const replay = readFileSync(join(ROOT, 'src', 'replay.ts'), 'utf8');
   assert.match(replay, /opts\.recall !== undefined \? \{ recall: opts\.recall \}/);

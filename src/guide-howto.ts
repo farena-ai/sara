@@ -6,6 +6,8 @@
 // The guide's copy is translated in the browser by web/help-i18n.js with the keys the app already has
 // (page titles from index.html, the questions and steps from howto.json), so it needs no new lines.
 
+import { featureViews, insertAfter } from './features/index.ts';
+
 export interface HowtoQ {
   id: string;
   q: string;
@@ -24,11 +26,11 @@ export const HOWTO_START = '<!-- howto:start -->';
 export const HOWTO_END = '<!-- howto:end -->';
 
 /** The views (and the chat) in the order the sidebar shows them, with their names in the app. */
-export const VIEW_TITLES: Record<string, string> = {
+// D3: a feature's own view (src/features/<name>.ts `view`: T95 Calendar…) is placed after the one it names.
+const BASE_VIEW_TITLES: Record<string, string> = {
   chat: 'Chat',
   today: 'Today',
   planner: 'Planner',
-  calendar: 'Calendar',
   'planner-reminders': 'Planner → Reminders',
   'planner-repeats': 'Planner → Repeats',
   'planner-routines': 'Planner → Routines',
@@ -41,6 +43,13 @@ export const VIEW_TITLES: Record<string, string> = {
   findings: 'Findings',
   evals: 'Evals',
 };
+export const VIEW_TITLES: Record<string, string> = withFeatureViews(BASE_VIEW_TITLES);
+/** `base` with each feature's view in its place (keys keep the sidebar's order). */
+export function withFeatureViews(base: Record<string, string>, views = featureViews()): Record<string, string> {
+  const titles = new Map(Object.entries(base));
+  for (const v of views) titles.set(v.id, v.title);
+  return Object.fromEntries(insertAfter(Object.keys(base), views.map((v) => ({ item: v.id, after: v.after }))).map((id) => [id, titles.get(id)!]));
+}
 export const VIEWS_HEADING = 'Chat and the main views';
 /** Settings groups in the order of the Settings menu. */
 // SETTINGS3: 6 groups + Household (test/phase128b checks this equals SETTINGS_GROUPS in web/settings-nav.js).

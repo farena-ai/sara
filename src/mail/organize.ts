@@ -10,6 +10,7 @@ import type { ApprovalDetail } from '../tools/types.ts';
 import { cardFor } from '../cards.ts';
 import { emptyTerms, parseSearch, type SearchTerms } from './search.ts';
 import type { Before, MailAccountInfo, MailAction, MailProvider } from './types.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export const WORDS: Record<MailAction, { verb: string; done: string; ing: string }> = {
   ...ACTION_WORDS,
@@ -97,6 +98,24 @@ export interface MailOrganizerOpts {
   onChange?: () => void;
 }
 
+/** D1: the mail actions log (versioned: src/db-schema.ts). */
+const MAIL_ORGANIZE_SCHEMA = defineSchema('mail-organize', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS mail_actions (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    conversation_id TEXT,
+    account_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    query TEXT NOT NULL DEFAULT '',
+    target TEXT,
+    before TEXT NOT NULL,
+    done INTEGER NOT NULL,
+    failed INTEGER NOT NULL DEFAULT 0,
+    undone_at TEXT,
+    undo_of TEXT
+  )`);
+});
+
 export class MailOrganizer {
   readonly #db: DatabaseSync;
   readonly #o: MailOrganizerOpts & { now: () => Date; cap: number; backgroundOver: number };
@@ -105,20 +124,7 @@ export class MailOrganizer {
   constructor(db: DatabaseSync, opts: MailOrganizerOpts) {
     this.#db = db;
     this.#o = { now: () => new Date(), cap: ORGANIZE_CAP, backgroundOver: BACKGROUND_OVER, ...opts };
-    db.exec(`CREATE TABLE IF NOT EXISTS mail_actions (
-      id TEXT PRIMARY KEY,
-      created_at TEXT NOT NULL,
-      conversation_id TEXT,
-      account_id TEXT NOT NULL,
-      action TEXT NOT NULL,
-      query TEXT NOT NULL DEFAULT '',
-      target TEXT,
-      before TEXT NOT NULL,
-      done INTEGER NOT NULL,
-      failed INTEGER NOT NULL DEFAULT 0,
-      undone_at TEXT,
-      undo_of TEXT
-    )`);
+    ensureSchema(db, MAIL_ORGANIZE_SCHEMA);
     db.prepare('DELETE FROM mail_actions WHERE created_at < ?').run(new Date(this.#o.now().getTime() - (UNDO_DAYS + 1) * 86_400_000).toISOString());
   }
 

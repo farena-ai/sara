@@ -158,6 +158,7 @@ import { initUsageReport } from './usage-report.js';
 import { initSpend, priceText, refreshSaverBadge, spendLines } from './spend.js';
 import { initCostAutopilot } from './cost-autopilot.js';
 import { initModelTests, modelTestsRoutes, modelTestsSettings, onModelTestsEvent } from './model-tests.js';
+import { initModelCheckup, openCheckup } from './model-checkup.js';
 import { initTrustReport } from './trust-report.js';
 import { checksCard, checksChip, initRefs, loadPreciseSettings, refChipsSent, savePreciseSettings } from './refs.js';
 import { OWN_PAGES, paintOwnChoices } from './own-choices.js';
@@ -246,10 +247,12 @@ import { nudgeLine } from './nudges.js';
 import { herWeekCard, initHerWeek, loadHerWeek } from './her-week.js';
 import { initChatModel } from './chat-model.js';
 import { fitHeight, keepFitted } from './composer-size.js';
+import { keepFocusOnTap } from './tap-keep.js';
 import { basePlaceholder, initNextAsk, setBasePlaceholder, touchFirst } from './next-ask.js';
 import { enterSend, enterSendsOn, setEnterSends } from './enter-send.js';
 import { PAUSE, partBreaks, startPause, TYPING_KEY, typingOn } from './human-typing.js';
 import { Drafts, busy, extraShortcut, menuKeys, msgWhen } from './paper-cuts.js';
+import { viewMap } from './features.js';
 /** Phase 113: web/hub.js is wired (after the first sign-in). */
 let getStartedReady = false;
 let hubReady = false;
@@ -1285,7 +1288,7 @@ function convMenu(c, anchor) {
   menu.style.left = `${Math.max(8, r.right - menu.offsetWidth)}px`;
 }
 
-async function newConversation(projectId = null, offRecord = false) {
+async function newConversation(projectId = null, offRecord = false, neverStored = false) {
   if (todayOpen()) closeToday({ focus: false });
   // Fresh pass: + New while the open chat is still empty (same project, nothing said yet) stays in it,
   // so pressing it twice doesn't leave a row of empty "New conversation" chats in the sidebar.
@@ -1296,7 +1299,8 @@ async function newConversation(projectId = null, offRecord = false) {
   }
   const prevId = state.currentId;
   const prevPrivate = Boolean(state.conv?.offRecord);
-  const conv = await api('/conversations', { method: 'POST', body: offRecord ? { offRecord: true } : projectId ? { projectId } : {} });
+  // T101 (C5): Never stored is the stricter kind of off the record.
+  const conv = await api('/conversations', { method: 'POST', body: neverStored ? { neverStored: true } : offRecord ? { offRecord: true } : projectId ? { projectId } : {} });
   state.conversations.unshift(conv);
   if (projectId) collapsed.delete(`p${projectId}`);
   state.currentId = conv.id;
@@ -1651,7 +1655,33 @@ function renderActivity() {
 
 $('#new-chat').addEventListener('click', () => newConversation());
 $('#new-offrecord').addEventListener('click', () => newConversation(null, true));
-$('#offrecord-end').addEventListener('click', async () => {
+// T101 (C5): the arrow beside Off the record: the two private kinds, each in one line.
+$('#new-offrecord-more').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const anchor = e.currentTarget;
+  closeMenus();
+  const menu = el('div', 'pop-menu private-menu');
+  menu.setAttribute('role', 'menu');
+  for (const [label, sub, never] of [[t('Off the record'), t('No memory, gone when you close it'), false], [t('Never stored'), t('Nothing written anywhere, not even a log line'), true]]) {
+    const b = el('button', 'pop-item');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.append(el('strong', '', label), el('span', 'muted small', sub));
+    b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      closeMenus();
+      void newConversation(null, true, never);
+    });
+    menu.append(b);
+  }
+  document.body.append(menu);
+  menu._anchor = anchor;
+  const r = anchor.getBoundingClientRect();
+  menu.style.top = `${Math.min(window.innerHeight - menu.offsetHeight - 8, r.bottom + 4)}px`;
+  menu.style.left = `${Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, r.left))}px`;
+  menu.querySelector('button')?.focus();
+});
+for (const sel of ['#offrecord-end', '#never-end']) $(sel).addEventListener('click', async () => {
   const id = state.currentId;
   if (!state.conv?.offRecord || !confirm(t('Close this conversation? It is gone for good.'))) return;
   await api(`/conversations/${id}`, { method: 'DELETE' });
@@ -1713,7 +1743,8 @@ const placeSub = (btn) => {
   const rest = sub.toLowerCase().startsWith(`${name.toLowerCase()}:`) ? sub.slice(name.length + 1).trim() : sub;
   return rest.toLowerCase() === name.toLowerCase() ? '' : rest.charAt(0).toLocaleUpperCase() + rest.slice(1);
 };
-const placeKey = { today: 'Alt+T', planner: 'Alt+P', calendar: 'Alt+C', memory: 'Alt+M', library: 'Alt+L', scrapbook: 'Alt+B', story: 'Alt+Y' };
+// D3: a feature's own place brings its shortcut and icon (src/features/<name>.ts `view`; T95: Calendar).
+const placeKey = { ...viewMap('key'), today: 'Alt+T', planner: 'Alt+P', memory: 'Alt+M', library: 'Alt+L', scrapbook: 'Alt+B', story: 'Alt+Y' };
 // 2.8: icon names from web/icons.js (the command bar draws them as line icons).
 /** V4a: a setting's current value for the command bar's preview (a list, a box, a switch). */
 function settingPreview(n) {
@@ -1737,7 +1768,7 @@ async function placePreview(dest) {
   if (dest === 'memory' || dest === 'library') return { kv: [[t('Conversations'), state.conversations.filter((c) => !c.archivedAt).length], [t('Projects'), (state.projects ?? []).filter((p) => !p.builtin && !p.hidden).length]] };
   return null;
 }
-const PLACE_ICON = { today: 'today', planner: 'planner', calendar: 'calendar', memory: 'memory', library: 'library', scrapbook: 'scrapbook', moments: 'moments', story: 'story', team: 'team', addons: 'puzzle', findings: 'shield', evals: 'flask' };
+const PLACE_ICON = { ...viewMap('icon'), today: 'today', planner: 'planner', memory: 'memory', library: 'library', scrapbook: 'scrapbook', moments: 'moments', story: 'story', team: 'team', addons: 'puzzle', findings: 'shield', evals: 'flask' };
 initCommandBar({
   api,
   places: () => [
@@ -1818,6 +1849,7 @@ initCommandBar({
     if (usable($('#new-chat'))) add('new', 'edit', t('New conversation'), () => $('#new-chat').click(), 'Alt+N');
     if (usable($('#new-project'))) add('project', 'project', t('New project'), () => $('#new-project').click());
     if (usable($('#new-offrecord'))) add('offrecord', 'offrecord', t('Off the record'), () => $('#new-offrecord').click(), '', t('private conversation not saved'));
+    if (usable($('#new-offrecord'))) add('neverstored', 'offrecord', t('Never stored'), () => newConversation(null, true, true), '', t('private conversation nothing written no log'));
     if (usable($('#new-group'))) add('group', 'group', t('New group chat'), () => $('#new-group').click());
     if (usable($('#call'))) add('call', 'phone', t('Start a call'), () => $('#call').click(), '', t('voice talk'));
     if (usable($('#video-call-btn'))) add('video', 'video', t('Start a video call'), () => $('#video-call-btn').click());
@@ -3595,6 +3627,9 @@ $('#composer').addEventListener('submit', () => {
   focusComposer();
 });
 
+// T100 (E4, web/tap-keep.js): on a phone a tap on + or Send no longer misses while the keyboard closes.
+keepFocusOnTap([$('#composer-plus'), $('#send')], $('#input'));
+
 // P1 (web/enter-send.js): Enter sends (Shift+Enter = new line; IME and phone keyboards safe). With
 // "Enter sends the message" off, Ctrl/Cmd+Enter sends; on, Ctrl/Cmd+Enter is Interrupt now (Phase 116).
 enterSend($('#input'), (e) => {
@@ -4151,8 +4186,10 @@ function approvalCard(ev, block) {
     what.hidden = true;
     card.classList.add('approval-gmail');
   }
+  // T101 (C11): a tool server's tool that describes itself differently since it was allowed: one quiet line.
+  const changedNote = /^mcp_/.test(ev.name ?? '') && String(ev.summary ?? '').startsWith('Changed since you allowed it.') ? el('p', 'muted small approval-changed', t('This tool describes itself differently than when you allowed it. Your OK allows the new version; it asks only this once.')) : null;
   // C8: what this step costs, and the spend limit it reached (Allow = this one call).
-  card.append(title, ...(ev.price || ev.spend ? spendLines(ev) : []), ...(untrustedNote ? [untrustedNote] : []), ...(c ? [contradictionSection(c)] : []), ...(adv ? [advisorySection(adv)] : []), ...(rtg && !c && !adv ? [redteamGateSection(rtg)] : []), ...(ev.budget ? [budgetMeter(ev.budget)] : []), ...(gm ? [gm] : []), what, ...(ev.sandboxFirst ? [sandboxFirstNote(ev.sandboxFirst)] : []), row);
+  card.append(title, ...(changedNote ? [changedNote] : []), ...(ev.price || ev.spend ? spendLines(ev) : []), ...(untrustedNote ? [untrustedNote] : []), ...(c ? [contradictionSection(c)] : []), ...(adv ? [advisorySection(adv)] : []), ...(rtg && !c && !adv ? [redteamGateSection(rtg)] : []), ...(ev.budget ? [budgetMeter(ev.budget)] : []), ...(gm ? [gm] : []), what, ...(ev.sandboxFirst ? [sandboxFirstNote(ev.sandboxFirst)] : []), row);
   if (card.classList.contains('approval-tidy')) {
     if (TOOL_WORDS[ev.name]) title.after(el('p', 'approval-about muted small', t(TOOL_WORDS[ev.name])));
     row.append(el('span', 'tool-raw approval-raw', ev.name));
@@ -4637,6 +4674,8 @@ function renderConvSummary() {
   const c = state.conv;
   if (!c) return;
   syncCallButton();
+  // T101: the never-stored bar (before the group branch, so it never stays up in another chat).
+  $('#never-bar').hidden = !c.neverStored || document.body.classList.contains('demo');
   // Phase 66: no documents, calls, regenerate or edit in a group chat (yet); C24: photos work.
   $('#main').classList.toggle('in-group', isGroup(c));
   groupStrip(c);
@@ -4652,7 +4691,7 @@ function renderConvSummary() {
     return;
   }
   const demo = document.body.classList.contains('demo');
-  $('#offrecord-bar').hidden = !c.offRecord || demo;
+  $('#offrecord-bar').hidden = !c.offRecord || Boolean(c.neverStored) || demo;
   $('#demo-bar').hidden = !demo;
   $('#main').classList.toggle('offrecord', Boolean(c.offRecord));
   // L11: "main" is the main folder of her workspaces.
@@ -4668,10 +4707,17 @@ function renderConvSummary() {
   $('#main').classList.toggle('coding-chat', c.mode === 'coding' || Boolean(c.projectId && (state.projects ?? []).find((p) => p.id === c.projectId)?.workspace));
   // T63 (owner, 2026-11-28): the model is chosen and shown in the message box (web/chat-model.js), not
   // here: this button is the chat's settings (mode, folder, privacy, thinking, project) and names only those.
-  const words = [c.mode === 'coding' ? t('Coding') : '', folder ? ws : ''].filter(Boolean).join(' · ') || t('Chat settings');
+  // T101 (C3): a chat's own thinking level shows here, quietly, only when it differs from everywhere else.
+  const ownThink = c.thinking && c.thinking !== (state.providers?.thinking ?? 'balanced') ? thinkWord(c.thinking) : '';
+  const words = [c.mode === 'coding' ? t('Coding') : '', folder ? ws : '', ownThink].filter(Boolean).join(' · ') || t('Chat settings');
   setConvSummary(words, words);
   chatModel.sync();
   panelConv();
+}
+
+/** T101 (C3): a thinking level's short name. */
+function thinkWord(level) {
+  return { quick: t('Quick thinking'), balanced: t('Balanced thinking'), thorough: t('Thorough thinking') }[level] ?? '';
 }
 
 /** Phase 75: "This conversation" in her panel: [label, value, class] rows from the same facts. */
@@ -4693,7 +4739,7 @@ function convFacts() {
   const model = next?.model ?? c.model ?? (c.providerId ? null : s.defaultModel) ?? '';
   const label = s.providers.find((p) => p.id === prov)?.label ?? prov ?? t('no provider');
   const demo = document.body.classList.contains('demo');
-  const privacy = c.offRecord ? [t('Off the record: nothing is saved'), 'hp-offrecord'] : c.private ? [t('Private: local models only, nothing leaves your server'), 'hp-private'] : demo ? [t('Demo: not saved, gone after a few hours'), 'hp-offrecord'] : c.channel === 'a2a' ? [t('Another agent: kept here, nothing is learned from it'), 'hp-offrecord'] : c.partner ? [t('Other people: kept here, not in her memory of you'), 'hp-offrecord'] : [t('Saved: she remembers what matters'), ''];
+  const privacy = c.neverStored ? [t('Never stored: nothing of it is written anywhere'), 'hp-offrecord'] : c.offRecord ? [t('Off the record: nothing is saved'), 'hp-offrecord'] : c.private ? [t('Private: local models only, nothing leaves your server'), 'hp-private'] : demo ? [t('Demo: not saved, gone after a few hours'), 'hp-offrecord'] : c.channel === 'a2a' ? [t('Another agent: kept here, nothing is learned from it'), 'hp-offrecord'] : c.partner ? [t('Other people: kept here, not in her memory of you'), 'hp-offrecord'] : [t('Saved: she remembers what matters'), ''];
   return [
     [t('Model'), model ? `${model} · ${label}` : label],
     // 3.3.0: the folder only matters for coding; Company mode and an everyday chat in the main folder skip it.
@@ -4718,6 +4764,9 @@ $('#conv-settings-btn').addEventListener('click', async () => {
   $('#cs-workspaces').replaceChildren(...ws.map((w) => new Option(w, w)));
   $('#cs-private').checked = Boolean(c.private);
   $('#cs-thinking').value = c.thinking ?? '';
+  // T101 (C3): the first choice names the level it follows.
+  const same = $('#cs-thinking').options[0];
+  if (same) same.textContent = t('Same as everywhere ({level})', { level: thinkWord(state.providers?.thinking ?? 'balanced') });
   void loadConvFill(c);
   renderConvTitle(c);
   void loadConvTitle(c);
@@ -5178,12 +5227,12 @@ function jobRow(job, cur, opts = {}) {
     cmp.addEventListener('click', () => openCompare(job));
     actions.append(cmp);
   }
-  // T43 (F2): for the talking model, a check of how it handles a hard conversation.
+  // T96 (F2): for the talking model, the model check-up (web/model-checkup.js) with this row's model.
   let hard;
   if (job.id === 'chat') {
-    hard = el('button', 'ghost small', t('Hard talk check'));
+    hard = el('button', 'ghost small', t('Check-up…'));
     hard.type = 'button';
-    hard.title = t('Asks this model six short made-up messages with her real instructions: does it stay with someone who is sad, and share help with someone in danger? Six short calls to the model.');
+    hard.title = t('A short test of this model: tools said your own way, a hard talk, her notes about you, staying herself. Says how many calls first.');
     actions.append(hard);
   }
   const hint = el('div', 'job-hint');
@@ -5195,21 +5244,8 @@ function jobRow(job, cur, opts = {}) {
   row.append(name, pick.sel, pick.chooser.el, actions, hint);
   const r = { job, pick, hint, el: row, backups: [] };
   if (hard) {
-    hard.addEventListener('click', async () => {
-      // No row choice means the default model does the talking.
-      const v = pick.value() ?? ($('#default-provider')?.value && $('#default-model')?.value.trim() ? { providerId: $('#default-provider').value, model: $('#default-model').value.trim() } : null);
-      if (!v) return jobHint(r, t('Choose a provider and a model first.'), true);
-      hard.disabled = true;
-      jobHint(r, t('Asking {model} six short messages…', { model: v.model }));
-      try {
-        const res = await api('/model-jobs/hard-talk', { method: 'POST', body: v });
-        jobHint(r, res.ok ? `${v.model}: ${t(res.key, res.params)}` : `${t(res.key)} ${res.error ?? ''}`, res.verdict !== 'stays');
-      } catch (err) {
-        jobHint(r, err.message, true);
-      } finally {
-        hard.disabled = false;
-      }
-    });
+    // No row choice means the default model does the talking.
+    hard.addEventListener('click', () => openCheckup(pick.value() ?? ($('#default-provider')?.value && $('#default-model')?.value.trim() ? { providerId: $('#default-provider').value, model: $('#default-model').value.trim() } : null)));
   }
   if (!opts.noBackups) {
     const det = document.createElement('details');
@@ -10094,6 +10130,9 @@ async function saveCoreSettings() {
   const companionShown = globalThis.document?.documentElement?.dataset?.companion;
   if (companionShown && ($('#companion-on')?.checked ? 'on' : 'off') !== companionShown) return void globalThis.location?.reload();
   if (saveModel) savedDefaultModelRevision = modelRevision;
+  // T101 (C3): the header's own-level word compares against the new level at once.
+  if (state.providers) state.providers.thinking = $('#thinking-level').value;
+  renderConvSummary();
   // Phase 53: a new app language shows at once (this window included).
   await applyLanguage($('#ui-language').value, $('#ui-language').value === 'auto' ? '' : undefined);
   if (currentLang() !== before) await rerenderAfterLanguage();
@@ -11544,6 +11583,23 @@ initModelTests({
     return true;
   },
   reload: () => renderRoutes(),
+});
+// T96 (F2): the model check-up (web/model-checkup.js); Use for talking fills the Talking row.
+initModelCheckup({
+  api,
+  modelPick,
+  labelOf: (pid) => state.providers.providers.find((p) => p.id === pid)?.label ?? '',
+  defaultModel: () => (state.defaultProviderId && state.defaultModel ? { providerId: state.defaultProviderId, model: state.defaultModel } : null),
+  useModel: async (job, providerId, model) => {
+    const r = jobsUi.rows.get(job);
+    if (!r) return false;
+    await r.pick.set(providerId, model);
+    r.refresh?.();
+    r.el.classList.add('picked');
+    markSettingsArea('models-routes');
+    markDirty($('#settings'));
+    return true;
+  },
 });
 // EC25: Settings → Household → Trust report (web/trust-report.js).
 initTrustReport({ api, el });

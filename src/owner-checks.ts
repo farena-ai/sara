@@ -27,9 +27,11 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0'];
 
 export const CHECKS: OwnerCheck[] = [
+  // 3.58.0
+  { id: 'model-checkup', release: '3.58.0', title: en('Give your model a check-up'), steps: [en('Open Settings, Which model does what, and press Model check-up.'), en('Keep the model it suggests and press Start.')], view: '#view=settings:models-routes', expect: en('In a couple of minutes, a short plain report of what this model is good and bad at, with another model to try if it is weak.') },
   // 3.57.0
   { id: 'calendar', release: '3.57.0', title: en('Open the Calendar and add something'), steps: [en('Press Calendar under Planner in the sidebar.'), en('Click a day in the month view, add a to-do, then drag it to another day.')], view: '#view=calendar', expect: en('The month shows your calendars, to-dos, reminders and bills in their colours, and the to-do moves to the new day (also in Planner).') },
   // 3.56.0
@@ -53,7 +55,7 @@ export const CHECKS: OwnerCheck[] = [
   // 3.47.0
   { id: 'look-first', release: '3.47.0', title: en('Ask about the real world: she looks things up first'), steps: [en('Send the message below in any chat.')], ask: en('What is the newest version of Node.js, and when did it come out?'), expect: en('A line "Looked this up first" appears before her reply, and the reply names where the answer came from.') },
   // 3.43.0
-  { id: 'hard-talk-check', release: '3.43.0', title: en('Run the Hard talk check on your talking model'), steps: [en('On the Talking row, press Hard talk check and wait about a minute.')], view: '#view=settings:models-routes', expect: en('A plain sentence about your model: it stays with someone who is sad, it hands out hotlines too soon, or it misses real danger.') },
+  { id: 'hard-talk-check', release: '3.43.0', title: en('Run the Hard talk check on your talking model'), steps: [en('On the Talking row, press Check-up…, then Start, and wait about two minutes.')], view: '#view=settings:models-routes', expect: en('A plain sentence about your model: it stays with someone who is sad, it hands out hotlines too soon, or it misses real danger.') },
   { id: 'chat-thinking', release: '3.43.0', title: en('Set a thinking level for one conversation'), steps: [en('Open a chat’s own settings and pick Thorough under Thinking level.')], view: '#view=msgs', expect: en('That conversation thinks longer before it answers; your other chats keep the level from Settings.') },
   // 3.36.0
   { id: 'long-document', release: '3.36.0', title: en('Ask for a long document'), steps: [en('Send the message below in any chat.')], ask: en('Write me a full, detailed build prompt for a small to-do app.'), expect: en('She writes it all and finishes the turn; the page stays smooth while she writes.') },
@@ -131,7 +133,6 @@ export const CHECKS: OwnerCheck[] = [
   { id: 'team-run', release: '3.17.0', title: en('Run an agent team'), steps: [en('Send this message in a new chat.'), en('Change the plan if you like, then approve it.')], ask: en('Have a team research home batteries and write a one-page summary'), expect: en('One plan to approve, live progress with Pause and Stop, and one result at the end.') },
   // 3.16.0
   { id: 'humanize', release: '3.16.0', title: en('Make it sound human'), steps: [en('Send this message in a new chat.'), en('Press Make it sound human on the document card.')], ask: en('Write a short letter to my landlord about the heating as a document'), expect: en('Side by side with the changes marked and a score, plus Keep and Undo.') },
-  { id: 'writing-style', release: '3.16.0', title: en('Match my voice'), steps: [en('Find Writing style on this page.'), en('Add 1 to 5 samples of your own writing.')], view: '#view=settings:you-about', expect: en('A short style card she uses from now on.') },
   { id: 'meeting-record', release: '3.16.0', title: en('Record a meeting'), steps: [en('In the Windows app, press Record this computer during a call.'), en('Stop it when the call ends.')], view: '#view=meetings', expect: en('A transcript with speakers, a summary and action items.') },
   { id: 'people-attention', release: '3.16.0', title: en('People who need attention'), steps: [en('Open People.'), en('Open Needs attention.')], view: '#view=memory', expect: en('Most urgent first: who waits for your reply, promises and birthdays.') },
   { id: 'trips', release: '3.16.0', title: en('Your trips'), steps: [en('Open a trip she found in your email.'), en('Press Add to calendar or Packing list.')], view: '#view=trips', expect: en('One timeline per trip in local times, and the same booking shows only once.') },

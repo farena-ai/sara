@@ -17,16 +17,16 @@
 /* ---------- the live status strip ---------- */
 :where(:root:not([data-palette="classic"])) #main:not([hidden]) { padding-top: calc(var(--safe-t) + var(--titlebar, 0px) + var(--v4-strip-h)); }
 :where(:root:not([data-palette="classic"])) #main:not([hidden]) > .v4-strip {
-  display: flex; align-items: center; gap: 8px; position: fixed; z-index: 9; top: 0; left: 0; right: 0;
+  display: flex; align-items: center; gap: var(--s-2); position: fixed; z-index: 9; top: 0; left: 0; right: 0;
   height: calc(var(--safe-t) + var(--titlebar, 0px) + var(--v4-strip-h)); padding: calc(var(--safe-t) + var(--titlebar, 0px)) 12px 0;
   min-width: 0; overflow: hidden; border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface-1) 82%, transparent); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
 }
-:where(:root:not([data-palette="classic"])) .v4-word { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 26px; min-height: 0; margin-right: 2px; padding: 0 12px 0 2px; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: none; color: var(--text-1); font: 600 15px/1 var(--font-ui); letter-spacing: -.01em; box-shadow: none; }
+:where(:root:not([data-palette="classic"])) .v4-word { display: inline-flex; align-items: center; gap: var(--s-2); flex: none; height: 26px; min-height: 0; margin-right: var(--s-05); padding: 0 var(--s-3) 0 var(--s-05); border: 0; border-right: 1px solid var(--line); border-radius: 0; background: none; color: var(--text-1); font: 600 15px/1 var(--font-ui); letter-spacing: -.01em; box-shadow: none; }
 :where(:root:not([data-palette="classic"])) .v4-word:hover { background: none; color: var(--accent-text); }
-:where(:root:not([data-palette="classic"])) .v4-word .v4-orb:empty + .v4-word-name::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--accent-solid); box-shadow: 0 0 10px var(--acc-glow); vertical-align: 1px; }
-:where(:root:not([data-palette="classic"])) .v4-chips { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
-:where(:root:not([data-palette="classic"])) .v4-chip { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 26px; min-height: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 12.5px; font-weight: 500; white-space: nowrap; box-shadow: none; transition: border-color var(--dur-2) var(--ease-std), color var(--dur-2); }
+:where(:root:not([data-palette="classic"])) .v4-word .v4-orb:empty + .v4-word-name::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: var(--s-2); border-radius: 50%; background: var(--accent-solid); box-shadow: 0 0 10px var(--acc-glow); vertical-align: 1px; }
+:where(:root:not([data-palette="classic"])) .v4-chips { display: flex; align-items: center; gap: var(--s-2); min-width: 0; overflow: hidden; }
+:where(:root:not([data-palette="classic"])) .v4-chip { display: inline-flex; align-items: center; gap: var(--s-2); flex: none; height: 26px; min-height: 0; padding: 0 var(--s-25); border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 12.5px; font-weight: 500; white-space: nowrap; box-shadow: none; transition: border-color var(--dur-2) var(--ease-std), color var(--dur-2); }
 :where(:root:not([data-palette="classic"])) .v4-chip:hover { border-color: color-mix(in srgb, var(--line) 50%, var(--text-3)); background: var(--surface-2); color: var(--text-1); }
 :where(:root:not([data-palette="classic"])) .v4-dot { position: relative; width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--text-3); }
 :where(:root:not([data-palette="classic"])) .v4-chip.live .v4-dot { background: var(--accent-solid); box-shadow: 0 0 8px var(--acc-glow); }
@@ -37,29 +37,29 @@
 :where(:root:not([data-palette="classic"])) .v4-chip.warn .v4-dot { background: var(--warn); }
 @keyframes v4-ping { 0% { transform: scale(.6); opacity: .9; } 80%, 100% { transform: scale(2.2); opacity: 0; } }
 :where(:root:not([data-palette="classic"])) .v4-grow { flex: 1; min-width: 8px; }
-:where(:root:not([data-palette="classic"])) .v4-cmd { display: inline-flex; align-items: center; gap: 8px; flex: none; min-width: 230px; height: 28px; min-height: 0; padding: 0 6px 0 10px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface-2); color: var(--text-3); font-size: 12.5px; font-weight: 400; box-shadow: none; }
+:where(:root:not([data-palette="classic"])) .v4-cmd { display: inline-flex; align-items: center; gap: var(--s-2); flex: none; min-width: 230px; height: 28px; min-height: 0; padding: 0 var(--s-15) 0 var(--s-25); border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface-2); color: var(--text-3); font-size: 12.5px; font-weight: 400; box-shadow: none; }
 :where(:root:not([data-palette="classic"])) .v4-cmd:hover { background: var(--surface-2); color: var(--text-2); border-color: color-mix(in srgb, var(--line) 50%, var(--text-3)); }
 :where(:root:not([data-palette="classic"])) .v4-cmd .ic { width: 14px; height: 14px; }
 :where(:root:not([data-palette="classic"])) .v4-cmd-text { flex: 1; text-align: left; }
-:where(:root:not([data-palette="classic"])) .v4-cmd kbd { font: 11px var(--font-mono); color: var(--text-3); padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface-1); }
+:where(:root:not([data-palette="classic"])) .v4-cmd kbd { font: 11px var(--font-mono); color: var(--text-3); padding: 1px var(--s-15); border: 1px solid var(--line); border-radius: 5px; background: var(--surface-1); }
 :where(:root:not([data-palette="classic"])) .v4-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; min-height: 0; padding: 0; border: 1px solid transparent; border-radius: var(--r-3); background: none; color: var(--text-2); box-shadow: none; }
 :where(:root:not([data-palette="classic"])) .v4-icon:hover, :where(:root:not([data-palette="classic"])) .v4-icon[aria-pressed="true"] { background: var(--surface-3); color: var(--text-1); }
 :where(:root:not([data-palette="classic"])) .v4-icon .ic { width: 16px; height: 16px; }
 /* The native apps: the strip is the window's drag strip; the old title strip paddings go. */
 html.shell:where(:not([data-palette="classic"])) .v4-strip { app-region: drag; -webkit-app-region: drag; }
 html.shell:where(:not([data-palette="classic"])) .v4-strip :is(button, a) { app-region: no-drag; -webkit-app-region: no-drag; }
-html.shell:where(:not([data-palette="classic"])) :is(#chat-head, .side-head) { padding-top: 10px; }
+html.shell:where(:not([data-palette="classic"])) :is(#chat-head, .side-head) { padding-top: var(--s-25); }
 html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 
 /* ---------- sidebar ---------- */
 :where(:root:not([data-palette="classic"])) #sidebar { background: color-mix(in srgb, var(--surface-1) 70%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-right: 1px solid var(--line); }
-:where(:root:not([data-palette="classic"])) .side-head { gap: 10px; padding: 14px 14px 8px; }
-:where(:root:not([data-palette="classic"])) .side-head .brand { gap: 10px; }
+:where(:root:not([data-palette="classic"])) .side-head { gap: var(--s-25); padding: var(--s-35) var(--s-35) var(--s-2); }
+:where(:root:not([data-palette="classic"])) .side-head .brand { gap: var(--s-25); }
 :where(:root:not([data-palette="classic"])) .side-head .brand-name { font: 600 16px var(--font-ui); letter-spacing: -.01em; }
-:where(:root:not([data-palette="classic"])) #new-chat { height: 30px; min-height: 0; padding: 0 12px; border: 0; border-radius: var(--r-3); background: var(--btn-fill); color: var(--on-btn); font-size: 13px; font-weight: 600; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-solid) 30%, transparent) inset, 0 6px 20px -8px var(--acc-glow); }
+:where(:root:not([data-palette="classic"])) #new-chat { height: 30px; min-height: 0; padding: 0 var(--s-3); border: 0; border-radius: var(--r-3); background: var(--btn-fill); color: var(--on-btn); font-size: 13px; font-weight: 600; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-solid) 30%, transparent) inset, 0 6px 20px -8px var(--acc-glow); }
 :where(:root:not([data-palette="classic"])) #new-chat:hover { filter: brightness(1.08); }
-:where(:root:not([data-palette="classic"])) .side-tools { gap: 4px; padding: 0 10px 8px; }
-:where(:root:not([data-palette="classic"])) .side-tools button { height: 26px; min-height: 0; padding: 0 8px; border-color: transparent; background: none; color: var(--text-2); font-size: 12px; box-shadow: none; }
+:where(:root:not([data-palette="classic"])) .side-tools { gap: var(--s-1); padding: 0 var(--s-25) var(--s-2); }
+:where(:root:not([data-palette="classic"])) .side-tools button { height: 26px; min-height: 0; padding: 0 var(--s-2); border-color: transparent; background: none; color: var(--text-2); font-size: 12px; box-shadow: none; }
 :where(:root:not([data-palette="classic"])) .side-tools button:hover { background: var(--surface-3); color: var(--text-1); }
 :where(:root:not([data-palette="classic"])) .side-search input { height: 32px; min-height: 0; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface-0); font-size: 13px; }
 :where(:root:not([data-palette="classic"])) :is(.side-sec-h, .side-go-h) { color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
@@ -74,7 +74,7 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
    stay in the sidebar (on a phone they slid under the bottom bar). */
 :where(:root:not([data-palette="classic"])) #side-nav.more-open { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 /* ---------- conversation header ---------- */
-:where(:root:not([data-palette="classic"])) #chat-head { gap: 12px; padding: 12px 22px; border-bottom: 1px solid var(--line); background: transparent; }
+:where(:root:not([data-palette="classic"])) #chat-head { gap: var(--s-3); padding: var(--s-3) var(--s-6); border-bottom: 1px solid var(--line); background: transparent; }
 :where(:root:not([data-palette="classic"])) #chat-title { font: 600 16px var(--font-ui); letter-spacing: -.01em; }
 :where(:root:not([data-palette="classic"])) #chat-head :is(#conv-settings-btn, .ai-badge) { border-color: var(--line); border-radius: 999px; background: none; color: var(--text-3); font-size: 12px; box-shadow: none; }
 :where(:root:not([data-palette="classic"])) #chat-head #conv-settings-btn:hover { border-color: color-mix(in srgb, var(--line) 50%, var(--text-3)); color: var(--text-1); }
@@ -92,7 +92,7 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 :where(:root:not([data-palette="classic"])) .group-empty { overflow: hidden; color: var(--text-3); text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- composer ---------- */
-:where(:root:not([data-palette="classic"])) #composer { max-width: calc(var(--chat-col, 824px) - 44px); margin: 0 auto 18px; width: calc(100% - 48px); padding: 8px 8px 8px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: none; transition: border-color var(--dur-3), box-shadow var(--dur-3); }
+:where(:root:not([data-palette="classic"])) #composer { max-width: calc(var(--chat-col, 824px) - 44px); margin: 0 auto var(--s-5); width: calc(100% - 48px); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-35); border: 1px solid var(--line); border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: none; transition: border-color var(--dur-3), box-shadow var(--dur-3); }
 /* Fresh pass: the bars above the composer (her activity line, editing, off the record, jobs, files) sit
    in the composer's column, not wider than it. */
 :where(:root:not([data-palette="classic"])) :is(#activity, .editing-bar, .offrecord-bar, .jobs-strip, #attachments) { max-width: calc(var(--chat-col, 824px) - 44px); width: calc(100% - 48px); }
@@ -108,50 +108,57 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 :where(:root:not([data-palette="classic"])) :is(#composer > button.icon, #composer-plus, #composer #send, #composer .send-more, #composer #stop) { height: var(--cmp-h); min-height: 0; margin-top: 0; margin-bottom: 0; align-self: center; }
 :where(:root:not([data-palette="classic"])) :is(#composer > button.icon, #composer-plus) { width: var(--cmp-h); }
 :where(:root:not([data-palette="classic"])) #composer #send { width: var(--cmp-h); }
-:where(:root:not([data-palette="classic"])) #composer #send.busy-send { width: auto; padding: 0 12px 0 10px; border-radius: 10px 0 0 10px; box-shadow: none; }
+:where(:root:not([data-palette="classic"])) #composer #send.busy-send { width: auto; padding: 0 var(--s-3) 0 var(--s-25); border-radius: 10px 0 0 10px; box-shadow: none; }
 :where(:root:not([data-palette="classic"])) #composer .send-more { width: 30px; min-width: 30px; margin-left: 0; border: 0; border-left: 1px solid color-mix(in srgb, var(--on-btn) 28%, transparent); border-radius: 0 10px 10px 0; background: var(--btn-fill); color: var(--on-btn); }
 :where(:root:not([data-palette="classic"])) #composer .send-more:hover { background: color-mix(in srgb, var(--btn-fill) 86%, var(--text-1)); }
 :where(:root:not([data-palette="classic"])) #composer .send-more-wrap { align-self: center; margin-left: calc(-1 * var(--cmp-gap)); }
-:where(:root:not([data-palette="classic"])) #composer #stop { padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 600; line-height: 1; }
+:where(:root:not([data-palette="classic"])) #composer #stop { padding: 0 var(--s-35); border-radius: 10px; font-size: 13px; font-weight: 600; line-height: 1; }
 @media (max-width: 520px) {
-  :where(:root:not([data-palette="classic"])) #composer { --cmp-h: 40px; --cmp-gap: 2px; }
+  :where(:root:not([data-palette="classic"])) #composer { --cmp-h: var(--tap); --cmp-gap: 2px; }
+}
+/* T100 (E4): phone tap targets of 44 px: + Project and Off the record, the chat's settings chip in the
+   folded ⋯ menu, and her status line under her name (a taller hit area below it, the line itself unmoved). */
+@media (max-width: 760px) {
+  :where(:root:not([data-palette="classic"])) .side-tools button { height: var(--tap); }
+  #chat-head .head-chips.folded > button { height: var(--tap); }
+  #chat-head .sara-status { padding: var(--s-15) 0 var(--s-5); margin: calc(-1 * var(--s-15)) 0 calc(-1 * var(--s-5)); }
 }
 
 /* ---------- buttons, inputs, cards (the base look, everywhere) ---------- */
 /* Fresh pass: a visible file picker ("Choose Files") wears the V4 button, not the browser's grey one. */
-:where(:root:not([data-palette="classic"])) input[type="file"]::file-selector-button { height: 32px; margin-right: 10px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-3, 8px); background: var(--surface-2); color: var(--text-1); font: 500 13px var(--font-ui); cursor: pointer; }
+:where(:root:not([data-palette="classic"])) input[type="file"]::file-selector-button { height: 32px; margin-right: var(--s-25); padding: 0 var(--s-3); border: 1px solid var(--line); border-radius: var(--r-3, 8px); background: var(--surface-2); color: var(--text-1); font: 500 13px var(--font-ui); cursor: pointer; }
 :where(:root:not([data-palette="classic"])) input[type="file"]::file-selector-button:hover { background: var(--surface-3); }
 :where(:root:not([data-palette="classic"])) input[type="file"] { color: var(--text-2); font-size: 13px; }
 /* Fresh pass: a button whose icon is followed by bare words ("Off the record", "Review my week") keeps a
    gap between them (the 6 px margin in polish.css misses them: the words are a text node, so the icon is
    the only element child). Zero specificity, so any button with its own layout keeps it. */
-:where(:root:not([data-palette="classic"]) button:has(> svg.ic:first-child:only-child)) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+:where(:root:not([data-palette="classic"]) button:has(> svg.ic:first-child:only-child)) { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-15); }
 :where(:root:not([data-palette="classic"])) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):focus-visible { border-color: var(--accent-solid); box-shadow: 0 0 0 3px var(--accent-soft), 0 0 18px -6px var(--acc-glow); outline: none; }
-:where(:root:not([data-palette="classic"])) .hp-sec { border: 1px solid var(--line); border-radius: 14px; background: var(--glass); padding: 12px 14px; }
+:where(:root:not([data-palette="classic"])) .hp-sec { border: 1px solid var(--line); border-radius: 14px; background: var(--glass); padding: var(--s-3) var(--s-35); }
 :where(:root:not([data-palette="classic"])) .hp-h { color: var(--text-3); font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
 :where(:root:not([data-palette="classic"])) .hp-link { color: var(--accent-text); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 :where(:root:not([data-palette="classic"])) .her-panel.mode-side { background: color-mix(in srgb, var(--surface-1) 55%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-left: 1px solid var(--line); }
 
 /* ---------- At a glance (her panel, 1180 px and wider) ---------- */
 @media (min-width: 1180px) {
-  :where(:root:not([data-palette="classic"])) .her-panel.mode-side .v4-glance { display: grid; gap: 10px; }
+  :where(:root:not([data-palette="classic"])) .her-panel.mode-side .v4-glance { display: grid; gap: var(--s-25); }
 }
 :where(:root:not([data-palette="classic"])) .v4-glance-h { margin: 0; }
 :where(:root:not([data-palette="classic"])) .v4-glance-h .hp-fold { width: 100%; justify-content: space-between; }
-:where(:root:not([data-palette="classic"])) .v4-glance-body { display: grid; gap: 10px; }
+:where(:root:not([data-palette="classic"])) .v4-glance-body { display: grid; gap: var(--s-25); }
 :where(:root:not([data-palette="classic"])) .v4-glance-body[hidden] { display: none; }
-:where(:root:not([data-palette="classic"])) .v4-card { border: 1px solid var(--line); border-radius: 14px; background: var(--glass); padding: 12px 14px; }
+:where(:root:not([data-palette="classic"])) .v4-card { border: 1px solid var(--line); border-radius: 14px; background: var(--glass); padding: var(--s-3) var(--s-35); }
 :where(:root:not([data-palette="classic"])) .v4-card[hidden] { display: none; }
-:where(:root:not([data-palette="classic"])) .v4-card h4 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 2px; color: var(--text-3); font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+:where(:root:not([data-palette="classic"])) .v4-card h4 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 var(--s-05); color: var(--text-3); font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
 :where(:root:not([data-palette="classic"])) .v4-big { font-size: 24px; font-weight: 600; letter-spacing: -.02em; color: var(--text-1); }
 :where(:root:not([data-palette="classic"])) .v4-muted { margin: 0; color: var(--text-3); font-size: 12px; }
-:where(:root:not([data-palette="classic"])) .v4-spark { display: block; width: 100%; height: 46px; margin-top: 6px; }
+:where(:root:not([data-palette="classic"])) .v4-spark { display: block; width: 100%; height: 46px; margin-top: var(--s-15); }
 :where(:root:not([data-palette="classic"])) .v4-spark svg { display: block; width: 100%; height: 100%; }
 :where(:root:not([data-palette="classic"])) .v4-spark[hidden] { display: none; }
 :where(:root:not([data-palette="classic"])) .v4-spark-line { fill: none; stroke: var(--accent-solid); stroke-width: 1.6; }
 :where(:root:not([data-palette="classic"])) .v4-spark-area { fill: var(--acc-haze); stroke: none; }
 :where(:root:not([data-palette="classic"])) .v4-workers { display: grid; }
-:where(:root:not([data-palette="classic"])) .v4-worker { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; width: 100%; min-height: 0; padding: 7px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--text-2); font-size: 12.5px; font-weight: 400; text-align: left; box-shadow: none; }
+:where(:root:not([data-palette="classic"])) .v4-worker { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-1) var(--s-2); width: 100%; min-height: 0; padding: var(--s-2) 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--text-2); font-size: 12.5px; font-weight: 400; text-align: left; box-shadow: none; }
 :where(:root:not([data-palette="classic"])) .v4-worker:first-child { border-top: 0; }
 :where(:root:not([data-palette="classic"])) .v4-worker.on { color: var(--text-1); }
 :where(:root:not([data-palette="classic"])) .v4-worker:hover { background: none; color: var(--text-1); }
@@ -163,13 +170,13 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 @keyframes v4-work { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
 /* V4b fills #v4-mem-slot with the memory map; until then the card waits out of sight. */
 :where(:root:not([data-palette="classic"])) #v4-g-mem:has(.v4-mem-slot:empty) { display: none; }
-:where(:root:not([data-palette="classic"])) .v4-kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; margin: 6px 0 0; color: var(--text-2); font-size: 12.5px; }
+:where(:root:not([data-palette="classic"])) .v4-kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-1) var(--s-2); margin: var(--s-15) 0 0; color: var(--text-2); font-size: 12.5px; }
 :where(:root:not([data-palette="classic"])) .v4-kv dt { margin: 0; }
 /* V4c: one Today card. While the glance shows, her panel's next-three list sits in this card
    (web/v4.js placeToday) and the panel's own Today section steps aside. */
 #hp-today.v4-merged { display: none; }
-:where(:root:not([data-palette="classic"])) #v4-g-today.v4-has-next .hp-list { margin: 8px -6px 0; padding-top: 6px; border-top: 1px solid var(--line); }
-:where(:root:not([data-palette="classic"])) #v4-g-today .hp-row { padding-block: 5px; font-size: 12.5px; }
+:where(:root:not([data-palette="classic"])) #v4-g-today.v4-has-next .hp-list { margin: var(--s-2) -6px 0; padding-top: var(--s-15); border-top: 1px solid var(--line); }
+:where(:root:not([data-palette="classic"])) #v4-g-today .hp-row { padding-block: var(--s-15); font-size: 12.5px; }
 :where(:root:not([data-palette="classic"])) .v4-kv dd { max-width: 170px; min-width: 0; margin: 0; overflow: hidden; color: var(--text-1); font-weight: 600; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- the command bar: results beside a live preview ---------- */
@@ -177,18 +184,18 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 :where(:root:not([data-palette="classic"])) .cmd-res { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); flex: 1; min-height: 240px; overflow: hidden; }
 :where(:root:not([data-palette="classic"])) .cmd-res .cmd-list { border-right: 1px solid var(--line); }
 :where(:root:not([data-palette="classic"])) .cmd-item[aria-selected="true"] { background: var(--accent-soft); box-shadow: none; }
-:where(:root:not([data-palette="classic"])) .cmd-pv { display: block; min-width: 0; overflow-y: auto; padding: 16px 18px; color: var(--text-2); font-size: 13px; }
-:where(:root:not([data-palette="classic"])) .cmd-pv h5 { margin: 0 0 6px; color: var(--text-1); font-size: 14px; font-weight: 600; }
-:where(:root:not([data-palette="classic"])) .cmd-pv p { margin: 0 0 8px; }
-:where(:root:not([data-palette="classic"])) .cmd-pv .pv-kind { display: inline-block; margin-bottom: 10px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-3); font-size: 11px; }
-:where(:root:not([data-palette="classic"])) .cmd-pv .pv-change { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 10px; }
-:where(:root:not([data-palette="classic"])) .cmd-pv :is(.pv-from, .pv-to) { padding: 3px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text-2); }
+:where(:root:not([data-palette="classic"])) .cmd-pv { display: block; min-width: 0; overflow-y: auto; padding: var(--s-4) var(--s-5); color: var(--text-2); font-size: 13px; }
+:where(:root:not([data-palette="classic"])) .cmd-pv h5 { margin: 0 0 var(--s-15); color: var(--text-1); font-size: 14px; font-weight: 600; }
+:where(:root:not([data-palette="classic"])) .cmd-pv p { margin: 0 0 var(--s-2); }
+:where(:root:not([data-palette="classic"])) .cmd-pv .pv-kind { display: inline-block; margin-bottom: var(--s-25); padding: 1px var(--s-2); border: 1px solid var(--line); border-radius: 999px; color: var(--text-3); font-size: 11px; }
+:where(:root:not([data-palette="classic"])) .cmd-pv .pv-change { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: var(--s-15) 0 var(--s-25); }
+:where(:root:not([data-palette="classic"])) .cmd-pv :is(.pv-from, .pv-to) { padding: var(--s-1) var(--s-25); border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text-2); }
 :where(:root:not([data-palette="classic"])) .cmd-pv .pv-to { border-color: var(--acc-line); background: var(--accent-soft); color: var(--text-1); font-weight: 600; }
 :where(:root:not([data-palette="classic"])) .cmd-pv .pv-arrow { color: var(--text-3); }
-:where(:root:not([data-palette="classic"])) .cmd-pv .pv-kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; margin: 6px 0 10px; }
+:where(:root:not([data-palette="classic"])) .cmd-pv .pv-kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-1) var(--s-25); margin: var(--s-15) 0 var(--s-25); }
 :where(:root:not([data-palette="classic"])) .cmd-pv .pv-kv :is(dt, dd) { margin: 0; }
 :where(:root:not([data-palette="classic"])) .cmd-pv .pv-kv dd { color: var(--text-1); font-weight: 600; font-variant-numeric: tabular-nums; }
-:where(:root:not([data-palette="classic"])) .cmd-pv .pv-foot { margin-top: 14px; color: var(--text-3); font-size: 12px; }
+:where(:root:not([data-palette="classic"])) .cmd-pv .pv-foot { margin-top: var(--s-35); color: var(--text-3); font-size: 12px; }
 
 /* 3.0.3 (owner decision): one search entry and one her-panel toggle. Wider screens: the top bar's
    "Ask or do anything" is the search (the sidebar's search box and the header's search icon go) and the
@@ -205,16 +212,16 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 @media (max-width: 760px) {
   :where(:root:not([data-palette="classic"])) { --v4-strip-h: 36px; }
   :where(:root:not([data-palette="classic"])) :is(.v4-cmd-text, .v4-cmd kbd, #v4-glance-btn, #v4-settings, .v4-word-name) { display: none; }
-  :where(:root:not([data-palette="classic"])) .v4-cmd { min-width: 0; width: 32px; padding: 0 8px; }
+  :where(:root:not([data-palette="classic"])) .v4-cmd { min-width: 0; width: 32px; padding: 0 var(--s-2); }
   :where(:root:not([data-palette="classic"])) .v4-word { display: none; }
   :where(:root:not([data-palette="classic"])) .v4-chip:nth-child(n+3) { display: none; }
   :where(:root:not([data-palette="classic"])) .v4-chips { overflow-x: auto; scrollbar-width: none; }
-  :where(:root:not([data-palette="classic"])) .v4-chip { height: 24px; padding: 0 8px; font-size: 12px; }
+  :where(:root:not([data-palette="classic"])) .v4-chip { height: 24px; padding: 0 var(--s-2); font-size: 12px; }
   html:not(.v4-has-chips):where(:not([data-palette="classic"])) #main:not([hidden]) > .v4-strip { display: none; }
   html:not(.v4-has-chips):where(:not([data-palette="classic"])) #main:not([hidden]) { padding-top: var(--safe-t); }
   :where(:root:not([data-palette="classic"])) #composer { width: calc(100% - 16px); margin-bottom: max(8px, var(--safe-b)); }
   :where(:root:not([data-palette="classic"])) :is(#activity, .editing-bar, .offrecord-bar, .jobs-strip, #attachments) { width: calc(100% - 16px); }
-  :where(:root:not([data-palette="classic"])) #chat-head { gap: 6px; padding: 10px 12px; }
+  :where(:root:not([data-palette="classic"])) #chat-head { gap: var(--s-15); padding: var(--s-25) var(--s-3); }
   :where(:root:not([data-palette="classic"])) .cmd-res { grid-template-columns: minmax(0, 1fr); }
   :where(:root:not([data-palette="classic"])) .cmd-pv { display: none; }
 }
@@ -222,7 +229,7 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
    words stay for screen readers and in the title; the chat's AI notice is unchanged). */
 @media (max-width: 480px) {
   /* :not(#_) outweighs the header rule above, whose :is() carries an id. */
-  :where(:root:not([data-palette="classic"])) #chat-head .ai-badge:not(#_) { gap: 0; padding: 0 8px; font-size: 0; }
+  :where(:root:not([data-palette="classic"])) #chat-head .ai-badge:not(#_) { gap: 0; padding: 0 var(--s-2); font-size: 0; }
   :where(:root:not([data-palette="classic"])) #chat-head .ai-badge::before { content: "AI"; font-size: 11px; font-weight: 600; letter-spacing: .04em; }
   :where(:root:not([data-palette="classic"])):lang(de) #chat-head .ai-badge::before { content: "KI"; }
   :where(:root:not([data-palette="classic"])):is(:lang(es), :lang(fr), :lang(it), :lang(pt)) #chat-head .ai-badge::before { content: "IA"; }
@@ -250,48 +257,48 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 /* Today: a folded "Try something new" list stays hidden (its grid would show it again). */
 :root #td-try-list[hidden] { display: none; }
 /* 3.49.1: why this device was signed out, above the sign-in field. */
-#login-why { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--warn); border-radius: 6px; background: color-mix(in srgb, var(--warn) 10%, transparent); }
+#login-why { margin: 0 0 var(--s-25); padding: var(--s-2) var(--s-3); border-left: 3px solid var(--warn); border-radius: 6px; background: color-mix(in srgb, var(--warn) 10%, transparent); }
 #login-why[hidden] { display: none; }
 /* T61: with more than one companion, her face at the bottom left opens the companion list, upward. */
 .side-foot-row { position: relative; }
 .side-companion-menu { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; }
 .side-companion-menu button.ghost + button.ghost { border-top: 0; margin-top: 0; }
-#open-sara.many .side-her::after { content: "\2303"; margin-left: 6px; font-size: 0.8em; opacity: 0.6; }
+#open-sara.many .side-her::after { content: "\2303"; margin-left: var(--s-15); font-size: 0.8em; opacity: 0.6; }
 /* T62: on a second companion, whose model and tool choices a page shows (web/own-choices.js). */
-.own-choices { margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid var(--accent-solid); border-radius: 4px; background: var(--accent-soft); }
+.own-choices { margin: 0 0 var(--s-25); padding: var(--s-15) var(--s-25); border-left: 3px solid var(--accent-solid); border-radius: 4px; background: var(--accent-soft); }
 /* T62: "What {name} may use" on the mail and Google pages, while another companion is open. */
-.cacc-block { margin: 12px 0; padding: 4px 12px 8px; border: 1px solid var(--line); border-radius: 10px; }
-.cacc-block .cacc-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
-.cacc-block .cacc-share { margin: 6px 0 10px; }
-.cacc-block .cacc-what { margin: 4px 0 2px; font-weight: 600; }
+.cacc-block { margin: var(--s-3) 0; padding: var(--s-1) var(--s-3) var(--s-2); border: 1px solid var(--line); border-radius: 10px; }
+.cacc-block .cacc-row { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-1) 0; }
+.cacc-block .cacc-share { margin: var(--s-15) 0 var(--s-25); }
+.cacc-block .cacc-what { margin: var(--s-1) 0 var(--s-05); font-weight: 600; }
 
 /* T63 (owner, 2026-11-28): the one model control, in the message box (web/chat-model.js). Wide screens:
    the text gets the whole first row and a quiet chip sits next to + in the row under it (so it never
    narrows the text or pushes the icons). Phones (760 px and narrower): no chip and the row stays as it
    was; the + menu's first item opens the same picker. */
 .cmp-model-wrap { display: flex; flex: 1 1 0; min-width: 0; align-items: center; }
-.cmp-model { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: min(240px, 100%); height: 28px; padding: 0 6px 0 10px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text-2); font: 500 12.5px/1 var(--font-ui, inherit); cursor: pointer; }
+.cmp-model { display: inline-flex; align-items: center; gap: var(--s-1); min-width: 0; max-width: min(240px, 100%); height: 28px; padding: 0 var(--s-15) 0 var(--s-25); border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text-2); font: 500 12.5px/1 var(--font-ui, inherit); cursor: pointer; }
 .cmp-model[hidden], .cmp-model-item[hidden], .cmp-model-pop[hidden] { display: none; }
 .cmp-model:hover, .cmp-model.on { background: var(--surface-3); color: var(--text-1); }
 .cmp-model:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 1px; }
 .cmp-model.set { color: var(--text-1); }
 .cmp-model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-model svg.ic { flex: none; width: 14px; height: 14px; opacity: 0.7; }
-.cmp-model-pop { top: auto; right: auto; left: 8px; bottom: calc(100% + 10px); z-index: 45; display: flex; flex-direction: column; width: min(340px, calc(100vw - 32px)); max-height: min(60vh, 440px); padding: 6px; }
+.cmp-model-pop { top: auto; right: auto; left: 8px; bottom: calc(100% + 10px); z-index: 45; display: flex; flex-direction: column; width: min(340px, calc(100vw - 32px)); max-height: min(60vh, 440px); padding: var(--s-15); }
 /* A long list over the chat reads better on a solid sheet than on glass. */
 #composer > #cmp-model-pop { background: var(--surface-1); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .cmp-model-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.cmp-model-pop .pop-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: var(--r-control, 8px); background: none; color: var(--text-1); font-size: 13.5px; text-align: left; }
+.cmp-model-pop .pop-item { display: flex; align-items: center; justify-content: space-between; gap: var(--s-25); width: 100%; min-height: 36px; padding: var(--s-15) var(--s-25); border: 0; border-radius: var(--r-control, 8px); background: none; color: var(--text-1); font-size: 13.5px; text-align: left; }
 .cmp-model-pop .pop-item[hidden], .cmp-model-group[hidden] { display: none; }
 .cmp-model-pop .pop-item:hover, .cmp-model-pop .pop-item:focus-visible { background: var(--surface-3); outline: none; }
 .cmp-model-pop .pop-item[aria-checked="true"] { background: var(--accent-soft); font-weight: 600; }
 .cmp-model-opt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-model-opt-sub { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
-.cmp-model-group { padding: 10px 10px 4px; color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
-.cmp-model-find { flex: none; height: 32px; margin: 2px 2px 6px; }
-.cmp-model-note { flex: none; margin: 6px 10px 2px; }
+.cmp-model-group { padding: var(--s-25) var(--s-25) var(--s-1); color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.cmp-model-find { flex: none; height: 32px; margin: var(--s-05) var(--s-05) var(--s-15); }
+.cmp-model-note { flex: none; margin: var(--s-15) var(--s-25) var(--s-05); }
 @media (min-width: 761px) {
-  #composer { flex-wrap: wrap; row-gap: 2px; }
+  #composer { flex-wrap: wrap; row-gap: var(--s-05); }
   #composer > textarea#input { flex: 1 0 100%; }
   .cmp-model-item { display: none; }
   /* + now starts the bottom row: its menu opens on that side. */
@@ -300,7 +307,7 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
 /* T77: on a phone, while she works (Stop shows) and you type, the text gets the whole first row:
    Stop and the split Send beside it squeezed it to a sliver, and its cursor slid out of sight. */
 @media (max-width: 760px) {
-  #composer:has(#stop:not([hidden])):has(#input:not(:placeholder-shown)) { flex-wrap: wrap; row-gap: 2px; }
+  #composer:has(#stop:not([hidden])):has(#input:not(:placeholder-shown)) { flex-wrap: wrap; row-gap: var(--s-05); }
   #composer:has(#stop:not([hidden])):has(#input:not(:placeholder-shown)) > textarea#input { flex: 1 0 100%; }
   #composer:has(#stop:not([hidden])):has(#input:not(:placeholder-shown)) > .plus-wrap { margin-right: auto; }
 }
@@ -310,18 +317,18 @@ html.shell:where(:not([data-palette="classic"])) .shell-drag { display: none; }
   .cmp-model-pop .pop-item { min-height: 44px; }
 }
 /* 2026-11-28: Relationship, Romantic and sexual exclusivity (web/exclusivity.js). */
-.excl { margin: 16px 0 8px; }
-.excl-modes .row, .excl-comps .row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
-.excl-lists { margin: 6px 0 0 24px; }
-.excl-ids { list-style: none; margin: 4px 0; padding: 0; }
-.excl-id { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
+.excl { margin: var(--s-4) 0 var(--s-2); }
+.excl-modes .row, .excl-comps .row { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-1) 0; }
+.excl-lists { margin: var(--s-15) 0 0 var(--s-6); }
+.excl-ids { list-style: none; margin: var(--s-1) 0; padding: 0; }
+.excl-id { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-05) 0; }
 
 /* T65: her look now, at the top of the Look page. */
-.look-now { display: flex; gap: 12px; align-items: flex-start; margin: 8px 0 12px; }
+.look-now { display: flex; gap: var(--s-3); align-items: flex-start; margin: var(--s-2) 0 var(--s-3); }
 .look-now > img { width: 96px; height: 96px; flex: none; object-fit: cover; border-radius: 14px; }
 .look-now-text { min-width: 0; }
-.look-now-text h3 { margin: 0 0 4px; }
-.look-now-text p { margin: 2px 0; }
+.look-now-text h3 { margin: 0 0 var(--s-1); }
+.look-now-text p { margin: var(--s-05) 0; }
 
 /* 3.52 Alive look: her videos over her portrait (web/her-face.js). A card covers its picture (round);
    her page and the call fill their stage. The rig (.living-canvas, z-index 1) draws underneath. */
@@ -349,33 +356,33 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
   .video-call.alive-on #call-presence.vc-presence { aspect-ratio: 3 / 4; width: min(94vw, calc((100dvh - 300px) * .75)); }
 }
 /* 3.52 "Alive look" P5 (web/alive-card.js): the Look page's card "Her moving pictures". */
-.alive-card { margin: 4px 0 16px; padding: 12px 14px; border: 1px solid var(--hairline, var(--line)); border-radius: var(--r-card, 14px); background: var(--surface-1, transparent); }
-.alive-card h3 { margin: 0 0 6px; }
-.alive-card p { margin: 4px 0; }
-.alive-engines { border: 0; margin: 6px 0; padding: 0; min-width: 0; }
-.alive-engines legend { padding: 0; margin-bottom: 2px; }
-.alive-engines .row, .alive-card > .row { display: flex; gap: 8px; align-items: center; margin: 2px 0; }
-.alive-confirm { margin: 8px 0; padding: 10px 12px; border-radius: var(--r-control, 10px); border: 1px solid var(--warn); }
+.alive-card { margin: var(--s-1) 0 var(--s-4); padding: var(--s-3) var(--s-35); border: 1px solid var(--hairline, var(--line)); border-radius: var(--r-card, 14px); background: var(--surface-1, transparent); }
+.alive-card h3 { margin: 0 0 var(--s-15); }
+.alive-card p { margin: var(--s-1) 0; }
+.alive-engines { border: 0; margin: var(--s-15) 0; padding: 0; min-width: 0; }
+.alive-engines legend { padding: 0; margin-bottom: var(--s-05); }
+.alive-engines .row, .alive-card > .row { display: flex; gap: var(--s-2); align-items: center; margin: var(--s-05) 0; }
+.alive-confirm { margin: var(--s-2) 0; padding: var(--s-25) var(--s-3); border-radius: var(--r-control, 10px); border: 1px solid var(--warn); }
 #alive-msg[data-kind="error"] { color: var(--danger); }
 #alive-msg[data-kind="warn"] { color: var(--warn); }
 #alive-msg[data-kind="ok"] { color: var(--success); }
-.alive-items { margin: 6px 0; padding-left: 18px; }
+.alive-items { margin: var(--s-15) 0; padding-left: var(--s-5); }
 .alive-items li[data-state="failed"] { color: var(--danger); }
 .alive-items li[data-state="done"] { color: var(--text-2, inherit); }
 .alive-items li[data-state="making"] { font-weight: 600; }
-.alive-auto-row { display: block; margin: 8px 0 4px; }
+.alive-auto-row { display: block; margin: var(--s-2) 0 var(--s-1); }
 /* T76: Settings → You → Your day (web/my-day.js). */
 .md-week-wrap { overflow-x: auto; }
 .md-week { border-collapse: collapse; font-size: 0.9em; }
-.md-week th, .md-week td { padding: 2px 6px; text-align: left; white-space: nowrap; }
+.md-week th, .md-week td { padding: var(--s-05) var(--s-15); text-align: left; white-space: nowrap; }
 .md-week input[type="time"] { width: auto; }
 /* T77: Suggest my next message (web/next-ask.js). Computers: greyed in the empty box, on one line. */
 #composer #input.next-ask-on::placeholder { color: var(--text-3); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Phones and tablets: a chip above the box; a tap puts it in the box (it is never sent by the tap). */
-.next-ask-chip { display: flex; align-items: center; gap: 6px; max-width: 780px; margin: 0 auto 6px; width: calc(100% - 48px); }
+.next-ask-chip { display: flex; align-items: center; gap: var(--s-15); max-width: 780px; margin: 0 auto var(--s-15); width: calc(100% - 48px); }
 .next-ask-chip[hidden] { display: none; }
 .next-ask-chip .next-ask-label { flex: none; }
-.next-ask-chip .next-ask-use { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; min-height: 40px; padding: 6px 12px; border: 1px dashed var(--line); border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-size: 13.5px; font-style: italic; text-align: left; }
+.next-ask-chip .next-ask-use { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; min-height: 40px; padding: var(--s-15) var(--s-3); border: 1px dashed var(--line); border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-size: 13.5px; font-style: italic; text-align: left; }
 .next-ask-chip .next-ask-use:hover, .next-ask-chip .next-ask-use:focus-visible { color: var(--text-1); border-color: var(--acc-line); }
 .next-ask-chip .next-ask-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .next-ask-chip .next-ask-close { flex: none; width: 40px; height: 40px; }
@@ -383,15 +390,38 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
   .next-ask-chip { width: calc(100% - 16px); }
 }
 /* T70 (F11, web/token-recovery.js): "Lost your token?", the recovery codes, the reset notice. */
-.recover-box { display: grid; gap: 8px; margin: 4px 0 8px; text-align: left; }
-.recover-box p { margin: 6px 0; }
-.rec-codes { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-control, 10px); background: var(--surface-1, transparent); }
-.rec-codes-list { margin: 6px 0; padding-left: 28px; font-family: var(--font-mono, monospace); font-size: 14px; columns: 2 12em; user-select: all; }
-.rec-codes-list li { margin: 2px 0; }
-.td-recovery { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1, transparent); }
-.td-recovery p { margin: 4px 0; }
-.su-recovery { margin: 12px 0; }
-.rec-box { margin: 12px 0; }
-.rec-notice { position: fixed; left: 50%; top: calc(12px + var(--safe-t, 0px)); transform: translateX(-50%); z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; max-width: min(640px, calc(100vw - 24px)); padding: 12px 14px; background: var(--surface-2); color: var(--text-1); border: 1px solid var(--warn); border-radius: 8px; box-shadow: var(--elev-2); font-size: 14px; }
+.recover-box { display: grid; gap: var(--s-2); margin: var(--s-1) 0 var(--s-2); text-align: left; }
+.recover-box p { margin: var(--s-15) 0; }
+.rec-codes { margin: var(--s-2) 0; padding: var(--s-25) var(--s-3); border: 1px solid var(--line); border-radius: var(--r-control, 10px); background: var(--surface-1, transparent); }
+.rec-codes-list { margin: var(--s-15) 0; padding-left: var(--s-7); font-family: var(--font-mono, monospace); font-size: 14px; columns: 2 12em; user-select: all; }
+.rec-codes-list li { margin: var(--s-05) 0; }
+.td-recovery { margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1, transparent); }
+.td-recovery p { margin: var(--s-1) 0; }
+.su-recovery { margin: var(--s-3) 0; }
+.rec-box { margin: var(--s-3) 0; }
+.rec-notice { position: fixed; left: 50%; top: calc(12px + var(--safe-t, 0px)); transform: translateX(-50%); z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); max-width: min(640px, calc(100vw - 24px)); padding: var(--s-3) var(--s-35); background: var(--surface-2); color: var(--text-1); border: 1px solid var(--warn); border-radius: 8px; box-shadow: var(--elev-2); font-size: 14px; }
 .rec-notice > span { flex: 1 1 260px; }
 .rec-notice .claimed-token { flex: 1 1 100%; margin: 0; }
+/* T96 (F2, web/model-checkup.js): the model check-up dialog. */
+.checkup-dialog { display: grid; gap: 10px; min-width: 0; max-width: 640px; }
+.checkup-dialog .route-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.checkup-dialog .route-row select { flex: 1 1 12rem; min-width: 0; width: auto; }
+.ck-plan { display: grid; gap: 4px; padding: 8px 12px; border-radius: var(--r-control, 10px); background: var(--surface-2); }
+.ck-plan p { margin: 0; overflow-wrap: anywhere; }
+.ck-plan .ck-paid { color: var(--warn); font-weight: 600; }
+.ck-report { display: grid; gap: 8px; min-width: 0; }
+.ck-report:empty { display: none; }
+.ck-report p { margin: 0; }
+.ck-head { font-weight: 600; overflow-wrap: anywhere; }
+.ck-lines { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ck-lines li { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-control, 10px); background: var(--surface-1, transparent); }
+.ck-lines .ck-mark { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 13px; font-weight: 700; }
+.ck-lines .ck-good .ck-mark { background: var(--success-soft); color: var(--success); }
+.ck-lines .ck-weak { border-color: var(--warn); }
+.ck-lines .ck-weak .ck-mark { background: var(--warn-soft); color: var(--warn); }
+.ck-lines .ck-note .ck-mark { background: var(--surface-2); color: var(--text-2); }
+.ck-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-left: 3px solid var(--acc-line); background: var(--surface-2); border-radius: 0 var(--r-control, 10px) var(--r-control, 10px) 0; }
+.ck-suggest > span { flex: 1 1 260px; }
+.ck-list { margin: 6px 0 0; padding-left: 18px; }
+.ck-list li { margin: 4px 0; }
+.ck-list button { overflow-wrap: anywhere; text-align: left; }

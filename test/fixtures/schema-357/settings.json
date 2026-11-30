@@ -1,0 +1,18 @@
+{
+  "providers": [],
+  "deviceApproval": {
+    "on": true
+  },
+  "skillSaveDefault": "auto",
+  "adultMode": {
+    "on": false
+  },
+  "ownerName": "Fixture Owner",
+  "timeZone": "Europe/Berlin",
+  "language": "de",
+  "shellNetwork": false,
+  "historyBudgetChars": 54321,
+  "modelAutoSwitch": false,
+  "checklistHidden": true,
+  "setupDone": true
+}

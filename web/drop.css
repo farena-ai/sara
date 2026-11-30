@@ -6,7 +6,7 @@
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--s-6);
   background: color-mix(in srgb, var(--surface-0) 72%, transparent);
   backdrop-filter: blur(2px);
   pointer-events: none;
@@ -15,11 +15,11 @@
 #drop-overlay .drop-box {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s-2);
   align-items: center;
   max-width: 520px;
   width: 100%;
-  padding: 40px 28px;
+  padding: var(--s-10) var(--s-7);
   border: 2px dashed var(--accent);
   border-radius: 18px;
   background: var(--surface-2);
@@ -29,9 +29,9 @@
 #drop-overlay .drop-title { font-size: 1.35rem; }
 #drop-overlay .drop-sub { opacity: 0.8; font-size: 0.92rem; }
 
-.pc-save { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pc-save { display: inline-flex; flex-wrap: wrap; gap: var(--s-15); align-items: center; }
 .pc-save .pc-saved { font-size: 0.86rem; opacity: 0.85; }
-.file-chips .pc-save { margin: 2px 0 6px; }
+.file-chips .pc-save { margin: var(--s-05) 0 var(--s-15); }
 .doc-card-actions .pc-save { flex-basis: 100%; }
 .doc-card[draggable="true"] { cursor: grab; }
 
@@ -41,10 +41,10 @@
   bottom: 18px;
   z-index: 9001;
   display: flex;
-  gap: 8px;
+  gap: var(--s-2);
   align-items: center;
   max-width: min(520px, calc(100vw - 36px));
-  padding: 10px 12px 10px 16px;
+  padding: var(--s-25) var(--s-3) var(--s-25) var(--s-4);
   border-radius: 12px;
   background: var(--surface-3);
   color: var(--text-1);
@@ -53,4 +53,4 @@
 #pc-toast[hidden] { display: none; }
 #pc-toast .pc-toast-text { flex: 1; }
 
-.dk-save-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dk-save-row { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }

@@ -20,6 +20,7 @@ import { en } from './i18n.ts';
 import { isLanHost, isLoopbackHost, netFetch } from './net-guard.ts';
 import { sniffImage } from './uploads.ts';
 import type { Vault } from './vault.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const MSG = {
   textChars: 4000,
@@ -216,6 +217,17 @@ export interface MessengerOptions {
   fetch?: (url: string, init: RequestInit) => Promise<Response>;
 }
 
+/** D1: Sara-to-Sara messages (messages.db) (versioned: src/db-schema.ts). */
+const MESSAGES_SCHEMA = defineSchema('messages', 1, (db) => {
+  db.exec(SCHEMA);
+  // T4: columns added after S9a (older databases get them here).
+  const has = (t: string, c: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).some((r) => r.name === c);
+  if (!has('pm_chats', 'notify')) db.exec('ALTER TABLE pm_chats ADD COLUMN notify TEXT');
+  if (!has('pm_messages', 'mention')) db.exec('ALTER TABLE pm_messages ADD COLUMN mention INTEGER NOT NULL DEFAULT 0');
+  // LINKAWARE: the other side's companion name and the name they had before a rename (kept 30 days).
+  for (const c of ['companion', 'former', 'former_at']) if (!has('pm_links', c)) db.exec(`ALTER TABLE pm_links ADD COLUMN ${c} TEXT`);
+});
+
 export class Messenger {
   readonly #db: DatabaseSync;
   readonly #vault: Vault;
@@ -237,13 +249,7 @@ export class Messenger {
   constructor(o: MessengerOptions) {
     this.#db = new DatabaseSync(join(o.dataDir, 'messages.db'));
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
-    this.#db.exec(SCHEMA);
-    // T4: columns added after S9a (older databases get them here).
-    const has = (t: string, c: string) => (this.#db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).some((r) => r.name === c);
-    if (!has('pm_chats', 'notify')) this.#db.exec('ALTER TABLE pm_chats ADD COLUMN notify TEXT');
-    if (!has('pm_messages', 'mention')) this.#db.exec('ALTER TABLE pm_messages ADD COLUMN mention INTEGER NOT NULL DEFAULT 0');
-    // LINKAWARE: the other side's companion name and the name they had before a rename (kept 30 days).
-    for (const c of ['companion', 'former', 'former_at']) if (!has('pm_links', c)) this.#db.exec(`ALTER TABLE pm_links ADD COLUMN ${c} TEXT`);
+    ensureSchema(this.#db, MESSAGES_SCHEMA);
     this.#vault = o.vault;
     this.#now = o.now ?? (() => new Date());
     this.#name = o.name ?? (() => '');

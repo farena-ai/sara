@@ -52,7 +52,8 @@ test('V2 header: one chat-settings chip (mode · workspace), and the context rin
   assert.match(app, /function setConvSummary\(full, chip\) \{\s*\$\('#conv-summary'\)\.replaceChildren\(el\('span', 'cs-full', full\), el\('span', 'cs-chip', chip \?\? full\)\);/);
   // 3.3.0: the chip names the folder only when it matters (coding, or not the main folder). T63: never
   // the model (it is chosen and shown in the message box); with nothing to name it says Chat settings.
-  assert.match(app, /const words = \[c\.mode === 'coding' \? t\('Coding'\) : '', folder \? ws : ''\]\.filter\(Boolean\)\.join\(' · '\) \|\| t\('Chat settings'\);\n\s*setConvSummary\(words, words\);/);
+  // T101 (C3): a chat's own thinking level joins it only when it differs from everywhere else.
+  assert.match(app, /const words = \[c\.mode === 'coding' \? t\('Coding'\) : '', folder \? ws : '', ownThink\]\.filter\(Boolean\)\.join\(' · '\) \|\| t\('Chat settings'\);\n\s*setConvSummary\(words, words\);/);
   assert.doesNotMatch(app, /\$\('#conv-summary'\)\.textContent =/, 'one place builds the chip');
   const look = web('look.css');
   const v2 = look.slice(look.indexOf('/* ---------- V2 '));

@@ -6,8 +6,9 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Role } from './providers/types.ts';
 import { StartupError } from './settings.ts';
 import { SOURCE_NAME, type HistorySource } from './history-import/types.ts';
-import { installSessionHandoffSchema } from './session-handoffs.ts';
-import { installSharedSceneSchema } from './shared-scenes.ts';
+import { installSessionHandoffSchema, installSessionRoomInvalidation } from './session-handoffs.ts';
+import { installSceneRoomInvalidation, installSharedSceneSchema } from './shared-scenes.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /** Phase 51: conversations brought in from another assistant's export live on these channels. */
 export const isImportChannel = (channel: string): boolean => channel.startsWith('import-');
@@ -301,6 +302,14 @@ END;`);
   if (!hasFts) db.exec("INSERT INTO messages_fts(messages_fts) VALUES ('rebuild')");
 }
 
+/** D1: the chat store's tables (conversations, messages, the word index, session handoffs, shared scenes). */
+export const STORE_SCHEMA = defineSchema('store', 1, (db) => {
+  db.exec(SCHEMA);
+  migrate(db);
+  installSessionHandoffSchema(db);
+  installSharedSceneSchema(db);
+});
+
 export class Store {
   readonly db: DatabaseSync;
   readonly #now: () => Date;
@@ -313,10 +322,11 @@ export class Store {
       // guidance for WAL: the file can't be corrupted; only the last moments of writes can be lost
       // if the whole machine loses power, never on a crash of Sara herself.
       this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;');
-      this.db.exec(SCHEMA);
-      migrate(this.db);
-      installSessionHandoffSchema(this.db);
-      installSharedSceneSchema(this.db);
+      ensureSchema(this.db, STORE_SCHEMA);
+      // Outside the versioned step: these depend on tables other stores create later (rooms,
+      // memories, library_docs), so they look again at every start, as they always did.
+      installSessionRoomInvalidation(this.db);
+      installSceneRoomInvalidation(this.db);
       installHold(this.db);
     } catch (err) {
       const e = err as Error & { code?: string; errcode?: number };

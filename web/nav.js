@@ -4,16 +4,19 @@
 // The buttons keep their ids (#open-today…), so shortcuts, /#view= links and the tours still work.
 import { t } from './naming.js';
 import { icon } from './icons.js';
+import { FEATURE_VIEWS, insertAfter, viewMap } from './features.js';
 
 /** Every place, in the order they are listed. */
 // V3 (docs/ops/V3_DESIGN.md §2): Add-ons is a place too (it opens Settings → Skills & tools → Get more). New
 // devices pin it; a device that saved its own pins finds it under More.
-export const DESTS = ['today', 'planner', 'calendar', 'errands', 'goals', 'trips', 'money', 'bizpack', 'health', 'family', 'msgs', 'memory', 'library', 'scrapbook', 'moments', 'story', 'team', 'findings', 'evals', 'addons'];
-// T95: Calendar sits under Planner and is pinned by default (owner, 2026-11-29).
-export const DEFAULT_PINS = ['today', 'planner', 'calendar', 'library', 'addons', 'moments'];
+// D3: a feature's own place (src/features/<name>.ts `view`, copied to web/features.js) goes right after the
+// one it names; T95: Calendar sits under Planner and is pinned by default (owner, 2026-11-29).
+const FEATURE_AT = FEATURE_VIEWS.map((v) => ({ item: v.id, after: v.after }));
+export const DESTS = insertAfter(['today', 'planner', 'errands', 'goals', 'trips', 'money', 'bizpack', 'health', 'family', 'msgs', 'memory', 'library', 'scrapbook', 'moments', 'story', 'team', 'findings', 'evals', 'addons'], FEATURE_AT);
+export const DEFAULT_PINS = insertAfter(['today', 'planner', 'library', 'addons', 'moments'], FEATURE_AT.filter((x) => FEATURE_VIEWS.find((v) => v.id === x.item)?.pin));
 const KEY = 'sara.navPins';
 /** The window each place opens (to show which one is open). */
-const DIALOG = { today: 'today', planner: 'planner', calendar: 'calendar', errands: 'errands', goals: 'goals', trips: 'trips', money: 'money', bizpack: 'bizpack', health: 'health', family: 'family', msgs: 'msgs', memory: 'memory', library: 'library', scrapbook: 'scrapbook', moments: 'moments', story: 'story', team: 'team', findings: 'findings', evals: 'evals' };
+const DIALOG = { ...viewMap('dialog'), today: 'today', planner: 'planner', errands: 'errands', goals: 'goals', trips: 'trips', money: 'money', bizpack: 'bizpack', health: 'health', family: 'family', msgs: 'msgs', memory: 'memory', library: 'library', scrapbook: 'scrapbook', moments: 'moments', story: 'story', team: 'team', findings: 'findings', evals: 'evals' };
 
 const $ = (s) => document.querySelector(s);
 const PIN_PATH = 'M9 3h6l-1 6 4 4H6l4-4-1-6zM12 13v8';

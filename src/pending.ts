@@ -18,6 +18,7 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext } from './chat.ts';
 import { en } from './i18n.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /** What the sender is told (translated where it is shown; `{n}`, `{max}`, `{text}` filled in). */
 export const PENDING_LINES = {
@@ -156,6 +157,23 @@ const toItem = (r: Row): PendingItem => {
   return { id: r.id, conversationId: r.conversation_id, kind: r.kind === 'steer' ? 'steer' : 'queue', content: r.content, meta, sender: r.sender === 'person' ? 'person' : r.sender === 'member' ? 'member' : 'owner', state: r.state as PendingState, messageId: r.message_id, createdAt: r.created_at, takenAt: r.taken_at };
 };
 
+/** D1: the pending tables (versioned: src/db-schema.ts). */
+const PENDING_SCHEMA = defineSchema('pending', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS pending_inputs (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    content TEXT NOT NULL,
+    meta TEXT NOT NULL DEFAULT '{}',
+    sender TEXT NOT NULL,
+    state TEXT NOT NULL,
+    message_id INTEGER,
+    created_at TEXT NOT NULL,
+    taken_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS pending_inputs_conv ON pending_inputs(conversation_id, state, created_at);`);
+});
+
 export class PendingInputs {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
@@ -179,19 +197,7 @@ export class PendingInputs {
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS pending_inputs (
-      id TEXT PRIMARY KEY,
-      conversation_id TEXT NOT NULL,
-      kind TEXT NOT NULL,
-      content TEXT NOT NULL,
-      meta TEXT NOT NULL DEFAULT '{}',
-      sender TEXT NOT NULL,
-      state TEXT NOT NULL,
-      message_id INTEGER,
-      created_at TEXT NOT NULL,
-      taken_at TEXT
-    );
-    CREATE INDEX IF NOT EXISTS pending_inputs_conv ON pending_inputs(conversation_id, state, created_at);`);
+    ensureSchema(db, PENDING_SCHEMA);
   }
 
   // ------------------------------------------------------------------ turn life

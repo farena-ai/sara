@@ -15,7 +15,7 @@ body {
 .card {
   width: 100%;
   max-width: 440px;
-  padding: 30px 30px 26px;
+  padding: var(--s-8) var(--s-8) var(--s-7);
   border: 1px solid var(--hairline-strong);
   border-radius: 22px;
   background: var(--glass-strong);
@@ -23,10 +23,10 @@ body {
   backdrop-filter: var(--glass-filter);
   box-shadow: var(--shadow-2), 0 40px 90px -50px var(--violet-glow);
 }
-img { display: block; width: 64px; height: 64px; margin: 0 0 18px; border-radius: 50%; background: var(--surface-2); box-shadow: 0 0 0 3px var(--surface-1), 0 0 0 5px color-mix(in srgb, var(--accent-solid) 70%, var(--accent-to)), 0 10px 30px -10px var(--accent-glow); }
-h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.25; font-weight: 650; letter-spacing: -0.02em; }
-p { margin: 0 0 18px; color: var(--text-2); }
-a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: var(--r-control); background: var(--btn-fill); color: var(--on-btn); font-weight: 600; text-decoration: none; }
+img { display: block; width: 64px; height: 64px; margin: 0 0 var(--s-5); border-radius: 50%; background: var(--surface-2); box-shadow: 0 0 0 3px var(--surface-1), 0 0 0 5px color-mix(in srgb, var(--accent-solid) 70%, var(--accent-to)), 0 10px 30px -10px var(--accent-glow); }
+h1 { margin: 0 0 var(--s-2); font-size: 22px; line-height: 1.25; font-weight: 650; letter-spacing: -0.02em; }
+p { margin: 0 0 var(--s-5); color: var(--text-2); }
+a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-5); border-radius: var(--r-control); background: var(--btn-fill); color: var(--on-btn); font-weight: 600; text-decoration: none; }
 a:hover { filter: brightness(1.1); }
 a:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 /* Inside the Windows / Mac app: the drag strip of the page-in-the-title-bar contract. */
@@ -37,9 +37,9 @@ html.shell body { padding-top: calc(var(--titlebar) + 24px); }
 /* ---------- V2 · offline (V1 §5): the app's flat card outside Sara Classic ----------
    No page glow or glass; radius 12, one elevation, her picture without the accent ring. */
 :where(:root:not([data-palette="classic"])) body { background: var(--surface-0); }
-:where(:root:not([data-palette="classic"])) .card { max-width: 420px; padding: 24px; border: 1px solid var(--line); border-radius: var(--r-4); background: var(--surface-1); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--elev-2); }
-:where(:root:not([data-palette="classic"])) img { width: 40px; height: 40px; margin: 0 0 16px; box-shadow: 0 0 0 1px var(--line); }
+:where(:root:not([data-palette="classic"])) .card { max-width: 420px; padding: var(--s-6); border: 1px solid var(--line); border-radius: var(--r-4); background: var(--surface-1); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--elev-2); }
+:where(:root:not([data-palette="classic"])) img { width: 40px; height: 40px; margin: 0 0 var(--s-4); box-shadow: 0 0 0 1px var(--line); }
 :where(:root:not([data-palette="classic"])) h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
-:where(:root:not([data-palette="classic"])) p { margin-bottom: 16px; font-size: 14px; }
+:where(:root:not([data-palette="classic"])) p { margin-bottom: var(--s-4); font-size: 14px; }
 :where(:root:not([data-palette="classic"])) a { border-radius: var(--r-2); }
 :where(:root:not([data-palette="classic"])) a:hover { filter: none; background: color-mix(in srgb, var(--btn-fill) 86%, var(--text-1)); }

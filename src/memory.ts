@@ -7,6 +7,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext } from './chat.ts';
 import { ownerEvidenceConversation, pendingOwnerEvents, type OwnerEvidenceTurn } from './owner-evidence.ts';
 import { bracketNote, DEFAULT_DECAY, type DecayPolicy, matchedWords, type PickNote, pickNote, policyId, type PolicyWithId, PRESET_HALF_LIFE, queryWords, rankMemories } from './memory-rank.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /**
  * fact: about the owner. self: something Sara said about her own life/opinions (her continuity).
@@ -132,6 +133,19 @@ export function ftsQuery(text: string): string | null {
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').replace(/[.!]+$/, '').trim();
 
+/** D1: memories and their word index (versioned: src/db-schema.ts). */
+export const MEMORY_SCHEMA = defineSchema('memory', 1, (db) => {
+  db.exec(SCHEMA);
+  const hasOrigin = (db.prepare('PRAGMA table_info(memories)').all() as { name: string }[]).some((c) => c.name === 'origin');
+  if (!hasOrigin) {
+    db.exec('ALTER TABLE memories ADD COLUMN origin TEXT');
+  }
+  // Phase 12 columns (added in place on older databases).
+  const cols = new Set((db.prepare('PRAGMA table_info(memories)').all() as { name: string }[]).map((c) => c.name));
+  for (const [c, type] of [['on_date', 'TEXT'], ['superseded_by', 'INTEGER'], ['mentioned_on', 'TEXT'], ['resolved_at', 'TEXT'], ['source_doc_id', 'INTEGER'], ['pinned', 'INTEGER NOT NULL DEFAULT 0'], ['last_used_on', 'TEXT'], ['use_count', 'INTEGER NOT NULL DEFAULT 0'], ['archived', 'INTEGER NOT NULL DEFAULT 0'], ['space', 'TEXT']]) if (!cols.has(c)) db.exec(`ALTER TABLE memories ADD COLUMN ${c} ${type}`);
+  if (!hasOrigin) db.exec("UPDATE memories SET origin = 'derived' WHERE conversation_id IS NOT NULL OR source_message_id IS NOT NULL OR source_from_id IS NOT NULL OR source_doc_id IS NOT NULL");
+});
+
 export class MemoryStore {
   readonly db: DatabaseSync;
   readonly #now: () => Date;
@@ -139,15 +153,7 @@ export class MemoryStore {
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.db = db;
     this.#now = now;
-    db.exec(SCHEMA);
-    const hasOrigin = (db.prepare('PRAGMA table_info(memories)').all() as { name: string }[]).some((c) => c.name === 'origin');
-    if (!hasOrigin) {
-      db.exec('ALTER TABLE memories ADD COLUMN origin TEXT');
-    }
-    // Phase 12 columns (added in place on older databases).
-    const cols = new Set((db.prepare('PRAGMA table_info(memories)').all() as { name: string }[]).map((c) => c.name));
-    for (const [c, type] of [['on_date', 'TEXT'], ['superseded_by', 'INTEGER'], ['mentioned_on', 'TEXT'], ['resolved_at', 'TEXT'], ['source_doc_id', 'INTEGER'], ['pinned', 'INTEGER NOT NULL DEFAULT 0'], ['last_used_on', 'TEXT'], ['use_count', 'INTEGER NOT NULL DEFAULT 0'], ['archived', 'INTEGER NOT NULL DEFAULT 0'], ['space', 'TEXT']]) if (!cols.has(c)) db.exec(`ALTER TABLE memories ADD COLUMN ${c} ${type}`);
-    if (!hasOrigin) db.exec("UPDATE memories SET origin = 'derived' WHERE conversation_id IS NOT NULL OR source_message_id IS NOT NULL OR source_from_id IS NOT NULL OR source_doc_id IS NOT NULL");
+    ensureSchema(db, MEMORY_SCHEMA);
   }
 
   add(m: { kind: MemoryKind; content: string; conversationId: string | null; sourceMessageId: number | null; sourceFromId?: number | null; happenedOn: string; evidence?: string | null; onDate?: string | null; sourceDocId?: number | null }): Memory {

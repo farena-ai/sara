@@ -8,6 +8,7 @@ import { createPrivateKey, sign } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Vault } from './vault.ts';
 import { checkOutbound, noteOutbound } from './net-guard.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const APNS_VAULT = 'push:apns';
 export const DEFAULT_BUNDLE_ID = 'com.backstagecoding.sara';
@@ -58,6 +59,17 @@ export function validateApnsKey(k: Partial<ApnsKey>): ApnsKey {
   return { keyId, teamId, bundleId, p8 };
 }
 
+/** D1: iPhone push devices (versioned: src/db-schema.ts). */
+export const APNS_SCHEMA = defineSchema('apns', 1, (db) => {
+  db.exec(SCHEMA);
+  // Which signed-in device registered it, so signing that device out stops its notifications.
+  const cols = (db.prepare("SELECT name FROM pragma_table_info('apns_devices')").all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes('session')) db.exec('ALTER TABLE apns_devices ADD COLUMN session TEXT');
+  // Phase 68: the app's own name for this server (its profile id), sent back with every push so
+  // an iPhone with several Saras opens the right one. Chosen by the app; never shown or used here.
+  if (!cols.includes('profile')) db.exec('ALTER TABLE apns_devices ADD COLUMN profile TEXT');
+});
+
 export class ApnsSender {
   readonly #db: DatabaseSync;
   readonly #vault: Vault;
@@ -71,13 +83,7 @@ export class ApnsSender {
     this.#vault = vault;
     this.#now = opts.now ?? (() => new Date());
     this.#origin = opts.origin ?? ((sandbox) => (sandbox ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com'));
-    db.exec(SCHEMA);
-    // Which signed-in device registered it, so signing that device out stops its notifications.
-    const cols = (db.prepare("SELECT name FROM pragma_table_info('apns_devices')").all() as { name: string }[]).map((c) => c.name);
-    if (!cols.includes('session')) db.exec('ALTER TABLE apns_devices ADD COLUMN session TEXT');
-    // Phase 68: the app's own name for this server (its profile id), sent back with every push so
-    // an iPhone with several Saras opens the right one. Chosen by the app; never shown or used here.
-    if (!cols.includes('profile')) db.exec('ALTER TABLE apns_devices ADD COLUMN profile TEXT');
+    ensureSchema(db, APNS_SCHEMA);
   }
 
   /** Drops iPhones whose sign-in is gone (signed out in Settings → Devices, or a new owner token). */

@@ -19,6 +19,7 @@ import type { AppContext } from './chat.ts';
 import { BASE_HEADERS, readBody, sendError, sendJson, type OpenAIDeps } from './openai-api.ts';
 import { appConversation, companionForModel, conversationKey, externalTurn, otherAppsSettings, type Caller } from './other-apps.ts';
 import { UploadError } from './uploads.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /** Stored responses: kept 30 days, at most this many per key (oldest go first). */
 const KEEP_DAYS = 30;
@@ -37,11 +38,15 @@ interface Item {
 
 const rid = (prefix: string) => `${prefix}_${randomBytes(16).toString('hex')}`;
 
-function ensureTable(app: AppContext): void {
-  app.store.db.exec(`CREATE TABLE IF NOT EXISTS api_responses (
+/** D1: stored API responses (versioned: src/db-schema.ts). */
+const OPEN_RESPONSES_SCHEMA = defineSchema('open-responses', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS api_responses (
   id TEXT PRIMARY KEY, caller TEXT NOT NULL, conversation_id TEXT NOT NULL, created_at INTEGER NOT NULL,
   context TEXT NOT NULL, body TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS api_responses_caller ON api_responses(caller, created_at);`);
+});
+function ensureTable(app: AppContext): void {
+  ensureSchema(app.store.db, OPEN_RESPONSES_SCHEMA);
 }
 
 interface Stored {

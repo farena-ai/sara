@@ -18,6 +18,7 @@ import { quietNow } from './life.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { whenText } from './tools/data.ts';
 import { ToolError, type Tool } from './tools/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const LIVE = {
   maxActive: 20,
@@ -126,12 +127,16 @@ export class LiveWatchError extends Error {
   }
 }
 
-function ensureTables(db: DatabaseSync): void {
+/** D1: live watches (versioned: src/db-schema.ts). */
+const LIVE_WATCH_SCHEMA = defineSchema('live-watch', 1, (db) => {
   db.exec(`CREATE TABLE IF NOT EXISTS live_watches (
     id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, target_json TEXT NOT NULL, when_kind TEXT NOT NULL, value REAL,
     how TEXT NOT NULL DEFAULT 'chat', conversation_id TEXT, state TEXT NOT NULL DEFAULT 'active', reason TEXT,
     armed INTEGER NOT NULL DEFAULT 1, memo_json TEXT NOT NULL DEFAULT '{}', last_value TEXT, last_check_at TEXT, last_fired_at TEXT,
     fired INTEGER NOT NULL DEFAULT 0, last_error TEXT, until TEXT NOT NULL, paused_until TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+});
+function ensureTables(db: DatabaseSync): void {
+  ensureSchema(db, LIVE_WATCH_SCHEMA);
 }
 
 export function labelOf(kind: LiveKind, t: LiveTarget, when: LiveWhen, value: number | null): string {

@@ -1,6 +1,7 @@
 // Models: providers, model jobs, subscriptions, local models, private local mode, usage.
 // Moved from src/server.ts unchanged (wave 3); shared state comes from the RouteCtx (src/routes/context.ts).
 import { hardTalkCheck } from '../model-checkup.ts';
+import { checkupPlan, checkupRunner } from '../model-checkup-full.ts';
 import { forgetModelTestResults } from '../model-tests.ts';
 import { policy } from '../policy-profile.ts';
 import { APNS_VAULT } from '../apns.ts';
@@ -84,6 +85,8 @@ export function createModelsRoutes(ctx: RouteCtx): RouteHandler {
       providers: s.providers.map((p) => ({ ...p, hasKey: app.vault.has(vaultKeyFor(p.id)), ...(app.modelCatalog ? { modelList: { checkedAt: app.modelCatalog.view(p.id).checkedAt, options: app.modelCatalog.options(p.id) } } : {}) })),
       defaultProviderId: s.defaultProviderId ?? null,
       defaultModel: s.defaultModel ?? null,
+      // T101 (C3): the thinking level everywhere, so a chat's own level shows only when it differs.
+      thinking: s.thinking ?? 'balanced',
     };
   }
   // ---- Phase 67: private local mode and a model on this computer ----
@@ -351,6 +354,47 @@ export function createModelsRoutes(ctx: RouteCtx): RouteHandler {
         if (!pid || !model) throw new HttpError(400, 'Choose a provider and a model first.');
         return send(res, 200, await hardTalkCheck(app, pid, model));
       }
+      // T96 (F2): the model check-up (src/model-checkup-full.ts). GET: what a check-up of a model would
+      // ask (no call is made) and the kept results; POST starts one (only from the button); stop; forget.
+      if (b === 'checkup') {
+        const runner = checkupRunner(app);
+        const providers = new Set(app.settings.get().providers.map((p) => p.id));
+        const view = () => ({ running: runner.running() ?? null, results: runner.store.all().filter((r) => providers.has(r.providerId)) });
+        if (!c && method === 'GET') {
+          const q = new URL(req.url ?? '/', 'http://x').searchParams;
+          const pid = q.get('providerId') ?? '';
+          const model = (q.get('model') ?? '').trim();
+          let plan = null;
+          if (pid && model) {
+            if (!providers.has(pid)) throw new HttpError(404, 'That provider is not set up.');
+            plan = checkupPlan(app, pid, model, runner.store);
+          }
+          return send(res, 200, { plan, ...view() });
+        }
+        if (!c && method === 'POST') {
+          const body = await readJson(req);
+          const pid = String(body.providerId ?? '');
+          const model = String(body.model ?? '').trim();
+          if (!pid || !model) throw new HttpError(400, 'Choose a provider and a model first.');
+          if (!providers.has(pid)) throw new HttpError(404, 'That provider is not set up.');
+          const r = runner.start(pid, model, { paid: body.paid === true });
+          if (r.reason === 'busy') throw new HttpError(409, 'A check-up is already running.');
+          if (r.reason === 'paid') throw new HttpError(409, 'This model is paid by use. Start it from the check-up page, which says so first.');
+          return send(res, 202, view());
+        }
+        if (c === 'stop' && method === 'POST') {
+          runner.stop();
+          return send(res, 200, view());
+        }
+        if (!c && method === 'DELETE') {
+          const body = await readJson(req);
+          const pid = String(body.providerId ?? '');
+          const model = String(body.model ?? '').trim();
+          if (!pid || !model) throw new HttpError(400, 'Choose a provider and a model first.');
+          runner.store.forget(pid, model);
+          return send(res, 200, view());
+        }
+      }
       if ((b === 'test' || b === 'compare') && method === 'POST') {
         const body = await readJson(req);
         const job = String(body.job ?? '') as RoutePurpose;
@@ -586,6 +630,7 @@ export function createModelsRoutes(ctx: RouteCtx): RouteHandler {
         // Model tests: its results go with it.
         if (app.modelTests) app.modelTests.forgetProvider(b);
         else forgetModelTestResults(app.store.db, b);
+        checkupRunner(app).store.forget(b);
         return send(res, 200, providerView());
       }
       // Phase 56: the kept model list (checked again when a day old), Refresh, and its options.

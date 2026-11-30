@@ -26,6 +26,7 @@ import { privateLocalOn } from './net-guard.ts';
 import { ERRAND_SENT } from './receipts.ts';
 import type { Permission, ToolContext } from './tools/types.ts';
 import { verifyAction, verifyState, VERIFIED, VERIFY_TOOLS } from './verify-action.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const ERRAND = { max: 30, keepLog: 80, followUpDays: 5, maxFollowUps: 2, maxSteps: 12, taskTokens: 30_000, taskMinutes: 10 } as const;
 export const ERRAND_STATUSES = ['planning', 'working', 'waiting_you', 'waiting_others', 'done', 'stopped'] as const;
@@ -417,18 +418,9 @@ interface Data {
   paused?: boolean;
 }
 
-export class Errands {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-  readonly #o: ErrandOptions;
-  readonly #running = new Set<number>();
-  readonly #work = new Set<Promise<unknown>>();
-
-  constructor(app: AppContext, db: DatabaseSync = app.store.db, o: ErrandOptions = {}) {
-    this.#app = app;
-    this.#db = db;
-    this.#o = o;
-    db.exec(`
+/** D1: errands (versioned: src/db-schema.ts). */
+export const ERRANDS_SCHEMA = defineSchema('errands', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS errands (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   goal TEXT NOT NULL,
@@ -446,6 +438,20 @@ CREATE TABLE IF NOT EXISTS errands (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );`);
+});
+
+export class Errands {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+  readonly #o: ErrandOptions;
+  readonly #running = new Set<number>();
+  readonly #work = new Set<Promise<unknown>>();
+
+  constructor(app: AppContext, db: DatabaseSync = app.store.db, o: ErrandOptions = {}) {
+    this.#app = app;
+    this.#db = db;
+    this.#o = o;
+    ensureSchema(db, ERRANDS_SCHEMA);
   }
 
   #now(): Date {

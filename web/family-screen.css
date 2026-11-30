@@ -38,7 +38,7 @@ body.fs-body { font-size: 18px; line-height: 1.35; -webkit-tap-highlight-color: 
 .fs-chore.is-done, .fs-item.is-done { cursor: default; background: var(--success-soft); }
 .fs-item.is-done { cursor: pointer; }
 .fs-item.is-done .fs-what { text-decoration: line-through; color: var(--text-2); }
-.fs-points { flex: 0 0 auto; padding: 2px var(--s-2); border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-text); font-size: var(--fs-14); }
+.fs-points { flex: 0 0 auto; padding: var(--s-05) var(--s-2); border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-text); font-size: var(--fs-14); }
 .fs-wait { flex: 0 0 auto; font-size: var(--fs-14); color: var(--text-2); }
 .fs-chore { flex-wrap: wrap; }
 .fs-chore .fs-what { flex: 1 1 8em; }

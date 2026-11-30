@@ -25,6 +25,7 @@ import { resolve } from 'node:path';
 import { cleanBudget, usageLine, usageScope, type UsageTotals } from './usage.ts';
 import { budgetCheck, type Budget, type Dimension } from './budget.ts';
 import { filesNamed, RunRecorder } from './runs.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type HelperRole = 'researcher' | 'coder' | 'reviewer' | 'tester' | 'writer' | 'designer' | 'agent';
 
@@ -372,19 +373,9 @@ export class TaskClock {
   }
 }
 
-export class TeamManager {
-  /** V3.4: called when a task stops at a checkpoint (Fix this issue posts its pull-request card). */
-  onCheckpoint?: (task: TeamTask) => void | Promise<void>;
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-  readonly #runs = new Map<number, { ctl: AbortController; step?: { id: number; ctl: AbortController }; inbox: Map<number, string[]>; approvals: Map<string, PendingApproval>; done: Promise<TeamTask>; answer?: (d: 'go' | 'skip' | 'stop') => void; rec: RunRecorder; scope: ToolScope; clock: TaskClock }>();
-  /** Tasks that were running when the server stopped (picked up again by resumeInterrupted). */
-  readonly #resumable: number[] = [];
-
-  constructor(app: AppContext, db: DatabaseSync) {
-    this.#app = app;
-    this.#db = db;
-    db.exec(`
+/** D1: the team (tasks, steps, log) tables (versioned: src/db-schema.ts). */
+const TEAM_SCHEMA = defineSchema('team', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS team_tasks (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   conversation_id TEXT NOT NULL,
@@ -424,9 +415,24 @@ CREATE TABLE IF NOT EXISTS team_log (
 );
 CREATE INDEX IF NOT EXISTS team_log_task ON team_log(task_id, id);
 `);
-    const cols = new Set((db.prepare('PRAGMA table_info(team_tasks)').all() as { name: string }[]).map((c) => c.name));
-    if (!cols.has('workflow')) db.exec('ALTER TABLE team_tasks ADD COLUMN workflow TEXT');
-    if (!cols.has('checkpoint')) db.exec('ALTER TABLE team_tasks ADD COLUMN checkpoint TEXT');
+  const cols = new Set((db.prepare('PRAGMA table_info(team_tasks)').all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has('workflow')) db.exec('ALTER TABLE team_tasks ADD COLUMN workflow TEXT');
+  if (!cols.has('checkpoint')) db.exec('ALTER TABLE team_tasks ADD COLUMN checkpoint TEXT');
+});
+
+export class TeamManager {
+  /** V3.4: called when a task stops at a checkpoint (Fix this issue posts its pull-request card). */
+  onCheckpoint?: (task: TeamTask) => void | Promise<void>;
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+  readonly #runs = new Map<number, { ctl: AbortController; step?: { id: number; ctl: AbortController }; inbox: Map<number, string[]>; approvals: Map<string, PendingApproval>; done: Promise<TeamTask>; answer?: (d: 'go' | 'skip' | 'stop') => void; rec: RunRecorder; scope: ToolScope; clock: TaskClock }>();
+  /** Tasks that were running when the server stopped (picked up again by resumeInterrupted). */
+  readonly #resumable: number[] = [];
+
+  constructor(app: AppContext, db: DatabaseSync) {
+    this.#app = app;
+    this.#db = db;
+    ensureSchema(db, TEAM_SCHEMA);
     // Tasks that were running when the server stopped: the part a helper was doing is redone, and
     // the task is picked up again (resumeInterrupted) from there.
     const live = db.prepare("SELECT id FROM team_tasks WHERE status IN ('planning', 'running', 'waiting')").all() as { id: number }[];

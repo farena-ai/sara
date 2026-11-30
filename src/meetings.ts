@@ -35,6 +35,7 @@ import { onThisComputer } from './private-local.ts';
 import { detectMinorSexualContent } from './safety.ts';
 import { speechOf } from './speech.ts';
 import { hearLang, isWav } from './voice.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const MEETINGS = {
   maxFileBytes: 100 * 1024 * 1024,
@@ -252,6 +253,23 @@ export function attendeeGroups(attendees: string[], own: string[]): { group: str
 type Row = Record<string, unknown>;
 const AUDIO_TYPES: Record<string, string> = { wav: 'audio/wav', mp3: 'audio/mpeg', ogg: 'audio/ogg', opus: 'audio/ogg', m4a: 'audio/mp4', webm: 'audio/webm' };
 
+/** D1: meetings and their lines (versioned: src/db-schema.ts). */
+const MEETINGS_SCHEMA = defineSchema('meetings', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS meetings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, source TEXT NOT NULL, status TEXT NOT NULL,
+    keep_audio INTEGER NOT NULL DEFAULT 0, announce TEXT NOT NULL DEFAULT '', devices TEXT NOT NULL DEFAULT '[]',
+    replies INTEGER NOT NULL DEFAULT 0, notes TEXT, notes_doc INTEGER, error TEXT, created_at TEXT NOT NULL, ended_at TEXT);
+  CREATE TABLE IF NOT EXISTS meeting_lines (
+    meeting_id INTEGER NOT NULL, n INTEGER NOT NULL, kind TEXT NOT NULL, speaker TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL,
+    PRIMARY KEY (meeting_id, n));`);
+  // S2 columns (additive).
+  const has = (table: string) => new Set((db.prepare(`PRAGMA table_info(${table})`).all() as Row[]).map((r) => String(r.name)));
+  const mc = has('meetings');
+  for (const [c, def] of [['parts', 'INTEGER NOT NULL DEFAULT 0'], ['got', 'INTEGER NOT NULL DEFAULT 0'], ['channels', "TEXT NOT NULL DEFAULT ''"], ['started_at', 'TEXT'], ['seconds', 'REAL NOT NULL DEFAULT 0'], ['voices', "TEXT NOT NULL DEFAULT '[]'"]] as const)
+    if (!mc.has(c)) db.exec(`ALTER TABLE meetings ADD COLUMN ${c} ${def}`);
+  if (!has('meeting_lines').has('t')) db.exec('ALTER TABLE meeting_lines ADD COLUMN t REAL');
+});
+
 export class Meetings {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
@@ -266,19 +284,7 @@ export class Meetings {
     this.#app = app;
     this.#db = db;
     this.#opts = opts;
-    db.exec(`CREATE TABLE IF NOT EXISTS meetings (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, source TEXT NOT NULL, status TEXT NOT NULL,
-      keep_audio INTEGER NOT NULL DEFAULT 0, announce TEXT NOT NULL DEFAULT '', devices TEXT NOT NULL DEFAULT '[]',
-      replies INTEGER NOT NULL DEFAULT 0, notes TEXT, notes_doc INTEGER, error TEXT, created_at TEXT NOT NULL, ended_at TEXT);
-    CREATE TABLE IF NOT EXISTS meeting_lines (
-      meeting_id INTEGER NOT NULL, n INTEGER NOT NULL, kind TEXT NOT NULL, speaker TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL,
-      PRIMARY KEY (meeting_id, n));`);
-    // S2 columns (additive).
-    const has = (table: string) => new Set((db.prepare(`PRAGMA table_info(${table})`).all() as Row[]).map((r) => String(r.name)));
-    const mc = has('meetings');
-    for (const [c, def] of [['parts', 'INTEGER NOT NULL DEFAULT 0'], ['got', 'INTEGER NOT NULL DEFAULT 0'], ['channels', "TEXT NOT NULL DEFAULT ''"], ['started_at', 'TEXT'], ['seconds', 'REAL NOT NULL DEFAULT 0'], ['voices', "TEXT NOT NULL DEFAULT '[]'"]] as const)
-      if (!mc.has(c)) db.exec(`ALTER TABLE meetings ADD COLUMN ${c} ${def}`);
-    if (!has('meeting_lines').has('t')) db.exec('ALTER TABLE meeting_lines ADD COLUMN t REAL');
+    ensureSchema(db, MEETINGS_SCHEMA);
     // A restart: a live room is ended (notes can still be written); a file being heard failed.
     db.prepare(`UPDATE meetings SET status = 'ended', ended_at = COALESCE(ended_at, ?) WHERE status IN ('live', 'writing')`).run(this.#now());
     db.prepare(`UPDATE meetings SET status = 'failed', error = ? WHERE status = 'hearing'`).run(this.#t(en('Sara restarted while hearing the recording. Give her the file again.')));

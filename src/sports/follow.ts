@@ -12,6 +12,7 @@ import type { AppContext } from '../chat.ts';
 import { LEAGUES, leagueOf, type EspnTeam, type Game } from '../data-sources.ts';
 import { zonedParts } from '../planner.ts';
 import { BetLog } from './bets.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export interface Follow {
   id: number;
@@ -44,13 +45,18 @@ interface Row {
   [k: string]: unknown;
 }
 
-function ensure(db: DatabaseSync): void {
+/** D1: sports-follow tables (versioned: src/db-schema.ts). */
+const SPORTS_FOLLOW_SCHEMA = defineSchema('sports-follow', 1, (db) => {
   db.exec(`CREATE TABLE IF NOT EXISTS sports_follows (
     id INTEGER PRIMARY KEY AUTOINCREMENT, league TEXT NOT NULL, team_id TEXT NOT NULL, abbr TEXT NOT NULL, name TEXT NOT NULL, short TEXT NOT NULL,
     close_margin REAL, line_move REAL, watch_ids TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, UNIQUE (league, team_id))`);
   db.exec(`CREATE TABLE IF NOT EXISTS sports_calendar (
     event_id TEXT NOT NULL, target TEXT NOT NULL, team_key TEXT NOT NULL, ref TEXT NOT NULL, start TEXT NOT NULL, title TEXT NOT NULL, updated_at TEXT NOT NULL,
     PRIMARY KEY (event_id, target))`);
+});
+
+function ensure(db: DatabaseSync): void {
+  ensureSchema(db, SPORTS_FOLLOW_SCHEMA);
 }
 
 const GCAL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';

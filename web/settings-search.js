@@ -8,6 +8,7 @@
 // the places outside Settings (Planner tabs, chat commands) that match.
 
 import { everydayMatches } from './everyday-words.js';
+import { FEATURE_PAGES } from './features.js';
 
 export const foldText = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -76,10 +77,10 @@ export const SETTINGS_KEYWORDS = {
     // 3.3.0: adding a computer is on this page too (T89: reaching her away from home moved to co-tailscale).
     'add a computer', 'add desktop', 'add a desktop', 'pairing code',
     'codigo', 'emparejar', 'vincular', 'anadir dispositivo', 'otro dispositivo', 'jumeler', 'appairer', 'ajouter un appareil', 'autre appareil', 'koppeln', 'gerat hinzufugen', 'anderes gerat', 'codice', 'associa', 'abbina', 'aggiungi dispositivo', 'altro dispositivo', 'parear', 'emparelhar', 'adicionar dispositivo', 'outro dispositivo'],
-  // T89: Apps and services → Tailscale (each companion's own device; Use Sara away from home).
-  'co-tailscale': ['tailscale', 'tailnet', 'away from home', 'use on my phone outside', 'outside the house', 'from anywhere', 'remote access', 'magicdns', 'vpn', 'her own address'],
   'co-phone': ['notifications', 'push', 'phone app', 'android', 'iphone', 'talk tile', 'connect the phone app', 'get the app', 'android app', 'put her on my phone'],
   'desktop-app': ['windows app', 'desktop app', 'mac app', 'tray', 'shortcut', 'screen companion', 'error help'],
+  // D3: a feature's own Settings pages bring their words (src/features/<name>.ts `pages`; T89: Tailscale).
+  ...Object.fromEntries(FEATURE_PAGES.filter((p) => p.keywords).map((p) => [p.id, p.keywords])),
 };
 
 /**

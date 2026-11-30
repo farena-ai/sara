@@ -16,6 +16,7 @@ import type { AppContext } from './chat.ts';
 import { en } from './i18n.ts';
 import { childRouteCheck, childSettings, cleanChild as cleanChildRaw, FamilyError, kidPause, type ChildProfile } from './family.ts';
 import { SettingsStore, type Settings } from './settings.ts';
+import { featureMemberRoutes, featureOwnerSettings } from './features/index.ts';
 import type { Vault } from './vault.ts';
 
 export const MEMBERS_DIR = 'members';
@@ -360,7 +361,7 @@ export function memberDirs(dataDir: string, h: HouseholdStore): { member: Member
  * Settings only the owner has (server, accounts, bridges, tools, imports). A member's settings never
  * contain them, and a member's change never writes them.
  */
-export const OWNER_SETTINGS: readonly (keyof Settings)[] = ['providers', 'prices', 'mcpServers', 'search', 'offsite', 'backup', 'discord', 'telegram', 'chats', 'home', 'githubWatch', 'helpers', 'teamLimits', 'jobBudget', 'turnBudgets', 'sandboxGate', 'securityPass', 'threatModel', 'redteam', 'computerUse', 'evalSchedule', 'shellNetwork', 'isolation', 'egress', 'modelLists', 'modelAutoSwitch', 'safetyClassifier', 'claimJudge', 'toolPermissions', 'mcpPolicy', 'alexa', 'presence', 'libraryLimits', 'plugins', 'a2a', 'hooks', 'safetyCheck', 'lean', 'store', 'wakeServer'];
+export const OWNER_SETTINGS: readonly (keyof Settings)[] = ['providers', 'prices', 'mcpServers', 'search', 'offsite', 'backup', 'discord', 'telegram', 'chats', 'home', 'githubWatch', 'helpers', 'teamLimits', 'jobBudget', 'turnBudgets', 'sandboxGate', 'securityPass', 'threatModel', 'redteam', 'computerUse', 'evalSchedule', 'shellNetwork', 'isolation', 'egress', 'modelLists', 'modelAutoSwitch', 'safetyClassifier', 'claimJudge', 'toolPermissions', 'mcpPolicy', 'alexa', 'presence', 'libraryLimits', 'plugins', 'a2a', 'hooks', 'safetyCheck', 'lean', 'store', 'wakeServer', ...featureOwnerSettings()];
 
 /**
  * A member's settings: their own file, with the owner's providers (for the server code that runs
@@ -666,6 +667,8 @@ export const MEMBER_ROUTES: ReadonlySet<string> = new Set([
   // M1: their own mailboxes (Outlook, IMAP) in their own vault; the Microsoft app stays the owner's
   // (src/routes/connections.ts answers its setup 403 ownerOnly), and the admin can pin it off.
   'mail',
+  // D3: a feature's own families (src/features/<name>.ts memberRoutes).
+  ...featureMemberRoutes(),
 ]);
 
 /** Families a member may write to only partly: GET-only for members. */

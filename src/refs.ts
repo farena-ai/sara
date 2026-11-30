@@ -23,6 +23,7 @@ import type { Conversation } from './store.ts';
 import { guardedGet, type GuardedGetSeams } from './tools/builtin.ts';
 import { GIT_SAFE } from './tools/coding.ts';
 import { isSecretPath, resolveInside } from './tools/workspace.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ------------------------------------------------------------------ R1 the grammar (§5.2)
 
@@ -485,11 +486,9 @@ export interface RefRow {
   header: string;
 }
 
-export class RefStore {
-  readonly #db: DatabaseSync;
-  constructor(db: DatabaseSync) {
-    this.#db = db;
-    db.exec(`
+/** D1: the refs tables (versioned: src/db-schema.ts). */
+const REFS_SCHEMA = defineSchema('refs', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS message_refs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   message_id INTEGER NOT NULL,
@@ -510,6 +509,13 @@ CREATE TABLE IF NOT EXISTS message_refs (
 );
 CREATE INDEX IF NOT EXISTS message_refs_msg ON message_refs(message_id, idx);
 CREATE INDEX IF NOT EXISTS message_refs_conv ON message_refs(conversation_id);`);
+});
+
+export class RefStore {
+  readonly #db: DatabaseSync;
+  constructor(db: DatabaseSync) {
+    this.#db = db;
+    ensureSchema(db, REFS_SCHEMA);
   }
   add(messageId: number, conversationId: string, idx: number, r: Resolved, at: string): void {
     this.#db.prepare('INSERT INTO message_refs (message_id, conversation_id, idx, kind, token, target, range_from, range_to, status, reason, text, chars, sha, header, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(messageId, conversationId, idx, r.kind, r.token.slice(0, 500), r.target ?? null, r.from ?? null, r.to ?? null, r.status, r.reason ?? null, r.status === 'refused' ? null : (r.text ?? null), r.text?.length ?? 0, r.sha ?? null, r.header, at);

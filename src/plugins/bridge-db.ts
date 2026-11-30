@@ -11,11 +11,12 @@
 // - bridge_threads: a mail thread → its conversation (written by the email plugin's turns, part B;
 //   the table and its helpers are here so part B only uses them).
 import type { DatabaseSync } from 'node:sqlite';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 const ready = new WeakSet<object>();
 
-export function bridgeDb(db: DatabaseSync): DatabaseSync {
-  if (ready.has(db)) return db;
+/** D1: the plugins-bridge-db tables (versioned: src/db-schema.ts). */
+const BRIDGE_DB_SCHEMA = defineSchema('plugins-bridge-db', 1, (db) => {
   db.exec(`CREATE TABLE IF NOT EXISTS bridge_threads (
   bridge TEXT NOT NULL,
   chat_key TEXT NOT NULL,
@@ -51,6 +52,11 @@ CREATE TABLE IF NOT EXISTS bridge_windows (
   closed_by TEXT,
   PRIMARY KEY (bridge, chat_key)
 );`);
+});
+
+export function bridgeDb(db: DatabaseSync): DatabaseSync {
+  if (ready.has(db)) return db;
+  ensureSchema(db, BRIDGE_DB_SCHEMA);
   ready.add(db);
   return db;
 }

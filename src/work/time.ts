@@ -6,6 +6,7 @@
 // voiding the invoice frees them (src/work/clients.ts → releaseBilled).
 import type { DatabaseSync } from 'node:sqlite';
 import { zonedParts, zonedToUtc } from '../planner.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export interface TimeEntry {
   id: number;
@@ -99,16 +100,21 @@ const toEntry = (r: Row): TimeEntry => ({
   createdAt: String(r.created_at),
 });
 
+/** D1: the work time tables (versioned: src/db-schema.ts). */
+const WORK_TIME_SCHEMA = defineSchema('work-time', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS work_time (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER, client TEXT NOT NULL DEFAULT '', project TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+      day TEXT NOT NULL, start TEXT, end TEXT, hours REAL, billed INTEGER, reminder_id INTEGER, created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS work_time_day ON work_time(day);`);
+});
+
 export class TimeStore {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS work_time (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER, client TEXT NOT NULL DEFAULT '', project TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
-      day TEXT NOT NULL, start TEXT, end TEXT, hours REAL, billed INTEGER, reminder_id INTEGER, created_at TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS work_time_day ON work_time(day);`);
+    ensureSchema(db, WORK_TIME_SCHEMA);
   }
 
   get(id: number): TimeEntry | undefined {

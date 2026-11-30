@@ -5,6 +5,7 @@
 // database for a few days (only the platform's message id, never the text), so a restart of Sara
 // doesn't forget them; when the database can't be written, a list in memory still covers the run.
 import type { AppContext } from '../chat.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 /** How long a message id is remembered (redeliveries come within seconds or, after a restart, minutes). */
 export const INBOUND_KEEP_MS = 3 * 24 * 3600_000;
@@ -17,9 +18,14 @@ const memory = new WeakMap<object, Map<string, number>>();
 
 type Db = AppContext['store']['db'];
 
+/** D1: bridge message ids seen once (versioned: src/db-schema.ts). */
+export const INBOUND_ONCE_SCHEMA = defineSchema('bridges-inbound-once', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS bridge_inbound (bridge TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (bridge, id))');
+});
+
 function table(db: Db): void {
   if (ready.has(db)) return;
-  db.exec('CREATE TABLE IF NOT EXISTS bridge_inbound (bridge TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (bridge, id))');
+  ensureSchema(db, INBOUND_ONCE_SCHEMA);
   ready.add(db);
 }
 

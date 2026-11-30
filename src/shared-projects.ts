@@ -25,6 +25,7 @@ import { en } from './i18n.ts';
 import type { Messenger } from './messages.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { signSupport, SupportError, supportOf } from './support.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const SP_ROLES = ['viewer', 'contributor'] as const;
 export const SP_KINDS = ['notes', 'tasks', 'files', 'chats'] as const;
@@ -116,6 +117,11 @@ export function unshareableChat(c: { private: boolean; partner: string | null; c
 type Row = Record<string, unknown>;
 type Deps = Pick<AppContext, 'dataDir' | 'now' | 'messages' | 'planner' | 'store' | 'library' | 'redactor'>;
 
+/** D1: the shared projects tables (versioned: src/db-schema.ts). */
+const SHARED_PROJECTS_SCHEMA = defineSchema('shared-projects', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class SharedProjects {
   readonly #db: DatabaseSync;
   readonly #m: Messenger;
@@ -142,7 +148,7 @@ export class SharedProjects {
     this.#dir = join(app.dataDir, 'shared-projects');
     this.#db = new DatabaseSync(join(app.dataDir, 'shared-projects.db'));
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
-    this.#db.exec(SCHEMA);
+    ensureSchema(this.#db, SHARED_PROJECTS_SCHEMA);
     this.#m.whenClosed(() => this.close());
   }
   close(): void {

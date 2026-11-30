@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const chat = readFileSync(join(import.meta.dirname, '..', 'src', 'chat.ts'), 'utf8');
+// C1: her instructions for a step are built in src/turn-context.ts (stepSystem), moved out of src/chat.ts.
+const chat = readFileSync(join(import.meta.dirname, '..', 'src', 'turn-context.ts'), 'utf8');
 
 test('agenda privacy: his reminders never reach her instructions in a work room or a partner turn', () => {
   const line = chat.split('\n').find((l) => /^\s*agenda: /.test(l));

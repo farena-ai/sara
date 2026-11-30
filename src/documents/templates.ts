@@ -10,6 +10,7 @@ import type { LibraryDoc } from '../library/store.ts';
 import { readDocument } from '../library/read.ts';
 import { clauseChecklist, DOC_TYPES, guessDocType, type DocType } from './clauses.ts';
 import { detectPlaceholders, type Placeholder } from './placeholders.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export interface DocTemplate {
   libraryId: number;
@@ -21,13 +22,18 @@ export interface DocTemplate {
 type Row = Record<string, unknown>;
 const toTemplate = (r: Row): DocTemplate => ({ libraryId: Number(r.library_id), type: String(r.type) as DocType, placeholders: JSON.parse(String(r.placeholders)) as Placeholder[], createdAt: String(r.created_at) });
 
+/** D1: document templates (versioned: src/db-schema.ts). */
+export const DOC_TEMPLATES_SCHEMA = defineSchema('documents-templates', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS doc_templates (library_id INTEGER PRIMARY KEY, type TEXT NOT NULL, placeholders TEXT NOT NULL, created_at TEXT NOT NULL)');
+});
+
 export class DocTemplates {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
   constructor(db: DatabaseSync, now: () => Date) {
     this.#db = db;
     this.#now = now;
-    db.exec('CREATE TABLE IF NOT EXISTS doc_templates (library_id INTEGER PRIMARY KEY, type TEXT NOT NULL, placeholders TEXT NOT NULL, created_at TEXT NOT NULL)');
+    ensureSchema(db, DOC_TEMPLATES_SCHEMA);
   }
   mark(libraryId: number, type: DocType, placeholders: Placeholder[]): DocTemplate {
     this.#db.prepare('INSERT INTO doc_templates (library_id, type, placeholders, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(library_id) DO UPDATE SET type = excluded.type, placeholders = excluded.placeholders').run(libraryId, type, JSON.stringify(placeholders.slice(0, 200)), this.#now().toISOString());

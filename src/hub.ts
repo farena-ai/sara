@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { isLoopbackHost, netFetch, outboundAllowed, privateLocalOn } from './net-guard.ts';
 import { hideHealth } from './health-terms.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /** The hub's address (SARA_HUB_URL overrides it: tests and self-hosted hubs). */
 export const HUB_DEFAULT = 'https://backstagecoding.com/sara/hub';
@@ -577,11 +578,16 @@ CREATE TABLE IF NOT EXISTS hub_tickets (
 // eslint-disable-next-line no-control-regex
 const plain = (s: unknown, max: number) => String(s ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, max);
 
+/** D1: the hub ticket table (versioned: src/db-schema.ts). */
+const HUB_TICKETS_SCHEMA = defineSchema('hub-tickets', 1, (db) => {
+  db.exec(TICKET_SCHEMA);
+});
+
 export class TicketStore {
   readonly #db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.#db = db;
-    db.exec(TICKET_SCHEMA);
+    ensureSchema(db, HUB_TICKETS_SCHEMA);
   }
   add(t: { ticket: string; token: string; kind: TicketKind; title: string; createdAt: string }): void {
     this.#db.prepare('INSERT OR REPLACE INTO hub_tickets (ticket, token, kind, title, created_at) VALUES (?, ?, ?, ?, ?)').run(t.ticket, t.token, t.kind, t.title, t.createdAt);

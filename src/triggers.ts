@@ -34,6 +34,7 @@ import { type Confidence, matchedWords, queryWords, rankMemories, type RankSourc
 import type { Memory, MemoryStore } from './memory.ts';
 import type { RunStore, StepView } from './runs.ts';
 import { installTargets } from './security/deps.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ------------------------------------------------------------------------------------------------
 // Settings and limits
@@ -311,19 +312,9 @@ const parse = <T>(v: unknown, fallback: T): T => {
   }
 };
 
-export class RecallIndex {
-  readonly #db: DatabaseSync;
-  readonly #now: () => Date;
-
-  /** The index's clock (the app's), so a lesson's date matches the rest of the run. */
-  nowIso(): string {
-    return this.#now().toISOString();
-  }
-
-  constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
-    this.#db = db;
-    this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS recall_signatures (
+/** D1: recall (triggers) tables (versioned: src/db-schema.ts). */
+const RECALL_SCHEMA = defineSchema('triggers', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS recall_signatures (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       sig TEXT NOT NULL,
       kind TEXT NOT NULL,
@@ -387,6 +378,21 @@ export class RecallIndex {
       weight_after REAL
     );
     CREATE TABLE IF NOT EXISTS recall_meta (key TEXT PRIMARY KEY, value TEXT);`);
+});
+
+export class RecallIndex {
+  readonly #db: DatabaseSync;
+  readonly #now: () => Date;
+
+  /** The index's clock (the app's), so a lesson's date matches the rest of the run. */
+  nowIso(): string {
+    return this.#now().toISOString();
+  }
+
+  constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
+    this.#db = db;
+    this.#now = now;
+    ensureSchema(db, RECALL_SCHEMA);
   }
 
   #row(r: Row): SigRow {

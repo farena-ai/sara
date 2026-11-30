@@ -20,8 +20,9 @@ import { formatHits, recallMessages, topicOf, turnSpaceSql } from './recall.ts';
 import type { Conversation } from './store.ts';
 import { runSearch, type SearchResult } from './tools/search.ts';
 
-export type LookFirstMode = 'auto' | 'offer' | 'off';
-export const lookFirstMode = (s: { lookFirst?: unknown }): LookFirstMode => (s.lookFirst === 'offer' || s.lookFirst === 'off' ? s.lookFirst : 'auto');
+// D3: the setting itself is declared in src/features/look-first.ts.
+import type { LookFirstMode } from './features/look-first.ts';
+export { lookFirstMode, type LookFirstMode } from './features/look-first.ts';
 
 /** What his message needs before she answers. */
 export type LookNeed = { kind: 'none' } | { kind: 'memory' } | { kind: 'web'; query: string } | { kind: 'both'; query: string };

@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { cleanAppearance } from '../src/appearance.ts';
 import { ROOT } from './helpers.ts';
+import { navModule } from './web-nav.ts';
 
 const web = (f: string) => readFileSync(join(ROOT, 'web', f), 'utf8');
 const html = web('index.html');
@@ -28,14 +29,16 @@ function splitTop(sel: string): string[] {
   return [...out, cur.trim()].filter(Boolean);
 }
 
-test('V3 slice 1: the places lead the sidebar outside Sara Classic (DOM order = focus order), Classic keeps its order', () => {
+test('V3 slice 1: the places lead the sidebar outside Sara Classic (DOM order = focus order), Classic keeps its order', async () => {
   // The static page keeps the old order (Classic and the first paint), ids unchanged.
   const at = (s: string) => html.indexOf(s);
   assert.ok(at('<nav id="conversations">') < at('<nav id="side-nav"'), 'index.html keeps the Classic order');
   for (const id of ['open-today', 'open-planner', 'open-library', 'open-memory', 'open-settings', 'open-help', 'open-sara', 'side-more', 'open-addons', 'side-cmd', 'side-go-h']) assert.ok(html.includes(`id="${id}"`), id);
   const nav = web('nav.js');
-  assert.match(nav, /export const DESTS = \[[^\]]*'addons'\]/, 'Add-ons is a place');
-  assert.match(nav, /export const DEFAULT_PINS = \['today', 'planner', 'calendar', 'library', 'addons', 'moments'\]/);
+  // D3: read as values (the features' places are added from web/features.js).
+  const navM = await navModule();
+  assert.equal(navM.DESTS.at(-1), 'addons', 'Add-ons is a place');
+  assert.deepEqual(navM.DEFAULT_PINS, ['today', 'planner', 'calendar', 'library', 'addons', 'moments']);
   // placeRail moves the nodes (not CSS order) and puts everything back for Sara Classic.
   assert.match(nav, /export function placeRail\(on = document\.documentElement\.dataset\.palette !== 'classic'\)/);
   assert.match(nav, /if \(nav\.nextElementSibling !== convs\) convs\.before\(nav\);/);

@@ -28,7 +28,7 @@
 #setup .su-pick p.muted { margin: 0; }
 #setup #su-change { justify-self: start; min-height: 44px; }
 #setup #su-model-pick select { width: 100%; min-height: 44px; }
-.su-chip { display: inline-flex; align-items: center; gap: var(--s-1); padding: 2px var(--s-2); border-radius: var(--r-pill); border: 1px solid var(--hairline-strong); background: var(--surface-2); color: var(--text-1); font-size: var(--fs-small); font-weight: 600; white-space: nowrap; }
+.su-chip { display: inline-flex; align-items: center; gap: var(--s-1); padding: var(--s-05) var(--s-2); border-radius: var(--r-pill); border: 1px solid var(--hairline-strong); background: var(--surface-2); color: var(--text-1); font-size: var(--fs-small); font-weight: 600; white-space: nowrap; }
 .su-chip:empty { display: none; }
 .su-chip[data-state="ok"], .su-found > .su-chip { background: var(--success-soft); border-color: var(--success); color: var(--text-1); }
 .su-chip[data-state="checking"] { color: var(--text-2); }

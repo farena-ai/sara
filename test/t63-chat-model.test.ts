@@ -155,7 +155,7 @@ test('T63 web: one model control in the message box; none in the strip, the head
   assert.match(composer, /<\/div>\s*<\/div>\s*<!--[^>]*-->\s*<div class="cmp-model-wrap">\s*<button id="cmp-model" class="cmp-model" type="button" aria-haspopup="menu"/, 'the chip right after +');
   assert.match(composer, /<div id="cmp-model-pop" class="cmp-model-pop head-pop" role="menu" aria-label="Model for this chat" hidden><\/div>/);
   const css = read('web/v4.css');
-  assert.match(css, /@media \(min-width: 761px\) \{\n\s*#composer \{ flex-wrap: wrap; row-gap: 2px; \}\n\s*#composer > textarea#input \{ flex: 1 0 100%; \}\n\s*\.cmp-model-item \{ display: none; \}/, 'wide: the text keeps its whole row');
+  assert.match(css, /@media \(min-width: 761px\) \{\n\s*#composer \{ flex-wrap: wrap; row-gap: var\(--s-05\); \}\n\s*#composer > textarea#input \{ flex: 1 0 100%; \}\n\s*\.cmp-model-item \{ display: none; \}/, 'wide: the text keeps its whole row');
   assert.match(css, /@media \(max-width: 760px\) \{\n\s*\.cmp-model-wrap \{ display: none; \}/, 'phones: no chip');
   assert.match(css, /\.cmp-model-name \{ min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/);
   // The picker: Default at the top, a PATCH at once, the notice, the next message (never a reply in progress).
@@ -172,7 +172,7 @@ test('T63 web: one model control in the message box; none in the strip, the head
   assert.match(app, /chatModel\.sync\(\);\n\s*panelConv\(\);/);
   assert.match(app, /if \(\/\^\\\/model\\b\/i\.test\(text\)\) void chatModel\.refresh\(\);/, '/model typed in the chat shows on the chip');
   // The header chip names the chat's settings, never the model; the dialog has no model fields.
-  assert.match(app, /const words = \[c\.mode === 'coding' \? t\('Coding'\) : '', folder \? ws : ''\]\.filter\(Boolean\)\.join\(' · '\) \|\| t\('Chat settings'\);/);
+  assert.match(app, /const words = \[c\.mode === 'coding' \? t\('Coding'\) : '', folder \? ws : '', ownThink\]\.filter\(Boolean\)\.join\(' · '\) \|\| t\('Chat settings'\);/);
   assert.doesNotMatch(app, /#cs-provider|#cs-model|csLoadModels/);
   assert.doesNotMatch(html, /id="cs-provider"|id="cs-model"/);
   assert.match(html, /title="Settings for this chat: mode, workspace, privacy, thinking and project"/);

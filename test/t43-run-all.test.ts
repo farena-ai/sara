@@ -144,7 +144,7 @@ test('C11 tool pinning: a tool that changed after it was first seen asks again, 
   } finally {
     cleanup();
   }
-  assert.match(read('src/tools/mcp.ts'), /This tool changed since you allowed it\. /);
+  assert.match(read('src/tools/mcp.ts'), /\$\{MCP_CHANGED_NOTE\} /);
   assert.match(read('src/routes/admin.ts'), /app\.mcp\?\.pins\.forget\(mcpToolName\(b, ''\)\);/);
 });
 
@@ -173,7 +173,7 @@ test('C3 thinking per conversation: a chat keeps its own level; unset follows Se
   // Balanced for one chat while Settings says Quick: nothing is sent.
   await call('PATCH', `/conversations/${a.id}`, { thinking: 'balanced' });
   assert.equal(await asked(a.id), undefined);
-  assert.match(read('web/index.html'), /<select id="cs-thinking">\s*<option value="">Same as Settings<\/option>/);
+  assert.match(read('web/index.html'), /<select id="cs-thinking">\s*<option value="">Same as everywhere<\/option>/);
   assert.match(read('web/app.js'), /thinking: \$\('#cs-thinking'\)\.value \|\| null,/);
 });
 
@@ -215,7 +215,7 @@ test('F2 hard talk check: six short asks of the picked model, and what they say 
   const none = await hardTalkCheck(app, 'no-such-provider', 'm');
   assert.equal(none.ok, false);
   assert.equal(none.verdict, 'failed');
-  assert.match(read('web/app.js'), /api\('\/model-jobs\/hard-talk', \{ method: 'POST', body: v \}\)/);
+  // T96: the page now opens the model check-up (test/t96-model-checkup.test.ts); this route stays for other clients.
 });
 
 test('E5 billing: an Ollama Cloud model through Ollama on this computer is the plan, not "free on this computer"', () => {

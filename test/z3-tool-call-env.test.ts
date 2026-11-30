@@ -10,7 +10,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { ROOT } from './helpers.ts';
 
-const src = readFileSync(join(ROOT, 'src', 'chat.ts'), 'utf8');
+// C1: runToolCall and ToolCallEnv live in src/tool-call.ts; runTurnInner stays in src/chat.ts.
+const src = readFileSync(join(ROOT, 'src', 'chat.ts'), 'utf8') + '\n' + readFileSync(join(ROOT, 'src', 'tool-call.ts'), 'utf8');
 const lines = src.split('\n');
 const block = (head: string): string => {
   const a = lines.findIndex((l) => l.startsWith(head));
@@ -25,7 +26,7 @@ const GLOBALS = new Set([...DOM_WORDS, ...Object.getOwnPropertyNames(globalThis)
 
 test('Z3 tool call: no turn variable that is also a global is used bare in runToolCall', () => {
   const turn = block('async function* runTurnInner(');
-  const call = block('async function* runToolCall(');
+  const call = block('export async function* runToolCall(');
   const declared = new Set<string>();
   for (const m of turn.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) declared.add(m[1]!);
   for (const m of turn.matchAll(/\bfunction\*?\s+([A-Za-z_$][\w$]*)/g)) declared.add(m[1]!);
@@ -43,14 +44,14 @@ test('Z3 tool call: no turn variable that is also a global is used bare in runTo
 });
 
 test('Z3 tool call: the turn hands over its state through env, and only there', () => {
-  assert.match(src, /^interface ToolCallEnv \{$/m);
+  assert.match(src, /^export interface ToolCallEnv \{$/m);
   assert.match(src, /const oneCall = \(call: ToolCall, callIdx: number, parent\?: string\): AsyncGenerator<ChatEvent, CallEnd> => runToolCall\(env, call, callIdx, parent\);/);
-  const call = block('async function* runToolCall(');
+  const call = block('export async function* runToolCall(');
   assert.ok(call.split('\n').length > 500, 'the executor lives in runToolCall');
   const turn = block('async function* runTurnInner(');
   assert.ok(turn.split('\n').length < 1950, `runTurnInner stays split (${turn.split('\n').length} lines)`);
   // What a call may change is written down: the properties without readonly.
-  const iface = block('interface ToolCallEnv {');
+  const iface = block('export interface ToolCallEnv {');
   const writable = [...iface.matchAll(/^  (?!readonly |\/\/|\/\*\*| \*)([A-Za-z]\w*)[?]?:/gm)].map((m) => m[1]).sort();
   assert.deepEqual(writable, ['attachedThisTurn', 'outsideWords', 'peerAnswered', 'projectRefDue', 'stopCmd', 'tools', 'toolsBeforePause', 'wsDir']);
 });

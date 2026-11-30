@@ -17,6 +17,7 @@ import { billStatus, newLimitWarnings, notifyLimits, refreshBills, type LastValu
 import { headerSig, readTransactions, type CsvMapping } from './parse.ts';
 import { moneyStore, type MoneyStore } from './store.ts';
 import { noteNudgeReminder } from '../nudges.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export class MoneyHubError extends Error {
   readonly status: number;
@@ -294,10 +295,14 @@ export function subscriptionsOf(s: MoneyStore, today: string) {
 
 // ---------------------------------------------------------------- subscriptions in mail
 
-function ensureMail(s: MoneyStore): void {
-  s.db.exec(`CREATE TABLE IF NOT EXISTS money_mailsubs (
+/** D1: subscriptions found in mail (versioned: src/db-schema.ts). */
+const MONEY_MAILSUBS_SCHEMA = defineSchema('money-mailsubs', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS money_mailsubs (
     id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, merchant TEXT NOT NULL, kind TEXT NOT NULL, ends TEXT,
     from_cents INTEGER, to_cents INTEGER, subject TEXT NOT NULL, at TEXT NOT NULL, dismissed INTEGER NOT NULL DEFAULT 0, reminder_id INTEGER)`);
+});
+function ensureMail(s: MoneyStore): void {
+  ensureSchema(s.db, MONEY_MAILSUBS_SCHEMA);
 }
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
@@ -384,9 +389,13 @@ export function dismissMailSub(app: AppContext, id: number): boolean {
 
 // ---------------------------------------------------------------- net worth
 
-function ensureBalances(s: MoneyStore): void {
-  s.db.exec(`CREATE TABLE IF NOT EXISTS money_balances (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL, cents INTEGER NOT NULL, updated_at TEXT NOT NULL);
+/** D1: balances and net worth (versioned: src/db-schema.ts). */
+const MONEY_BALANCES_SCHEMA = defineSchema('money-balances', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS money_balances (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL, cents INTEGER NOT NULL, updated_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS money_networth (day TEXT PRIMARY KEY, assets INTEGER NOT NULL, debts INTEGER NOT NULL);`);
+});
+function ensureBalances(s: MoneyStore): void {
+  ensureSchema(s.db, MONEY_BALANCES_SCHEMA);
 }
 const balanceRows = (s: MoneyStore) => (s.db.prepare('SELECT * FROM money_balances ORDER BY kind, id').all() as Row[]).map((r) => ({ id: Number(r.id), name: String(r.name), kind: String(r.kind) as 'asset' | 'debt', cents: Number(r.cents), updatedAt: String(r.updated_at) }));
 

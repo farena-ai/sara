@@ -11,6 +11,7 @@ import { appLanguage, trOwner } from './i18n.ts';
 import { type Identity, personalize, swapName } from './identity.ts';
 import type { Vault } from './vault.ts';
 import { ACT_TITLES, PhoneActions, type ActItem } from './phone-actions.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const PUSH_VAULT = 'push:vapid';
 
@@ -83,6 +84,13 @@ interface VapidKeys {
   publicKey: string; // base64url, uncompressed point
 }
 
+/** D1: the push tables (versioned: src/db-schema.ts). */
+const PUSH_SCHEMA = defineSchema('push', 1, (db) => {
+  db.exec(SCHEMA);
+  // Which signed-in device subscribed, so signing that device out stops its notifications.
+  if (!(db.prepare("SELECT name FROM pragma_table_info('push_subscriptions')").all() as { name: string }[]).some((c) => c.name === 'session')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN session TEXT');
+});
+
 export class PushService {
   readonly #db: DatabaseSync;
   readonly #vault: Vault;
@@ -101,10 +109,8 @@ export class PushService {
     this.#settings = settings;
     this.#now = opts.now ?? (() => new Date());
     this.#allowInsecure = opts.allowInsecure ?? false;
-    db.exec(SCHEMA);
+    ensureSchema(db, PUSH_SCHEMA);
     this.actions = new PhoneActions(db, vault, { now: () => this.#now().getTime() });
-    // Which signed-in device subscribed, so signing that device out stops its notifications.
-    if (!(db.prepare("SELECT name FROM pragma_table_info('push_subscriptions')").all() as { name: string }[]).some((c) => c.name === 'session')) db.exec('ALTER TABLE push_subscriptions ADD COLUMN session TEXT');
   }
 
   /** Drops subscriptions (and iPhones) whose sign-in is gone. */

@@ -10,6 +10,7 @@
 // Same household store (family.db); nothing here calls a model.
 import { BAND_DEFAULTS, bandOf, EXTRA_MINUTES, FamilyError, familyRuntime, inBedtime, KID_TOOLS, kidLeft, kidOffLimits, kidToolsFor, type ChildProfile, type FamilyAccess, type FamilyStore } from './family.ts';
 import { en, tr } from './i18n.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type KidRequestKind = 'time' | 'tool' | 'other';
 export interface KidRequest {
@@ -28,10 +29,14 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS kid_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, kid TEXT NOT NULL, kind TEXT NOT NULL, tool TEXT, what TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL, decided_by TEXT, decided_at TEXT);
 CREATE TABLE IF NOT EXISTS kid_seen (kid TEXT PRIMARY KEY, at TEXT NOT NULL);
 `;
+/** D1: kid requests and seen marks (versioned: src/db-schema.ts). */
+const KID_MODE_SCHEMA = defineSchema('kid-mode', 1, (db) => {
+  db.exec(SCHEMA);
+});
 const ready = new WeakSet<FamilyStore>();
 function db(store: FamilyStore) {
   if (!ready.has(store)) {
-    store.db.exec(SCHEMA);
+    ensureSchema(store.db, KID_MODE_SCHEMA);
     ready.add(store);
   }
   return store.db;

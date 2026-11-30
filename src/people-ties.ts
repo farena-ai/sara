@@ -22,6 +22,7 @@ import { privateLocalOn } from './net-guard.ts';
 import { fold, type Person } from './people.ts';
 import type { Tool } from './tools/types.ts';
 import { ToolError } from './tools/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 const DAY = 86_400_000;
 export const SCAN_EVERY = 30 * 60_000;
@@ -280,6 +281,11 @@ export interface TieOptions {
   sources?: TieSources;
 }
 
+/** D1: the people-ties tables (versioned: src/db-schema.ts). */
+const PEOPLE_TIES_SCHEMA = defineSchema('people-ties', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class PeopleTies {
   readonly #app: AppContext;
   readonly #sources: TieSources;
@@ -289,7 +295,7 @@ export class PeopleTies {
   constructor(app: AppContext, opts: TieOptions = {}) {
     this.#app = app;
     this.#sources = opts.sources ?? defaultSources(app);
-    this.db.exec(SCHEMA);
+    ensureSchema(this.db, PEOPLE_TIES_SCHEMA);
     const people = app.people;
     if (people) {
       people.onWipe = (id) => this.forget(id);

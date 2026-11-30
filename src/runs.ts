@@ -22,6 +22,7 @@ import { audit } from './audit-trail.ts';
 import type { ChatMessage, Provider } from './providers/types.ts';
 import type { ToolCall } from './providers/types.ts';
 import { billingOf, costOf, findPrice, priceTable, type Billing, type CallInfo, type UsageStore } from './usage.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /** Phase 81: 'security' = a security pass or a fix-branch run (src/security/). */
 export type RunKind = 'turn' | 'job' | 'team' | 'eval' | 'redteam' | 'security';
@@ -230,6 +231,109 @@ const parse = <T>(v: unknown, fallback: T): T => {
 /** Phase 87: screen thumbnails are kept 30 days (COMPUTER_USE.md §6.5). */
 export const THUMB_DAYS = 30;
 
+/** D1: the runs tables (versioned: src/db-schema.ts). */
+const RUNS_SCHEMA = defineSchema('runs', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    conversation_id TEXT REFERENCES conversations(id) ON DELETE CASCADE,
+    user_message_id INTEGER,
+    reply_message_id INTEGER,
+    job_id INTEGER,
+    team_task_id INTEGER,
+    parent_run_id INTEGER,
+    branched_from_step INTEGER,
+    title TEXT NOT NULL DEFAULT '',
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    status TEXT NOT NULL DEFAULT 'running',
+    steps INTEGER NOT NULL DEFAULT 0,
+    tokens_in INTEGER NOT NULL DEFAULT 0,
+    tokens_out INTEGER NOT NULL DEFAULT 0,
+    usd REAL NOT NULL DEFAULT 0,
+    unpriced INTEGER NOT NULL DEFAULT 0,
+    unreported INTEGER NOT NULL DEFAULT 0,
+    ms INTEGER NOT NULL DEFAULT 0,
+    bytes INTEGER NOT NULL DEFAULT 0,
+    budget TEXT,
+    policy TEXT
+  );
+  CREATE INDEX IF NOT EXISTS runs_conv ON runs(conversation_id, id);
+  CREATE INDEX IF NOT EXISTS runs_started ON runs(started_at);
+  CREATE INDEX IF NOT EXISTS runs_job ON runs(job_id);
+  CREATE INDEX IF NOT EXISTS runs_team ON runs(team_task_id);
+  CREATE TABLE IF NOT EXISTS run_steps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    idx INTEGER NOT NULL,
+    at TEXT NOT NULL,
+    label TEXT,
+    model TEXT,
+    provider TEXT,
+    system_sha TEXT,
+    history_from_id INTEGER,
+    history_to_id INTEGER,
+    extra TEXT,
+    memory_picks TEXT,
+    policy_id TEXT,
+    calls TEXT,
+    tool_calls TEXT,
+    tool_message_ids TEXT,
+    files_touched TEXT,
+    workspace_ref TEXT,
+    contradictions TEXT,
+    tokens_in INTEGER NOT NULL DEFAULT 0,
+    tokens_out INTEGER NOT NULL DEFAULT 0,
+    usd REAL NOT NULL DEFAULT 0,
+    unpriced INTEGER NOT NULL DEFAULT 0,
+    unreported INTEGER NOT NULL DEFAULT 0,
+    ms INTEGER NOT NULL DEFAULT 0,
+    stopped TEXT,
+    reply_message_id INTEGER,
+    bytes INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS run_steps_idx ON run_steps(run_id, idx);
+  CREATE TABLE IF NOT EXISTS run_blobs (
+    sha TEXT PRIMARY KEY,
+    bytes BLOB NOT NULL,
+    size INTEGER NOT NULL
+  );`);
+  // Phase 83 (M8, additive): a branch's record, the hash of what a step was sent, and the
+  // messages of a branch (kept with its run, never in the conversation).
+  const cols = (t: string) => new Set((db.prepare(`PRAGMA table_info(${t})`).all() as Row[]).map((r) => String(r.name)));
+  if (!cols('runs').has('branch')) db.exec('ALTER TABLE runs ADD COLUMN branch TEXT');
+  if (!cols('run_steps').has('inputs_sha')) db.exec('ALTER TABLE run_steps ADD COLUMN inputs_sha TEXT');
+  // Phase 96 (additive): which skills were loaded at each step.
+  if (!cols('run_steps').has('skills')) db.exec('ALTER TABLE run_steps ADD COLUMN skills TEXT');
+  // Phase 123 (additive): the lean tool list and the fold of each step.
+  if (!cols('run_steps').has('lean')) db.exec('ALTER TABLE run_steps ADD COLUMN lean TEXT');
+  // Phase 87 (additive): step thumbnails of computer use (320 px JPEGs, redacted on the device),
+  // kept by hash with their run; a shorter retention than the run itself (30 days).
+  db.exec(`CREATE TABLE IF NOT EXISTS run_thumbs (
+    sha TEXT NOT NULL,
+    run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    step_idx INTEGER NOT NULL DEFAULT 0,
+    mime TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (sha, run_id)
+  );
+  CREATE INDEX IF NOT EXISTS run_thumbs_sha ON run_thumbs(sha);
+  CREATE INDEX IF NOT EXISTS run_thumbs_created ON run_thumbs(created_at);`);
+  db.exec(`CREATE TABLE IF NOT EXISTS run_messages (
+    run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    id INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    meta TEXT,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (run_id, id)
+  );
+  CREATE INDEX IF NOT EXISTS runs_parent ON runs(parent_run_id);`);
+  // 3.0.3: the newest finished run each conversation was opened after (the needs-you dot for failed runs).
+  db.exec('CREATE TABLE IF NOT EXISTS run_seen (conversation_id TEXT PRIMARY KEY, run_id INTEGER NOT NULL)');
+});
+
 export class RunStore {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
@@ -242,105 +346,7 @@ export class RunStore {
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.#db = db;
     this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS runs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      kind TEXT NOT NULL,
-      conversation_id TEXT REFERENCES conversations(id) ON DELETE CASCADE,
-      user_message_id INTEGER,
-      reply_message_id INTEGER,
-      job_id INTEGER,
-      team_task_id INTEGER,
-      parent_run_id INTEGER,
-      branched_from_step INTEGER,
-      title TEXT NOT NULL DEFAULT '',
-      started_at TEXT NOT NULL,
-      ended_at TEXT,
-      status TEXT NOT NULL DEFAULT 'running',
-      steps INTEGER NOT NULL DEFAULT 0,
-      tokens_in INTEGER NOT NULL DEFAULT 0,
-      tokens_out INTEGER NOT NULL DEFAULT 0,
-      usd REAL NOT NULL DEFAULT 0,
-      unpriced INTEGER NOT NULL DEFAULT 0,
-      unreported INTEGER NOT NULL DEFAULT 0,
-      ms INTEGER NOT NULL DEFAULT 0,
-      bytes INTEGER NOT NULL DEFAULT 0,
-      budget TEXT,
-      policy TEXT
-    );
-    CREATE INDEX IF NOT EXISTS runs_conv ON runs(conversation_id, id);
-    CREATE INDEX IF NOT EXISTS runs_started ON runs(started_at);
-    CREATE INDEX IF NOT EXISTS runs_job ON runs(job_id);
-    CREATE INDEX IF NOT EXISTS runs_team ON runs(team_task_id);
-    CREATE TABLE IF NOT EXISTS run_steps (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
-      idx INTEGER NOT NULL,
-      at TEXT NOT NULL,
-      label TEXT,
-      model TEXT,
-      provider TEXT,
-      system_sha TEXT,
-      history_from_id INTEGER,
-      history_to_id INTEGER,
-      extra TEXT,
-      memory_picks TEXT,
-      policy_id TEXT,
-      calls TEXT,
-      tool_calls TEXT,
-      tool_message_ids TEXT,
-      files_touched TEXT,
-      workspace_ref TEXT,
-      contradictions TEXT,
-      tokens_in INTEGER NOT NULL DEFAULT 0,
-      tokens_out INTEGER NOT NULL DEFAULT 0,
-      usd REAL NOT NULL DEFAULT 0,
-      unpriced INTEGER NOT NULL DEFAULT 0,
-      unreported INTEGER NOT NULL DEFAULT 0,
-      ms INTEGER NOT NULL DEFAULT 0,
-      stopped TEXT,
-      reply_message_id INTEGER,
-      bytes INTEGER NOT NULL DEFAULT 0
-    );
-    CREATE UNIQUE INDEX IF NOT EXISTS run_steps_idx ON run_steps(run_id, idx);
-    CREATE TABLE IF NOT EXISTS run_blobs (
-      sha TEXT PRIMARY KEY,
-      bytes BLOB NOT NULL,
-      size INTEGER NOT NULL
-    );`);
-    // Phase 83 (M8, additive): a branch's record, the hash of what a step was sent, and the
-    // messages of a branch (kept with its run, never in the conversation).
-    const cols = (t: string) => new Set((db.prepare(`PRAGMA table_info(${t})`).all() as Row[]).map((r) => String(r.name)));
-    if (!cols('runs').has('branch')) db.exec('ALTER TABLE runs ADD COLUMN branch TEXT');
-    if (!cols('run_steps').has('inputs_sha')) db.exec('ALTER TABLE run_steps ADD COLUMN inputs_sha TEXT');
-    // Phase 96 (additive): which skills were loaded at each step.
-    if (!cols('run_steps').has('skills')) db.exec('ALTER TABLE run_steps ADD COLUMN skills TEXT');
-    // Phase 123 (additive): the lean tool list and the fold of each step.
-    if (!cols('run_steps').has('lean')) db.exec('ALTER TABLE run_steps ADD COLUMN lean TEXT');
-    // Phase 87 (additive): step thumbnails of computer use (320 px JPEGs, redacted on the device),
-    // kept by hash with their run; a shorter retention than the run itself (30 days).
-    db.exec(`CREATE TABLE IF NOT EXISTS run_thumbs (
-      sha TEXT NOT NULL,
-      run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
-      step_idx INTEGER NOT NULL DEFAULT 0,
-      mime TEXT NOT NULL,
-      bytes BLOB NOT NULL,
-      created_at TEXT NOT NULL,
-      PRIMARY KEY (sha, run_id)
-    );
-    CREATE INDEX IF NOT EXISTS run_thumbs_sha ON run_thumbs(sha);
-    CREATE INDEX IF NOT EXISTS run_thumbs_created ON run_thumbs(created_at);`);
-    db.exec(`CREATE TABLE IF NOT EXISTS run_messages (
-      run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
-      id INTEGER NOT NULL,
-      role TEXT NOT NULL,
-      content TEXT NOT NULL,
-      meta TEXT,
-      created_at TEXT NOT NULL,
-      PRIMARY KEY (run_id, id)
-    );
-    CREATE INDEX IF NOT EXISTS runs_parent ON runs(parent_run_id);`);
-    // 3.0.3: the newest finished run each conversation was opened after (the needs-you dot for failed runs).
-    db.exec('CREATE TABLE IF NOT EXISTS run_seen (conversation_id TEXT PRIMARY KEY, run_id INTEGER NOT NULL)');
+    ensureSchema(db, RUNS_SCHEMA);
     // Runs that were open when the server stopped did not finish.
     try {
       db.prepare("UPDATE runs SET status = 'interrupted', ended_at = COALESCE(ended_at, ?) WHERE status = 'running'").run(now().toISOString());

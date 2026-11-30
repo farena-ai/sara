@@ -16,6 +16,7 @@ import { en, fill, trOwner } from '../i18n.ts';
 import { matchScore, readProductPage, type Availability, type Offer } from './extract.ts';
 import type { PageLoad } from './find.ts';
 import { retailerForUrl } from './retailers.ts';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export const PRODUCT_WATCH = { everyMs: 6 * 3600_000, maxActive: 20, maxFails: 4, pageTimeoutMs: 30_000, notNowRetryMs: 30 * 60_000 };
 export type WatchCondition = 'back_in_stock' | 'price_below' | 'any_change';
@@ -127,6 +128,17 @@ export function watchedOffer(label: string, offers: Offer[]): Offer | undefined 
 /** N4: a watch checked in the person's own browser: the offer read there, a failure, or “not now” (the computer is busy, off or in use). */
 export type MyBrowserLoad = (w: ProductWatch) => Promise<{ ok: true; offer: Offer } | { ok: false; reason: string; notNow?: boolean }>;
 
+/** D1: the product watches tables (versioned: src/db-schema.ts). */
+const PRODUCT_WATCH_SCHEMA = defineSchema('shopping-watch', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS product_watches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, conversation_id TEXT, label TEXT NOT NULL, url TEXT NOT NULL,
+      retailer TEXT NOT NULL, condition TEXT NOT NULL, threshold REAL, state TEXT NOT NULL DEFAULT 'active',
+      last_price REAL, last_availability TEXT, last_checked_at TEXT, last_error TEXT, fails INTEGER NOT NULL DEFAULT 0, fired_key TEXT)`);
+  // N4: 'my_browser' = checked in the person's own browser on their computer.
+  const cols = db.prepare('PRAGMA table_info(product_watches)').all() as { name: string }[];
+  if (!cols.some((c) => c.name === 'via')) db.exec('ALTER TABLE product_watches ADD COLUMN via TEXT');
+});
+
 export class ProductWatches {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
@@ -139,13 +151,7 @@ export class ProductWatches {
     this.#db = db;
     this.#load = load;
     if (mine) this.#mine = mine;
-    db.exec(`CREATE TABLE IF NOT EXISTS product_watches (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, conversation_id TEXT, label TEXT NOT NULL, url TEXT NOT NULL,
-      retailer TEXT NOT NULL, condition TEXT NOT NULL, threshold REAL, state TEXT NOT NULL DEFAULT 'active',
-      last_price REAL, last_availability TEXT, last_checked_at TEXT, last_error TEXT, fails INTEGER NOT NULL DEFAULT 0, fired_key TEXT)`);
-    // N4: 'my_browser' = checked in the person's own browser on their computer.
-    const cols = db.prepare('PRAGMA table_info(product_watches)').all() as { name: string }[];
-    if (!cols.some((c) => c.name === 'via')) db.exec('ALTER TABLE product_watches ADD COLUMN via TEXT');
+    ensureSchema(db, PRODUCT_WATCH_SCHEMA);
   }
 
   /** N4: check this watch in the person's own browser (true) or with her own reader again (false). */

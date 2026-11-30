@@ -3,9 +3,9 @@
 // in every browser; all-day items are dates with an exclusive end, timed items are instants.
 
 /** Every kind, in legend order. */
-export const KINDS = ['event', 'task', 'reminder', 'bill', 'date', 'leave', 'plan', 'package', 'trip', 'family'];
+export const KINDS = ['event', 'task', 'reminder', 'bill', 'date', 'holiday', 'leave', 'plan', 'package', 'trip', 'family'];
 /** The legend's words (English; the view translates them). */
-export const KIND_WORDS = { event: 'Events', task: 'To-dos', reminder: 'Reminders', bill: 'Bills', date: 'Birthdays and dates', leave: 'Leave by', plan: 'Her plans', package: 'Packages', trip: 'Trips', family: 'Family' };
+export const KIND_WORDS = { event: 'Events', task: 'To-dos', reminder: 'Reminders', bill: 'Bills', date: 'Birthdays and dates', holiday: 'Holidays', leave: 'Leave by', plan: 'Her plans', package: 'Packages', trip: 'Trips', family: 'Family' };
 export const VIEWS = ['month', 'week', 'day', 'agenda'];
 /** Below this width the calendar is a phone layout: agenda first, the month as dots. */
 export const PHONE_MAX = 600;
@@ -229,9 +229,9 @@ export function conflicts(items) {
   }
   return out;
 }
-/** How full a day looks (the month's heat hint): 0 empty … 4 very busy (birthdays and dates don't count). */
+/** How full a day looks (the month's heat hint): 0 empty … 4 very busy (birthdays, dates and holidays don't count). */
 export function busyLevel(list) {
-  const n = (list ?? []).filter((x) => x.kind !== 'date' && !x.done).length;
+  const n = (list ?? []).filter((x) => x.kind !== 'date' && x.kind !== 'holiday' && !x.done).length;
   return n === 0 ? 0 : n <= 1 ? 1 : n <= 3 ? 2 : n <= 5 ? 3 : 4;
 }
 
@@ -285,6 +285,60 @@ export function matches(x, q) {
 /** One line per item for "Ask her about this day" (the view passes its own time words and kind names). */
 export function dayLines(list, timeOf, kindOf) {
   return list.map((x) => `- ${x.allDay ? kindOf('all day') : timeOf(x)} · ${x.title} (${kindOf(x.kind)}${x.location ? `, ${x.location}` : ''})`);
+}
+
+// ---------------------------------------------------------------- touch drag (T102)
+
+/** Hold this long without moving to lift an item on a touch screen; moving further first is a scroll. */
+export const HOLD_MS = 450;
+export const SLOP_PX = 10;
+/**
+ * One finger on an item: idle → pending (down) → lifted (held still for HOLD_MS) → dropped (up), or
+ * cancelled (moved before the hold, a second finger, the browser took it). Pure: `ev` is
+ * { type: 'down' | 'move' | 'hold' | 'up' | 'cancel', x, y, t }.
+ */
+export function press(state, ev) {
+  const s = state ?? { phase: 'idle' };
+  if (ev.type === 'down') return { phase: 'pending', x0: ev.x, y0: ev.y, t0: ev.t, x: ev.x, y: ev.y };
+  if (ev.type === 'cancel') return s.phase === 'idle' ? s : { ...s, phase: 'cancelled' };
+  if (s.phase === 'pending') {
+    if (ev.type === 'move') return Math.hypot(ev.x - s.x0, ev.y - s.y0) > SLOP_PX ? { ...s, phase: 'cancelled' } : { ...s, x: ev.x, y: ev.y };
+    if (ev.type === 'hold') return ev.t - s.t0 >= HOLD_MS ? { ...s, phase: 'lifted' } : s;
+    if (ev.type === 'up') return { ...s, phase: 'idle' };
+  }
+  if (s.phase === 'lifted') {
+    if (ev.type === 'move') return { ...s, x: ev.x, y: ev.y };
+    if (ev.type === 'up') return { ...s, phase: 'dropped' };
+  }
+  if (s.phase === 'cancelled' && ev.type === 'up') return { phase: 'idle' };
+  return s;
+}
+/** The drop target under a point: the smallest of the zones whose box holds it (zones: [{ rect, … }]). */
+export function pickZone(zones, x, y) {
+  let best = null;
+  let area = Infinity;
+  for (const z of zones) {
+    const r = z.rect;
+    if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
+    const a = (r.right - r.left) * (r.bottom - r.top);
+    if (a < area) {
+      best = z;
+      area = a;
+    }
+  }
+  return best;
+}
+/** Scrolling at a scroller's edge while dragging: pixels per frame, negative up, 0 away from the edges. */
+export function edgeSpeed(pos, start, end, edge = 48, max = 14) {
+  if (end - start < edge * 3) edge = Math.max(12, (end - start) / 4);
+  if (pos < start + edge) return -Math.ceil(max * Math.min(1, (start + edge - pos) / edge));
+  if (pos > end - edge) return Math.ceil(max * Math.min(1, (pos - (end - edge)) / edge));
+  return 0;
+}
+/** A point in a day column (pixels from its top) as minutes, to the quarter hour, inside the day. */
+export function snapMinutes(px, hourPx) {
+  const min = Math.round(((px / (24 * hourPx)) * 1440) / 15) * 15;
+  return Math.max(0, Math.min(1440 - 15, min));
 }
 
 // ---------------------------------------------------------------- .ics export

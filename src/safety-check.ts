@@ -29,6 +29,7 @@ import { adultModeOn, type Settings } from './settings.ts';
 import type { SandboxInfo } from './tools/sandbox.ts';
 import type { Permission, Tool } from './tools/types.ts';
 import { weakKind, type Hook } from './webhooks.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type CheckStatus = 'green' | 'amber' | 'red' | 'skip';
 export type Verdict = 'safe' | 'tighten' | 'fix-first';
@@ -201,11 +202,16 @@ function writeKey(d: SafetyDeps, key: string, value: unknown): void {
 
 // ------------------------------------------------------------------ the store
 
+/** D1: the safety-check tables (versioned: src/db-schema.ts). */
+const SAFETY_CHECK_SCHEMA = defineSchema('safety-check', 1, (db) => {
+  db.exec(SQL);
+});
+
 export class SafetyLog {
   readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.db = db;
-    db.exec(SQL);
+    ensureSchema(db, SAFETY_CHECK_SCHEMA);
   }
   addRun(at: string, by: string, r: SafetyReport): void {
     this.db.prepare('INSERT INTO safety_runs (at, by, verdict, checks) VALUES (?, ?, ?, ?)').run(at, by, r.verdict, JSON.stringify(r.checks.map((c) => ({ id: c.id, status: c.status, line: c.line }))));

@@ -2001,6 +2001,10 @@
       "Off by default. On: a Rooms tile shows what is going on in the Discord channels and Telegram groups where Keep up is on, from her own room summary. Only for you, never for household members.",
       "today"
     ],
+    "checkup-open": [
+      "Pick a model and press Start: about 24 short calls with made-up messages check tools, a hard talk, her notes and staying herself. You get plain words on what it does well and badly. Paid-by-use models say so first.",
+      "jobs"
+    ],
     "mtest-auto-new": [
       "Off by default. On: a model that shows up later is tested by itself, but only models on your own computer, so it costs nothing. Models you pay for are tested only when you ask.",
       "jobs"

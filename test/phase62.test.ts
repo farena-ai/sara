@@ -108,7 +108,8 @@ test('visibleText: quoted examples (3+ words), code and block quotes go; short q
 });
 
 test('unsure sentences: only ones the patterns cannot place, and only when no tool backs them', () => {
-  const s = 'Wiped the temp directory and restarted the worker.';
+  // T103: "restarted the worker" and "the cache folder" are now placed by kind (src/receipts-kinds.ts); these name no kind.
+  const s = 'Wiped the old screenshots from the temp area.';
   assert.deepEqual(kinds(s), [], 'the patterns miss this one');
   assert.deepEqual(unsureClaims(s, []).map((u) => u.sentence), [s]);
   assert.deepEqual(unsureClaims(s, ran('shell')), [], 'a command ran: backed');
@@ -184,7 +185,7 @@ async function turn(app: TestApp, convId: string, msg: string): Promise<ChatEven
 test('in a turn: off by default (no judge call); on, it corrects a claim only the judge caught', async (t) => {
   const app = setup(t);
   const conv = app.store.createConversation();
-  const reply = 'Den alten Cache-Ordner hab ich komplett geleert.';
+  const reply = 'Die alten Screenshots hab ich komplett geleert.';
   app.script.push(text(reply));
   const off = await turn(app, conv.id, 'Mach mal die Config neu.');
   assert.ok(!off.some((e) => e.type === 'claim_check'), 'the patterns alone are unsure: nothing flagged');
@@ -218,7 +219,7 @@ test('in a turn: a private conversation never sends her reply to a judge that is
   const app = setup(t);
   app.settings.update({ claimJudge: { providerId: 'cloud', model: 'judge' }, routes: { private: { providerId: 'local', model: 'small' } } });
   const conv = app.store.createConversation({ private: true });
-  app.script.push(text('Den alten Cache-Ordner hab ich komplett geleert.'));
+  app.script.push(text('Die alten Screenshots hab ich komplett geleert.'));
   const ev = await turn(app, conv.id, 'Mach den Cache leer.');
   assert.ok(!ev.some((e) => e.type === 'claim_check'));
   assert.ok(!app.requests.some((r) => r.model === 'judge'), 'nothing went to the cloud judge');

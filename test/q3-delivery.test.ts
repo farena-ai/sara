@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { makeApp, tempDir } from './helpers.ts';
 test('delivery ledger holds queued work, recovers attempts, encrypts review and separates human resolution', async () => {
  assert.ok(existsSync(new URL('../src/delivery.ts',import.meta.url)), 'delivery store implemented');
@@ -164,11 +165,14 @@ test('live queued delivery waits honestly; restart holds it and prevents dispatc
   assert.equal(store.review(queued.id).text,'waiting fixture');
   release();await blocker;await sending;assert.equal(effects,1);
   const held=store.enqueue({bridge:'telegram',operation:'sendMessage',destination:'1',review:{text:'held fixture'}});
-  app.store.db.exec('ALTER TABLE deliveries DROP COLUMN held');
-  const restored=new DeliveryStore(app.store.db,app.vault);
+  // An older database as a restart opens it: no held column and no recorded schema version (D1).
+  app.store.db.exec("ALTER TABLE deliveries DROP COLUMN held; DELETE FROM schema_versions WHERE module='delivery'");
+  const { DatabaseSync } = await import('node:sqlite');const reopened=new DatabaseSync(join(dir,'sara.db'));
+  const restored=new DeliveryStore(reopened,app.vault);
   assert.equal(restored.list().find(row=>row.id===held.id)?.held,true);
   assert.throws(()=>restored.attempt(held.id),/held/);
   assert.equal(effects,1);restored.resolve(held.id,'queued','dismissed');
+  reopened.close();
  } finally {app.store.close();cleanup();}
 });
 test('429 backoff remains live queued and cannot be human-resolved before its bounded retry', async () => {

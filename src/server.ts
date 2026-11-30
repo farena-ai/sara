@@ -43,6 +43,7 @@ import { TogetherStore } from './together.ts';
 import { contextFill, primeBudget, runTurn, type TurnOptions, type AppContext, type ChatEvent } from './chat.ts';
 import { realOf } from './companion-access.ts';
 import { PENDING_LINES, PendingInputs, pendingFor, whileBusySettings } from './pending.ts';
+import { NeverStoredChats, neverStoredContext } from './never-stored.ts';
 import { answerAside } from './btw.ts';
 import { suggestNextAsk } from './next-ask.ts';
 import { nextSession, parseCommand, runCommand, type BridgeAdapter } from './bridges/commands.ts';
@@ -91,7 +92,7 @@ import { createSecondOpinionRoutes } from './routes/second-opinion.ts';
 import { createLeanRoutes } from './routes/lean.ts';
 import { createGetStartedRoutes } from './routes/get-started.ts';
 import { createEasyStartRoutes } from './routes/easy-start.ts';
-import { createTailscaleRoutes } from './routes/tailscale.ts';
+import { featureRoutes } from './features/index.ts';
 import { DOOR_COMPANION, tailnodes } from './tailscale-nodes.ts';
 import { sharedReleases } from './download.ts';
 import { createWorkProfileRoutes } from './routes/work-profile.ts';
@@ -110,7 +111,6 @@ import { createStudyRoutes } from './routes/study.ts';
 import { createMediaRoutes } from './routes/media.ts';
 import { createTravelRoutes } from './routes/travel.ts';
 import { createMoneyRoutes } from './routes/money.ts';
-import { createCalendarViewRoutes } from './routes/calendar-view.ts';
 import { createHealthLogRoutes } from './routes/health-log.ts';
 import { createDocStudioRoutes } from './routes/doc-studio.ts';
 import { createPhoneCallRoutes, phoneUpgrade, phoneWebhook } from './routes/phone-calls.ts';
@@ -150,7 +150,6 @@ import { createTriggerRoutes } from './routes/triggers.ts';
 import { createMemoryTidyRoutes } from './routes/memory-tidy.ts';
 import { createWorkingStyleRoutes } from './routes/working-style.ts';
 import { createDecisionRoutes } from './routes/decisions.ts';
-import { createReadTogetherRoutes } from './routes/read-together.ts';
 import { createRecallRoutes } from './routes/recall.ts';
 import { createSessionContinuityRoutes } from './routes/session-continuity.ts';
 import { sceneChipFor } from './shared-scenes-policy.ts';
@@ -734,15 +733,20 @@ export function createSaraServer(opts: ServerOptions): Server {
   // Phase 78: off the record means no run snapshots either (`runs` unset: nothing is recorded).
   const offOverrides: Partial<AppContext> = { offRecord: true, runs: undefined, store: ctxStore, memory: undefined, inner: undefined, tools: noTools, uploads: undefined, moments: undefined, momentsWorker: undefined, together: app.together ? new TogetherStore(offStore.db, app.now) : undefined };
   const offApp = new Proxy(app, { get: (t, k: string) => (k in offOverrides ? offOverrides[k as keyof AppContext] : t[k as keyof AppContext]) }) as AppContext;
-  /** The context a conversation lives in (off-the-record ones are only in memory). */
-  const ctxOf = (id: string): AppContext => (offStore.getConversation(id) ? offApp : app);
   // Phase 116 (BR2 B5): the one queue. Its turns never meet the 409 (the server's busy test is
   // shared), and web items without a runner of their own run in the background (the open page
   // follows them through its watch path). Off-the-record chats keep theirs in memory, unpublished.
   const offPending = new PendingInputs(offStore.db, app.now);
   offOverrides.pending = offPending;
+  // T101 (C5): never-stored chats live in the same in-memory store but run in a context built from
+  // an allowlist (src/never-stored.ts): nothing that writes is there. Temporary tables stay in memory too.
+  offStore.db.exec('PRAGMA temp_store = MEMORY');
+  const neverIds = new NeverStoredChats();
+  const neverApp = neverStoredContext(app, { store: ctxStore, tools: noTools, runs: undefined, pending: offPending, ...(offOverrides.together ? { together: offOverrides.together } : {}) });
+  /** The context a conversation lives in (off-the-record ones are only in memory). */
+  const ctxOf = (id: string): AppContext => (offStore.getConversation(id) ? (neverIds.has(id) ? neverApp : offApp) : app);
   for (const [cx, p] of [[app, pendingFor(app)], [offApp, offPending]] as const) {
-    p.externalBusy = (id) => active.has(id) && ctxOf(id) === cx;
+    p.externalBusy = (id) => active.has(id) && (ctxOf(id) === app) === (cx === app);
     if (cx === app) p.publish ??= (ev) => app.events?.publish(ev);
     // Phase 118 (PERSIST §4.9): an owner message between a goal's rounds runs as the next round.
     p.defaultRunner = (convId) => (item) => (cx === app ? app.goals?.adopt(convId, item) : undefined)?.() ?? runBackground(convId, item.content, { ...(item.meta.images?.length ? { images: item.meta.images } : {}), ...(Array.isArray(item.meta.docs) && item.meta.docs.length ? { docs: item.meta.docs as never } : {}), pendingId: item.id });
@@ -759,6 +763,8 @@ export function createSaraServer(opts: ServerOptions): Server {
     const cx = ctxOf(conversationId);
     // Other devices showing this conversation follow along (never for off-the-record ones).
     const shared = cx === app;
+    // T101 (C5): a never-stored chat leaves no trace outside its own memory (no notifications, no health line).
+    const quiet = neverIds.has(conversationId);
     if (shared) app.events?.publish({ type: 'turn', conversationId, state: 'started' });
     const partner = Boolean(cx.store.getConversation(conversationId)?.partner);
     const started = Date.now();
@@ -778,12 +784,13 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (ev.type === 'error') failed = true;
         // She needs the owner's OK: a notification (shown only when the app isn't in front).
         // N5b: plain cards get Approve/Decline on the notification; computer use and choice cards stay in the app.
-        if (ev.type === 'approval' && !partner) void app.push?.notifyOwner(trOwner('Sara needs your OK', app.settings.get(), undefined, identityOf(app.persona)), ev.summary, conversationId, `ok-${ev.id}`, phoneMayApprove(ev) ? { kind: 'approval', id: ev.approvalId, conv: conversationId, companion: app.companionId ?? 'main', acts: ['approve', 'decline'] } : undefined).catch(() => {});
+        if (ev.type === 'approval' && !partner && !quiet) void app.push?.notifyOwner(trOwner('Sara needs your OK', app.settings.get(), undefined, identityOf(app.persona)), ev.summary, conversationId, `ok-${ev.id}`, phoneMayApprove(ev) ? { kind: 'approval', id: ev.approvalId, conv: conversationId, companion: app.companionId ?? 'main', acts: ['approve', 'decline'] } : undefined).catch(() => {});
       }
       // A long job finished while the owner may be away.
       const secs = (app.now().getTime() - Date.parse(turn.startedAt)) / 1000;
-      if (!partner && !failed && !controller.signal.aborted && secs >= 60 && !opts.persist) void app.push?.notifyOwner(trOwner('Sara finished', app.settings.get(), undefined, identityOf(app.persona)), lastText.trim() || trOwner('Done.', app.settings.get()), conversationId, `done-${conversationId}`).catch(() => {});
-      app.healthHistory?.turn(firstToken || null, failed);
+      // T101: an off-the-record reply's words never go into a notification (the phone keeps those); a never-stored chat sends none.
+      if (!partner && !quiet && !failed && !controller.signal.aborted && secs >= 60 && !opts.persist) void app.push?.notifyOwner(trOwner('Sara finished', app.settings.get(), undefined, identityOf(app.persona)), (shared && lastText.trim()) || trOwner('Done.', app.settings.get()), conversationId, `done-${conversationId}`).catch(() => {});
+      if (!quiet) app.healthHistory?.turn(firstToken || null, failed);
       outcome = failed ? 'error' : controller.signal.aborted ? 'stopped' : 'ok';
     } finally {
       watch.end(controller.signal.aborted && !failed ? 'stopped' : outcome);
@@ -1238,8 +1245,9 @@ export function createSaraServer(opts: ServerOptions): Server {
   const getStartedRoutes = createGetStartedRoutes(ctx);
   // F5: Easy start, Ollama and the right models for this computer from the first-run guide (src/routes/easy-start.ts).
   const easyStartRoutes = createEasyStartRoutes(ctx);
-  // T89: Apps and services → Tailscale, and each companion's own Tailscale device (src/routes/tailscale.ts).
-  const tailscaleRoutes = createTailscaleRoutes(ctx);
+  // D3: the routes of the features in src/features/ (T89 Tailscale, T95 Calendar, F7 Read together…):
+  // each answers only its own /api/<family>, so one place in the chain serves them all.
+  const featureRouteHandler = featureRoutes(ctx);
   const workProfileRoutes = createWorkProfileRoutes(ctx);
   // Phase 121: the safety check-up and the routines gallery (src/routes/safety-check.ts, src/routes/routines.ts).
   const safetyCheckRoutes = createSafetyCheckRoutes(ctx);
@@ -1256,8 +1264,6 @@ export function createSaraServer(opts: ServerOptions): Server {
   const mediaRoutes = createMediaRoutes(ctx);
   const travelRoutes = createTravelRoutes(ctx);
   const moneyRoutes = createMoneyRoutes(ctx);
-  // T95: the Calendar view (src/routes/calendar-view.ts).
-  const calendarViewRoutes = createCalendarViewRoutes(ctx);
   const healthLogRoutes = createHealthLogRoutes(ctx);
   const docStudioRoutes = createDocStudioRoutes(ctx);
   const phoneCallRoutes = createPhoneCallRoutes(ctx);
@@ -1318,8 +1324,6 @@ export function createSaraServer(opts: ServerOptions): Server {
   const workingStyleRoutes = createWorkingStyleRoutes(ctx);
   // E5: saved decisions, this space's own (src/routes/decisions.ts).
   const decisionRoutes = createDecisionRoutes(ctx);
-  // E5: read together, the owner's only (src/routes/read-together.ts).
-  const readTogetherRoutes = createReadTogetherRoutes(ctx);
   // Phase 119: when it comes up, and picking a chat up in another app (src/routes/recall.ts).
   const recallRoutes = createRecallRoutes(ctx);
   const sessionContinuityRoutes = createSessionContinuityRoutes(ctx);
@@ -1913,7 +1917,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if ((await leanRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await getStartedRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await easyStartRoutes(req, res, method, parts)) !== NEXT) return;
-    if ((await tailscaleRoutes(req, res, method, parts)) !== NEXT) return;
+    if ((await featureRouteHandler(req, res, method, parts)) !== NEXT) return;
     if ((await workProfileRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await safetyCheckRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await routineRoutes(req, res, method, parts)) !== NEXT) return;
@@ -1926,7 +1930,6 @@ export function createSaraServer(opts: ServerOptions): Server {
     if ((await mediaRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await travelRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await moneyRoutes(req, res, method, parts)) !== NEXT) return;
-    if ((await calendarViewRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await healthLogRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await docStudioRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await phoneCallRoutes(req, res, method, parts)) !== NEXT) return;
@@ -1964,7 +1967,6 @@ export function createSaraServer(opts: ServerOptions): Server {
     if ((await tidyRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await workingStyleRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await decisionRoutes(req, res, method, parts)) !== NEXT) return;
-    if ((await readTogetherRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await recallRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await sessionContinuityRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await sceneRoutes(req, res, method, parts)) !== NEXT) return;
@@ -2520,7 +2522,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if (a === 'conversations') {
       if (!b && method === 'GET') {
         const mine = (id: string) => !opts.demo || demoOwner.get(id) === visitorKey(req);
-        const off = offStore.listConversations().filter((c) => mine(c.id)).map((c) => ({ ...c, offRecord: true, working: active.has(c.id) }));
+        const off = offStore.listConversations().filter((c) => mine(c.id)).map((c) => ({ ...c, offRecord: true, ...neverIds.tag(c.id), working: active.has(c.id) }));
         // Phase 108 (CH2): each bridge session carries its room chip (B3: "DM", "#general · My Server", "Book club (group)").
         const roomMap = opts.demo ? undefined : roomsByKey(app);
         // 3.0.3: what needs the person in each chat (a waiting approval, her question, a failed run not seen yet).
@@ -2565,10 +2567,13 @@ export function createSaraServer(opts: ServerOptions): Server {
       }
       if (!b && method === 'POST') {
         const body = await readJson(req);
-        if (body.offRecord || opts.demo) {
-          const conv = offStore.createConversation({ title: opts.demo ? 'New conversation' : 'Off the record' });
+        if (body.offRecord || body.neverStored || opts.demo) {
+          // T101 (C5): a never-stored chat is an off-the-record one that runs in the allowlisted context.
+          const never = body.neverStored === true && !opts.demo;
+          const conv = offStore.createConversation({ title: opts.demo ? 'New conversation' : never ? 'Never stored' : 'Off the record' });
           if (opts.demo) demoOwner.set(conv.id, visitorKey(req));
-          return send(res, 201, { ...conv, offRecord: true });
+          if (never) neverIds.add(conv.id);
+          return send(res, 201, { ...conv, offRecord: true, ...neverIds.tag(conv.id) });
         }
         const project = body.projectId !== undefined && body.projectId !== null ? projectOrThrow(body.projectId) : null;
         return send(
@@ -2702,7 +2707,7 @@ export function createSaraServer(opts: ServerOptions): Server {
           const ts = cx.store.titleState(b);
           // 3.0.3: opening it is seeing it: a failed run here no longer needs the person (other tabs follow).
           if (!offRecord && app.runs?.markSeen(b)) app.events?.publish({ type: 'needs', conversationId: b });
-          return send(res, 200, { ...conv, ...(offRecord ? { offRecord: true } : {}), ...titleView(cx, conv, ts), ...(offRecord ? { titleNever: 'off-record' } : {}), ...groupInfo(conv), ...sceneInfo(cx, conv), messages: page.messages.map(view), earlier: page.earlier, pinned: pins(), activity: activityView(b), together: cx.together?.activity(b) ?? null, pending: pendOf(b).list(b) });
+          return send(res, 200, { ...conv, ...(offRecord ? { offRecord: true, ...neverIds.tag(b) } : {}), ...titleView(cx, conv, ts), ...(offRecord ? { titleNever: 'off-record' } : {}), ...groupInfo(conv), ...sceneInfo(cx, conv), messages: page.messages.map(view), earlier: page.earlier, pinned: pins(), activity: activityView(b), together: cx.together?.activity(b) ?? null, pending: pendOf(b).list(b) });
         }
         // 3.0.3: the open chat watched her turn end (a failure seen live doesn't light the needs-you dot).
         if (c === 'seen' && !parts[3] && method === 'POST') {
@@ -2798,6 +2803,7 @@ export function createSaraServer(opts: ServerOptions): Server {
             app.planner?.forgetMentionsOf(b);
           }
           cx.store.deleteConversation(b);
+          neverIds.delete(b);
           // EC11: its shared links stop working.
           shares()?.revokeConversation(spaceId, cx.companionId ?? 'main', b);
           // Documents read once in it go too (kept ones stay in her library).

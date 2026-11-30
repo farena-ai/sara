@@ -8,6 +8,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Budget } from './budget.ts';
 import { hub } from './telemetry/hub.ts';
 import { SUBSCRIPTION_KINDS, type ChatRequest, type Provider, type ProviderConfig, type StreamEvent } from './providers/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /** How a call is paid for. */
 export type Billing = 'api' | 'local' | 'subscription';
@@ -193,16 +194,9 @@ export interface UsageTotals {
 
 type Row = Record<string, string | number | null>;
 
-export class UsageStore {
-  readonly #db: DatabaseSync;
-  readonly #now: () => Date;
-  /** The price table (read on every call so Settings changes apply at once). */
-  prices: () => PriceRow[] = () => priceTable(undefined);
-
-  constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
-    this.#db = db;
-    this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS usage (
+/** D1: usage tables (versioned: src/db-schema.ts). */
+const USAGE_SCHEMA = defineSchema('usage', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS usage (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       at TEXT NOT NULL,
       provider_id TEXT NOT NULL,
@@ -222,9 +216,21 @@ export class UsageStore {
     CREATE INDEX IF NOT EXISTS usage_conv ON usage(conversation_id);
     CREATE INDEX IF NOT EXISTS usage_job ON usage(job_id);
     CREATE INDEX IF NOT EXISTS usage_team ON usage(team_task_id);`);
-    // Phase 78: which recorded run a call belongs to (additive).
-    if (!(db.prepare('PRAGMA table_info(usage)').all() as Row[]).some((r) => r.name === 'run_id')) db.exec('ALTER TABLE usage ADD COLUMN run_id INTEGER');
-    db.exec('CREATE INDEX IF NOT EXISTS usage_run ON usage(run_id)');
+  // Phase 78: which recorded run a call belongs to (additive).
+  if (!(db.prepare('PRAGMA table_info(usage)').all() as Row[]).some((r) => r.name === 'run_id')) db.exec('ALTER TABLE usage ADD COLUMN run_id INTEGER');
+  db.exec('CREATE INDEX IF NOT EXISTS usage_run ON usage(run_id)');
+});
+
+export class UsageStore {
+  readonly #db: DatabaseSync;
+  readonly #now: () => Date;
+  /** The price table (read on every call so Settings changes apply at once). */
+  prices: () => PriceRow[] = () => priceTable(undefined);
+
+  constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
+    this.#db = db;
+    this.#now = now;
+    ensureSchema(db, USAGE_SCHEMA);
   }
 
   /** Records one call (and adds it to the running totals of the scope it happened in). */

@@ -19,6 +19,7 @@ import { workspaceRef, type WorkspaceRef } from './runs.ts';
 import type { Conversation } from './store.ts';
 import { windowsShell } from './tools/sandbox.ts';
 import { inside, resolveInside } from './tools/workspace.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ------------------------------------------------------------------ settings (§3.3)
 
@@ -351,17 +352,9 @@ export interface DiagRun {
   basis?: WorkspaceRef | null;
 }
 
-/**
- * The checks database: `diag_cache` / `diag_runs` (a fact about files in a workspace, shared by every
- * companion working there) and `project_checks` (the owner's OK per project). One file in the shared
- * code cache folder, next to the code maps (§3.2).
- */
-export class ChecksDb {
-  readonly db: DatabaseSync;
-  constructor(file: string) {
-    mkdirSync(dirname(file), { recursive: true });
-    this.db = new DatabaseSync(file);
-    this.db.exec(`
+/** D1: the checks database (diagnostics cache, runs, project checks) (versioned: src/db-schema.ts). */
+export const CHECKS_SCHEMA = defineSchema('diagnostics', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS diag_cache (
   workspace TEXT NOT NULL, project TEXT NOT NULL, checker TEXT NOT NULL, file TEXT NOT NULL,
   sha TEXT NOT NULL, diags TEXT NOT NULL, at TEXT NOT NULL,
@@ -379,8 +372,21 @@ CREATE TABLE IF NOT EXISTS project_checks (
   python TEXT, asked_at TEXT, decided_at TEXT,
   PRIMARY KEY (workspace, project)
 );`);
-    // R1C (additive): the workspace manifest each run checked. Old rows stay NULL (basis unknown).
-    if (!(this.db.prepare('PRAGMA table_info(diag_runs)').all() as { name: string }[]).some((c) => c.name === 'basis')) this.db.exec('ALTER TABLE diag_runs ADD COLUMN basis TEXT');
+  // R1C (additive): the workspace manifest each run checked. Old rows stay NULL (basis unknown).
+  if (!(db.prepare('PRAGMA table_info(diag_runs)').all() as { name: string }[]).some((c) => c.name === 'basis')) db.exec('ALTER TABLE diag_runs ADD COLUMN basis TEXT');
+});
+
+/**
+ * The checks database: `diag_cache` / `diag_runs` (a fact about files in a workspace, shared by every
+ * companion working there) and `project_checks` (the owner's OK per project). One file in the shared
+ * code cache folder, next to the code maps (§3.2).
+ */
+export class ChecksDb {
+  readonly db: DatabaseSync;
+  constructor(file: string) {
+    mkdirSync(dirname(file), { recursive: true });
+    this.db = new DatabaseSync(file);
+    ensureSchema(this.db, CHECKS_SCHEMA);
   }
   close(): void {
     try {

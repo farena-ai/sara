@@ -33,6 +33,7 @@ import { ToolError } from './tools/types.ts';
 import { usageScope } from './usage.ts';
 import { attributableClauses, eventAnchorsIn, eventQuestionTargetsIn, outcomesIn, type OutcomeMatch } from './attunement.ts';
 import { attributedQuoteMatches, ownerEvidenceConversation, ownerEvidenceMessage, ownerEvidenceSince } from './owner-evidence.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ---------------------------------------------------------------- settings and limits
 
@@ -133,6 +134,47 @@ const num = (v: unknown): number | null => (v === null || v === undefined ? null
 
 // ---------------------------------------------------------------- the store
 
+/** D1: the agenda's tables (versioned: src/db-schema.ts). */
+const AGENDA_SCHEMA = defineSchema('agenda', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS agenda_goals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
+    why TEXT NOT NULL,
+    source_conversation TEXT, source_message INTEGER,
+    status TEXT NOT NULL DEFAULT 'proposed',
+    check_every TEXT NOT NULL DEFAULT '7d', ends_on TEXT,
+    created_by TEXT NOT NULL,
+    task_id INTEGER,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS agenda_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, goal_id INTEGER,
+    kind TEXT NOT NULL,
+    what TEXT NOT NULL,
+    why TEXT NOT NULL,
+    due_at TEXT NOT NULL, window_hours INTEGER NOT NULL DEFAULT 6,
+    status TEXT NOT NULL DEFAULT 'planned',
+    created_by TEXT NOT NULL,
+    edited INTEGER NOT NULL DEFAULT 0, run_id TEXT, message_id INTEGER,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  )`);
+  db.exec('CREATE TABLE IF NOT EXISTS agenda_ledger (day TEXT PRIMARY KEY, reached_out INTEGER NOT NULL, tokens INTEGER NOT NULL, usd REAL NOT NULL)');
+  // Additive columns beyond §11.3 (guarded, rollback-safe).
+  const cols = (t: string) => new Set((db.prepare(`PRAGMA table_info(${t})`).all() as Row[]).map((r) => String(r.name)));
+  const g = cols('agenda_goals');
+  if (!g.has('quote')) db.exec('ALTER TABLE agenda_goals ADD COLUMN quote TEXT');
+  if (!g.has('notes')) db.exec("ALTER TABLE agenda_goals ADD COLUMN notes TEXT NOT NULL DEFAULT '[]'");
+  if (!g.has('topic')) db.exec('ALTER TABLE agenda_goals ADD COLUMN topic TEXT');
+  const i = cols('agenda_items');
+  for (const [c, def] of [
+    ['quote', 'TEXT'], ['source_conversation', 'TEXT'], ['source_message', 'INTEGER'], ['moved', 'INTEGER NOT NULL DEFAULT 0'], ['allowed', 'INTEGER NOT NULL DEFAULT 0'],
+    ['for_item', 'INTEGER'], ['research', 'TEXT'], ['note', 'TEXT'], ['sent_conversation', 'TEXT'],
+    ['sent_dialogue_epoch', 'INTEGER'], ['answer_message_id', 'INTEGER'], ['answer_match_kind', 'TEXT'],
+    ['event_date', 'TEXT'],
+  ] as const) if (!i.has(c)) db.exec(`ALTER TABLE agenda_items ADD COLUMN ${c} ${def}`);
+  db.exec('CREATE INDEX IF NOT EXISTS agenda_items_status ON agenda_items (status, due_at)');
+  db.exec('CREATE TABLE IF NOT EXISTS agenda_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+});
+
 export class AgendaStore {
   readonly db: DatabaseSync;
   readonly #now: () => Date;
@@ -140,43 +182,7 @@ export class AgendaStore {
   constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
     this.db = db;
     this.#now = now;
-    db.exec(`CREATE TABLE IF NOT EXISTS agenda_goals (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
-      why TEXT NOT NULL,
-      source_conversation TEXT, source_message INTEGER,
-      status TEXT NOT NULL DEFAULT 'proposed',
-      check_every TEXT NOT NULL DEFAULT '7d', ends_on TEXT,
-      created_by TEXT NOT NULL,
-      task_id INTEGER,
-      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
-    )`);
-    db.exec(`CREATE TABLE IF NOT EXISTS agenda_items (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, goal_id INTEGER,
-      kind TEXT NOT NULL,
-      what TEXT NOT NULL,
-      why TEXT NOT NULL,
-      due_at TEXT NOT NULL, window_hours INTEGER NOT NULL DEFAULT 6,
-      status TEXT NOT NULL DEFAULT 'planned',
-      created_by TEXT NOT NULL,
-      edited INTEGER NOT NULL DEFAULT 0, run_id TEXT, message_id INTEGER,
-      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
-    )`);
-    db.exec('CREATE TABLE IF NOT EXISTS agenda_ledger (day TEXT PRIMARY KEY, reached_out INTEGER NOT NULL, tokens INTEGER NOT NULL, usd REAL NOT NULL)');
-    // Additive columns beyond §11.3 (guarded, rollback-safe).
-    const cols = (t: string) => new Set((db.prepare(`PRAGMA table_info(${t})`).all() as Row[]).map((r) => String(r.name)));
-    const g = cols('agenda_goals');
-    if (!g.has('quote')) db.exec('ALTER TABLE agenda_goals ADD COLUMN quote TEXT');
-    if (!g.has('notes')) db.exec("ALTER TABLE agenda_goals ADD COLUMN notes TEXT NOT NULL DEFAULT '[]'");
-    if (!g.has('topic')) db.exec('ALTER TABLE agenda_goals ADD COLUMN topic TEXT');
-    const i = cols('agenda_items');
-    for (const [c, def] of [
-      ['quote', 'TEXT'], ['source_conversation', 'TEXT'], ['source_message', 'INTEGER'], ['moved', 'INTEGER NOT NULL DEFAULT 0'], ['allowed', 'INTEGER NOT NULL DEFAULT 0'],
-      ['for_item', 'INTEGER'], ['research', 'TEXT'], ['note', 'TEXT'], ['sent_conversation', 'TEXT'],
-      ['sent_dialogue_epoch', 'INTEGER'], ['answer_message_id', 'INTEGER'], ['answer_match_kind', 'TEXT'],
-      ['event_date', 'TEXT'],
-    ] as const) if (!i.has(c)) db.exec(`ALTER TABLE agenda_items ADD COLUMN ${c} ${def}`);
-    db.exec('CREATE INDEX IF NOT EXISTS agenda_items_status ON agenda_items (status, due_at)');
-    db.exec('CREATE TABLE IF NOT EXISTS agenda_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    ensureSchema(db, AGENDA_SCHEMA);
   }
 
   #ts(): string {

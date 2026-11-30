@@ -26,6 +26,7 @@ import { audioToUlaw, FRAME_BYTES, frameLevel, frames, ulawToWav } from './phone
 import { speechOf } from './speech.ts';
 import { e164, PROVIDERS, sameNumber, TelephonyError, TwilioProvider, type CallInfo, type Credentials, type ProviderId, type TelephonyProvider } from './telephony.ts';
 import type { WsConnection } from './ws.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const PHONE_VAULT = 'bridge:phone';
 export const PHONE_LIMITS = { maxMinutesTop: 60, allowMax: 30, keep: 200, tokenMs: 120_000, transcriptKeep: 200 } as const;
@@ -384,18 +385,9 @@ export interface PhoneCallsOptions {
 
 type Row = Record<string, string | number | null>;
 
-export class PhoneCalls {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-  readonly #o: PhoneCallsOptions;
-  readonly #tokens = new Map<string, { id: number; exp: number }>();
-  readonly #live = new Map<number, CallSession>();
-
-  constructor(app: AppContext, db: DatabaseSync = app.store.db, o: PhoneCallsOptions = {}) {
-    this.#app = app;
-    this.#db = db;
-    this.#o = o;
-    db.exec(`CREATE TABLE IF NOT EXISTS phone_calls (
+/** D1: the phone-calls tables (versioned: src/db-schema.ts). */
+const PHONE_CALLS_SCHEMA = defineSchema('phone-calls', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS phone_calls (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   provider_id TEXT,
   direction TEXT NOT NULL,
@@ -414,6 +406,20 @@ export class PhoneCalls {
   created_at TEXT NOT NULL,
   ended_at TEXT
 );`);
+});
+
+export class PhoneCalls {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+  readonly #o: PhoneCallsOptions;
+  readonly #tokens = new Map<string, { id: number; exp: number }>();
+  readonly #live = new Map<number, CallSession>();
+
+  constructor(app: AppContext, db: DatabaseSync = app.store.db, o: PhoneCallsOptions = {}) {
+    this.#app = app;
+    this.#db = db;
+    this.#o = o;
+    ensureSchema(db, PHONE_CALLS_SCHEMA);
   }
 
   #T(text: string, params?: Record<string, unknown>): string {

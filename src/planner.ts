@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { ftsQuery } from './memory.ts';
 import type { Tool } from './tools/types.ts';
 import { str, ToolError } from './tools/types.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type TaskStatus = 'open' | 'done';
 export type Priority = 'low' | 'normal' | 'high';
@@ -351,28 +352,23 @@ export function nextOccurrence(dueIso: string, repeat: Repeat, after: Date, time
 
 // ---------------- store ----------------
 
-export class PlannerStore {
-  readonly db: DatabaseSync;
-  readonly #now: () => Date;
-
-  constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
-    this.db = db;
-    this.#now = now;
-    db.exec(SCHEMA);
-    const cols = new Set((db.prepare('PRAGMA table_info(projects)').all() as Row[]).map((r) => String(r.name)));
-    if (!cols.has('workspace')) db.exec('ALTER TABLE projects ADD COLUMN workspace TEXT');
-    // Phase 108 (CH2): channel projects (docs/design/CHATS.md §5.3). Older versions ignore both columns.
-    if (!cols.has('builtin')) db.exec('ALTER TABLE projects ADD COLUMN builtin TEXT');
-    if (!cols.has('hidden')) db.exec('ALTER TABLE projects ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
-    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS projects_builtin ON projects(builtin) WHERE builtin IS NOT NULL');
-    const rcols = new Set((db.prepare('PRAGMA table_info(reminders)').all() as Row[]).map((r) => String(r.name)));
-    if (!rcols.has('call')) db.exec('ALTER TABLE reminders ADD COLUMN call INTEGER NOT NULL DEFAULT 0');
-    if (!rcols.has('place_id')) db.exec('ALTER TABLE reminders ADD COLUMN place_id INTEGER');
-    if (!rcols.has('place_event')) db.exec('ALTER TABLE reminders ADD COLUMN place_event TEXT');
-    if (!rcols.has('anchor_day')) db.exec('ALTER TABLE reminders ADD COLUMN anchor_day INTEGER');
-    // Phase 119 (RECALL §4.11): "when it comes up" reminders on the same row, and each time one came up.
-    for (const [c, type] of [['trigger', 'TEXT'], ['mention', 'TEXT'], ['each', 'INTEGER NOT NULL DEFAULT 0'], ['expires_at', 'TEXT'], ['ended', 'TEXT'], ['armed_at', 'TEXT']] as const) if (!rcols.has(c)) db.exec(`ALTER TABLE reminders ADD COLUMN ${c} ${type}`);
-    db.exec(`CREATE INDEX IF NOT EXISTS reminders_mention ON reminders(trigger, status) WHERE trigger IS NOT NULL;
+/** D1: the planner tables (versioned: src/db-schema.ts). */
+export const PLANNER_SCHEMA = defineSchema('planner', 1, (db) => {
+  db.exec(SCHEMA);
+  const cols = new Set((db.prepare('PRAGMA table_info(projects)').all() as Row[]).map((r) => String(r.name)));
+  if (!cols.has('workspace')) db.exec('ALTER TABLE projects ADD COLUMN workspace TEXT');
+  // Phase 108 (CH2): channel projects (docs/design/CHATS.md §5.3). Older versions ignore both columns.
+  if (!cols.has('builtin')) db.exec('ALTER TABLE projects ADD COLUMN builtin TEXT');
+  if (!cols.has('hidden')) db.exec('ALTER TABLE projects ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS projects_builtin ON projects(builtin) WHERE builtin IS NOT NULL');
+  const rcols = new Set((db.prepare('PRAGMA table_info(reminders)').all() as Row[]).map((r) => String(r.name)));
+  if (!rcols.has('call')) db.exec('ALTER TABLE reminders ADD COLUMN call INTEGER NOT NULL DEFAULT 0');
+  if (!rcols.has('place_id')) db.exec('ALTER TABLE reminders ADD COLUMN place_id INTEGER');
+  if (!rcols.has('place_event')) db.exec('ALTER TABLE reminders ADD COLUMN place_event TEXT');
+  if (!rcols.has('anchor_day')) db.exec('ALTER TABLE reminders ADD COLUMN anchor_day INTEGER');
+  // Phase 119 (RECALL §4.11): "when it comes up" reminders on the same row, and each time one came up.
+  for (const [c, type] of [['trigger', 'TEXT'], ['mention', 'TEXT'], ['each', 'INTEGER NOT NULL DEFAULT 0'], ['expires_at', 'TEXT'], ['ended', 'TEXT'], ['armed_at', 'TEXT']] as const) if (!rcols.has(c)) db.exec(`ALTER TABLE reminders ADD COLUMN ${c} ${type}`);
+  db.exec(`CREATE INDEX IF NOT EXISTS reminders_mention ON reminders(trigger, status) WHERE trigger IS NOT NULL;
 CREATE TABLE IF NOT EXISTS reminder_fires (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   reminder_id INTEGER NOT NULL,
@@ -385,9 +381,19 @@ CREATE TABLE IF NOT EXISTS reminder_fires (
   at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS reminder_fires_r ON reminder_fires(reminder_id, at);`);
-    // Phase 99 (ST4): repeating to-dos (the board's other columns are added by src/board.ts).
-    const tcols = new Set((db.prepare('PRAGMA table_info(tasks)').all() as Row[]).map((r) => String(r.name)));
-    if (!tcols.has('repeat')) db.exec("ALTER TABLE tasks ADD COLUMN repeat TEXT NOT NULL DEFAULT 'none'");
+  // Phase 99 (ST4): repeating to-dos (the board's other columns are added by src/board.ts).
+  const tcols = new Set((db.prepare('PRAGMA table_info(tasks)').all() as Row[]).map((r) => String(r.name)));
+  if (!tcols.has('repeat')) db.exec("ALTER TABLE tasks ADD COLUMN repeat TEXT NOT NULL DEFAULT 'none'");
+});
+
+export class PlannerStore {
+  readonly db: DatabaseSync;
+  readonly #now: () => Date;
+
+  constructor(db: DatabaseSync, now: () => Date = () => new Date()) {
+    this.db = db;
+    this.#now = now;
+    ensureSchema(db, PLANNER_SCHEMA);
     // 3.4.2: old deleted-note copies are cleared when notes are deleted or the deleted list is read,
     // not here (the clock may not be ready while the app is still being put together).
   }

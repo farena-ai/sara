@@ -3,6 +3,7 @@
 // store_installs from a .zip whose content hash matches a verified store entry; 2.58's installs add
 // rows of their own. store_submissions is created now and used by Phase 125's *Submit yours*.
 import type { DatabaseSync } from 'node:sqlite';
+import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export type InstallState = 'ok' | 'yanked' | 'blocked' | 'removed-from-store';
 export interface StoreInstallRow {
@@ -22,7 +23,8 @@ export interface StoreInstallRow {
   state_note: string | null;
 }
 
-export function ensureStoreTables(db: DatabaseSync): void {
+/** D1: the add-on store tables (versioned: src/db-schema.ts). */
+const STORE_INSTALLS_SCHEMA = defineSchema('store-installs', 1, (db) => {
   db.exec(`CREATE TABLE IF NOT EXISTS store_installs (
     item TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
@@ -47,6 +49,10 @@ export function ensureStoreTables(db: DatabaseSync): void {
     messages TEXT NOT NULL DEFAULT '[]',
     checked_at TEXT
   );`);
+});
+
+export function ensureStoreTables(db: DatabaseSync): void {
+  ensureSchema(db, STORE_INSTALLS_SCHEMA);
 }
 
 export class StoreInstalls {

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Redactor } from './redact.ts';
 import { importedName, type Conversation, type StoredMessage } from './store.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const SHARE_EXPIRY = { '1h': 3_600_000, '1d': 86_400_000, '7d': 7 * 86_400_000, '30d': 30 * 86_400_000 } as const;
 export type ShareExpiry = keyof typeof SHARE_EXPIRY;
@@ -140,6 +141,18 @@ export interface ShareRow {
 type Row = Record<string, string | number | null | Uint8Array>;
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
 
+/** D1: the share tables (versioned: src/db-schema.ts). */
+const SHARE_SCHEMA = defineSchema('share', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS shares (
+      id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, space TEXT NOT NULL, companion TEXT NOT NULL,
+      conversation_id TEXT NOT NULL, title TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+      revoked_at TEXT, views INTEGER NOT NULL DEFAULT 0, last_view_at TEXT, options TEXT NOT NULL, snapshot TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS shares_conv ON shares(space, companion, conversation_id);
+    CREATE TABLE IF NOT EXISTS share_pics (share_id TEXT NOT NULL, n INTEGER NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (share_id, n));
+    CREATE TABLE IF NOT EXISTS share_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);`);
+});
+
 export class ShareStore {
   readonly db: DatabaseSync;
   readonly #now: () => Date;
@@ -148,15 +161,8 @@ export class ShareStore {
     mkdirSync(dataDir, { recursive: true });
     this.db = new DatabaseSync(join(dataDir, 'shares.db'));
     this.#now = now;
-    this.db.exec(`PRAGMA journal_mode=WAL;
-      CREATE TABLE IF NOT EXISTS shares (
-        id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, space TEXT NOT NULL, companion TEXT NOT NULL,
-        conversation_id TEXT NOT NULL, title TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL,
-        revoked_at TEXT, views INTEGER NOT NULL DEFAULT 0, last_view_at TEXT, options TEXT NOT NULL, snapshot TEXT NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS shares_conv ON shares(space, companion, conversation_id);
-      CREATE TABLE IF NOT EXISTS share_pics (share_id TEXT NOT NULL, n INTEGER NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (share_id, n));
-      CREATE TABLE IF NOT EXISTS share_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);`);
+    this.db.exec('PRAGMA journal_mode=WAL;');
+    ensureSchema(this.db, SHARE_SCHEMA);
   }
   close(): void {
     this.db.close();

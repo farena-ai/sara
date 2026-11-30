@@ -25,6 +25,7 @@ import { privateLocalOn } from './net-guard.ts';
 import { zonedParts } from './planner.ts';
 import { policy } from './policy-profile.ts';
 import { onThisComputer } from './private-local.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const TIDY = { dupJaccard: 0.85, conflictOverlap: 0.5, staleDays: 90, threadMin: 3, threadMax: 12, idleMs: 30 * 60_000, maxProposals: 10, maxDigests: 5 } as const;
 export type TidyModel = 'local' | 'any';
@@ -99,15 +100,9 @@ export function tidySettings(app: AppContext): TidySettings {
   return { on: s.on === true, model: s.model === 'any' ? 'any' : 'local' };
 }
 
-export class MemoryTidy {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-  #busy = false;
-
-  constructor(app: AppContext, db: DatabaseSync) {
-    this.#app = app;
-    this.#db = db;
-    db.exec(`
+/** D1: memory tidy runs and log (versioned: src/db-schema.ts). */
+const MEMORY_TIDY_SCHEMA = defineSchema('memory-tidy', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS memory_tidy_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   night TEXT NOT NULL,
@@ -132,6 +127,17 @@ CREATE TABLE IF NOT EXISTS memory_tidy_log (
 );
 CREATE INDEX IF NOT EXISTS memory_tidy_log_run ON memory_tidy_log(run_id, id);
 `);
+});
+
+export class MemoryTidy {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+  #busy = false;
+
+  constructor(app: AppContext, db: DatabaseSync) {
+    this.#app = app;
+    this.#db = db;
+    ensureSchema(db, MEMORY_TIDY_SCHEMA);
   }
 
   settings(): TidySettings {

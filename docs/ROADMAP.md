@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Check your model, chats never stored, in 3.58
+
+A model check-up in Settings: a couple of minutes of short tests on the model you picked, and a plain report of what it
+is good and bad at. Never stored chats, where nothing of the chat is written anywhere. Public holidays on the Calendar
+and drag on phones. A cleaner, more even layout, and checks that measure more and cry wolf less.
+
 ## A calendar of everything, in 3.57
 
 Calendar, right under Planner: one month, week, day or list view of everything she knows for you (your calendars,

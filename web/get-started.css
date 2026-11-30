@@ -41,7 +41,7 @@
 .gs-today button { min-height: 44px; }
 
 .gs-examples-sec .today-start-head { display: flex; align-items: center; gap: var(--s-2); }
-.gs-badge { display: inline-block; padding: 2px var(--s-2); border: 1px dashed var(--accent-line); border-radius: var(--r-pill); color: var(--accent-text); font-size: var(--fs-12); font-weight: 600; }
+.gs-badge { display: inline-block; padding: var(--s-05) var(--s-2); border: 1px dashed var(--accent-line); border-radius: var(--r-pill); color: var(--accent-text); font-size: var(--fs-12); font-weight: 600; }
 .gs-samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-2); margin: var(--s-2) 0; }
 .gs-sample { position: relative; display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3); border: 1px dashed var(--accent-line); border-radius: var(--r-2); background: var(--surface-0); }
 .gs-sample .gs-badge { align-self: flex-start; margin-top: var(--s-1); }

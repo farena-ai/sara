@@ -29,6 +29,7 @@ import { quietNow } from './life.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { policy } from './policy-profile.ts';
 import { HOOK_TOOLS } from './webhooks.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const TRIGGER_SOURCES = ['email', 'slack', 'teams', 'webhook', 'mcp'] as const;
 export type TriggerSource = (typeof TRIGGER_SOURCES)[number];
@@ -198,20 +199,9 @@ export function matches(t: Pick<EventTrigger, 'source' | 'filter'>, ev: TriggerE
   return true;
 }
 
-export class EventTriggers {
-  readonly #app: AppContext;
-  readonly #db: DatabaseSync;
-  readonly #o: TriggerOptions;
-  readonly #running = new Map<number, number>();
-  readonly #ended = new Map<number, number>();
-  readonly #own: string[] = [];
-  readonly #work = new Set<Promise<void>>();
-
-  constructor(app: AppContext, db: DatabaseSync, o: TriggerOptions = {}) {
-    this.#app = app;
-    this.#db = db;
-    this.#o = o;
-    db.exec(`
+/** D1: event triggers and their runs (versioned: src/db-schema.ts). */
+export const EVENT_TRIGGERS_SCHEMA = defineSchema('event-triggers', 1, (db) => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS event_triggers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -238,6 +228,22 @@ CREATE TABLE IF NOT EXISTS event_trigger_runs (
 );
 CREATE INDEX IF NOT EXISTS event_trigger_runs_t ON event_trigger_runs (trigger_id, at);
 `);
+});
+
+export class EventTriggers {
+  readonly #app: AppContext;
+  readonly #db: DatabaseSync;
+  readonly #o: TriggerOptions;
+  readonly #running = new Map<number, number>();
+  readonly #ended = new Map<number, number>();
+  readonly #own: string[] = [];
+  readonly #work = new Set<Promise<void>>();
+
+  constructor(app: AppContext, db: DatabaseSync, o: TriggerOptions = {}) {
+    this.#app = app;
+    this.#db = db;
+    this.#o = o;
+    ensureSchema(db, EVENT_TRIGGERS_SCHEMA);
     // A restart ends what was running.
     db.prepare("UPDATE event_trigger_runs SET verdict = 'failed', summary = 'interrupted by a restart', ended_at = at WHERE verdict = 'started'").run();
   }

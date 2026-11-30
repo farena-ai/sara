@@ -24,6 +24,7 @@ import { seesPictures } from './providers/types.ts';
 import type { Conversation } from './store.ts';
 import { modelSeesByName } from './video.ts';
 import { CITIES, COUNTRIES } from './photo-places.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const PHOTO_EXT: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' };
 /** Folders never looked into: hidden ones, thumbnails caches, system and trash folders. */
@@ -238,6 +239,19 @@ export function closePhotoLibraries(): void {
 const monthWords = (m: number) => [...new Set(Object.values(MONTH_NAMES).map((names) => names[m - 1]))].join(' ');
 const fileWords = (rel: string) => rel.replace(/\.[^.]+$/, '').replace(/[_\-.\\/]+/g, ' ');
 
+/** D1: the photo-library tables (versioned: src/db-schema.ts). */
+const PHOTO_LIBRARY_SCHEMA = defineSchema('photo-library', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS photos (
+    id INTEGER PRIMARY KEY, rel TEXT NOT NULL UNIQUE, size INTEGER NOT NULL, mtime REAL NOT NULL,
+    taken_at TEXT NOT NULL, lat REAL, lon REAL, place TEXT NOT NULL DEFAULT '', country TEXT NOT NULL DEFAULT '',
+    camera TEXT NOT NULL DEFAULT '', caption TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '',
+    things TEXT NOT NULL DEFAULT '[]', people TEXT NOT NULL DEFAULT '[]', state TEXT NOT NULL DEFAULT 'new',
+    tries INTEGER NOT NULL DEFAULT 0, added_at TEXT NOT NULL)`);
+  db.exec(`CREATE VIRTUAL TABLE IF NOT EXISTS photos_fts USING fts5(words, tokenize = 'porter unicode61 remove_diacritics 2')`);
+  db.exec('CREATE TABLE IF NOT EXISTS photo_places (name TEXT PRIMARY KEY, lat REAL NOT NULL, lon REAL NOT NULL, radius_km REAL NOT NULL)');
+  db.exec('CREATE TABLE IF NOT EXISTS photo_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+});
+
 export class PhotoLibrary {
   readonly db: DatabaseSync;
   readonly #now: () => Date;
@@ -248,15 +262,7 @@ export class PhotoLibrary {
     mkdirSync(dir, { recursive: true });
     this.db = new DatabaseSync(join(dir, 'photos.db'));
     this.#now = now;
-    this.db.exec(`CREATE TABLE IF NOT EXISTS photos (
-      id INTEGER PRIMARY KEY, rel TEXT NOT NULL UNIQUE, size INTEGER NOT NULL, mtime REAL NOT NULL,
-      taken_at TEXT NOT NULL, lat REAL, lon REAL, place TEXT NOT NULL DEFAULT '', country TEXT NOT NULL DEFAULT '',
-      camera TEXT NOT NULL DEFAULT '', caption TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '',
-      things TEXT NOT NULL DEFAULT '[]', people TEXT NOT NULL DEFAULT '[]', state TEXT NOT NULL DEFAULT 'new',
-      tries INTEGER NOT NULL DEFAULT 0, added_at TEXT NOT NULL)`);
-    this.db.exec(`CREATE VIRTUAL TABLE IF NOT EXISTS photos_fts USING fts5(words, tokenize = 'porter unicode61 remove_diacritics 2')`);
-    this.db.exec('CREATE TABLE IF NOT EXISTS photo_places (name TEXT PRIMARY KEY, lat REAL NOT NULL, lon REAL NOT NULL, radius_km REAL NOT NULL)');
-    this.db.exec('CREATE TABLE IF NOT EXISTS photo_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    ensureSchema(this.db, PHOTO_LIBRARY_SCHEMA);
   }
 
   close(): void {

@@ -1,6 +1,7 @@
 // SETTINGS3 S2/S5 (docs/design/SETTINGS3.md): Connections › Apps and services, the hub of the tile pages.
 // Every tile is an existing Settings page (data-tile in index.html, its id unchanged): a status dot and
 // one line per tile; a tile opens its page. Statuses come from endpoints that already exist (tileStatus).
+import { FEATURE_PAGES } from './features.js';
 
 /** The hub's sections, in order (English; t() at draw). */
 /** Marks a string for translation (scripts/i18n-extract.ts finds t('…')); buildServices translates at draw. */
@@ -12,7 +13,9 @@ export const TILE_GROUPS = [
   { id: 'dev', label: t('For developers') },
 ];
 /** Two letters on a tile (brands keep their usual short form). */
-const MARK = Object.fromEntries('co-telegram=Tg co-discord=Dc co-whatsapp=Wa co-signal=Si co-imessage=iM co-matrix=Mx co-slack=Sl co-teams=Te co-email=@ co-pickup=Pu ab-mail=Ma ab-google=G ab-home=HA ab-github=Gh co-spotify=Sp co-tailscale=Ts ab-search=Ws ab-data=Ds co-apps=Ap co-agents=Ag co-hooks=Wh'.split(' ').map((x) => x.split('=')));
+const MARK = Object.fromEntries('co-telegram=Tg co-discord=Dc co-whatsapp=Wa co-signal=Si co-imessage=iM co-matrix=Mx co-slack=Sl co-teams=Te co-email=@ co-pickup=Pu ab-mail=Ma ab-google=G ab-home=HA ab-github=Gh co-spotify=Sp ab-search=Ws ab-data=Ds co-apps=Ap co-agents=Ag co-hooks=Wh'.split(' ').map((x) => x.split('=')));
+// D3: a feature's own tile brings its letters (src/features/<name>.ts `pages`; T89: Tailscale's Ts).
+for (const p of FEATURE_PAGES) if (p.mark) MARK[p.id] = p.mark;
 export const tileMark = (id, title = '') => MARK[id] ?? title.slice(0, 2);
 /** A tile's caption: her own mailbox reads "Her own email" on the hub (its page keeps its title). */
 const CAPTION = { 'co-email': t('Her own email') };

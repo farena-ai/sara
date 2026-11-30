@@ -22,6 +22,7 @@ import { netFetch, privateLocalOn } from './net-guard.ts';
 import { zonedParts, zonedToUtc } from './planner.ts';
 import type { ToolContext } from './tools/types.ts';
 import { airlineLink, airportOf } from './travel-places.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 export type BookingKind = 'flight' | 'hotel' | 'car' | 'train' | 'event';
@@ -143,6 +144,20 @@ interface Sent {
   rebook?: RebookOption[];
 }
 type Row = Record<string, unknown>;
+
+/** D1: travel tables (versioned: src/db-schema.ts). */
+const TRAVEL_SCHEMA = defineSchema('travel', 1, (db) => {
+  db.exec(`
+CREATE TABLE IF NOT EXISTS travel_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS travel_trips (
+  id INTEGER PRIMARY KEY, title TEXT NOT NULL, custom_title INTEGER NOT NULL DEFAULT 0, starts_at TEXT, ends_at TEXT, packing_json TEXT, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS travel_bookings (
+  id INTEGER PRIMARY KEY, trip_id INTEGER NOT NULL, key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, data_json TEXT NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT,
+  accounts_json TEXT NOT NULL DEFAULT '[]', mail_date TEXT, status_json TEXT, checked_at TEXT, sent_json TEXT NOT NULL DEFAULT '{}', event_id TEXT, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS travel_bookings_trip ON travel_bookings(trip_id);`);
+});
 
 export class TravelError extends Error {
   readonly status: number;
@@ -310,16 +325,7 @@ export class Travel {
     this.#app = app;
     this.#db = db;
     this.#o = o;
-    db.exec(`
-CREATE TABLE IF NOT EXISTS travel_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS travel_trips (
-  id INTEGER PRIMARY KEY, title TEXT NOT NULL, custom_title INTEGER NOT NULL DEFAULT 0, starts_at TEXT, ends_at TEXT, packing_json TEXT, created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS travel_bookings (
-  id INTEGER PRIMARY KEY, trip_id INTEGER NOT NULL, key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, data_json TEXT NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT,
-  accounts_json TEXT NOT NULL DEFAULT '[]', mail_date TEXT, status_json TEXT, checked_at TEXT, sent_json TEXT NOT NULL DEFAULT '{}', event_id TEXT, created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS travel_bookings_trip ON travel_bookings(trip_id);`);
+    ensureSchema(db, TRAVEL_SCHEMA);
   }
 
   #now(): Date {

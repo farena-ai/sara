@@ -19,6 +19,7 @@ import { complete, quietNow } from './life.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { zonedParts } from './planner.ts';
 import { backgroundConversation } from './store.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const STUDY = { maxChars: 24_000, maxSets: 200, cardsDefault: 20, cardsMin: 5, cardsMax: 60, newDefault: 20, maxImport: 2000 } as const;
 export const CARD_KINDS = ['basic', 'cloze', 'choice', 'short'] as const;
@@ -248,6 +249,11 @@ CREATE TABLE IF NOT EXISTS study_prefs (k TEXT PRIMARY KEY, v TEXT NOT NULL);`;
 type CardRow = { id: number; set_id: number; kind: CardKind; front: string; back: string; hint: string | null; choices: string | null; rubric: string | null; raw: string | null; ease: number; interval: number; reps: number; lapses: number; due: string; last_grade: number | null; seen: number };
 type SetRow = { id: number; title: string; summary: string; source: string; made: StudySet['made']; kid: number; coach: number; created_at: string };
 
+/** D1: study tables (versioned: src/db-schema.ts). */
+const STUDY_SCHEMA = defineSchema('study', 1, (db) => {
+  db.exec(SCHEMA);
+});
+
 export class Study {
   readonly #app: AppContext;
   readonly #db: DatabaseSync;
@@ -257,7 +263,7 @@ export class Study {
     this.#app = app;
     this.#db = db;
     this.#o = o;
-    db.exec(SCHEMA);
+    ensureSchema(db, STUDY_SCHEMA);
   }
 
   #now(): Date {

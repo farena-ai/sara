@@ -14,11 +14,11 @@ test('fresh: the bars above the composer sit in its column (desktop and phone)',
   assert.ok(css.includes(`${V4} :is(#activity, .editing-bar, .offrecord-bar, .jobs-strip, #attachments) { max-width: calc(var(--chat-col, 824px) - 44px); width: calc(100% - 48px); }`));
   assert.ok(css.includes(`${V4} :is(#activity, .editing-bar, .offrecord-bar, .jobs-strip, #attachments) { width: calc(100% - 16px); }`));
   // Same numbers as the composer they line up with (T94: both follow the chat column).
-  assert.match(css, /#composer \{ max-width: calc\(var\(--chat-col, 824px\) - 44px\); margin: 0 auto 18px; width: calc\(100% - 48px\);/);
+  assert.match(css, /#composer \{ max-width: calc\(var\(--chat-col, 824px\) - 44px\); margin: 0 auto var\(--s-5\); width: calc\(100% - 48px\);/);
 });
 
 test('fresh: an icon followed by bare words keeps a gap (zero specificity, V4 only)', () => {
-  assert.ok(read('web', 'v4.css').includes(':where(:root:not([data-palette="classic"]) button:has(> svg.ic:first-child:only-child)) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }'));
+  assert.ok(read('web', 'v4.css').includes(':where(:root:not([data-palette="classic"]) button:has(> svg.ic:first-child:only-child)) { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-15); }'));
 });
 
 test('fresh: the header pill ends a long model and folder name in an ellipsis', () => {
@@ -47,8 +47,8 @@ test('fresh: Library ways in one row, Memory labels on one line, Team and Evals 
   assert.ok(css.includes(`${V4} #memory .mem-add { grid-template-columns: minmax(0, 1fr) auto auto auto; }`));
   // The Team page's empty list draws one dashed panel, not one inside another.
   assert.ok(css.includes(':is(.empty, .lib-empty, .is-empty:not(.team-cols), #lib-summary:not(:empty), .ev-empty, .fd-empty)'));
-  assert.ok(css.includes(`${V4} #evals :is(.ev-new, .ev-past) { padding: 14px 16px; }`));
-  assert.ok(css.includes(`${V4} #avatar-ap-link { margin-left: 12px; }`));
+  assert.ok(css.includes(`${V4} #evals :is(.ev-new, .ev-past) { padding: var(--s-35) var(--s-4); }`));
+  assert.ok(css.includes(`${V4} #avatar-ap-link { margin-left: var(--s-3); }`));
 });
 
 test('fresh: Webhooks shows one New webhook button when there are none yet', () => {
@@ -58,7 +58,7 @@ test('fresh: Webhooks shows one New webhook button when there are none yet', () 
 
 test('fresh: + New in a chat that is still empty stays in it', () => {
   const js = read('web', 'app.js');
-  const fn = /async function newConversation\(projectId = null, offRecord = false\) \{([\s\S]*?)\n\}/.exec(js)![1];
+  const fn = /async function newConversation\(projectId = null, offRecord = false, neverStored = false\) \{([\s\S]*?)\n\}/.exec(js)![1];
   const guard = fn.indexOf("!state.messages?.length && !$('#messages')?.querySelector('.msg')");
   assert.ok(guard > 0, 'the empty-chat guard is there');
   assert.ok(guard < fn.indexOf("api('/conversations', { method: 'POST'"), 'and it runs before a chat is created');

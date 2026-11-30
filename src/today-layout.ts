@@ -7,6 +7,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext } from './chat.ts';
 import { localDate } from './memory-worker.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type TileSize = 'S' | 'M' | 'L';
 export const SECTIONS = ['day', 'needs', 'her', 'work', 'more'] as const;
@@ -210,11 +211,9 @@ export function normalizePrefs(raw: unknown, base: TodayPrefs = defaultPrefs()):
 
 // ---------- the tables ----------
 
-const ready = new WeakSet<DatabaseSync>();
-function db(app: AppContext): DatabaseSync {
-  const d = app.store.db;
-  if (!ready.has(d)) {
-    d.exec(`CREATE TABLE IF NOT EXISTS today_layout (
+/** D1: the Today layout tables (versioned: src/db-schema.ts). */
+const TODAY_LAYOUT_SCHEMA = defineSchema('today-layout', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS today_layout (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       prefs TEXT NOT NULL,
       seen_at TEXT,
@@ -228,6 +227,13 @@ function db(app: AppContext): DatabaseSync {
       last_total INTEGER NOT NULL, last_unread INTEGER NOT NULL, last_at TEXT NOT NULL,
       PRIMARY KEY (day, email)
     );`);
+});
+
+const ready = new WeakSet<DatabaseSync>();
+function db(app: AppContext): DatabaseSync {
+  const d = app.store.db;
+  if (!ready.has(d)) {
+    ensureSchema(d, TODAY_LAYOUT_SCHEMA);
     ready.add(d);
   }
   return d;

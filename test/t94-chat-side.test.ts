@@ -96,7 +96,7 @@ test('T94 layout rules: the chat makes room with its own padding; the column is 
   assert.match(doc, /#chat\.side-dragging iframe \{ pointer-events: none; \}/, 'a drag over the frame keeps going');
   const look = web('look.css');
   assert.match(look, /#chat \{ --chat-col: clamp\(824px, 72%, 1080px\); \}/);
-  assert.match(look, /#messages \{ gap: 10px; padding: 20px max\(16px, calc\(\(100% - var\(--chat-col\)\) \/ 2\)\) 24px; overflow-x: hidden; \}/);
+  assert.match(look, /#messages \{ gap: var\(--s-25\); padding: 20px max\(16px, calc\(\(100% - var\(--chat-col\)\) \/ 2\)\) 24px; overflow-x: hidden; \}/);
   assert.match(web('v4.css'), /#composer \{ max-width: calc\(var\(--chat-col, 824px\) - 44px\);/);
   const hooks = web('hooks.css');
   assert.match(hooks, /\.msg\.assistant\.her \{ max-width: calc\(100% - 44px\);/);

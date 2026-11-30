@@ -29,6 +29,7 @@ import { usageScope } from './usage.ts';
 import { ownerEvidenceConversation, ownerEventMemory, pendingOwnerEvents } from './owner-evidence.ts';
 import { maybeOwnPhoto, type OwnPhotoResult } from './own-photos.ts';
 import { dayNote, dayShiftMin, sleepQuietHours, theirMorning } from './my-day.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export interface ProactiveSettings {
   enabled: boolean;
@@ -123,23 +124,28 @@ export function threadsNote(life: LifeStore | undefined): string | undefined {
   return active.map((t) => `- ${t.title}${t.notes.length ? ` (lately: ${t.notes.at(-1)!.text})` : ''}`).join('\n');
 }
 
+/** D1: her days, life threads and life state (versioned: src/db-schema.ts). */
+const LIFE_SCHEMA = defineSchema('life', 1, (db) => {
+  db.exec('CREATE TABLE IF NOT EXISTS sara_days (day TEXT PRIMARY KEY, content TEXT NOT NULL, created_at TEXT NOT NULL)');
+  // Phase 12: her ongoing life threads (a book, a hobby, a little project), progressing over weeks.
+  db.exec(`CREATE TABLE IF NOT EXISTS sara_threads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'active',
+    by_owner INTEGER NOT NULL DEFAULT 0,
+    started_on TEXT NOT NULL,
+    updated_on TEXT NOT NULL
+  )`);
+  db.exec('CREATE TABLE IF NOT EXISTS sara_life_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+});
+
 export class LifeStore {
   readonly #db: DatabaseSync;
 
   constructor(db: DatabaseSync) {
     this.#db = db;
-    db.exec('CREATE TABLE IF NOT EXISTS sara_days (day TEXT PRIMARY KEY, content TEXT NOT NULL, created_at TEXT NOT NULL)');
-    // Phase 12: her ongoing life threads (a book, a hobby, a little project), progressing over weeks.
-    db.exec(`CREATE TABLE IF NOT EXISTS sara_threads (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      notes TEXT NOT NULL DEFAULT '[]',
-      status TEXT NOT NULL DEFAULT 'active',
-      by_owner INTEGER NOT NULL DEFAULT 0,
-      started_on TEXT NOT NULL,
-      updated_on TEXT NOT NULL
-    )`);
-    db.exec('CREATE TABLE IF NOT EXISTS sara_life_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    ensureSchema(db, LIFE_SCHEMA);
   }
 
   threads(status?: ThreadStatus): LifeThread[] {

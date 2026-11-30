@@ -1,23 +1,23 @@
 /* Phase 124 (docs/store/SARA_STORE.md §6.1, §11.1): the Sara Store row in Settings → Privacy and the
    *More in the Sara Store* links. Theme tokens only; 44 px targets. */
-.store-privacy { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.store-privacy { margin-top: var(--s-4); padding-top: var(--s-3); border-top: 1px solid var(--line); }
 .store-privacy button:not(.tip) { min-height: 44px; }
-.store-notices { display: flex; flex-direction: column; gap: 6px; }
+.store-notices { display: flex; flex-direction: column; gap: var(--s-15); }
 .store-notice span { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
-.store-more { margin: 4px 0 8px; }
+.store-more { margin: var(--s-1) 0 var(--s-2); }
 .store-more a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* Phase 124 (#16): the skill tidy-up card and the Archived fold on Settings → Abilities → Skills. */
-.skl-tidy { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.skl-tidy { display: flex; flex-direction: column; gap: var(--s-2); margin: var(--s-2) 0; }
 .skl-tidy-card { flex-direction: column; align-items: stretch; }
 .skl-tidy-card p { margin: 0; overflow-wrap: anywhere; }
-.skl-tidy-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.skl-tidy-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .skl-tidy-acts button { min-height: 44px; }
 .skl-diff { max-height: 40vh; overflow: auto; white-space: pre-wrap; font-size: 0.85em; }
-.skl-archived { margin: 12px 0; }
-.skl-archived summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.skl-archived-list { display: flex; flex-direction: column; gap: 6px; }
-.skl-archived-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.skl-archived { margin: var(--s-3) 0; }
+.skl-archived summary { min-height: 44px; display: flex; align-items: center; gap: var(--s-15); cursor: pointer; }
+.skl-archived-list { display: flex; flex-direction: column; gap: var(--s-15); }
+.skl-archived-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-15) var(--s-25); padding: var(--s-15) 0; border-bottom: 1px solid var(--line); }
 .skl-archived-name { font-weight: 600; }
 .skl-archived-row .muted { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .skl-archived-row button { min-height: 44px; }
@@ -25,23 +25,23 @@
 /* Phase 125 (docs/store/SARA_STORE.md §8.2, §12.3): Settings → Abilities → Get more and its panel
    (item page, the tool-server card, My add-ons, Submit yours, My submissions, Report this). Theme
    tokens only; 44 px targets; one column at 390. */
-.sto-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; margin: 8px 0; }
-.sto-search { flex: 1 1 14rem; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sto-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2) var(--s-4); margin: var(--s-2) 0; }
+.sto-search { flex: 1 1 14rem; display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
 .sto-search input { min-height: 44px; }
-.sto-fresh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sto-fresh-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .sto-fresh-row p { margin: 0; overflow-wrap: anywhere; }
-.sto-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.sto-links { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-2) 0 var(--s-3); }
 .sto-links button, .sto-top button:not(.tip), .sto-card > button, .stp-body button:not(.tip), .stp-bar button { min-height: 44px; }
-.sto-shelves { display: flex; flex-direction: column; gap: 16px; min-width: 0; max-width: 100%; }
+.sto-shelves { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; max-width: 100%; }
 .sto-shelf { min-width: 0; max-width: 100%; }
 .settings-page[data-page="ab-store"], .settings-page[data-page="ab-store"] > * { min-width: 0; }
-.sto-shelf h3 { margin: 0 0 8px; }
-.sto-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
-.sto-card { flex: 0 0 13.5rem; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); scroll-snap-align: start; min-width: 0; }
+.sto-shelf h3 { margin: 0 0 var(--s-2); }
+.sto-row { display: flex; gap: var(--s-3); overflow-x: auto; padding-bottom: var(--s-15); scroll-snap-type: x proximity; }
+.sto-card { flex: 0 0 13.5rem; display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); scroll-snap-align: start; min-width: 0; }
 .sto-card.community { border-color: var(--warn); }
-.sto-open { all: unset; display: flex; flex-direction: column; gap: 6px; cursor: pointer; min-height: 44px; border-radius: 8px; }
+.sto-open { all: unset; display: flex; flex-direction: column; gap: var(--s-15); cursor: pointer; min-height: 44px; border-radius: 8px; }
 .sto-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.sto-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sto-card-head { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
 .sto-name { overflow-wrap: anywhere; }
 .sto-summary { color: var(--muted); overflow-wrap: anywhere; }
 .sto-icon { width: 40px; height: 40px; border-radius: 10px; flex: 0 0 40px; object-fit: cover; }
@@ -51,36 +51,36 @@
 /* EC27: the Qualified badge. */
 .sto-qualified { color: var(--ok, var(--muted)); overflow-wrap: anywhere; }
 .sto-why { overflow-wrap: anywhere; }
-.sto-community { margin: 12px 0 4px; }
+.sto-community { margin: var(--s-3) 0 var(--s-1); }
 .store-panel { width: min(860px, calc(100vw - 32px)); }
-.stp-bar { display: flex; align-items: center; gap: 8px; }
+.stp-bar { display: flex; align-items: center; gap: var(--s-2); }
 .stp-bar h2 { flex: 1; margin: 0; padding-right: 0; overflow-wrap: anywhere; min-width: 0; }
 .stp-x { min-width: 44px; }
-.stp-body { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-.stp-head { display: flex; gap: 12px; align-items: flex-start; }
-.stp-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.stp-sec h4 { margin: 0 0 4px; }
-.stp-sec p { margin: 0 0 4px; overflow-wrap: anywhere; }
-.stp-shots { display: flex; gap: 8px; overflow-x: auto; }
+.stp-body { display: flex; flex-direction: column; gap: var(--s-3); margin-top: var(--s-3); }
+.stp-head { display: flex; gap: var(--s-3); align-items: flex-start; }
+.stp-who { display: flex; flex-direction: column; gap: var(--s-05); min-width: 0; overflow-wrap: anywhere; }
+.stp-sec h4 { margin: 0 0 var(--s-1); }
+.stp-sec p { margin: 0 0 var(--s-1); overflow-wrap: anywhere; }
+.stp-shots { display: flex; gap: var(--s-2); overflow-x: auto; }
 .stp-shot { max-height: 220px; max-width: 100%; border-radius: 10px; border: 1px solid var(--line); }
 .stp-checks { list-style: none; padding: 0; margin: 0; }
 .stp-checks li, .stp-report li { overflow-wrap: anywhere; }
 .stp-checks .bad, .stp-report .bad strong { color: var(--danger); }
 .stp-report .warn strong { color: var(--warn); }
-.stp-report { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
-.stp-report li { display: flex; flex-direction: column; gap: 2px; }
+.stp-report { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s-15); }
+.stp-report li { display: flex; flex-direction: column; gap: var(--s-05); }
 .stp-yanked { text-decoration: line-through; color: var(--muted); }
-.stp-cmd { display: block; padding: 8px 10px; border-radius: 8px; background: var(--panel-2); overflow-wrap: anywhere; white-space: pre-wrap; }
-.stp-fields { display: flex; flex-direction: column; gap: 10px; }
-.stp-field { display: flex; flex-direction: column; gap: 4px; }
+.stp-cmd { display: block; padding: var(--s-2) var(--s-25); border-radius: 8px; background: var(--panel-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+.stp-fields { display: flex; flex-direction: column; gap: var(--s-25); }
+.stp-field { display: flex; flex-direction: column; gap: var(--s-1); }
 .stp-field input, .stp-field select, .stp-field textarea { min-height: 44px; }
-.stp-addon { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.stp-addon-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.stp-addon { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-25) 0; border-bottom: 1px solid var(--line); }
+.stp-addon-head { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-25); align-items: baseline; }
 .stp-addon-head span, .stp-addon p { overflow-wrap: anywhere; margin: 0; }
-.stp-addon-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.stp-addon-acts { display: flex; flex-wrap: wrap; gap: var(--s-15); }
 .stp-log { max-height: 30vh; overflow: auto; white-space: pre-wrap; font-size: 0.85em; }
-.stp-msg { padding: 8px 10px; border-radius: 10px; background: var(--panel-2); }
-.stp-msg p { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.stp-msg { padding: var(--s-2) var(--s-25); border-radius: 10px; background: var(--panel-2); }
+.stp-msg p { margin: var(--s-1) 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 @media (max-width: 600px) {
   .sto-row { flex-direction: column; overflow-x: visible; }
   .sto-card { flex: 1 1 auto; }
@@ -91,59 +91,59 @@
 /* Phase 128 PL2c (POLISH2.md N9–N12): a real segmented control Browse · My add-ons · Submit, each item
    once per screen in a wrapping grid of 3 (1 on phones) with See all, a line icon per kind on every
    card, and the author key under Details. */
-.sto-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; margin: 8px 0 12px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); max-width: 100%; }
-.sto-seg button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); box-shadow: none; font-weight: 600; }
+.sto-seg { display: inline-flex; flex-wrap: wrap; gap: var(--s-05); margin: var(--s-2) 0 var(--s-3); padding: var(--s-1); border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); max-width: 100%; }
+.sto-seg button { min-height: 44px; padding: 0 var(--s-4); border: 0; border-radius: 999px; background: transparent; color: var(--text-2); box-shadow: none; font-weight: 600; }
 .sto-seg button[aria-selected="true"] { background: var(--surface-0); color: var(--text-1); box-shadow: inset 0 0 0 1px var(--accent-solid); }
 .sto-seg button:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 2px; }
-.sto-view { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.sto-shelf-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.sto-view { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.sto-shelf-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
 .sto-shelf-head h3 { margin: 0; }
 .sto-shelf-head .sto-all { min-height: 44px; }
-.sto-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; overflow: visible; padding-bottom: 0; }
+.sto-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); overflow: visible; padding-bottom: 0; }
 .sto-row .sto-card { flex: none; }
 .sto-glyph .ic { width: 22px; height: 22px; color: var(--accent-text); }
-.sto-kind { display: inline-flex; align-items: center; gap: 4px; }
+.sto-kind { display: inline-flex; align-items: center; gap: var(--s-1); }
 .sto-kind .ic { width: 14px; height: 14px; }
 .stp-details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .stp-key { overflow-wrap: anywhere; }
 .plg-calm { margin: 0; }
 @media (max-width: 900px) { .sto-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .sto-row { grid-template-columns: minmax(0, 1fr); } .sto-seg { display: flex; } .sto-seg button { flex: 1 1 0; padding: 0 8px; } }
+@media (max-width: 600px) { .sto-row { grid-template-columns: minmax(0, 1fr); } .sto-seg { display: flex; } .sto-seg button { flex: 1 1 0; padding: 0 var(--s-2); } }
 
 /* PRQ: programs add-ons need (the store card's "It needs" line, Settings → Other programs). */
-.prq-needs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
-.prq-need { display: inline-flex; align-items: center; gap: 6px; }
+.prq-needs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-15) var(--s-25); margin: 0; }
+.prq-need { display: inline-flex; align-items: center; gap: var(--s-15); }
 .prq-missing { color: var(--warn); }
 .prq-host { flex-basis: 100%; min-width: 0; }
 .prq-host:empty { display: none; }
-.prq-card { margin-top: 8px; }
-.prq-steps { display: grid; gap: 6px; margin: 0; padding-inline-start: 20px; min-width: 0; }
+.prq-card { margin-top: var(--s-2); }
+.prq-steps { display: grid; gap: var(--s-15); margin: 0; padding-inline-start: var(--s-5); min-width: 0; }
 .prq-lines { max-height: 180px; margin: 0; }
 .prq-lines:empty { display: none; }
-.prq-list { display: grid; gap: 6px; margin: 8px 0 16px; }
-.prq-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 44px; }
+.prq-list { display: grid; gap: var(--s-15); margin: var(--s-2) 0 var(--s-4); }
+.prq-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-15) var(--s-3); min-height: 44px; }
 .prq-name { min-width: 9em; font-weight: 600; }
 .prq-row button, .prq-need button { min-height: 44px; }
 
 /* U4.27: Shared by friends (web/market.js), under Get more. */
-#settings label.mk-field:not(#_) { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: start; gap: 4px; margin: 8px 0; min-width: 0; }
+#settings label.mk-field:not(#_) { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: start; gap: var(--s-1); margin: var(--s-2) 0; min-width: 0; }
 #settings .mk-field:not(#_) :is(select, input, textarea) { width: 100%; max-width: none; min-height: 44px; box-sizing: border-box; margin: 0; }
 #settings .mk-field:not(#_) .tip { align-self: flex-start; }
-.mk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 10px; margin: 8px 0; }
-.mk-card { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); min-width: 0; overflow-wrap: anywhere; }
-.mk-card p { margin: 4px 0; }
-.mk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.mk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--s-25); margin: var(--s-2) 0; }
+.mk-card { border: 1px solid var(--border); border-radius: 12px; padding: var(--s-25) var(--s-3); background: var(--surface-2); min-width: 0; overflow-wrap: anywhere; }
+.mk-card p { margin: var(--s-1) 0; }
+.mk-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); }
 .mk-kind { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .mk-comment { color: var(--muted); font-style: italic; }
-.mk-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mk-actions { display: flex; flex-wrap: wrap; gap: var(--s-15); margin-top: var(--s-2); }
 .mk-actions button { min-height: 36px; width: auto; }
-.mk-review { border: 1px solid var(--accent, var(--border)); border-radius: 12px; padding: 10px 12px; margin: 8px 0; overflow-wrap: anywhere; }
-.mk-review ul { margin: 6px 0; padding-left: 1.2em; }
+.mk-review { border: 1px solid var(--accent, var(--border)); border-radius: 12px; padding: var(--s-25) var(--s-3); margin: var(--s-2) 0; overflow-wrap: anywhere; }
+.mk-review ul { margin: var(--s-15) 0; padding-left: 1.2em; }
 .mk-bad { color: var(--danger); }
 .mk-ok { color: var(--success, var(--text)); }
 .mk-hash { font-family: var(--font-mono, monospace); }
-.mk-installed { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
-.mk-inst { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; overflow-wrap: anywhere; }
+.mk-installed { display: flex; flex-direction: column; gap: var(--s-15); margin: var(--s-15) 0; }
+.mk-inst { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-15) var(--s-25); overflow-wrap: anywhere; }
 .mk-inst button { width: auto; min-height: 36px; }
 .mk-update { color: var(--warn); font-weight: 600; }
 
@@ -159,11 +159,11 @@
    control every other page uses (web/v4-pages.css .tabs), and a card's Add/Get is a normal-size quiet
    button, left-aligned (each card has one, so none is the page's main action; the item panel's Add stays
    the primary). Touch keeps 44 px targets. */
-:where(:root:not([data-palette="classic"])) .sto-seg { display: flex; flex-wrap: wrap; gap: 2px; width: fit-content; max-width: 100%; margin: 8px 0 12px; padding: 3px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2); }
-:where(:root:not([data-palette="classic"])) .sto-seg button { margin: 0; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text-2); font-size: 13px; font-weight: 500; box-shadow: none; }
+:where(:root:not([data-palette="classic"])) .sto-seg { display: flex; flex-wrap: wrap; gap: var(--s-05); width: fit-content; max-width: 100%; margin: var(--s-2) 0 var(--s-3); padding: var(--s-1); border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2); }
+:where(:root:not([data-palette="classic"])) .sto-seg button { margin: 0; padding: 0 var(--s-3); border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text-2); font-size: 13px; font-weight: 500; box-shadow: none; }
 :where(:root:not([data-palette="classic"])) .sto-seg button:hover { background: var(--surface-3); color: var(--text-1); }
 :where(:root:not([data-palette="classic"])) .sto-seg button[aria-selected="true"] { border-color: var(--acc-line); background: var(--accent-soft); color: var(--text-1); box-shadow: 0 0 14px -6px var(--acc-glow); }
-:where(:root:not([data-palette="classic"])) .sto-card > button.sto-act { align-self: flex-start; min-width: 84px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--v4-r-ctl, 9px); background: var(--surface-2); color: var(--text-1); font-size: 13px; font-weight: 500; box-shadow: none; }
+:where(:root:not([data-palette="classic"])) .sto-card > button.sto-act { align-self: flex-start; min-width: 84px; padding: 0 var(--s-35); border: 1px solid var(--line); border-radius: var(--v4-r-ctl, 9px); background: var(--surface-2); color: var(--text-1); font-size: 13px; font-weight: 500; box-shadow: none; }
 :where(:root:not([data-palette="classic"])) .sto-card > button.sto-act:hover:not(:disabled) { background: var(--surface-3); border-color: color-mix(in srgb, var(--line) 50%, var(--text-3)); }
 :where(:root:not([data-palette="classic"])) .sto-card > button.sto-act:disabled { background: transparent; color: var(--text-3); }
 @media (pointer: fine) {
