@@ -138,7 +138,7 @@ export const GOAL_LINES = {
   capPause: en('⏸ I stopped before round {n}: this goal reached {reason}. The check still says: {quote}'),
   budgetPause: en('⏸ Paused: round {n} reached its budget. Press Continue with more on her reply to go on, or Stop.'),
   ownerPause: en('⏸ Paused. Resume when you want her to go on.'),
-  restartPause: en('⏸ Sara restarted, so this goal is paused: {text}. Resume when you want her to go on.'),
+  restartPause: en('⏸ {brand} restarted, so this goal is paused: {text}. Resume when you want her to go on.'),
   approvalPause: en('⏸ Paused: an OK has waited 30 minutes. Answering it lets the goal go on.'),
   crisisPause: en('⏸ Paused for now. Your wellbeing comes first.'),
   localPause: en('⏸ Paused: no model on this computer can do the next round while “Nothing leaves this computer” is on.'),
@@ -938,7 +938,8 @@ export class Goals {
   /** One line in the chat in the owner's language (the app's words, never a model call). */
   #line(g: Goal, text: string, params: Record<string, unknown> | undefined, publish = true, extra: Record<string, unknown> = {}): void {
     const app = this.#app;
-    const said = params ? trOwner(text, app.settings.get(), params) : text;
+    // Kept as written in the chat (never renamed later): her name and pronouns now.
+    const said = params ? trOwner(text, app.settings.get(), params, identityOf(app.persona)) : text;
     const msg = app.store.addMessage(g.conversationId, 'assistant', said, { goal: { id: g.id, round: g.round, end: true, ...extra }, app: true, background: true });
     if (publish) app.events?.publish({ type: 'message', conversationId: g.conversationId, message: { id: msg.id, role: msg.role, content: msg.content, createdAt: msg.createdAt, meta: msg.meta }, reason: 'job' });
   }

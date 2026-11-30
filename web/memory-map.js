@@ -7,7 +7,7 @@
 import { t } from './naming.js';
 
 const $ = (sel) => document.querySelector(sel);
-const KIND = { fact: () => t('About you'), date: () => t('Dates that matter'), reflection: () => t('Things she noticed'), summary: () => t('Conversation notes'), decision: () => t('Decided together'), promise: () => t('Promises'), milestone: () => t('Your story'), self: () => t('About Sara'), lesson: () => t('Lessons from her runs') };
+const KIND = { fact: () => t('About you'), date: () => t('Dates that matter'), reflection: () => t('Things she noticed'), summary: () => t('Conversation notes'), decision: () => t('Decided together'), promise: () => t('Promises'), milestone: () => t('Your story'), self: () => t('About {brand}'), lesson: () => t('Lessons from her runs') };
 const WHY = { words: () => t('shared words'), chat: () => t('same conversation'), replaced: () => t('replaced by'), contradicts: () => t('they disagree') };
 
 const reduced = () => document.documentElement.dataset.motion === 'off' || Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);

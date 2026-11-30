@@ -235,12 +235,12 @@ function card(s) {
   }
   if (s.ready && s.lastCheck?.extraLines > 0) {
     menu.append(
-      button(t('Clean up old Sara keys'), 'ghost', async (b) => {
+      button(t('Clean up old {brand} keys'), 'ghost', async (b) => {
         const l = await act(b, status, () => api(`/ssh/servers/${s.id}/cleanup`));
         if (!l) return;
         const old = l.lines.filter((x) => !x.current).map((x) => x.comment);
-        if (!old.length) return say(status, t('No old Sara keys there.'));
-        if (!confirm(t('Remove these old Sara key lines from {name}? {list}. Other lines are not touched.', { name: s.name, list: old.join(', ') }))) return say(status, '');
+        if (!old.length) return say(status, t('No old {brand} keys there.'));
+        if (!confirm(t('Remove these old {brand} key lines from {name}? {list}. Other lines are not touched.', { name: s.name, list: old.join(', ') }))) return say(status, '');
         const r = await act(b, status, () => api(`/ssh/servers/${s.id}/cleanup`, { method: 'POST', body: {} }));
         if (!r) return;
         render(r);
@@ -325,7 +325,7 @@ function render(v) {
   state = { ...state, ...v };
   const off = $('#ssh-off');
   off.hidden = v.available !== false && !v.privateLocal;
-  off.textContent = v.available === false ? t('The ssh program isn’t installed on the Sara server (it comes with OpenSSH: openssh-client on Linux, built into macOS and Windows 10/11).') : v.privateLocal ? t('Private local mode is on: she can only reach servers on this computer.') : '';
+  off.textContent = v.available === false ? t('The ssh program isn’t installed on the {brand} server (it comes with OpenSSH: openssh-client on Linux, built into macOS and Windows 10/11).') : v.privateLocal ? t('Private local mode is on: she can only reach servers on this computer.') : '';
   if (editing) closeEdit();
   $('#ssh-list-head').hidden = !state.servers.length;
   $('#ssh-list').replaceChildren(...(state.servers.length ? state.servers.map(card) : [emptyState({ icon: 'server', text: t('No servers yet.'), why: t('Connect one above; every command she runs there asks you first.') })]));
@@ -356,7 +356,7 @@ const PROBE_DIAG = {
   PORT_CLOSED: ['Nothing answers SSH on {host} (ports tried: {ports}).', 'Shared hosts often use another port (2222, 21098, 18765, 65002). Or SSH may be switched off for your account: in cPanel look under Security → SSH Access, or ask your host.', ['find-port', 'set-port']],
   TIMEOUT: ['{host} didn’t answer (ports tried: {ports}).', 'The address may be wrong, a firewall may block SSH, or your host may have blocked this computer after failed sign-ins (cPanel’s cPHulk does this). Wait 15 minutes, or ask your host to unblock this computer’s address.', ['retry', 'set-port']],
   NOT_SSH: ['Port {port} answers, but it isn’t SSH (it looks like a web server).', 'Let Sara look for the SSH port, or set it yourself.', ['find-port', 'set-port']],
-  PRIVATE_LOCAL: ['Private local mode is on.', 'While “Nothing leaves this computer” is on, Sara only connects to this computer.', []],
+  PRIVATE_LOCAL: ['Private local mode is on.', 'While “Nothing leaves this computer” is on, {brand} only connects to this computer.', []],
 };
 
 function fillFlow(s) {

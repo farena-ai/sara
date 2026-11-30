@@ -287,7 +287,7 @@ export class Meetings {
     ensureSchema(db, MEETINGS_SCHEMA);
     // A restart: a live room is ended (notes can still be written); a file being heard failed.
     db.prepare(`UPDATE meetings SET status = 'ended', ended_at = COALESCE(ended_at, ?) WHERE status IN ('live', 'writing')`).run(this.#now());
-    db.prepare(`UPDATE meetings SET status = 'failed', error = ? WHERE status = 'hearing'`).run(this.#t(en('Sara restarted while hearing the recording. Give her the file again.')));
+    db.prepare(`UPDATE meetings SET status = 'failed', error = ? WHERE status = 'hearing'`).run(this.#t(en('{brand} restarted while hearing the recording. Give her the file again.')));
   }
 
   close(): void {
@@ -875,7 +875,7 @@ export class Meetings {
     const n = m.notes;
     const items = (xs: string[]) => (xs.length ? xs.map((x) => `- ${x}`).join('\n') : `- ${t(en('None'))}`);
     const acts = n.actions.length ? n.actions.map((a) => `- [ ] ${[a.task, a.owner || t(en('Not said')), a.due].filter(Boolean).join(' · ')}`).join('\n') : `- ${t(en('None'))}`;
-    const from = m.source === 'file' ? t(en('From a recording')) : t(en('A meeting room in Sara'));
+    const from = m.source === 'file' ? t(en('From a recording')) : t(en('A meeting room in {brand}'));
     const ev = n.event ? ` · ${t(en('Calendar'))}: ${n.event.title}` : '';
     const qs = n.questions?.length ? `\n## ${t(en('Open questions'))}\n\n${items(n.questions)}\n` : '';
     return `# ${m.title}\n\n${m.createdAt.slice(0, 10)} · ${from}${ev}\n\n## ${t(en('Summary'))}\n\n${n.summary || t(en('None'))}\n\n## ${t(en('Decisions'))}\n\n${items(n.decisions)}\n\n## ${t(en('Action items'))}\n\n${acts}\n${qs}`;

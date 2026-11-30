@@ -156,7 +156,7 @@ export function renderPending(items, info = lastInfo) {
       now
         ? `⚡ ${t('Interrupting…')} “${text}”`
         : it.state === 'stale'
-        ? `⏸ ${t('Not sent (Sara restarted): “{text}”', { text })}`
+        ? `⏸ ${t('Not sent ({brand} restarted): “{text}”', { text })}`
         : it.state === 'moved'
           ? `⏭ ${t('Next: “{text}”', { text })}`
           : it.kind === 'steer'

@@ -3,6 +3,7 @@
 // your OK the review can be posted on the pull request (as comments: GitHub doesn't let anyone
 // approve their own pull request).
 import { netFetch } from './net-guard.ts';
+import { BRAND } from './identity.ts';
 import { type AppContext } from './chat.ts';
 import { complete } from './life.ts';
 import type { Conversation } from './store.ts';
@@ -76,7 +77,7 @@ async function gh(app: AppContext, path: string, init: { method?: string; body?:
   if (!t) throw new ToolError('GitHub is not connected (Settings → Connections → Apps and services → GitHub).');
   const res = await netFetch(`https://api.github.com${path}`, {
     method: init.method ?? 'GET',
-    headers: { authorization: `Bearer ${t}`, accept: init.accept ?? 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'Sara', ...(init.body ? { 'content-type': 'application/json' } : {}) },
+    headers: { authorization: `Bearer ${t}`, accept: init.accept ?? 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': BRAND, ...(init.body ? { 'content-type': 'application/json' } : {}) },
     ...(init.body ? { body: JSON.stringify(init.body) } : {}),
     signal: init.signal ?? AbortSignal.timeout(30_000),
   });

@@ -139,7 +139,7 @@ export function createLegacyPublic(o: { opts: ServerOptions; app: AppContext; ow
       res.end(method === 'HEAD' ? undefined : bytes);
       return true;
     }
-    const head = `<header class="sh-head"><h1>${esc(tr('For {name}', lang, { name: v.config.name }))}</h1><p class="sh-meta">${esc(tr('{owner} set this page up for you in Sara.', lang, { owner }))}</p></header>`;
+    const head = `<header class="sh-head"><h1>${esc(tr('For {name}', lang, { name: v.config.name }))}</h1><p class="sh-meta">${esc(tr('{owner} set this page up for you in {brand}.', lang, { owner }))}</p></header>`;
     if (v.stage !== 'open') {
       let body = `<p>${esc(tr('This page is closed for now.', lang))}</p>`;
       if (v.request && v.stage === 'waiting') body += `<p>${esc(tr('You asked for access. {owner} was told and can say no. If nobody answers, it opens on {date}.', lang, { owner, date: when(v.request.opensAt, lang) }))}</p>`;

@@ -93,7 +93,7 @@ function stateWords(g) {
   return t('Stopped');
 }
 function reasonWords(r) {
-  const m = { owner: t('by you'), restart: t('Sara restarted'), budget: t('the reply budget'), approval: t('an OK is waiting'), crisis: t('for now'), 'private-local': t('no local model'), error: t('an error'), 'cap:rounds': t('the round limit'), 'cap:minutes': t('the time limit'), 'cap:tokens': t('the token budget'), 'cap:usd': t('the dollar budget'), 'cap:day': t('today’s budget') };
+  const m = { owner: t('by you'), restart: t('{brand} restarted'), budget: t('the reply budget'), approval: t('an OK is waiting'), crisis: t('for now'), 'private-local': t('no local model'), error: t('an error'), 'cap:rounds': t('the round limit'), 'cap:minutes': t('the time limit'), 'cap:tokens': t('the token budget'), 'cap:usd': t('the dollar budget'), 'cap:day': t('today’s budget') };
   return m[r] ?? r ?? '';
 }
 
@@ -213,16 +213,16 @@ export async function openGoalCard(text = $('#input')?.value ?? '') {
   const info = await ctx.api(`/conversations/${id}/goal`);
   if (!info.allowed) return alert(info.why || t('Not in this chat.'));
   const card = openCard(`🎯 ${t('Keep going until it’s done')}`);
-  card.body.append(el('p', 'muted small', t('She works in rounds. After each one Sara runs the check you picked; she can’t declare it done herself.')));
+  card.body.append(el('p', 'muted small', t('She works in rounds. After each one {brand} runs the check you picked; she can’t declare it done herself.')));
   const what = el('textarea', 'ps-what');
   what.rows = 2;
   what.maxLength = 2000;
   what.value = text;
   what.setAttribute('aria-label', t('What she should keep going at'));
-  card.body.append(field(t('Keep going until'), what, t('She works in rounds. After each one Sara runs the check you picked; if it fails she gets the real error and goes again, until it passes, she’s stuck, or a cap is reached.')));
+  card.body.append(field(t('Keep going until'), what, t('She works in rounds. After each one {brand} runs the check you picked; if it fails she gets the real error and goes again, until it passes, she’s stuck, or a cap is reached.')));
   const fs = el('fieldset', 'ps-checks');
   const legend = el('legend', '', t('Done when'));
-  legend.append(tip(t('What has to pass. Tests and builds are run by Sara, not by her, and their output is the proof. A reviewer model and I’ll say are for work tests can’t check.')));
+  legend.append(tip(t('What has to pass. Tests and builds are run by {brand}, not by her, and their output is the proof. A reviewer model and I’ll say are for work tests can’t check.')));
   fs.append(legend);
   const def = new Set((info.defaultChecks ?? []).map((c) => c.kind));
   const cmd = el('input', 'ps-cmd');
@@ -305,7 +305,7 @@ export async function openLoopCard(text = $('#input')?.value ?? '') {
   card.body.append(
     field(t('Every'), every, t('How often she checks. Shorter means more replies and more cost. The shortest allowed is set in Settings.')),
     field(t('Until'), forM, t('Every repeat has an end. Without one it stops after {hours} hours.', { hours: set.defaultFor })),
-    field(t('Stop when'), until, t('Optional. She stops when this is true and she has looked (a tool really ran). A command in back-ticks is run by Sara and must pass.')),
+    field(t('Stop when'), until, t('Optional. She stops when this is true and she has looked (a tool really ran). A command in back-ticks is run by {brand} and must pass.')),
     field(t('At night'), night, t('Your quiet hours from Messages from her. Don’t check costs nothing at night; Keep checking tells you in the morning.')),
   );
   const est = el('p', 'ps-est muted small');

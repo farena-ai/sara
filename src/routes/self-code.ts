@@ -68,7 +68,7 @@ export function createSelfCodeRoutes(ctx: RouteCtx): RouteHandler {
       if (c === 'discard' && method === 'POST') return send(res, 200, { change: sc.discard(id) });
       if (c === 'report' && method === 'GET') return send(res, 200, { preview: sc.reportPreview(id) });
       if (c === 'report' && method === 'POST') {
-        if (body.send !== true) throw new HttpError(400, en('Tick "Send this fix to the Sara developers" first.'));
+        if (body.send !== true) throw new HttpError(400, en('Tick "Send this fix to the {brand} developers" first.'));
         return send(res, 200, await sc.report(id));
       }
     } catch (err) {

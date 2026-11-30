@@ -11,6 +11,7 @@
 //   address back into Sara (the code is single-use, bound to our PKCE verifier and state).
 // - Tokens live only in the encrypted vault; refresh is serialized (rotating refresh tokens).
 import { netFetch } from '../net-guard.ts';
+import { BRAND } from '../identity.ts';
 import { createHash, createPublicKey, type JsonWebKey as NodeJwk, randomBytes, randomUUID, verify } from 'node:crypto';
 import type { Vault } from '../vault.ts';
 
@@ -139,7 +140,7 @@ export class ChatGptAuth {
       code_challenge_method: 'S256',
       code_challenge: b64u(createHash('sha256').update(verifier).digest()),
     });
-    if (!s.clientId) q.set('agent_name_hint', 'Sara');
+    if (!s.clientId) q.set('agent_name_hint', BRAND);
     if (s.creds?.idToken) q.set('id_token_hint', s.creds.idToken);
     if (s.email ?? s.creds?.email) q.set('login_hint', String(s.email ?? s.creds?.email));
     if (opts.forceConsent) q.set('prompt', 'consent');

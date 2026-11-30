@@ -85,7 +85,7 @@ const LINES = {
   next: en('Next: {text}, {when}'),
   nothing: en('Nothing coming up.'),
   watches: en('Watches on: {n}'),
-  waiting: en('Waiting for you in Sara: {n}'),
+  waiting: en('Waiting for you in {brand}: {n}'),
 } as const;
 
 /** The widget's plain lines (a Shortcuts widget or "Show Result" shows them as they are). */
@@ -108,18 +108,18 @@ export function widgetLines(app: AppContext, extras: { next?: { text: string; at
 
 /** What the Shortcut says back (English keys; the route translates). */
 export const SC_LINES = {
-  bad: en('This Shortcuts token is not valid. Make a new one in Sara: Settings → Connections → Phone and notifications → iPhone Shortcuts.'),
-  scope: en('This Shortcuts token is not allowed to do that. Make one that is in Sara: Settings → Connections → Phone and notifications → iPhone Shortcuts.'),
+  bad: en('This Shortcuts token is not valid. Make a new one in {brand}: Settings → Connections → Phone and notifications → iPhone Shortcuts.'),
+  scope: en('This Shortcuts token is not allowed to do that. Make one that is in {brand}: Settings → Connections → Phone and notifications → iPhone Shortcuts.'),
   slow: en('Too many requests from this Shortcut. Wait a minute and try again.'),
   privateLocal: en('Private local mode is on: Sara does not answer other devices until it is off.'),
-  saved: en('Saved to Sara: {names}. Open Sara to go on.'),
-  savedText: en('Sent to Sara. Open Sara to go on.'),
+  saved: en('Saved to {brand}: {names}. Open {brand} to go on.'),
+  savedText: en('Sent to {brand}. Open {brand} to go on.'),
   skipped: en('Sara could not read: {names}.'),
   empty: en('Say what you want to ask Sara.'),
   later: en("I'm on it. I'll notify you when it's done."),
   laterNoPush: en("I'm on it. The answer will be in Sara's Siri chat."),
   busy: en("I'm still answering your last question. Ask again in a moment."),
-  waiting: en('I need your OK in Sara for that: {what}'),
+  waiting: en('I need your OK in {brand} for that: {what}'),
   failed: en("Sorry, I couldn't answer just now. Try again in a moment."),
 } as const;
 

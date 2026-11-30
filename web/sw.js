@@ -204,6 +204,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
+  // The product's name (src/identity.ts BRAND; a service worker can't import it): only for a push without a title.
   let data = { title: 'Sara', body: '', url: '/' };
   try {
     data = { ...data, ...event.data.json() };

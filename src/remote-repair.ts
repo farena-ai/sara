@@ -23,6 +23,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { audit } from './audit-trail.ts';
 import type { AppContext } from './chat.ts';
 import { en, fill } from './i18n.ts';
+import { BRAND } from './identity.ts';
 import type { Messenger } from './messages.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { neverTouch, recordRepair, type Problem, type Repair, type RepairRun } from './repair.ts';
@@ -83,10 +84,10 @@ const CODE_TEXT: Record<CodePhase, string> = {
 };
 /** The helper is told about these (the others show in the plan view). */
 const CODE_NOTICE: Partial<Record<CodePhase, string>> = {
-  'not-prepared': en('The code change from your fix plan was not prepared on their Sara.'),
-  applied: en('The code change from your fix plan was applied on their Sara.'),
-  rolledback: en('The code change from your fix plan went back: their Sara did not start properly with it.'),
-  undone: en('The code change from your fix plan was undone on their Sara.'),
+  'not-prepared': en('The code change from your fix plan was not prepared on their {brand}.'),
+  applied: en('The code change from your fix plan was applied on their {brand}.'),
+  rolledback: en('The code change from your fix plan went back: their {brand} did not start properly with it.'),
+  undone: en('The code change from your fix plan was undone on their {brand}.'),
 };
 const checkList = (c: unknown) => (Array.isArray(c) ? c : []).slice(0, 8).map((x: Record<string, unknown>) => ({ name: clip(x?.name, 20), ok: Boolean(x?.ok), ...(x?.skipped ? { skipped: true } : {}) }));
 /** The code part of a status event, as the helper keeps it. */
@@ -280,7 +281,7 @@ export class RemoteRepair {
     this.#db.prepare('UPDATE rr_passes SET asked = 1 WHERE id = ?').run(passId);
   }
   #privateLocal(): void {
-    if (this.deps.privateLocal()) throw new SupportError(409, en('Private local mode is on ("Nothing leaves this computer"), so a friend’s Sara can’t look at or fix this server. Turn it off under Privacy & system first.'));
+    if (this.deps.privateLocal()) throw new SupportError(409, en('Private local mode is on ("Nothing leaves this computer"), so a friend’s {brand} can’t look at or fix this server. Turn it off under Privacy & system first.'));
   }
 
   /** Helped: "can you have Sam fix it" from a chat. Only a card on this side; nothing is sent yet. */
@@ -367,7 +368,7 @@ export class RemoteRepair {
     this.#db.prepare('INSERT OR REPLACE INTO rr_passes (id, link, side, peer, scope, problem, hours, status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, link, 'held', name, scope, clip(b.problem, TEXT), hours, 'asked', this.#iso(), expiresAt);
     this.#log(link, name, 'helper', 'request', scope);
     this.#audit('request', { who: `link:${name}`, outcome: 'pending' });
-    this.#m.onNotify?.(name, en('Asks you to fix something on their Sara. Open Messages to accept or decline.'), link);
+    this.#m.onNotify?.(name, fill(en('Asks you to fix something on their {brand}. Open Messages to accept or decline.'), { brand: BRAND }), link);
     this.#changed(link);
   }
   /** Helped side: the helper accepted or declined. */
@@ -378,7 +379,7 @@ export class RemoteRepair {
     this.#db.prepare('UPDATE rr_passes SET status = ? WHERE id = ?').run(accept ? 'active' : 'declined', String(r.id));
     this.#log(link, name, 'helped', accept ? 'accept' : 'decline');
     this.#audit(accept ? 'accept' : 'decline', { who: `link:${name}`, outcome: 'ok' });
-    this.deps.notify(name, accept ? en('Accepted your fix pass. Their Sara can look now; you see each step here.') : en('Declined your fix pass.'), link);
+    this.deps.notify(name, accept ? fill(en('Accepted your fix pass. Their {brand} can look now; you see each step here.'), { brand: BRAND }) : en('Declined your fix pass.'), link);
     this.#changed(link);
   }
   heldRevoked(link: string, name: string, b: Record<string, unknown>): void {
@@ -460,7 +461,7 @@ export class RemoteRepair {
     this.#db.prepare('INSERT INTO rr_plans (id, peer_id, link, side, peer, pass, scope, note, status, steps, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, clip(b.plan, 64), link, 'in', name, pass.id, pass.scope, clip(b.note, TEXT), 'waiting', JSON.stringify(steps), now, now);
     this.#log(link, name, 'helped', 'plan', `${steps.length}`);
     this.#audit('plan', { who: `link:${name}`, outcome: 'pending', content: steps.map((s) => s.kind).join(', ') });
-    this.deps.notify(name, en('Sent a plan to fix your Sara. Open Messages to see each step and approve it.'), link);
+    this.deps.notify(name, fill(en('Sent a plan to fix your {brand}. Open Messages to see each step and approve it.'), { brand: BRAND }), link);
     this.#changed(link);
     return this.plan(id)!;
   }

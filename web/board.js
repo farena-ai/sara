@@ -6,7 +6,7 @@
 // tab strip, the card's detail (a side panel on desktop, a sheet on the phone), and her work on a
 // card: the live line, the question when it waits on you, and the receipts when it's done.
 // Everything the server sends is set as text: no card text ever becomes markup.
-import { serverText, t } from './naming.js';
+import { currentIdentity, serverText, t } from './naming.js';
 import { icon } from './icons.js';
 import { proposalCard } from './proposal-card.js';
 import { emptyState } from './tidy.js';
@@ -283,7 +283,7 @@ function assigneeChip(c) {
     img.src = faceSrc();
     img.alt = '';
     chip.append(img);
-    chip.title = t('{name} works on it', { name: st.workers.find((w) => w.id === 'sara')?.name ?? 'Sara' });
+    chip.title = t('{name} works on it', { name: st.workers.find((w) => w.id === 'sara')?.name ?? currentIdentity().name });
   } else if (a.startsWith('helper:') || a === 'team') {
     chip.append(icon('team') ?? el('span', '', '👥'));
     chip.title = st.workers.find((w) => w.id === a)?.name ?? t('A helper');
@@ -916,7 +916,7 @@ const WHAT = {
 async function loadActivity(c) {
   try {
     const { activity } = await api(`/tasks/${encodeURIComponent(c.ref)}/activity`);
-    const who = (w) => (w === 'me' ? t('You') : w === 'sara' ? (st.workers.find((x) => x.id === 'sara')?.name ?? 'Sara') : w.startsWith('member:') ? (w.slice(7) === st.view.me ? t('You') : (st.view.board.members?.find((m) => m.person === w.slice(7))?.name ?? t('Someone'))) : w.startsWith('helper:') ? (st.workers.find((x) => x.id === w)?.name ?? t('A helper')) : w);
+    const who = (w) => (w === 'me' ? t('You') : w === 'sara' ? (st.workers.find((x) => x.id === 'sara')?.name ?? currentIdentity().name) : w.startsWith('member:') ? (w.slice(7) === st.view.me ? t('You') : (st.view.board.members?.find((m) => m.person === w.slice(7))?.name ?? t('Someone'))) : w.startsWith('helper:') ? (st.workers.find((x) => x.id === w)?.name ?? t('A helper')) : w);
     $('#cd-activity').replaceChildren(
       ...(activity.length
         ? activity.slice(-40).reverse().map((a) => {

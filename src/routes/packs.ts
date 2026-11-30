@@ -234,7 +234,7 @@ export function createPackRoutes(ctx: RouteCtx): RouteHandler {
         }
         if (c === 'strip' || c === 'keep') {
           const body = await readJson(req).catch(() => ({}) as Record<string, unknown>);
-          if (c === 'keep' && body.confirm !== true) throw new HttpError(400, en('The Sara team pulled her. Keep her anyway?'));
+          if (c === 'keep' && body.confirm !== true) throw new HttpError(400, en('The {brand} team pulled her. Keep her anyway?'));
           installer.resolve(b, c);
           return send(res, 200, { ok: true });
         }

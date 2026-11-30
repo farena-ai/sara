@@ -1618,7 +1618,7 @@ export class DiscordBridge {
     const dm = await this.#ownerDm();
     if (!dm) throw new Error(en('Link your Discord first.'));
     const form = new FormData();
-    form.append('payload_json', JSON.stringify({ content: this.#tr('A test picture from Sara. Pictures and files reach you here.'), attachments: [{ id: 0, filename: 'test.png', description: 'A test picture' }] }));
+    form.append('payload_json', JSON.stringify({ content: this.#tr('A test picture from {brand}. Pictures and files reach you here.'), attachments: [{ id: 0, filename: 'test.png', description: 'A test picture' }] }));
     form.append('files[0]', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'test.png');
     await this.#sendUpload(dm, form);
   }

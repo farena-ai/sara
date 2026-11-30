@@ -9,6 +9,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppContext } from './chat.ts';
 import { en } from './i18n.ts';
+import { DEFAULT_IDENTITY } from './identity.ts';
 import { localDate } from './memory-worker.ts';
 import { herVoice } from './persona-style.ts';
 import { speechOf } from './speech.ts';
@@ -214,7 +215,7 @@ const xml = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&g
 
 /** The RSS 2.0 podcast feed (enclosure URLs carry the token, since podcast apps send no cookies). */
 export function feedXml(app: AppContext, base: string, token: string): string {
-  const name = app.persona.name || 'Sara';
+  const name = app.persona.name || DEFAULT_IDENTITY.name;
   const items = briefingAudios(app).map((a) => {
     const url = `${base}/feed/briefing/${token}/${a.id}.${a.name.endsWith('.mp3') ? 'mp3' : 'wav'}`;
     const text = app.library?.passages(a.id, { limit: 5 }).map((p) => p.text).join('\n') ?? '';

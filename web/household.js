@@ -368,7 +368,7 @@ function showJoin(code = '') {
   if (!code) return;
   api(`/household/join?code=${encodeURIComponent(code)}`).then(
     (r) => {
-      $('#join-who').textContent = r.invite.hosted ? t('You are invited to your own Sara on this server, as {name}. You bring your own model and set your own spending limit; the server owner sees only your usage totals, never your conversations.', { name: r.invite.name }) : r.invite.child ? t('A parent set up a kid-safe space for {name} here: your own chats and chores, with grown-up things turned off.', { name: r.invite.name }) : t('The owner of this server invited you as {name}. With it you get your own space here: your own companion, conversations and memories, which the owner can’t read.', { name: r.invite.name });
+      $('#join-who').textContent = r.invite.hosted ? t('You are invited to your own {brand} on this server, as {name}. You bring your own model and set your own spending limit; the server owner sees only your usage totals, never your conversations.', { name: r.invite.name }) : r.invite.child ? t('A parent set up a kid-safe space for {name} here: your own chats and chores, with grown-up things turned off.', { name: r.invite.name }) : t('The owner of this server invited you as {name}. With it you get your own space here: your own companion, conversations and memories, which the owner can’t read.', { name: r.invite.name });
       // R8: a child's invite was vouched for by their parent: no 18+ box.
       const box = $('#join-18')?.closest('label');
       if (box) box.hidden = Boolean(r.invite.child);

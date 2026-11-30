@@ -16,10 +16,10 @@ const ENGINE = { podman: 'Podman', docker: 'Docker' };
 function statusLine(v) {
   const s = v.sandbox;
   if (s.refused) return t('Refused: your admin requires the container sandbox, and no working Podman or Docker was found. Commands and add-on jobs do not run.');
-  if (s.mode === 'container') return t("Isolated: a {engine} container. Only the workspace is mounted; Sara's data, your files and the system are out of reach.", { engine: ENGINE[v.found?.engine] ?? t('container') });
-  if (s.mode === 'bwrap') return t("Isolated: bubblewrap. Only the workspace is writable; Sara's data is hidden.");
-  if (s.mode === 'seatbelt') return t("Isolated: the macOS sandbox. Only the workspace is writable; your home folder and Sara's data are hidden.");
-  if (s.mode === 'user') return t("Isolated: a separate user account that can't read Sara's data.");
+  if (s.mode === 'container') return t("Isolated: a {engine} container. Only the workspace is mounted; {brand}'s data, your files and the system are out of reach.", { engine: ENGINE[v.found?.engine] ?? t('container') });
+  if (s.mode === 'bwrap') return t("Isolated: bubblewrap. Only the workspace is writable; {brand}'s data is hidden.");
+  if (s.mode === 'seatbelt') return t("Isolated: the macOS sandbox. Only the workspace is writable; your home folder and {brand}'s data are hidden.");
+  if (s.mode === 'user') return t("Isolated: a separate user account that can't read {brand}'s data.");
   return t('Not isolated: commands run directly on this computer, and she asks before every command.');
 }
 function engineLine(v) {

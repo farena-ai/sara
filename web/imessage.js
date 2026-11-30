@@ -23,7 +23,7 @@ export const DIAG = {
   OWN_APPLE_ID: () => [t('This Mac is signed in with your own Apple ID.'), t('Sara would see all your chats and answer as you. Give her her own Apple ID and macOS user (steps 1 and 2).')],
   NETWORK_SWITCH: () => [t('That address is on your network.'), t('Switch on BlueBubbles runs on another computer on my network.')],
   TAILNET_OFF: () => [t("That's a Tailscale address, but this computer isn't on Tailscale."), t('Start Tailscale on this computer, then check again.')],
-  NO_DOORBELL: () => [t("BlueBubbles can't reach Sara, so she checks every few seconds instead."), t('That works; for faster answers put both on Tailscale.')],
+  NO_DOORBELL: () => [t("BlueBubbles can't reach {brand}, so she checks every few seconds instead."), t('That works; for faster answers put both on Tailscale.')],
   MAC_ASLEEP: () => [t('The Mac seems asleep or BlueBubbles closed.'), t('Keep it awake (step 3) and BlueBubbles open.')],
   SEND_FAILED: () => [t("iMessage didn't send this."), t("Is she still signed in on the Mac? It's in the app.")],
   NOT_IMESSAGE: () => [t("That number isn't on iMessage, and Sara can only send blue messages."), t('Text her from an iPhone, iPad or Mac.')],
@@ -41,7 +41,7 @@ const STEPS = {
   macuser: () => [t('Give her a place on the Mac'), t("On your own Mac: System Settings → Users & Groups → Add User… → Standard, name Sara → Create User → Apple menu → Log Out → log in as Sara. On a spare Mac, skip this."), null],
   messages: () => [t('Sign her in to Messages and keep the Mac awake'), t('As Sara on the Mac: Messages → Settings… → iMessage → sign in with her Apple ID → tick her email under You can be reached for messages at → System Settings → Energy (laptops: Battery → Options) → Prevent automatic sleeping when the display is off'), null],
   install: () => [t('Install BlueBubbles'), t('github.com/BlueBubblesApp/bluebubbles-server/releases/latest → the .dmg under Assets → Finder → Downloads → right-click → Open → drag it to Applications → open it → Permissions: System Settings → Privacy & Security → Full Disk Access → switch on BlueBubbles → Notifications: continue without them → Connection: type a server password and press the floppy-disk icon → Proxy service: Dynamic DNS / Custom URL, address empty'), RELEASES],
-  server: () => [t('Tell Sara where BlueBubbles is'), t('Same Mac as Sara: 127.0.0.1:1234. Another Mac: System Settings → Wi-Fi → Details… → IP address, or the Tailscale menu → This Device'), null],
+  server: () => [t('Tell Sara where BlueBubbles is'), t('Same Mac as {brand}: 127.0.0.1:1234. Another Mac: System Settings → Wi-Fi → Details… → IP address, or the Tailscale menu → This Device'), null],
   doorbell: () => [t('Let BlueBubbles ring Sara'), t('Sara adds her address to BlueBubbles and waits for its hello. Nothing to do on the Mac.'), null],
   hello: () => [t('Say hello from your iPhone'), t('Messages → New message → To: her email → send the code below'), null],
   test: () => [t('Test'), t('Checks every step and sends nothing to anyone.'), null],
@@ -95,25 +95,25 @@ function stepBody(id) {
   }
   if (id === 'server') {
     body.append(
-      field('im-server', t('BlueBubbles address'), t("Where BlueBubbles runs, with its port. 127.0.0.1:1234 if Sara runs on the same Mac; otherwise the Mac's address on your home network or its Tailscale name, like 192.168.1.20:1234."), { value: view.server.address || takeWhereDefaults('imessage').server || '127.0.0.1:1234' }),
+      field('im-server', t('BlueBubbles address'), t("Where BlueBubbles runs, with its port. 127.0.0.1:1234 if {brand} runs on the same Mac; otherwise the Mac's address on your home network or its Tailscale name, like 192.168.1.20:1234."), { value: view.server.address || takeWhereDefaults('imessage').server || '127.0.0.1:1234' }),
       tick('im-other', t('BlueBubbles runs on another computer on my network'), t('Lets Sara talk to BlueBubbles on another computer at home or on your Tailscale network. Never anything on the internet.'), view.server.onOtherMachine),
     );
     const adv = el('details', 'wa-details');
     adv.append(el('summary', '', t('Advanced')), tick('im-https', t('BlueBubbles uses HTTPS'), t('Turn on only if you gave BlueBubbles a certificate for the address above. Without it the password travels unencrypted on your home network; Tailscale or the same Mac avoids that.'), view.server.https));
-    body.append(adv, el('p', 'muted small', t('On your home network the password travels unencrypted; Tailscale or running Sara on the same Mac avoids that.')));
+    body.append(adv, el('p', 'muted small', t('On your home network the password travels unencrypted; Tailscale or running {brand} on the same Mac avoids that.')));
     body.append(btn(t('Save and check'), '', () => post('address', { server: $('#im-server').value.trim(), onOtherMachine: $('#im-other').checked, https: $('#im-https').checked }, out)));
     if (st?.ok) body.append(okLine(serverLine(view.server)));
   }
   if (id === 'doorbell') {
-    body.append(copyRow(t('Where BlueBubbles reaches Sara'), view.saraAddress ?? '', t('This computer when Sara and BlueBubbles share a Mac; otherwise her address on your home network or Tailscale.')));
+    body.append(copyRow(t('Where BlueBubbles reaches {brand}'), view.saraAddress ?? '', t('This computer when {brand} and BlueBubbles share a Mac; otherwise her address on your home network or Tailscale.')));
     const adv = el('details', 'wa-details');
-    adv.append(el('summary', '', t('Advanced: another address')), field('im-sara', t("Sara's address for BlueBubbles"), t('Only if BlueBubbles must use another address to reach Sara, like http://192.168.1.10:7860.'), { value: '' }));
+    adv.append(el('summary', '', t('Advanced: another address')), field('im-sara', t("{brand}'s address for BlueBubbles"), t('Only if BlueBubbles must use another address to reach {brand}, like http://192.168.1.10:7860.'), { value: '' }));
     body.append(adv);
     const row = el('div', 'add-row');
     row.append(
       btn(t('Ring'), '', async () => {
         const r = await post('fix', { fix: 'doorbell', ...($('#im-sara')?.value.trim() ? { saraAddress: $('#im-sara').value.trim() } : {}) }, out);
-        if (r?.ok) out.replaceChildren(okLine(t('BlueBubbles reached Sara')));
+        if (r?.ok) out.replaceChildren(okLine(t('BlueBubbles reached {brand}')));
       }),
       btn(t('Use polling'), 'ghost', (b) => {
         b.disabled = true;
@@ -122,7 +122,7 @@ function stepBody(id) {
       tip(t('Polling works without the doorbell; answers take a few seconds longer.')),
     );
     body.append(row);
-    if (view.doorbell === 'ok') body.append(okLine(t('BlueBubbles reached Sara')));
+    if (view.doorbell === 'ok') body.append(okLine(t('BlueBubbles reached {brand}')));
     else if (view.doorbell === 'polling') body.append(okLine(t('Polling (answers take a few seconds)')));
   }
   if (id === 'hello') {
@@ -183,7 +183,7 @@ function intro(box, builtin) {
   box.replaceChildren(setupCard('imessage', {
     builtin,
     extra: [mail],
-    missing: t("iMessage doesn't come with this copy of Sara."),
+    missing: t("iMessage doesn't come with this copy of {brand}."),
     onStart: async () => {
       localStorage.setItem('im-terms', new Date().toISOString());
       await startFirstParty('imessage', box, { name: 'iMessage', reach: t("It can reach BlueBubbles on your Mac, and only on your own network; nothing else."), reviewCard, full: addBuiltin, done: load });

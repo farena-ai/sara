@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import { withBrand } from './identity.ts';
 import { fill, keyedText } from './i18n.ts';
 import { WORKSPACE_NAME_RE } from './tools/workspace.ts';
 
@@ -92,7 +93,12 @@ export function send(res: ServerResponse, status: number, body: unknown): void {
   // W0.2: an error made with enf() carries its template, so the app can translate it.
   const err = status >= 400 && body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : undefined;
   const keyed = err && typeof err.error === 'string' && !err.errorKey ? keyedText(err.error) : undefined;
-  const json = JSON.stringify(keyed ? { ...err, errorKey: keyed.key, params: { ...keyed.params, ...((err!.params as object) ?? {}) } } : body);
+  let out = keyed ? { ...err, errorKey: keyed.key, params: { ...keyed.params, ...((err!.params as object) ?? {}) } } : body;
+  // T106: a message that names the product ({brand}): the app looks it up by its English (errorKey),
+  // every other client (apps, CLI, scripts) reads the product's name.
+  const shown = out as Record<string, unknown>;
+  if (err && typeof shown.error === 'string' && shown.error.includes('{brand}')) out = { ...shown, error: withBrand(shown.error), errorKey: shown.errorKey ?? shown.error };
+  const json = JSON.stringify(out);
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SECURITY_HEADERS });
   res.end(json);
 }

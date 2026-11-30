@@ -70,8 +70,8 @@ const PERM = {
   'Connects to a program on this computer at the address you give it in {setting} (ports {ports})': (p) => t('Connects to a program on this computer at the address you give it in {setting} (ports {ports})', p),
   'Connects to the server you give it in {setting} (ports {ports}, always encrypted)': (p) => t('Connects to the server you give it in {setting} (ports {ports}, always encrypted)', p),
   // Phase 122 (WHATSAPP §4.13): a bridge hook Sara checks and hands over.
-  'Receives messages from Meta at a public web address Sara gives it': () => t('Receives messages from Meta at a public web address Sara gives it'),
-  'Receives messages from Microsoft Teams at a public web address Sara gives it (Sara checks Microsoft’s signature first)': () => t('Receives messages from Microsoft Teams at a public web address Sara gives it (Sara checks Microsoft’s signature first)'),
+  'Receives messages from Meta at a public web address Sara gives it': () => t('Receives messages from Meta at a public web address {brand} gives it'),
+  'Receives messages from Microsoft Teams at a public web address Sara gives it (Sara checks Microsoft’s signature first)': () => t('Receives messages from Microsoft Teams at a public web address {brand} gives it ({brand} checks Microsoft’s signature first)'),
   'Is woken by its app on your network; checks every message with that app before reading it': () => t('Is woken by its app on your network; checks every message with that app before reading it'),
   // EC1: a named public domain (Slack) and her approvals as buttons in its chats.
   'Connects to {domain} and its subdomains (ports {ports}, always encrypted)': (p) => t('Connects to {domain} and its subdomains (ports {ports}, always encrypted)', p),
@@ -273,7 +273,7 @@ function renderList() {
   const top = document.querySelector('#plg-add')?.closest('.add-row');
   if (top) top.hidden = !state.plugins.length;
   if (!state.plugins.length) {
-    box.replaceChildren(emptyState({ icon: 'puzzle', text: t('No plugins yet. Add one to give her a new ability without changing Sara itself.'), action: { label: t('Add a plugin'), run: () => document.querySelector('#plg-add')?.click() }, howto: true }));
+    box.replaceChildren(emptyState({ icon: 'puzzle', text: t('No plugins yet. Add one to give her a new ability without changing {brand} itself.'), action: { label: t('Add a plugin'), run: () => document.querySelector('#plg-add')?.click() }, howto: true }));
     return;
   }
   box.replaceChildren(...state.plugins.map(pluginCard));
@@ -308,8 +308,8 @@ function pluginCard(p) {
   if (p.status === 'crashed') chips.append(chip(t('Switched off: it kept crashing'), 'bad'));
   if (p.status === 'disabled' && p.statusNote === 'changed') chips.append(chip(t('Switched off: its files changed'), 'bad'));
   // Phase 124: the Sara Store pulled it (the store's reason, shown as plain text).
-  if (p.status === 'disabled' && String(p.statusNote ?? '').startsWith(STORE_PULLED)) chips.append(chip(t('Pulled from the Sara Store: {reason}', { reason: p.statusNote.slice(STORE_PULLED.length) }), 'bad'));
-  if (p.origin === 'builtin') chips.append(chip(t('Comes with Sara'), 'muted'));
+  if (p.status === 'disabled' && String(p.statusNote ?? '').startsWith(STORE_PULLED)) chips.append(chip(t('Pulled from the {brand} Store: {reason}', { reason: p.statusNote.slice(STORE_PULLED.length) }), 'bad'));
+  if (p.origin === 'builtin') chips.append(chip(t('Comes with {brand}'), 'muted'));
   else if (p.origin === 'candidate') chips.append(chip(t('Local workflow candidate'), 'warn'));
   else if (p.author) chips.append(chip(t('By {who}', { who: p.author }), 'muted'));
   card.append(chips);
@@ -428,9 +428,9 @@ function kb(n) {
 
 /** Phase 124: the store strip on a review card, by trust level. */
 const STORE_STRIP = {
-  'first-party': () => t('From the Sara Store · Made by the Sara team'),
-  reviewed: () => t('From the Sara Store · Reviewed by the Sara team'),
-  community: () => t('From the Sara Store · Not reviewed by people yet'),
+  'first-party': () => t('From the {brand} Store · Made by the {brand} team'),
+  reviewed: () => t('From the {brand} Store · Reviewed by the {brand} team'),
+  community: () => t('From the {brand} Store · Not reviewed by people yet'),
 };
 /** Phase 124: how a plugin's note starts when the store switched it off (src/store/client.ts PULLED_NOTE). */
 const STORE_PULLED = 'The Sara Store pulled this: ';
@@ -449,7 +449,7 @@ export function reviewCard(r, opts = {}) {
     why.unshift(t('Local workflow candidate · not a signed store release'));
     if (r.store) why.push(t('These exact files also match a verified store entry; this installation remains a local candidate.'));
   } else if (r.store) why.push(STORE_STRIP[r.store.trust]?.() ?? STORE_STRIP.community());
-  if (r.builtin) why.push(t('Comes with Sara · made by the Sara team'));
+  if (r.builtin) why.push(t('Comes with {brand} · made by the {brand} team'));
   else if (m.author) why.push(t('By {who}', { who: m.author }));
   const warn = notes.warn;
   const body = [];

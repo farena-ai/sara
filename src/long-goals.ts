@@ -13,6 +13,7 @@
 //
 // Table (additive, the space's own store.db, so each household member has their own): long_goals.
 import { fitJson } from './hooks.ts';
+import { DEFAULT_IDENTITY } from './identity.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext } from './chat.ts';
 import { postAlert } from './destinations.ts';
@@ -285,7 +286,7 @@ export class LongGoals {
 
   update(id: number, patch: { title?: string; due?: string | null; note?: string; done?: number; undone?: number; skip?: number; addMilestone?: MilestoneDraft; milestoneDue?: { index: number; due: string | null } }, o: { by: 'model' | 'person' }): LongGoal {
     const g = this.#must(id);
-    const who = o.by === 'person' ? 'You' : 'Sara';
+    const who = o.by === 'person' ? 'You' : this.#app.persona?.name || DEFAULT_IDENTITY.name;
     if (patch.note && line(patch.note, 300)) this.#log(g, `${who}: ${line(patch.note, 300)}`);
     if (patch.title && line(patch.title, 200)) g.title = line(patch.title, 200);
     if (patch.due !== undefined) g.due = isDay(patch.due) ? patch.due : null;

@@ -88,7 +88,7 @@ export function createTailscaleRoutes(ctx: RouteCtx): RouteHandler {
       return send(res, 200, { job: installJob() });
     }
     // Everything below changes something: never without the person's OK.
-    if (body.confirm !== true) throw new HttpError(400, 'Confirm first: this changes how your devices reach Sara.', { needsConfirm: true });
+    if (body.confirm !== true) throw new HttpError(400, 'Confirm first: this changes how your devices reach {brand}.', { needsConfirm: true });
     if (b === 'install' && !c) {
       if (offline()) throw new HttpError(409, 'Downloading needs the internet. Turn "Nothing leaves this computer" off for the download, then on again.', { code: 'private' });
       return send(res, 202, { job: startInstall(join(app.dataDir, 'tmp', 'tailscale-setup')) });
@@ -107,7 +107,7 @@ export function createTailscaleRoutes(ctx: RouteCtx): RouteHandler {
     if (b === 'device' && !c) {
       const me = ownerOf(app);
       const action = String(body.action ?? '');
-      if ((action === 'on' || action === 'signin' || action === 'fix') && privateLocalOn()) throw new HttpError(409, 'Paused in private local mode: nothing reaches Sara from other devices while it is on.');
+      if ((action === 'on' || action === 'signin' || action === 'fix') && privateLocalOn()) throw new HttpError(409, 'Paused in private local mode: nothing reaches {brand} from other devices while it is on.');
       const r =
         action === 'on' ? await tailnodes.turnOn(me)
         : action === 'signin' ? await tailnodes.signIn(me)

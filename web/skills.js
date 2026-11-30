@@ -547,7 +547,7 @@ export function showStoreImport(p, onDone) {
   pending = p;
   storeDone = onDone ?? null;
   renderReview();
-  const strip = { 'first-party': t('From the Sara Store · Made by the Sara team'), reviewed: t('From the Sara Store · Reviewed by the Sara team'), community: t('From the Sara Store · Not reviewed by people yet') }[p.store?.trust] ?? '';
+  const strip = { 'first-party': t('From the {brand} Store · Made by the {brand} team'), reviewed: t('From the {brand} Store · Reviewed by the {brand} team'), community: t('From the {brand} Store · Not reviewed by people yet') }[p.store?.trust] ?? '';
   if (strip) $('#ski-review').prepend(el('p', 'skl-note small', strip));
 }
 let storeDone = null;

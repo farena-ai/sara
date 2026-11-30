@@ -3,6 +3,7 @@
 // work, real bullet and number lists (numbering.xml), tables with a repeated header row, pictures,
 // page breaks and a page-number footer. Never a macro-enabled kind (.docm).
 import { zipStored } from '../zip-write.ts';
+import { BRAND } from '../identity.ts';
 import { type Block, plain, type Run } from './markdown.ts';
 import { fitSize } from './images.ts';
 import { docBlocks, type DocSpec, type ImageLookup, type Picture, sectionLevel } from './spec.ts';
@@ -185,4 +186,4 @@ export function makeDocx(spec: DocSpec, image: ImageLookup): Buffer {
 }
 
 export const coreXml = (title: string) => `${HEAD}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xml(title)}</dc:title><dc:creator>Sara</dc:creator></cp:coreProperties>`;
-export const appXml = () => `${HEAD}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Sara</Application></Properties>`;
+export const appXml = () => `${HEAD}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>${BRAND}</Application></Properties>`;

@@ -33,9 +33,9 @@ const ADDRESS: Record<TargetRefusal, string> = {
   invalid: en('That address is not valid.'),
   userinfo: en('The address may not contain a user name or password.'),
   https: en('Use an https:// address.'),
-  private: en('Sara only opens feeds at public addresses (not this computer, the home network or Tailscale).'),
+  private: en('{brand} only opens feeds at public addresses (not this computer, the home network or Tailscale).'),
   dns: en("Couldn't find that site."),
-  'private-name': en('That name points to a private address; Sara only opens feeds at public addresses.'),
+  'private-name': en('That name points to a private address; {brand} only opens feeds at public addresses.'),
 };
 const fail = (status: number, reason: string, message: string): never => {
   throw new FeedError(status, reason, message);
@@ -150,7 +150,7 @@ const FEED_WORDS: FetchWords = {
   address: ADDRESS,
   timeout: en('The feed took too long to answer.'),
   network: en("Couldn't reach the feed."),
-  redirects: en('The feed sent Sara on to too many other addresses.'),
+  redirects: en('The feed sent {brand} on to too many other addresses.'),
   status: en("The feed's site answered with an error."),
   tooLarge: en('The feed is too large (over 2 MB).'),
 };

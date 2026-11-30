@@ -8,6 +8,7 @@
 //   - The environment scrub keeps Sara's own secrets (SARA_MASTER_KEY and similar) and anything
 //     pointing into her data folder out of a command's environment.
 //   - commandSafety() names the level that is really active, from the sandbox found at startup.
+import { withBrand } from '../identity.ts';
 import { en } from '../i18n.ts';
 import type { SandboxInfo } from './sandbox.ts';
 
@@ -54,7 +55,8 @@ export function privatePathGuard(command: string, p: GuardPlaces): string | unde
       // C:/data is not C:/database: only a whole folder name counts.
       const whole = next === '' || /[\s/"'`;|&)<>]/.test(next);
       if (whole && !okPrefixes.some((ok) => rest.startsWith(ok) && /^($|[\s/"'`;|&)<>])/.test(rest.slice(ok.length)))) {
-        return en("She can't run that here: it names Sara's own data folder, which commands may not touch on this computer.");
+        // She reads this as the command's answer: the product's name, not {brand}.
+        return withBrand(en("She can't run that here: it names {brand}'s own data folder, which commands may not touch on this computer."));
       }
       at = text.indexOf(spelling, at + 1);
     }
@@ -114,21 +116,21 @@ export function commandSafety(sb: SandboxInfo, platform: NodeJS.Platform = proce
   if (sb.refuse) return { level: 'refused', text: en('Commands are turned away: your admin requires a container and none works here.') };
   switch (sb.mode) {
     case 'container':
-      return { level: 'sealed', text: en("Sealed: commands run in a container. They see only the workspace, not Sara's data, her vault key or your files.") };
+      return { level: 'sealed', text: en("Sealed: commands run in a container. They see only the workspace, not {brand}'s data, her vault key or your files.") };
     case 'bwrap':
-      return { level: 'sealed', text: en("Sealed: commands run in a bubblewrap box. They see only the workspace, not Sara's data, her vault key or your home folder.") };
+      return { level: 'sealed', text: en("Sealed: commands run in a bubblewrap box. They see only the workspace, not {brand}'s data, her vault key or your home folder.") };
     case 'seatbelt':
-      return { level: 'sealed', text: en("Sealed: the macOS sandbox. Commands can change only the workspace and can't read Sara's data, her vault key, your home folder or keychains.") };
+      return { level: 'sealed', text: en("Sealed: the macOS sandbox. Commands can change only the workspace and can't read {brand}'s data, her vault key, your home folder or keychains.") };
     case 'user':
-      return { level: 'partial', text: en("Partly sealed: commands run as a separate account. They can't read Sara's data or vault key, only the workspace and what any account may read.") };
+      return { level: 'partial', text: en("Partly sealed: commands run as a separate account. They can't read {brand}'s data or vault key, only the workspace and what any account may read.") };
     default:
       break;
   }
   if (platform === 'win32' && sb.lowRun?.dataHidden) {
-    return { level: 'partial', text: en("Partly sealed: commands run at low integrity. They can't read Sara's data folder or vault key and can't change files outside the workspace, but they can still read your other files. She asks before every command.") };
+    return { level: 'partial', text: en("Partly sealed: commands run at low integrity. They can't read {brand}'s data folder or vault key and can't change files outside the workspace, but they can still read your other files. She asks before every command.") };
   }
   if (platform === 'win32' || platform === 'darwin') {
-    return { level: 'guarded', text: en("Not sealed: commands run as you. A guard turns away commands that name Sara's data folder or vault key, and they get a clean environment, but a program could still read them. She asks before every command.") };
+    return { level: 'guarded', text: en("Not sealed: commands run as you. A guard turns away commands that name {brand}'s data folder or vault key, and they get a clean environment, but a program could still read them. She asks before every command.") };
   }
   return { level: 'open', text: en('Not sealed: commands run directly on this computer and could read her data. She asks before every command.') };
 }

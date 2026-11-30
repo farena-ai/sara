@@ -120,7 +120,7 @@
    "id": "on",
    "q": "How do I turn on Hey Sara?",
    "steps": [
-    "Open this page in the Sara app on your Windows PC or Android phone.",
+    "Open this page in the {brand} app on your Windows PC or Android phone.",
     "Switch on Listen for “Hey Sara”, read what it does, and allow the download and the microphone.",
     "Say “Hey Sara” and ask; the dot on her icon turns bright while she hears you."
    ],
@@ -244,7 +244,7 @@
    "steps": [
     "Open the ⋯ menu on her row and pick Share her.",
     "Tick what goes in: her memories, your chats and keys never do.",
-    "Press Check it, then Save the file or Send to the Sara Store."
+    "Press Check it, then Save the file or Send to the {brand} Store."
    ],
    "show": "#cmp-list"
   },
@@ -320,14 +320,14 @@
    "id": "classic",
    "q": "How do I get the old rose and violet look back?",
    "steps": [
-    "Pick Sara Classic as the palette.",
+    "Pick {brand} Classic as the palette.",
     "Decoration turns the glow and moving light back on."
    ],
    "show": "#ap-palette"
   },
   {
    "id": "access",
-   "q": "How do I make Sara easier to read and use?",
+   "q": "How do I make {brand} easier to read and use?",
    "steps": [
     "Tick Accessibility mode at the top of this page.",
     "Change Reading style, Motion or Large layout one by one if you like.",
@@ -458,7 +458,7 @@
    "q": "How do I have Sara fill in a web form with my details?",
    "steps": [
     "Type your name, emails, phones and home address here.",
-    "Open the form in your own browser (the Sara app on your computer, with The whole screen on).",
+    "Open the form in your own browser (the {brand} app on your computer, with The whole screen on).",
     "Ask her to fill in this form with my details.",
     "Check the card on your computer, which lists every field, then allow it.",
     "She stops before Submit: you press it."
@@ -668,7 +668,7 @@
   },
   {
    "id": "submit",
-   "q": "How do I send the Sara team my plugin?",
+   "q": "How do I send the {brand} team my plugin?",
    "steps": [
     "Press Submit yours.",
     "Give the folder, then press Check it.",
@@ -855,7 +855,7 @@
    "q": "How do I add another Google account?",
    "steps": [
     "Under Your accounts, press + Add an account, then Google account.",
-    "In Google's account picker, choose the account and allow Sara."
+    "In Google's account picker, choose the account and allow {brand}."
    ],
    "show": "#g-accounts"
   },
@@ -875,7 +875,7 @@
    "steps": [
     "Press + Add an account, then Outlook or Microsoft 365.",
     "Paste its client ID and secret, then press Save.",
-    "Press Sign in with Microsoft and allow Sara."
+    "Press Sign in with Microsoft and allow {brand}."
    ],
    "show": "#ma-page"
   },
@@ -1061,7 +1061,7 @@
    "steps": [
     "In the chat, press + and pick Keep going until it’s done….",
     "Under Done when, pick the check (the project’s tests are offered first).",
-    "Press Start. She works in rounds; Sara runs the check after each one."
+    "Press Start. She works in rounds; {brand} runs the check after each one."
    ],
    "show": "#ps-g-on"
   },
@@ -1312,8 +1312,8 @@
    "id": "install",
    "q": "How do I put her on my phone?",
    "steps": [
-    "Open Sara in your phone's browser and sign in.",
-    "Press Install Sara as an app (or Add to Home Screen).",
+    "Open {brand} in your phone's browser and sign in.",
+    "Press Install {brand} as an app (or Add to Home Screen).",
     "Then turn on notifications."
    ],
    "show": "#install-app",
@@ -1530,8 +1530,8 @@
    "id": "slow",
    "q": "Why do her iMessage answers take a few seconds?",
    "steps": [
-    "BlueBubbles can't ring Sara, so she checks for messages every few seconds instead.",
-    "Put the Mac and Sara on Tailscale, then press Ring on the iMessage card."
+    "BlueBubbles can't ring {brand}, so she checks for messages every few seconds instead.",
+    "Put the Mac and {brand} on Tailscale, then press Ring on the iMessage card."
    ],
    "show": "#im-box"
   }
@@ -1982,7 +1982,7 @@
   },
   {
    "id": "carry",
-   "q": "How do I restore Sara on a new computer?",
+   "q": "How do I restore {brand} on a new computer?",
    "steps": [
     "Plug in the drive with your sealed copy (.sara).",
     "Under Restore on a new computer, press Look on the drives and pick it.",
@@ -2033,7 +2033,7 @@
  "dh-updates": [
   {
    "id": "check",
-   "q": "How do I update Sara?",
+   "q": "How do I update {brand}?",
    "steps": [
     "Press Check for updates.",
     "Press Update now when a new version shows."

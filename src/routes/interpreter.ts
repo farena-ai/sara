@@ -12,7 +12,7 @@ export async function interpreterRoute(ctx: RouteCtx, req: IncomingMessage, res:
   const [, , c, d] = parts;
   if (ctx.opts.member && ctx.opts.member.record()?.limits?.voice === false) {
     if (method !== 'GET') await readJson(req).catch(() => undefined);
-    throw new HttpError(403, T(en('Voice is off for you on this Sara.')));
+    throw new HttpError(403, T(en('Voice is off for you on this {brand}.')));
   }
   const log = interpreterLog(app);
   if (!c && method === 'GET') return send(res, 200, { prefs: interpPrefs(app), langs: INTERP_LANGS, sessions: log.list() });

@@ -19,11 +19,13 @@ const fred = { name: 'Fred', pronouns: 'he' } as const;
 const river = { name: 'River', pronouns: 'they' } as const;
 const WEB = join(ROOT, 'web');
 
-test('English: both pronouns of "her her own" change, product names keep "Sara"', () => {
+test('English: both pronouns of "her her own" change, product names ({brand}) keep "Sara"', () => {
   assert.equal(personalize('Her likes, limits and turn-offs make her her own.', fred), 'His likes, limits and turn-offs make him his own.');
-  assert.equal(personalize('Update Sara to get the Sara app for Windows; Sara 3.3.0 is out.', fred), 'Update Sara to get the Sara app for Windows; Sara 3.3.0 is out.');
+  assert.equal(personalize('Update {brand} to get the {brand} app for Windows; {brand} 3.3.0 is out.', fred), 'Update Sara to get the Sara app for Windows; Sara 3.3.0 is out.');
   assert.equal(personalize('Sara remembers it. Ask Sara.', fred), 'Fred remembers it. Ask Fred.');
-  assert.equal(swapName('Restart Sara now; the Sara Store too', 'Fred'), 'Restart Sara now; the Sara Store too');
+  assert.equal(personalize('Restart {brand} now; the {brand} Store too', fred), 'Restart Sara now; the Sara Store too');
+  // Without {brand}, "Sara" is her name: no guessing from the words around it.
+  assert.equal(swapName('Restart Sara now', 'Fred'), 'Restart Fred now');
   assert.equal(personalize('She did 1 thing', river), 'They did 1 thing');
 });
 
@@ -57,7 +59,7 @@ test('translations: {p, select, …} variants, strong pronouns only where the En
   assert.equal(personalizeTranslation('How many tasks this agent may give her a day. One more and it is refused.', 'Combien de tâches cet agent peut lui donner par jour. Une de plus et elle est refusée.', fred, 'fr'), 'Combien de tâches cet agent peut lui donner par jour. Une de plus et elle est refusée.');
   assert.equal(personalizeTranslation("Sara looks at how she's set up.", 'Sara regarde comment elle est configurée.', fred, 'fr'), 'Fred regarde comment il est configuré.');
   assert.equal(personalizeTranslation('Sara files every session here by herself.', "Sara range ici d'elle-même chaque session.", fred, 'fr'), 'Fred range ici de lui-même chaque session.');
-  assert.equal(swapName('Choisis Sara Classique', 'Fred'), 'Choisis Sara Classique');
+  assert.equal(personalizeTranslation('Pick {brand} Classic', 'Choisis {brand} Classique', fred, 'fr'), 'Choisis Sara Classique');
   assert.equal(personalizeTranslation('Sara files every Telegram session here by itself.', "Sara range ici d'elle-même chaque session Telegram.", fred, 'fr'), 'Fred range ici de lui-même chaque session Telegram.');
   assert.equal(personalizeTranslation('Relaxed', '{p, select, she {Détendue} he {Détendu} other {Détendu}}', fred, 'fr'), 'Détendu');
   assert.equal(personalizeTranslation('Relaxed', '{p, select, she {Relajada} other {Relajado}}', river, 'es'), 'Relajado');
@@ -186,7 +188,7 @@ test('scan: translations with pronoun variants are well formed; the help page is
     }
   }
   const help = readFileSync(join(WEB, 'help-i18n.js'), 'utf8');
-  assert.match(help, /import\('\.\/identity\.js'\)/);
+  assert.match(help, /from '\.\/identity\.js'|import\('\.\/identity\.js'\)/);
   assert.match(help, /personalizeTranslation/);
   const naming = readFileSync(join(WEB, 'naming.js'), 'utf8');
   assert.match(naming, /personalizeTranslation/);

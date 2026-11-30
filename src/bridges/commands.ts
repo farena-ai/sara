@@ -12,6 +12,7 @@ import { contextFill, resolveFor, type AppContext } from '../chat.ts';
 import { appLanguage, en, toLang, tr as translate } from '../i18n.ts';
 import { choiceButtons, openChoice } from '../choices.ts';
 import { identityOf } from '../persona.ts';
+import { BRAND } from '../identity.ts';
 import { localDate } from '../memory-worker.ts';
 import type { Conversation } from '../store.ts';
 import { nextPlaceholder } from '../titles.ts';
@@ -59,8 +60,8 @@ export const DESCRIPTIONS: Record<CommandName, string> = {
   remember: en('Save a note in her memory'),
   start: en('Say hello'),
   settings: en('Where her settings are'),
-  bug: en('Report a problem to the people who make Sara'),
-  idea: en('Suggest something to the people who make Sara'),
+  bug: en('Report a problem to the people who make {brand}'),
+  idea: en('Suggest something to the people who make {brand}'),
   progress: en('Show or hide her progress message in this chat (on / off)'),
   steer: en('Tell her something now: she reads it before her next step'),
   now: en('Interrupt her and tell her now: she stops what she is writing and reads it'),
@@ -372,7 +373,7 @@ export async function runCommand(c: CommandContext): Promise<CommandReply> {
       if (cmd.name === 'help' && /^(refs?|references?|@)$/i.test(cmd.args.trim()) && who === 'owner') return { text: refsHelp(app, c) };
       return { text: helpText(app, c) };
     case 'settings':
-      return { text: c.adapter.settingsWhere ? tr('Her settings: {where}', { where: c.adapter.settingsWhere }) : tr('Open Sara, then Settings → {bridge}.', { bridge: bridgeName(c.bridge) }), ownerOnly: true };
+      return { text: c.adapter.settingsWhere ? tr('Her settings: {where}', { where: c.adapter.settingsWhere }) : tr('Open {brand}, then Settings → {bridge}.', { bridge: bridgeName(c.bridge) }), ownerOnly: true };
     case 'new':
       return newCommand(c, conv);
     case 'reset':
@@ -861,7 +862,7 @@ async function progressCommand(c: CommandContext): Promise<CommandReply> {
   return { text: now ? tr('Progress messages are on in this chat: on long jobs one message shows what I am doing. /progress off hides it.') : tr('Progress messages are off in this chat. /progress on shows them on long jobs.') };
 }
 
-const bridgeName = (b: string): string => (b === 'telegram' ? 'Telegram' : b === 'discord' ? 'Discord' : b === 'web' ? 'Sara' : b.replace(/^plugin-/, ''));
+const bridgeName = (b: string): string => (b === 'telegram' ? 'Telegram' : b === 'discord' ? 'Discord' : b === 'web' ? BRAND : b.replace(/^plugin-/, ''));
 
 function helpText(app: AppContext, c: CommandContext): string {
   const tr = (text: string, params?: Record<string, unknown>) => say(app, c.lang, text, params);
@@ -1059,7 +1060,7 @@ async function reportCommand(c: CommandContext, conv: Conversation | undefined):
   const tr = (text: string, params?: Record<string, unknown>) => say(app, c.lang, text, params);
   const text = c.cmd.args.replace(/\s+/g, ' ').trim().slice(0, 2000);
   if (c.bridge === 'web') return { text: kind === 'idea' ? tr('Opening Suggest something…') : tr('Opening Report a problem…'), report: { kind, text } };
-  const where = c.adapter.appLink ? tr('Open Sara for the full form with diagnostics: {link}', { link: `${c.adapter.appLink}/#report=${kind}` }) : tr('Open Sara for the full form with diagnostics: Help → Report a problem.');
+  const where = c.adapter.appLink ? tr('Open {brand} for the full form with diagnostics: {link}', { link: `${c.adapter.appLink}/#report=${kind}` }) : tr('Open {brand} for the full form with diagnostics: Help → Report a problem.');
   if (!app.hub || app.hub.demo) return { text: tr('Reports are not available here.'), ownerOnly: true };
   if (!text) return { text: `${kind === 'idea' ? tr('Tell me your idea after the command, like: /idea {example}', { example: 'a dark mode for the planner' }) : tr('Tell me what went wrong after the command, like: /bug {example}', { example: 'the reminder came an hour late' })}\n${where}`, ownerOnly: true };
   const session = conv ?? c.adapter.startSession(undefined);
@@ -1069,13 +1070,13 @@ async function reportCommand(c: CommandContext, conv: Conversation | undefined):
     if (!ok) return tr('All right, nothing was sent.');
     const { fileTicket } = await import('../hub.ts');
     const r = await fileTicket(hub, { kind, title: text.slice(0, 120), body: text });
-    if (r.ok) return tr('Sent as {ticket}. You can follow it in Sara: Help → My reports.', { ticket: r.ticket });
+    if (r.ok) return tr('Sent as {ticket}. You can follow it in {brand}: Help → My reports.', { ticket: r.ticket });
     if (r.code === 'private') return tr("Reports can't be sent while “Nothing leaves this computer” is on.");
     if (r.code === 'limit') return tr('Too many reports today. Try again tomorrow.');
     if (r.code === 'refused') return tr('The support desk refused the report: {reason}', { reason: r.reason || 'no reason given' });
     return tr("The support desk didn't answer. Try again later.");
   });
-  const summary = kind === 'idea' ? tr('Send this idea to the people who make Sara (no diagnostics): {text}', { text }) : tr('Send this problem report to the people who make Sara (no diagnostics): {text}', { text });
+  const summary = kind === 'idea' ? tr('Send this idea to the people who make {brand} (no diagnostics): {text}', { text }) : tr('Send this problem report to the people who make {brand} (no diagnostics): {text}', { text });
   return { text: `${summary}\n${where}`, approval: { id: req.id, summary, done }, ownerOnly: true };
 }
 

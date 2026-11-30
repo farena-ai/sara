@@ -29,18 +29,18 @@ const REASON = {
   'no-brew': () => t("Homebrew is not installed, so Sara can't install it. Install Homebrew, or get it from the vendor's page."),
   'link-only': () => t("Install it yourself from the vendor's page: it needs a license to accept and often a restart. Then press Check again."),
   unsupported: () => t("Sara can't install programs on this system. Get it from the vendor's page."),
-  'no-package': () => t("This system has no package for it that Sara trusts. Get it from the vendor's page."),
-  'no-root': () => t('Sara runs without administrator rights here. Run these commands yourself in a terminal, then press Check again:'),
+  'no-package': () => t("This system has no package for it that {brand} trusts. Get it from the vendor's page."),
+  'no-root': () => t('{brand} runs without administrator rights here. Run these commands yourself in a terminal, then press Check again:'),
   arch: () => t("There is no build for this processor that Sara can install. Get it from the vendor's page."),
 };
 const AFTER = {
   'blender-addon': () => t('Then, in Blender: Edit → Preferences → Add-ons → Install from disk, switch the add-on on and press Connect in its side panel.'),
-  'docker-group': () => t('Then start Docker. On Linux, add the user Sara runs as to the docker group and restart Sara.'),
+  'docker-group': () => t('Then start Docker. On Linux, add the user {brand} runs as to the docker group and restart {brand}.'),
 };
 const ELEVATION = {
   uac: () => t('Windows may ask you to allow it (a User Account Control prompt on this computer).'),
   sudo: () => t('It runs with sudo; this computer allows that without a password.'),
-  root: () => t('Sara runs as the administrator (root) here.'),
+  root: () => t('{brand} runs as the administrator (root) here.'),
 };
 function sourceLine(c) {
   if (c.method === 'winget') return t("From winget, Microsoft's package manager: package {ref}.", { ref: c.source.ref });
@@ -72,7 +72,7 @@ function manualCard(m, name, after, onCheck) {
 
 /** The approval card: the exact commands, where they come from, elevation, private local. */
 function approvalCard(c, host, onDone) {
-  const body = [el('p', 'small', sourceLine(c)), el('p', 'small', t('It runs these steps on the computer where Sara runs:'))];
+  const body = [el('p', 'small', sourceLine(c)), el('p', 'small', t('It runs these steps on the computer where {brand} runs:'))];
   const list = el('ol', 'prq-steps small');
   for (const s of c.steps) {
     const li = el('li');
@@ -80,7 +80,7 @@ function approvalCard(c, host, onDone) {
     else if (s.kind === 'download') {
       li.append(el('span', '', t('Download {url}', { url: s.url })));
       if (s.sha256) li.append(el('code', 'stp-cmd', `sha256 ${s.sha256}`));
-    } else li.append(el('span', '', t('Write {file} (fixed text from Sara)', { file: s.file })));
+    } else li.append(el('span', '', t('Write {file} (fixed text from {brand})', { file: s.file })));
     list.append(li);
   }
   body.push(list);
@@ -140,7 +140,7 @@ function progress(job, host, onDone) {
     }
     stop.remove();
     title.textContent = j.name;
-    if (j.state === 'ok') step.textContent = j.found ? (j.version ? t('{name} {version} is installed.', { name: j.name, version: j.version }) : t('{name} is installed.', { name: j.name })) : t("The installer finished, but Sara can't find {name} yet. Restart Sara, then press Check again.", { name: j.name });
+    if (j.state === 'ok') step.textContent = j.found ? (j.version ? t('{name} {version} is installed.', { name: j.name, version: j.version }) : t('{name} is installed.', { name: j.name })) : t("The installer finished, but {brand} can't find {name} yet. Restart {brand}, then press Check again.", { name: j.name });
     else step.textContent = RESULT[j.state]?.() ?? t('The install did not finish: {error}', { error: j.error ?? j.state });
     step.className = `small ${j.state === 'ok' && j.found ? 'skl-note' : 'skl-warn'}`;
     row.append(btn(j.found ? t('Continue') : t('Close'), j.found ? '' : 'ghost', () => onDone(j)));
@@ -255,7 +255,7 @@ export function browserCard() {
       });
       extra.append(code, copy, el('p', 'muted small', t('Then press Try again. Nothing else on the server changes.')));
     }
-    if (b.state === 'ready' && b.noSandbox) extra.append(el('p', 'muted small', t("It runs without Chrome's own sandbox here, inside Sara's sandbox instead.")));
+    if (b.state === 'ready' && b.noSandbox) extra.append(el('p', 'muted small', t("It runs without Chrome's own sandbox here, inside {brand}'s sandbox instead.")));
     row.replaceChildren();
     const busy = b.state === 'downloading' || b.state === 'checking';
     if (!busy && b.state !== 'unsupported' && b.why !== 'private') {

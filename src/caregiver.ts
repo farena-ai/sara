@@ -153,6 +153,6 @@ export function careCheckedIn(app: AppContext, status: CheckinStatus): void {
   const f = app.family;
   if (!f?.notifyPerson) return;
   for (const g of healthFor(app).care().grants) {
-    if (g.checkins) f.notifyPerson(g.person, trOwner('Health', app.settings.get()), trOwner(en('{name} pressed "I need help" in Sara.'), app.settings.get(), { name: nameOf(app) }));
+    if (g.checkins) f.notifyPerson(g.person, trOwner('Health', app.settings.get()), trOwner(en('{name} pressed "I need help" in {brand}.'), app.settings.get(), { name: nameOf(app) }));
   }
 }

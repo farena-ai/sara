@@ -233,7 +233,8 @@ test('Updater: a valid notice → available with its date, security flag and the
     mkdirSync(join(dir, 's'));
     const sst = await svc.check();
     assert.deepEqual([sst.auto, sst.via], [false, 'service-setup']);
-    assert.match(sst.autoWhy ?? '', /Run the newest Sara-Setup once as administrator/);
+    // The page shows it through its translation, which names the product as {brand} (T106).
+    assert.match(sst.autoWhy ?? '', /Run the newest \{brand\}-Setup once as administrator/);
   } finally {
     cleanup();
   }

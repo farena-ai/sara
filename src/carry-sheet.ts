@@ -3,6 +3,7 @@
 // how to restore with it. Text in the owner's language (WinAnsi letters, like make_document's PDFs).
 import { toAnsi } from './documents/pdf.ts';
 import { en, trOwner } from './i18n.ts';
+import { BRAND, type Identity } from './identity.ts';
 import { makeQr } from './qr.ts';
 import type { Settings } from './settings.ts';
 
@@ -12,6 +13,8 @@ export interface SheetInput {
   madeAt: string;
   owner?: string;
   lang?: string;
+  /** The companion (she shows the words once). */
+  who?: Identity;
 }
 
 const W = 612;
@@ -49,7 +52,7 @@ export function carrySheetPdf(o: SheetInput): Buffer {
   text(54, y, 24, tr(en('Recovery sheet')), true);
   y -= 22;
   const date = o.madeAt.slice(0, 10);
-  y = para(54, y, 11, o.owner ? tr(en("For {name}'s Sara. Made {date}."), { name: o.owner, date }) : tr(en('For your Sara. Made {date}.'), { date }), 504);
+  y = para(54, y, 11, o.owner ? tr(en("For {name}'s {brand}. Made {date}."), { name: o.owner, date }) : tr(en('For your {brand}. Made {date}.'), { date }), 504);
   y -= 6;
   y = para(54, y, 11, tr(en('These 18 words open your sealed backups (.sara files) on any computer. Keep this page somewhere safe, like with your passport. Anyone with this page and a backup can open the backup.')), 504);
   // Words: 3 columns x 6 rows, numbered.
@@ -84,17 +87,17 @@ export function carrySheetPdf(o: SheetInput): Buffer {
   text(54, y, 14, tr(en('Restore on a new computer')), true);
   y -= 20;
   const steps = [
-    tr(en('Install Sara on the new computer and open her.')),
+    tr(en('Install {brand} on the new computer and open it.')),
     tr(en('Go to Settings, Privacy & system, Backups, Restore on a new computer.')),
-    tr(en("Plug in the drive with your backup, or choose the .sara file a friend's Sara kept for you.")),
-    tr(en('Type the 18 words (or paste what your phone read from the QR code). Sara checks the backup before anything changes.')),
+    tr(en("Plug in the drive with your backup, or choose the .sara file a friend's {brand} kept for you.")),
+    tr(en('Type the 18 words (or paste what your phone read from the QR code). {brand} checks the backup before anything changes.')),
   ];
   steps.forEach((st, i) => {
     text(54, y, 11, `${i + 1}.`);
     y = para(72, y, 11, st, 486) - 4;
   });
   y -= 10;
-  para(54, y, 9.5, tr(en('Sara shows these words only once. If you make a new sheet, she uses a new key from then on; backups made before still need this page.')), 504);
+  para(54, y, 9.5, trOwner(en('Sara shows these words only once. If you make a new sheet, she uses a new key from then on; backups made before still need this page.'), s, undefined, o.who), 504);
   const content = Buffer.from(ops.join('\n'), 'latin1');
   const objs = [
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -103,7 +106,7 @@ export function carrySheetPdf(o: SheetInput): Buffer {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
     `<< /Length ${content.length} >>\nstream\n${content.toString('latin1')}\nendstream`,
-    `<< /Title (${esc(tr(en('Recovery sheet')))}) /Producer (Sara) >>`,
+    `<< /Title (${esc(tr(en('Recovery sheet')))}) /Producer (${esc(BRAND)}) >>`,
   ];
   let pdf = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
   const offsets: number[] = [];

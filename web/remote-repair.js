@@ -89,7 +89,7 @@ export function remoteLogText(r) {
     case 'repair-revoke':
       return t('A fix pass with {name} ended.', { name: n });
     case 'repair-look':
-      return mine ? t('{name} looked at your Sara.', { name: n }) : t('You looked at {name}’s Sara.', { name: n });
+      return mine ? t('{name} looked at your {brand}.', { name: n }) : t('You looked at {name}’s {brand}.', { name: n });
     case 'repair-plan':
       return mine ? t('{name} sent a fix plan.', { name: n }) : t('You sent {name} a fix plan.', { name: n });
     case 'repair-step':
@@ -122,7 +122,7 @@ export function remoteRows(open) {
     r.append(el('span', '', text), btn(t('Open'), 'small', () => open(link)));
     rows.push(r);
   };
-  for (const p of state.held ?? []) if (p.status === 'asked' && p.expiresAt > now) row(p.link, t('{name} asks you to fix something on their Sara.', { name: p.peer }));
+  for (const p of state.held ?? []) if (p.status === 'asked' && p.expiresAt > now) row(p.link, t('{name} asks you to fix something on their {brand}.', { name: p.peer }));
   for (const p of state.plans ?? []) if (p.side === 'in' && p.status === 'waiting') row(p.link, t('{name}’s fix plan is waiting for your OK.', { name: p.peer }));
   return rows;
 }
@@ -149,7 +149,7 @@ export function remoteStrip(chat) {
   const mine = held.find((p) => p.active);
   if (mine) {
     line.append(el('span', 'rr-chip', t('{name} gave you a fix pass until {time} · {scope}', { name, time: when(mine.expiresAt), scope: scopeText(mine.scope) })));
-    line.append(btn(t('Look and fix {name}’s Sara', { name }), 'small', () => void lookPanel(link, name, mine)));
+    line.append(btn(t('Look and fix {name}’s {brand}', { name }), 'small', () => void lookPanel(link, name, mine)));
     line.append(btn(t('End'), 'ghost small', act(() => call(`/passes/${mine.id}`, { method: 'DELETE' }), t('Fix pass ended.'))));
   }
   if (line.childElementCount) box.append(line);
@@ -193,7 +193,7 @@ function askForm(link, name, draft) {
   what.placeholder = t('What isn’t working?');
   what.setAttribute('aria-label', t('What isn’t working?'));
   const hours = radios(`${uid}-h`, t('How long?'), [[1, t('1 hour')], [24, t('1 day')], [168, t('7 days')]], 24);
-  const scope = radios(`${uid}-s`, t('What may {name}’s Sara do?', { name }), Object.entries(SCOPES()), 'each');
+  const scope = radios(`${uid}-s`, t('What may {name}’s {brand} do?', { name }), Object.entries(SCOPES()), 'each');
   const go = btn(t('Give a fix pass'), 'small', act(async () => {
     await call('/requests', { method: 'POST', body: { link, problem: what.value, hours: Number(hours.querySelector('input:checked')?.value ?? 24), scope: scope.querySelector('input:checked')?.value ?? 'each', ...(draft ? { draft: draft.id } : {}) } });
     const p = document.querySelector('#msgs-panel');
@@ -203,7 +203,7 @@ function askForm(link, name, draft) {
   acts.append(go);
   if (draft) acts.append(btn(t('Not now'), 'ghost small', act(() => call(`/requests/${draft.id}`, { method: 'DELETE' }))));
   const nodes = [
-    el('p', 'small', t('{name}’s Sara can then read your Sara’s health and problem list (private things removed) and suggest fixes that your Sara checks and runs herself: fixes from her own list, learning a skill, a few settings, and code changes she writes and tests herself. No commands, files, passwords or remote control.', { name })),
+    el('p', 'small', t('{name}’s {brand} can then read your {brand}’s health and problem list (private things removed) and suggest fixes that your {brand} checks and runs herself: fixes from her own list, learning a skill, a few settings, and code changes she writes and tests herself. No commands, files, passwords or remote control.', { name })),
     el('p', 'small muted', t('Code changes always ask you on their own. Stop and Revoke work at any time; each step can be undone here.')),
     what,
     hours,
@@ -214,12 +214,12 @@ function askForm(link, name, draft) {
 }
 
 function requestCard(p, name) {
-  return card(t('{name} asks you to fix something on their Sara', { name }), [
+  return card(t('{name} asks you to fix something on their {brand}', { name }), [
     ...(p.problem ? [el('p', 'small sup-note', p.problem)] : []),
     el('p', 'small muted', t('{scope} · until {time}', { scope: scopeText(p.scope), time: when(p.expiresAt) })),
     (() => {
       const a = el('div', 'msgs-acts');
-      a.append(btn(t('Accept'), 'small', act(() => call(`/passes/${p.id}/accept`, { method: 'POST', body: { accept: true } }), t('Accepted. Look and fix {name}’s Sara when you’re ready.', { name }))), btn(t('Decline'), 'ghost small', act(() => call(`/passes/${p.id}/accept`, { method: 'POST', body: { accept: false } }))));
+      a.append(btn(t('Accept'), 'small', act(() => call(`/passes/${p.id}/accept`, { method: 'POST', body: { accept: true } }), t('Accepted. Look and fix {name}’s {brand} when you’re ready.', { name }))), btn(t('Decline'), 'ghost small', act(() => call(`/passes/${p.id}/accept`, { method: 'POST', body: { accept: false } }))));
       return a;
     })(),
   ]);
@@ -302,8 +302,8 @@ async function lookPanel(link, name, pass) {
     steps.push({ step, label });
     paint();
   };
-  const nodes = [el('strong', '', t('Look and fix {name}’s Sara', { name })), el('p', 'small muted', t('{scope} · until {time}', { scope: scopeText(pass.scope), time: when(pass.expiresAt) }))];
-  nodes.push(el('h4', 'rr-h', t('Problems on {name}’s Sara', { name })));
+  const nodes = [el('strong', '', t('Look and fix {name}’s {brand}', { name })), el('p', 'small muted', t('{scope} · until {time}', { scope: scopeText(pass.scope), time: when(pass.expiresAt) }))];
+  nodes.push(el('h4', 'rr-h', t('Problems on {name}’s {brand}', { name })));
   const probs = el('ul', 'rr-problems');
   for (const p of r.problems ?? []) {
     const li = el('li', `rr-problem ${p.level === 1 && !p.fixable ? 'muted' : ''}`);
@@ -375,8 +375,8 @@ async function lookPanel(link, name, pass) {
     await call('/plans', { method: 'POST', body: { link, note: note.value, steps: steps.map((s) => s.step) } });
     const p = document.querySelector('#msgs-panel');
     if (p) p.hidden = true;
-  }, t('Sent. {name}’s Sara checks every step and {name} approves it.', { name })));
-  nodes.push(note, el('p', 'small muted', pass.scope === 'look' ? t('This pass is for looking only: {name} can give a new one that allows fixing.', { name }) : t('Only fixes from the list, learning a skill, a few settings and code change requests. {name}’s Sara checks each step again and runs it herself.', { name })), send);
+  }, t('Sent. {name}’s {brand} checks every step and {name} approves it.', { name })));
+  nodes.push(note, el('p', 'small muted', pass.scope === 'look' ? t('This pass is for looking only: {name} can give a new one that allows fixing.', { name }) : t('Only fixes from the list, learning a skill, a few settings and code change requests. {name}’s {brand} checks each step again and runs it herself.', { name })), send);
   paint();
   panel(...nodes);
 }

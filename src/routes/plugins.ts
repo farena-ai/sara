@@ -60,6 +60,7 @@ import { whereRoute } from '../plugins/where-text.ts';
 import { linkQr, probeDaemon, SIGNAL } from '../plugins/signal-setup.ts';
 import { bridgeWindowOpen } from '../plugins/bridge-db.ts';
 import { en, trOwner } from '../i18n.ts';
+import { toIdentity } from '../identity.ts';
 import { InstallError, StoreInstaller } from '../store/install.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 import type { AppContext } from '../chat.ts';
@@ -111,7 +112,7 @@ export function createPluginRoutes(ctx: RouteCtx): RouteHandler {
             if (typeof body.builtin === 'string' && body.builtin.trim()) return send(res, 200, pm.stageBuiltin(body.builtin.trim()));
             // Phase 125 (§12.2): `{store: id}` is the store install (download, verify, the same card).
             if (typeof body.store === 'string' && body.store.trim()) {
-              if (!app.storeClient || !app.storeInstalls) throw new HttpError(404, en('The Sara Store is not available here.'));
+              if (!app.storeClient || !app.storeInstalls) throw new HttpError(404, en('The {brand} Store is not available here.'));
               const out = await new StoreInstaller({ app, client: app.storeClient, installs: app.storeInstalls, plugins: pm }).install(body.store.trim());
               if (out.kind !== 'plugin') throw new HttpError(400, 'That is not a plugin.');
               return send(res, 200, out.review);
@@ -215,7 +216,7 @@ export function createPluginRoutes(ctx: RouteCtx): RouteHandler {
         const chat = (pm.settingsView(WA, co).bridge?.ownerChats ?? [])[0];
         if (!chat) throw new HttpError(400, 'Link your WhatsApp first (step 9).');
         if (!bridgeWindowOpen(app, chat)) return send(res, 200, { ok: false, diagnosis: { code: 'WINDOW_CLOSED' } });
-        return send(res, 200, await pm.bridgeCheck(WA, co, { step: 'send-test', chatId: chat, text: trOwner(en('Test from Sara: WhatsApp works.'), app.settings.get()) }));
+        return send(res, 200, await pm.bridgeCheck(WA, co, { step: 'send-test', chatId: chat, text: trOwner(en('Test from {brand}: WhatsApp works.'), app.settings.get(), undefined, toIdentity(app.persona?.name, app.persona?.pronouns)) }));
       }
       if (c === 'unmute') {
         pm.unmute(WA, co, String(body.who ?? ''));
@@ -495,7 +496,7 @@ export async function approveReview(app: AppContext, pm: PluginManager, r: Revie
       const block = index?.blocked.find(entry => (entry.id === row.id && (entry.versions === '*' || entry.versions.includes(row.version))) || entry.contentShas?.includes(row.approved_sha));
       if (block) throw new HttpError(403, en('This version was pulled from the store: {reason}'), { params: { reason: block.reason } });
       if (!strip || !installs) return;
-      if (app.storeClient?.held().some(entry => entry.id === strip.item)) throw new HttpError(409, en('Being checked by the Sara team'));
+      if (app.storeClient?.held().some(entry => entry.id === strip.item)) throw new HttpError(409, en('Being checked by the {brand} team'));
       const item = index?.items.find(entry => entry.id === strip.item);
       const version = item?.versions.find(entry => entry.version === strip.version);
       if (!item || item.kind !== 'plugin' || strip.item !== row.id || strip.version !== row.version || !version || version.contentSha !== row.approved_sha || item.trust !== strip.trust || (version.yanked ?? null) !== (strip.yanked ?? null)) {

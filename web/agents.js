@@ -4,7 +4,8 @@
 // ask), "Give an agent a key" (a checklist of what it may do, shown once), "Add an agent she can ask"
 // (its card as a review card, the shared proposal card), and the last 20 requests. Everything an
 // agent sends is set as text: nothing from outside becomes markup.
-import { serverText, t } from './naming.js';
+import { currentIdentity, serverText, t } from './naming.js';
+import { BRAND } from './identity.js';
 import { overflowMenu, emptyState } from './tidy.js';
 import { proposalCard } from './proposal-card.js';
 
@@ -108,7 +109,7 @@ export async function loadAgents() {
   if (document.activeElement !== $('#a2a-operator')) $('#a2a-operator').value = s.operator === 'its owner' ? '' : (s.operator ?? '');
   $('#a2a-card-url').textContent = state.cardUrl;
   $('#a2a-card-sum').textContent = s.enabled
-    ? t('Her public card says "{name}", a personal AI assistant, and that a key is needed. Streaming: yes · push notifications: no.', { name: state.card?.name ?? 'Sara' })
+    ? t('Her public card says "{name}", a personal AI assistant, and that a key is needed. Streaming: yes · push notifications: no.', { name: state.card?.name ?? (s.showName ? currentIdentity().name : `${BRAND} assistant`) })
     : t('Off: nobody can see her card or send her tasks.');
   renderSkills($('#a2a-in-skills'), []);
   renderPeers();

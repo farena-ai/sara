@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { everydayMatches } from '../web/everyday-words.js';
+import { withBrand } from './identity.ts';
 import { JOBS } from './modelpicks.ts';
 import { QUIET_FOCUS, TRAITS } from './traits.ts';
 import type { Tool } from './tools/types.ts';
@@ -72,7 +73,12 @@ let cache: GuideEntry[] | undefined;
 export function guideEntries(webDir = WEB): GuideEntry[] {
   if (cache && webDir === WEB) return cache;
   const out: GuideEntry[] = [];
-  const add = (title: string, text: string, link: string, extra = '', place?: string) => out.push({ title, text, link, place, words: [...words(title), ...words(title), ...words(`${text} ${extra}`)] });
+  // The page's words name the product as {brand}: she reads (and searches) the product's name.
+  const add = (title0: string, text0: string, link: string, extra = '', place?: string) => {
+    const title = withBrand(title0);
+    const text = withBrand(text0);
+    out.push({ title, text, link, place, words: [...words(title), ...words(title), ...words(`${text} ${withBrand(extra)}`)] });
+  };
   const html = readFileSync(join(webDir, 'index.html'), 'utf8');
   const tips = JSON.parse(readFileSync(join(webDir, 'tips.json'), 'utf8')) as { tips: Record<string, [string, string]>; pages: Record<string, [string, string]> };
 

@@ -18,11 +18,11 @@ let preset = '';
 
 /** Where each provider makes an app password, in plain steps (the server knows the servers). */
 const HOW = {
-  gmail: () => t('Google Account → Security: 2-Step Verification must be on. Then App passwords, name it Sara, Create, and copy the 16 letters.'),
+  gmail: () => t('Google Account → Security: 2-Step Verification must be on. Then App passwords, name it {brand}, Create, and copy the 16 letters.'),
 
-  yahoo: () => t('Yahoo Account → Account security → Generate app password, name it Sara, copy the code.'),
-  aol: () => t('AOL Account → Account security → Generate app password, name it Sara, copy the code.'),
-  icloud: () => t('account.apple.com → Sign-In and Security → App-Specific Passwords → Generate, name it Sara.'),
+  yahoo: () => t('Yahoo Account → Account security → Generate app password, name it {brand}, copy the code.'),
+  aol: () => t('AOL Account → Account security → Generate app password, name it {brand}, copy the code.'),
+  icloud: () => t('account.apple.com → Sign-In and Security → App-Specific Passwords → Generate, name it {brand}.'),
   fastmail: () => t('Fastmail Settings → Privacy & Security → Manage app passwords → New app password, with access to IMAP and SMTP.'),
   zoho: () => t('Zoho Accounts → Security → App Passwords → Generate New Password. IMAP access must be on in Zoho Mail → Settings → Mail Accounts.'),
   'zoho-eu': () => t('Zoho Accounts → Security → App Passwords → Generate New Password. IMAP access must be on in Zoho Mail → Settings → Mail Accounts.'),
@@ -39,13 +39,13 @@ const KIND = { google: 'Gmail', microsoft: 'Outlook' };
 const MS_STEPS = ['register', 'copy', 'signin'];
 const MS_TITLES = {
   register: () => t('Make a free sign-in app at Microsoft (once)'),
-  copy: () => t('Copy its ID into Sara'),
+  copy: () => t('Copy its ID into {brand}'),
   signin: () => t('Sign in with Microsoft'),
 };
 
 /** 3.3.0 (ezplain): why a sign-in failed, in plain words (the server's own words follow, small). */
 const REASON = {
-  password: (p) => (p === 'gmail' ? t("Google didn't accept that app password. Make a new one (your normal Google password doesn't work here) and paste all 16 letters.") : t("The provider didn't accept that password. Use an app password made for Sara, not your normal password, and paste it again.")),
+  password: (p) => (p === 'gmail' ? t("Google didn't accept that app password. Make a new one (your normal Google password doesn't work here) and paste all 16 letters.") : t("The provider didn't accept that password. Use an app password made for {brand}, not your normal password, and paste it again.")),
   'two-step': (p) => (p === 'gmail' ? t('Google wants an app password, and that needs 2-Step Verification on first: Google Account → Security → 2-Step Verification. Then make the app password.') : t('Your provider wants an app password, and that needs two-step sign-in switched on first in your account security settings.')),
   'imap-off': (p) => (p === 'gmail' ? t('IMAP is switched off for this Gmail. In Gmail on the web: Settings → See all settings → Forwarding and POP/IMAP → Enable IMAP → Save, then press Check it again.') : t('Mail apps are switched off for this mailbox. Switch IMAP on in its web settings, then press Check it again.')),
   unreachable: () => t("Sara couldn't reach the mail server. Check this computer's internet connection, then try again."),
@@ -79,14 +79,14 @@ function msBody(id) {
       el('p', 'small', t('Outlook.com, Hotmail and Microsoft 365 sign in through Microsoft. Microsoft wants a small sign-in app of your own for that: free, about 5 minutes, once. Nothing goes through anyone else.')),
       ol([
         t('Press the button below and sign in with the same Microsoft account as your mailbox. (A personal Outlook.com account gets its own free space there the first time.)'),
-        t('Press New registration. Name: Sara.'),
+        t('Press New registration. Name: {brand}.'),
         t('Who can use it: pick "Accounts in any organizational directory and personal Microsoft accounts".'),
         t('Redirect URI: in the first list pick "Public client/native (mobile & desktop)", paste the address below into the box next to it, then press Register.'),
       ]),
-      copyRow(t('Redirect URI'), ms.redirect, t('Microsoft sends you back here after you allow Sara. It must match exactly.')),
+      copyRow(t('Redirect URI'), ms.redirect, t('Microsoft sends you back here after you allow {brand}. It must match exactly.')),
       link(t('Open Microsoft app registrations ↗'), 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade', 'button-link'),
     );
-    if (!/^https:|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(ms.redirect)) body.append(el('p', 'muted small', t('Microsoft only accepts http:// addresses for localhost. Open Sara at http://localhost:<port> on this computer (or through https) while you sign in.')));
+    if (!/^https:|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(ms.redirect)) body.append(el('p', 'muted small', t('Microsoft only accepts http:// addresses for localhost. Open {brand} at http://localhost:<port> on this computer (or through https) while you sign in.')));
   }
   if (id === 'copy') {
     body.append(
@@ -154,7 +154,7 @@ function otherForm() {
   if (preset === 'gmail') box.children[1].remove();
   if (!preset) return box;
   // 3.3.0 (ezplain): what an app password is, before the steps.
-  if (preset !== 'other' && preset !== 'proton') box.append(el('p', 'small ma-what', t('An app password is a separate password just for Sara. Your provider makes it for you; it is not your normal password, and you can delete it there any time.')));
+  if (preset !== 'other' && preset !== 'proton') box.append(el('p', 'small ma-what', t('An app password is a separate password just for {brand}. Your provider makes it for you; it is not your normal password, and you can delete it there any time.')));
   const p = view.presets.find((x) => x.id === preset);
   // Numbered like the move-in wizard: where to click, what to copy, where to paste it.
   const steps = el('ol', 'small setup-steps ma-steps');
@@ -245,7 +245,7 @@ function googleRow(g) {
   acts.append(
     btn(t('Reconnect'), 'ghost small', () => googleSignIn({ id: g.id })),
     btn(t('Remove'), 'ghost small', async () => {
-      if (!confirm(t('Remove {address} from Sara? Its sign-in is deleted; your mail stays where it is.', { address: g.email ?? 'Google' }))) return;
+      if (!confirm(t('Remove {address} from {brand}? Its sign-in is deleted; your mail stays where it is.', { address: g.email ?? 'Google' }))) return;
       try {
         await api(`/google/accounts/${enc(g.id)}`, { method: 'DELETE' });
       } catch (err) {
@@ -310,7 +310,7 @@ function accountRow(a) {
   if (a.caldav === 'can') acts.append(btn(t('Turn on calendar'), 'ghost small', () => calendarOn(a)));
   if (a.caldav === 'on') acts.append(btn(t('Turn off calendar'), 'ghost small', async () => ((view = await api(`/mail/accounts/${enc(a.id)}/calendar`, { method: 'DELETE' })), render())));
   acts.append(btn(t('Remove'), 'ghost small', async () => {
-      if (!confirm(t('Remove {address} from Sara? Its sign-in is deleted; your mail stays where it is.', { address: a.address }))) return;
+      if (!confirm(t('Remove {address} from {brand}? Its sign-in is deleted; your mail stays where it is.', { address: a.address }))) return;
       view = await api(`/mail/accounts/${enc(a.id)}`, { method: 'DELETE' });
       render();
     }));

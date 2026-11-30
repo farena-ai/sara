@@ -204,9 +204,9 @@ export async function runFix(app: AppContext, pm: PluginManager, companion: stri
       try {
         u = new URL(given);
       } catch {
-        throw new HttpError(400, 'Type Sara\'s address like http://192.168.1.10:7860.');
+        throw new HttpError(400, 'Type {brand}\'s address like http://192.168.1.10:7860.');
       }
-      if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.username || u.password) throw new HttpError(400, 'Type Sara\'s address like http://192.168.1.10:7860.');
+      if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.username || u.password) throw new HttpError(400, 'Type {brand}\'s address like http://192.168.1.10:7860.');
       pm.store.kvSet(IM, companion, '__saraAddress', u.origin);
     }
     const base = saraAddressFor(pm, companion);

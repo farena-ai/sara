@@ -125,11 +125,11 @@ export async function openShare(companion) {
   add('greeting', sec.greeting.count === 1 ? t('Her first message') : t('Her first message and {n} others', { n: sec.greeting.count - 1 }), t('The first thing she says to someone new, plus a few others to choose from.'), true);
   const skillBox = el('div', 'pkp-sub');
   for (const s of sec.skills.skills) {
-    const c = check(s.store ? t('{name} (from the Sara Store)', { name: s.name }) : t('{name} (hers)', { name: s.name }), '', true);
+    const c = check(s.store ? t('{name} (from the {brand} Store)', { name: s.name }) : t('{name} (hers)', { name: s.name }), '', true);
     c.input.dataset.skill = s.ref;
     skillBox.append(c.row);
   }
-  goes.append(section(t('Skills'), t('Skills from the Sara Store go as a name; the new owner installs them through the usual review. Skills you made go inside the pack and are reviewed too.'), skillBox.childNodes.length ? skillBox : el('p', 'muted small', t('She has no skills of her own yet.'))));
+  goes.append(section(t('Skills'), t('Skills from the {brand} Store go as a name; the new owner installs them through the usual review. Skills you made go inside the pack and are reviewed too.'), skillBox.childNodes.length ? skillBox : el('p', 'muted small', t('She has no skills of her own yet.'))));
   // PL2c (N15): routines are chips picked from the gallery (up to 5), not ids typed by hand.
   const picked = new Set();
   const routines = el('div', 'pkp-chips');
@@ -188,7 +188,7 @@ export async function openShare(companion) {
     '',
     field(t('Rating'), t('Pick the highest that fits. Explicit packs only work fully when the new owner turns on Adult mode for her. Nothing about minors is ever allowed.'), rating),
     romance.row,
-    field(t('License'), t('What others may do with her: share with credit, share alike, or not for money. The Sara Store asks for one of these.'), license),
+    field(t('License'), t('What others may do with her: share with credit, share alike, or not for money. The {brand} Store asks for one of these.'), license),
     field(t('Re-sharing changed copies'), t('Whether you’re happy for people to share copies they changed. Shown on her card; Sara never stops anyone editing their own companion.'), remix),
     field(t('Your name on it'), t('Shown to people who add her. It can be a nickname. Your email is never in the pack.'), author),
     field(t('Where her pictures came from'), t('Say how each picture was made. Pictures Sara built say so by themselves. A photo of a real person needs their yes, and never goes to the store.'), from),
@@ -230,14 +230,14 @@ export async function openShare(companion) {
     waitCheck(false);
     say(t('Saved. Check it again to save another copy.'));
   });
-  const sendB = btn(t('Send to the Sara Store'), 'ghost', async (b) => {
+  const sendB = btn(t('Send to the {brand} Store'), 'ghost', async (b) => {
     if (!built?.report?.ready) return;
     b.disabled = true;
     try {
       const r = await api(`/packs/build/${enc(built.token)}/store`, { method: 'POST', body: {} });
       if (!r.report.ready) {
         out.replaceChildren(reportEl(r.report));
-        say(t('The Sara Store asks for a little more: see the report.'));
+        say(t('The {brand} Store asks for a little more: see the report.'));
         return;
       }
       $('#pack-panel').close();
@@ -295,7 +295,7 @@ export function reportEl(report) {
 // ---------------------------------------------------------------------------------------------
 
 const SECTION_WORDS = { Summary: () => t('Summary'), Background: () => t('Background'), Personality: () => t('Personality'), 'How she talks': () => t('How she talks'), Boundaries: () => t('Boundaries'), 'Her life': () => t('Her life'), 'Intimacy, her side': () => t('Intimacy, her side') };
-const TRUST = { 'first-party': () => t('Made by the Sara team'), reviewed: () => t('Reviewed by the Sara team'), community: () => t('Not reviewed by people yet'), file: () => t('From a file you chose · not checked by the Sara team') };
+const TRUST = { 'first-party': () => t('Made by the {brand} team'), reviewed: () => t('Reviewed by the {brand} team'), community: () => t('Not reviewed by people yet'), file: () => t('From a file you chose · not checked by the {brand} team') };
 const RATING = { general: () => t('For everyone'), mature: () => t('Mature themes'), explicit: () => t('Explicit (18+)') };
 
 export function openCard(card, o = {}) {
@@ -310,7 +310,7 @@ export function openCard(card, o = {}) {
   const who = el('div', 'pkp-who');
   who.append(el('strong', '', `${card.name} · ${card.pronouns === 'he' ? 'he/him' : card.pronouns === 'they' ? 'they/them' : 'she/her'} · ${card.age}`), el('p', '', card.summary), el('p', 'muted small', card.romance ? t('Romantic') : t('Not romantic')));
   head.append(who);
-  const strip = el('p', `pkp-strip small trust-${card.trust}`, card.origin === 'card' ? t('From a character card ({source}) · made by {creator} · not checked by the Sara team', { source: card.source ?? '', creator: card.creator || t('someone') }) : `${TRUST[card.trust]?.() ?? card.trust} · ${t('Made by {author}', { author: card.author })} · ${RATING[card.rating]?.() ?? card.rating}`);
+  const strip = el('p', `pkp-strip small trust-${card.trust}`, card.origin === 'card' ? t('From a character card ({source}) · made by {creator} · not checked by the {brand} team', { source: card.source ?? '', creator: card.creator || t('someone') }) : `${TRUST[card.trust]?.() ?? card.trust} · ${t('Made by {author}', { author: card.author })} · ${RATING[card.rating]?.() ?? card.rating}`);
   const nodes = [strip, head];
   nodes.push(el('p', '', card.others.length ? t('She’ll be a new companion next to {names}. Nobody you have now changes.', { names: card.others.join(', ') }) : t('She’ll be a new companion. Nobody you have now changes.')));
   if (card.adult) nodes.push(el('p', 'pkp-adult small', t('This pack has adult parts. {n} explicit lines of her character wait until you turn Adult mode on for her, adults-only looks are kept but not worn, and her intimacy works as Suggestive until then (Settings → You → Adult mode, in a web browser).', { n: card.adult.held })));
@@ -349,7 +349,7 @@ export function openCard(card, o = {}) {
   if (card.skills.length) {
     const box = el('div', 'pkp-list');
     for (const s of card.skills) {
-      const c = check(s.from === 'store' ? t('{name} (Sara Store, reviewed)', { name: s.name }) : t('{name} (in the pack)', { name: s.name }), '', true);
+      const c = check(s.from === 'store' ? t('{name} ({brand} Store, reviewed)', { name: s.name }) : t('{name} (in the pack)', { name: s.name }), '', true);
       c.input.dataset.key = s.key;
       skillTicks.push(c.input);
       box.append(c.row);
@@ -421,7 +421,7 @@ function followUps(r) {
       const box = el('div', 'pkp-card');
       box.append(el('strong', '', f.title), el('p', 'muted small', f.why ?? f.pitch ?? ''), el('p', 'muted small', t('Nothing is switched on: turn it on in Planner → Routines when you like.')));
       nodes.push(box);
-    } else if (f.kind === 'suggest') nodes.push(el('p', 'small', t('She suggests {name} from the Sara Store.', { name: f.store })));
+    } else if (f.kind === 'suggest') nodes.push(el('p', 'small', t('She suggests {name} from the {brand} Store.', { name: f.store })));
   }
   nodes.push(btn(t('Done'), '', () => $('#pack-panel').close()));
   panel(t('Added {name}', { name: r.name }), nodes);
@@ -513,7 +513,7 @@ export async function decorateCompanionRows(list, o = {}) {
       const line = el('span', 'muted small pkp-from', t('From a pack · {name} {v} · {author}', { name: row.pack_id, v: row.version, author: row.author }));
       li.append(line);
       if (row.update) li.append(el('span', 'pkp-chip small', t('Update')));
-      if (row.paused) li.append(el('span', 'pkp-paused small', t('{name} was pulled from the Sara Store: {reason}', { name: row.name ?? '', reason: row.paused.reason })));
+      if (row.paused) li.append(el('span', 'pkp-paused small', t('{name} was pulled from the {brand} Store: {reason}', { name: row.name ?? '', reason: row.paused.reason })));
     }
     // Phase 128 (PL2b, N16): Share her is a button on the row, not inside ⋯.
     if (!o.member) li.append(' ', btn(t('Share her'), 'ghost small pkp-share', () => void openShare(id)));
@@ -541,7 +541,7 @@ export async function decorateCompanionRows(list, o = {}) {
           o.refresh?.();
         }));
         if (!row.paused.minors) items.append(btn(t('Keep her anyway'), 'ghost small', async () => {
-          if (!confirm(t('The Sara team pulled her. Keep her anyway?'))) return;
+          if (!confirm(t('The {brand} team pulled her. Keep her anyway?'))) return;
           await api(`/packs/${enc(id)}/keep`, { method: 'POST', body: { confirm: true } }).catch((err) => alert(err.message));
           o.refresh?.();
         }));

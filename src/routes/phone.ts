@@ -231,7 +231,7 @@ export function shareInto(app: RouteCtx['app'], input: SharedInput, who: string,
   const s = app.settings.get();
   const p = sharePrefill({ ...fields, files: files.filter((f) => !skipped.includes(f.name)).map((f) => ({ name: f.name, type: f.type })) });
   const prefill = trOwner(p.key, s, p.params);
-  const title = trOwner('Shared with Sara', s);
+  const title = trOwner('Shared with {brand}', s);
   const conv = app.store.createConversation({ title });
   const url = `/#c=${conv.id}&draft=${encodeURIComponent(prefill)}${docs.length ? `&docs=${docs.map((d) => d.id).join(',')}` : ''}`;
   audit({ action: `${channel}.share`, who, role, channel, outcome: 'ok', keys: [String(files.length)] });

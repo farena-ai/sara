@@ -4,6 +4,7 @@
 // or an xAI API key; it asks by default because it spends the owner's usage.
 // Pictures are stored like the owner's photos (uploads) and attached to her reply.
 import { netFetch } from './net-guard.ts';
+import { DEFAULT_IDENTITY } from './identity.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { detectExplicit, detectMinorSexualContent, isWorkChannel } from './safety.ts';
@@ -103,7 +104,7 @@ export const ENGINE_LABEL: Record<PhotoEngine, string> = { grok: 'Grok Imagine',
  * name, look, what she wears now and the art style, so she stays recognisable (the face can vary).
  */
 export function textPhotoPrompt(d: Pick<PhotoDeps, 'persona' | 'wearing'>, scene: string): string {
-  const who = d.persona?.() ?? { name: 'Sara', pronouns: 'she' as const };
+  const who = d.persona?.() ?? { name: DEFAULT_IDENTITY.name, pronouns: DEFAULT_IDENTITY.pronouns };
   const id = identityOf(who);
   const w = d.wearing?.();
   const look = who.appearance ? ` ${personalize('She looks like this', id)}: ${who.appearance}.` : '';
@@ -183,7 +184,7 @@ export async function generatePhoto(d: PhotoDeps, scene: string, signal?: AbortS
   });
   if (!key) throw new ToolError('No way to make pictures: sign in to Grok (Settings → Models & usage → Providers and plans → Subscriptions) or add an xAI key in Settings → Sara → Voice.');
   const ref = d.customPortrait() ?? readFileSync(join(d.webDir, PORTRAITS.portrait));
-  const who = d.persona?.() ?? { name: 'Sara', pronouns: 'she' as const };
+  const who = d.persona?.() ?? { name: DEFAULT_IDENTITY.name, pronouns: DEFAULT_IDENTITY.pronouns };
   const look = who.appearance ? ` (${who.appearance})` : '';
   const w = d.wearing?.();
   const now = w?.wear || w?.place ? ` ${personalize(`Unless the scene says otherwise, she is wearing ${w.wear ?? 'what she wears in the picture'}${w.place ? ` and is at ${w.place}` : ''}.`, identityOf(who))}` : '';

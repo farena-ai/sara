@@ -847,7 +847,7 @@ export const DESCRIBE_TOOLS = [
 const DESCRIBE_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
 /** Sara's version, for --describe when no package.json is next to this file. Kept equal to package.json by a test. */
-export const SARA_VERSION = '3.58.0';
+export const SARA_VERSION = '3.59.0';
 
 /** Sara's real version: package.json next to the repo when this runs from a checkout, else SARA_VERSION. */
 export function describeVersion(): string {
@@ -859,6 +859,13 @@ export function describeVersion(): string {
   }
   return SARA_VERSION;
 }
+/**
+ * The product's name (equal to src/identity.ts BRAND; this file runs on its own, so it keeps a copy).
+ * `serverInfo.name` stays 'sara' forever (MCP clients key on their own config, never on it); the title
+ * is the companion's name, which only her server knows: with no server behind it (--describe), the product's.
+ */
+export const BRIDGE_BRAND = 'Sara';
+export const MCP_SERVER_ID = 'sara';
 const CONNECT_HINT = 'This is the Sara MCP bridge in --describe mode, with no Sara server behind it. Run your own Sara (https://github.com/farena-ai/sara), make an API key in Settings → Connections → Apps and services → Other apps, and start the bridge with --server https://<her address> and SARA_API_KEY.';
 
 /** --describe: answers locally, never contacts anything. */
@@ -868,7 +875,7 @@ export function describeAnswer(msg: { id?: unknown; method?: unknown; params?: R
   switch (msg.method) {
     case 'initialize': {
       const want = String(msg.params?.protocolVersion ?? '');
-      return ok({ protocolVersion: DESCRIBE_VERSIONS.includes(want) ? want : DESCRIBE_VERSIONS[0], capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'sara', title: 'Sara', version: describeVersion() }, instructions: CONNECT_HINT });
+      return ok({ protocolVersion: DESCRIBE_VERSIONS.includes(want) ? want : DESCRIBE_VERSIONS[0], capabilities: { tools: { listChanged: false } }, serverInfo: { name: MCP_SERVER_ID, title: BRIDGE_BRAND, version: describeVersion() }, instructions: CONNECT_HINT });
     }
     case 'ping':
       return ok({});

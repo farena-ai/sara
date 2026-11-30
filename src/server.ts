@@ -526,7 +526,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     }
     const k = visitorKey(req);
     const n = demoTurns.get(k) ?? 0;
-    if (n >= DEMO_TURNS_PER_VISITOR || demoTotal >= DEMO_TURNS_PER_DAY) throw new HttpError(429, 'That’s all for the demo today. Install Sara on your own server for unlimited use.');
+    if (n >= DEMO_TURNS_PER_VISITOR || demoTotal >= DEMO_TURNS_PER_DAY) throw new HttpError(429, 'That’s all for the demo today. Install {brand} on your own server for unlimited use.');
     demoTurns.set(k, n + 1);
     demoTotal++;
   }
@@ -2128,7 +2128,7 @@ export function createSaraServer(opts: ServerOptions): Server {
           if (d === 'remove' && !parts[4] && method === 'POST') {
             await readJson(req);
             H.store.markLeaving(c);
-            H.tellHosted?.(c, en('Your Sara on this server is closing'), en('Download your data in Settings → Your account within {n} days. After that it is deleted.'), { n: LEAVING_DAYS });
+            H.tellHosted?.(c, en('Your {brand} on this server is closing'), en('Download your data in Settings → Your account within {n} days. After that it is deleted.'), { n: LEAVING_DAYS });
             return send(res, 200, view());
           }
           if (!d && method === 'DELETE') {

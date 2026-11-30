@@ -14,6 +14,7 @@ import type { AppContext } from './chat.ts';
 import { writeFileAtomic } from './fs-util.ts';
 import { isGroupChannel } from './group.ts';
 import { en, trOwner } from './i18n.ts';
+import { DEFAULT_IDENTITY } from './identity.ts';
 import { ageWords } from './time-sense.ts';
 
 export type DeviceKind = 'phone' | 'tablet' | 'pc' | 'mac' | 'computer';
@@ -188,7 +189,7 @@ export class ContinueHere {
     this.#write(fresh);
     this.#app.events?.publish({ type: 'continue', conversationId: conv.id, handoff: handoff.id } as never);
     const push = this.#app.push as { sendPhones?: (p: { title: string; body: string; url: string; tag?: string }) => Promise<{ sent: number; phones?: number }> } | undefined;
-    const title = this.#app.persona?.name ?? 'Sara';
+    const title = this.#app.persona?.name || DEFAULT_IDENTITY.name;
     const st = this.#app.settings.get();
     const body = (push as { settings?: { preview?: boolean } } | undefined)?.settings?.preview === false ? trOwner('Open the app to see it.', st) : trOwner('Continue where you left off: {title}', st, { title: conv.title });
     const r = push?.sendPhones ? await push.sendPhones({ title, body, url: `/#c=${conv.id}`, tag: `continue-${conv.id}` }).catch(() => ({ sent: 0, phones: 0 })) : { sent: 0, phones: 0 };

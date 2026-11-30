@@ -66,7 +66,7 @@ async function check(ev) {
   if (!res) return status(t('Could not reach the server.'));
   if (res.status === 401) {
     $('#dv-signin').hidden = false;
-    return status(t('Sign in to Sara in this browser first, then come back to this page (or approve it in Settings → Devices and sign-in).'));
+    return status(t('Sign in to {brand} in this browser first, then come back to this page (or approve it in Settings → Devices and sign-in).'));
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) return status(body.error ?? t('That code is not waiting.'));

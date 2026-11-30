@@ -9,6 +9,7 @@ import { audit } from '../audit-trail.ts';
 import { LoginLimiter } from '../auth.ts';
 import { clientIp, HttpError, readJson, SECURITY_HEADERS, send } from '../http.ts';
 import { LANGUAGES, toLang, tr, type Lang } from '../i18n.ts';
+import { DEFAULT_IDENTITY } from '../identity.ts';
 import { privateLocalOn } from '../net-guard.ts';
 import { KeyLimiter } from '../other-apps.ts';
 import { policy } from '../policy-profile.ts';
@@ -159,7 +160,7 @@ export function shareLightCss(webDir: string): string {
 
 function render(snap: ShareSnapshot, expiresAt: string, lang: Lang, base: string): string {
   const when = (iso: string) => new Date(iso).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
-  const who = { user: tr('Owner', lang), assistant: snap.companion || 'Sara' };
+  const who = { user: tr('Owner', lang), assistant: snap.companion || DEFAULT_IDENTITY.name };
   const rows = snap.messages
     .map((m) => {
       const label = m.role === 'tool' ? tr('Tool result: {name}', lang, { name: m.name ?? '' }) : who[m.role];

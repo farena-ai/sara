@@ -9,6 +9,7 @@
 // U3.15: every story part is revised (headers, footers, footnotes, endnotes, comments; text boxes in
 // any of them, both the drawing and its VML copy), Word comments can be left instead of an edit, and
 // a paragraph can be moved as a tracked move (w:moveFrom / w:moveTo with named ranges).
+import { DEFAULT_IDENTITY } from '../identity.ts';
 import { readRels } from '../library/ooxml.ts';
 import { attr, findAll, kid, kids, parseXml, textOf, type XmlChild, type XmlElement } from '../library/xml.ts';
 import { openZip, type Zip } from '../library/zip.ts';
@@ -561,7 +562,7 @@ export function reviseDocx(bytes: Buffer, changes: Change[], o: { date: Date; au
   const all = d.zip.all.filter((e) => /\.xml$/i.test(e.name) && !e.name.includes('_rels')).map((e) => d.zip.text(e.name) ?? '').join('');
   let id = Math.max(100, ...[...all.matchAll(/w:id="(\d+)"/g)].map((m) => Number(m[1])).filter((n) => n < 2 ** 31 - 1000)) + 1;
   let made = 0;
-  const author = (o.author ?? 'Sara').slice(0, 60);
+  const author = (o.author || DEFAULT_IDENTITY.name).slice(0, 60);
   const rev: Revisor = { author, date: o.date.toISOString().replace(/\.\d{3}Z$/, 'Z'), next: () => (made++, id++) };
   const dirty = new Set<Story>();
   const notes: { id: number; text: string }[] = [];

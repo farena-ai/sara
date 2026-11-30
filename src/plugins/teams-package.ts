@@ -4,6 +4,7 @@
 // as PNG with zlib, the zip is stored (no compression) with zlib's CRC-32. No dependency.
 import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
+import { BRAND, DEFAULT_IDENTITY } from '../identity.ts';
 
 const SITE = 'https://github.com/farena-ai/sara';
 export const MANIFEST_SCHEMA = 'https://developer.microsoft.com/en-us/json-schemas/teams/v1.17/MicrosoftTeams.schema.json';
@@ -25,14 +26,14 @@ export interface PackageWords {
 
 export function teamsManifest(o: { botId: string; companion: string; name: string; words: PackageWords }): Record<string, unknown> {
   if (!GUID.test(o.botId)) throw new Error('The App ID is not set yet.');
-  const name = (o.name.trim() || 'Sara').slice(0, 30);
+  const name = (o.name.trim() || DEFAULT_IDENTITY.name).slice(0, 30);
   return {
     $schema: MANIFEST_SCHEMA,
     manifestVersion: '1.17',
     version: '1.0.0',
     id: teamsAppId(o.botId, o.companion),
-    developer: { name: 'Sara (self-hosted)', websiteUrl: SITE, privacyUrl: SITE, termsOfUseUrl: SITE },
-    name: { short: name, full: `${name} (Sara)`.slice(0, 100) },
+    developer: { name: `${BRAND} (self-hosted)`, websiteUrl: SITE, privacyUrl: SITE, termsOfUseUrl: SITE },
+    name: { short: name, full: `${name} (${BRAND})`.slice(0, 100) },
     description: { short: o.words.short.slice(0, 80), full: o.words.full.slice(0, 4000) },
     icons: { color: 'color.png', outline: 'outline.png' },
     accentColor: '#4B53BC',

@@ -8,7 +8,7 @@ const $ = (s) => document.querySelector(s);
 async function ownApi(path, opts = {}) {
   const res = await fetch(`/api${path}`, { method: opts.method ?? 'GET', headers: opts.body !== undefined ? { 'content-type': 'application/json' } : {}, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(j.error ? t(j.error, j.params) : `HTTP ${res.status}`);
+  if (!res.ok) throw new Error(j.error ? t(j.errorKey ?? j.error, j.params) : `HTTP ${res.status}`);
   return j;
 }
 let api = ownApi;
@@ -106,12 +106,12 @@ async function paintSheet() {
 
 // ---- carry copies -------------------------------------------------------------------------------
 function placeLabel(tg) {
-  if (tg.kind === 'peer') return t("{name}'s Sara", { name: tg.name ?? t('a linked Sara') });
+  if (tg.kind === 'peer') return t("{name}'s {brand}", { name: tg.name ?? t('a linked {brand}') });
   const d = (data.drives ?? []).find((x) => x.path === tg.path);
   return d ? t('Drive {name}', { name: d.name }) : tg.path;
 }
 function statusOf(tg) {
-  if (tg.waiting) return [t('Waiting for the drive (not plugged in since {date}). Sara copies as soon as it is back.', { date: day(tg.waitingSince) }), 'cy-wait'];
+  if (tg.waiting) return [t('Waiting for the drive (not plugged in since {date}). {brand} copies as soon as it is back.', { date: day(tg.waitingSince) }), 'cy-wait'];
   if (!tg.last) return [t('No copy yet.'), ''];
   if (tg.last.ok) return [t('✓ Last copy {date}', { date: day(tg.last.at) }), 'cy-ok'];
   return [t('Last try failed: {error}', { error: tg.last.error ?? '' }), 'cy-bad'];
@@ -160,7 +160,7 @@ function paintTargets() {
     sel.append(o);
   }
   for (const l of data.links ?? []) {
-    const o = el('option', '', t("{name}'s Sara (sealed, they can't open it)", { name: l.name }));
+    const o = el('option', '', t("{name}'s {brand} (sealed, they can't open it)", { name: l.name }));
     o.value = `peer:${l.id}`;
     sel.append(o);
   }
@@ -190,7 +190,7 @@ function paintHold() {
   const box = $('#cy-hold');
   box.replaceChildren();
   if (!(data.hold ?? []).length) {
-    box.append(el('p', 'muted small', t("Link a friend's Sara under Messages first. Then you can keep their sealed backups here (and they yours).")));
+    box.append(el('p', 'muted small', t("Link a friend's {brand} under Messages first. Then you can keep their sealed backups here (and they yours).")));
     return;
   }
   for (const h of data.hold) {
@@ -236,8 +236,8 @@ function paintRestore() {
   const box = $('#cy-restore');
   box.replaceChildren();
   if (data.staged) {
-    box.append(el('p', 'small cy-ok', t('Ready: the backup from {date} will replace what is here when Sara restarts. What is here now is kept in a before-restore folder.', { date: day(data.staged.madeAt) })));
-    box.append(el('p', 'muted small', t('Restart Sara now: quit and open the app again, or restart the server.')));
+    box.append(el('p', 'small cy-ok', t('Ready: the backup from {date} will replace what is here when {brand} restarts. What is here now is kept in a before-restore folder.', { date: day(data.staged.madeAt) })));
+    box.append(el('p', 'muted small', t('Restart {brand} now: quit and open the app again, or restart the server.')));
     box.append(btn(t('Cancel the restore'), 'ghost small', async () => {
       await api('/backups/carry/restore/staged', { method: 'DELETE' });
       await loadCarry();
@@ -274,7 +274,7 @@ function paintRestore() {
     try {
       const res = await fetch(`/api/backups/carry/restore/upload?name=${encodeURIComponent(f.name)}`, { method: 'POST', body: f, headers: { 'content-type': 'application/octet-stream' } });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error ? t(j.error, j.params) : `HTTP ${res.status}`);
+      if (!res.ok) throw new Error(j.error ? t(j.errorKey ?? j.error, j.params) : `HTTP ${res.status}`);
       picked(j);
     } catch (err) {
       say(file, err.message);
@@ -304,7 +304,7 @@ function paintRestore() {
   s2.append(pickedLine, words, check);
   const s3 = el('li', 'cy-step');
   s3.append(el('strong', '', t('Restore it')), el('br'));
-  s3.append(el('span', 'muted small', t('Nothing changes until Sara restarts; what is here now is kept.')), el('br'));
+  s3.append(el('span', 'muted small', t('Nothing changes until {brand} restarts; what is here now is kept.')), el('br'));
   const go = btn(t('Restore this backup'), 'primary', async () => {
     await api(`/backups/carry/restore/${restoreId}/stage`, { method: 'POST', body: {} });
     await loadCarry();

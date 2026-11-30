@@ -2,6 +2,7 @@
 // the kind every authenticator app (Google Authenticator, 1Password, Authy, Apple Passwords…)
 // understands. Written with Node's crypto only.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { BRAND } from './identity.ts';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -67,6 +68,6 @@ export function verifyTotp(secret: string, code: string, now: number, lastCounte
   return undefined;
 }
 
-export function otpauthUrl(secret: string, account: string, issuer = 'Sara'): string {
+export function otpauthUrl(secret: string, account: string, issuer = BRAND): string {
   return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }

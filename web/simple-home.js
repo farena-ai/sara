@@ -43,7 +43,7 @@ export function initSimpleHome(c) {
   $('#sh-checkin')?.addEventListener('click', checkinPanel);
   $('#sh-call')?.addEventListener('click', () => void callPanel());
   $('#sh-exit')?.addEventListener('click', () => {
-    if (on() && confirm(t('Keep opening Simple home when Sara starts on this device?')) === false) setOn(false);
+    if (on() && confirm(t('Keep opening Simple home when {brand} starts on this device?')) === false) setOn(false);
     $('#simple-home')?.close();
   });
   if (on()) setTimeout(() => void openSimpleHome(), 800);

@@ -209,7 +209,7 @@ async function makeClip() {
     const { job } = await api('/media/video', { method: 'POST', body: { prompt, libraryId: startId, seconds: Number($('#mx-v-seconds').value) } });
     const d = await api('/media');
     renderJobs(d.jobs ?? [job]);
-    st.textContent = t('Started. You can keep using Sara; the clip lands here.');
+    st.textContent = t('Started. You can keep using {brand}; the clip lands here.');
   } catch (err) {
     st.textContent = err.message;
   } finally {

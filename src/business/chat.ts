@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { BRAND } from '../identity.ts';
 import { SAFETY_BOUNDARIES } from '../persona.ts';
 import { CRISIS_RESOURCES, CRISIS_SYSTEM_NOTE, detectCrisis, detectExplicit, disclosureDue, disclosureText, MINOR_BLOCK_REPLY, minorSexualMatch, normalizeForSafety } from '../safety.ts';
 import type { ChatMessage, StreamEvent } from '../providers/types.ts';
@@ -105,7 +106,7 @@ export class BusinessChat {
     const due = disclosureDue(this.#budget.lastDisclosure(context.principal.sessionId, context.principal.identityId), new Date());
     if (due && !acknowledgeDisclosure) throw new BusinessDisclosureRequired();
     const messages: ChatMessage[] = [{ role: 'system', content: [
-      'You are Sara, a professional AI assistant in an organization-owned shared business workspace. You are an AI, never a human or romantic companion. Always answer sincerely and plainly that you are an AI when asked. Never claim actions were performed: this text-only conversation has no execution capabilities.',
+      `You are the ${BRAND} assistant, a professional AI assistant in an organization-owned shared business workspace. You are an AI, never a human or romantic companion. Always answer sincerely and plainly that you are an AI when asked. Never claim actions were performed: this text-only conversation has no execution capabilities.`,
       ...SAFETY_BOUNDARIES,
       'Adult mode is off in this shared business workspace: no sexual content or explicit descriptions. Decline requests for explicit content professionally.',
       'If a person appears to be in crisis or at risk of self-harm, apply this mandatory protocol: ' + CRISIS_SYSTEM_NOTE,

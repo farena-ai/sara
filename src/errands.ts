@@ -20,6 +20,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext, ChatEvent } from './chat.ts';
 import type { InboxMail } from './inbox/classify.ts';
 import { en, trOwner } from './i18n.ts';
+import { DEFAULT_IDENTITY } from './identity.ts';
 import { quietNow } from './life.ts';
 import { alwaysAllowOn } from './always-allow.ts';
 import { privateLocalOn } from './net-guard.ts';
@@ -603,7 +604,7 @@ export class Errands {
 
   update(id: number, patch: { note?: string; deadline?: string | null; budget?: number | null; addStep?: StepDraft; removeStep?: number; sendWithoutAsking?: boolean; facts?: Record<string, unknown>; goal?: string }, o: { by: 'model' | 'person' }): Errand {
     const e = this.#must(id);
-    if (patch.note) this.#log(e, `${o.by === 'person' ? 'You' : 'Sara'}: ${line(patch.note, 300)}`);
+    if (patch.note) this.#log(e, `${o.by === 'person' ? 'You' : this.#app.persona?.name || DEFAULT_IDENTITY.name}: ${line(patch.note, 300)}`);
     if (patch.goal && line(patch.goal, 300)) e.goal = line(patch.goal, 300);
     if (patch.deadline !== undefined) e.deadline = patch.deadline && !Number.isNaN(Date.parse(patch.deadline)) ? line(patch.deadline, 40) : null;
     if (patch.budget !== undefined) e.budget = typeof patch.budget === 'number' && patch.budget >= 0 ? Math.round(patch.budget * 100) / 100 : null;
@@ -915,7 +916,7 @@ export class Errands {
     } else {
       const mins = call.seconds ? `${Math.floor(call.seconds / 60)}:${String(call.seconds % 60).padStart(2, '0')}` : '';
       this.#done(e, s, call.summary ?? T(en('The call ended.')), { kind: 'tool', tool: 'phone_call', verified: 'verified', line: `Verified: the call to ${call.number} connected${mins ? ` and lasted ${mins}` : ''}${call.providerId ? ` (provider call ${call.providerId})` : ''}.`, ref: String(call.id), at: this.#now().toISOString() });
-      const lines = call.transcript.map((l) => `${l.who === 'her' ? this.#app.persona.name || 'Sara' : T(en('Them'))}: ${l.text}`).join('\n');
+      const lines = call.transcript.map((l) => `${l.who === 'her' ? this.#app.persona.name || DEFAULT_IDENTITY.name : T(en('Them'))}: ${l.text}`).join('\n');
       this.#say(e, `${T(en('Phone call with {who}'), { who: call.number })}\n${call.summary ?? ''}\n\n${T(en('Transcript:'))}\n${clip(lines, 3000)}`);
     }
     const saved = this.#save(e);

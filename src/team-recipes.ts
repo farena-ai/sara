@@ -175,7 +175,7 @@ export class TeamRecipes {
   /** Someone's shared recipe: checked like her own proposals (no computer tick, unknown tools and models dropped). */
   importJson(raw: unknown): TeamRecipe {
     const j = (raw ?? {}) as Partial<RecipeJson>;
-    if (j.kind !== RECIPE_KIND || j.version !== 1) throw new TeamRecipeError(400, en('This is not a Sara team recipe.'));
+    if (j.kind !== RECIPE_KIND || j.version !== 1) throw new TeamRecipeError(400, en('This is not a {brand} team recipe.'));
     const plan = this.#shape(j.plan, { imported: true });
     const base = String(j.name ?? '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 55) || 'Imported recipe';
     return this.#insert(this.#free(this.#app.redactor.redact(base), (n) => ` (${n + 1})`), String(j.description ?? ''), plan);

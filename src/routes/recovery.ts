@@ -95,7 +95,7 @@ export function createRecoveryRoutes(d: RecoveryDeps): {
     const params = { time: when(at), ip, way: tr(WAY_WORDS[via]) };
     const line = tr('The owner token was reset from the sign-in page, at {time}, from {ip}, with {way}.', params);
     app.events?.publish({ type: 'token-recovered' } as never);
-    await app.push?.notifyOwner(tr('Owner token reset'), `${line} ${tr('If this wasn’t you, open Sara and press “This wasn’t me”: every device is signed out.')}`, '', 'token-recovered').catch(() => undefined);
+    await app.push?.notifyOwner(tr('Owner token reset'), `${line} ${tr('If this wasn’t you, open {brand} and press “This wasn’t me”: every device is signed out.')}`, '', 'token-recovered').catch(() => undefined);
     const chat = `${line} ${tr('If this wasn’t you, reply “not me” here: every device is signed out and that token stops working.')}`;
     await serverBotsApp(app).bridges?.telegram?.toOwner(chat).catch(() => false);
     await serverBotsApp(app).bridges?.discord?.toOwner(chat).catch(() => false);
@@ -164,14 +164,14 @@ export function createRecoveryRoutes(d: RecoveryDeps): {
         // The secret goes after # (never sent to a server, so never in a log); the address is the one the owner set it up from.
         const link = `${target.origin}/#recover=${secret}`;
         try {
-          await mail({ to: target.address, subject: tr('Get back in to Sara'), body: `${tr('Someone (we hope you) asked to get back in to Sara from the sign-in page, from {ip}.', { ip })}\n\n${tr('Open this link within {n} minutes to make a new owner token. It works once:', { n: minutes })}\n${link}\n\n${tr('Not you? Ignore this email: nothing changes without the link.')}` });
+          await mail({ to: target.address, subject: tr('Get back in to {brand}'), body: `${tr('Someone (we hope you) asked to get back in to {brand} from the sign-in page, from {ip}.', { ip })}\n\n${tr('Open this link within {n} minutes to make a new owner token. It works once:', { n: minutes })}\n${link}\n\n${tr('Not you? Ignore this email: nothing changes without the link.')}` });
         } catch {
           throw new HttpError(502, 'The email could not be sent from your mailbox. Try another way.');
         }
         return void send(res, 200, { sent: true, minutes }), true;
       }
       const code = recovery.issue('chat');
-      const text = tr('Your code to get back in to Sara: {code}. It works once, for {n} minutes. Not you? Ignore this: nobody gets in without it.', { code, n: minutes });
+      const text = tr('Your code to get back in to {brand}: {code}. It works once, for {n} minutes. Not you? Ignore this: nobody gets in without it.', { code, n: minutes });
       let ok = false;
       for (const ch of chats()) ok = (await serverBotsApp(app).bridges?.[ch]?.toOwner(text).catch(() => false)) === true || ok;
       if (!ok) throw new HttpError(502, 'The chat could not be reached. Try another way.');
@@ -244,7 +244,7 @@ export function createRecoveryRoutes(d: RecoveryDeps): {
       if (!recovery.maySend('confirm')) throw new HttpError(429, 'Enough were sent this hour. Use the last one, or try again later.');
       const code = recovery.setEmail(String(body.address), originOf(req, opts.trustProxy));
       try {
-        await mail({ to: String(body.address).trim(), subject: tr('Confirm your recovery address for Sara'), body: `${tr('Your code: {code}', { code })}\n\n${tr('Type it in Settings → Devices and sign-in within {n} minutes. Then, if you ever lose your owner token, the sign-in page can send a link here.', { n: LINK_MS / 60_000 })}` });
+        await mail({ to: String(body.address).trim(), subject: tr('Confirm your recovery address for {brand}'), body: `${tr('Your code: {code}', { code })}\n\n${tr('Type it in Settings → Devices and sign-in within {n} minutes. Then, if you ever lose your owner token, the sign-in page can send a link here.', { n: LINK_MS / 60_000 })}` });
       } catch {
         recovery.removeEmail();
         throw new HttpError(502, 'The email could not be sent from your mailbox. Check Settings → Email and calendar.');

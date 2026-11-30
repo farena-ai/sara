@@ -26,6 +26,7 @@ import { sharedWithApps } from './recall.ts';
 import { detectExplicit } from './safety.ts';
 import { adultModeOn } from './settings.ts';
 import { buildToday } from './today.ts';
+import { DEFAULT_IDENTITY } from './identity.ts';
 
 /** Revisions with the `initialize` handshake, newest first. */
 export const LEGACY_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'] as const;
@@ -738,7 +739,8 @@ async function dispatch(msg: RpcRequest, version: string, modern: boolean, cx: C
   const params = (msg.params && typeof msg.params === 'object' ? msg.params : {}) as Json;
   const done = (r: Json): Json => (modern ? { resultType: 'complete', ...r } : r);
   const app = cx.app;
-  const serverInfo = { name: 'sara', title: app.persona.name, version: cx.deps.version };
+  // The id stays 'sara' forever (clients key on their own config); the title is her name (src/mcp-bridge.ts agrees).
+  const serverInfo = { name: 'sara', title: app.persona.name?.trim() || DEFAULT_IDENTITY.name, version: cx.deps.version };
   const capabilities = { tools: { listChanged: false }, resources: { subscribe: false, listChanged: false } };
   switch (method) {
     case 'initialize': {

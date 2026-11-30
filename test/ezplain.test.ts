@@ -121,7 +121,7 @@ test('ezplain 5: Add Gmail starts the 3-step app-password route; Google Cloud is
   // Add Gmail → the app-password form (owners too), with the Google Cloud route as Advanced.
   assert.match(page, /const addGmail = \(\) => \(\(adding = 'other'\), \(preset = 'gmail'\), render\(\)\)/);
   assert.match(page, /t\('Advanced: full Gmail organizing \(Google Cloud\)'\)/);
-  assert.match(page, /t\('An app password is a separate password just for Sara\./);
+  assert.match(page, /t\('An app password is a separate password just for \{brand\}\./);
   // The server list stays available, behind details.
   assert.match(page, /t\('Server details \(you can ignore these\)'\)/);
   // Outlook.com: app passwords stopped working for mail apps in September 2024, so it stays the
@@ -210,7 +210,7 @@ test('ezplain 17: plain words on the main screens; the technical words stay in t
   const pv = /<div class="ap-preview"[\s\S]*?<\/div>\s*<\/div>/.exec(html)?.[0] ?? html.slice(html.indexOf('ap-pv-text') - 200, html.indexOf('ap-pv-text') + 900);
   assert.doesNotMatch(pv, /build|tests|Ship it|fast-model/i);
   // Sara Classic says it changes the whole layout, and how to go back.
-  assert.match(web('app.js'), /t\('Sara Classic changes the whole layout/);
+  assert.match(web('app.js'), /t\('\{brand\} Classic changes the whole layout/);
   // The honesty line says what to do, with a button.
   assert.match(web('app.js'), /t\('Ask her to really do it'\)/);
   // Her picture: Appearance is the one place, and Look and her page point there.

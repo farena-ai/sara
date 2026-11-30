@@ -24,7 +24,8 @@ import { fileURLToPath } from 'node:url';
 import { audit } from './audit-trail.ts';
 import type { AppContext } from './chat.ts';
 import { fileTicket, scrubText, ticketBlocked, ticketWire, type HubSpace } from './hub.ts';
-import { en } from './i18n.ts';
+import { en, fill } from './i18n.ts';
+import { BRAND } from './identity.ts';
 import type { Messenger } from './messages.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { repairFixed, repairSettings, type Problem, type Repair, type RepairRun } from './repair.ts';
@@ -305,7 +306,7 @@ export class FixRecipes {
     if (!res.changes) return;
     this.#sp.log(link, name, 'helped', 'repair-recipe', `received ${r.kind === 'code' ? (r.files ?? []).join(', ') : r.signature!.problem}`);
     audit({ action: 'fix-recipe.receive', who: `link:${name}`.slice(0, 80), role: 'system', channel: 'repair-link', outcome: 'pending', content: r.kind });
-    if (await this.#fits(r)) this.deps.notify(name, en('Shared a fix that worked on their Sara for a problem yours has too. Self-repair shows it; nothing runs without your OK.'), link);
+    if (await this.#fits(r)) this.deps.notify(name, fill(en('Shared a fix that worked on their {brand} for a problem yours has too. Self-repair shows it; nothing runs without your OK.'), { brand: BRAND }), link);
     this.#sp.onChange?.(link);
   }
 
@@ -376,7 +377,7 @@ export class FixRecipes {
     const r = JSON.parse(String(row.recipe)) as Recipe;
     const peer = String(row.peer);
     const hit = await this.#fits(r);
-    if (!hit) throw new SupportError(409, en('That fix does not match a problem on this Sara (any more), or it was made for another version.'));
+    if (!hit) throw new SupportError(409, en('That fix does not match a problem on this {brand} (any more), or it was made for another version.'));
     if (r.kind === 'playbook') {
       const rep = this.deps.repair();
       if (!rep || hit === true) throw new SupportError(409, en('Self-repair is not on here.'));
@@ -426,7 +427,7 @@ export class FixRecipes {
     const t = this.#ticket(id);
     if (ticketBlocked(h)) throw new SupportError(409, en('Reports cannot be sent now (private local mode, the demo, or the network guard).'));
     const r = await fileTicket(h, t, this.#now());
-    if (!r.ok) throw new SupportError(502, r.reason ?? en("The Sara developers' desk didn't take the report. Try again later."));
+    if (!r.ok) throw new SupportError(502, r.reason ?? en("The {brand} developers' desk didn't take the report. Try again later."));
     this.#db.prepare('UPDATE fix_recipes SET ticket = ? WHERE id = ?').run(r.ticket, id);
     audit({ action: 'fix-recipe.report', role: 'owner', outcome: 'ok', target: r.ticket });
     return { ticket: r.ticket };

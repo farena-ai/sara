@@ -616,7 +616,7 @@ test('16 · the settings row: store on by default, community off, owner-only, an
   assert.deepEqual(storeSettings({ store: { on: false, community: true } }), { on: false, community: true });
   assert.ok(OWNER_SETTINGS.includes('store' as never));
   const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
-  const tip = "Once a day Sara downloads the store's public list to show add-ons and updates. The list is the same for everyone and nothing about you is sent. Off: no store, your add-ons keep working.";
+  const tip = "Once a day {brand} downloads the store's public list to show add-ons and updates. The list is the same for everyone and nothing about you is sent. Off: no store, your add-ons keep working.";
   assert.ok(html.includes('id="store-on"'));
   assert.ok(html.includes(tip.replace(/'/g, "'")), 'the Privacy row has its ? tip');
   assert.ok(tip.length <= 260);

@@ -88,7 +88,7 @@ export function validatePolicy(input: unknown): { name: string; pins: PolicyPins
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new HttpError(400, 'A policy must be a JSON object.');
   const o = input as Record<string, unknown>;
   for (const k of Object.keys(o)) if (!['version', 'name', 'rev', 'updatedAt', 'pins', 'kind'].includes(k)) throw new HttpError(400, 'Unknown policy field {key}.', { params: { key: k } });
-  if (o.version !== undefined && o.version !== 1) throw new HttpError(400, 'This policy file is from a newer Sara.');
+  if (o.version !== undefined && o.version !== 1) throw new HttpError(400, 'This policy file is from a newer {brand}.');
   const name = String(o.name ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60) || 'Policy';
   const p = (o.pins ?? {}) as Record<string, unknown>;
   if (!p || typeof p !== 'object' || Array.isArray(p)) throw new HttpError(400, 'pins must be an object.');

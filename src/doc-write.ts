@@ -9,6 +9,7 @@
 // the title, never printed as "?" or boxes. The .md and .docx keep everything.
 import { deflateSync } from 'node:zlib';
 import { en, toLang, tr } from './i18n.ts';
+import { BRAND } from './identity.ts';
 import { subsetFace, SystemFonts, type Face } from './pdf-fonts.ts';
 import { zipStored } from './zip-write.ts';
 
@@ -456,7 +457,7 @@ export function markdownToPdf(md: string, title: string, opts: PdfOptions = {}):
   add('');
   add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-  add(`<< /Title ${pdfTextString(title)} /Creator (Sara) /Producer (Sara) >>`);
+  add(`<< /Title ${pdfTextString(title)} /Creator (${BRAND}) /Producer (${BRAND}) >>`);
   const fontRefs: string[] = [];
   const stream = (dict: string, data: Buffer) => `<< ${dict} /Length ${data.length} >>\nstream\n${data.toString('latin1')}\nendstream`;
   for (const u of used.values()) {

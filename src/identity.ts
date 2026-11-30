@@ -1,7 +1,8 @@
-// Who the companion is to the owner: name and pronouns. The app ships as "Sara" (she/her); owners
-// can rename their companion and pick pronouns. All built-in wording (screens, prompts, messages)
-// is written for "Sara"/she and passed through personalize(). Owner and companion text (chats,
-// memories, titles) is never rewritten.
+// Who the companion is to the owner: name and pronouns. The app ships with a companion named "Sara"
+// (she/her); owners can rename their companion and pick pronouns. All built-in wording (screens,
+// prompts, messages) is written for "Sara"/she and passed through personalize(). The product itself
+// is written "{brand}" in built-in wording and always shows BRAND, whatever she is called
+// (docs/ops/RENAME.md). Owner and companion text (chats, memories, titles) is never rewritten.
 // No imports: this file is also served to the browser (types stripped) so both sides agree.
 
 export type Pronouns = 'she' | 'he' | 'they';
@@ -10,6 +11,13 @@ export interface Identity {
   name: string;
   pronouns: Pronouns;
 }
+
+/**
+ * The product's name (the app, the harness), never the companion's. Every built-in mention of the
+ * product reads it from here, so a rename of the product changes this one line (docs/ops/RENAME.md).
+ * Owners still name their companion whatever they like; the default companion name is separate.
+ */
+export const BRAND = 'Sara';
 
 export const DEFAULT_IDENTITY: Identity = { name: 'Sara', pronouns: 'she' };
 
@@ -42,15 +50,28 @@ function baseVerb(v: string): string {
   return v.slice(0, -1);
 }
 
-// "Sara" as the product, not the companion: these keep the name after a rename ("the Sara app for
-// Windows", "Sara Store", "Update Sara", "Sara 3.3.0", "Sara Classic").
-const PRODUCT = /\bSara(?= (?:app|apps|Store|Classic|Classique|Clásico|Classico|Clássico|Hub|Desktop|Business|Pro|Connect|move-in|for (?:Windows|Mac|macOS|iPhone|iPad|iOS|Android|Linux))\b| \d)|(?<=\b(?:Update|update|Updating|updating|Install|install|Uninstall|uninstall|Restart|restart|version of|version de|versión de|versione di|versão da|Version von) )Sara\b(?! (?:is|was|has|can|will|says|said|does|knows|remembers|asks)\b)/g;
-const KEEP_MARK = '\u2063S\u2063';
-
-/** The companion's name instead of "Sara" (product mentions keep it). */
+/** The companion's name instead of "Sara". Product mentions are written {brand} and never change here. */
 export function swapName(text: string, name: string): string {
   if (!name || name === 'Sara' || !/\bSara\b/.test(text)) return text;
-  return text.replace(PRODUCT, KEEP_MARK).replace(/\bSara\b/g, name).split(KEEP_MARK).join('Sara');
+  return text.replace(/\bSara\b/g, name);
+}
+
+// The name {brand} shows: BRAND, or another one a test sets (useBrand).
+let brandShown: string = BRAND;
+/**
+ * Tests only: show another product name, to prove brand words follow BRAND and her words never do.
+ * No argument: back to BRAND. A real rename changes BRAND itself (docs/ops/RENAME.md).
+ */
+export function useBrand(name?: string): void {
+  brandShown = name?.trim() || BRAND;
+}
+
+/**
+ * Built-in text's product mentions ({brand}) as the product's name. Runs after her name and pronouns,
+ * so the brand is never personalized; English and translations alike, in the browser and on the server.
+ */
+export function withBrand(text: string): string {
+  return text && text.includes('{brand}') ? text.split('{brand}').join(brandShown) : text;
 }
 
 /**
@@ -139,6 +160,10 @@ function agree(out: string, lang: string, pronouns: 'he' | 'they', name: string)
 export function personalizeTranslation(english: string, translated: string, id: Identity, lang: string): string {
   // Not translated yet: it is still English, so the English rules apply.
   if (translated === english) return personalize(english, id);
+  return withBrand(translationFor(english, translated, id, lang));
+}
+
+function translationFor(english: string, translated: string, id: Identity, lang: string): string {
   let out = swapName(selectPronoun(translated, id.pronouns), id.name);
   if (id.pronouns === 'she') return out;
   // Agreement after her name too ("Sara s'est arrêtée"), so also when the English only names her.
@@ -166,6 +191,10 @@ export function personalizeTranslation(english: string, translated: string, id: 
 
 /** Rewrites built-in wording written for "Sara"/she to the owner's companion. */
 export function personalize(text: string, id: Identity = DEFAULT_IDENTITY): string {
+  return withBrand(personalizeEnglish(text, id));
+}
+
+function personalizeEnglish(text: string, id: Identity): string {
   if (!text) return text;
   let out = selectPronoun(text, id.pronouns);
   if (id.name && id.name !== 'Sara') out = swapName(out, id.name);
@@ -197,4 +226,13 @@ export function toIdentity(name: unknown, pronouns: unknown): Identity {
   const n = String(name ?? '').trim() || DEFAULT_IDENTITY.name;
   const p = pronouns === 'he' || pronouns === 'they' ? pronouns : 'she';
   return { name: n, pronouns: p };
+}
+
+/**
+ * Her name as a commit author: any name she has, "Sara" included; none only when no name is set
+ * (then git keeps its own author). Never compared with the default name or the product's.
+ */
+export function gitAuthorName(name: string | undefined | null): string | undefined {
+  const n = String(name ?? '').trim();
+  return n || undefined;
 }

@@ -111,7 +111,7 @@ export const LOOP_LINES = {
   noProgress: en('🔁 Nothing changed in {n} checks. I stopped the repeat.'),
   approval: en('🔁 Paused: this repeat needed an OK for “{summary}”, and nobody is watching. Allow it once and resume, or stop it.'),
   capDay: en('🔁 Paused until tomorrow: today’s budget for repeats is used.'),
-  restart: en('🔁 Sara restarted, so this repeat is paused: {prompt}. Resume it when you want.'),
+  restart: en('🔁 {brand} restarted, so this repeat is paused: {prompt}. Resume it when you want.'),
   endsSoon: en('This routine ends on {date}. To keep it, open Planner → Routines and tap Keep it for 30 more days.'),
   crisis: en('🔁 Repeats in this chat are paused for now.'),
   slept: en('While you slept: {text}'),

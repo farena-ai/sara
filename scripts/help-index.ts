@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { PRIVATE } from './public-export.ts';
 import { render, textOf } from './build-docs.ts';
 import { helpBlocks, norm, decode, SAME_OK } from './i18n-extract.ts';
+import { withBrand } from '../src/identity.ts';
 import { pageTitles, VIEW_TITLES, howtoAnchor, HOWTO_START, HOWTO_END, type HowtoData } from '../src/guide-howto.ts';
 
 export const HELP_LANGS = ['en', 'es', 'fr', 'de', 'pt-BR', 'it'] as const;
@@ -129,7 +130,8 @@ export function translateEntries(src: HelpSource[], dict: Record<string, string>
     // A title that stays the same in every language (Hey Sara, GitHub) is not missing.
     const missing = !english && ((!title && !SAME_OK.test(s.t)) || pieces.some((p) => !p));
     const join = s.k === 'howto' ? '\n' : ' ';
-    const x = s.xs.map((x0, n) => strip(pieces[n] ?? x0)).join(join);
+    // {brand} before the length cut, so the index reads (and is cut) as it shows.
+    const x = withBrand(s.xs.map((x0, n) => strip(pieces[n] ?? x0)).join(join));
     const e: HelpEntry = { i: s.i, k: s.k, t: title ?? s.t, x: x.length > 600 ? `${x.slice(0, 597)}…` : x, l: s.l };
     if (s.ps?.length) e.p = s.ps.map((p) => tr(p) ?? p).join(' → ');
     if (s.s) e.s = s.s;
@@ -180,7 +182,8 @@ export function buildHelpIndex(root: string): Map<string, string> {
   const clips = existsSync(clipsFile) ? (JSON.parse(readFileSync(clipsFile, 'utf8')) as Record<string, ClipInfo>) : {};
   const src = appEntries({ indexHtml: read('web/index.html'), helpHtml: read('web/help.html'), howto: JSON.parse(read('web/howto.json')), tips: JSON.parse(read('web/tips.json')), clips });
   const out = new Map<string, string>();
-  const json = (o: unknown) => `${JSON.stringify(o)}\n`;
+  // The index is searched as plain text: the product's name in place of {brand} (src/identity.ts).
+  const json = (o: unknown) => withBrand(`${JSON.stringify(o)}\n`);
   for (const lang of HELP_LANGS) {
     const dict = lang === 'en' ? {} : (JSON.parse(read(`web/i18n/${lang}.json`)) as Record<string, string>);
     const entries = translateEntries(src, dict, lang === 'en');

@@ -88,9 +88,11 @@ test('EC7: a botframework bridge hook parses in the manifest and says so on the 
   // Read back (the parsed form) means the same.
   const again = parseManifest(JSON.stringify({ ...base, permissions: { ...m.permissions } }), { saraVersion: '9.0.0' });
   assert.deepEqual(again.permissions.webhookKinds, ['botframework']);
+  // The line's key (from the manifest) is matched in web/plugins.js, which shows it with the product as {brand} (T106).
   const k = 'Receives messages from Microsoft Teams at a public web address Sara gives it (Sara checks Microsoft’s signature first)';
   assert.ok(readFileSync(join(ROOT, 'web', 'plugins.js'), 'utf8').includes(`'${k}'`));
-  for (const lang of ['es', 'fr', 'de', 'pt-BR', 'it']) assert.ok((JSON.parse(readFileSync(join(ROOT, 'web', 'i18n', `${lang}.json`), 'utf8')) as Record<string, string>)[k], lang);
+  const shown = 'Receives messages from Microsoft Teams at a public web address {brand} gives it ({brand} checks Microsoft’s signature first)';
+  for (const lang of ['es', 'fr', 'de', 'pt-BR', 'it']) assert.ok((JSON.parse(readFileSync(join(ROOT, 'web', 'i18n', `${lang}.json`), 'utf8')) as Record<string, string>)[shown], lang);
 });
 
 async function hookRig(t: TestContext, auth: BotFrameworkAuth): Promise<{ post: (body: unknown, headers?: Record<string, string>) => Promise<{ status: number; text: string }>; hm: HookManager; id: string }> {

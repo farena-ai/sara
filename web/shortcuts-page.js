@@ -67,7 +67,7 @@ export function recipes(server, token) {
       [t('Tap Show More. Method: POST. Under Headers, add Authorization with this value:'), auth],
       [t('Request Body: Form. Add a field of type File named file, and set it to Shortcut Input.')],
       [t('Add the action Show Result (it shows Contents of URL). Done.')],
-      [t('Try it: in Photos, tap Share and pick Share to Sara. The photo goes to your Library and a chat opens in Sara with it.')],
+      [t('Try it: in Photos, tap Share and pick Share to Sara. The photo goes to your Library and a chat opens in {brand} with it.')],
     ],
     ask: [
       [t('Open the Shortcuts app, tap +, and name the shortcut “Ask Sara”. Siri uses this name.')],
@@ -180,9 +180,9 @@ export function renderInstallGuide(box) {
   for (const s of [
     t('In Safari, tap the Share button (the square with an arrow) at the bottom of the screen.'),
     t('Scroll down, tap Add to Home Screen, then Add.'),
-    t('Open Sara from the new icon on your Home Screen and sign in there.'),
+    t('Open {brand} from the new icon on your Home Screen and sign in there.'),
     t('Then turn on notifications: Settings → Connections → Phone and notifications → Turn on for this device.'),
   ])
     ol.append(ctx.el('li', '', s));
-  box.replaceChildren(ctx.el('h3', '', t('Add Sara to your Home Screen')), ctx.el('p', 'muted small', t('On an iPhone, notifications and the app badge work only in Sara opened from the Home Screen.')), ol);
+  box.replaceChildren(ctx.el('h3', '', t('Add {brand} to your Home Screen')), ctx.el('p', 'muted small', t('On an iPhone, notifications and the app badge work only in {brand} opened from the Home Screen.')), ol);
 }

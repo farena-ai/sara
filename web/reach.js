@@ -61,11 +61,11 @@ export function initReach(d) {
  * On Android: Google Play. On a computer: both phones. Plain data, so the tests can read it.
  */
 export function appLines({ ua = '', maxTouchPoints = 0, standalone = false } = {}) {
-  const android = { strong: t('1. Get the Sara app on your Android phone:'), link: [ANDROID_APP, t('Sara on Google Play')] };
+  const android = { strong: t('1. Get the {brand} app on your Android phone:'), link: [ANDROID_APP, t('{brand} on Google Play')] };
   const kind = phoneKind(ua, maxTouchPoints);
   if (kind === 'ios') {
-    if (standalone) return [{ strong: t('Sara is already on your Home Screen.'), text: t('Notifications and the app badge work when you open her from there.') }];
-    return [{ strong: t('1. On this iPhone, add Sara to your Home Screen:'), text: t('in Safari, tap Share, then Add to Home Screen, and open Sara from there. Notifications and the app badge only work that way.') }];
+    if (standalone) return [{ strong: t('{brand} is already on your Home Screen.'), text: t('Notifications and the app badge work when you open her from there.') }];
+    return [{ strong: t('1. On this iPhone, add {brand} to your Home Screen:'), text: t('in Safari, tap Share, then Add to Home Screen, and open {brand} from there. Notifications and the app badge only work that way.') }];
   }
   if (kind === 'android') return [android];
   return [android, { strong: t('On an iPhone:'), text: t('no app to install. Scan the code in step 2, sign in in Safari, then tap Share → Add to Home Screen.') }];
@@ -83,9 +83,9 @@ function appStep() {
 
 /** The plain words for where the address works. */
 function whereWords(r) {
-  if (r.awayAddress) return t('Your phone can reach Sara anywhere ✓');
-  if (r.address) return t('Your phone can reach Sara at home, on the same Wi-Fi.');
-  return t('Right now Sara only answers on this computer.');
+  if (r.awayAddress) return t('Your phone can reach {brand} anywhere ✓');
+  if (r.address) return t('Your phone can reach {brand} at home, on the same Wi-Fi.');
+  return t('Right now {brand} only answers on this computer.');
 }
 
 let pairTimer = 0;
@@ -98,7 +98,7 @@ export async function renderPhoneConnect(host) {
   }
   host.hidden = false;
   const card = el('section', 'rch-card');
-  card.append(el('h3', '', t('Connect the Sara phone app')));
+  card.append(el('h3', '', t('Connect the {brand} phone app')));
   card.append(...appStep());
   const step2 = el('div', 'rch-step2');
   const onIphone = phoneKind(navigator.userAgent, navigator.maxTouchPoints) === 'ios';
@@ -122,16 +122,16 @@ async function showPairCode(box) {
   clearInterval(pairTimer);
   const kids = [];
   if (p.phone) {
-    kids.push(qrImg(p.phone.qr, t('QR code that opens the Sara app, signed in')));
-    kids.push(el('p', 'small', t("Point your phone's camera at the code and tap the link: the Sara app opens and signs in by itself.")));
+    kids.push(qrImg(p.phone.qr, t('QR code that opens the {brand} app, signed in')));
+    kids.push(el('p', 'small', t("Point your phone's camera at the code and tap the link: the {brand} app opens and signs in by itself.")));
     kids.push(el('p', 'muted small', t('iPhone: the app is not in the App Store yet. Open the address below in Safari, sign in with the code, then Share → Add to Home Screen.')));
-    if (!p.phone.away) kids.push(el('p', 'muted small', t('This works while your phone is on the same Wi-Fi as this computer. To use Sara when you are out, set up Use Sara away from home.')));
+    if (!p.phone.away) kids.push(el('p', 'muted small', t('This works while your phone is on the same Wi-Fi as this computer. To use {brand} when you are out, set up Use {brand} away from home.')));
   } else {
     const warn = el('div', 'rch-noreach');
     const head = el('p');
     head.append(el('strong', '', t("Your phone can't reach this computer yet")));
     warn.append(head);
-    warn.append(el('p', 'small', t('Sara only answers on this computer right now. A free app called Tailscale links your phone and this computer, at home and away. It takes about five minutes.')));
+    warn.append(el('p', 'small', t('{brand} only answers on this computer right now. A free app called Tailscale links your phone and this computer, at home and away. It takes about five minutes.')));
     warn.append(button(t('Set up access'), 'primary', () => deps.openAway()));
     kids.push(warn);
   }
@@ -162,7 +162,7 @@ export async function reachLine(host) {
   const p = el('p', 'small');
   p.append(el('strong', '', `${t('Your other devices:')} `), whereWords(r));
   if (r.address) p.append(' ', el('code', '', r.awayAddress ?? r.address));
-  if (!r.awayAddress) p.append(' ', button(t('Use Sara away from home'), 'ghost small', () => deps.openAway()));
+  if (!r.awayAddress) p.append(' ', button(t('Use {brand} away from home'), 'ghost small', () => deps.openAway()));
   host.replaceChildren(p);
 }
 
@@ -182,7 +182,7 @@ const SERVE_ERRORS = {
 const CHECK_ERRORS = {
   NO_ADDRESS: () => t('There is no address for your phone yet. Do steps 1 to 3 first.'),
   TIMEOUT: () => t('Sara tried her address and got no answer within 10 seconds.'),
-  OTHER: () => t('Something else answered at that address, not this Sara.'),
+  OTHER: () => t('Something else answered at that address, not this {brand}.'),
   UNREACHABLE: () => t("Sara couldn't reach her own address."),
   PRIVATE_LOCAL: () => t('Nothing leaves this computer is on, so Sara cannot test this.'),
 };
@@ -215,7 +215,7 @@ export async function renderAway(host, opts = {}) {
   const status = el('p', `rch-status${r.awayAddress ? ' ok' : ''}`, whereWords(r));
   status.setAttribute('role', 'status');
   wrap.append(status);
-  wrap.append(el('p', 'small', t('Tailscale is a free app from another company. It links your own phone and computers privately, so your phone reaches Sara from anywhere, and nobody else on the internet can.')));
+  wrap.append(el('p', 'small', t('Tailscale is a free app from another company. It links your own phone and computers privately, so your phone reaches {brand} from anywhere, and nobody else on the internet can.')));
   const ol = el('ol', 'rch-steps');
 
   // 1. This computer.
@@ -245,7 +245,7 @@ export async function renderAway(host, opts = {}) {
   ol.append(s2);
 
   // 3. Let the phone reach Sara, and test it.
-  const s3 = stepBox(3, t('Let your phone reach Sara'), Boolean(r.awayAddress));
+  const s3 = stepBox(3, t('Let your phone reach {brand}'), Boolean(r.awayAddress));
   const say = el('p', 'small rch-say');
   say.setAttribute('role', 'status');
   const out = el('pre', 'rch-out');
@@ -262,7 +262,7 @@ export async function renderAway(host, opts = {}) {
   const row = el('p', 'rch-row');
   if (ts.canServe && !r.awayAddress) {
     row.append(button(t('Turn on secure access with Tailscale'), 'primary', async (b) => {
-      if (!confirm(t('Turn on secure access with Tailscale? Your own devices on Tailscale can then open Sara at a private https address. You can turn it off here.'))) return;
+      if (!confirm(t('Turn on secure access with Tailscale? Your own devices on Tailscale can then open {brand} at a private https address. You can turn it off here.'))) return;
       b.disabled = true;
       say.textContent = t('Asking Tailscale…');
       try {
@@ -282,7 +282,7 @@ export async function renderAway(host, opts = {}) {
       say.textContent = t('Sara is trying her own address…');
       try {
         const c = await api('/access/reach/check', { method: 'POST', body: {} });
-        say.textContent = c.ok ? (c.address === r.awayAddress ? t('Your phone can reach Sara anywhere ✓') : t('Your phone can reach Sara at home ✓')) : (CHECK_ERRORS[c.code] ?? (() => t("Sara couldn't reach her own address.")))();
+        say.textContent = c.ok ? (c.address === r.awayAddress ? t('Your phone can reach {brand} anywhere ✓') : t('Your phone can reach {brand} at home ✓')) : (CHECK_ERRORS[c.code] ?? (() => t("Sara couldn't reach her own address.")))();
         say.classList.toggle('ok', Boolean(c.ok));
       } catch (err) {
         say.textContent = err.message;
@@ -293,7 +293,7 @@ export async function renderAway(host, opts = {}) {
   }
   if (ts.serve?.on && ts.serve.ours) {
     row.append(button(t('Turn off secure access'), 'ghost small', async (b) => {
-      if (!confirm(t('Turn off secure access? Your phone then can’t reach Sara through Tailscale until you turn it on again.'))) return;
+      if (!confirm(t('Turn off secure access? Your phone then can’t reach {brand} through Tailscale until you turn it on again.'))) return;
       b.disabled = true;
       try {
         const res = await api('/access/serve', { method: 'POST', body: { action: 'off', confirm: true } });
@@ -311,8 +311,8 @@ export async function renderAway(host, opts = {}) {
   if (opts.said) say.textContent = opts.said;
   ol.append(s3);
   wrap.append(ol);
-  if (r.awayAddress) wrap.append(el('p', 'small', t('Last step: connect the Sara phone app with the code above (or under Phone and notifications). Then Sara works on your phone wherever you are.')));
-  wrap.append(el('p', 'muted small', t('Tailscale is made by Tailscale Inc., not by Sara. It is free for personal use. Signing in there is your account with them.')));
+  if (r.awayAddress) wrap.append(el('p', 'small', t('Last step: connect the {brand} phone app with the code above (or under Phone and notifications). Then {brand} works on your phone wherever you are.')));
+  wrap.append(el('p', 'muted small', t('Tailscale is made by Tailscale Inc., not by {brand}. It is free for personal use. Signing in there is your account with them.')));
   host.replaceChildren(wrap);
 }
 

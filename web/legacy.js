@@ -60,7 +60,7 @@ export function initLegacy(c) {
 
 function statusText(d) {
   const c = d.config;
-  if (d.stage === 'off') return t('Off. Name someone you trust and pick what they get if you stop using Sara.');
+  if (d.stage === 'off') return t('Off. Name someone you trust and pick what they get if you stop using {brand}.');
   if (d.request && d.stage === 'waiting') return t('{name} asked for emergency access. Their page opens on {date} unless you press I\'m here.', { name: c.name, date: day(d.opensAt) });
   if (d.stage === 'reminding' || d.stage === 'waiting') return t('Counting down: you have not been here for {days} days. The page for {name} opens on {date}.', { days: d.idleDays, name: c.name, date: day(d.opensAt) });
   if (d.stage === 'open') return t('The page for {name} is open until {date} (seen {n} times). Press I\'m here to close it.', { name: c.name, date: day(d.expiresAt), n: d.views });

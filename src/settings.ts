@@ -307,7 +307,7 @@ export interface Settings {
   otherApps?: { tools?: boolean; changes?: boolean; origins?: string[] };
   /**
    * Phase 100 (STAPLES §8): other agents (A2A). `enabled`: let other agents reach her (the public card
-   * and /a2a; off by default); `showName`: her name on the public card (off: "Sara"); `operator`: the
+   * and /a2a; off by default); `showName`: her name on the public card (off: the product's neutral "<BRAND> assistant", src/a2a.ts hiddenName); `operator`: the
    * label she answers for ("answering for …"); `lanInPrivate`: agents on the home network in private
    * local mode.
    */

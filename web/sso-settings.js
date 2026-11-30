@@ -23,7 +23,7 @@ export function ssoReasonText(reason) {
   return ({
     state: t('The sign-in took too long or was started in another window. Start again.'),
     denied: t('The provider did not allow the sign-in (cancelled, or this account may not use the app).'),
-    failed: t('The provider’s answer did not pass Sara’s checks. Use Test sign-in in Settings for details.'),
+    failed: t('The provider’s answer did not pass {brand}’s checks. Use Test sign-in in Settings for details.'),
     unavailable: t('Sara could not reach the provider. Check the issuer URL and that the provider is running.'),
     no_account: t('This account is not linked to anyone here. Ask the owner to add your email in Settings → Connections → Devices and sign-in.'),
     group: t('This account is not in a group that may sign in as this person.'),

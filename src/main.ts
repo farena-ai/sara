@@ -1,4 +1,5 @@
 import { CalendarLinks } from './calendar-links.ts';
+import { DEFAULT_IDENTITY, gitAuthorName } from './identity.ts';
 import { asyncAutoBackupTick, beginBackupShutdown } from './backup-async.ts';
 // Entry point: `node src/main.ts`. Admin flags (the `sara` command on each system wraps them):
 //   --version · --status · --doctor · --backup [file] · --restore <file> · --reset-token
@@ -614,7 +615,7 @@ if (process.argv[2] === 'companion') {
     for await (const chunk of process.stdin) parts.push(Buffer.from(chunk));
     return Buffer.concat(parts).toString('utf8');
   };
-  const code = await runCompanionCli(process.argv.slice(3), { dataDir, root, settings, vault, defaultName: (JSON.parse(readFileSync(defaultPersonaPath, 'utf8')) as { name?: string }).name ?? 'Sara', readStdin, out: (l) => console.log(l), err: (l) => console.error(l) });
+  const code = await runCompanionCli(process.argv.slice(3), { dataDir, root, settings, vault, defaultName: (JSON.parse(readFileSync(defaultPersonaPath, 'utf8')) as { name?: string }).name ?? DEFAULT_IDENTITY.name, readStdin, out: (l) => console.log(l), err: (l) => console.error(l) });
   process.exit(code);
 }
 // Phase 67: "Nothing leaves this computer" is applied before anything can reach out (the saved
@@ -1660,7 +1661,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     for (const t of createGitHubTools(app)) tools.add(t);
     // C13: task worktrees and the pull-request helper; the language-server tools (read only).
     if (!isDemo) {
-      app.worktrees = new Worktrees(store.db, () => app.now(), gitRunner(app.persona.name !== 'Sara' ? { GIT_AUTHOR_NAME: app.persona.name, GIT_COMMITTER_NAME: app.persona.name } : {}));
+      app.worktrees = new Worktrees(store.db, () => app.now(), gitRunner(gitAuthorName(app.persona.name) ? { GIT_AUTHOR_NAME: gitAuthorName(app.persona.name)!, GIT_COMMITTER_NAME: gitAuthorName(app.persona.name)! } : {}));
       app.lsp = lspEngine;
       for (const t of createWorktreeTools(app)) tools.add(t);
       for (const t of createLspTools(() => app.lsp)) tools.add(t);

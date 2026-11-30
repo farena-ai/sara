@@ -19,6 +19,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { OwnerAuth } from './auth.ts';
 import type { AppContext, ChatEvent, OutsidePolicy } from './chat.ts';
 import { KeyLimiter } from './other-apps.ts';
+import { BRAND } from './identity.ts';
 import { CRISIS_RESOURCES, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
 import { SECURITY_HEADERS } from './http.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
@@ -556,7 +557,12 @@ export interface CardOptions {
   base: string;
   version: string;
   name: string;
+  /** false: the owner hides her name, so `name` is the product's neutral wording (hiddenName). */
+  named?: boolean;
 }
+
+/** The public name when the owner hides hers: the product's, never a person-like name ("Sara assistant"). */
+export const hiddenName = (): string => `${BRAND} assistant`;
 export function publicCard(o: CardOptions): Record<string, unknown> {
   return {
     name: o.name,
@@ -581,7 +587,7 @@ export function extendedCard(o: CardOptions, offered: { name: string; descriptio
     ...publicCard(o),
     description: `A personal AI assistant (${o.name}). It answers questions and does small tasks; anything that changes something waits for its owner's approval.`,
     skills: [
-      { id: 'ask', name: 'Ask', description: `Ask ${o.name} a question or give her a small task.`, tags: ['question', 'task'], examples: ['What is a good name for a weekly newsletter about home cooking?'], inputModes: ['text/plain', 'application/json'], outputModes: ['text/plain'] },
+      { id: 'ask', name: 'Ask', description: o.named === false ? `Ask the ${o.name} a question or give it a small task.` : `Ask ${o.name} a question or give her a small task.`, tags: ['question', 'task'], examples: ['What is a good name for a weekly newsletter about home cooking?'], inputModes: ['text/plain', 'application/json'], outputModes: ['text/plain'] },
       ...offered.map((s) => ({ id: s.name, name: s.name, description: s.description.slice(0, 1024), tags: s.tags.slice(0, 10), ...(s.examples.length ? { examples: s.examples.slice(0, 5) } : {}), inputModes: ['text/plain'], outputModes: ['text/plain'] })),
     ],
   };
@@ -620,7 +626,7 @@ export function asksBack(reply: string): boolean {
   return !offer || text.length - last.length < 120;
 }
 
-const disclosureLine = (name: string, operator: string) => `This is ${name}, an AI assistant, answering for ${operator}.`;
+const disclosureLine = (name: string, operator: string, named = true) => (named ? `This is ${name}, an AI assistant, answering for ${operator}.` : `This is the ${name}, an AI, answering for ${operator}.`);
 export const aiMeta = (name: string, operator: string) => ({ ai: true, agent: name, operator });
 
 // ---------------------------------------------------------------------------------------------
@@ -663,10 +669,10 @@ export class A2AServer {
     return { enabled: s.enabled === true && !this.opts.demo, showName: s.showName === true, operator: (s.operator ?? '').trim().slice(0, 60) || 'its owner', lanInPrivate: s.lanInPrivate === true };
   }
   cardName(): string {
-    return this.settings().showName ? this.app.persona.name : 'Sara';
+    return this.settings().showName ? this.app.persona.name : hiddenName();
   }
   cardOpts(req: IncomingMessage): CardOptions {
-    return { base: this.baseOf(req), version: this.opts.version, name: this.cardName() };
+    return { base: this.baseOf(req), version: this.opts.version, name: this.cardName(), named: this.settings().showName };
   }
   /** Tests: waits until a task's run has ended. */
   async settled(taskId: string): Promise<void> {
@@ -1158,7 +1164,7 @@ export class A2AServer {
     // The reply streams as one artifact ('reply'), the disclosure first in a context's first answer.
     const artifactId = `reply-${t.id.slice(0, 8)}`;
     let sent = '';
-    let pending = firstOfContext ? `${disclosureLine(name, s.operator)}\n\n` : '';
+    let pending = firstOfContext ? `${disclosureLine(name, s.operator, s.showName)}\n\n` : '';
     let first = true;
     let held = false;
     let step = '';
@@ -1245,9 +1251,9 @@ export class A2AServer {
       pending = '';
       sent = '';
       first = true;
-      pending = `${firstOfContext ? `${disclosureLine(name, s.operator)}\n\n` : ''}${crisis ? `${CRISIS_RESOURCES}\n\n` : ''}${finalText}`;
+      pending = `${firstOfContext ? `${disclosureLine(name, s.operator, s.showName)}\n\n` : ''}${crisis ? `${CRISIS_RESOURCES}\n\n` : ''}${finalText}`;
     }
-    const full = `${firstOfContext ? `${disclosureLine(name, s.operator)}\n\n` : ''}${crisis ? `${CRISIS_RESOURCES}\n\n` : ''}${finalText}`;
+    const full = `${firstOfContext ? `${disclosureLine(name, s.operator, s.showName)}\n\n` : ''}${crisis ? `${CRISIS_RESOURCES}\n\n` : ''}${finalText}`;
     const cur = this.store.task(t.id)!;
     if (live.canceled) {
       if (finalText) this.store.putArtifact(t.id, { artifactId, name: 'Answer (stopped)', parts: [{ text: full }], metadata: aiMeta(name, s.operator) });

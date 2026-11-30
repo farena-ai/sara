@@ -17,6 +17,7 @@
 // Roles are enforced where events ARRIVE: the host refuses a viewer's events, kinds that are off, and
 // anyone removed or gone.
 import { createHash, randomUUID, type KeyObject } from 'node:crypto';
+import { DEFAULT_IDENTITY } from './identity.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -115,7 +116,7 @@ export function unshareableChat(c: { private: boolean; partner: string | null; c
 }
 
 type Row = Record<string, unknown>;
-type Deps = Pick<AppContext, 'dataDir' | 'now' | 'messages' | 'planner' | 'store' | 'library' | 'redactor'>;
+type Deps = Pick<AppContext, 'dataDir' | 'now' | 'messages' | 'planner' | 'store' | 'library' | 'redactor'> & { persona?: Pick<AppContext['persona'], 'name'> };
 
 /** D1: the shared projects tables (versioned: src/db-schema.ts). */
 const SHARED_PROJECTS_SCHEMA = defineSchema('shared-projects', 1, (db) => {
@@ -402,7 +403,7 @@ export class SharedProjects {
     return { name: name || 'file', sha: this.#putBytes(bytes), size: bytes.length };
   }
   #transcript(convId: string): string {
-    const lines = this.#app.store.messages(convId).filter((m) => m.role === 'user' || m.role === 'assistant').slice(-200).map((m) => `${m.role === 'user' ? this.#me() : 'Sara'}: ${m.content}`);
+    const lines = this.#app.store.messages(convId).filter((m) => m.role === 'user' || m.role === 'assistant').slice(-200).map((m) => `${m.role === 'user' ? this.#me() : this.#app.persona?.name || DEFAULT_IDENTITY.name}: ${m.content}`);
     return clip(this.#app.redactor ? this.#app.redactor.redact(lines.join('\n\n')) : lines.join('\n\n'), BODY);
   }
   #add(share: string, it: { kind: ItemKind; title: string; body: string; done?: boolean; sha?: string; size?: number }, src: string | null = null): SpItem {
@@ -666,5 +667,6 @@ function pick(app: Deps): Deps {
     get store() { return app.store; },
     get library() { return app.library; },
     get redactor() { return app.redactor; },
+    get persona() { return app.persona; },
   } as Deps;
 }

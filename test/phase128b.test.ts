@@ -5,6 +5,7 @@
 // the coding tour's new stop. Runs as 2.61.1 until the release bumps package.json (like phase122b).
 // Static checks plus the pure helpers in Node; no browser, a fake clock for the app.
 import assert from 'node:assert/strict';
+import { withBrand } from '../src/identity.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -242,7 +243,7 @@ test('128b.5 one command list: the / menu, the Telegram and Discord menus and th
   for (const n of MENU_COMMANDS) assert.ok(names.includes(n), `Discord /${n} is in the / menu`);
   // The menu's lines are the chat apps' lines (DESCRIPTIONS), and docs/CHATS.md's table is generated from them.
   const chats = readFileSync(join(ROOT, 'docs', 'CHATS.md'), 'utf8').replace(/\r\n/g, '\n');
-  assert.equal(withAppMenuTable(chats), chats, 'run node scripts/gen-guide.ts');
+  assert.equal(withBrand(withAppMenuTable(chats)), chats, 'run node scripts/gen-guide.ts');
   for (const c of APP_MENU) assert.ok(appMenuTable().includes(`| \`/${c.name}\` | ${DESCRIPTIONS[c.name]} |`), c.name);
   // Every command in the menu runs in the app: the server's commands, the busy ones, and /goal and /loop as cards.
   const run = /const CHAT_COMMAND = \/\^\\\/\(([^)]+)\)/.exec(app)![1].split('|');

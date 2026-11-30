@@ -1,5 +1,6 @@
 // Built-in tools: workspace files, search, shell, web fetch.
 import { assertFresh, noteSeen, syntaxNote } from './edit-guard.ts';
+import { gitAuthorName } from '../identity.ts';
 import { lookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
@@ -218,7 +219,7 @@ export const shellTool: Tool = {
   async run(args, ctx) {
     const command = str(args, 'command');
     const timeoutMs = Math.min(1800, Math.max(1, num(args, 'timeout_seconds', 120))) * 1000;
-    const r = await runCommand(command, ctx.workspaceDir, ctx.sandbox, { timeoutMs, signal: ctx.signal, ...(ctx.companionName && ctx.companionName !== 'Sara' ? { gitName: ctx.companionName } : {}) });
+    const r = await runCommand(command, ctx.workspaceDir, ctx.sandbox, { timeoutMs, signal: ctx.signal, ...(gitAuthorName(ctx.companionName) ? { gitName: gitAuthorName(ctx.companionName) } : {}) });
     const status = r.timedOut ? `timed out after ${timeoutMs / 1000}s` : `exit code ${r.exitCode ?? 'none'}`;
     const note = ctx.sandbox.mode === 'none' ? ' (no sandbox)' : '';
     return `[${status}, ${(r.ms / 1000).toFixed(1)}s${note}]\n${clip(r.output.trimEnd(), 30_000) || '(no output)'}`;

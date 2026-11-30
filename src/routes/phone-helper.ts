@@ -31,7 +31,7 @@ export function createPhoneHelperRoutes(ctx: RouteCtx): RouteHandler {
     if (!b && method === 'PUT') {
       const body = await readJson(req);
       if (typeof body.helper !== 'boolean') throw new HttpError(400, 'Send helper: true or false.');
-      if (!session) throw new HttpError(400, 'Open Sara on the phone you want to use and switch it on there.');
+      if (!session) throw new HttpError(400, 'Open {brand} on the phone you want to use and switch it on there.');
       try {
         helper.setDevice(session, body.helper);
       } catch (err) {

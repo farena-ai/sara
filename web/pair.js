@@ -19,13 +19,13 @@ $('#pair-title').textContent = t('Sign in this device');
 $('#pair-intro').textContent = t('A code from {path} signs this phone or computer in, without the owner token.', { path: devicesPath(t) });
 $('#pair-code-label').textContent = t('Code');
 $('#pair-browser').textContent = t('Sign in this browser');
-$('#pair-app').textContent = t('Open in the Sara app');
+$('#pair-app').textContent = t('Open in the {brand} app');
 $('#pair-or').textContent = t('Or use the phone app');
 
 // Phase 33: inside the desktop app this page signs in the app itself.
 if (/\bSaraDesktop\/\d/.test(navigator.userAgent)) {
   $('#pair-browser').textContent = t('Sign in');
-  $('#pair-intro').textContent = t('Type the code from {path} on a device where you are already signed in (or open Sara in a browser with your owner token to make one).', { path: devicesPath(t) });
+  $('#pair-intro').textContent = t('Type the code from {path} on a device where you are already signed in (or open {brand} in a browser with your owner token to make one).', { path: devicesPath(t) });
 }
 // Inside the phone app the button signs in the app, not "this browser".
 if (inApp) $('#pair-browser').textContent = t('Sign in');
@@ -67,10 +67,10 @@ if (inApp && code) {
   } catch {
     /* private mode */
   }
-  $('#pair-title').textContent = t('Get the Sara app');
+  $('#pair-title').textContent = t('Get the {brand} app');
   $('#pair-intro').textContent = code
-    ? t("The Sara app isn't on this phone yet. Install it, then scan the code again (it works once, for a few minutes).")
-    : t("The Sara app isn't on this phone yet. Install it, then scan the code again.");
+    ? t("The {brand} app isn't on this phone yet. Install it, then scan the code again (it works once, for a few minutes).")
+    : t("The {brand} app isn't on this phone yet. Install it, then scan the code again.");
   $('#pair-store').href = PLAY_URL;
   $('#pair-store').textContent = t('Get it on Google Play');
   show('#pair-store-row');
@@ -83,7 +83,7 @@ if (inApp && code) {
   // app is in the App Store (IOS_APP_URL in pair-link.js), so Safari never hits a dead link.
   $('#pair-app').href = appLink(phone, location.origin, code);
   show('#pair-app-block');
-  $('#pair-intro').textContent = t('Sign in this browser with the code, or open the Sara app to sign the app in instead (the code works once).');
+  $('#pair-intro').textContent = t('Sign in this browser with the code, or open the {brand} app to sign the app in instead (the code works once).');
 }
 
 void setLanguage(savedLang())

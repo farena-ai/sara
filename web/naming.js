@@ -7,8 +7,10 @@
 // {p, select, she {…} he {…} other {…}} variant where grammar needs it, and swap the strong pronouns
 // of strings whose English speaks of her (src/identity.ts personalizeTranslation; German has no rule:
 // "sie" is also "they", "it" and formal "you").
+// The product is written {brand} in built-in text and always shows BRAND (src/identity.ts withBrand),
+// never her name: "A new version of {brand} is ready" says Sara for a companion called Mira too.
 // Text the owner or the companion wrote (messages, titles, memories, notes, files) is never touched.
-import { personalize, personalizeTranslation, selectPronoun } from './identity.js';
+import { personalize, personalizeTranslation, selectPronoun, withBrand } from './identity.js';
 
 // Where owner/companion text lives: never rewritten.
 const RAW = [
@@ -25,8 +27,6 @@ const RAW = [
   '#conv-summary', '#gc-members',
   // Phase 68: the saved servers' names (one may well be called Sara).
   '#servers-list', '#server-btn-name',
-  // V4a: "Sara Classic" is the product's palette name, not hers (a renamed companion keeps it).
-  '#ap-palette option[value="classic"]', '.ap-pal[data-pal="classic"] .ap-pal-name', '#v1-classic',
 ].join(',');
 const ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'data-tip', 'aria-description'];
 // D7: Settings (about 6,500 elements, 40% of the page) is named when it is opened or read, not in the
@@ -36,7 +36,7 @@ const LATER = '#settings';
 let round = 0;
 const namedAt = new WeakMap();
 const later = (n) => n.localName === 'dialog' && !n.open && n.matches(LATER);
-const NAME_RE = /\b(Sara|she|her|hers|herself|She|Her|Hers|Herself)\b/;
+const NAME_RE = /\b(Sara|she|her|hers|herself|She|Her|Hers|Herself)\b|\{brand\}/;
 
 /** Languages the app speaks (English is the source). */
 export const LANGS = { en: 'English', es: 'Español', fr: 'Français', de: 'Deutsch', 'pt-BR': 'Português (Brasil)', it: 'Italiano' };
@@ -73,7 +73,7 @@ function translate(s) {
   return /^\s*/.exec(s)[0] + tr + /\s*$/.exec(s)[0];
 }
 /** Built-in text about someone else (a gallery character): translated, but names and pronouns kept. */
-export const translateOnly = (s, pronouns = 'she') => selectPronoun(translate(String(s ?? '')), pronouns);
+export const translateOnly = (s, pronouns = 'she') => withBrand(selectPronoun(translate(String(s ?? '')), pronouns));
 /**
  * Built-in English text in the app language for the owner's companion: name and pronouns. English
  * rewrites pronouns (personalize); translations pick their {p, select, …} variant and, when the
@@ -82,7 +82,7 @@ export const translateOnly = (s, pronouns = 'she') => selectPronoun(translate(St
 const render = (s) => (lang === 'en' ? personalize(s, identity) : personalizeTranslation(s, translate(s), identity, lang));
 // Text that names pronouns as choices ("she / her" in a pronoun picker): translated, never personalized.
 const NONAME = '[data-noname]';
-const renderFor = (el, s) => (el?.closest?.(NONAME) ? translate(s) : render(s));
+const renderFor = (el, s) => (el?.closest?.(NONAME) ? withBrand(translate(s)) : render(s));
 const needsWork = (s) => NAME_RE.test(s) || (lang !== 'en' && Boolean(dict[norm(s)]));
 
 // `safe`: called from walk(), whose tree walker already skips raw subtrees (no closest() per node:

@@ -4,6 +4,7 @@
 // compressed pages, wrapped text with bold, italic, code and real links, nested lists, tables with
 // a repeated header row, pictures (JPEG, PNG), page breaks and page numbers.
 import { deflateSync } from 'node:zlib';
+import { BRAND } from '../identity.ts';
 import { type Block, plain, type Run } from './markdown.ts';
 import { fitSize, pdfImage } from './images.ts';
 import { docBlocks, type DocSpec, type ImageLookup, sectionLevel } from './spec.ts';
@@ -430,7 +431,7 @@ export function makePdf(spec: DocSpec, image: ImageLookup): Buffer {
   objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>';
   objs[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-BoldOblique /Encoding /WinAnsiEncoding >>';
   objs[6] = '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>';
-  objs[7] = `<< /Title ${pdfString(toAnsi(spec.title))} /Creator (Sara) /Producer (Sara) >>`;
+  objs[7] = `<< /Title ${pdfString(toAnsi(spec.title))} /Creator (${BRAND}) /Producer (${BRAND}) >>`;
   const numbered = Boolean(spec.sign) || th.pageNumbers === 'always' || (th.pageNumbers === 'many' && pages.length > 1);
   const fieldIds: number[] = [];
   const kids: number[] = [];

@@ -84,7 +84,7 @@ async function act(path, method = 'POST') {
 async function watchRow(w) {
   const row = el('div', `rt-row wt-row${w.state === 'active' ? '' : ' rt-off'}`);
   const head = el('div', 'rt-row-head');
-  head.append(el('span', 'rt-title', w.rootKind === 'log' ? t('Sara’s own log') : `${w.workspace} / ${w.rel}`));
+  head.append(el('span', 'rt-title', w.rootKind === 'log' ? t('{brand}’s own log') : `${w.workspace} / ${w.rel}`));
   head.append(el('span', `wt-state wt-${w.state}`, w.state === 'active' ? t('On') : w.state === 'paused' ? t('Paused') : t('Stopped')));
   row.append(head);
   const chips = el('div', 'wt-chips');
@@ -202,8 +202,8 @@ function addForm() {
   };
   const where = document.createElement('select');
   for (const n of data.roots.workspaces) where.append(Object.assign(document.createElement('option'), { value: `ws:${n}`, textContent: t('Workspace: {name}', { name: n }) }));
-  if (data.roots.log) where.append(Object.assign(document.createElement('option'), { value: 'log', textContent: t('Sara’s own log') }));
-  field(t('Where'), where, t('Only files inside your workspaces, or Sara’s own log file. Never keys, Sara’s data, links or folders.'));
+  if (data.roots.log) where.append(Object.assign(document.createElement('option'), { value: 'log', textContent: t('{brand}’s own log') }));
+  field(t('Where'), where, t('Only files inside your workspaces, or {brand}’s own log file. Never keys, {brand}’s data, links or folders.'));
   const path = document.createElement('input');
   path.type = 'text';
   path.placeholder = 'logs/app.log';

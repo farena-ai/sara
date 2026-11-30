@@ -4,6 +4,7 @@
 // screenshots (listed in a manifest, small, all referenced), the docs site's Start here group, and the
 // two leftovers (one "Add a plugin" on an empty Plugins page; the Linux hands command wraps on a phone).
 import assert from 'node:assert/strict';
+import { withBrand } from '../src/identity.ts';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -78,8 +79,8 @@ test('PL1d: docs/HOW_DO_I.md is generated from howto.json and lists every questi
   const data = howto();
   // W2.5: the how-to clips (docs/media/clips.json) are linked under their answers.
   const clips = existsSync(join(ROOT, 'docs/media/clips.json')) ? JSON.parse(read('docs/media/clips.json')) : {};
-  assert.equal(md, howtoIndexMd(data, titles(), clips), 'run npm run guide (scripts/gen-guide.ts)');
-  for (const list of Object.values(data)) for (const q of list) assert.ok(md.includes(`**${q.q}**`), q.q);
+  assert.equal(md, withBrand(howtoIndexMd(data, titles(), clips)), 'run npm run guide (scripts/gen-guide.ts)');
+  for (const list of Object.values(data)) for (const q of list) assert.ok(md.includes(`**${withBrand(q.q)}**`), q.q);
 });
 
 test('PL1d: every guide anchor the app links to exists', () => {

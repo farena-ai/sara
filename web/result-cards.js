@@ -228,7 +228,7 @@ function search(c) {
 
 /** Phase 87: a page in the Sara browser on the owner's computer, with the step's small picture. */
 function computer(c) {
-  const title = c.action === 'look' ? t('Looked at a page on your computer') : c.action === 'navigate' ? t('Moved in the Sara browser') : t('Opened in the Sara browser');
+  const title = c.action === 'look' ? t('Looked at a page on your computer') : c.action === 'navigate' ? t('Moved in the {brand} browser') : t('Opened in the {brand} browser');
   const card = shell('computer', 'monitor', title, c.problems ? 'bad' : '');
   card.append(el('p', 'rc-main', c.title || c.url));
   if (/^https?:\/\//i.test(c.url ?? '')) card.append(el('p', 'rc-url', c.url));
@@ -248,9 +248,9 @@ function computer(c) {
  *  is blocked by the web server in front of Sara gets that said plainly, with the fix for whoever runs it. */
 function handsInstall(c) {
   if (c.blocked === 'proxy') {
-    const card = shell('hands-install', 'monitor', t('Your computer can\u2019t reach Sara'));
-    card.append(el('p', 'rc-meta', t('{computer} is switched on and trying to connect, but the web server in front of this Sara (a reverse proxy) blocks its connection. Nothing on your computer needs changing.', { computer: c.computer || t('Your computer') })));
-    card.append(el('p', 'rc-meta', t('Whoever runs this server turns on WebSocket forwarding for Sara (one line; see Behind a proxy in the install guide). The app then connects by itself within 30 seconds.')));
+    const card = shell('hands-install', 'monitor', t('Your computer can\u2019t reach {brand}'));
+    card.append(el('p', 'rc-meta', t('{computer} is switched on and trying to connect, but the web server in front of this {brand} (a reverse proxy) blocks its connection. Nothing on your computer needs changing.', { computer: c.computer || t('Your computer') })));
+    card.append(el('p', 'rc-meta', t('Whoever runs this server turns on WebSocket forwarding for {brand} (one line; see Behind a proxy in the install guide). The app then connects by itself within 30 seconds.')));
     card.append(el('code', 'rc-meta', 'ProxyPass "/" "http://127.0.0.1:7860/" upgrade=websocket'));
     return card;
   }
@@ -260,17 +260,17 @@ function handsInstall(c) {
   have.type = 'button';
   const steps = el('ol', 'rc-meta rc-steps');
   steps.hidden = true;
-  for (const s of [t('Open the Sara app on that computer and check it is signed in to this Sara.'), t('Go to Settings \u2192 Computer use and switch on \u201cLet Sara use this computer\u201d.'), t('Wait for \u201cConnected: Sara can use this computer\u201d (a few seconds), then ask her again.')]) steps.append(el('li', '', s));
+  for (const s of [t('Open the {brand} app on that computer and check it is signed in to this {brand}.'), t('Go to Settings \u2192 Computer use and switch on \u201cLet Sara use this computer\u201d.'), t('Wait for \u201cConnected: Sara can use this computer\u201d (a few seconds), then ask her again.')]) steps.append(el('li', '', s));
   have.addEventListener('click', () => {
     if (window.SaraDesktop?.call && typeof globalThis.openSettingsPage === 'function') return globalThis.openSettingsPage('co-computer');
     steps.hidden = !steps.hidden;
   });
   card.append(have, steps);
-  card.append(el('p', 'rc-meta', t('Install the Sara app for Windows or Mac and switch on "Let Sara use this computer" in it. Phones can watch and stop her, but can\u2019t be driven.')));
-  card.append(el('p', 'rc-meta', t('On a Linux desktop, run Sara hands in a visible terminal with Chrome or Chromium installed.')));
+  card.append(el('p', 'rc-meta', t('Install the {brand} app for Windows or Mac and switch on "Let Sara use this computer" in it. Phones can watch and stop her, but can\u2019t be driven.')));
+  card.append(el('p', 'rc-meta', t('On a Linux desktop, run {brand} hands in a visible terminal with Chrome or Chromium installed.')));
   card.append(el('code', 'rc-meta', 'sara hands --server https://sara.example.com'));
   if (/^https:\/\//i.test(c.url ?? '')) {
-    const a = el('a', 'button-link', t('Download the Sara app'));
+    const a = el('a', 'button-link', t('Download the {brand} app'));
     a.href = c.url;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';

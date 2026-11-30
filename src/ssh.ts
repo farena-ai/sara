@@ -233,7 +233,7 @@ export const vaultKeyOf = (id: string) => `${VAULT_PREFIX}${id}`;
 
 /** The warning she gives before keeping a password (also shown next to the checkbox). */
 export const SAVE_PASSWORD_WARNING = en(
-  'Keeping the password is a security risk: anyone who gets into Sara (or a copy of her data and master key) could sign in to that server with it, everywhere that password works. A key is safer: it only opens this one server for her and you can revoke it any time. Save the password only if you really need it.',
+  'Keeping the password is a security risk: anyone who gets into {brand} (or a copy of her data and master key) could sign in to that server with it, everywhere that password works. A key is safer: it only opens this one server for her and you can revoke it any time. Save the password only if you really need it.',
 );
 
 export function cleanHost(input: unknown): string {

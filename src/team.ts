@@ -4,6 +4,7 @@
 // only what the receipts show. Helpers are not companions: no persona, no relationship, just a
 // named role with its own model (Phase 38 jobs), tools and the same sandbox and approvals.
 import { retryingStream } from './providers/retry.ts';
+import { gitAuthorName } from './identity.ts';
 import { captureToolScope, assertCurrentScope, assertToolAdmission, ToolAdmissionError, type ToolScope } from './tool-admission.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
@@ -1222,7 +1223,7 @@ export class TeamManager {
           }
         }
         // Phase 80 (harness M5): helpers' risky commands try a throwaway copy first, like hers.
-        const gate = app.sandboxGate?.plan({ tool: call.name, args: call.arguments, coding: true, permission: permission === 'ask' ? 'ask' : 'auto', workspaceDir: wsDir, network, ...(app.persona.name && app.persona.name !== 'Sara' ? { gitName: app.persona.name } : {}) });
+        const gate = app.sandboxGate?.plan({ tool: call.name, args: call.arguments, coding: true, permission: permission === 'ask' ? 'ask' : 'auto', workspaceDir: wsDir, network, ...(gitAuthorName(app.persona.name) ? { gitName: gitAuthorName(app.persona.name) } : {}) });
         const firstCard = Boolean(stopFor) || (permission === 'ask' && (!gate || gate.askFirst));
         let allowed = (permission === 'auto' && !stopFor) || (!firstCard && Boolean(gate));
         stopSeen = stopFor;

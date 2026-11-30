@@ -82,7 +82,7 @@ export function supportRows(open) {
   for (const p of pending()) by.set(p.link, [...(by.get(p.link) ?? []), p]);
   for (const [link, list] of by) {
     const row = el('div', 'msgs-req');
-    row.append(el('span', '', list.length > 1 ? t('{name} suggests {n} changes to your Sara.', { name: list[0].peer, n: list.length }) : t('{name} suggests a change to your Sara.', { name: list[0].peer })));
+    row.append(el('span', '', list.length > 1 ? t('{name} suggests {n} changes to your {brand}.', { name: list[0].peer, n: list.length }) : t('{name} suggests a change to your {brand}.', { name: list[0].peer })));
     row.append(btn(t('Open'), 'small', () => open(link)));
     rows.push(row);
   }
@@ -117,7 +117,7 @@ export function supportStrip(chat) {
   const h = held(link);
   if (h) {
     line.append(el('span', 'small', t('{name} gave you a help pass until {time}.', { name, time: when(h.expiresAt) })));
-    line.append(btn(t('Look at {name}’s Sara', { name }), 'small', () => void look(link, name)));
+    line.append(btn(t('Look at {name}’s {brand}', { name }), 'small', () => void look(link, name)));
   }
   box.append(line);
   if (ft.childElementCount) box.append(ft);
@@ -147,7 +147,7 @@ function logText(r) {
     case 'revoke':
       return mine ? t('You ended {name}’s help pass.', { name: n }) : t('{name} ended your help pass.', { name: n });
     case 'look':
-      return mine ? t('{name} looked at your Sara.', { name: n }) : t('You looked at {name}’s Sara.', { name: n });
+      return mine ? t('{name} looked at your {brand}.', { name: n }) : t('You looked at {name}’s {brand}.', { name: n });
     case 'propose':
       return mine ? t('{name} suggested a change.', { name: n }) : t('You suggested a change to {name}.', { name: n });
     case 'approved':
@@ -163,7 +163,7 @@ function logText(r) {
 function card(p) {
   const c = el('div', 'sup-card');
   c.setAttribute('role', 'group');
-  c.setAttribute('aria-label', t('{name} suggests a change to your Sara.', { name: p.peer }));
+  c.setAttribute('aria-label', t('{name} suggests a change to your {brand}.', { name: p.peer }));
   c.append(el('strong', '', p.diff.length ? t('{name} suggests:', { name: p.peer }) : t('{name} suggests you do this:', { name: p.peer })));
   if (p.diff.length) {
     const tbl = el('table', 'sup-diff');
@@ -222,7 +222,7 @@ function askForm(link, name) {
     const hours = Number(fs.querySelector('input:checked')?.value ?? 24);
     try {
       await ctx.api('/support/passes', { method: 'POST', body: { link, hours, note: note.value } });
-      say(t('{name} can look at your Sara until the pass ends. You can revoke it at any time.', { name }));
+      say(t('{name} can look at your {brand} until the pass ends. You can revoke it at any time.', { name }));
       document.querySelector('#msgs-panel').hidden = true;
       await reload();
     } catch (err) {
@@ -231,7 +231,7 @@ function askForm(link, name) {
   });
   panel(
     el('strong', '', t('Ask {name} for help', { name })),
-    el('p', 'small', t('{name}’s Sara can then read your Sara’s health, self-test, versions, recent errors and log lines (secrets, addresses, message text and medical things removed) and your settings without keys. Never your chats, memories, files, mail or messages.', { name })),
+    el('p', 'small', t('{name}’s {brand} can then read your {brand}’s health, self-test, versions, recent errors and log lines (secrets, addresses, message text and medical things removed) and your settings without keys. Never your chats, memories, files, mail or messages.', { name })),
     el('p', 'small', t('They can only suggest changes; each one waits for your OK here. No commands, no files, no remote control.')),
     fs,
     note,
@@ -252,7 +252,7 @@ async function look(link, name) {
   say('');
   const rep = r.report ?? {};
   names = new Map((rep.settings?.providers ?? []).map((p) => [p.id, p.label]));
-  const nodes = [el('strong', '', t('{name}’s Sara', { name }))];
+  const nodes = [el('strong', '', t('{name}’s {brand}', { name }))];
   const ver = rep.version ?? {};
   nodes.push(el('p', 'small muted', t('Version {v} · looked at {time}', { v: ver.server || '?', time: when(rep.at ?? new Date().toISOString()) })));
   const f = el('ul', 'sup-findings');
@@ -280,7 +280,7 @@ async function look(link, name) {
   logBox.append(el('summary', 'small', t('Log lines (private things removed)')));
   logBox.append(el('pre', 'sup-logtext', (rep.log ?? []).join('\n') || '—'));
   nodes.push(logBox);
-  const summary = [t('{name}’s Sara', { name }), ...(r.findings ?? []).map((x) => `- ${finding(x)}`), ...(errs.turns ?? []).slice(0, 5).map((e) => `- ${e.kind}: ${e.message}`)].join('\n');
+  const summary = [t('{name}’s {brand}', { name }), ...(r.findings ?? []).map((x) => `- ${finding(x)}`), ...(errs.turns ?? []).slice(0, 5).map((e) => `- ${e.kind}: ${e.message}`)].join('\n');
   const acts = el('div', 'msgs-acts');
   if (ctx.askHer) acts.append(btn(t('Ask Sara to explain'), 'ghost small', () => ctx.askHer(`${t('What’s wrong here, and what should I suggest?')}\n\n${summary}`)));
   acts.append(btn(t('Suggest a fix'), 'small', () => fixForm(link, name, rep)));

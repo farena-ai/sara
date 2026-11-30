@@ -11,6 +11,7 @@ import { DEVICE_TOKEN_PREFIX, SESSION_COOKIE } from '../auth.ts';
 import { callRules, inQuietHours } from '../calls.ts';
 import type { ChatEvent } from '../chat.ts';
 import { isGroupChannel } from '../group.ts';
+import { BRAND, DEFAULT_IDENTITY, personalize, toIdentity } from '../identity.ts';
 import { cookies, HttpError, readJson, readRaw, send } from '../http.ts';
 import { privateLocalOn } from '../net-guard.ts';
 import { CRISIS_RESOURCES, MINOR_BLOCK_REPLY } from '../safety.ts';
@@ -25,6 +26,8 @@ import {
   isStopWord,
   type Lexicon,
   nameOf,
+  BUILT_IN_PHRASE,
+  WHY,
   parseLexicon,
   phraseLines,
   POLL_SECONDS,
@@ -117,13 +120,24 @@ export function createWakeRoutes(ctx: RouteCtx): RouteHandler {
     const w = app.settings.get().wakeServer ?? {};
     return { allowed: w.allowed !== false, members: w.members !== false };
   };
-  /** §19 Q12: "Hey {her name}" when the lexicon knows it (or she is Sara), else "Hey Sara". */
-  const fallback = (): WakePhrase[] => {
-    const name = app.persona.name?.trim() || 'Sara';
-    const text = `Hey ${name}`;
-    const ok = phraseLines(text, lexicon()).ok;
-    return [{ text: ok ? text : 'Hey Sara', companionId: me, label: 'W1' }];
+  const who = () => toIdentity(app.persona.name, app.persona.pronouns);
+  /**
+   * §19 Q12: the built-in phrase follows her name: "Hey {her name}" when the word list knows it (or she
+   * is Sara, whose spellings are built in). Until it can, "Hey Sara" (the built-in spellings) keeps
+   * her reachable, and `builtIn` says why, so the page tells the owner plainly (never saved: an
+   * update or a rename never changes the owner's own phrases).
+   */
+  const builtIn = (): { phrase: string; wanted: string; why?: 'lexicon' | 'unknown' } => {
+    const name = app.persona.name?.trim() || DEFAULT_IDENTITY.name;
+    const wanted = `Hey ${name}`;
+    const lex = lexicon();
+    const r = phraseLines(wanted, lex);
+    if (r.ok) return { phrase: wanted, wanted };
+    return { phrase: BUILT_IN_PHRASE, wanted, why: lex ? 'unknown' : 'lexicon' };
   };
+  /** A refusal in her name; "or “Hey Sara”" names the words that wake her without the word list. */
+  const whyText = (why: string): string => (why === WHY.language ? personalize(why.replace(`“${BUILT_IN_PHRASE}”`, '\u0000'), who()).replace('\u0000', `“${builtIn().phrase}”`) : personalize(why, who()));
+  const fallback = (): WakePhrase[] => [{ text: builtIn().phrase, companionId: me, label: 'W1' }];
   const view = () => {
     const v = wakeView(app.settings.get().wake, fallback);
     // A deleted companion's phrases go with her (§12 #7).
@@ -219,6 +233,8 @@ export function createWakeRoutes(ctx: RouteCtx): RouteHandler {
       const lex = lexicon();
       return send(res, 200, {
         settings: view(),
+        // The phrase the page names when the owner saved none (and why it isn't "Hey {her name}" yet).
+        ...(app.settings.get().wake?.phrases?.length ? {} : { builtIn: builtIn() }),
         ...(opts.member ? {} : { server: server() }),
         devices: Object.entries(f.devices).map(([id, d]) => deviceView(id, d, sid)),
         thisDevice: sid ?? null,
@@ -274,7 +290,8 @@ export function createWakeRoutes(ctx: RouteCtx): RouteHandler {
       const body = await readJson(req);
       const others = view().phrases.filter((p) => p.label !== body.label).map((p) => p.text);
       const r = checkPhrase(String(body.text ?? ''), { lexicon: lexicon(), others, count: body.label ? 0 : view().phrases.length });
-      return send(res, 200, r);
+      // Shown as it comes (#wk-new-why is raw): her name here, and the built-in words that really work.
+      return send(res, 200, r.ok ? r : { ...r, why: whyText(r.why) });
     }
     if (b === 'server' && method === 'PUT') {
       if (opts.member) throw new HttpError(403, 'Only the owner of this server can use this.', { ownerOnly: true });
@@ -344,7 +361,7 @@ export function createWakeRoutes(ctx: RouteCtx): RouteHandler {
         const p = serverPause();
         if (p === 'server-off') throw new HttpError(403, 'Hey Sara is off on this server. Ask the owner.');
         if (p === 'members-off') throw new HttpError(403, MEMBERS_OFF);
-        if (p === 'disclosure') throw new HttpError(403, 'Read and accept the AI notice in Sara first.');
+        if (p === 'disclosure') throw new HttpError(403, 'Read and accept the AI notice in {brand} first.');
         if (p === 'no-voice') throw new HttpError(409, NOT_READY);
       }
       const known = auth.devices().find((x) => x.id === target);
@@ -410,7 +427,7 @@ export function createWakeRoutes(ctx: RouteCtx): RouteHandler {
       const p = serverPause();
       if (p === 'server-off') throw new HttpError(403, 'Hey Sara is off on this server. Ask the owner.');
       if (p === 'members-off') throw new HttpError(403, MEMBERS_OFF);
-      if (p) throw new HttpError(409, p === 'private-hearing' ? PRIVATE_HEARING : p === 'disclosure' ? 'Read and accept the AI notice in Sara first.' : NOT_READY, { paused: p });
+      if (p) throw new HttpError(409, p === 'private-hearing' ? PRIVATE_HEARING : p === 'disclosure' ? 'Read and accept the AI notice in {brand} first.' : NOT_READY, { paused: p });
       const label = String(body.label ?? '');
       // Push-to-talk ("TALK") needs no phrase; a phrase label must be one the server knows.
       if (label !== 'TALK' && !view().phrases.some((x) => x.label === label)) throw new HttpError(409, 'Hey Sara’s words changed: reload them.', { config: config(sid, url) });
@@ -447,7 +464,7 @@ export function createWakeRoutes(ctx: RouteCtx): RouteHandler {
     const srv = server();
     if (!srv.allowed) throw new HttpError(403, 'Hey Sara is off on this server. Ask the owner.');
     if (opts.member && !srv.members) throw new HttpError(403, MEMBERS_OFF);
-    if (!app.settings.get().disclosureAcceptedAt) throw new HttpError(403, 'Read and accept the AI notice in Sara first.');
+    if (!app.settings.get().disclosureAcceptedAt) throw new HttpError(403, 'Read and accept the AI notice in {brand} first.');
     if (privateLocalOn() && !voiceState().here) throw new HttpError(409, PRIVATE_HEARING, { paused: 'private-hearing' });
     const label = String(req.headers['x-sara-wake-label'] ?? live.label);
     const phrase = view().phrases.find((p) => p.label === label);
@@ -487,7 +504,7 @@ export function createWakeRoutes(ctx: RouteCtx): RouteHandler {
     }
     if (!conv && talksIn === 'new') conv = app.store.createConversation({ channel: 'web' });
     if (!conv) {
-      conv = app.store.findChannelConversation('wake', 'own') ?? app.store.createConversation({ title: `Hey ${app.persona.name || 'Sara'}`, channel: 'wake', channelKey: 'own', titleSource: 'owner' });
+      conv = app.store.findChannelConversation('wake', 'own') ?? app.store.createConversation({ title: `Hey ${app.persona.name?.trim() || DEFAULT_IDENTITY.name}`, channel: 'wake', channelKey: 'own', titleSource: 'owner' });
     }
     const convId = conv.id;
     const personal = dev ? dev.personal : false;
@@ -536,7 +553,7 @@ export function createWakeRoutes(ctx: RouteCtx): RouteHandler {
         if (Array.isArray(msg.meta?.images) || msg.meta?.files) open = true;
       }
     }
-    if (needsOk && !reply) reply = 'She needs your OK in Sara.';
+    if (needsOk && !reply) reply = `${personalize('She needs your OK in', who())} ${BRAND}.`;
     if (reply) spoken.push({ kind: 'reply', text: reply });
     if (more) open = true;
     // U4.24: Hey Sara set to start Talk with Sara: the app window opens it in this conversation (web/talk.js talkWake).

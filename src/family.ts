@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { en, trOwner } from './i18n.ts';
+import { toIdentity } from './identity.ts';
 import { zonedParts, zonedToUtc } from './planner.ts';
 import { familyPlanTick } from './family-plan.ts';
 import { detectCrisis, detectExplicit } from './safety.ts';
@@ -841,7 +842,7 @@ export function kidTurn(app: AppContext, text: string): string | undefined {
     if (detectCrisis(text)) {
       f?.store.noteFlag(app.member.id, 'worry', at, tz);
       const name = app.member.record?.()?.name ?? '';
-      f?.notifyParents?.(trOwner(en('A check-in might help'), app.settings.get()), trOwner(en('{name} may be having a hard time. Sara gave them help and suggested talking to you.'), app.settings.get(), { name }));
+      f?.notifyParents?.(trOwner(en('A check-in might help'), app.settings.get()), trOwner(en('{name} may be having a hard time. Sara gave them help and suggested talking to you.'), app.settings.get(), { name }, toIdentity(app.persona?.name, app.persona?.pronouns)));
     } else if (kidOffLimits(text, strictness)) {
       f?.store.noteBlocked(app.member.id, at, tz);
       f?.store.noteFlag(app.member.id, 'kept off', at, tz);

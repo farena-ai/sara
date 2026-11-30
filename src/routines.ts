@@ -352,7 +352,7 @@ export class Routines {
       const usd = price ? (tokens * 0.8 * price.inPerM + tokens * 0.2 * price.outPerM) / 1e6 : undefined;
       const head = per === 'day' ? T(en('About 1 model call a day')) : T(en('About 1 model call a week'));
       const cap = per === 'day' ? T(en('At most 1 a day.')) : T(en('At most 1 a week.'));
-      const how = billing === 'local' ? T(en('on your own computer (no money)')) : billing === 'subscription' ? T(en('from your subscription')) : usd !== undefined ? T(en('≈ {tokens} tokens, about ${usd}'), { tokens: tokens.toLocaleString('en-US'), usd: usd < 0.01 ? '0.01' : usd.toFixed(2) }) : T(en('≈ {tokens} tokens; Sara has no price for this model'), { tokens: tokens.toLocaleString('en-US') });
+      const how = billing === 'local' ? T(en('on your own computer (no money)')) : billing === 'subscription' ? T(en('from your subscription')) : usd !== undefined ? T(en('≈ {tokens} tokens, about ${usd}'), { tokens: tokens.toLocaleString('en-US'), usd: usd < 0.01 ? '0.01' : usd.toFixed(2) }) : T(en('≈ {tokens} tokens; {brand} has no price for this model'), { tokens: tokens.toLocaleString('en-US') });
       return { free: false, calls: { per, n: 1 }, cap, local: billing === 'local', ...(usd !== undefined ? { usdPerDay: per === 'day' ? usd : usd / 7 } : {}), words: `${head} (${how}). ${cap}`, short: per === 'day' ? T(en('1 call a day')) : T(en('1 call a week')) };
     }
     // A loop routine: turns a day from the schedule, the per-routine daily share, the all-repeats caps, the end.
@@ -365,7 +365,7 @@ export class Routines {
     const unpriced = billing === 'api' && !price && set.dailyUsd > 0;
     const head = plan.schedule ? (plan.schedule.repeat === 'weekdays' ? T(en('About 1 model turn on weekdays')) : T(en('About 1 model turn a day'))) : T(en('About {n} model turns a day'), { n: perDay });
     const words = unpriced
-      ? `${head}. ${T(en('Sara has no price for this model, so the dollar limit stops it at the first call: pick a priced or local model.'))} ${T(en('Ends {date}.'), { date })}`
+      ? `${head}. ${T(en('{brand} has no price for this model, so the dollar limit stops it at the first call: pick a priced or local model.'))} ${T(en('Ends {date}.'), { date })}`
       : `${head} (${T(en('each at most {tokens} tokens'), { tokens: set.tick.tokens.toLocaleString('en-US') })}${billing === 'local' ? `, ${T(en('on your own computer (no money)'))}` : ''}). ${T(en('At most {share} tokens a day for this routine; all routines and repeats together at most {all} tokens and ${usd} a day.'), { share: share.toLocaleString('en-US'), all: set.dailyTokens.toLocaleString('en-US'), usd: set.dailyUsd.toFixed(2) })} ${T(en('Ends {date}.'), { date })}`;
     return { free: false, calls: { per: 'day', n: perDay }, cap: T(en('At most {share} tokens a day'), { share: share.toLocaleString('en-US') }), tokensPerDay: share, endsAt: endsAt.toISOString(), local: billing === 'local', words, short: T(en('~{n} turn(s) a day'), { n: perDay }) };
   }

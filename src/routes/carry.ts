@@ -19,6 +19,7 @@ import { carrySheetPdf } from '../carry-sheet.ts';
 import { addTarget, CARRY_OPS, CARRY_PEER_MAX, CarryHttp, carryReceived, carryView, cancelRestore, confirmSheet, copyNow, foundCopies, heldFile, newSheet, pendingSheet, removeTarget, restoreCheck, restoreFromPath, restoreStage, restoreUploadTarget, setHold, unstage, updateTarget, uploaded } from '../carry.ts';
 import { HttpError, readJson, SECURITY_HEADERS, send } from '../http.ts';
 import { en } from '../i18n.ts';
+import { toIdentity } from '../identity.ts';
 import { privateLocalOn } from '../net-guard.ts';
 import { qrSvg } from '../qr.ts';
 import { SupportError, supportOf } from '../support.ts';
@@ -57,7 +58,7 @@ export function createCarryRoutes(ctx: RouteCtx): RouteHandler {
       if (c === 'sheet.pdf' && method === 'GET') {
         const s = pendingSheet(app);
         const st = app.settings.get();
-        const pdf = carrySheetPdf({ ...s, owner: st.ownerName || undefined, lang: st.language && st.language !== 'auto' ? st.language : 'en' });
+        const pdf = carrySheetPdf({ ...s, who: toIdentity(app.persona?.name, app.persona?.pronouns), owner: st.ownerName || undefined, lang: st.language && st.language !== 'auto' ? st.language : 'en' });
         res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="sara-recovery-sheet.pdf"', 'content-length': pdf.length, 'cache-control': 'no-store', ...SECURITY_HEADERS });
         return void res.end(pdf);
       }

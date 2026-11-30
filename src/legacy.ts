@@ -11,6 +11,7 @@ import { audit } from './audit-trail.ts';
 import type { AppContext } from './chat.ts';
 import { postAlert } from './destinations.ts';
 import { en, fill, trOwner } from './i18n.ts';
+import { BRAND } from './identity.ts';
 import { detailLines, myDetailsFor } from './my-details.ts';
 import { scrubForShare } from './share.ts';
 import { SERVER_SECRET } from './vault.ts';
@@ -250,7 +251,7 @@ export class Legacy {
       this.#reset();
       if (!this.#s.tokenHash) token = this.#newToken();
       this.#log('on');
-      this.#alert(this.#t(en('Legacy access is set up')), this.#t(en('{name} gets a page if you stop using Sara for {days} days, after reminders and a {wait}-day wait. Any sign-in cancels it.'), { name: next.name, days: next.days, wait: next.waitDays }));
+      this.#alert(this.#t(en('Legacy access is set up')), this.#t(en('{name} gets a page if you stop using {brand} for {days} days, after reminders and a {wait}-day wait. Any sign-in cancels it.'), { name: next.name, days: next.days, wait: next.waitDays, brand: BRAND }));
     } else if (!next.on && c.on) {
       this.turnOff();
       return {};
@@ -356,7 +357,7 @@ export class Legacy {
     };
     if (st.stage === 'reminding') {
       const day = Math.floor(st.idleDays);
-      once(`remind:${day}`, this.#t(en('Are you there?')), this.#t(en('You have not used Sara for {days} days. If you don\'t sign in, {name} gets the page you set up on {date}. Sign in or press I\'m here to cancel.'), { days: day, name: c.name, date: (st.opensAt ?? '').slice(0, 10) }));
+      once(`remind:${day}`, this.#t(en('Are you there?')), this.#t(en('You have not used {brand} for {days} days. If you don\'t sign in, {name} gets the page you set up on {date}. Sign in or press I\'m here to cancel.'), { days: day, name: c.name, date: (st.opensAt ?? '').slice(0, 10), brand: BRAND }));
     } else if (st.stage === 'waiting') {
       const since = this.#s.request ? (now.getTime() - Date.parse(this.#s.request.at)) / DAY : st.idleDays - c.days - REMIND_DAYS;
       const step = Math.floor(Math.max(0, since) / 2);

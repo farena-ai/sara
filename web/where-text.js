@@ -181,7 +181,7 @@ export function drawWhere(box, ctx) {
     const need = mk('p', 'small', `${t('What you need')}: ${t(x.need)}`);
     const parts = [h4, need];
     if (x.note) parts.push(mk('p', 'small wdt-note', t(x.note)));
-    if (x.plugin && x.available === false) parts.push(mk('p', 'muted small', t("It doesn't come with this copy of Sara.")));
+    if (x.plugin && x.available === false) parts.push(mk('p', 'muted small', t("It doesn't come with this copy of {brand}.")));
     const row = mk('div', 'add-row wdt-actions');
     const go = () => {
       try {

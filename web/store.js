@@ -31,18 +31,18 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle
 
 /** The freshness line, in words (§6.2). */
 export function freshnessLine(s) {
-  if (!s.on) return t('The Sara Store is off: Sara doesn’t look for add-ons. Your add-ons keep working.');
-  if (s.blocked === 'private') return t('Private local mode is on, so the Sara Store is off. Your add-ons keep working.');
-  if (s.freshness === 'none') return t('Sara hasn’t checked the store yet.');
-  if (s.freshness === 'unreachable') return t('Sara couldn’t reach the store. Check your internet, then Check now.');
+  if (!s.on) return t('The {brand} Store is off: Sara doesn’t look for add-ons. Your add-ons keep working.');
+  if (s.blocked === 'private') return t('Private local mode is on, so the {brand} Store is off. Your add-ons keep working.');
+  if (s.freshness === 'none') return t('{brand} hasn’t checked the store yet.');
+  if (s.freshness === 'unreachable') return t('{brand} couldn’t reach the store. Check your internet, then Check now.');
   const parts = [];
   if (s.freshness === 'expired') parts.push(t('The list expired: installs wait until Sara can check again.'));
   else if (s.freshness === 'offline') parts.push(t('You’re offline: showing the list from {when}.', { when: when(s.fetchedAt) }));
   else if (s.checkedAt) parts.push(t('Checked {when}.', { when: when(s.checkedAt) }));
   const n = s.items?.length ?? 0;
   if (n) parts.push(n === 1 ? t('1 add-on in the store.') : t('{n} add-ons in the store.', { n }));
-  if (s.failures >= 3) parts.push(t('Sara couldn’t check the store’s list, so she kept the last good one.'));
-  if (s.tooOld) parts.push(t('The store needs a newer Sara. Update Sara.'));
+  if (s.failures >= 3) parts.push(t('{brand} couldn’t check the store’s list, so she kept the last good one.'));
+  if (s.tooOld) parts.push(t('The store needs a newer {brand}. Update {brand}.'));
   return parts.join(' ');
 }
 
@@ -57,7 +57,7 @@ function render(s) {
     const row = document.createElement('div');
     row.className = 'skl-note store-notice';
     const p = document.createElement('span');
-    p.textContent = n.action === 'disable' ? t('{name} was pulled from the Sara Store: {reason} Sara switched it off. Nothing was deleted.', { name: n.name, reason: n.reason }) : t('The Sara Store warns about {name}: {reason}', { name: n.name, reason: n.reason });
+    p.textContent = n.action === 'disable' ? t('{name} was pulled from the {brand} Store: {reason} {brand} switched it off. Nothing was deleted.', { name: n.name, reason: n.reason }) : t('The {brand} Store warns about {name}: {reason}', { name: n.name, reason: n.reason });
     const ok = document.createElement('button');
     ok.type = 'button';
     ok.className = 'ghost';
@@ -101,7 +101,7 @@ export function initStore(o = {}) {
     try {
       const r = await api('/store/check', { method: 'POST', body: {} });
       render(r.store);
-      if (r.result && !r.result.ok && r.result.reason === 'refused') $('#store-status').textContent = t('The store’s list didn’t check out, so Sara kept the last good one.');
+      if (r.result && !r.result.ok && r.result.reason === 'refused') $('#store-status').textContent = t('The store’s list didn’t check out, so {brand} kept the last good one.');
     } catch (err) {
       $('#store-status').textContent = err.message;
     } finally {
@@ -151,7 +151,7 @@ const andList = (xs) => {
 };
 function qualifiedLine(q) {
   if (!q) return '';
-  const base = t('Checked on {systems} · {day} · Sara {version}', { systems: andList(q.pass.map((o) => OS_NAME[o]?.() ?? o)), day: q.at, version: q.sara });
+  const base = t('Checked on {systems} · {day} · {brand} {version}', { systems: andList(q.pass.map((o) => OS_NAME[o]?.() ?? o)), day: q.at, version: q.sara });
   return q.partial?.length ? `${base} · ${t('partly on {systems}', { systems: andList(q.partial.map((o) => OS_NAME[o]?.() ?? o)) })}` : base;
 }
 const KIND = { plugin: () => t('Plugin'), skill: () => t('Skill'), mcp: () => t('Tool server'), companion: () => t('Companion') };
@@ -165,8 +165,8 @@ const kindGlyph = (kind) => {
   return s;
 };
 export const TRUST = {
-  'first-party': () => t('Made by the Sara team'),
-  reviewed: () => t('Reviewed by the Sara team'),
+  'first-party': () => t('Made by the {brand} team'),
+  reviewed: () => t('Reviewed by the {brand} team'),
   community: () => t('Not reviewed by people yet'),
 };
 const SHELVES = [
@@ -209,10 +209,10 @@ export function shelfGroups(items, q = '') {
 
 /** The state lines of Get more (§8.2): off, private local mode, offline, no list yet. */
 export function stateLine(s) {
-  if (!s.on) return t('The Sara Store is off (Settings → Privacy). Turn it on to see add-ons.');
-  if (s.blocked === 'private' || s.freshness === 'private') return t('Private local mode is on, so the Sara Store is off. Your add-ons keep working.');
+  if (!s.on) return t('The {brand} Store is off (Settings → Privacy). Turn it on to see add-ons.');
+  if (s.blocked === 'private' || s.freshness === 'private') return t('Private local mode is on, so the {brand} Store is off. Your add-ons keep working.');
   if (s.blocked === 'demo') return t('Add-ons aren’t in the demo.');
-  if (!s.items?.length && (s.freshness === 'none' || s.freshness === 'unreachable')) return t('Sara couldn’t reach the store. Check your internet, then Check now.');
+  if (!s.items?.length && (s.freshness === 'none' || s.freshness === 'unreachable')) return t('{brand} couldn’t reach the store. Check your internet, then Check now.');
   if (s.freshness === 'offline') return t('You’re offline: you can look, installing needs the internet.');
   if (s.freshness === 'expired') return t('The list expired: installs wait until Sara can check again.');
   return '';
@@ -229,7 +229,7 @@ export function matches(item, q) {
 function actionFor(i) {
   if (i.installHeld) return { label: t('Installation held'), off: true, why: t(i.installHeld) };
   if (i.blockedHere) return { label: t('Pulled'), off: true };
-  if (i.held) return { label: t('Being checked'), off: true, why: t('Being checked by the Sara team') };
+  if (i.held) return { label: t('Being checked'), off: true, why: t('Being checked by the {brand} team') };
   if (!i.canRun) return { label: t('Can’t run here'), off: true, why: i.why ? t(i.why.text, i.why.params ?? {}) : '' };
   if (i.updateAvailable) return { label: t('Update'), go: 'update' };
   if (i.installed) return { label: t('Installed'), off: true };
@@ -274,7 +274,7 @@ function card(i) {
   if (a.why) act.title = a.why;
   c.append(open, act);
   if (i.installedOrigin === 'candidate') c.append(el('span', 'sto-why muted small', t('Local workflow candidate')));
-  if (i.blockedHere) c.append(el('span', 'skl-warn small', t('Pulled from the Sara Store: {reason}', { reason: i.blockedHere })));
+  if (i.blockedHere) c.append(el('span', 'skl-warn small', t('Pulled from the {brand} Store: {reason}', { reason: i.blockedHere })));
   if (i.yankedHere) c.append(el('span', 'skl-warn small', t('This version was pulled from the store: {reason}', { reason: i.yankedHere })));
   if (a.why) c.append(el('span', 'sto-why muted small', a.why));
   return c;
@@ -409,8 +409,8 @@ export async function openItem(id, o = {}) {
   if (r.qualified) {
     nodes.push(el('p', 'sto-qualified small', qualifiedLine(r.qualified)), el('p', 'muted small', t('Checks that ran: {list}', { list: r.qualified.checks.map((c) => CHECK_NAME[c]?.() ?? c).join(', ') })));
   }
-  if (r.held) nodes.push(el('p', 'skl-warn', t('Being checked by the Sara team')));
-  if (r.installed?.state === 'blocked') nodes.push(el('p', 'skl-warn', t('{name} was pulled from the Sara Store: {reason} Sara switched it off. Nothing was deleted.', { name: i.name, reason: r.installed.note ?? '' })));
+  if (r.held) nodes.push(el('p', 'skl-warn', t('Being checked by the {brand} team')));
+  if (r.installed?.state === 'blocked') nodes.push(el('p', 'skl-warn', t('{name} was pulled from the {brand} Store: {reason} {brand} switched it off. Nothing was deleted.', { name: i.name, reason: r.installed.note ?? '' })));
   else if (r.installed?.state === 'yanked') nodes.push(el('p', 'skl-warn', t('This version was pulled from the store: {reason}', { reason: r.installed.note ?? '' })));
   const go = el('div', 'prop-buttons');
   const updatable = r.installed && r.installed.version !== r.version;
@@ -485,7 +485,7 @@ async function startInstall(id, path, b) {
   if (b) b.disabled = true;
   const item = g.shelf?.items?.find((x) => x.id === id);
   let understand = false;
-  if (item?.trust === 'community') understand = window.confirm(t('I understand nobody at Sara has read this'));
+  if (item?.trust === 'community') understand = window.confirm(t('I understand nobody at {brand} has read this'));
   if (item?.trust === 'community' && !understand) {
     if (b) b.disabled = false;
     return;
@@ -619,7 +619,7 @@ export function mcpCard(r) {
     title: r.mode === 'update' ? t('Update the {name} tool server to {version}?', { name: r.name, version: r.version }) : t('Add the {name} tool server?', { name: r.name }),
     source: t('Tool server'),
     chips: [{ text: TRUST[r.trust]?.() ?? '' }, ...(r.tested?.length ? [{ text: t('tested on {list}', { list: r.tested.map((x) => ({ windows: 'Windows', macos: 'Mac', linux: 'Linux' })[x.os] ?? x.os).join(', ') }) }] : [])],
-    why: [t('From the Sara Store')],
+    why: [t('From the {brand} Store')],
     can: (r.changes ?? []).map((c, i) => ({ id: `c${i}`, text: c, risk: 'medium' })),
     added: (r.changes ?? []).map((_c, i) => `c${i}`),
     warn: r.guide ?? [],
@@ -704,7 +704,7 @@ export async function openMine(o = {}) {
     const line = el('div', 'stp-addon-head');
     line.append(el('strong', '', a.name), el('span', 'muted small', [KIND[a.kind]?.(), a.version, ORIGIN[a.origin]?.() ?? a.origin, a.trust ? TRUST[a.trust]?.() : ''].filter(Boolean).join(' · ')));
     row.append(line);
-    const status = a.state === 'blocked' ? t('{name} was pulled from the Sara Store: {reason} Sara switched it off. Nothing was deleted.', { name: a.name, reason: a.stateNote ?? '' }) : a.state === 'yanked' ? t('This version was pulled from the store: {reason}', { reason: a.stateNote ?? '' }) : a.state === 'removed-from-store' ? t('No longer in the store') : a.kind === 'mcp' ? (a.status === 'ready' ? (a.tools === 1 ? t('Running · 1 tool') : t('Running · {n} tools', { n: a.tools })) : a.status === 'disabled' ? t('Off') : t('Not running')) : a.status === 'installed' ? t('Installed') : a.status === 'disabled' ? t('Off') : String(a.status ?? '');
+    const status = a.state === 'blocked' ? t('{name} was pulled from the {brand} Store: {reason} {brand} switched it off. Nothing was deleted.', { name: a.name, reason: a.stateNote ?? '' }) : a.state === 'yanked' ? t('This version was pulled from the store: {reason}', { reason: a.stateNote ?? '' }) : a.state === 'removed-from-store' ? t('No longer in the store') : a.kind === 'mcp' ? (a.status === 'ready' ? (a.tools === 1 ? t('Running · 1 tool') : t('Running · {n} tools', { n: a.tools })) : a.status === 'disabled' ? t('Off') : t('Not running')) : a.status === 'installed' ? t('Installed') : a.status === 'disabled' ? t('Off') : String(a.status ?? '');
     row.append(el('p', a.state === 'blocked' || a.state === 'yanked' ? 'skl-warn small' : 'muted small', status));
     const acts = el('div', 'stp-addon-acts');
     if (a.installHeld) row.append(el('p', 'skl-warn small', t(a.installHeld)));
@@ -718,7 +718,7 @@ export async function openMine(o = {}) {
     if (a.kind === 'plugin' && a.item && a.auto !== undefined) acts.append(autoSwitch(t('Update by itself'), a.auto, (on) => ({ item: a.item, on }), 'au-item'));
     if (a.item) acts.append(btn(t('Report this'), 'ghost', () => openReport(a.item, a.version)));
     if (a.item && a.state === 'blocked') acts.append(btn(t('Switch it on anyway'), 'ghost', (b) => {
-      if (window.confirm(t('The Sara team found a serious problem with this add-on. Switch it on anyway?'))) void storeAct('override', a.item, b, { confirm: true });
+      if (window.confirm(t('The {brand} team found a serious problem with this add-on. Switch it on anyway?'))) void storeAct('override', a.item, b, { confirm: true });
     }));
     if (a.item && a.origin !== 'candidate' && a.installHeldCode !== 'association') acts.append(btn(t('Remove'), 'ghost danger', (b) => {
       if (window.confirm(t('Remove {name}? Its settings and saved data go too.', { name: a.name }))) void storeAct('remove', a.item, b);
@@ -752,7 +752,7 @@ function autoSwitch(label, on, body, cls) {
 const AUTO_OUTCOME = { updated: () => t('updated'), asked: () => t('needs your OK'), 'rolled-back': () => t('went back'), failed: () => t('failed') };
 function autoUpdateBox(au = { all: false, last: [] }) {
   const box = el('div', 'au-box');
-  const head = autoSwitch(t('Update my Sara Store plugins by themselves'), au.all, (on) => ({ all: on }), 'au-all');
+  const head = autoSwitch(t('Update my {brand} Store plugins by themselves'), au.all, (on) => ({ all: on }), 'au-all');
   head.append(' ', tipBtn(t('Off by default. Once a day Sara checks the signed Store list, installs a newer version, checks it starts, and puts the old one back if it does not. An update that asks for more permissions always waits for you.')));
   box.append(head);
   for (const o of au.last ?? []) box.append(el('p', 'muted small', `${o.name} ${o.from} → ${o.to}: ${AUTO_OUTCOME[o.outcome]?.() ?? o.outcome} (${new Date(o.at).toLocaleDateString()})`));
@@ -784,7 +784,7 @@ export function openReport(item, version) {
   }
   const what = el('label', 'stp-field');
   const wh = el('span', '', t("What's wrong?"));
-  wh.append(' ', tipBtn(t('Pick the closest. The Sara team reads every report; for something bad or sneaky they can hold the add-on at once.')));
+  wh.append(' ', tipBtn(t('Pick the closest. The {brand} team reads every report; for something bad or sneaky they can hold the add-on at once.')));
   what.append(wh, sel);
   const text = el('textarea');
   text.id = 'stp-text';
@@ -820,11 +820,11 @@ export function openReport(item, version) {
       preview.textContent = err.message;
     }
   });
-  const sendB = btn(t('Send to the Sara team'), '', async (b) => {
+  const sendB = btn(t('Send to the {brand} team'), '', async (b) => {
     b.disabled = true;
     try {
       const r = await api('/store/report', { method: 'POST', body: { item, version, reason: sel.value, text: text.value, contact: mail.value, log: logBox.checked } });
-      panel(t('Report this'), [el('p', 'skl-note', t('Sent. Report {id}. Thank you: the Sara team reads every report.', { id: r.report }))], { push: false });
+      panel(t('Report this'), [el('p', 'skl-note', t('Sent. Report {id}. Thank you: the {brand} team reads every report.', { id: r.report }))], { push: false });
     } catch (err) {
       say(err.message);
     } finally {
@@ -862,7 +862,7 @@ export async function openSubmit() {
   path.autocomplete = 'off';
   const pl = el('label', 'stp-field');
   const ph = el('span', '', t('Where is it? A folder on this server'));
-  ph.append(' ', tipBtn(t('The full path of the folder on the server Sara runs on. Or choose a .zip of the folder below.')));
+  ph.append(' ', tipBtn(t('The full path of the folder on the server {brand} runs on. Or choose a .zip of the folder below.')));
   pl.append(ph, path);
   const file = el('input');
   file.type = 'file';
@@ -943,10 +943,10 @@ function showReport(out, r, key) {
       return row;
     };
     const keyLine = el('p', 'muted small', key ? t('Your author key: {key}', { key }) : t('Sara makes your author key when you send this.'));
-    keyLine.append(' ', tipBtn(t('Signs what you send us, so only you can send updates to your add-ons. It stays in this Sara’s vault and in its backups. Lose it, and write to us to move your add-ons.')));
+    keyLine.append(' ', tipBtn(t('Signs what you send us, so only you can send updates to your add-ons. It stays in this {brand}’s vault and in its backups. Lose it, and write to us to move your add-ons.')));
     const sent = el('ul', 'muted small');
-    for (const s of [t('the package and this report'), t('the name shown on the store, and the email if you add one'), t('your author key’s public half'), t('this Sara’s install id, version and system (for the limits and My submissions)')]) sent.append(el('li', '', s));
-    const sendB = btn(t('Send to the Sara team'), '', async (b) => {
+    for (const s of [t('the package and this report'), t('the name shown on the store, and the email if you add one'), t('your author key’s public half'), t('this {brand}’s install id, version and system (for the limits and My submissions)')]) sent.append(el('li', '', s));
+    const sendB = btn(t('Send to the {brand} team'), '', async (b) => {
       if (!$('#stp-rights').checked || !$('#stp-rules').checked) return say(t('Tick both boxes first.'));
       b.disabled = true;
       say(t('Sending…'));
@@ -993,7 +993,7 @@ const STATE_WORDS = {
   'changes-asked': () => t('The team asked for changes'),
   approved: () => t('Approved: goes out with the next store list'),
   rejected: () => t('Not listed'),
-  published: () => t('In the Sara Store'),
+  published: () => t('In the {brand} Store'),
   yanked: () => t('Pulled from the store'),
   blocked: () => t('Blocked'),
   removed: () => t('Removed'),
@@ -1006,10 +1006,10 @@ async function openSub(sub) {
     say(err.message);
     return;
   }
-  const nodes = [el('p', r.status === 'published' ? 'skl-note' : 'muted', r.status === 'published' ? t('{item} {version} is in the Sara Store.', { item: r.item, version: r.version }) : STATE_WORDS[r.status]?.() ?? r.status)];
+  const nodes = [el('p', r.status === 'published' ? 'skl-note' : 'muted', r.status === 'published' ? t('{item} {version} is in the {brand} Store.', { item: r.item, version: r.version }) : STATE_WORDS[r.status]?.() ?? r.status)];
   for (const m of r.messages ?? []) {
     const p = el('div', `stp-msg ${m.from === 'team' ? 'team' : 'you'}`);
-    p.append(el('strong', 'small', m.from === 'team' ? (m.name ? t('{name} from the Sara team', { name: m.name }) : t('The Sara team')) : t('You')), el('p', 'small', m.text));
+    p.append(el('strong', 'small', m.from === 'team' ? (m.name ? t('{name} from the {brand} team', { name: m.name }) : t('The {brand} team')) : t('You')), el('p', 'small', m.text));
     nodes.push(p);
   }
   const text = el('textarea');
@@ -1018,7 +1018,7 @@ async function openSub(sub) {
   text.maxLength = 4000;
   const rl = el('label', 'stp-field');
   const rh = el('span', '', t('Reply'));
-  rh.append(' ', tipBtn(t('Your answer to the Sara team about this submission. Keys and passwords are taken out before it is sent.')));
+  rh.append(' ', tipBtn(t('Your answer to the {brand} team about this submission. Keys and passwords are taken out before it is sent.')));
   rl.append(rh, text);
   nodes.push(rl, btn(t('Send'), '', async (b) => {
     b.disabled = true;

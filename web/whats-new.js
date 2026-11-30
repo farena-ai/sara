@@ -83,7 +83,7 @@ function render(fromHelp) {
   lastFromHelp = Boolean(fromHelp);
   $('#wn-title').textContent = t("What's new in {version}", { version: view.version });
   $('#wn-lead').textContent = !fromHelp && view.show && view.seen
-    ? t('Sara was updated. Here is what changed since {version}, in plain words.', { version: view.seen })
+    ? t('{brand} was updated. Here is what changed since {version}, in plain words.', { version: view.seen })
     : t('The newest changes, in plain words. Show me opens the place it lives.');
   $('#wn-list').replaceChildren(
     ...view.releases.map((r) => {

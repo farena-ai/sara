@@ -76,7 +76,7 @@ export function failWords(code, t) {
     pull: { text: t('Ollama could not download the model. Press Continue to try again; what was downloaded is kept.'), retry: true },
     busy: { text: t('Another model download is running. Wait until it is finished, then press Continue.'), retry: true },
     private: { text: t('"Nothing leaves this computer" is on, so nothing can be downloaded. Turn it off for the download, or use a model you already have.'), retry: false },
-    interrupted: { text: t('The setup stopped when Sara closed. Press Continue: it goes on where it left off.'), retry: true },
+    interrupted: { text: t('The setup stopped when {brand} closed. Press Continue: it goes on where it left off.'), retry: true },
     unknown: { text: t('Something went wrong. Press Continue to try again, or use a cloud model for now.'), retry: true },
   };
   return w[code] ?? w.unknown;

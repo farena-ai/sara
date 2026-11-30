@@ -3,6 +3,7 @@
 //   companion's name with a noreply address that can't reach anybody).
 // - The pull-request helper drafts a title and body from the branch's commit subjects and diff
 //   stat; opening it goes through the GitHub connection and needs the owner's OK.
+import { DEFAULT_IDENTITY } from './identity.ts';
 
 export interface CoAuthor {
   on: boolean;
@@ -27,7 +28,7 @@ const slug = (name: string) =>
 
 /** The co-author her commits name: the owner's choice, else the companion with a noreply address. */
 export function coAuthorOf(saved: Partial<CoAuthor> | undefined, companion: string): CoAuthor {
-  const name = cleanName(saved?.name) || cleanName(companion) || 'Sara';
+  const name = cleanName(saved?.name) || cleanName(companion) || DEFAULT_IDENTITY.name;
   const email = saved?.email && EMAIL.test(saved.email) ? saved.email : `${slug(name)}@noreply.sara.invalid`;
   return { on: saved?.on !== false, name, email };
 }
@@ -81,6 +82,6 @@ export function draftPullRequest(i: PrDraftInput): { title: string; body: string
   const lines = ['## Summary', '', i.task?.trim() || (commits.length === 1 ? commits[0] : `Changes from ${i.branch} into ${i.base}.`), ''];
   if (commits.length) lines.push('## Commits', '', ...commits.slice(0, 50).map((c) => `- ${c}`), ...(commits.length > 50 ? [`- … and ${commits.length - 50} more`] : []), '');
   if (i.stat.trim()) lines.push('## Files changed', '', '```', i.stat.trim().split('\n').slice(0, 60).join('\n'), '```', '');
-  lines.push(`_Drafted by ${cleanName(i.by) || 'Sara'} from the branch; please review before merging._`);
+  lines.push(`_Drafted by ${cleanName(i.by) || DEFAULT_IDENTITY.name} from the branch; please review before merging._`);
   return { title, body: lines.join('\n') };
 }

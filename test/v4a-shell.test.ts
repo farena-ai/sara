@@ -168,8 +168,10 @@ test('V4a name: her chosen name everywhere she is named (header, sidebar, compos
   assert.deepEqual(bad, []);
   // V4a's own wording names her through t() (or says "she"), never a fixed name.
   assert.doesNotMatch(web('v4.js').replace(/^\s*\/\/.*$/gm, ''), /'[^'\n]*\bSara\b[^'\n]*'/);
-  // The product's palette name "Sara Classic" is not her name: a renamed companion keeps it.
-  assert.ok(raw.includes(`'#ap-palette option[value="classic"]'`) && raw.includes(`'.ap-pal[data-pal="classic"] .ap-pal-name'`) && raw.includes(`'#v1-classic'`));
+  // The product's palette name "{brand} Classic" is not her name: written {brand}, it keeps the product's
+  // name after a rename (T106), so it no longer needs to be raw markup.
+  assert.match(html, /<option value="classic">\{brand\} Classic<\/option>/);
+  assert.ok(!raw.includes(`'#v1-classic'`));
   // V4b's mount points for her orb exist, empty, where the name and her face are.
   // The strip wordmark keeps V4a's mount; the sidebar brand and the header face use V4b's (merged in V4c).
   assert.match(html, /<span class="v4-orb" data-orb-size="18"><\/span>/);

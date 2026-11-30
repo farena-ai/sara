@@ -10,6 +10,7 @@ import { fmtMoney, toCents } from '../biz/money.ts';
 import { addDays, localDay, morningOf } from '../biz/store.ts';
 import { postAlert } from '../destinations.ts';
 import { en, trOwner } from '../i18n.ts';
+import { toIdentity } from '../identity.ts';
 import type { InboxMail } from '../inbox/classify.ts';
 import { complete } from '../life.ts';
 import { BUDGET_CATEGORIES, cleanBudgetCategory, findSubscriptions, monthPeriod, NOT_SPENDING, summarize, type Tx } from './budget.ts';
@@ -32,7 +33,8 @@ export const TRACKING_ONLY = en('Tracking only: Sara never logs in to a bank, pa
 type Row = Record<string, unknown>;
 const tz = (app: AppContext) => app.settings.get().timeZone;
 const todayOf = (app: AppContext) => localDay(app.now(), tz(app));
-const T = (app: AppContext, s: string, p?: Record<string, unknown>) => trOwner(s, app.settings.get(), p);
+// Her name in what she posts (alerts stay in the chat as written).
+const T = (app: AppContext, s: string, p?: Record<string, unknown>) => trOwner(s, app.settings.get(), p, toIdentity(app.persona?.name, app.persona?.pronouns));
 const clip = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 
 // ---------------------------------------------------------------- preferences

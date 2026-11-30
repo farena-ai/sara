@@ -140,7 +140,7 @@ export function checkListing(l: Listing, env: CheckEnv = {}): CheckResult {
   const toolCheck = (names: string[]) => {
     for (const n of names) {
       if (hard(n)) no(en('It asks for {tool}, a tool shared items may never use.'), { tool: n });
-      else if (env.tools && !env.tools.has(n)) no(en('It needs the tool {tool}, which this Sara doesn’t have.'), { tool: n });
+      else if (env.tools && !env.tools.has(n)) no(en('It needs the tool {tool}, which this {brand} doesn’t have.'), { tool: n });
     }
   };
   toolCheck(perms.tools);
@@ -174,7 +174,7 @@ export function checkListing(l: Listing, env: CheckEnv = {}): CheckResult {
     }
     case 'team': {
       const plan = (payload.plan ?? {}) as { roles?: { name?: unknown; tools?: unknown; computer?: unknown }[] };
-      if (payload.kind !== 'sara-team-recipe' || !Array.isArray(plan.roles) || !plan.roles.length) no(en('This is not a Sara team recipe.'));
+      if (payload.kind !== 'sara-team-recipe' || !Array.isArray(plan.roles) || !plan.roles.length) no(en('This is not a {brand} team recipe.'));
       for (const r of plan.roles ?? []) {
         if (r?.computer === true) no(en('A helper would use the computer. Shared team recipes never do.'));
         toolCheck(Array.isArray(r?.tools) ? r.tools.map(String) : []);
@@ -185,16 +185,16 @@ export function checkListing(l: Listing, env: CheckEnv = {}): CheckResult {
     case 'worker': {
       // V3.3 (docs/design/V3WORKFORCE.md): a worker bundle (src/workers.ts) without memories; hired paused.
       const ws = Array.isArray(payload.workers) ? (payload.workers as Record<string, unknown>[]) : [];
-      if (payload.kind !== 'sara-worker-bundle' || !ws.length || ws.length > 12) no(en('This is not a Sara worker.'));
+      if (payload.kind !== 'sara-worker-bundle' || !ws.length || ws.length > 12) no(en('This is not a {brand} worker.'));
       const nf = new Intl.NumberFormat('en-US');
       for (const w of ws) {
         const wn = clip(w?.name, 40);
-        if (!wn) no(en('This is not a Sara worker.'));
+        if (!wn) no(en('This is not a {brand} worker.'));
         if (w?.memories !== undefined) no(en('A shared worker never brings memories (the results of its old jobs).'));
         const groups = Array.isArray(w?.toolGroups) ? w.toolGroups.map(String) : [];
         for (const g of groups) {
           if (g === 'shell' || g === 'agent') no(en('{name} may run commands or hand work to a coding agent. Shared workers never do.'), { name: wn });
-          else if (!SHARED_GROUPS.has(g)) no(en('{name} asks for a kind of tool this Sara doesn’t know.'), { name: wn });
+          else if (!SHARED_GROUPS.has(g)) no(en('{name} asks for a kind of tool this {brand} doesn’t know.'), { name: wn });
         }
         const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : d);
         does.push({ t: en('{name}: {tokens} tokens a day, up to {minutes} minutes a job; it may: {groups}.'), p: { name: wn, tokens: nf.format(num(w?.dailyTokens, 200_000)), minutes: num(w?.timeLimitMin, 30), groups: groups.join(', ') || 'read' } });
@@ -204,8 +204,8 @@ export function checkListing(l: Listing, env: CheckEnv = {}): CheckResult {
     }
     case 'addon': {
       const id = String(payload.storeId ?? '');
-      if (Object.keys(payload).some((k) => k !== 'storeId') || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(id)) no(en('An add-on is shared only as a link to the Sara Store.'));
-      else if (env.storeIds && !env.storeIds.has(id)) no(en('The add-on {id} isn’t in this Sara’s Store list. Check the Store first (Get more).'), { id });
+      if (Object.keys(payload).some((k) => k !== 'storeId') || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(id)) no(en('An add-on is shared only as a link to the {brand} Store.'));
+      else if (env.storeIds && !env.storeIds.has(id)) no(en('The add-on {id} isn’t in this {brand}’s Store list. Check the Store first (Get more).'), { id });
       does.push({ t: en('Opens the add-on {id} in Get more, where the Store shows its own review card. Nothing is installed from here.'), p: { id } });
       break;
     }

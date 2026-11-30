@@ -202,16 +202,16 @@ export function createStoreRoutes(ctx: RouteCtx): RouteHandler {
       return shelfView(client, { saraVersion, installs: app.storeInstalls, plugins: app.pluginManager, ...settings(), adultAny: adultAny(), lang: ownerLang() });
     };
     const installer = () => {
-      if (!client || !app.storeInstalls) throw new HttpError(404, en('The Sara Store is not available here.'));
+      if (!client || !app.storeInstalls) throw new HttpError(404, en('The {brand} Store is not available here.'));
       const packs = packInstallerFor(ctx);
       return new StoreInstaller({ app, client, installs: app.storeInstalls, ...(app.pluginManager ? { plugins: app.pluginManager } : {}), ...(packs ? { packs } : {}), programs: prereqService(app) });
     };
     const url = new URL(req.url ?? '/', 'http://x');
     const desk = () => {
       const hub = app.hub;
-      if (!hub) throw new HttpError(404, en('The Sara Store is not available here.'));
+      if (!hub) throw new HttpError(404, en('The {brand} Store is not available here.'));
       const why = ticketBlocked(hub);
-      if (why === 'private') throw new HttpError(409, en('Private local mode is on, so the Sara Store is off. Your add-ons keep working.'), { code: 'private' });
+      if (why === 'private') throw new HttpError(409, en('Private local mode is on, so the {brand} Store is off. Your add-ons keep working.'), { code: 'private' });
       if (why) throw new HttpError(503, "Our desk isn't answering right now. Try again later.", { code: why, deskDown: true });
       return hub;
     };
@@ -219,11 +219,11 @@ export function createStoreRoutes(ctx: RouteCtx): RouteHandler {
     const db = () => app.storeInstalls?.db ?? app.store.db;
 
     // Private local mode: nothing from the store is fetched, installed or sent (§8.1); reads show the line.
-    if (method !== 'GET' && privateLocalOn() && !(b === 'notices' || b === 'settings' || b === 'pack')) throw new HttpError(409, en('Private local mode is on, so the Sara Store is off. Your add-ons keep working.'), { code: 'private' });
+    if (method !== 'GET' && privateLocalOn() && !(b === 'notices' || b === 'settings' || b === 'pack')) throw new HttpError(409, en('Private local mode is on, so the {brand} Store is off. Your add-ons keep working.'), { code: 'private' });
     if (!b && method === 'GET') return send(res, 200, view());
     if (b === 'check' && !c && method === 'POST') {
       await readJson(req).catch(() => undefined);
-      if (!client) throw new HttpError(404, en('The Sara Store is not available here.'));
+      if (!client) throw new HttpError(404, en('The {brand} Store is not available here.'));
       const r = await client.check();
       return send(res, 200, { result: r, store: view() });
     }

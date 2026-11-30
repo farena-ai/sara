@@ -321,7 +321,7 @@ test('page, service worker, strings and docs', () => {
   assert.match(app, /refreshBadge/);
   for (const lang of ['es', 'fr', 'de', 'pt-BR', 'it']) {
     const tr = JSON.parse(read('web', 'i18n', `${lang}.json`)) as Record<string, string>;
-    for (const k of ['iPhone Shortcuts', 'Make a token', 'Add Sara to your Home Screen', 'Waiting for you in Sara: {n}']) assert.ok(tr[k], `${lang}: ${k}`);
+    for (const k of ['iPhone Shortcuts', 'Make a token', 'Add {brand} to your Home Screen', 'Waiting for you in {brand}: {n}']) assert.ok(tr[k], `${lang}: ${k}`);
   }
   const doc = read('docs', 'IPHONE.md');
   assert.match(doc, /Import Questions|import questions/i);

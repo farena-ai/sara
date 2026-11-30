@@ -281,7 +281,7 @@ async function startCamera() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false });
   } catch {
-    status(t("The camera didn't start. Allow the camera for Sara, or use Add photos."));
+    status(t("The camera didn't start. Allow the camera for {brand}, or use Add photos."));
     return;
   }
   const v = $('#scan-video');

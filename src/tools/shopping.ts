@@ -6,6 +6,7 @@
 // household members) and never in private chats (they reach outside; chat.ts OFFSERVER_TOOL).
 import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext } from '../chat.ts';
+import { DEFAULT_IDENTITY } from '../identity.ts';
 import { searchConfig } from '../integrations.ts';
 import { formatLocal } from '../planner.ts';
 import { FIND, findProduct, formatFind, type FindResult, type PageLoad } from '../shopping/find.ts';
@@ -166,7 +167,7 @@ export async function applyBrowserChecks(r: FindResult, todo: FindResult['couldN
 export async function checkViaMyBrowser(app: AppContext, url: string, o: { owner: string; task: string; what?: string; signal?: AbortSignal }): Promise<BrowserCheck & { notNow?: boolean }> {
   const { device, why } = myBrowserDevice(app.hands, o.owner);
   if (!device || !app.hands) return { ok: false, reason: why ?? 'no computer', notNow: true };
-  const port = handsBrowserPort(app.hands, device, { owner: o.owner, task: o.task, ...(o.signal ? { signal: o.signal } : {}), who: app.persona?.name ?? 'Sara' });
+  const port = handsBrowserPort(app.hands, device, { owner: o.owner, task: o.task, ...(o.signal ? { signal: o.signal } : {}), who: app.persona?.name || DEFAULT_IDENTITY.name });
   try {
     return await checkInMyBrowser(port, url, { ...(o.what ? { what: o.what } : {}), leaveOpen: (app.myDetails ?? myDetailsFor(app.store.db)).leaveStoreTab() });
   } catch (err) {

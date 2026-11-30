@@ -3,6 +3,7 @@
  * (src/chat.ts TurnHooks), built once per turn. Moved out of runTurnInner unchanged.
  */
 import { privateLocalOn } from './net-guard.ts';
+import { gitAuthorName } from './identity.ts';
 import { onThisComputer } from './private-local.ts';
 import { type Provider } from './providers/types.ts';
 import { isWorkChannel, isVoiceRoomChannel } from './safety.ts';
@@ -145,7 +146,7 @@ export function turnHooks(app: AppContext, conv: Conversation, opts: TurnOptions
   // Phase 80 (harness M5): risky commands in coding conversations try a throwaway copy first. The
   // hook only plans the try; the approval point below runs it after the plan check's stop and any
   // OK needed first, so approvals, 'never', the plan check and the budget all still apply.
-  const gitName = app.persona.name && app.persona.name !== 'Sara' ? app.persona.name : undefined;
+  const gitName = gitAuthorName(app.persona.name);
   const sandboxHook: TurnHooks | undefined =
     app.sandboxGate && conv.mode === 'coding' && !opts.group && !conv.partner && !opts.editor
       ? {

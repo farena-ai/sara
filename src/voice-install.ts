@@ -208,7 +208,7 @@ export async function downloadPinned(url: string, sha256: string, dest: string, 
   }
   if (hash.digest('hex') !== sha256) {
     rmSync(dest, { force: true });
-    throw new VoiceInstallError('checksum', en("The download didn't match what Sara expects, so it wasn't kept. Try again later."));
+    throw new VoiceInstallError('checksum', en("The download didn't match what {brand} expects, so it wasn't kept. Try again later."));
   }
 }
 

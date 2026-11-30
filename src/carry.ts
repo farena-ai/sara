@@ -163,7 +163,7 @@ export function addTarget(app: AppContext, b: Record<string, unknown>): CarryTar
   if (t.kind === 'folder') t.path = checkFolder(b.path);
   else {
     const link = String(b.link ?? '');
-    if (!app.messages?.peer(link)) throw new CarryHttp(400, en('Pick a linked Sara (Messages → link a server first).'));
+    if (!app.messages?.peer(link)) throw new CarryHttp(400, en('Pick a linked {brand} (Messages → link a server first).'));
     t.link = link;
   }
   if ((cur.targets ?? []).length >= 8) throw new CarryHttp(400, en('Up to 8 places to carry copies to.'));
@@ -234,7 +234,7 @@ async function carryOne(app: AppContext, t: CarryTarget, file: string, name: str
     if (t.kind === 'folder') {
       if (!t.path || !existsSync(t.path)) {
         patchTarget(app, t.id, { waiting: true, waitingSince: t.waitingSince ?? at });
-        throw new CarryHttp(409, en('The drive is not plugged in. Sara copies there as soon as it is back.'));
+        throw new CarryHttp(409, en('The drive is not plugged in. {brand} copies there as soon as it is back.'));
       }
       const dir = folderOf(t);
       mkdirSync(dir, { recursive: true });
@@ -316,8 +316,8 @@ async function peerCall(app: AppContext, link: string, op: string, payload: Reco
     throw new CarryHttp(502, en('The other server did not answer. Check its address and try again.'));
   }
   const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (res.status === 403) throw new CarryHttp(403, en("{name}'s Sara doesn't keep backups for you yet. Ask {name} to turn it on in Settings → Backups."), { name: p.name });
-  if (res.status === 413) throw new CarryHttp(413, en("{name}'s Sara has no room left for your backups."), { name: p.name });
+  if (res.status === 403) throw new CarryHttp(403, en("{name}'s {brand} doesn't keep backups for you yet. Ask {name} to turn it on in Settings → Backups."), { name: p.name });
+  if (res.status === 413) throw new CarryHttp(413, en("{name}'s {brand} has no room left for your backups."), { name: p.name });
   if (!res.ok) throw new CarryHttp(502, en('The other server did not answer. Check its address and try again.'));
   return j;
 }

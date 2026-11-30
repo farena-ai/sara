@@ -49,6 +49,7 @@ import { DesktopConsent, type DesktopPrompt } from './hands-desktop-consent.ts';
 import { CU5_OPS, CU6_OPS, DESKTOP_INPUT_OPS, TAB_OPS, TAB_SWITCH_OPS, TestDesktop } from './hands-desktop.ts';
 import { FILE_OPS, FileRuleError, listFiles, readTextFile, type FileAreas, type FileScope } from './hands-files.ts';
 import { applyAllowed, applyCardText, CheckupError, CU7_OPS, TestSystem, type CheckData } from './hands-checkup.ts';
+import { DEFAULT_IDENTITY } from './identity.ts';
 import { CAUGHT_KEEP_MS, cleanLoginName, defaultLoginName, LoginError, loginOrigin, SAVE_LOGIN_WARNING, siteMatches, TestVault, type ConsentAnswer, type ConsentRequest } from './hands-logins.ts';
 import { RUN_OPS, RUN_OPS_SET, RunDevice, RunRuleError, type RunDeviceOptions } from './hands-run.ts';
 import { managerName, ManagerError, MANAGER_IDS, type ManagerId, type ManagerSessions } from './hands-managers.ts';
@@ -573,6 +574,8 @@ export class HandsRef {
   #browserQueue: Promise<unknown> = Promise.resolve();
   readonly #answers = new Map<string, string>();
   readonly #running = new Map<string, AbortController>();
+  /** The companion's name the last request carried (her local cards name her). */
+  #who: string = DEFAULT_IDENTITY.name;
   readonly #lastFrameAt = { at: 0, hash: '' };
   #frameN = 0;
   /** Every op the server asked for (tests read it). */
@@ -871,7 +874,8 @@ export class HandsRef {
     if (INPUT_OPS.has(op) || DESKTOP_INPUT.has(op)) this.#acting.add(id);
     const what = typeof m.what === 'string' ? m.what.slice(0, 120) : '';
     // 3.4.x: the companion's name the request carries ("Fred is working").
-    const who = typeof m.who === 'string' && m.who.trim() ? m.who.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 40) : 'Sara';
+    const who = typeof m.who === 'string' && m.who.trim() ? m.who.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 40) : DEFAULT_IDENTITY.name;
+    this.#who = who;
     if (what && op !== 'c.ping') this.badge = this.paused ? this.badge : `${who} is working: ${what}`;
     const deadline = Math.min(Math.max(1000, Number(m.deadlineMs) || 30_000), WAITING.has(op) ? 600_000 : 120_000);
     const timer = setTimeout(() => ac.abort(new OpError('timeout', `Took longer than ${Math.round(deadline / 1000)} s.`)), deadline);
@@ -960,7 +964,7 @@ export class HandsRef {
       if (r.found !== true) throw new OpError(r.stale ? 'stale_view' : 'not_found', String(r.error ?? 'That is not on the page.'));
       if (r.disabled) throw new OpError('not_found', `${String(r.desc)} is disabled.`);
       if (r.covered) throw new OpError('not_found', `${String(r.desc)} is covered by ${String(r.covered)}: close that first.`);
-      await b.agent(t, 'mark', { x: r.x, y: r.y, box: r.box, label: 'Sara' }).catch(() => {});
+      await b.agent(t, 'mark', { x: r.x, y: r.y, box: r.box, label: this.#who }).catch(() => {});
       return r;
     };
     let extra: Record<string, unknown> = {};
@@ -987,7 +991,7 @@ export class HandsRef {
       case 'b.select': {
         const r = await b.agent<Record<string, unknown>>(t, 'choose', { ...tgtArgs, option: String(a.option ?? '') });
         if (r.error) throw new OpError(r.stale ? 'stale_view' : 'not_found', String(r.error));
-        await b.agent(t, 'mark', { x: r.x, y: r.y, label: 'Sara' }).catch(() => {});
+        await b.agent(t, 'mark', { x: r.x, y: r.y, label: this.#who }).catch(() => {});
         target = { desc: r.desc };
         extra = { selected: r.selected };
         break;
@@ -1075,7 +1079,7 @@ export class HandsRef {
       // The page itself must say the same origin (its main frame, right now).
       if (loginOrigin(String(f.origin ?? '')) !== origin) return { outcome: 'site_mismatch', tab: t.id };
       if (!f.pass) return { outcome: 'not_found', missing: 'fields', tab: t.id };
-      const label = 'Sara';
+      const label = this.#who;
       try {
         if (f.user && fill.username) {
           await b.agent(t, 'mark', { x: f.user.x, y: f.user.y, box: f.user.box, label }).catch(() => {});
@@ -1340,7 +1344,7 @@ export class HandsRef {
     }
     const signal = this.#running.get(id)?.signal;
     const windows = /win/i.test(sys.data.os);
-    const yes = this.opts.checkupConsent ? await this.opts.checkupConsent({ kind: ok.kind, target: ok.target, what: ok.what, text: applyCardText(ok.what, windows) }) : false;
+    const yes = this.opts.checkupConsent ? await this.opts.checkupConsent({ kind: ok.kind, target: ok.target, what: ok.what, text: applyCardText(ok.what, windows, this.#who) }) : false;
     this.ws?.send(JSON.stringify({ t: 'ev', kind: 'local_approval', op: 's.apply', allowed: yes }));
     if (signal?.aborted) throw new OpError('stopped', 'Stopped.');
     if (!yes) {

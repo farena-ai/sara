@@ -381,7 +381,7 @@ function recipesBox() {
     try {
       json = JSON.parse(await f.text());
     } catch {
-      return alert(t('This is not a Sara team recipe.'));
+      return alert(t('This is not a {brand} team recipe.'));
     }
     await recipeAct('import', 'POST', { recipe: json });
   });

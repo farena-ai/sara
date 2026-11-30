@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Her name and the app's name, kept apart, in 3.59
+
+If you renamed your companion, sentences about her now use her name and sentences about the app use the app's, everywhere:
+on the page, in notifications, chat apps, Siri, the wake phrase and her public card. Forget now also clears what she wrote
+about it in her own notes files.
+
 ## Check your model, chats never stored, in 3.58
 
 A model check-up in Settings: a couple of minutes of short tests on the model you picked, and a plain report of what it

@@ -5,6 +5,7 @@
 // companions), where she answers, your devices (Stop listening on any of them), Turn off everywhere,
 // and the owner's two server switches. A browser can't listen: it says so and points to the apps.
 import { serverText, t } from './naming.js';
+import { BRAND } from './identity.js';
 
 const $ = (sel) => document.querySelector(sel);
 function el(tag, cls, text) {
@@ -42,7 +43,7 @@ function native() {
 const PAUSE_WORDS = () => ({
   'server-off': t('Hey Sara is off on this server.'),
   'members-off': t('Hey Sara is off for members on this server.'),
-  disclosure: t('Read and accept the AI notice in Sara first.'),
+  disclosure: t('Read and accept the AI notice in {brand} first.'),
   'private-hearing': t('Paused while Nothing leaves this computer is on, because her hearing uses the internet. Install hearing on this computer (Settings → Voice) to keep it.'),
   'no-voice': t('Hey Sara needs her hearing and her voice: Settings → Voice.'),
   locked: t('Paused while the screen is locked.'),
@@ -50,13 +51,15 @@ const PAUSE_WORDS = () => ({
   battery: t('Paused to save battery.'),
   mic: t('Windows is blocking the microphone for desktop apps: Settings → Privacy & security → Microphone.'),
   hour: t('Paused for an hour.'),
-  offline: t('Paused: Sara’s server isn’t answering.'),
+  offline: t('Paused: {brand}’s server isn’t answering.'),
   pack: t('Needs the download first.'),
   quiet: t('Resting in your quiet hours.'),
   charging: t('Paused until the phone is charging.'),
-  open: t('Paused while Sara isn’t on the screen.'),
+  open: t('Paused while {brand} isn’t on the screen.'),
 });
-const STATE_WORDS = () => ({ off: t('Off'), asleep: t('Listening for “Hey Sara”'), woken: t('Listening…'), hearing: t('Listening…'), thinking: t('Thinking…'), speaking: t('Speaking'), paused: t('Paused') });
+/** The words that wake her now (her first phrase; the built-in one when none is saved), as said. */
+const phrase = () => data?.settings?.phrases?.[0]?.text || 'Hey Sara';
+const STATE_WORDS = () => ({ off: t('Off'), asleep: t('Listening for “{phrase}”', { phrase: phrase() }), woken: t('Listening…'), hearing: t('Listening…'), thinking: t('Thinking…'), speaking: t('Speaking'), paused: t('Paused') });
 
 let data = null;
 let dev = null;
@@ -75,7 +78,9 @@ function renderPhrases() {
   const names = new Map((data.companions ?? []).map((c) => [c.id, c.name]));
   for (const p of data.settings.phrases) {
     const row = el('div', 'wk-item');
-    row.append(el('span', 'wk-item-main', `“${p.text}” → ${names.get(p.companionId) ?? p.companionId}`));
+    const words = el('span', 'wk-item-main', `“${p.text}” → ${names.get(p.companionId) ?? p.companionId}`);
+    words.dataset.raw = '';
+    row.append(words);
     if (data.settings.phrases.length > 1)
       row.append(
         btn(t('Remove'), 'ghost', async () => {
@@ -89,6 +94,14 @@ function renderPhrases() {
   $('#wk-add').disabled = data.settings.phrases.length >= 4;
   $('#wk-lex-row').hidden = data.lexicon.installed;
   $('#wk-lexicon').hidden = data.member;
+  const note = $('#wk-builtin-note');
+  const b = data.builtIn;
+  note.hidden = !b?.why;
+  note.textContent = !b?.why
+    ? ''
+    : b.why === 'lexicon'
+      ? t('“{wanted}” needs the English word list on your server (Download below). Until then, “{phrase}” wakes her.', { wanted: b.wanted, phrase: b.phrase })
+      : t('The word list doesn’t know how “{wanted}” sounds, so “{phrase}” wakes her. Add other words below if you like.', { wanted: b.wanted, phrase: b.phrase });
   if (data.lexicon.state === 'downloading') $('#wk-lex-note').textContent = t('Downloading the word list…');
   else if (data.lexicon.error) $('#wk-lex-note').textContent = data.lexicon.error;
 }
@@ -128,12 +141,12 @@ async function renderThis() {
   if (!dev || dev.available === false) {
     $('#wk-app').hidden = true;
     $('#wk-no-app').hidden = false;
-    $('#wk-no-app').textContent = t('Update the Sara app on this device to use Hey Sara.');
+    $('#wk-no-app').textContent = t('Update the {brand} app on this device to use Hey Sara.');
     return;
   }
   const phone = n.kind === 'android';
   $('#wk-this-name').textContent = dev.label ?? '';
-  $('#wk-on-label').textContent = phone ? t('Listen for “Hey Sara” on this phone') : t('Listen for “Hey Sara” on this computer');
+  $('#wk-on-label').textContent = phone ? t('Listen for “{phrase}” on this phone', { phrase: phrase() }) : t('Listen for “{phrase}” on this computer', { phrase: phrase() });
   $('#wk-personal-label').textContent = phone ? t('This phone is just mine') : t('This computer is just mine');
   $('#wk-on').checked = Boolean(dev.on);
   $('#wk-pack').textContent = dev.pack?.installed ? t('The speech model is on this device (checked).') : t('Needs a {mb} MB download (speech model and engine, from the sherpa-onnx project).', { mb: String(dev.pack?.mb ?? 25) });
@@ -196,9 +209,9 @@ function wire() {
       const ok = window.confirm(
         [
           t('Before Sara listens:'),
-          t('While this is on, the microphone is open, and a small speech model on this device listens only for “Hey Sara” and “stop”.'),
-          t('Nothing you say is sent anywhere until you say “Hey Sara”. Then what you say next goes to your Sara server to be heard and answered, like a voice message.'),
-          t('You’ll see a dot on Sara’s icon whenever the microphone is open, and the system shows its microphone icon too.'),
+          t('While this is on, the microphone is open, and a small speech model on this device listens only for “{phrase}” and “stop”.', { phrase: phrase() }),
+          t('Nothing you say is sent anywhere until you say “{phrase}”. Then what you say next goes to your {brand} server to be heard and answered, like a voice message.', { phrase: phrase(), brand: BRAND }),
+          t('You’ll see a dot on {brand}’s icon whenever the microphone is open, and the system shows its microphone icon too.'),
           t('Say “stop”, press Esc, or choose Pause at any time.'),
           t('Download: {mb} MB from the sherpa-onnx project (Apache-2.0), checked before use.', { mb: String(dev?.pack?.mb ?? 25) }),
         ].join('\n\n'),
@@ -216,7 +229,7 @@ function wire() {
   $('#wk-try').addEventListener('click', async () => {
     const n = native();
     if (!n) return;
-    $('#wk-try-out').textContent = t('Listening for 20 seconds… say “Hey Sara”.');
+    $('#wk-try-out').textContent = t('Listening for 20 seconds… say “{phrase}”.', { phrase: phrase() });
     try {
       const r = await n.call('try');
       const hits = r?.hits ?? [];
@@ -384,7 +397,7 @@ export function renderStreamInstall(v) {
     : st.linux && !st.installed
       ? t('On Linux run: sudo ./deploy/install-voice.sh --streaming')
       : st.installed
-        ? t('Needs the loaded-engine helper: update Sara, or on Linux run install-voice.sh again.')
+        ? t('Needs the loaded-engine helper: update {brand}, or on Linux run install-voice.sh again.')
         : j?.state === 'failed'
           ? serverText(j, '')
           : t('About {mb} MB.', { mb: String(st.mb ?? 105) });

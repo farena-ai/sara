@@ -160,7 +160,7 @@ function side() {
 function intro(box, builtin) {
   box.replaceChildren(setupCard('matrix', {
     builtin,
-    missing: t("Matrix doesn't come with this copy of Sara."),
+    missing: t("Matrix doesn't come with this copy of {brand}."),
     onStart: async () => {
       localStorage.setItem('mx-terms', new Date().toISOString());
       await startFirstParty('matrix', box, { name: 'Matrix', reach: t("It can reach her Matrix server and the rooms she is invited to; nothing else."), reviewCard, full: addBuiltin, done: load });
@@ -214,7 +214,7 @@ function summary() {
       b.disabled = false;
     }),
     btn(t('Log her out'), 'ghost', async (b) => {
-      if (!confirm(t('Log her out of Matrix? Her login key is ended at her server and removed from Sara.'))) return;
+      if (!confirm(t('Log her out of Matrix? Her login key is ended at her server and removed from {brand}.'))) return;
       b.disabled = true;
       await api('/plugins/matrix/fix', { method: 'POST', body: { companion, fix: 'logout' } }).catch(() => undefined);
       await load();

@@ -16,7 +16,7 @@ async function bodyOf(req: IncomingMessage): Promise<Record<string, unknown>> {
 
 /** The fix steps the card shows when she can't see every message (§7.12). */
 export const TELEGRAM_FIX = 'To read every message, turn privacy mode off in @BotFather (/setprivacy → Disable), then remove her from the group and add her again — or make her a group admin.';
-export const DISCORD_NOTE = "Reading every message uses Discord's Message Content Intent, which Sara already needs. It's a switch in the Developer Portal for bots in fewer than 100 servers; bigger, verified bots need Discord's approval.";
+export const DISCORD_NOTE = "Reading every message uses Discord's Message Content Intent, which {brand} already needs. It's a switch in the Developer Portal for bots in fewer than 100 servers; bigger, verified bots need Discord's approval.";
 
 export function createRoomRoutes(ctx: RouteCtx): RouteHandler {
   const { app, opts } = ctx;

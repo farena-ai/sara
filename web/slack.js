@@ -40,7 +40,7 @@ export const DIAG = {
 export function appManifest(name = 'Sara') {
   const n = String(name || 'Sara').slice(0, 35);
   return {
-    display_information: { name: n, description: t('Your companion from Sara, in Slack.').slice(0, 120), background_color: '#2b2d42' },
+    display_information: { name: n, description: t('Your companion from {brand}, in Slack.').slice(0, 120), background_color: '#2b2d42' },
     features: {
       app_home: { home_tab_enabled: false, messages_tab_enabled: true, messages_tab_read_only_enabled: false },
       bot_user: { display_name: n, always_online: true },
@@ -86,7 +86,7 @@ function stepBody(id) {
   if (id === 'app') {
     const json = JSON.stringify(appManifest(view.herName), null, 2);
     const head = el('span', 'plg-field-name');
-    head.append(el('span', '', t('The app manifest')), tip(t('Paste it at api.slack.com when you create the app. It turns on Socket Mode, so Slack needs no address for Sara, and asks only for what she uses: her DMs, mentions, files and the /sara command.')));
+    head.append(el('span', '', t('The app manifest')), tip(t('Paste it at api.slack.com when you create the app. It turns on Socket Mode, so Slack needs no address for {brand}, and asks only for what she uses: her DMs, mentions, files and the /sara command.')));
     body.append(head, el('pre', 'lsk-pre wa-mono', json), btn(t('Copy the manifest'), 'ghost', async (b) => {
       await globalThis.navigator?.clipboard?.writeText(json).catch(() => undefined);
       b.textContent = t('Copied');
@@ -158,7 +158,7 @@ function side() {
 function intro(box, builtin) {
   box.replaceChildren(setupCard('slack', {
     builtin,
-    missing: t("Slack doesn't come with this copy of Sara."),
+    missing: t("Slack doesn't come with this copy of {brand}."),
     onStart: async () => {
       await startFirstParty('slack', box, { name: 'Slack', reach: t('It can reach slack.com only: her messages, the files in them and the channels she is in.'), reviewCard, full: addBuiltin, done: load });
     },
@@ -192,7 +192,7 @@ function summary() {
   row.append(
     btn(t('Test'), '', () => test(out)),
     btn(t('Disconnect'), 'ghost', async (b) => {
-      if (!confirm(t('Disconnect Slack? Her bot token is revoked at Slack and both tokens are removed from Sara.'))) return;
+      if (!confirm(t('Disconnect Slack? Her bot token is revoked at Slack and both tokens are removed from {brand}.'))) return;
       b.disabled = true;
       await api('/plugins/slack/fix', { method: 'POST', body: { companion, fix: 'logout' } }).catch(() => undefined);
       await load();

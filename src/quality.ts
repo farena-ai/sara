@@ -108,7 +108,7 @@ export function qualityTips(r: Pick<QualityReport, 'failed' | 'slow' | 'empty' |
   if (r.slow > 0 || slowModel || r.fallbacks > 2) tips.push(en('Some replies were slow. Auto (Settings → Models & usage) picks a faster model per job and hands over when one is slow.'));
   if (r.empty > 0) tips.push(en('A model returned empty replies. Pick another for that job, or use Auto so the next model answers.'));
   if (r.failed > 0 && !slowModel && r.empty === 0) tips.push(en('Open a failed chat to see what went wrong; Fix it on the error often has the answer.'));
-  if (r.refused > 0) tips.push(en('Desktop actions were refused or not approved in time. Check Computer use in the Sara app on that computer.'));
+  if (r.refused > 0) tips.push(en('Desktop actions were refused or not approved in time. Check Computer use in the {brand} app on that computer.'));
   if (r.stale > 0) tips.push(en('Some desktop actions found the window had changed. Leave the window still while she works on it.'));
   if (r.unverified > 0) tips.push(en('Some changes could not be checked afterwards. Open those chats and confirm the result.'));
   if (!tips.length) tips.push(en('Nothing to fix this week.'));

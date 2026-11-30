@@ -20,6 +20,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { cheapCall } from './cheap.ts';
 import type { AppContext, ChatEvent } from './chat.ts';
 import { en, trOwner } from './i18n.ts';
+import { DEFAULT_IDENTITY } from './identity.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { voiceMayApprove } from './phone-actions.ts';
 import { audioToUlaw, FRAME_BYTES, frameLevel, frames, ulawToWav } from './phone-audio.ts';
@@ -724,7 +725,7 @@ export class PhoneCalls {
   #session(call: PhoneCall, provider: TelephonyProvider, io: Pick<SessionOptions, 'sendAudio' | 'sendMark' | 'sendClear'>): CallSession {
     const s = this.settings();
     const T = (x: string, p?: Record<string, unknown>) => this.#T(x, p);
-    const her = this.#app.persona.name || 'Sara';
+    const her = this.#app.persona.name || DEFAULT_IDENTITY.name;
     const owner = this.#app.settings.get().ownerName?.trim() || T(en('the person I work for'));
     this.#set(call.id, { status: 'live' });
     const opening =
@@ -836,7 +837,7 @@ export class PhoneCalls {
         cap: { runs: 200 },
         timeoutMs: 20_000,
         messages: [
-          { role: 'system', content: `You are ${app.persona.name || 'Sara'}, an AI assistant on a phone call for ${owner}, with someone who is not ${owner}. ${call.mode === 'contact' ? `${call.name || 'Someone'} (a person ${owner} trusts) called; answer simply and take any message for ${owner}.` : `Why you called: ${call.script ?? ''}`}\nSpeak in one or two short sentences. Share nothing about ${owner} beyond what the call needs; never give card numbers, passwords or codes. When the matter is settled or they can't help, thank them and end with the word [END].` },
+          { role: 'system', content: `You are ${app.persona.name || DEFAULT_IDENTITY.name}, an AI assistant on a phone call for ${owner}, with someone who is not ${owner}. ${call.mode === 'contact' ? `${call.name || 'Someone'} (a person ${owner} trusts) called; answer simply and take any message for ${owner}.` : `Why you called: ${call.script ?? ''}`}\nSpeak in one or two short sentences. Share nothing about ${owner} beyond what the call needs; never give card numbers, passwords or codes. When the matter is settled or they can't help, thank them and end with the word [END].` },
           ...transcript.slice(-20).map((l) => ({ role: l.who === 'her' ? ('assistant' as const) : ('user' as const), content: l.text })),
         ],
       });
@@ -863,7 +864,7 @@ export class PhoneCalls {
       timeoutMs: 30_000,
       messages: [
         { role: 'system', content: 'Sum up this phone call in two or three plain sentences: what was agreed, any numbers, dates or reference numbers, and what is left to do. Only what the transcript says.' },
-        { role: 'user', content: transcript.map((l) => `${l.who === 'her' ? 'Sara' : 'Them'}: ${l.text}`).join('\n').slice(0, 8000) },
+        { role: 'user', content: transcript.map((l) => `${l.who === 'her' ? this.#app.persona.name || DEFAULT_IDENTITY.name : 'Them'}: ${l.text}`).join('\n').slice(0, 8000) },
       ],
     }).catch(() => undefined);
     return r?.ok && r.text ? clip(r.text, 600) : fallback;
@@ -898,7 +899,7 @@ export class PhoneCalls {
             : call.status === 'failed'
               ? T(en('The call to {who} didn’t go through'), { who })
               : T(en('Phone call with {who}'), { who });
-      const lines = call.transcript.map((l) => `${l.who === 'her' ? this.#app.persona.name || 'Sara' : T(en('Them'))}: ${l.text}`);
+      const lines = call.transcript.map((l) => `${l.who === 'her' ? this.#app.persona.name || DEFAULT_IDENTITY.name : T(en('Them'))}: ${l.text}`);
       const text = [title, call.summary ?? '', lines.length ? `\n${T(en('Transcript:'))}\n${lines.join('\n').slice(0, 3000)}` : ''].filter(Boolean).join('\n');
       let convId = call.conversationId && this.#app.store.getConversation(call.conversationId) ? call.conversationId : '';
       if (!convId) {

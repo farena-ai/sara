@@ -25,8 +25,8 @@ export const DIAG = {
   TENANT_WRONG: () => [t('Microsoft does not know that directory (tenant).'), t('Copy App Tenant ID again from the Azure Bot → Configuration.')],
   SECRET_WRONG: () => [t('Microsoft did not accept that client secret.'), t('Make a new client secret and paste its Value.')],
   SECRET_EXPIRED: () => [t('The client secret has expired.'), t('Make a new client secret and paste its Value.')],
-  NO_DOOR: () => [t('Teams has no way to reach Sara yet.'), t('Step 3: open the public door or paste a tunnel address.')],
-  NOT_CALLED: () => [t('Teams has not called Sara yet.'), t('Check the messaging endpoint and the Teams channel, then send her a message in Teams.')],
+  NO_DOOR: () => [t('Teams has no way to reach {brand} yet.'), t('Step 3: open the public door or paste a tunnel address.')],
+  NOT_CALLED: () => [t('Teams has not called {brand} yet.'), t('Check the messaging endpoint and the Teams channel, then send her a message in Teams.')],
   BAD_SIGNATURE: () => [t('Calls arrive that Microsoft did not sign.'), t('Paste the App ID again; if this goes on, someone else may be calling the address.')],
   FORBIDDEN: () => [t("Teams didn't let her post there."), t('Add her to that team or chat again.')],
   RATE_LIMITED: () => [t('Teams asked her to slow down.'), t("She'll send the rest shortly.")],
@@ -83,10 +83,10 @@ async function download(out) {
 function doorBody(body, out) {
   const d = view.door;
   if (d.hookUrl) {
-    body.append(okLine(t('Teams can reach Sara at {url}', { url: d.hookUrl })));
-    body.append(el('p', 'muted small', t('Sara has a public https address, so nothing else is needed here.')));
+    body.append(okLine(t('Teams can reach {brand} at {url}', { url: d.hookUrl })));
+    body.append(el('p', 'muted small', t('{brand} has a public https address, so nothing else is needed here.')));
   } else {
-    body.append(el('p', 'small', t("No public address: Teams can't reach this computer. It needs a public https address that forwards /hook/ to Sara. Open the Tailscale Funnel door (free), or paste a tunnel's address.")));
+    body.append(el('p', 'small', t("No public address: Teams can't reach this computer. It needs a public https address that forwards /hook/ to {brand}. Open the Tailscale Funnel door (free), or paste a tunnel's address.")));
     const row = el('div', 'add-row');
     row.append(
       btn(t('Open the public door'), '', async () => {
@@ -98,12 +98,12 @@ function doorBody(body, out) {
           out.replaceChildren(diagLine({ code: 'NO_DOOR', detail: err.message }));
         }
       }),
-      tip(t("Lets Teams reach Sara's message address on the internet through Tailscale Funnel. Only that address is public; the app itself stays private. Close it any time.")),
+      tip(t("Lets Teams reach {brand}'s message address on the internet through Tailscale Funnel. Only that address is public; the app itself stays private. Close it any time.")),
     );
     body.append(row, copyRow(t('Or run this yourself'), d.command, t('The same command the button runs. Funnel may first need Allow Funnel in the Tailscale admin console.')));
   }
   body.append(
-    field('te-door-url', t('Something else: your tunnel address'), t('A Cloudflare Tunnel or another https proxy that forwards /hook/ to Sara. Paste its public address.'), { placeholder: 'https://…', value: d.pasted ? d.hookUrl : '' }),
+    field('te-door-url', t('Something else: your tunnel address'), t('A Cloudflare Tunnel or another https proxy that forwards /hook/ to {brand}. Paste its public address.'), { placeholder: 'https://…', value: d.pasted ? d.hookUrl : '' }),
     btn(t('Use this address'), 'ghost', async () => {
       try {
         await api('/plugins/teams/door-url', { method: 'POST', body: { companion, url: $('#te-door-url').value.trim() } });
@@ -144,14 +144,14 @@ function stepBody(id) {
   }
   if (id === 'door') doorBody(body, out);
   if (id === 'endpoint') {
-    if (view.endpoint) body.append(copyRow(t('Messaging endpoint'), view.endpoint, t('Paste it into the Azure Bot → Configuration → Messaging endpoint. The address is secret: keep it to yourself. Sara checks Microsoft’s signature on every call.')));
+    if (view.endpoint) body.append(copyRow(t('Messaging endpoint'), view.endpoint, t('Paste it into the Azure Bot → Configuration → Messaging endpoint. The address is secret: keep it to yourself. {brand} checks Microsoft’s signature on every call.')));
     else body.append(diagLine({ code: view.appId ? 'NO_DOOR' : 'NOT_SET' }));
-    if (view.lastCall) body.append(okLine(t('Microsoft reached Sara at {time}', { time: new Date(view.lastCall).toLocaleString() })));
+    if (view.lastCall) body.append(okLine(t('Microsoft reached {brand} at {time}', { time: new Date(view.lastCall).toLocaleString() })));
     else body.append(el('p', 'muted small', t('This turns ✓ when her first message from Teams arrives (after step 5).')));
     body.append(btn(t('Check'), '', async () => {
       checking(out);
       const r = await api('/plugins/teams/check', { method: 'POST', body: { companion, step: 'endpoint' } }).catch((err) => ({ ok: false, diagnosis: { code: 'UNKNOWN', detail: err.message } }));
-      out.replaceChildren(r.ok ? okLine(t('Microsoft reached Sara.')) : diagLine(r.diagnosis));
+      out.replaceChildren(r.ok ? okLine(t('Microsoft reached {brand}.')) : diagLine(r.diagnosis));
       if (r.ok) await load();
     }));
   }
@@ -204,9 +204,9 @@ function side() {
 function intro(box, builtin) {
   box.replaceChildren(setupCard('teams', {
     builtin,
-    missing: t("Microsoft Teams doesn't come with this copy of Sara."),
+    missing: t("Microsoft Teams doesn't come with this copy of {brand}."),
     onStart: async () => {
-      await startFirstParty('teams', box, { name: 'Microsoft Teams', reach: t('It can reach Microsoft only (login.microsoftonline.com, the Teams Bot Connector and your OneDrive), and Teams reaches Sara at one public address.'), reviewCard, full: addBuiltin, done: load });
+      await startFirstParty('teams', box, { name: 'Microsoft Teams', reach: t('It can reach Microsoft only (login.microsoftonline.com, the Teams Bot Connector and your OneDrive), and Teams reaches {brand} at one public address.'), reviewCard, full: addBuiltin, done: load });
     },
   }));
 }
@@ -238,7 +238,7 @@ function summary() {
   row.append(
     btn(t('Test'), '', () => test(out)),
     btn(t('Disconnect'), 'ghost', async (b) => {
-      if (!confirm(t('Disconnect Microsoft Teams? The client secret is removed from Sara.'))) return;
+      if (!confirm(t('Disconnect Microsoft Teams? The client secret is removed from {brand}.'))) return;
       b.disabled = true;
       await api('/plugins/teams/fix', { method: 'POST', body: { companion, fix: 'logout' } }).catch(() => undefined);
       await load();

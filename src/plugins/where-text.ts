@@ -14,6 +14,7 @@ import { isIP } from 'node:net';
 import type { AppContext } from '../chat.ts';
 import { HttpError } from '../http.ts';
 import { en } from '../i18n.ts';
+import { DEFAULT_IDENTITY } from '../identity.ts';
 import { isLanHost, isLoopbackHost, outboundAllowed, privateLocalOn } from '../net-guard.ts';
 import type { PluginManager } from './manager.ts';
 
@@ -121,7 +122,7 @@ export async function whereSendTest(app: AppContext, pm: PluginManager, id: unkn
   if (privateLocalOn()) return { ok: false, code: 'PRIVATE_LOCAL' };
   const chatId = pm.settingsView(a.plugin, companion).bridge?.ownerChats?.[0];
   if (!chatId) return { ok: false, code: 'NOT_LINKED' };
-  const r = await pm.bridgeCheck(a.plugin, companion, { step: 'send-test', chatId, text: `Test from Sara: ${a.name} works. You can reply here.` });
+  const r = await pm.bridgeCheck(a.plugin, companion, { step: 'send-test', chatId, text: `Test from ${app.persona?.name || DEFAULT_IDENTITY.name}: ${a.name} works. You can reply here.` });
   return r.ok ? { ok: true } : { ok: false, code: 'SEND_FAILED', ...(r.diagnosis ? { diagnosis: r.diagnosis } : {}) };
 }
 

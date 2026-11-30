@@ -96,7 +96,7 @@ test('pair link: the fallback page (/pair?noapp=1) and the helper module are ser
   // The sign-in page offers the app for the access QR (server address only, no code).
   const index = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
   assert.match(index, /id="login-app"/);
-  assert.match(index, /Scan with your phone's camera, then tap Open in the Sara app\./);
+  assert.match(index, /Scan with your phone's camera, then tap Open in the \{brand\} app\./);
   assert.match(readFileSync(join(ROOT, 'web', 'app.js'), 'utf8'), /appLink\(kind, location\.origin\)/);
 });
 

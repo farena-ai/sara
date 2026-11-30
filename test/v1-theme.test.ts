@@ -216,7 +216,7 @@ test('V1 Appearance page: its own Settings page under You with the same ids, the
   for (const id of ['ap-palette', 'ap-pals', 'ap-theme', 'ap-accent', 'ap-swatches', 'ap-accent-custom', 'ap-accent-hex', 'ap-density', 'ap-decor', 'ap-portrait', 'ap-chatbg', 'ap-size', 'ap-typing', 'ap-sessions', 'ap-sync']) assert.ok(page.includes(`id="${id}"`), id);
   const about = /data-page="you-about"[\s\S]*?<\/section>/.exec(html)![0];
   assert.doesNotMatch(about, /id="ap-/, 'moved out of About you');
-  assert.match(page, /<select id="ap-palette"><option value="graphite">Graphite \(default\)<\/option><option value="midnight">Midnight<\/option><option value="slate">Slate<\/option><option value="nord">Nord<\/option><option value="solarized">Solarized<\/option><option value="paper">Paper<\/option><option value="ember">Ember<\/option><option value="contrast">High contrast<\/option><option value="classic">Sara Classic<\/option><\/select>/);
+  assert.match(page, /<select id="ap-palette"><option value="graphite">Graphite \(default\)<\/option><option value="midnight">Midnight<\/option><option value="slate">Slate<\/option><option value="nord">Nord<\/option><option value="solarized">Solarized<\/option><option value="paper">Paper<\/option><option value="ember">Ember<\/option><option value="contrast">High contrast<\/option><option value="classic">\{brand\} Classic<\/option><\/select>/);
   // V3 (docs/ops/V3_DESIGN.md §5): Blue is the default colour; Theme colour stays the first choice.
   assert.match(page, /<select id="ap-accent"><option value="rose">Theme color<\/option><option value="violet">Violet \(default\)<\/option>[\s\S]*?<option value="custom">Custom<\/option><\/select>/);
   assert.match(page, /<select id="ap-portrait"><option value="small">Small \(default\)<\/option><option value="large">Large<\/option><option value="hidden">Hidden<\/option><\/select>/);
@@ -227,7 +227,7 @@ test('V1 Appearance page: its own Settings page under You with the same ids, the
   assert.match(nav, /'you-about', 'you-appearance', 'you-briefing'/);
   // Existing users get one notice with a way back; new installs never see it.
   assert.match(html, /<div id="v1-notice" class="v1-notice" role="status" hidden>/);
-  assert.match(html, /<button id="v1-classic" type="button" class="ghost small">Switch back to Sara Classic<\/button>/);
+  assert.match(html, /<button id="v1-classic" type="button" class="ghost small">Switch back to \{brand\} Classic<\/button>/);
   const app = web('app.js');
   assert.match(app, /localStorage\.setItem\('sara\.v1Notice', 'seen'\)/);
   assert.match(app, /\$\('#v1-classic'\)\.addEventListener\('click', \(\) => \{\s*look\.set\('sara\.palette', 'classic'\);/);

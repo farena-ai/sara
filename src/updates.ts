@@ -334,7 +334,7 @@ export class Updater {
     const plat = this.#platform;
     if (!p.assets[assetKey(plat, this.#o.arch ?? process.arch)]) return 'There is no installer for this computer in the release: download it from the release page.';
     if (plat === 'win32' && env.SARA_MODE === 'service')
-      return this.#serviceTask.present() ? '' : 'Sara runs as a Windows service. Run the newest Sara-Setup once as administrator: it sets up the Sara Update task, and from then on Update now works here.';
+      return this.#serviceTask.present() ? '' : '{brand} runs as a Windows service. Run the newest {brand}-Setup once as administrator: it sets up the {brand} Update task, and from then on Update now works here.';
     if (plat === 'win32' && env.SARA_MODE !== 'user') return 'This Sara was not installed with Sara-Setup: download the installer from the release page.';
     if (plat === 'darwin' && !/\.app$/.test(this.#appDir)) return 'This Sara is not the Mac app: download it from the release page.';
     return '';

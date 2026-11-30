@@ -93,7 +93,7 @@ export function finalLine(o: Outcome, steps: number, elapsedMs: number, lang: st
     case 'budget':
       return `💰 ${t(en('Budget reached after {n} steps'), { n: steps })}`;
     case 'restart':
-      return `⏹ ${t(en('Interrupted (Sara restarted)'))}`;
+      return `⏹ ${t(en('Interrupted ({brand} restarted)'))}`;
     case 'error':
       return `⚠️ ${owner && o.reason ? t(en("Couldn't finish: {reason}"), { reason: o.reason.replace(/\s+/g, ' ').slice(0, 200) }) : t(en("Couldn't finish"))}`;
   }

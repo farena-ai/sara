@@ -71,7 +71,7 @@ export function initSpotify(apiFn) {
     loadSpotify();
   });
   $('#spo-forget').addEventListener('click', async () => {
-    if (!confirm(t('Remove your Spotify app details from Sara? (You can add them again.)'))) return;
+    if (!confirm(t('Remove your Spotify app details from {brand}? (You can add them again.)'))) return;
     await api('/spotify/client', { method: 'DELETE' });
     loadSpotify();
   });

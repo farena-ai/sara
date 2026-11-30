@@ -15,6 +15,7 @@ import { TRAITS } from '../src/traits.ts';
 import { withDialTables } from '../src/guide-dials.ts';
 import { howtoIndexMd, pageTitles, withHowtoIndex, type HowtoData } from '../src/guide-howto.ts';
 import { withAppMenuTable } from '../src/guide-commands.ts';
+import { withBrand } from '../src/identity.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const check = process.argv.includes('--check');
@@ -29,14 +30,15 @@ const html = read('web/help.html');
 next.set('web/help.html', keepEol(html, withHowtoIndex(withDialTables(html.replace(/\r\n/g, '\n')), howto, titles)));
 // W2.5: the how-to clips (docs/media/clips.json, made by scripts/howto-clips.ts) are linked under their answers.
 const clips = existsSync(join(ROOT, 'docs/media/clips.json')) ? JSON.parse(read('docs/media/clips.json')) : {};
-next.set('docs/HOW_DO_I.md', howtoIndexMd(howto, titles, clips));
+// The docs are plain Markdown (the website shows them as they are): the product's name, not {brand}.
+next.set('docs/HOW_DO_I.md', withBrand(howtoIndexMd(howto, titles, clips)));
 // PL2d (N37): START_HERE's "All N answers" is the number of questions in web/howto.json.
 const count = Object.values(howto).reduce((sum, qs) => sum + qs.length, 0);
 next.set('docs/START_HERE.md', read('docs/START_HERE.md').replace(/All \d+(\s+)answers/, `All ${count}$1answers`));
 // PL2d (N36): FOR_CODERS.md carries the same generated table.
 for (const page of ['docs/CHATS.md', 'docs/FOR_CODERS.md']) {
   const md = read(page);
-  next.set(page, keepEol(md, withAppMenuTable(md.replace(/\r\n/g, '\n'))));
+  next.set(page, keepEol(md, withBrand(withAppMenuTable(md.replace(/\r\n/g, '\n')))));
 }
 if (check) {
   const stale = [...next].filter(([rel, text]) => read(rel) !== text).map(([rel]) => rel);

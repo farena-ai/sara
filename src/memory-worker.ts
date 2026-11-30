@@ -2,6 +2,7 @@
 // and pulls out a few owner facts. Every fact must cite the owner's message and quote his exact
 // words; anything that can't be verified against the transcript is dropped (receipts for memory).
 import { dropFoldsCovering } from './compact.ts';
+import { forgetInOwnNotes } from './forget-files.ts';
 import { guestOf } from './group.ts';
 import { attachSaved } from './memory-saved.ts';
 import { guard } from './log.ts';
@@ -115,11 +116,11 @@ export function sceneTurnIds(messages: StoredMessage[]): Set<number> {
 }
 const SCENE_LABEL = '(in a shared scene (fiction): story events, not facts about anyone)';
 
-export function transcriptLine(m: StoredMessage, owner: string, tz?: string, name = 'Sara', scene = false): string | null {
+export function transcriptLine(m: StoredMessage, owner: string, tz?: string, name = DEFAULT_IDENTITY.name, scene = false): string | null {
   const line = plainTranscriptLine(m, owner, tz, name);
   return line && scene && (m.role === 'user' || m.role === 'assistant') ? line.replace(/^(\[#\d+ [^\]]*\])/, `$1 ${SCENE_LABEL}`) : line;
 }
-function plainTranscriptLine(m: StoredMessage, owner: string, tz?: string, name = 'Sara'): string | null {
+function plainTranscriptLine(m: StoredMessage, owner: string, tz?: string, name = DEFAULT_IDENTITY.name): string | null {
   if (isForgotten(m)) return null;
   const when = new Intl.DateTimeFormat('en-US', { timeZone: tz, dateStyle: 'short', timeStyle: 'short' }).format(new Date(m.createdAt));
   // C24: someone else's line in a linked Telegram or Discord room is labelled as theirs, never the owner's.
@@ -599,7 +600,7 @@ export function namesIn(content: string, own: Set<string>): string[] {
   return [...new Set((content.match(/(?<!^)\b[A-Z][\p{L}'-]{2,}/gu) ?? []).map((w) => w.replace(/'s$/, '')))].filter((w) => !own.has(w.toLowerCase()) && !NOT_NAMES.has(w.toLowerCase()));
 }
 
-export function forgetMemory(app: AppContext, mem: MemoryStore, id: number): { removed: number[]; hiddenMessages: number[] } | undefined {
+export function forgetMemory(app: AppContext, mem: MemoryStore, id: number): { removed: number[]; hiddenMessages: number[]; files: string[]; projectNotes: number } | undefined {
   const m = mem.get(id);
   if (!m) return undefined;
   const removed: number[] = [];
@@ -623,6 +624,7 @@ export function forgetMemory(app: AppContext, mem: MemoryStore, id: number): { r
   // Phase 32: later messages that repeat it (her "Biscuit!" a week later) are hidden too, or she'd
   // still know it through "last time" and looking back. Matched by its names and its exact quote.
   const names = m.kind === 'summary' ? [] : namesIn(m.content, ownWords(app));
+  let ownNotes: { files: string[]; projectNotes: number } = { files: [], projectNotes: 0 };
   if (m.kind !== 'summary') {
     const needles = [...names.map((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')), ...(m.evidence && m.evidence.length >= 8 && m.evidence !== 'You added this.' ? [new RegExp(m.evidence.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'i')] : [])];
     if (needles.length) {
@@ -632,6 +634,8 @@ export function forgetMemory(app: AppContext, mem: MemoryStore, id: number): { r
         if (needles.some((n) => n.test(r.content))) hide(r.conversation_id, r.id);
       }
     }
+    // Owner decision 2026-11-29: the notes she wrote herself (her own notes files, her project notes) too.
+    ownNotes = forgetInOwnNotes(app, needles);
   }
   // Summaries that mention a hidden turn go too; those conversations are re-summarized without it.
   for (const [convId, firstHidden] of touched) {
@@ -654,7 +658,7 @@ export function forgetMemory(app: AppContext, mem: MemoryStore, id: number): { r
     for (const other of mem.list({ limit: 500 })) if (other.id !== m.id && res.some((re) => re.test(other.content)) && mem.delete(other.id)) removed.push(other.id);
   }
   if (mem.delete(m.id)) removed.push(m.id);
-  return { removed: [...new Set(removed)], hiddenMessages: [...new Set(hidden)] };
+  return { removed: [...new Set(removed)], hiddenMessages: [...new Set(hidden)], ...ownNotes };
 }
 
 /** Phase 32: current facts and decisions that share words with what the owner said (for "outdated"). */

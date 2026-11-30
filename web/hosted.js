@@ -70,11 +70,11 @@ export function renderHosted(d, again) {
       if (f.status === 'suspended') btn(t('Turn back on'), 'ghost small', () => act(() => api(`/household/hosted/${f.id}`, { method: 'PUT', body: { status: 'active' } })));
       if (f.status !== 'leaving')
         btn(t('Remove'), 'ghost small danger', () => {
-          if (confirm(t('Remove {name}’s Sara? They get a few days to download their data, then everything is deleted.', { name: f.name }))) act(() => api(`/household/hosted/${f.id}/remove`, { body: {} }));
+          if (confirm(t('Remove {name}’s {brand}? They get a few days to download their data, then everything is deleted.', { name: f.name }))) act(() => api(`/household/hosted/${f.id}/remove`, { body: {} }));
         });
       else
         btn(t('Delete now'), 'small danger', () => {
-          if (confirm(t('Delete {name}’s Sara now? This can’t be undone.', { name: f.name }))) act(() => api(`/household/hosted/${f.id}`, { method: 'DELETE' }));
+          if (confirm(t('Delete {name}’s {brand} now? This can’t be undone.', { name: f.name }))) act(() => api(`/household/hosted/${f.id}`, { method: 'DELETE' }));
         });
       card.append(bar);
       return card;
@@ -114,7 +114,7 @@ export async function loadHostedAccount() {
   for (const n of document.querySelectorAll('.acc-hosted-only')) n.hidden = false;
   // The page's intro speaks of a household; a hosted friend's Sara is their own.
   const intro = $('#settings-help-text');
-  if (intro) intro.textContent = t('This is your own Sara on someone else\'s server. You bring your own model and set your own spending limit. The server owner sees only your usage totals, never your conversations.');
+  if (intro) intro.textContent = t('This is your own {brand} on someone else\'s server. You bring your own model and set your own spending limit. The server owner sees only your usage totals, never your conversations.');
   try {
     const [p, s] = await Promise.all([api('/providers'), api('/spend')]);
     const mine = (p.providers ?? []).find((x) => x.id === 'mine');

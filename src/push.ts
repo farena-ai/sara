@@ -8,7 +8,7 @@ import type { ApnsSender } from './apns.ts';
 import type { HubEvent } from './events.ts';
 import type { SettingsStore } from './settings.ts';
 import { appLanguage, trOwner } from './i18n.ts';
-import { type Identity, personalize, swapName } from './identity.ts';
+import { type Identity, personalize, swapName, withBrand } from './identity.ts';
 import type { Vault } from './vault.ts';
 import { ACT_TITLES, PhoneActions, type ActItem } from './phone-actions.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
@@ -266,7 +266,7 @@ export class PushService {
     // A title written for Sara ("She learned something new") names a renamed companion; the body may
     // quote the owner or her, so it is left as it is.
     const who = this.who?.();
-    await this.sendAll({ title: who ? (appLanguage(this.#settings.get()) === 'en' ? personalize(title, who) : swapName(title, who.name)) : title, body, url: `/#c=${conversationId}`, tag, ...this.actFields(act) });
+    await this.sendAll({ title: withBrand(who ? (appLanguage(this.#settings.get()) === 'en' ? personalize(title, who) : swapName(title, who.name)) : title), body, url: `/#c=${conversationId}`, tag, ...this.actFields(act) });
   }
 
   /** N5b: the buttons and token for one notification (nothing when there's nothing to do from it). */

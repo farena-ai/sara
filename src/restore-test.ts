@@ -12,6 +12,7 @@ import { audit } from './audit-trail.ts';
 import { listBackups } from './backup.ts';
 import type { AppContext } from './chat.ts';
 import { en, trOwner } from './i18n.ts';
+import { toIdentity } from './identity.ts';
 import { netFetch } from './net-guard.ts';
 import { decryptBackup, downloadNewestOffsite, OFFSITE_PASS_VAULT, OFFSITE_S3_VAULT } from './offsite.ts';
 import { offsiteSettings } from './offsite-run.ts';
@@ -192,7 +193,7 @@ export async function runRestoreTest(app: AppContext, d: RestoreTestDeps): Promi
     if (failed) {
       const s = app.settings.get();
       const title = trOwner('A test restore failed', s);
-      const text = trOwner('Sara could not restore a backup in her monthly test. Open Settings → Privacy & system → Backups.', s);
+      const text = trOwner('Sara could not restore a backup in her monthly test. Open Settings → Privacy & system → Backups.', s, undefined, toIdentity(app.persona?.name, app.persona?.pronouns));
       const notify = d.notify ?? ((a: string, b: string) => app.push?.notifyOwner(a, b, '', 'restore-test') ?? Promise.resolve());
       await notify(title, text).catch(() => undefined);
     }

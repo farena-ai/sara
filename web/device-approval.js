@@ -21,7 +21,7 @@ const ACTIONS = {
   password: () => t('change the owner password (token)'),
   'addon-url': () => t('install an add-on from a web address'),
   'channel-token': () => t('change a chat channel token'),
-  restart: () => t('restart or update Sara'),
+  restart: () => t('restart or update {brand}'),
   'approval-off': () => t('turn off new-device approval'),
   hands: () => t('let Sara use a computer (computer use)'),
 };
@@ -102,7 +102,7 @@ export async function waitForApproval(approval) {
   if (!d) return false;
   $('#dap-ask-what').textContent = t('This device is signed in from elsewhere, so the owner approves this first: {what}.', { what: ACTIONS[approval.action]?.() ?? approval.action });
   $('#dap-ask-code').textContent = approval.code;
-  $('#dap-ask-status').textContent = approval.action === 'hands' ? t('Waiting for your OK on Sara…') : t('Waiting for your OK…');
+  $('#dap-ask-status').textContent = approval.action === 'hands' ? t('Waiting for your OK on {brand}…') : t('Waiting for your OK…');
   let cancelled = false;
   const cancel = () => (cancelled = true);
   $('#dap-ask-cancel').addEventListener('click', cancel, { once: true });

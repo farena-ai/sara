@@ -41,7 +41,7 @@ export async function fetchPageText(raw: string, T: (s: string) => string): Prom
     return (await publicGet(url.href, { accept: 'text/html,text/calendar,*/*', maxBytes: MAX_PAGE, cut: true, timeoutMs: 20_000 })).text;
   } catch (err) {
     const code = (err as { code?: string }).code;
-    if (code === 'private' || code === 'private-name' || code === 'https' || code === 'userinfo' || code === 'invalid') throw new HttpError(400, T(en('Sara only opens pages at public addresses (not this computer or the home network).')));
+    if (code === 'private' || code === 'private-name' || code === 'https' || code === 'userinfo' || code === 'invalid') throw new HttpError(400, T(en('{brand} only opens pages at public addresses (not this computer or the home network).')));
     throw new HttpError(502, T(en('That page didn’t answer.')));
   }
 }

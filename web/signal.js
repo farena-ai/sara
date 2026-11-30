@@ -156,7 +156,7 @@ function stepBody(id) {
   if (id === 'start') startBody(body, out);
   if (id === 'add') {
     if (view.plugin) body.append(okLine(view.on ? t('Added and on for her.') : t('Added, but switched off. Switch it on for her in Settings → Plugins.')));
-    else body.append(el('p', 'small', t('Signal comes with Sara: one short step, and only Sara holds its connection.')), btn(t('Add Signal'), '', () => startFirstParty('signal', body, { name: 'Signal', reach: t('It can reach signal-cli on this computer, at the address in step 3; nothing else.'), reviewCard, full: addBuiltin, done: afterAdd })));
+    else body.append(el('p', 'small', t('Signal comes with {brand}: one short step, and only Sara holds its connection.')), btn(t('Add Signal'), '', () => startFirstParty('signal', body, { name: 'Signal', reach: t('It can reach signal-cli on this computer, at the address in step 3; nothing else.'), reviewCard, full: addBuiltin, done: afterAdd })));
   }
   if (id === 'link') {
     const row = el('div', 'add-row');
@@ -210,7 +210,7 @@ function render() {
   chip.textContent = all ? t('Connected') : view.state === 'paused' ? t('Paused (Nothing leaves this computer)') : view.plugin || reached ? t('{n} of {total} done', { n: view.steps.filter((s) => s.ok).length, total: view.steps.length }) : t('Not set up');
   chip.dataset.state = all ? 'ok' : view.state === 'error' || view.state === 'paused' ? 'warn' : '';
   if (!view.started && !view.plugin) {
-    box.replaceChildren(setupCard('signal', { builtin: view.builtin, missing: t("Signal doesn't come with this copy of Sara."), onStart: () => ((view.started = true), sessionStorage.setItem('sara.signal.started', '1'), render()) }));
+    box.replaceChildren(setupCard('signal', { builtin: view.builtin, missing: t("Signal doesn't come with this copy of {brand}."), onStart: () => ((view.started = true), sessionStorage.setItem('sara.signal.started', '1'), render()) }));
     return;
   }
   if (all && !view.force) {

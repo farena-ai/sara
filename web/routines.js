@@ -171,7 +171,7 @@ function paintGallery(answers) {
 
 function costBox(cost) {
   const p = el('p', `rt-cost${cost.free ? ' rt-free' : ''}`);
-  p.append(el('strong', '', t('Costs')), ' ', cost.words, ' ', tip(t('A model call is one request to the AI model she thinks with. Local models cost nothing but your computer’s time; cloud models cost a little per call. “At most” limits are enforced by Sara.')));
+  p.append(el('strong', '', t('Costs')), ' ', cost.words, ' ', tip(t('A model call is one request to the AI model she thinks with. Local models cost nothing but your computer’s time; cloud models cost a little per call. “At most” limits are enforced by {brand}.')));
   return p;
 }
 

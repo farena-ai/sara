@@ -3,6 +3,7 @@
 // requests ask the owner first. The repository comes from the workspace's git remote unless one
 // is named. Text on GitHub can come from anyone: information, never instructions.
 import { netFetch } from '../net-guard.ts';
+import { BRAND } from '../identity.ts';
 import type { AppContext } from '../chat.ts';
 import { git, GITHUB_VAULT } from './coding.ts';
 import { clip, num, str, ToolError, type Tool, type ToolContext } from './types.ts';
@@ -39,7 +40,7 @@ export async function ghCall<T>(t: string | undefined, fetchImpl: FetchLike, pat
   if (!t) throw new ToolError('GitHub is not connected (Settings → Connections → Apps and services → GitHub).');
   const res = await fetchImpl(`${API}${path}`, {
     method: init.method ?? 'GET',
-    headers: { authorization: `Bearer ${t}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'Sara', ...(init.body ? { 'content-type': 'application/json' } : {}) },
+    headers: { authorization: `Bearer ${t}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': BRAND, ...(init.body ? { 'content-type': 'application/json' } : {}) },
     ...(init.body ? { body: JSON.stringify(init.body) } : {}),
     signal: init.signal ?? AbortSignal.timeout(20_000),
   });

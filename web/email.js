@@ -12,8 +12,8 @@ const $ = (sel) => document.querySelector(sel);
 
 /** Each provider: its app-password help page and the one line on where to make one. */
 const PROVIDERS = {
-  Gmail: () => ['https://support.google.com/accounts/answer/185833', t('Google Account → Security → 2-Step Verification on → App passwords → make one named Sara.')],
-  iCloud: () => ['https://support.apple.com/en-us/102654', t('account.apple.com → Sign-In and Security → App-Specific Passwords → make one named Sara.')],
+  Gmail: () => ['https://support.google.com/accounts/answer/185833', t('Google Account → Security → 2-Step Verification on → App passwords → make one named {brand}.')],
+  iCloud: () => ['https://support.apple.com/en-us/102654', t('account.apple.com → Sign-In and Security → App-Specific Passwords → make one named {brand}.')],
   Fastmail: () => ['https://www.fastmail.help/hc/en-us/articles/360058752854', t('Fastmail Settings → Privacy & Security → App passwords → New, with IMAP and SMTP.')],
   Other: () => ['', t('Your mail host calls it an app password or a mailbox password. You type its server names in Email settings after this.')],
 };
@@ -95,7 +95,7 @@ function stepBody(id) {
   if (id === 'provider') providerBody(body);
   if (id === 'add') {
     if (view.plugin) body.append(okLine(view.on ? t('Added and on for her.') : t('Added, but switched off. Switch it on for her in Settings → Plugins.')));
-    else body.append(el('p', 'small', t('Email comes with Sara: one short step, and only Sara holds its connections.')), btn(t('Add email'), '', () => startFirstParty('email', body, { name: t('Email'), reach: t('It can reach her mail servers (IMAP and SMTP, always encrypted); nothing else.'), reviewCard, full: addBuiltin, done: load })));
+    else body.append(el('p', 'small', t('Email comes with {brand}: one short step, and only Sara holds its connections.')), btn(t('Add email'), '', () => startFirstParty('email', body, { name: t('Email'), reach: t('It can reach her mail servers (IMAP and SMTP, always encrypted); nothing else.'), reviewCard, full: addBuiltin, done: load })));
   }
   if (id === 'account') accountBody(body, out);
   if (id === 'link') {
@@ -137,7 +137,7 @@ function render() {
   chip.textContent = all ? t('Connected') : view.state === 'paused' ? t('Paused (Nothing leaves this computer)') : view.plugin ? t('{n} of {total} done', { n: view.steps.filter((s) => s.ok).length, total: view.steps.length }) : t('Not set up');
   chip.dataset.state = all ? 'ok' : view.state === 'error' || view.state === 'paused' ? 'warn' : '';
   if (!view.started && !view.plugin) {
-    box.replaceChildren(setupCard('email', { builtin: view.builtin, missing: t("Email doesn't come with this copy of Sara."), onStart: () => ((view.started = true), sessionStorage.setItem('sara.email.started', '1'), render()) }));
+    box.replaceChildren(setupCard('email', { builtin: view.builtin, missing: t("Email doesn't come with this copy of {brand}."), onStart: () => ((view.started = true), sessionStorage.setItem('sara.email.started', '1'), render()) }));
     return;
   }
   const more = el('div', 'add-row');

@@ -98,7 +98,7 @@ function renderRoom(d) {
   $('#rm-state').replaceChildren(el('span', `room-chip ${st.cls}`, st.text), document.createTextNode(` ${r.keepUp && r.keepUpSince ? t('since {when}', { when: when(r.keepUpSince) }) : ''}`));
   $('#rm-keep').checked = r.keepUp;
   $('#rm-keep').disabled = r.left;
-  $('#rm-platform').textContent = r.bridge === 'telegram' ? t('To read every message, turn privacy mode off in @BotFather (/setprivacy → Disable), then remove her from the group and add her again — or make her a group admin.') : r.bridge === 'discord' ? t("Reading every message uses Discord's Message Content Intent, which Sara already needs. It's a switch in the Developer Portal for bots in fewer than 100 servers; bigger, verified bots need Discord's approval.") : '';
+  $('#rm-platform').textContent = r.bridge === 'telegram' ? t('To read every message, turn privacy mode off in @BotFather (/setprivacy → Disable), then remove her from the group and add her again — or make her a group admin.') : r.bridge === 'discord' ? t("Reading every message uses Discord's Message Content Intent, which {brand} already needs. It's a switch in the Developer Portal for bots in fewer than 100 servers; bigger, verified bots need Discord's approval.") : '';
   $('#rm-sees').textContent = `${t('What she can see:')} ${seesWords(r.seesAll)}${r.seesAll && r.checkedAt ? ` · ${t('checked {when}', { when: when(r.checkedAt) })}` : ''}`;
   $('#rm-model').value = r.model;
   $('#rm-per-day').value = String(r.summariesPerDay);

@@ -6,6 +6,7 @@
 // fix and the Settings page that fixes it. Text is English keys with {params} (web translates with t()).
 // Nothing here reads message contents: counts, addresses of the owner's own mailboxes and model names only.
 import type { MailAccountInfo, MailProvider } from './mail/types.ts';
+import { BRAND } from './identity.ts';
 import type { SearchTerms } from './mail/search.ts';
 import type { HandsDeviceView, HandsReply } from './hands.ts';
 import type { AppInstallView } from './app-installs.ts';
@@ -147,11 +148,11 @@ export async function runSelfTest(d: SelfTestDeps, consent: SelfTestConsent = {}
   // ---- phone notifications ----
   const PHONE = en('Phone');
   const subs = d.push?.list() ?? [];
-  if (!subs.length) add({ id: 'push', area: PHONE, status: 'attention', text: en('No phone gets notifications yet.'), fix: en('On your phone, open Sara and turn on notifications.'), page: 'co-phone' });
+  if (!subs.length) add({ id: 'push', area: PHONE, status: 'attention', text: en('No phone gets notifications yet.'), fix: en('On your phone, open {brand} and turn on notifications.'), page: 'co-phone' });
   else if (!consent.push) add({ id: 'push', area: PHONE, status: 'skipped', text: en('{n} phones get notifications; test not sent (tick “Send a test notification”).'), params: { n: subs.length } });
   else {
     try {
-      const r = await within(d.push!.sendAll({ title: 'Sara', body: 'Test notification from Check everything.', url: '/#settings=dh-health', tag: 'self-test' }), 30_000);
+      const r = await within(d.push!.sendAll({ title: BRAND, body: 'Test notification from Check everything.', url: '/#settings=dh-health', tag: 'self-test' }), 30_000);
       add(r.failed || r.removed
         ? { id: 'push', area: PHONE, status: 'attention', text: en('Test notification: {sent} sent, {failed} failed.'), params: { sent: r.sent, failed: r.failed + r.removed }, fix: en('On the phone that got nothing, turn notifications off and on again.'), page: 'co-phone' }
         : { id: 'push', area: PHONE, status: 'ok', text: en('Test notification sent to {sent} phones. Check that each one shows it.'), params: { sent: r.sent } });
@@ -164,17 +165,17 @@ export async function runSelfTest(d: SelfTestDeps, consent: SelfTestConsent = {}
   const PC = en('Desktop app');
   const devices = d.hands?.devices() ?? [];
   const apps = d.apps?.() ?? [];
-  if (!devices.length && !apps.length) add({ id: 'desktop', area: PC, status: 'attention', text: en('No Sara desktop app is connected.'), fix: en('Install the Sara app on your computer and sign in.'), page: 'desktop-app' });
+  if (!devices.length && !apps.length) add({ id: 'desktop', area: PC, status: 'attention', text: en('No {brand} desktop app is connected.'), fix: en('Install the {brand} app on your computer and sign in.'), page: 'desktop-app' });
   for (const a of apps) {
     const p = { computer: a.computer || a.label || a.platform, version: a.version, latest: d.serverVersion ?? '' };
     add(a.behind
-      ? { id: `app:${a.id}`, area: PC, status: 'attention', text: en('{computer}: Sara app {version}, this server is {latest}.'), params: p, fix: en('Update the app (Devices and sign-in → Update it).'), page: 'dh-devices' }
-      : { id: `app:${a.id}`, area: PC, status: 'ok', text: en('{computer}: Sara app {version} is current.'), params: p });
+      ? { id: `app:${a.id}`, area: PC, status: 'attention', text: en('{computer}: {brand} app {version}, this server is {latest}.'), params: p, fix: en('Update the app (Devices and sign-in → Update it).'), page: 'dh-devices' }
+      : { id: `app:${a.id}`, area: PC, status: 'ok', text: en('{computer}: {brand} app {version} is current.'), params: p });
   }
   for (const dev of devices) {
     const p = { computer: dev.computer || dev.label };
     if (!dev.connected) {
-      add({ id: `pc:${dev.id}`, area: PC, status: 'attention', text: en('{computer}: the app is not connected now.'), params: p, fix: en('Open the Sara app on that computer (it may be closed or asleep).'), page: 'co-computer' });
+      add({ id: `pc:${dev.id}`, area: PC, status: 'attention', text: en('{computer}: the app is not connected now.'), params: p, fix: en('Open the {brand} app on that computer (it may be closed or asleep).'), page: 'co-computer' });
       continue;
     }
     if (!dev.optIn?.desktop || !dev.ops?.includes('d.windows')) {
@@ -192,7 +193,7 @@ export async function runSelfTest(d: SelfTestDeps, consent: SelfTestConsent = {}
       const tabs = dev.optIn?.tabs;
       add(tabs
         ? { id: `tabs:${dev.id}`, area: PC, status: 'ok', text: en('{computer}: “Let Sara see my tabs” is on.'), params: p }
-        : { id: `tabs:${dev.id}`, area: PC, status: 'attention', text: tabs === false ? en('{computer}: “Let Sara see my tabs” is off.') : en('{computer}: this Mac app cannot share tabs yet.'), params: p, fix: tabs === false ? en('Turn it on in the Sara app on the Mac, then allow Automation when macOS asks.') : en('Update the Sara app on the Mac.'), page: 'co-computer' });
+        : { id: `tabs:${dev.id}`, area: PC, status: 'attention', text: tabs === false ? en('{computer}: “Let Sara see my tabs” is off.') : en('{computer}: this Mac app cannot share tabs yet.'), params: p, fix: tabs === false ? en('Turn it on in the {brand} app on the Mac, then allow Automation when macOS asks.') : en('Update the {brand} app on the Mac.'), page: 'co-computer' });
     }
   }
 

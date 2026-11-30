@@ -4,6 +4,8 @@
 // table cells, tips) by its HTML, so links, emphasis and code samples keep working.
 // scripts/i18n-extract.ts (fromHelp / helpBlocks) lists the same blocks, so a new paragraph without
 // translations fails the i18n test.
+import { personalize, personalizeTranslation, withBrand } from './identity.js';
+
 const norm = (s) => s.replace(/\s+/g, ' ').trim();
 let lang = null;
 try {
@@ -54,16 +56,17 @@ async function translateHelp() {
 }
 
 // The guide is written for "Sara" (she/her): a renamed companion's name and pronouns replace hers in
-// every text node after translating (code samples, [data-raw] and product names are kept; the same
-// rules as the app, src/identity.ts). Only for the signed-in owner: the session knows her name.
+// every text node after translating (code samples and [data-raw] are kept; the same rules as the app,
+// src/identity.ts). Only for the signed-in owner: the session knows her name. The product, written
+// {brand}, always shows BRAND, signed in or not.
 async function personalizeHelp() {
   const session = await fetch('/api/session', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   // Signed out: Sara (translations still pick their {p, select, …} variant).
   const id = session?.identity?.name ? session.identity : { name: 'Sara', pronouns: 'she' };
   const l = document.documentElement.lang || 'en';
-  if (l === 'en' && id.name === 'Sara' && id.pronouns === 'she') return;
-  const { personalize, personalizeTranslation } = await import('./identity.js');
-  const fix = (s) => (l === 'en' ? personalize(s, id) : personalizeTranslation(englishOf.get(s) ?? '', s, id, l));
+  // Sara in English: only {brand} to fill.
+  const plain = l === 'en' && id.name === 'Sara' && id.pronouns === 'she';
+  const fix = (s) => (plain ? withBrand(s) : l === 'en' ? personalize(s, id) : personalizeTranslation(englishOf.get(s) ?? '', s, id, l));
   const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
     acceptNode: (n) => (n.parentElement?.closest('code, pre, script, style, [data-raw]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
@@ -79,8 +82,21 @@ async function personalizeHelp() {
 /** Translated text → its English (so pronoun rules only apply where the English speaks of her). */
 const englishOf = new Map();
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => void translateHelp().then(personalizeHelp));
-else void translateHelp().then(personalizeHelp);
+/** The English page's {brand} at once (before the session answers), so it never shows as a code. */
+function brandNow() {
+  const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = tw.nextNode(); n; n = tw.nextNode()) if (n.nodeValue.includes('{brand}')) n.nodeValue = withBrand(n.nodeValue);
+  document.title = withBrand(document.title);
+}
+const brandFirst = () => {
+  // The translation keys hold {brand}: only an English page is filled before translating.
+  if (!lang || lang === 'en') brandNow();
+};
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { brandFirst(); void translateHelp().then(personalizeHelp); });
+else {
+  brandFirst();
+  void translateHelp().then(personalizeHelp);
+}
 
 // Phase 114 (PL1d): a link to one answer of the How do I…? index (#howto-<page>-<question>) opens it.
 function openTarget() {

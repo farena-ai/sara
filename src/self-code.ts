@@ -119,17 +119,17 @@ export function installInfo(o: { root: string; env?: NodeJS.ProcessEnv; platform
   const base = { root: o.root, git, mode } as const;
   const no = (kind: InstallKind, why: string): InstallInfo => ({ kind, level3: false, why, ...base });
   const ch = detectChannel({ env, platform, root: o.root, exists });
-  if (ch === 'docker') return no('container', en("She runs from a container image here: a change to her code would be lost the next time the image is pulled or the container is made again. She can send the problem to the Sara developers instead."));
-  if (ch === 'homebrew' || ch === 'winget') return no('package', en('A package manager installed her here and owns these files: it would undo a change at its next upgrade. She can send the problem to the Sara developers instead.'));
-  if (ch === 'desktop-app' || (platform === 'win32' && (env.SARA_MODE === 'user' || env.SARA_MODE === 'service' || env.SARA_INSTALLED === '1'))) return no(platform === 'darwin' ? 'desktop-mac' : 'desktop-windows', en("This is the desktop app: apps are repaired by reinstalling or going back to the previous version, never by changing their code. She can send the problem to the Sara developers instead."));
+  if (ch === 'docker') return no('container', en("She runs from a container image here: a change to her code would be lost the next time the image is pulled or the container is made again. She can send the problem to the {brand} developers instead."));
+  if (ch === 'homebrew' || ch === 'winget') return no('package', en('A package manager installed her here and owns these files: it would undo a change at its next upgrade. She can send the problem to the {brand} developers instead.'));
+  if (ch === 'desktop-app' || (platform === 'win32' && (env.SARA_MODE === 'user' || env.SARA_MODE === 'service' || env.SARA_INSTALLED === '1'))) return no(platform === 'darwin' ? 'desktop-mac' : 'desktop-windows', en("This is the desktop app: apps are repaired by reinstalling or going back to the previous version, never by changing their code. She can send the problem to the {brand} developers instead."));
   if (ch === 'installer' && platform === 'linux') {
     // rootapply: the root helper applies an approved change to the read-only copy (deploy/lib-selfcode.sh).
     const h = (o.helper ?? (() => readHelper(helperDirOf(env))))();
     if (h?.on && h.src) return { kind: 'server', level3: true, root: o.root, git: false, mode: 'root-helper', from: h.src };
-    if (h) return no('server', en("Code changes from Sara are off on this server. The switch above turns them back on (unless the administrator locked it; on the server: sudo sara selfcode on). She can send the problem to the Sara developers instead."));
+    if (h) return no('server', en("Code changes from Sara are off on this server. The switch above turns them back on (unless the administrator locked it; on the server: sudo sara selfcode on). She can send the problem to the {brand} developers instead."));
   }
-  if (ch === 'installer') return no('server', en('This server runs her from a read-only copy that the installer made (only sudo sara update changes it), so she cannot change her own code here. She can send the problem to the Sara developers instead.'));
-  if (!writable(o.root) || !writable(join(o.root, 'src'))) return no('source', en("Her source folder isn't writable by the account she runs as, so she cannot change her own code here. She can send the problem to the Sara developers instead."));
+  if (ch === 'installer') return no('server', en('This server runs her from a read-only copy that the installer made (only sudo sara update changes it), so she cannot change her own code here. She can send the problem to the {brand} developers instead.'));
+  if (!writable(o.root) || !writable(join(o.root, 'src'))) return no('source', en("Her source folder isn't writable by the account she runs as, so she cannot change her own code here. She can send the problem to the {brand} developers instead."));
   return { kind: 'source', level3: true, ...base };
 }
 
@@ -1236,7 +1236,7 @@ export class SelfCode {
     const r = await fileTicket(h, this.#reportBody(c), this.#now());
     if (!r.ok) {
       this.#audit('report', 'failed', id, r.code);
-      throw new SelfCodeError(502, r.reason ?? en("The Sara developers' desk didn't take the report. Try again later."));
+      throw new SelfCodeError(502, r.reason ?? en("The {brand} developers' desk didn't take the report. Try again later."));
     }
     this.#set(id, { ticket: r.ticket });
     this.#audit('report', 'ok', id, r.ticket);

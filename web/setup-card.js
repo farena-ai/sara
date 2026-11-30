@@ -177,7 +177,7 @@ export const INTROS = {
   whatsapp: () => ({
     title: t('Set up WhatsApp'),
     lead: t("Text her on WhatsApp. Uses Meta's official WhatsApp Business service with an account you own. About 30 minutes, once."),
-    need: [t('A Facebook account (a personal one is fine)'), t('Your phone with WhatsApp'), t('About 30 minutes at a computer'), t('A public https address for Sara (step 7 helps)')],
+    need: [t('A Facebook account (a personal one is fine)'), t('Your phone with WhatsApp'), t('About 30 minutes at a computer'), t('A public https address for {brand} (step 7 helps)')],
     time: t('About 30 minutes, once'),
     cost: t("Free for chats you start; Meta's prices apply only to messages she starts after 24 hours"),
     rules: {
@@ -209,7 +209,7 @@ export const INTROS = {
   teams: () => ({
     title: t('Set up Microsoft Teams'),
     lead: t('Talk to her in Teams: her personal chat, and channels you choose when someone mentions her. You make a free Azure Bot and upload a Teams app package Sara builds. About 20 minutes, once.'),
-    need: [t('A Microsoft 365 organization where you may add custom apps in Teams'), t('An Azure account in that organization (the Free bot tier is enough)'), t('A public https address for Sara (step 3 helps)'), t('About 20 minutes at a computer')],
+    need: [t('A Microsoft 365 organization where you may add custom apps in Teams'), t('An Azure account in that organization (the Free bot tier is enough)'), t('A public https address for {brand} (step 3 helps)'), t('About 20 minutes at a computer')],
     time: t('About 20 minutes, once'),
     cost: t('Free'),
   }),
@@ -292,7 +292,7 @@ export function setupCard(app, o = {}) {
   }
   if (o.builtin === false) {
     start.hidden = true;
-    card.append(el('p', 'muted small', o.missing ?? t("This doesn't come with this copy of Sara.")));
+    card.append(el('p', 'muted small', o.missing ?? t("This doesn't come with this copy of {brand}.")));
   }
   card.append(start);
   return card;
@@ -310,7 +310,7 @@ export const consentKind = (review) => (review?.firstParty === true && review.ki
 export function consentStep(review, o) {
   const box = el('div', 'kit-card setup-consent');
   box.append(el('h3', '', t('Add {name} to Sara', { name: o.name })), el('p', '', o.reach));
-  box.append(el('p', 'muted small', review.fence === 'node-only' ? t("Made and checked by the Sara team. On this computer it runs with Node's permission limits, without a sandbox.") : t('Made and checked by the Sara team. It runs fenced in, in its own folder.')));
+  box.append(el('p', 'muted small', review.fence === 'node-only' ? t("Made and checked by the {brand} team. On this computer it runs with Node's permission limits, without a sandbox.") : t('Made and checked by the {brand} team. It runs fenced in, in its own folder.')));
   const det = el('details', 'wa-details setup-consent-details');
   det.append(el('summary', '', t('Details')));
   det.addEventListener('toggle', () => {

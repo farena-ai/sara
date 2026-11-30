@@ -15,7 +15,8 @@ import { vaultKeyFor } from '../chat.ts';
 import { healthReport } from '../health.ts';
 import { scrubText } from '../hub.ts';
 import { HttpError, readJson, send } from '../http.ts';
-import { en } from '../i18n.ts';
+import { en, fill } from '../i18n.ts';
+import { BRAND } from '../identity.ts';
 import { categoryOf } from '../movein/text.ts';
 import { runSelfTest } from '../self-test.ts';
 import { cleanChange, SUPPORT_ALLOW, supportFindings, supportOf, SupportError, valueAt, type SupportChange } from '../support.ts';
@@ -274,7 +275,7 @@ export async function handleSupportPeer(ctx: RouteCtx, req: IncomingMessage, res
     if (!changes.length && !note.trim()) throw new SupportError(400, en('Add a change or a note.'));
     const p = sp.received(linkId, String(b.proposal ?? '').slice(0, 64), changes, note, s);
     audit({ action: 'support.propose', who: who(name), role: 'system', channel: 'support-link', outcome: 'pending', keys: changes.map((x) => x.path) });
-    ctx.app.messages?.onNotify?.(name, en('Suggests a change to your Sara: open Messages to answer it.'), linkId);
+    ctx.app.messages?.onNotify?.(name, fill(en('Suggests a change to your {brand}: open Messages to answer it.'), { brand: BRAND }), linkId);
     return reply(200, { id: p.id });
   } catch (err) {
     if (err instanceof SupportError) return reply(err.status, { error: err.message });

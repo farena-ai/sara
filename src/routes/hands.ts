@@ -228,7 +228,7 @@ export function createHandsRoutes(ctx: RouteCtx): RouteHandler {
       await readJson(req).catch(() => ({}));
       const h = hub.hello(b);
       if (!hub.connected(b) || !h) return send(res, 200, { ok: false, connected: false, error: { code: 'offline', message: trOwner(en('That computer is not connected right now.'), app.settings.get()) } });
-      if (!(h.ops ?? []).includes('b.relock')) return send(res, 200, { ok: false, connected: true, error: { code: 'unsupported', message: trOwner(en('The Sara app there has no password managers yet: update it.'), app.settings.get()) } });
+      if (!(h.ops ?? []).includes('b.relock')) return send(res, 200, { ok: false, connected: true, error: { code: 'unsupported', message: trOwner(en('The {brand} app there has no password managers yet: update it.'), app.settings.get()) } });
       try {
         const r = await hub.request(b, 'b.relock', {}, { deadlineMs: 30_000 });
         const locked = Array.isArray(r.result.locked) ? (r.result.locked as unknown[]).map(String).filter((x) => /^[a-z0-9]{1,20}$/.test(x)) : [];

@@ -87,7 +87,7 @@ export function canvasCard(c) {
   card.dataset.canvas = String(id); // W1.3: which live view is in sight follows to another device
   const body = el('div', 'cvc-body');
   const foot = el('div', 'cvc-foot');
-  foot.append(el('span', 'muted small', t('Updates by itself. Runs apart from Sara, without your sign-in.')));
+  foot.append(el('span', 'muted small', t('Updates by itself. Runs apart from {brand}, without your sign-in.')));
   const remove = el('button', 'ghost small cvc-remove', t('Remove'));
   remove.type = 'button';
   foot.append(remove);

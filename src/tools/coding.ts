@@ -6,6 +6,7 @@
 //   workspace sandbox; it runs as a background job, with an undo point before and the list of
 //   changed files and the agent's own report after.
 import { randomBytes } from 'node:crypto';
+import { gitAuthorName } from '../identity.ts';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { AppContext } from '../chat.ts';
@@ -49,7 +50,7 @@ export async function git(ctx: ToolContext, args: string[], opts: { env?: Record
     timeoutMs: opts.timeoutMs ?? 60_000,
     signal: ctx.signal,
     ...(opts.env ? { env: opts.env } : {}),
-    ...(ctx.companionName && ctx.companionName !== 'Sara' ? { gitName: ctx.companionName } : {}),
+    ...(gitAuthorName(ctx.companionName) ? { gitName: gitAuthorName(ctx.companionName) } : {}),
   });
   return { code: r.exitCode, out: r.output.trimEnd() };
 }
@@ -107,7 +108,7 @@ export function createCodingTools(app: AppContext): Tool[] {
       const command = str(args, 'command');
       const label = str(args, 'label', false) || command.slice(0, 120);
       const minutes = Math.min(60, Math.max(1, num(args, 'timeout_minutes', 30)));
-      const { job } = app.jobs!.start({ conversationId, workspace, label, command, recoveryIntent: { kind: 'command', command }, timeoutMs: minutes * 60_000, sandbox: ctx.sandbox, ...(ctx.companionName && ctx.companionName !== 'Sara' ? { env: { GIT_AUTHOR_NAME: ctx.companionName, GIT_COMMITTER_NAME: ctx.companionName } } : {}) });
+      const { job } = app.jobs!.start({ conversationId, workspace, label, command, recoveryIntent: { kind: 'command', command }, timeoutMs: minutes * 60_000, sandbox: ctx.sandbox, ...(gitAuthorName(ctx.companionName) ? { env: { GIT_AUTHOR_NAME: gitAuthorName(ctx.companionName)!, GIT_COMMITTER_NAME: gitAuthorName(ctx.companionName)! } } : {}) });
       return `Started background job #${job.id} (${label}). It runs for up to ${minutes} minutes; the result will be reported here when it ends. Don't claim a result before then; use job_status to check progress.`;
     },
   };

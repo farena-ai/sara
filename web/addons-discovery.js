@@ -161,7 +161,7 @@ function mcpCard(item) {
     }
     disclosure.append(list(t('Manual preparation checklist'), recipe.guide, true));
   }
-  disclosure.append(el('p', 'skl-warn small', MANUAL()), el('p', 'muted small', t('Generic hosted OAuth is unqualified. A recipe preview does not establish real-account access or Sara-host qualification.')), pageLink(t('Tools and approvals'), 'ab-tools'));
+  disclosure.append(el('p', 'skl-warn small', MANUAL()), el('p', 'muted small', t('Generic hosted OAuth is unqualified. A recipe preview does not establish real-account access or {brand}-host qualification.')), pageLink(t('Tools and approvals'), 'ab-tools'));
   node.append(disclosure); return node;
 }
 // Developer connections (M01-M30): only a fixture-tested recipe can be copied into the normal add

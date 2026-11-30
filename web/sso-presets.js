@@ -35,7 +35,7 @@ export function ssoSteps(id, t) {
     ];
     case 'okta': return [
       [t('In the Okta Admin Console open Applications, choose Create App Integration, then OIDC and Web Application.')],
-      [t('Add the redirect URL above as a sign-in redirect URI, tick Refresh Token, and assign the people or groups who may use Sara.')],
+      [t('Add the redirect URL above as a sign-in redirect URI, tick Refresh Token, and assign the people or groups who may use {brand}.')],
       [t('Copy the client ID and client secret. Issuer URL:'), issuer],
       [t('Optional groups: on the Sign On tab set a groups claim filter for the ID token.')],
     ];
@@ -43,7 +43,7 @@ export function ssoSteps(id, t) {
       [t('In authentik open Applications, then Providers, and create an OAuth2/OpenID provider (confidential). Paste the redirect URL above as a strict redirect URI.')],
       [t('Create an application that uses this provider and note its slug. Copy the client ID and client secret.')],
       [t('Issuer URL, with your application’s slug:'), issuer],
-      [t('Groups arrive in the groups claim. Bind the application to the groups who may use Sara.')],
+      [t('Groups arrive in the groups claim. Bind the application to the groups who may use {brand}.')],
     ];
     case 'keycloak': return [
       [t('In the Keycloak admin console pick your realm, open Clients and create an OpenID Connect client with Client authentication on.')],
@@ -59,7 +59,7 @@ export function ssoSteps(id, t) {
     ];
     case 'authelia': return [
       [t('In Authelia’s configuration add a client under identity_providers.oidc.clients with the redirect URL above in redirect_uris and the scopes openid, email, profile and groups.')],
-      [t('Give it a client_id and a hashed client_secret; keep the plain secret for Sara. Restart Authelia.')],
+      [t('Give it a client_id and a hashed client_secret; keep the plain secret for {brand}. Restart Authelia.')],
       [t('Issuer URL (your Authelia address):'), issuer],
     ];
     default: return [

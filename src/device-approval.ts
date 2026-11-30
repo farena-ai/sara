@@ -30,7 +30,7 @@ export const ACTION_WORDS: Record<SensitiveAction, string> = {
   password: en('change the owner password (token)'),
   'addon-url': en('install an add-on from a web address'),
   'channel-token': en('change a chat channel token'),
-  restart: en('restart or update Sara'),
+  restart: en('restart or update {brand}'),
   'approval-off': en('turn off new-device approval'),
   hands: en('let Sara use a computer (computer use)'),
 };
@@ -256,7 +256,7 @@ export interface Said {
 /** The line a chat bridge sends the owner for a new request (the code is never in it). */
 export function chatPrompt(r: ApprovalRequest): Said {
   const how = en('If it is you, reply "approve" and the 5-character code that device shows (e.g. approve K7Q2M). If not, reply "deny". No answer in 10 minutes = no.');
-  if (r.kind === 'sign-in') return { text: en('A new device wants to sign in to Sara: {label}, from {ip}. {how}'), params: { label: r.label, ip: r.ip, how } };
+  if (r.kind === 'sign-in') return { text: en('A new device wants to sign in to {brand}: {label}, from {ip}. {how}'), params: { label: r.label, ip: r.ip, how } };
   return { text: en('A device signed in from {ip} ({label}) asks to {what}. {how}'), params: { label: r.label, ip: r.ip, what: ACTION_WORDS[r.action!], how } };
 }
 

@@ -584,7 +584,7 @@ export function createModelsRoutes(ctx: RouteCtx): RouteHandler {
           try {
             await checkPublicTarget(config.baseUrl, { allowHttp: true, allowLoopback: hostedProviderGuard.allowLoopback });
           } catch {
-            throw new HttpError(400, 'Use a model service on the internet: a Sara hosted for you cannot reach addresses on this server or its network.');
+            throw new HttpError(400, 'Use a model service on the internet: a {brand} hosted for you cannot reach addresses on this server or its network.');
           }
         }
         const s = app.settings.get();

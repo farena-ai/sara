@@ -68,7 +68,7 @@
   <canvas id="v4-field" class="v4-field" aria-hidden="true"></canvas>
   <div id="shell-drag" class="shell-drag" aria-hidden="true"></div>
   <!-- V1: shown once to people who used Sara before the new look. -->
-  <div id="v1-notice" class="v1-notice" role="status" hidden><span><strong>New look.</strong> Sara now uses the Graphite theme. Change it any time in Settings → You → Appearance.</span><button id="v1-classic" type="button" class="ghost small">Switch back to Sara Classic</button><button id="v1-notice-close" type="button" class="ghost small">Keep the new look</button></div>
+  <div id="v1-notice" class="v1-notice" role="status" hidden><span><strong>New look.</strong> {brand} now uses the Graphite theme. Change it any time in Settings → You → Appearance.</span><button id="v1-classic" type="button" class="ghost small">Switch back to {brand} Classic</button><button id="v1-notice-close" type="button" class="ghost small">Keep the new look</button></div>
   <!-- T70 (F11): on devices that were signed in when the owner token was reset from the sign-in page. -->
   <div id="rec-notice" class="rec-notice" role="alert" hidden><span id="rec-notice-text"></span> <code id="rec-notice-token" class="claimed-token" data-raw hidden></code> <button id="rec-notice-ok" type="button" class="ghost small">It was me</button> <button id="rec-notice-no" type="button" class="small">This wasn't me</button> <button id="rec-notice-copy" type="button" class="ghost small" hidden>Copy</button> <button id="rec-notice-close" type="button" class="ghost small" hidden>I saved it</button></div>
   <!-- Sign in -->
@@ -85,16 +85,16 @@
           <input id="claim-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABCD-1234"></label>
         <details id="claim-help" class="login-help muted small">
           <summary>Where do I find the setup code?</summary>
-          <p>It shows each time Sara starts, next to the words &quot;setup code&quot;:</p>
+          <p>It shows each time {brand} starts, next to the words &quot;setup code&quot;:</p>
           <p>Started in a terminal: in that terminal window.</p>
           <p>Desktop app: in the app's window while it starts.</p>
           <p>Docker: <code>docker compose logs sara</code></p>
           <p>CasaOS or ZimaOS: the app's menu (⋮), then Logs.</p>
-          <p>TrueNAS: Apps, then Sara, then the logs icon under Workloads.</p>
-          <p>Unraid: Docker, click Sara's icon, then Logs.</p>
+          <p>TrueNAS: Apps, then {brand}, then the logs icon under Workloads.</p>
+          <p>Unraid: Docker, click {brand}'s icon, then Logs.</p>
           <p>The code is new at every start. If it timed out, restart the app and use the new one.</p>
         </details>
-        <button id="claim-go" type="button">Set up Sara</button>
+        <button id="claim-go" type="button">Set up {brand}</button>
         <p id="claim-closed" class="muted small" hidden></p>
         <p class="claim-token-open"><button id="claim-token-show" type="button" class="linkish small" aria-expanded="false">I already have a token</button></p>
       </div>
@@ -115,7 +115,7 @@
       <button id="login-sso" type="button" class="ghost" hidden>Sign in with your provider</button>
       <label id="login-sso-adult" class="row small login-sso-adult" hidden><input id="login-sso-18" type="checkbox"> I'm 18 or older (needed the first time) <button type="button" class="tip" data-tip="This server can make you an account the first time you sign in with your provider. Accounts are for people 18 or older.">?</button></label>
       <button id="demo-start" type="button" class="ghost" hidden>Try the demo (no sign-in)</button>
-      <p id="demo-note" class="muted small" hidden>This is Sara's demo server: conversations aren't saved and disappear after a few hours. Please don't share personal information.</p>
+      <p id="demo-note" class="muted small" hidden>This is {brand}'s demo server: conversations aren't saved and disappear after a few hours. Please don't share personal information.</p>
       <p id="login-paircode" class="small"><a href="/pair">Have a code from Settings → Connections → Devices and sign-in? Sign in with it</a></p>
       <!-- T70 (F11): getting back in without the token (web/token-recovery.js, src/routes/recovery.ts) -->
       <p id="login-lost" class="small"><button id="login-lost-open" type="button" class="linkish" aria-expanded="false" aria-controls="recover">Lost your token?</button></p>
@@ -147,7 +147,7 @@
       </div>
       <div id="login-app-block" class="login-app-block" hidden>
         <p class="or-divider"><span>Or use the phone app</span></p>
-        <a id="login-app" class="button-link pair-app ghost">Open in the Sara app</a>
+        <a id="login-app" class="button-link pair-app ghost">Open in the {brand} app</a>
         <p id="login-app-note" class="muted small">The app opens with this server filled in; sign it in there with a code from Settings → Connections → Devices and sign-in.</p>
       </div>
       <p id="login-error" class="error" role="alert"></p>
@@ -277,7 +277,7 @@
           <button id="open-settings" type="button" class="side-icon" title="Settings (Ctrl+,)" aria-label="Settings"><i class="ic" data-icon="settings"></i></button>
         </div>
         <!-- 2.18: a new version is out (owner only; web/update-check.js). Opens Settings → Updates. -->
-        <button id="side-update" type="button" class="side-update" data-owner-only hidden title="A new version of Sara is ready: open Settings → Updates"><i class="ic" data-icon="update"></i><span id="side-update-text">Update available</span></button>
+        <button id="side-update" type="button" class="side-update" data-owner-only hidden title="A new version of {brand} is ready: open Settings → Updates"><i class="ic" data-icon="update"></i><span id="side-update-text">Update available</span></button>
       </nav>
     </aside>
     <button id="sidebar-scrim" type="button" tabindex="-1" aria-label="Close the list"></button>
@@ -290,7 +290,7 @@
           <button id="sara-status" class="sara-status" type="button" title="How Sara is doing (open Sara's page)" hidden></button>
         </div>
         <!-- C9: an update is waiting. Grey under 2 days, accent 2-4, amber 4-7, red after 7 or for a security fix. -->
-        <button id="head-update" class="head-update upd-grey" type="button" data-owner-only hidden title="A new version of Sara is ready: open Settings → Updates"><i class="ic" data-icon="update"></i><span id="head-update-text">Update</span></button>
+        <button id="head-update" class="head-update upd-grey" type="button" data-owner-only hidden title="A new version of {brand} is ready: open Settings → Updates"><i class="ic" data-icon="update"></i><span id="head-update-text">Update</span></button>
         <div class="ctx-wrap">
           <button id="ctx-ring" class="ctx-ring" type="button" aria-label="How full this conversation is" aria-expanded="false" aria-controls="ctx-sheet" hidden><span class="ctx-dial" aria-hidden="true"></span><span id="ctx-pct" class="ctx-pct"></span></button>
           <div id="ctx-sheet" class="ctx-sheet head-pop" role="dialog" aria-label="How full this conversation is" hidden>
@@ -420,7 +420,7 @@
         <div id="dv-divider" class="side-divider" role="separator" aria-orientation="vertical" aria-controls="dv-panel" aria-label="Width of the panel beside the chat" title="Drag to make it wider or narrower (arrow keys too; double click: back to the start)" tabindex="0"></div>
         <div class="dv-bar"><strong id="dv-title" class="dv-title" data-raw></strong> <button id="dv-fold" type="button" class="ghost small" aria-expanded="true" aria-controls="dv-frame-box">Hide</button> <button id="dv-reload" type="button" class="ghost small">Start again</button> <button id="dv-full" type="button" class="ghost small">Full screen</button> <a id="dv-tab" class="button ghost small" target="_blank" rel="noopener">Open in a new tab</a> <a id="dv-download" class="button ghost small" download>Download</a> <button id="dv-close" type="button" class="ghost icon" aria-label="Close" title="Close"><i class="ic" data-icon="close"></i></button></div>
         <div class="dv-body">
-          <div id="dv-net-row" class="dv-net small" hidden><label class="dv-net-label"><input id="dv-net" type="checkbox"> Let it load from the internet</label> <button type="button" class="tip" data-tip="Off by default: her page can only use what is inside it. Turn on for this page if it needs pictures, fonts or code from the web. It still can’t see your Sara, your files or your sign-in.">?</button></div>
+          <div id="dv-net-row" class="dv-net small" hidden><label class="dv-net-label"><input id="dv-net" type="checkbox"> Let it load from the internet</label> <button type="button" class="tip" data-tip="Off by default: her page can only use what is inside it. Turn on for this page if it needs pictures, fonts or code from the web. It still can’t see your {brand}, your files or your sign-in.">?</button></div>
           <p id="dv-note" class="dv-note small muted" role="status" hidden></p>
           <div id="dv-frame-box" class="dv-frame-box"></div>
         </div>
@@ -443,7 +443,7 @@
       <div id="alw-banner" class="hf-banner alw-banner" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="alw-banner-text" class="hf-text"></span> <button id="alw-banner-off" type="button" class="ghost small">Turn off</button> <button id="alw-banner-x" type="button" class="ghost icon small" aria-label="Dismiss"><i class="ic" data-icon="close"></i></button></div>
       <div id="cu-badge" class="cu-badge" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="cu-badge-text" class="cu-badge-text"></span> <button id="cu-badge-stop" type="button" class="danger small">Stop</button></div>
       <div id="cu-live" class="cu-live" role="region" aria-label="Live view" hidden>
-        <img id="cu-live-img" class="cu-live-img" alt="What Sara sees in the Sara browser">
+        <img id="cu-live-img" class="cu-live-img" alt="What Sara sees in the {brand} browser">
         <div class="cu-live-bar"><span id="cu-live-text" class="cu-live-text"></span> <button id="cu-live-big" type="button" class="ghost small">Bigger</button> <button id="cu-live-stop" type="button" class="danger small">Stop</button></div>
       </div>
       <!-- 3.5 (PC tools): a command on your own computer: what it is, its output as it comes, Stop (web/pc-run-card.js). -->
@@ -1018,7 +1018,7 @@
       <div class="pick-cards" role="list">
         <button id="help-whatsnew" type="button" class="pick-card"><strong>What's new</strong><span class="muted small">What changed in the latest updates, in plain words, with a link to each place.</span></button>
         <button id="help-try" type="button" class="pick-card" data-owner-only><strong>Try these</strong><span class="muted small">Short checks of what is new: try each one and mark how it went.</span></button>
-        <button id="help-report" type="button" class="pick-card"><strong>Report a problem</strong><span class="muted small">Tell the people who make Sara what went wrong. You see everything before it's sent.</span></button>
+        <button id="help-report" type="button" class="pick-card"><strong>Report a problem</strong><span class="muted small">Tell the people who make {brand} what went wrong. You see everything before it's sent.</span></button>
         <button id="help-suggest" type="button" class="pick-card"><strong>Suggest something</strong><span class="muted small">An idea or a feature you'd like.</span></button>
         <button id="help-mine" type="button" class="pick-card"><strong>My reports</strong><span class="muted small">What you sent, its status and our replies.</span></button>
       </div>
@@ -1177,7 +1177,7 @@
        were busy when the server changed version (web/update-check.js). -->
   <!-- Phase 113: the check-in's first-run notice (once, the owner's) and a notice from the hub (once) -->
   <div id="hub-first" class="hub-note" role="region" aria-labelledby="hub-first-text" hidden>
-    <p id="hub-first-text">Sara sends one small anonymous check-in a day so we can support you and plan features: the version, the kind of computer (Windows, Mac or Linux) and which features are switched on. We don&#39;t keep your IP address, your name, your chats or anything about your system beyond that.</p>
+    <p id="hub-first-text">{brand} sends one small anonymous check-in a day so we can support you and plan features: the version, the kind of computer (Windows, Mac or Linux) and which features are switched on. We don&#39;t keep your IP address, your name, your chats or anything about your system beyond that.</p>
     <div class="hub-note-actions"><button id="hub-first-show" type="button" class="ghost small">Show what's sent</button><button id="hub-first-off" type="button" class="ghost small">Turn off</button><button id="hub-first-ok" type="button" class="small">Got it</button></div>
     <pre id="hub-first-preview" class="hub-first-preview" hidden></pre>
   </div>
@@ -1325,7 +1325,7 @@
   <dialog id="plan-welcome">
     <form method="dialog" class="settings-body">
       <h2>You're using your ChatGPT plan</h2>
-      <p>Eligible requests in Sara now use your ChatGPT plan. You can review and manage this usage in <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener">ChatGPT settings</a>.</p>
+      <p>Eligible requests in {brand} now use your ChatGPT plan. You can review and manage this usage in <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener">ChatGPT settings</a>.</p>
       <p><button id="plan-welcome-ok" value="ok">Got it</button></p>
     </form>
   </dialog>
@@ -1595,7 +1595,7 @@
             <div id="cd-labels" class="cd-labels" role="group" aria-label="Labels"></div>
             <label>Who works on it <select id="cd-assignee"></select></label>
             <!-- Phase 118 (PERSIST §4.12): a card can carry a goal check; Done then needs the check and her receipts. -->
-            <label>Done when <button type="button" class="tip" data-tip="What has to pass before the card can move to Done. Her receipts is today’s rule; with tests, build or lint she works in rounds and Sara runs the check after each one.">?</button> <select id="cd-done-when"><option value="">Her receipts</option><option value="tests">Tests pass</option><option value="build">It builds</option><option value="lint">Lint is clean</option></select></label>
+            <label>Done when <button type="button" class="tip" data-tip="What has to pass before the card can move to Done. Her receipts is today’s rule; with tests, build or lint she works in rounds and {brand} runs the check after each one.">?</button> <select id="cd-done-when"><option value="">Her receipts</option><option value="tests">Tests pass</option><option value="build">It builds</option><option value="lint">Lint is clean</option></select></label>
             <h3>Limits <button type="button" class="tip" data-tip="How far she may go on this card on her own: minutes, tokens (about 4 characters each), steps. At a limit she sums up and waits on you with Continue. Default: the team limits.">?</button></h3>
             <div class="cd-row">
               <label>Minutes <select id="cd-lim-minutes"><option value="">Default</option><option value="10">10</option><option value="30">30</option><option value="60">60</option><option value="120">120</option></select></label>
@@ -1648,7 +1648,7 @@
         </section>
         <details id="places" class="places" data-noauto>
           <summary>Places <span id="places-count" class="muted small"></span></summary>
-          <p class="muted small">For "remind me when I get to…". Your phone (the Sara app, with place reminders on in Settings → Phone and notifications) watches these places and only tells your server "arrived at Store". Where you are never leaves the phone.</p>
+          <p class="muted small">For "remind me when I get to…". Your phone (the {brand} app, with place reminders on in Settings → Phone and notifications) watches these places and only tells your server "arrived at Store". Where you are never leaves the phone.</p>
           <div id="places-list"></div>
           <div class="add-row">
             <input id="place-name" placeholder="Name, e.g. Grocery store" maxlength="60">
@@ -1708,7 +1708,7 @@
       <div class="tab-panel ag-panel" id="ag-panel" data-panel="agenda" hidden>
         <section class="ag-hero" aria-labelledby="ag-title">
           <div class="ag-hero-text">
-            <h3 id="ag-title">Her own plans <button type="button" class="tip" data-tip="Follow-ups she plans on what you tell her (&quot;ask how the interview went on Friday&quot;) and goals you keep at together. Every plan shows why, with your words. Off by default; nothing outside Sara changes.">?</button></h3>
+            <h3 id="ag-title">Her own plans <button type="button" class="tip" data-tip="Follow-ups she plans on what you tell her (&quot;ask how the interview went on Friday&quot;) and goals you keep at together. Every plan shows why, with your words. Off by default; nothing outside {brand} changes.">?</button></h3>
             <p id="ag-state" class="muted small"></p>
           </div>
           <button id="ag-switch" type="button" class="ag-switch" role="switch" aria-checked="false" aria-labelledby="ag-switch-label"><span class="ag-track" aria-hidden="true"><span class="ag-knob"></span></span><span class="ag-switch-text"><span id="ag-switch-label">Let her keep her own plans</span> <span id="ag-switch-state" class="ag-switch-state">Switched off</span></span></button>
@@ -2019,7 +2019,7 @@
         </div>
         <h3>Simple home <button type="button" class="tip" data-tip="A plain page with four big buttons: talk, medicines, check in and call family. Good for anyone who wants Sara without the menus.">?</button></h3>
         <div class="hl-row"><button id="hl-simple-open" type="button" class="small">Open Simple home</button></div>
-        <label class="row hl-check"><input id="sh-start" type="checkbox" data-noauto> Open Simple home when Sara starts on this device <button type="button" class="tip" data-tip="Only this phone or computer. Turn it off here or with Back to the full app on Simple home.">?</button></label>
+        <label class="row hl-check"><input id="sh-start" type="checkbox" data-noauto> Open Simple home when {brand} starts on this device <button type="button" class="tip" data-tip="Only this phone or computer. Turn it off here or with Back to the full app on Simple home.">?</button></label>
         <p class="muted small">People to call from Simple home</p>
         <div id="hl-contacts" class="hl-list"></div>
         <div class="add-row hl-form" data-nodirty>
@@ -2080,7 +2080,7 @@
   <dialog id="msgs" aria-label="Messages">
     <form method="dialog" class="settings-body msgs">
       <h2>Messages <span id="msgs-unread" class="msgs-badge" hidden></span></h2>
-      <p class="muted small">Private chats with the people who own other linked Sara servers, one to one or in communities. Sara never reads them: they stay out of her memory, her chats and every model.</p>
+      <p class="muted small">Private chats with the people who own other linked {brand} servers, one to one or in communities. Sara never reads them: they stay out of her memory, her chats and every model.</p>
       <div class="msgs-tools">
         <button type="button" class="small" id="msgs-link">Link a server</button>
         <button type="button" class="ghost small" id="msgs-join-open">Paste a code</button>
@@ -2101,8 +2101,8 @@
         <label class="msgs-row"><input id="msgs-sound" type="checkbox"><span>Play a soft sound with it <button type="button" class="tip" data-tip="A short, quiet chime with the popup. Off by default.">?</button></span></label>
         <label class="msgs-row"><input id="msgs-aware" type="checkbox"><span>Let Sara know who wrote (never what) <button type="button" class="tip" data-tip="When on, Sara knows who you are linked with and who wrote: names, unread counts and times only. She never sees what anyone wrote and can’t send messages.">?</button></span></label>
         <label class="msgs-row"><span class="msgs-lab">Communities notify me <button type="button" class="tip" data-tip="Communities stay quiet: a small count inside Messages. Pick when they notify you like a one-to-one chat. Each community can change it under Options.">?</button></span><select id="msgs-community"><option value="mentions">When I’m mentioned</option><option value="all">Everything</option><option value="none">Nothing</option></select></label>
-        <label class="msgs-row"><span class="msgs-lab">My name for others <button type="button" class="tip" data-tip="The name other owners see next to your messages. Empty: your name from Sara’s settings.">?</button></span><input id="msgs-name" maxlength="60"></label>
-        <label class="msgs-row"><span class="msgs-lab">This server’s address <button type="button" class="tip" data-tip="The address other servers use to reach this one (https, or your home network or Tailscale). Empty: the address you opened Sara with.">?</button></span><input id="msgs-url" maxlength="200" placeholder="https://sara.example.net"></label>
+        <label class="msgs-row"><span class="msgs-lab">My name for others <button type="button" class="tip" data-tip="The name other owners see next to your messages. Empty: your name from {brand}’s settings.">?</button></span><input id="msgs-name" maxlength="60"></label>
+        <label class="msgs-row"><span class="msgs-lab">This server’s address <button type="button" class="tip" data-tip="The address other servers use to reach this one (https, or your home network or Tailscale). Empty: the address you opened {brand} with.">?</button></span><input id="msgs-url" maxlength="200" placeholder="https://sara.example.net"></label>
       </details>
     </form>
   </dialog>
@@ -2237,7 +2237,7 @@
         <div id="ev-detail" class="ev-detail" hidden></div>
       </section>
       <section class="ev-schedule" data-nodirty>
-        <h3>Re-check monthly <button type="button" class="tip" data-tip="Off unless you switch it on. When on: once a month, only when nobody has used Sara for 20 minutes, your last eval runs again on fresh tasks, inside this budget. It never changes a setting by itself.">?</button></h3>
+        <h3>Re-check monthly <button type="button" class="tip" data-tip="Off unless you switch it on. When on: once a month, only when nobody has used {brand} for 20 minutes, your last eval runs again on fresh tasks, inside this budget. It never changes a setting by itself.">?</button></h3>
         <div class="add-row">
           <label class="ev-field"><span>Re-check monthly</span> <select id="ev-monthly"><option value="off">Off</option><option value="on">On</option></select></label>
           <label class="ev-field"><span>Budget for each check</span> <button type="button" class="tip" data-tip="The hard ceiling of each monthly check, in tokens. It stops there even in the middle of a task.">?</button> <select id="ev-mbudget"></select></label>
@@ -2498,11 +2498,11 @@
       <!-- V3.1 (docs/MY_APPS.md): the web apps she built and kept (web/my-apps.js). -->
       <section id="lib-apps" hidden>
         <p><button id="myap-back" type="button" class="ghost small">← All documents</button></p>
-        <h2>My apps <button type="button" class="tip" data-tip="Each app runs in a sandbox: it never gets your Sara sign-in and can't reach the internet, only its own saved data. Undo goes back one version; the saved data stays.">?</button></h2>
+        <h2>My apps <button type="button" class="tip" data-tip="Each app runs in a sandbox: it never gets your {brand} sign-in and can't reach the internet, only its own saved data. Undo goes back one version; the saved data stays.">?</button></h2>
         <p class="muted small">Ask her in a chat ("make me an app to track my plants"), try it, then say "keep it". To change one, tell her what to change.</p>
         <p id="myap-status" class="small" role="status" aria-live="polite"></p>
         <div id="myap-list" class="myap-list" data-nodirty data-noauto></div>
-        <h3>Live views in chats <button type="button" class="tip" data-tip="Checklists, tables and charts she posted in a chat. They update by themselves from their source and run sandboxed, without your Sara sign-in. Remove one to stop it everywhere.">?</button></h3>
+        <h3>Live views in chats <button type="button" class="tip" data-tip="Checklists, tables and charts she posted in a chat. They update by themselves from their source and run sandboxed, without your {brand} sign-in. Remove one to stop it everywhere.">?</button></h3>
         <div id="myap-canvases" class="myap-list" data-nodirty data-noauto></div>
       </section>
       <!-- W4.6 (docs/RECORDS.md): public-records report, personal use only (web/records.js). -->
@@ -2620,7 +2620,7 @@
           <option value="decision">Decided together</option>
           <option value="promise">Promises</option>
           <option value="milestone">Your story</option>
-          <option value="self">About Sara</option>
+          <option value="self">About {brand}</option>
           <option value="lesson">Lessons from her runs</option>
           <option value="pinned">Pinned (never fade)</option>
         </select>
@@ -2782,7 +2782,7 @@
           <div id="pp-notes" class="pp-list"></div>
         </section>
         <section id="pp-shared-box" hidden>
-          <h3>Shared with friends <button type="button" class="tip" data-tip="Share this project with a friend whose Sara is linked under Messages: you pick what they see and if they may change it. Their Sara never reads anything else of yours.">?</button></h3>
+          <h3>Shared with friends <button type="button" class="tip" data-tip="Share this project with a friend whose {brand} is linked under Messages: you pick what they see and if they may change it. Their {brand} never reads anything else of yours.">?</button></h3>
           <div id="pp-shared" class="pp-list shp" data-nodirty data-noauto></div>
         </section>
         <section>
@@ -3043,7 +3043,7 @@
     <div class="add-row"><button id="pls-save" type="button">Save</button></div>
     <p id="pls-status" class="muted small" role="status"></p>
     <div id="pls-bridge" class="kit-card plg-bridge"></div>
-    <h3>What it did <button type="button" class="tip" data-tip="Every hook, tool, call and refusal of this plugin, scrubbed of secrets and kept for 30 days. Refused means Sara stopped something it tried.">?</button></h3>
+    <h3>What it did <button type="button" class="tip" data-tip="Every hook, tool, call and refusal of this plugin, scrubbed of secrets and kept for 30 days. Refused means {brand} stopped something it tried.">?</button></h3>
     <ul id="pls-log" class="plg-log"></ul>
     <div class="add-row"><button id="pls-refresh" type="button" class="ghost">Refresh</button></div>
   </dialog>
@@ -3094,8 +3094,8 @@
         <p class="muted small">Her picture stays when you choose a character. <button id="gallery-look" type="button" class="ghost small">Make a new look</button></p>
         <p id="gallery-status" class="muted small" role="status"></p>
         <div id="card-drop" class="card-drop" data-nodirty data-noauto>
-          <p class="actions-left"><button id="card-import" type="button" class="ghost small">Import a character…</button> <details id="card-share" class="share-menu"><summary class="button ghost small">Share or export ▾</summary><span class="share-menu-items"><a id="gallery-share" class="button ghost small" href="/api/character/export" download>Sara character file (for another Sara)</a> <button id="card-export-png" type="button" class="ghost small">Character card, PNG (for SillyTavern and other apps)</button> <a id="card-export-json" class="button ghost small" href="/api/character/card/json" download>Character card, JSON (for other apps)</a> <button id="card-share-pack" type="button" class="ghost small" data-owner-only>A companion pack (her look, voice and skills too)</button></span></details> <button type="button" class="tip" data-tip="Import takes both kinds of file: a Sara character file or a character card (PNG or JSON from SillyTavern and similar apps). You see a preview first. Share: a Sara file for another Sara, a card for other apps. Her safety rules always stay.">?</button></p>
-          <p class="muted small">Or drop a file here. A Sara character file keeps everything (look and voice too); a card is the format other apps read.</p>
+          <p class="actions-left"><button id="card-import" type="button" class="ghost small">Import a character…</button> <details id="card-share" class="share-menu"><summary class="button ghost small">Share or export ▾</summary><span class="share-menu-items"><a id="gallery-share" class="button ghost small" href="/api/character/export" download>{brand} character file (for another {brand})</a> <button id="card-export-png" type="button" class="ghost small">Character card, PNG (for SillyTavern and other apps)</button> <a id="card-export-json" class="button ghost small" href="/api/character/card/json" download>Character card, JSON (for other apps)</a> <button id="card-share-pack" type="button" class="ghost small" data-owner-only>A companion pack (her look, voice and skills too)</button></span></details> <button type="button" class="tip" data-tip="Import takes both kinds of file: a {brand} character file or a character card (PNG or JSON from SillyTavern and similar apps). You see a preview first. Share: a {brand} file for another {brand}, a card for other apps. Her safety rules always stay.">?</button></p>
+          <p class="muted small">Or drop a file here. A {brand} character file keeps everything (look and voice too); a card is the format other apps read.</p>
           <input id="card-file" type="file" accept=".png,.json,image/png,application/json" hidden>
           <div id="card-preview" class="card-preview" hidden>
             <img id="card-pic" class="card-pic" alt="The card's picture">
@@ -3163,7 +3163,7 @@
         <p id="hca-status" class="muted small" role="status"></p>
       </div>
       <h3>Character file</h3>
-      <p class="muted small">Keep her whole character in one file (name, personality, look and voice choice), to back it up or move it to another Sara server. No keys, memories or conversations are in it.</p>
+      <p class="muted small">Keep her whole character in one file (name, personality, look and voice choice), to back it up or move it to another {brand} server. No keys, memories or conversations are in it.</p>
       <p class="actions-left"><a id="char-export" class="button ghost" href="/api/character/export" download>Save character file</a> <button id="char-import" type="button" class="ghost">Load a character file…</button></p>
       <input id="char-file" type="file" accept=".json,application/json" hidden data-noauto>
       <div id="char-import-box" class="my-preview" hidden>
@@ -3233,25 +3233,25 @@
       </div>
         </section>
         <section class="settings-page desktop-only" data-page="desktop-app" data-group="Connections" data-title="This computer" hidden>
-      <p class="muted small page-lead">Settings for the Sara app on this computer.</p>
-      <label class="row"><input id="dk-login" type="checkbox"> Start Sara when I sign in to this computer <button type="button" class="tip" data-tip="Sara opens quietly next to the clock (menu bar on a Mac, system tray on Windows) when you sign in, so her messages, reminders and calls reach you without opening anything.">?</button></label>
+      <p class="muted small page-lead">Settings for the {brand} app on this computer.</p>
+      <label class="row"><input id="dk-login" type="checkbox"> Start {brand} when I sign in to this computer <button type="button" class="tip" data-tip="{brand} opens quietly next to the clock (menu bar on a Mac, system tray on Windows) when you sign in, so her messages, reminders and calls reach you without opening anything.">?</button></label>
       <label class="row"><input id="dk-keep" type="checkbox"> Keep running when I close the window <button type="button" class="tip" data-tip="Closing the window then just hides it: Sara stays next to the clock and can still notify you and ring. Quit from her icon there. Off = closing the window quits.">?</button></label>
       <div id="dk-quick-row" class="add-row dk-quick" hidden>
         <label>Quick ask shortcut <select id="dk-quick" data-noauto></select></label>
         <button id="dk-quick-try" type="button" class="ghost">Try it</button>
         <span id="dk-quick-note" class="muted small" role="status"></span>
       </div>
-      <label class="row"><input id="dk-notify" type="checkbox"> Show notifications <button type="button" class="tip" data-tip="Messages, reminders and calls from her appear as system notifications when the Sara window isn't in front. Click one to open that conversation.">?</button></label>
+      <label class="row"><input id="dk-notify" type="checkbox"> Show notifications <button type="button" class="tip" data-tip="Messages, reminders and calls from her appear as system notifications when the {brand} window isn't in front. Click one to open that conversation.">?</button></label>
       <p class="small"><button id="dk-test" type="button" class="ghost">Show a test notification</button> <button id="dk-server" type="button" class="ghost">Your Saras…</button> <button type="button" class="tip" data-tip="Add another server to this app and switch between them without signing out. Notifications, the microphone and files you pick go to the one in use.">?</button> <span id="dk-status" class="muted small"></span></p>
-      <label class="row"><input id="dk-appupd-auto" type="checkbox"> Update the app by itself <button type="button" class="tip" data-tip="On: a new Sara app is downloaded in the background, checked against Sara's signed release notice, and installed when you close the app or nobody is using the computer, never while Sara is using it. Off: you choose when, with Update now.">?</button></label>
+      <label class="row"><input id="dk-appupd-auto" type="checkbox"> Update the app by itself <button type="button" class="tip" data-tip="On: a new {brand} app is downloaded in the background, checked against {brand}'s signed release notice, and installed when you close the app or nobody is using the computer, never while Sara is using it. Off: you choose when, with Update now.">?</button></label>
       <p id="dk-appupd-row" class="small" hidden><span id="dk-appupd-status" class="muted" role="status"></span> <button id="dk-appupd-now" type="button" class="small" hidden>Update now</button> <button id="dk-appupd-check" type="button" class="ghost small">Check for a new app</button></p>
       <p id="dk-version" class="muted small"></p>
-      <h3>Screen companion <button type="button" class="tip" data-tip="Off by default. On: the Sara app looks at the window in front every few seconds, on this computer only, and offers help when an error or a stuck form shows. Nothing is kept or sent.">?</button></h3>
+      <h3>Screen companion <button type="button" class="tip" data-tip="Off by default. On: the {brand} app looks at the window in front every few seconds, on this computer only, and offers help when an error or a stuck form shows. Nothing is kept or sent.">?</button></h3>
       <label class="row"><input id="dk-screen" type="checkbox" data-noauto> Offer help when an error shows on screen <button type="button" class="tip" data-tip="A small bubble asks if you want help. Help with this puts the message in quick ask; it goes to Sara only when you press Ask. Never password fields, typed text or hidden windows.">?</button></label>
       <p class="small"><button id="dk-screen-pause" type="button" class="ghost" hidden>Pause for 1 hour</button> <button id="dk-screen-perm" type="button" class="ghost" hidden>Open Accessibility settings</button> <span id="dk-screen-note" class="muted small" role="status"></span></p>
         </section>
         <section class="settings-page" data-page="co-computer" data-group="Connections" data-title="Computer use" hidden>
-      <p class="muted small page-lead">Sara can use her own browser on your computer: open pages, read them, take screenshots, check console errors, and click, type, choose and upload to fill in forms. You see a "Sara is working" badge with Stop while she does. It works through the Sara app for Windows or Mac and is off until you switch it on there.</p>
+      <p class="muted small page-lead">Sara can use her own browser on your computer: open pages, read them, take screenshots, check console errors, and click, type, choose and upload to fill in forms. You see a "Sara is working" badge with Stop while she does. It works through the {brand} app for Windows or Mac and is off until you switch it on there.</p>
       <!-- W0.7 (docs/ALWAYS_ALLOW.md): one switch per person for every approval card (web/always-allow.js). -->
       <h3>Always allow everything <button type="button" class="tip" data-tip="On: every command, desktop, browser and computer action runs without an approval card. Passwords stay yours, and everything still goes to the Action timeline and the audit trail.">?</button></h3>
       <div id="alw-box" class="alw-box" data-noauto data-nodirty>
@@ -3263,7 +3263,7 @@
       <dialog id="alw-warn" class="alw-warn" aria-labelledby="alw-warn-h">
         <h3 id="alw-warn-h">Always allow everything?</h3>
         <p class="small">Sara will run every command and computer action for you without asking first, including payments, account and security settings, saved logins and deleting things. Requests from other people and apps still ask.</p>
-        <p class="small">She still never types your passwords, and every action stays on the Action timeline (with Undo where there is one). You confirm it with your password or passkey next; the Sara app on your computer asks once more there.</p>
+        <p class="small">She still never types your passwords, and every action stays on the Action timeline (with Undo where there is one). You confirm it with your password or passkey next; the {brand} app on your computer asks once more there.</p>
         <div class="add-row"><button id="alw-warn-yes" type="button" class="danger">Turn it on</button> <button id="alw-warn-no" type="button" class="ghost">Cancel</button></div>
       </dialog>
       <div id="cu-this" class="cu-this" hidden>
@@ -3286,12 +3286,12 @@
           <button id="cu-files-add" type="button" class="ghost small">Add a folder…</button>
         </div>
         <div id="cu-perms" class="cu-perms" hidden>
-          <p class="small">macOS asks you to allow this once, for the Sara app:</p>
+          <p class="small">macOS asks you to allow this once, for the {brand} app:</p>
           <ol class="cu-steps">
             <li class="cu-step"><span id="cu-perm-capture-state" class="cu-perm-state"></span> <span class="cu-step-text">Step 1: Screen Recording (her pictures)</span> <button id="cu-perm-capture" type="button" class="ghost small">Open System Settings</button></li>
-            <li class="cu-step"><span id="cu-perm-ax-state" class="cu-perm-state"></span> <span class="cu-step-text">Step 2: Accessibility (window controls and input)</span> <button id="cu-perm-ax" type="button" class="ghost small">Open System Settings</button> <button type="button" class="tip" data-tip="In System Settings, Privacy &amp; Security, turn on Sara under Screen Recording and Accessibility. A tick shows here once macOS allows it.">?</button></li>
+            <li class="cu-step"><span id="cu-perm-ax-state" class="cu-perm-state"></span> <span class="cu-step-text">Step 2: Accessibility (window controls and input)</span> <button id="cu-perm-ax" type="button" class="ghost small">Open System Settings</button> <button type="button" class="tip" data-tip="In System Settings, Privacy &amp; Security, turn on {brand} under Screen Recording and Accessibility. A tick shows here once macOS allows it.">?</button></li>
           </ol>
-          <p id="cu-perms-restart" class="muted small" hidden>Allowed? If the tick doesn't show, quit and reopen Sara so macOS applies it.</p>
+          <p id="cu-perms-restart" class="muted small" hidden>Allowed? If the tick doesn't show, quit and reopen {brand} so macOS applies it.</p>
         </div>
         <label class="row cu-block-row">Also hide these windows <textarea id="cu-block-extra" rows="2" data-noauto placeholder="One app or window title per line"></textarea> <button type="button" class="tip" data-tip="Windows whose title or app has one of these words are blacked out on this computer, like password managers and banking.">?</button></label>
         <label class="row">Approvals for her desktop <select id="cu-desktop-level" data-noauto><option value="task">Ask once per task</option><option value="ask">Ask every time</option><option value="always">Always allowed</option></select> <button type="button" class="tip" data-tip="Controls clicks, typing and launches on an opted-in computer. The computer shows approval cards locally; password, secure, elevated and destructive targets are always refused.">?</button></label>
@@ -3312,13 +3312,13 @@
       </div>
       <div id="cu-get" class="cu-get" hidden>
         <h3>Linux hands</h3>
-        <p class="muted small">On a Linux desktop, run Sara hands in a visible terminal with Chrome or Chromium installed.</p>
+        <p class="muted small">On a Linux desktop, run {brand} hands in a visible terminal with Chrome or Chromium installed.</p>
         <pre><code>sara hands --server https://sara.example.com</code></pre>
         <p class="muted small">Browser mode and optional read-only check-ups are available. Linux desktop pictures and input are not available in this build.</p>
         <p class="muted small">Keep the terminal open. Type stop or press Ctrl+C to disconnect; use pause, resume or continue for local control.</p>
         <h3>Get the app</h3>
-        <p class="muted small">To let Sara use your computer, install the Sara app for Windows or Mac, sign in, and switch on "Let Sara use this computer" in it. Phones can watch and stop her, but can't be driven.</p>
-        <p class="small"><a id="cu-get-link" class="button-link" href="https://github.com/farena-ai/sara/releases/latest" target="_blank" rel="noopener noreferrer">Download the Sara app</a></p>
+        <p class="muted small">To let Sara use your computer, install the {brand} app for Windows or Mac, sign in, and switch on "Let Sara use this computer" in it. Phones can watch and stop her, but can't be driven.</p>
+        <p class="small"><a id="cu-get-link" class="button-link" href="https://github.com/farena-ai/sara/releases/latest" target="_blank" rel="noopener noreferrer">Download the {brand} app</a></p>
       </div>
       <h3>Your computers</h3>
       <ul id="cu-list" class="cu-list"></ul>
@@ -3348,7 +3348,7 @@
       </div>
       <div id="cu-owner" hidden>
         <h3>Household</h3>
-        <label class="row"><input id="cu-members" type="checkbox"> Let household members use computer use <button type="button" class="tip" data-tip="Off by default. On: people in your household can let Sara use their own computers from their own Sara app. Never yours: each person's computers are only theirs.">?</button></label>
+        <label class="row"><input id="cu-members" type="checkbox"> Let household members use computer use <button type="button" class="tip" data-tip="Off by default. On: people in your household can let Sara use their own computers from their own {brand} app. Never yours: each person's computers are only theirs.">?</button></label>
       </div>
       <p id="cu-status" class="muted small" role="status"></p>
         </section>
@@ -3395,7 +3395,7 @@
         <label>Pronouns <select id="cmp-pronouns" data-noname><option value="she">she / her</option><option value="he">he / him</option><option value="they">they / them</option></select></label>
       </div>
       <label>Start from <select id="cmp-from"><option value="">A new character (shape them afterwards)</option></select></label>
-      <p class="small"><button id="cmp-add" type="button">Add</button> <button id="cmp-from-file" type="button" class="ghost" data-owner-only>From a file…</button> <button id="cmp-store" type="button" class="ghost" data-owner-only>Get a companion from the Store</button> <button type="button" class="tip" data-tip="A companion pack (.sara-companion.zip), a character card (PNG, JSON or CHARX) or a Sara character file. You see her card first. It always makes a new companion; the ones you have don't change.">?</button> <input id="cmp-file" type="file" accept=".zip,.png,.json,.charx,application/zip,image/png,application/json" hidden> <span id="cmp-status" class="muted small"></span></p>
+      <p class="small"><button id="cmp-add" type="button">Add</button> <button id="cmp-from-file" type="button" class="ghost" data-owner-only>From a file…</button> <button id="cmp-store" type="button" class="ghost" data-owner-only>Get a companion from the Store</button> <button type="button" class="tip" data-tip="A companion pack (.sara-companion.zip), a character card (PNG, JSON or CHARX) or a {brand} character file. You see her card first. It always makes a new companion; the ones you have don't change.">?</button> <input id="cmp-file" type="file" accept=".zip,.png,.json,.charx,application/zip,image/png,application/json" hidden> <span id="cmp-status" class="muted small"></span></p>
       <div id="bring" class="bring" data-owner-only>
       <h3>Bring your companion from another app</h3>
       <p class="muted small">From Character.AI, Replika, Kindroid or Nomi: her export files (a zip, JSON, CSV, text or a saved chat page) and her backstory and memories pasted in. Everything is read on this server, and you see what comes over before anything is saved. <a href="/help#bring" target="_blank" rel="noopener">How to get them out of each app</a></p>
@@ -3675,7 +3675,7 @@
           <label class="row"><input id="wk-personal" type="checkbox"> <span id="wk-personal-label">This computer is just mine</span> <button type="button" class="tip" data-tip="Off: she treats this like a speaker in a room (never explicit, your private things only if you raise them). On: a normal private chat with her, for headphones or your own room.">?</button></label>
           <label class="row" id="wk-locked-row"><input id="wk-locked" type="checkbox" checked> Pause while the screen is locked <button type="button" class="tip" data-tip="Stops listening when you lock the computer, and starts again when you unlock it.">?</button></label>
           <label class="row" id="wk-charging-row" hidden><input id="wk-charging" type="checkbox"> Only while charging <button type="button" class="tip" data-tip="Listens only while the phone charges, for bedside or desk use. Saves battery.">?</button></label>
-          <label class="row" id="wk-open-row" hidden><input id="wk-open" type="checkbox"> Only while Sara is open <button type="button" class="tip" data-tip="Listens only while the Sara app is on the screen. Uses the least battery: the microphone closes as soon as you leave the app.">?</button></label>
+          <label class="row" id="wk-open-row" hidden><input id="wk-open" type="checkbox"> Only while Sara is open <button type="button" class="tip" data-tip="Listens only while the {brand} app is on the screen. Uses the least battery: the microphone closes as soon as you leave the app.">?</button></label>
           <p id="wk-today" class="muted small"></p>
           <p id="wk-hint" class="wk-hint small" hidden></p>
           <div class="wk-actions">
@@ -3688,12 +3688,13 @@
       <div class="sub-card wk-block">
         <strong class="wk-head">Words that wake her <button id="wk-words" type="button" class="tip" data-tip="Up to 4 phrases, each for one of your companions: “Hey Mira” wakes Mira. Use two or more words, English words only for now. “Hey Sara” always works.">?</button></strong>
         <div id="wk-phrases" class="wk-phrases"></div>
+        <p id="wk-builtin-note" class="muted small" role="status" hidden></p>
         <div class="wk-row">
           <label class="wk-grow">New words <button type="button" class="tip" data-tip="Two to four English words, then which companion they wake. Sara checks them first: words that are too short, another assistant’s name or unknown words are refused.">?</button> <input id="wk-new" type="text" maxlength="64" placeholder="Hey Mira" autocomplete="off"></label>
           <label>For <button type="button" class="tip" data-tip="The companion these words wake. She answers in her own Hey Sara conversation.">?</button> <select id="wk-new-for"></select></label>
           <button id="wk-add" type="button">Add words</button>
         </div>
-        <p id="wk-new-why" class="muted small" role="status"></p>
+        <p id="wk-new-why" class="muted small" role="status" data-raw></p>
         <p id="wk-lex-row" class="muted small"><span id="wk-lex-note">Other words need a 3 MB English word list on your server.</span> <button id="wk-lexicon" type="button" class="ghost small">Download</button> <button type="button" class="tip" data-tip="Other words need a 3 MB English word list on your server so Sara can work out how they sound. Downloaded once, checked, kept on your server.">?</button></p>
       </div>
       <div class="sub-card wk-block">
@@ -3719,7 +3720,7 @@
       <p id="wk-status" class="muted small" role="status"></p>
         </section>
         <section class="settings-page" data-page="her-calls" data-group="Sara" data-title="Calls from her" hidden>
-      <p class="muted small page-lead">She can ring you, like a phone call, in the Sara app on your phone or in this browser. Answer and she tells you why she called. Miss it and she sends it as a message instead.</p>
+      <p class="muted small page-lead">She can ring you, like a phone call, in the {brand} app on your phone or in this browser. Answer and she tells you why she called. Miss it and she sends it as a message instead.</p>
       <label class="row"><input id="cl-on" type="checkbox"> Let her call me</label>
       <div id="cl-rules">
         <label>Reminders <select id="cl-rem"><option value="asked">Only when I ask her to call ("call me at 5")</option><option value="call">Every reminder</option><option value="message">Never: messages only</option></select></label>
@@ -3810,7 +3811,7 @@
         <section class="settings-page" data-page="models-local" data-group="Models & usage" data-title="On this computer" data-owner-only hidden>
       <p class="muted small page-lead">Run her model on this computer, and if you like, keep everything here: nothing goes to the internet.</p>
       <div class="pl-card" id="pl-card" data-noauto data-nodirty>
-        <label class="row pl-switch"><input id="pl-on" type="checkbox"> <span>Local-only mode: nothing leaves this computer</span> <button type="button" class="tip" data-tip="On: Sara only connects to this computer (127.0.0.1, ::1, localhost). Cloud models, web search, bridges, phone notifications, updates and reports pause until you turn it off. Your model must run here.">?</button></label>
+        <label class="row pl-switch"><input id="pl-on" type="checkbox"> <span>Local-only mode: nothing leaves this computer</span> <button type="button" class="tip" data-tip="On: {brand} only connects to this computer (127.0.0.1, ::1, localhost). Cloud models, web search, bridges, phone notifications, updates and reports pause until you turn it off. Your model must run here.">?</button></label>
         <p id="pl-status" class="muted small" role="status"></p>
         <p id="pl-need" class="small" hidden>First get a model on this computer (below). Then turn this on.</p>
         <!-- W5.2 (docs/design/W5LOCAL.md): what the person allows while it is on, each by itself (web/local-models.js). -->
@@ -3823,7 +3824,7 @@
         <details id="pl-leave-box" class="pl-leave-box">
           <summary>What would leave this computer (paused while it's on)</summary>
           <ul id="pl-leave" class="pl-leave"></ul>
-          <p class="muted small">Phones and computers on your home network or Tailscale can still open Sara here, if you set it up that way: they connect in, Sara doesn't reach out. On Windows her commands can't be fully cut off from the internet; see the guide.</p>
+          <p class="muted small">Phones and computers on your home network or Tailscale can still open {brand} here, if you set it up that way: they connect in, Sara doesn't reach out. On Windows her commands can't be fully cut off from the internet; see the guide.</p>
         </details>
       </div>
       <h3>A model on this computer <button type="button" class="tip" data-tip="Sara uses Ollama, a free program that runs AI models on your own computer. She finds it by herself, suggests a model that fits your graphics card or memory, and downloads it when you press the button.">?</button></h3>
@@ -4002,10 +4003,10 @@
       <p id="sub-error" class="error small" role="alert"></p>
       <div class="sub-card">
         <strong>ChatGPT</strong> <span id="sub-chatgpt-status" class="muted small"></span>
-        <p class="muted small">Use your ChatGPT plan: eligible requests in Sara count toward your plan, separate from any API billing. <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener">Manage usage</a></p>
+        <p class="muted small">Use your ChatGPT plan: eligible requests in {brand} count toward your plan, separate from any API billing. <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener">Manage usage</a></p>
         <p class="small"><button id="sub-chatgpt-go" type="button" class="chatgpt-btn">Continue with ChatGPT</button> <button id="sub-chatgpt-out" type="button" class="ghost" hidden>Sign out</button></p>
         <div id="sub-chatgpt-finish" hidden>
-          <p class="small">A ChatGPT tab opened. Approve Sara there. Your browser then shows a page that <em>can't be reached</em> (that's expected). Copy the whole address from that tab's address bar and paste it here:</p>
+          <p class="small">A ChatGPT tab opened. Approve {brand} there. Your browser then shows a page that <em>can't be reached</em> (that's expected). Copy the whole address from that tab's address bar and paste it here:</p>
           <p class="small"><input id="sub-chatgpt-url" placeholder="http://127.0.0.1:1455/auth/callback?code=…" autocomplete="off"> <button id="sub-chatgpt-done" type="button">Finish</button></p>
         </div>
       </div>
@@ -4158,7 +4159,7 @@
       <div class="row-grid">
         <div class="ap-pal-row">
         <label>Palette
-          <select id="ap-palette"><option value="graphite">Graphite (default)</option><option value="midnight">Midnight</option><option value="slate">Slate</option><option value="nord">Nord</option><option value="solarized">Solarized</option><option value="paper">Paper</option><option value="ember">Ember</option><option value="contrast">High contrast</option><option value="classic">Sara Classic</option></select>
+          <select id="ap-palette"><option value="graphite">Graphite (default)</option><option value="midnight">Midnight</option><option value="slate">Slate</option><option value="nord">Nord</option><option value="solarized">Solarized</option><option value="paper">Paper</option><option value="ember">Ember</option><option value="contrast">High contrast</option><option value="classic">{brand} Classic</option></select>
         </label>
           <div class="ap-pals" id="ap-pals" role="radiogroup" aria-label="Palette"></div>
         </div>
@@ -4544,7 +4545,7 @@
         </section>
 
         <section class="settings-page" data-page="ab-store" data-group="Skills & tools" data-title="Get more" data-owner-only hidden>
-      <p class="muted small page-lead">Add-ons from the Sara Store: plugins, skills and tool servers, each one checked and signed by the Sara team. Nothing switches on by itself: every add-on shows you what it can do before you add it, and keys go to the vault. <a href="/help#plugins" target="_blank" rel="noopener">How add-ons work</a></p>
+      <p class="muted small page-lead">Add-ons from the {brand} Store: plugins, skills and tool servers, each one checked and signed by the {brand} team. Nothing switches on by itself: every add-on shows you what it can do before you add it, and keys go to the vault. <a href="/help#plugins" target="_blank" rel="noopener">How add-ons work</a></p>
       <p id="sto-state" class="skl-note" hidden></p>
       <div class="sto-top">
         <label class="sto-search">Search add-ons <button type="button" class="tip" data-tip="Searches the store's list that Sara keeps on this server: names, what they do and their tags. Nothing is sent while you type.">?</button><input id="sto-q" type="search" placeholder="Weather, GitHub, pictures…" autocomplete="off"></label>
@@ -4557,7 +4558,7 @@
       </div>
       <div id="sto-browse" role="tabpanel" aria-labelledby="sto-browse-open">
       <div id="sto-shelves" class="sto-shelves"></div>
-      <label class="row sto-community"><input id="sto-community" type="checkbox"> <span>Show add-ons nobody has reviewed yet <button type="button" class="tip" data-tip="These passed our automatic checks, but no person at Sara has read them. Only switch this on if you can judge code yourself. Each one still shows its full review card.">?</button></span></label>
+      <label class="row sto-community"><input id="sto-community" type="checkbox"> <span>Show add-ons nobody has reviewed yet <button type="button" class="tip" data-tip="These passed our automatic checks, but no person at {brand} has read them. Only switch this on if you can judge code yourself. Each one still shows its full review card.">?</button></span></label>
       </div>
       <div id="sto-view" class="sto-view" role="tabpanel" hidden></div>
       <p id="sto-status" class="muted small" role="status"></p>
@@ -4576,7 +4577,7 @@
       <label class="mk-field" id="mk-text-row" hidden>Template text <button type="button" class="tip" data-tip="The prompt or workflow in plain words. It becomes a skill on trial for whoever installs it.">?</button><textarea id="mk-text" rows="4" maxlength="24000"></textarea></label>
       <label class="mk-field">Version <button type="button" class="tip" data-tip="Like 1.0.0. Share again with a new number to send an update: people who installed it are told and choose whether to take it.">?</button><input id="mk-version" type="text" value="1.0.0" maxlength="20" autocomplete="off"></label>
       <label class="mk-field">Description <button type="button" class="tip" data-tip="What it does and when it helps, in a sentence or two. Others see it before they install.">?</button><textarea id="mk-desc" rows="2" maxlength="600"></textarea></label>
-      <label class="mk-field">Tools it uses <button type="button" class="tip" data-tip="Tool names it needs, separated by commas (for example web_search). Each receiving Sara checks that it has them; hard-limit tools are refused.">?</button><input id="mk-tools" type="text" maxlength="400" autocomplete="off"></label>
+      <label class="mk-field">Tools it uses <button type="button" class="tip" data-tip="Tool names it needs, separated by commas (for example web_search). Each receiving {brand} checks that it has them; hard-limit tools are refused.">?</button><input id="mk-tools" type="text" maxlength="400" autocomplete="off"></label>
       <div class="add-row"><span><button type="button" class="tip" data-tip="Your Sara checks it first (no secrets, no hard-limit tools, size), then puts it on the shelf you picked above.">?</button></span><button id="mk-share" type="button">Share</button></div>
       <p id="mk-status" class="muted small" role="status"></p>
       </div>
@@ -4625,13 +4626,13 @@
       <p class="muted small">Saving or changing her skills is Allowed by default: each save shows in her steps with Open skill and Undo. Set Save a skill and Change a skill to Ask me first to approve each one.</p>
       <div id="tool-list"></div>
       <label class="row"><input id="shell-network" type="checkbox"> Allow internet access for shell commands</label>
-      <h3>Isolation <button type="button" class="tip" data-tip="Where her commands and add-on jobs run. A container (Podman or Docker) sees only the workspace: not Sara's data, your files or the rest of the system. Linux keeps bubblewrap unless you pick a container.">?</button></h3>
+      <h3>Isolation <button type="button" class="tip" data-tip="Where her commands and add-on jobs run. A container (Podman or Docker) sees only the workspace: not {brand}'s data, your files or the rest of the system. Linux keeps bubblewrap unless you pick a container.">?</button></h3>
       <p id="iso-status" class="muted small" role="status"></p>
       <label>Sandbox for commands and add-on jobs <select id="iso-backend"><option value="auto">Automatic</option><option value="native">This computer's own sandbox</option><option value="container">A container (Podman or Docker)</option></select> <button type="button" class="tip" data-tip="Automatic: bubblewrap on Linux, the macOS sandbox on a Mac, a container where neither exists (Windows). The container image must already be on this computer; Sara never downloads it.">?</button></label>
       <p id="iso-engines" class="muted small"></p>
       <div class="add-row"><button id="iso-recheck" type="button" class="ghost small">Look again</button><button id="iso-install" type="button" class="small" hidden>Install Docker for me</button></div>
       <div id="iso-host" class="prq-host"></div>
-      <h3>Sites sandboxed work may reach <button type="button" class="tip" data-tip="With a list, commands and add-on jobs that have internet reach only these sites; every other site is refused and written to the audit trail. A key named after a site is added by Sara, so it never enters the sandbox.">?</button></h3>
+      <h3>Sites sandboxed work may reach <button type="button" class="tip" data-tip="With a list, commands and add-on jobs that have internet reach only these sites; every other site is refused and written to the audit trail. A key named after a site is added by {brand}, so it never enters the sandbox.">?</button></h3>
       <label>Which sites <select id="eg-mode"><option value="open">Any site</option><option value="allowlist">Only the sites listed below</option></select> <button type="button" class="tip" data-tip="Any site keeps today's behavior. Only the sites listed: an empty list means no internet at all for sandboxed work.">?</button></label>
       <label>Allowed sites, one per line <textarea id="eg-hosts" rows="4" placeholder="registry.npmjs.org"></textarea> <button type="button" class="tip" data-tip="One site per line: example.com, *.example.com for its subdomains, example.com:8443 for another port. Add key=name to have Sara add the saved key of that name (send plain http:// to that site).">?</button></label>
       <p id="eg-note" class="muted small"></p>
@@ -4672,12 +4673,12 @@
       <details id="g-setup" data-noauto>
         <summary>Set it up (about 10 minutes, once)</summary>
         <p class="muted small">Only need your calendar, read only? Add it by link under Email and calendar → Add a calendar by link: no Google app needed.</p>
-        <div class="add-row"><span><button type="button" class="tip" data-tip="She opens her own browser on your computer and does these steps for you, without a card on every click. You only sign in to Google and copy two values into Sara.">?</button></span><button id="g-auto" type="button">Let her set it up for me</button></div>
+        <div class="add-row"><span><button type="button" class="tip" data-tip="She opens her own browser on your computer and does these steps for you, without a card on every click. You only sign in to Google and copy two values into {brand}.">?</button></span><button id="g-auto" type="button">Let her set it up for me</button></div>
         <p class="muted small">She reads your email and calendar through Google's own APIs, using a small Google app that <strong>you</strong> own, so nothing goes through anyone else. Reading is automatic; drafting, sending and adding events always ask you first.</p>
         <ol class="small setup-steps">
-          <li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a> and make a project (any name, e.g. "Sara").</li>
+          <li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a> and make a project (any name, e.g. "{brand}").</li>
           <li>Turn on the <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" rel="noopener">Gmail API</a> and the <a href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank" rel="noopener">Google Calendar API</a> (press Enable on each).</li>
-          <li>Open <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Google Auth Platform</a> → Get started: app name "Sara", your email, Audience <em>External</em>.</li>
+          <li>Open <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Google Auth Platform</a> → Get started: app name "{brand}", your email, Audience <em>External</em>.</li>
           <li>Under <strong>Audience</strong>, press <em>Publish app</em> (otherwise Google signs her out every 7 days). Google will call it unverified; that's expected for your own app.</li>
           <li>Under <strong>Clients</strong> → Create client → <em>Web application</em>. Under <em>Authorized redirect URIs</em> add exactly:<br><code id="g-redirect"></code> <button id="g-copy" type="button" class="ghost small">Copy</button></li>
           <li>Copy the <strong>Client ID</strong> and <strong>Client secret</strong> it shows into the boxes below and press Save.</li>
@@ -4893,7 +4894,7 @@
         </section>
 <section class="settings-page" data-page="ab-persist" data-group="Skills & tools" data-title="Keep going and repeats" data-owner-only hidden>
       <div id="ps-form">
-      <label class="row"><input id="ps-g-on" type="checkbox"> Let her keep going until it’s done <button type="button" class="tip" data-tip="She works in rounds. After each one Sara runs the check you picked; if it fails she gets the real error and goes again, until it passes, she’s stuck, or a cap is reached.">?</button></label>
+      <label class="row"><input id="ps-g-on" type="checkbox"> Let her keep going until it’s done <button type="button" class="tip" data-tip="She works in rounds. After each one {brand} runs the check you picked; if it fails she gets the real error and goes again, until it passes, she’s stuck, or a cap is reached.">?</button></label>
       <label class="row"><input id="ps-l-on" type="checkbox"> Let her repeat things in a chat <button type="button" class="tip" data-tip="She does it again on a timer, in this chat, with its context. She only tells you when something changes. Each check is one short reply within its own small budget.">?</button></label>
       <h3>How far she may go <button type="button" class="tip" data-tip="Pick one and every limit below follows it. Normal is what Sara always used. Careful stops sooner and spends less; Long jobs lets a goal run for hours. Your own numbers show as Custom.">?</button></h3>
       <div id="ps-presets" class="ps-presets" role="radiogroup" aria-label="How far she may go">
@@ -4942,13 +4943,13 @@
       <p class="muted small page-lead">Skills are how-tos she follows for kinds of tasks: a code review, a changelog entry, a weekly review, a trip. She sees the list in every chat with you and opens the one that fits. They are folders in the open Agent Skills format, so you can bring them from other apps and take them along.</p>
       <p id="skl-migrated" class="skl-note" hidden></p>
       <div class="add-row skl-top"><button id="skl-new" type="button">New skill</button><button id="skl-add" type="button" class="ghost">Add a skill</button><button id="skl-export-all" type="button" class="ghost">Export all</button></div>
-      <p class="muted small store-more"><a class="store-link" href="https://backstagecoding.com/sara/store/" target="_blank" rel="noopener noreferrer">More in the Sara Store</a></p>
+      <p class="muted small store-more"><a class="store-link" href="https://backstagecoding.com/sara/store/" target="_blank" rel="noopener noreferrer">More in the {brand} Store</a></p>
       <div id="skl-recipe-row" class="add-row" hidden><label>From a recipe <select id="skl-recipe"></select></label><button id="skl-recipe-go" type="button" class="ghost">Make it a skill</button></div>
       <h3>How she uses them <button type="button" class="tip" data-tip="She sees the name and description of every skill that is on: all of them up to 24, or the 12 that fit best (plus the ones you pin) from a longer list. She opens a skill's steps only when a request fits.">?</button></h3>
       <ul class="skl-how muted small">
         <li>When one clearly fits what you ask, its steps are loaded right away <button type="button" class="tip" data-tip="Only when one skill fits much better than the others, its steps are small enough, and it isn't loaded in this chat yet. Otherwise she opens it herself. The line under her reply says Used skill: and its name.">?</button></li>
         <li>Scripts in a skill ask you before they run <button type="button" class="tip" data-tip="A skill can bring scripts. Each run shows the script's first 40 lines and asks you. You can allow it for this task, or let one skill's scripts run without asking; added skills need one approved run first.">?</button></li>
-        <li>Where a skill lives decides who has it <button type="button" class="tip" data-tip="This companion: only her. All my companions: every companion of yours. Built in: comes with Sara, switch it off if you like. Project: a workspace's own skills, only after you trust that workspace. On a name clash the first one in that order wins.">?</button></li>
+        <li>Where a skill lives decides who has it <button type="button" class="tip" data-tip="This companion: only her. All my companions: every companion of yours. Built in: comes with {brand}, switch it off if you like. Project: a workspace's own skills, only after you trust that workspace. On a name clash the first one in that order wins.">?</button></li>
       </ul>
       <div id="lsk-section" class="lsk-section">
         <h3>Skills she learns <button type="button" class="tip" data-tip="When you ask for the same thing again and again, or she repeats the same coding steps, she asks after her reply whether to keep it as a skill. Nothing is saved without your OK.">?</button></h3>
@@ -4986,15 +4987,15 @@
       <p id="skl-status" class="muted small" role="status"></p>
         </section>
         <section class="settings-page" data-page="ab-plugins" data-group="Skills & tools" data-title="Plugins" data-owner-only hidden>
-      <p class="muted small page-lead">A plugin is a small program someone wrote for Sara: it can give her a tool, look at a turn and add a note, show a card, run on a schedule or carry a chat app. Each one runs in its own fenced process with only the permissions you approve, and is off until you switch it on. <strong>She still follows her rules: a plugin can add, never remove.</strong> <a href="/help#plugins" target="_blank" rel="noopener">How plugins work</a></p>
+      <p class="muted small page-lead">A plugin is a small program someone wrote for {brand}: it can give her a tool, look at a turn and add a note, show a card, run on a schedule or carry a chat app. Each one runs in its own fenced process with only the permissions you approve, and is off until you switch it on. <strong>She still follows her rules: a plugin can add, never remove.</strong> <a href="/help#plugins" target="_blank" rel="noopener">How plugins work</a></p>
       <p id="plg-off" class="skl-note" hidden></p>
       <p id="plg-fence-note" class="skl-warn small" hidden>This computer can't fence plugins in (Windows, or Linux without bubblewrap): they run with Node's permission limits only. Add only plugins whose author you trust.</p>
       <div class="add-row skl-top"><button id="plg-add" type="button">Add a plugin</button></div>
-      <p class="muted small store-more"><a class="store-link" href="https://backstagecoding.com/sara/store/" target="_blank" rel="noopener noreferrer">More in the Sara Store</a></p>
+      <p class="muted small store-more"><a class="store-link" href="https://backstagecoding.com/sara/store/" target="_blank" rel="noopener noreferrer">More in the {brand} Store</a></p>
       <h3 id="plg-waiting-head" hidden>Waiting for you <button type="button" class="tip" data-tip="A plugin asked her to use one of her tools on its own (for example from its schedule). Nothing runs until you allow it here; the request goes away after 10 minutes.">?</button></h3>
       <div id="plg-waiting" class="skl-list"></div>
       <div id="plg-list" class="skl-list"></div>
-      <h3 id="plg-builtin-head" hidden>Comes with Sara <button type="button" class="tip" data-tip="Plugins made by the Sara team that ship inside Sara. They install through the same card as any plugin, nothing is switched on by itself, and a newer one shows Update available.">?</button></h3>
+      <h3 id="plg-builtin-head" hidden>Comes with {brand} <button type="button" class="tip" data-tip="Plugins made by the {brand} team that ship inside {brand}. They install through the same card as any plugin, nothing is switched on by itself, and a newer one shows Update available.">?</button></h3>
       <div id="plg-builtin" class="skl-list"></div>
       <div id="plg-discovery" class="addon-discovery" data-noauto></div>
       <p id="plg-status" class="muted small" role="status"></p>
@@ -5125,7 +5126,7 @@
             <h4>Use a key I already have</h4>
             <p class="muted small">A key cPanel generated with a passphrase can't be used here; use the cPanel token or copy and paste instead.</p>
             <label>Private key <textarea id="ssh-key-text" rows="5" autocomplete="off" spellcheck="false" placeholder="-----BEGIN OPENSSH …"></textarea></label>
-            <label>Or the path of a key file on the Sara server <input id="ssh-key-path" autocomplete="off" spellcheck="false" placeholder="/home/alex/.ssh/id_ed25519"></label>
+            <label>Or the path of a key file on the {brand} server <input id="ssh-key-path" autocomplete="off" spellcheck="false" placeholder="/home/alex/.ssh/id_ed25519"></label>
             <div class="add-row"><button id="ssh-key-go" type="button" class="ssh-main">Use this key</button></div>
             <div id="ssh-key-status" class="ssh-status small" role="status" aria-live="polite"></div>
           </div>
@@ -5230,7 +5231,7 @@
         </section>
         <section class="settings-page" data-page="ab-mcp" data-group="Skills & tools" data-title="Other programs (MCP)" data-owner-only hidden>
       <p class="muted small page-lead">Plug-in tool servers (Model Context Protocol), such as your email or calendar. Their tools appear in Tools and approvals. Server read-only annotations can allow tools to run automatically; they do not guarantee approval for external effects or costs. Inspect permissions, choose Ask or Off, save, leave and reopen to verify them after discovery, reconnect and updates.</p>
-      <p class="muted small store-more"><a class="store-link" href="https://backstagecoding.com/sara/store/" target="_blank" rel="noopener noreferrer">More in the Sara Store</a></p>
+      <p class="muted small store-more"><a class="store-link" href="https://backstagecoding.com/sara/store/" target="_blank" rel="noopener noreferrer">More in the {brand} Store</a></p>
       <div id="mcp-list"></div>
       <details id="mcp-add" data-noauto>
         <summary>Add or update an MCP server</summary>
@@ -5249,14 +5250,14 @@
         <label id="mcp-url-row" hidden>URL <input id="mcp-url" placeholder="https://example.com/mcp"></label>
         <label id="mcp-secrets-row">Secrets <textarea id="mcp-secrets" rows="3" placeholder="One per line: NAME=value (environment variables)&#10;header:Authorization=Bearer …&#10;Leave empty to keep current; NAME= deletes."></textarea></label>
         <label class="row"><input id="mcp-enabled" type="checkbox" checked> Enabled</label>
-        <label class="row"><input id="mcp-apps" type="checkbox" checked> <span>Show its apps in the chat <button type="button" class="tip" data-tip="Some tool servers send a small interactive panel with a result (MCP Apps). It runs walled off from Sara: it can't see your data, and anything it asks to change waits for your OK. Turn off to get plain text only.">?</button></span></label>
+        <label class="row"><input id="mcp-apps" type="checkbox" checked> <span>Show its apps in the chat <button type="button" class="tip" data-tip="Some tool servers send a small interactive panel with a result (MCP Apps). It runs walled off from {brand}: it can't see your data, and anything it asks to change waits for your OK. Turn off to get plain text only.">?</button></span></label>
         <button id="mcp-save" type="button">Save and connect</button>
       </details>
       <h3>Popular free tool servers <button type="button" class="tip" data-tip="Free, open-source tool servers you can add with one click. Each shows what it can do before you add it; it gets only the folder you pick, and no internet unless it needs it.">?</button></h3>
       <p class="muted small">Pick one, press Add, read what it can do, then Allow and add. Change what each of its tools may do under Tool permissions.</p>
       <div id="mcp-catalog" class="mcpc" data-nodirty data-noauto></div>
       <h3>Programs add-ons need</h3>
-      <p class="muted small">Some add-ons need a program on the computer where Sara runs. Sara can install a missing one with this system's normal installer, after you approve the exact commands.</p>
+      <p class="muted small">Some add-ons need a program on the computer where {brand} runs. Sara can install a missing one with this system's normal installer, after you approve the exact commands.</p>
       <label class="row">Program installs <select id="prq-installs" data-nodirty><option value="ask">Ask first</option><option value="allowed">Allowed (one click)</option><option value="off">Off</option></select> <button type="button" class="tip" data-tip="Ask first: Sara shows the exact commands and waits for Install. Allowed: Install it for me starts at once (you still see every command). Off: Sara never installs programs. Your admin's policy can tighten this.">?</button></label>
       <p id="prq-status" class="small" role="status"></p>
       <div id="prq-list" class="prq-list" data-noauto></div>
@@ -5271,7 +5272,7 @@
         <div id="phone-prefs" hidden data-nodirty data-noauto>
           <label class="row" id="phone-instant-row"><input id="phone-instant" type="checkbox"> Instant notifications <span class="muted small">(keeps a quiet connection to your server open; uses a little battery. Off: she's checked about every 15 minutes.)</span></label>
           <label class="row" id="phone-private-row"><input id="phone-private" type="checkbox"> Hide the message text on the lock screen</label>
-          <p class="muted small" id="phone-private-ios" hidden>To hide the message text on the lock screen: iPhone Settings → Notifications → Sara → Show Previews → When Unlocked.</p>
+          <p class="muted small" id="phone-private-ios" hidden>To hide the message text on the lock screen: iPhone Settings → Notifications → {brand} → Show Previews → When Unlocked.</p>
           <label class="row"><input id="phone-lock" type="checkbox"> <span id="phone-lock-label">Lock the app</span></label>
           <div id="phone-places-row" hidden>
             <label class="row"><input id="phone-places" type="checkbox"> Place reminders <span class="muted small">("remind me when I get to the store"; saved places are in Planner → Reminders → Places)</span></label>
@@ -5283,7 +5284,7 @@
       <div id="ph-install" class="kit-card ios-install" hidden></div>
       <div id="push-web">
       <h3>Notifications</h3>
-      <p class="muted small">Get her reminders and messages on this device even when Sara isn't open. On iPhone, first add Sara to your Home Screen (Share → Add to Home Screen) and open her from there.</p>
+      <p class="muted small">Get her reminders and messages on this device even when {brand} isn't open. On iPhone, first add {brand} to your Home Screen (Share → Add to Home Screen) and open her from there.</p>
       <p class="small"><button id="push-on" type="button" class="ghost">Turn on for this device</button> <button id="push-off" type="button" class="ghost" hidden>Turn off for this device</button> <button id="push-test" type="button" class="ghost" hidden>Send a test</button> <span id="push-status" class="muted"></span></p>
       </div>
       <label class="row"><input id="push-preview" type="checkbox"> Show the message text in notifications (turn off if others see your lock screen)</label>
@@ -5304,7 +5305,7 @@
         <label>App ID <input id="apns-bundle" value="com.backstagecoding.sara" spellcheck="false"> <span class="muted small">(change only if you built the app yourself under another ID)</span></label>
         <p class="small"><button id="apns-save" type="button">Save key</button> <button id="apns-remove" type="button" class="ghost" hidden>Remove</button></p>
       </details>
-      <p id="install-row" class="small" hidden><button id="install-app" type="button" class="ghost">Install Sara as an app</button></p>
+      <p id="install-row" class="small" hidden><button id="install-app" type="button" class="ghost">Install {brand} as an app</button></p>
       <!-- R5 (docs/PHONE_CALLS.md): phone calls in and out, ready but switched off (web/phone-calls.js). -->
       <div class="kit-card tel-card" id="tel-card" data-owner-only>
         <div class="card-head"><h3>Phone calls <button type="button" class="tip" data-tip="She answers and places real phone calls in her own voice through your own phone provider account. Nothing is bought for you; it stays off until you set it up.">?</button></h3><span id="tel-chip" class="status-chip" role="status">Switched off</span></div>
@@ -5337,7 +5338,7 @@
         </div>
       </div>
       <!-- W1.3 (docs/design/W1CONTINUE.md): continue on another device (web/continue-here.js). -->
-      <h3 id="cnt-box">Continue on another device <button type="button" class="tip" data-tip="Your open chat, unsent words, where you were reading, Talk and live views follow you: open Sara on another device soon after and a card offers to continue. Only your own devices.">?</button></h3>
+      <h3 id="cnt-box">Continue on another device <button type="button" class="tip" data-tip="Your open chat, unsent words, where you were reading, Talk and live views follow you: open {brand} on another device soon after and a card offers to continue. Only your own devices.">?</button></h3>
       <div class="cnt-host" data-nodirty data-noauto>
         <label class="row"><input id="cnt-on" type="checkbox"> <span>Offer to continue where I left off</span> <button type="button" class="tip" data-tip="On: each of your devices tells this server which chat is open and what you were typing. Off: nothing is kept and anything kept is forgotten.">?</button></label>
         <label>How soon after <button type="button" class="tip" data-tip="How long after you put one device down another one still offers to continue. Continue on my phone keeps its offer for half an hour.">?</button> <select id="cnt-within"></select></label>
@@ -5346,13 +5347,13 @@
       </div>
       <h3 id="wear-box">Wear OS watch <button type="button" class="tip" data-tip="A tile on your watch with today's reminders, how many things wait on you and a Talk button. Anything that needs your OK stays on your phone.">?</button></h3>
       <div class="wear-host" data-nodirty data-noauto>
-        <p class="muted small">Install Sara's Wear OS app on the watch, open it, type this server's address and tap Get a code. Then type that code here.</p>
+        <p class="muted small">Install {brand}'s Wear OS app on the watch, open it, type this server's address and tap Get a code. Then type that code here.</p>
         <label>Code on the watch <button type="button" class="tip" data-tip="Six letters and numbers the watch shows, like K7P-42Q. It works once, for 10 minutes. Only type a code your own watch shows.">?</button> <input id="wear-code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
         <label>Name of the watch <button type="button" class="tip" data-tip="So you can tell your watches apart here and under Devices and sign-in. Leave empty for Wear OS watch.">?</button> <input id="wear-label" maxlength="60" autocomplete="off"></label>
         <p class="small"><button id="wear-pair" type="button">Pair the watch</button> <span id="wear-status" class="muted small" role="status"></span></p>
         <div id="wear-list" class="list"></div>
       </div>
-      <h3 data-owner-only>Shared projects <button type="button" class="tip" data-tip="Projects you share with friends whose Sara is linked under Messages, and their invitations. Accept one to get it in your projects; leave or stop sharing any time.">?</button></h3>
+      <h3 data-owner-only>Shared projects <button type="button" class="tip" data-tip="Projects you share with friends whose {brand} is linked under Messages, and their invitations. Accept one to get it in your projects; leave or stop sharing any time.">?</button></h3>
       <div id="shp-list" class="list shp" data-owner-only data-nodirty data-noauto></div>
         </section>
         <section class="settings-page" data-page="co-shortcuts" data-group="Connections" data-title="iPhone Shortcuts" data-host="co-phone" hidden>
@@ -5516,12 +5517,12 @@
       </div>
       <div class="kit-card">
       <h3>Rooms <button type="button" class="tip" data-tip="The server channels she has talked in. Open one to let her keep up with it: she reads every message there, keeps a short summary and joins the current topic when she's called.">?</button></h3>
-      <p class="muted small">Reading every message uses Discord's Message Content Intent, which Sara already needs. It's a switch in the Developer Portal for bots in fewer than 100 servers; bigger, verified bots need Discord's approval.</p>
+      <p class="muted small">Reading every message uses Discord's Message Content Intent, which {brand} already needs. It's a switch in the Developer Portal for bots in fewer than 100 servers; bigger, verified bots need Discord's approval.</p>
       <div id="dc-rooms" class="room-list" data-nodirty></div>
       </div>
       <!-- R5 (docs/PHONE_CALLS.md "Discord voice"): ready as an interface, switched off (web/phone-calls.js). -->
       <div class="kit-card" id="dcv-card">
-      <div class="card-head"><h3>Voice channel <button type="button" class="tip" data-tip="Her voice in a Discord voice channel you pick. It needs a voice library Sara doesn't include yet, so it stays off; pick the channel now and it's ready later.">?</button></h3><span id="dcv-chip" class="status-chip" role="status">Off</span></div>
+      <div class="card-head"><h3>Voice channel <button type="button" class="tip" data-tip="Her voice in a Discord voice channel you pick. It needs a voice library {brand} doesn't include yet, so it stays off; pick the channel now and it's ready later.">?</button></h3><span id="dcv-chip" class="status-chip" role="status">Off</span></div>
       <div class="tel-form" data-nodirty data-noauto>
       <div class="row-2">
       <label>Server ID <input id="dcv-guild" inputmode="numeric" spellcheck="false" placeholder="e.g. 123456789012345678"></label>
@@ -5534,14 +5535,14 @@
       </div>
         </section>
         <section class="settings-page" data-page="co-signal" data-group="Connections" data-title="Signal" data-tile="chat" data-owner-only hidden>
-      <p class="muted small page-lead">Text her on Signal through your own <strong>signal-cli</strong>, with a number of her own. It comes with Sara as a plugin, is off until you add it, and the card checks each step with you. <a href="/help#signal" target="_blank" rel="noopener">How Signal works</a></p>
+      <p class="muted small page-lead">Text her on Signal through your own <strong>signal-cli</strong>, with a number of her own. It comes with {brand} as a plugin, is off until you add it, and the card checks each step with you. <a href="/help#signal" target="_blank" rel="noopener">How Signal works</a></p>
       <div class="kit-card">
       <div class="card-head"><h3>Signal</h3><span id="sig-chip" class="status-chip" role="status">Not set up</span></div>
       <div id="sig-box" class="plg-signal"></div>
       </div>
         </section>
         <section class="settings-page" data-page="co-email" data-group="Connections" data-title="Email" data-tile="chat" data-owner-only hidden>
-      <p class="muted small page-lead">Give her an email address of her own: write to her (or forward her a mail) and she answers in the same thread. It comes with Sara as a plugin, is off until you add it, and the card checks each step with you. This is her mailbox, not yours: reading your own inbox is Settings → Google or the Email MCP server. <a href="/help#email" target="_blank" rel="noopener">How email works</a></p>
+      <p class="muted small page-lead">Give her an email address of her own: write to her (or forward her a mail) and she answers in the same thread. It comes with {brand} as a plugin, is off until you add it, and the card checks each step with you. This is her mailbox, not yours: reading your own inbox is Settings → Google or the Email MCP server. <a href="/help#email" target="_blank" rel="noopener">How email works</a></p>
       <div class="kit-card">
       <div class="card-head"><h3>Email</h3><span id="em-chip" class="status-chip" role="status">Not set up</span></div>
       <div id="em-box" class="plg-signal"></div>
@@ -5549,7 +5550,7 @@
         </section>
         <!-- Phase 122 (WHATSAPP §5, §6.3): the guided setup card (web/whatsapp.js). -->
         <section class="settings-page" data-page="co-whatsapp" data-group="Connections" data-title="WhatsApp" data-tile="chat" data-owner-only hidden>
-      <p class="muted small page-lead">Text her on WhatsApp through Meta's official WhatsApp Business service, with an account and number you own. It comes with Sara as a plugin, is off until you add it, and the card checks each step with you. <a href="/help#whatsapp" target="_blank" rel="noopener">How WhatsApp works</a></p>
+      <p class="muted small page-lead">Text her on WhatsApp through Meta's official WhatsApp Business service, with an account and number you own. It comes with {brand} as a plugin, is off until you add it, and the card checks each step with you. <a href="/help#whatsapp" target="_blank" rel="noopener">How WhatsApp works</a></p>
       <div class="kit-card">
       <div class="card-head"><h3>WhatsApp</h3><span id="wa-chip" class="status-chip" role="status">Not set up</span></div>
       <div id="wa-box" class="wa-box"></div>
@@ -5557,7 +5558,7 @@
         </section>
         <!-- Phase 122 part 2 (BRIDGES4 §7.3, §8.3): the Matrix setup card (web/matrix.js). -->
         <section class="settings-page" data-page="co-matrix" data-group="Connections" data-title="Matrix" data-tile="chat" data-owner-only hidden>
-      <p class="muted small page-lead">Talk to her in Element or any Matrix app, through a Matrix account of her own. It comes with Sara as a plugin, is off until you add it, and the card checks each step with you. Rooms with her are not end-to-end encrypted. <a href="/help#matrix" target="_blank" rel="noopener">How Matrix works</a></p>
+      <p class="muted small page-lead">Talk to her in Element or any Matrix app, through a Matrix account of her own. It comes with {brand} as a plugin, is off until you add it, and the card checks each step with you. Rooms with her are not end-to-end encrypted. <a href="/help#matrix" target="_blank" rel="noopener">How Matrix works</a></p>
       <div class="kit-card">
       <div class="card-head"><h3>Matrix</h3><span id="mx-chip" class="status-chip" role="status">Not set up</span></div>
       <div id="mx-box" class="wa-box"></div>
@@ -5565,7 +5566,7 @@
         </section>
         <!-- Phase 122 part 3 (BRIDGES4 §7.1, §8.3): the iMessage setup card (web/imessage.js). -->
         <section class="settings-page" data-page="co-imessage" data-group="Connections" data-title="iMessage" data-tile="chat" data-owner-only hidden>
-      <p class="muted small page-lead">Text her from Messages on your iPhone, through BlueBubbles on a Mac of yours and an Apple ID of her own. It comes with Sara as a plugin, is off until you add it, and the card checks each step with you. No Mac, no iMessage. <a href="/help#imessage" target="_blank" rel="noopener">How iMessage works</a></p>
+      <p class="muted small page-lead">Text her from Messages on your iPhone, through BlueBubbles on a Mac of yours and an Apple ID of her own. It comes with {brand} as a plugin, is off until you add it, and the card checks each step with you. No Mac, no iMessage. <a href="/help#imessage" target="_blank" rel="noopener">How iMessage works</a></p>
       <div class="kit-card">
       <div class="card-head"><h3>iMessage</h3><span id="im-chip" class="status-chip" role="status">Not set up</span></div>
       <div id="im-box" class="wa-box"></div>
@@ -5573,7 +5574,7 @@
         </section>
         <!-- EC1: Slack, a first-party plugin over Socket Mode (web/slack.js). -->
         <section class="settings-page" data-page="co-slack" data-group="Connections" data-title="Slack" data-tile="chat" data-owner-only hidden>
-      <p class="muted small page-lead">Talk to her in Slack: her DMs, and the channels you choose when someone mentions her. You create a small Slack app from a manifest Sara gives you; Slack needs no address for Sara (Socket Mode). It comes with Sara as a plugin, is off until you add it, and the card checks each step with you. <a href="/help#slack" target="_blank" rel="noopener">How Slack works</a></p>
+      <p class="muted small page-lead">Talk to her in Slack: her DMs, and the channels you choose when someone mentions her. You create a small Slack app from a manifest Sara gives you; Slack needs no address for {brand} (Socket Mode). It comes with {brand} as a plugin, is off until you add it, and the card checks each step with you. <a href="/help#slack" target="_blank" rel="noopener">How Slack works</a></p>
       <div class="kit-card">
       <div class="card-head"><h3>Slack</h3><span id="sl-chip" class="status-chip" role="status">Not set up</span></div>
       <div id="sl-box" class="wa-box"></div>
@@ -5581,7 +5582,7 @@
         </section>
         <!-- EC7: Microsoft Teams, a first-party plugin over the Bot Framework (web/teams.js). -->
         <section class="settings-page" data-page="co-teams" data-group="Connections" data-title="Microsoft Teams" data-tile="chat" data-owner-only hidden>
-      <p class="muted small page-lead">Talk to her in Microsoft Teams: her personal chat, and the channels and group chats you choose when someone mentions her. You make a free Azure Bot and upload a small Teams app package Sara builds. Teams has to reach Sara at a public https address; the card helps if you have none. It comes with Sara as a plugin, is off until you add it, and the card checks each step with you. <a href="/help#teams" target="_blank" rel="noopener">How Teams works</a></p>
+      <p class="muted small page-lead">Talk to her in Microsoft Teams: her personal chat, and the channels and group chats you choose when someone mentions her. You make a free Azure Bot and upload a small Teams app package Sara builds. Teams has to reach {brand} at a public https address; the card helps if you have none. It comes with {brand} as a plugin, is off until you add it, and the card checks each step with you. <a href="/help#teams" target="_blank" rel="noopener">How Teams works</a></p>
       <div class="kit-card">
       <div class="card-head"><h3>Microsoft Teams</h3><span id="te-chip" class="status-chip" role="status">Not set up</span></div>
       <div id="te-box" class="wa-box"></div>
@@ -5632,7 +5633,7 @@
         <summary>Set it up (about 5 minutes, once)</summary>
         <p class="muted small">Spotify only runs developer apps for people with Spotify Premium (since March 2026). Making the app is free.</p>
         <ol class="small setup-steps">
-          <li>Open the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify developer dashboard</a>, sign in and press "Create app" (any name, e.g. "Sara").</li>
+          <li>Open the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify developer dashboard</a>, sign in and press "Create app" (any name, e.g. "{brand}").</li>
           <li>Under "Redirect URIs" add exactly:<br><code id="spo-redirect"></code> <button id="spo-copy" type="button" class="ghost small">Copy</button></li>
           <li>Tick "Web API", accept the terms and press "Save".</li>
           <li>Open the app's "Settings", copy the <strong>Client ID</strong> into the box below and press Save. No secret is needed.</li>
@@ -5652,7 +5653,7 @@
         <section class="settings-page" data-page="co-tailscale" data-group="Connections" data-title="Tailscale" data-tile="accounts" data-owner-only hidden>
       <p class="muted small page-lead">Reach her from your phone anywhere, privately, with Tailscale. Each companion can have her own Tailscale device, with her own address and her own sign-in.</p>
       <div id="ts-box" class="rch-host" data-nodirty data-noauto></div>
-      <h3 id="reach-away-h" hidden>Use Sara away from home <button type="button" class="tip" data-tip="Reach Sara from your phone when you are out, with Tailscale: a free app that links your own devices privately. Three steps; Sara checks each one.">?</button></h3>
+      <h3 id="reach-away-h" hidden>Use {brand} away from home <button type="button" class="tip" data-tip="Reach {brand} from your phone when you are out, with Tailscale: a free app that links your own devices privately. Three steps; Sara checks each one.">?</button></h3>
       <div id="reach-away" class="rch-host" data-nodirty data-noauto hidden></div>
         </section>
         <section class="settings-page" data-page="co-apps" data-group="Connections" data-title="Other apps" data-tile="dev" hidden>
@@ -5675,7 +5676,7 @@
       <ul id="oa-keys" class="dev-list"></ul>
       <h3 data-owner-only>What other apps may do</h3>
       <div data-nodirty data-noauto data-owner-only>
-      <label class="row"><input id="oa-tools" type="checkbox"> <span>Let other apps use her tools <button type="button" class="tip" data-tip="Off: in chats from other apps she only talks (no web search, files, planner or other tools). On: she may use her tools there too, and anything that asks you first still waits for your OK in Sara.">?</button></span></label>
+      <label class="row"><input id="oa-tools" type="checkbox"> <span>Let other apps use her tools <button type="button" class="tip" data-tip="Off: in chats from other apps she only talks (no web search, files, planner or other tools). On: she may use her tools there too, and anything that asks you first still waits for your OK in {brand}.">?</button></span></label>
       <label class="row"><input id="oa-changes" type="checkbox"> <span>Let other apps change things <button type="button" class="tip" data-tip="Off: MCP apps can only read (memory, to-dos, notes, library, today). On: they can also add to-dos and notes and ask her to remember a fact. Your approval settings still apply; remembering a fact always asks you first.">?</button></span></label>
       <label><span>Browser apps that may call her <button type="button" class="tip" data-tip="Only for apps that run in a web browser on another address, like SillyTavern at http://localhost:8000. Type that address (several: separate with commas). Leave empty if you don't use one: other web pages are then always refused.">?</button></span> <input id="oa-origins" placeholder="e.g. http://localhost:8000" spellcheck="false"></label>
       </div>
@@ -5749,9 +5750,9 @@
       <p id="a2a-off" class="skl-note" hidden></p>
       <div class="a2a-switches" data-nodirty data-noauto>
       <label class="row"><input id="a2a-on" type="checkbox"> <span>Let other agents reach her <button type="button" class="tip" data-tip="Off: her agent card and the A2A address answer &quot;not found&quot;. On: agents with a key you made below can send her tasks. Your server must be reachable for them (Tailscale or your own address).">?</button></span></label>
-      <label class="row"><input id="a2a-name" type="checkbox"> <span>Show her name on the public card <button type="button" class="tip" data-tip="Anyone who can reach her address can read the public card. Off: it says Sara. On: it shows her name. Agents with a key always see what you offered them.">?</button></span></label>
+      <label class="row"><input id="a2a-name" type="checkbox"> <span>Show her name on the public card <button type="button" class="tip" data-tip="Anyone who can reach her address can read the public card. Off: it says {brand}. On: it shows her name. Agents with a key always see what you offered them.">?</button></span></label>
       <label class="row"><input id="a2a-lan" type="checkbox"> <span>Allow agents on my network in private mode <button type="button" class="tip" data-tip="With &quot;Nothing leaves this computer&quot; on, she reaches only this computer. Tick this to also let her ask agents at home-network or Tailscale addresses (like 192.168.1.20).">?</button></span></label>
-      <label><span>She answers for <button type="button" class="tip" data-tip="The name she gives other agents: &quot;This is Sara, an AI assistant, answering for …&quot;. Leave it empty and she says &quot;its owner&quot;, so your name never leaves.">?</button></span> <input id="a2a-operator" maxlength="60" placeholder="e.g. Alex" autocomplete="off"></label>
+      <label><span>She answers for <button type="button" class="tip" data-tip="The name she gives other agents: &quot;This is {brand}, an AI assistant, answering for …&quot;. Leave it empty and she says &quot;its owner&quot;, so your name never leaves.">?</button></span> <input id="a2a-operator" maxlength="60" placeholder="e.g. Alex" autocomplete="off"></label>
       </div>
       <h3>Her agent card <button type="button" class="tip" data-tip="Agents find her through this address. The public card only says what she is and that a key is needed; an agent with a key sees the skills you offered it.">?</button></h3>
       <p class="small a2a-card-row"><code id="a2a-card-url" data-raw></code> <button id="a2a-card-copy" type="button" class="ghost small">Copy</button></p>
@@ -5868,7 +5869,7 @@
         <!-- EC5: the policy profile (web/governance.js). Pins only tighten; the server enforces them. -->
         <section class="settings-page" data-page="dh-policy" data-group="Household" data-title="Policy" data-owner-only hidden>
       <div class="po-page" data-noauto data-nodirty>
-        <p class="muted small page-lead">Pin rules for everyone on this server: you, every companion and every household member. A pinned setting shows as Set by your admin and cannot be changed, not even by you, until you change the policy here. <button type="button" class="tip" data-tip="Pins only make things stricter. Sara enforces them on the server: in the app, the API and chat commands. Every change to the policy is in the audit trail.">?</button></p>
+        <p class="muted small page-lead">Pin rules for everyone on this server: you, every companion and every household member. A pinned setting shows as Set by your admin and cannot be changed, not even by you, until you change the policy here. <button type="button" class="tip" data-tip="Pins only make things stricter. {brand} enforces them on the server: in the app, the API and chat commands. Every change to the policy is in the audit trail.">?</button></p>
         <p id="po-state" class="muted small" role="status"></p>
         <label class="row">Policy name <input id="po-name" type="text" maxlength="60" autocomplete="off"> <button type="button" class="tip" data-tip="Shown next to every pinned setting and in refusals, for example Family rules or Front desk.">?</button></label>
         <h3>Allowed model providers <button type="button" class="tip" data-tip="Tick the kinds of model provider that may be used. None ticked: any provider. A provider of another kind can't be added, picked or used.">?</button></h3>
@@ -5904,7 +5905,7 @@
         <label class="row"><input id="po-meetings" type="checkbox"> Turn off meetings <button type="button" class="tip" data-tip="No one can start a meeting room or get notes from a recording: Sara never listens in a meeting. Notes already written stay in the Library.">?</button></label>
         <label class="row"><input id="po-sharing" type="checkbox"> Turn off shared links <button type="button" class="tip" data-tip="No one can make a link to share a conversation, and links already made stop opening until this is unticked.">?</button></label>
         <label class="row">Program installs <select id="po-programs"><option value="">No limit</option><option value="ask">Ask first</option><option value="off">Off</option></select> <button type="button" class="tip" data-tip="Programs add-ons need (Chrome, uv, Docker…). Ask first: Sara always shows the commands and waits. Off: Sara never installs programs on this server.">?</button></label>
-        <label class="row"><input id="po-editors" type="checkbox"> Turn off editors <button type="button" class="tip" data-tip="Code editors such as Zed and JetBrains can't use Sara as their coding agent: new editor sessions and editor turns are refused. Sara's own coding chats keep working.">?</button></label>
+        <label class="row"><input id="po-editors" type="checkbox"> Turn off editors <button type="button" class="tip" data-tip="Code editors such as Zed and JetBrains can't use {brand} as their coding agent: new editor sessions and editor turns are refused. {brand}'s own coding chats keep working.">?</button></label>
         <label class="row"><input id="po-triggers" type="checkbox"> Turn off event triggers <button type="button" class="tip" data-tip="No &quot;When this happens&quot; triggers can be made or changed on this server, and none run. Owners can still pause them.">?</button></label>
         <label class="row">Crews <select id="po-crews"><option value="">No limit</option><option value="off">Off</option></select> <button type="button" class="tip" data-tip="Off: no crews or workers can be made, run, scheduled or started by mail on this server; workers' queues wait.">?</button></label>
         <label class="row">Overnight memory tidy <select id="po-tidy"><option value="">No limit</option><option value="local">Models on this computer only</option><option value="off">Off</option></select> <button type="button" class="tip" data-tip="Models on this computer only: the tidy never sends notes to a cloud model. Off: no overnight tidy for anyone on this server.">?</button></label>
@@ -5921,7 +5922,7 @@
         <p id="access-warn" class="muted small" hidden></p>
         <div id="reach-line" data-nodirty data-noauto hidden></div>
         <img id="access-qr" class="pair-qr" alt="QR code with the address to open on your phone" hidden>
-        <p id="access-qr-how" class="muted small qr-how" hidden>Scan with your phone's camera, then tap Open in the Sara app.</p>
+        <p id="access-qr-how" class="muted small qr-how" hidden>Scan with your phone's camera, then tap Open in the {brand} app.</p>
       </div>
       <!-- U5.34: the server dashboard (web/dashboard.js, docs/DASHBOARD.md). -->
       <h3 id="dash-head">Server dashboard <button type="button" class="tip" data-tip="This server and each linked server whose owner gave you a help pass: health, versions, disk, memory, load, backups, errors, repairs and updates. Green fine, amber soon, red needs you.">?</button></h3>
@@ -5943,7 +5944,7 @@
       <p class="small"><label><input type="checkbox" id="repair-full" data-nodirty data-noauto> Full permission for 24 hours <button type="button" class="tip" data-tip="One OK covers every step of a bigger repair for 24 hours. She never changes safety, limits, kid mode, approvals, the audit trail or her own permission.">?</button></label> <span id="repair-full-until" class="muted small"></span></p>
       <p class="small"><button id="repair-check" type="button">Check now</button> <button id="repair-fix-all" type="button" class="ghost">Fix what she can</button> <span id="repair-status" class="muted small" role="status"></span></p>
       <div id="repair-view" class="rp-view" data-nodirty data-noauto></div>
-      <p id="repair-share-row" class="small" hidden><label><input type="checkbox" id="repair-share" data-nodirty data-noauto> Share fixes that worked <button type="button" class="tip" data-tip="Off by default. A fix that worked here goes to the linked friends you tick: the kind of problem and the fix, never your data. Their Sara asks them before using it.">?</button></label></p>
+      <p id="repair-share-row" class="small" hidden><label><input type="checkbox" id="repair-share" data-nodirty data-noauto> Share fixes that worked <button type="button" class="tip" data-tip="Off by default. A fix that worked here goes to the linked friends you tick: the kind of problem and the fix, never your data. Their {brand} asks them before using it.">?</button></label></p>
       <div id="repair-share-view" class="rp-view" data-nodirty data-noauto></div>
       <h3>Run history <button type="button" class="tip" data-tip="Each reply, background job and team task keeps a record of its steps: the model, what went into the prompt, the tools and their results, files touched, tokens and cost. Open it with Show the run under a reply. Secrets are hidden in it.">?</button></h3>
       <p class="small"><label>Keep runs <select id="runs-keep"><option value="30">for 30 days</option><option value="90" selected>for 90 days</option><option value="365">for a year</option><option value="0">until deleted</option></select></label> <span id="runs-stats" class="muted small"></span></p>
@@ -5969,7 +5970,7 @@
           <div id="operations-content" aria-live="polite"></div>
           <!-- EC3 (docs/ops/EC3_DESIGN.md): monitoring for operators (web/monitoring.js). Off by default. -->
           <div id="mon-box" class="mon-box" data-nodirty data-card hidden>
-            <h3>Monitoring <button type="button" class="tip" data-tip="Put Sara on the dashboards you already run (Prometheus, Grafana, an OpenTelemetry collector). Only counts, timings, sizes, ids and names leave the server: never chat text, prompts, files or keys. Both are off until you switch them on.">?</button></h3>
+            <h3>Monitoring <button type="button" class="tip" data-tip="Put {brand} on the dashboards you already run (Prometheus, Grafana, an OpenTelemetry collector). Only counts, timings, sizes, ids and names leave the server: never chat text, prompts, files or keys. Both are off until you switch them on.">?</button></h3>
             <h4>Prometheus metrics</h4>
             <p class="small"><label class="row"><input type="checkbox" id="mon-metrics"> <span>Serve metrics at <code>/metrics</code></span> <button type="button" class="tip" data-tip="Prometheus reads turns, reply and model timings, tokens and estimated cost, tool calls, approvals, errors, tool servers, chat apps, queues, database size and uptime. Off: the address does not exist.">?</button></label></p>
             <p class="small"><label>Addresses that may read without a token <button type="button" class="tip" data-tip="Optional. IP addresses or ranges (10.0.0.5, 192.168.1.0/24), separated by commas, that may read /metrics with no token: for Prometheus on this computer or your private network. Everyone else needs the scrape token.">?</button> <input id="mon-allow" type="text" class="mon-wide" placeholder="127.0.0.1, 10.0.0.0/8" autocomplete="off" spellcheck="false"></label></p>
@@ -5983,7 +5984,7 @@
             <pre id="mon-scrape" class="mon-pre"></pre>
             <h4>OpenTelemetry traces</h4>
             <p class="small"><label class="row"><input type="checkbox" id="mon-traces"> <span>Send traces</span> <button type="button" class="tip" data-tip="Each traced reply becomes one trace: the reply, each model call and each tool or tool-server call, with names, timings, token counts and outcomes. Sent after the reply over OTLP/HTTP; a collector that is down never slows her.">?</button></label></p>
-            <p class="small"><label>Collector address <button type="button" class="tip" data-tip="Your OpenTelemetry collector's OTLP/HTTP address, for example http://localhost:4318. Sara adds /v1/traces when it is missing.">?</button> <input id="mon-endpoint" type="url" class="mon-wide" placeholder="http://localhost:4318" autocomplete="off" spellcheck="false"></label></p>
+            <p class="small"><label>Collector address <button type="button" class="tip" data-tip="Your OpenTelemetry collector's OTLP/HTTP address, for example http://localhost:4318. {brand} adds /v1/traces when it is missing.">?</button> <input id="mon-endpoint" type="url" class="mon-wide" placeholder="http://localhost:4318" autocomplete="off" spellcheck="false"></label></p>
             <p class="small"><label>Share of replies traced <button type="button" class="tip" data-tip="How many replies get a trace: 10 % is plenty to see timings on a busy server; 100 % traces every reply. Whole replies are picked, never parts.">?</button> <input id="mon-sample" type="range" class="mon-wide" min="0" max="1" step="0.05"></label> <span id="mon-sample-val" class="muted"></span></p>
             <p class="small"><label>Collector headers <button type="button" class="tip" data-tip="Optional, for collectors that need a key: one name: value per line. Kept in the encrypted vault and never shown again; leave empty and save to remove them.">?</button> <textarea id="mon-headers" rows="2" class="mon-wide" autocomplete="off" spellcheck="false"></textarea></label> <button id="mon-headers-save" type="button" class="ghost small">Save headers</button></p>
             <p class="small"><button id="mon-test" type="button" class="ghost small">Send a test trace</button> <span id="mon-last" class="muted" role="status"></span></p>
@@ -5991,7 +5992,7 @@
           </div>
           <!-- EC10 (docs/ops/EC10_DESIGN.md): where each server key comes from (web/secret-sources.js). Never a value. -->
           <div id="ss-box" class="ss-box" data-nodirty hidden>
-            <h3>Secret sources <button type="button" class="tip" data-tip="Keys can live outside Sara: an environment variable, a mounted file, Vault or OpenBao, 1Password Connect or this computer's keychain. Type a reference such as env:OPENAI_KEY in any key field instead of the key.">?</button></h3>
+            <h3>Secret sources <button type="button" class="tip" data-tip="Keys can live outside {brand}: an environment variable, a mounted file, Vault or OpenBao, 1Password Connect or this computer's keychain. Type a reference such as env:OPENAI_KEY in any key field instead of the key.">?</button></h3>
             <p class="muted small">Where each server key comes from and whether it can be read now. Values are never shown, kept in a backup or written to the log.</p>
             <p id="ss-summary" class="muted small"></p>
             <ul id="ss-list" class="ss-list"></ul>
@@ -6027,7 +6028,7 @@
         </section>
         <section class="settings-page" data-page="dh-devices" data-group="Connections" data-title="Devices and sign-in" hidden>
       <div id="desktop-get" class="desktop-get" hidden>
-        <p><strong>Sara for this computer</strong> <button type="button" class="tip" data-tip="A real app instead of a browser tab: she sits next to the clock (menu bar on a Mac), notifies you, rings for calls and can start when you sign in. You sign it in with a code from this page.">?</button></p>
+        <p><strong>{brand} for this computer</strong> <button type="button" class="tip" data-tip="A real app instead of a browser tab: she sits next to the clock (menu bar on a Mac), notifies you, rings for calls and can start when you sign in. You sign it in with a code from this page.">?</button></p>
         <p class="small"><a id="desktop-get-link" class="button-link" href="#" download></a> <span id="desktop-get-how" class="muted"></span></p>
       </div>
       <div class="pair-box" data-nodirty>
@@ -6037,22 +6038,22 @@
           <div class="pair-how small">
             <div id="pair-noreach" class="rch-noreach" hidden>
               <p><strong>Your phone can't reach this computer yet</strong></p>
-              <p>Sara only answers on this computer right now, so a phone or another computer has nowhere to go. A free app called Tailscale links your devices, at home and away.</p>
+              <p>{brand} only answers on this computer right now, so a phone or another computer has nowhere to go. A free app called Tailscale links your devices, at home and away.</p>
               <p><button id="pair-setup-access" type="button" class="primary">Set up access</button></p>
-              <p>The code still works for the Sara app on this computer.</p>
+              <p>The code still works for the {brand} app on this computer.</p>
             </div>
-            <p id="pair-phone-how"><strong>Phone:</strong> scan with your phone's camera and tap the link: the Sara app opens and signs in by itself.</p>
-            <p id="pair-get-app">No app yet? <a href="https://play.google.com/store/apps/details?id=com.backstagecoding.sara" target="_blank" rel="noopener">Sara on Google Play</a></p>
+            <p id="pair-phone-how"><strong>Phone:</strong> scan with your phone's camera and tap the link: the {brand} app opens and signs in by itself.</p>
+            <p id="pair-get-app">No app yet? <a href="https://play.google.com/store/apps/details?id=com.backstagecoding.sara" target="_blank" rel="noopener">{brand} on Google Play</a></p>
             <p class="pair-code-big" id="pair-code-text" data-raw></p>
             <p id="pair-phone-addr" hidden>In the app you can also type this address and the code: <code id="pair-addr" data-raw></code></p>
-            <p id="pair-computer-how" hidden><strong>Computer:</strong> in the Sara app or a browser there, open <code id="pair-url" data-raw></code></p>
+            <p id="pair-computer-how" hidden><strong>Computer:</strong> in the {brand} app or a browser there, open <code id="pair-url" data-raw></code></p>
             <p class="muted" id="pair-exp"></p>
             <p><button id="pair-cancel" type="button" class="ghost small">Cancel the code</button></p>
           </div>
         </div>
         <p id="pair-done" class="small" role="status"></p>
       </div>
-      <p id="reach-away-moved" class="small">Use Sara away from home (Tailscale) is under Apps and services now. <button id="reach-away-open" type="button" class="ghost small">Open Tailscale</button></p>
+      <p id="reach-away-moved" class="small">Use {brand} away from home (Tailscale) is under Apps and services now. <button id="reach-away-open" type="button" class="ghost small">Open Tailscale</button></p>
       <div id="offline-box" class="offline-box" data-nodirty data-noauto>
         <h3>Offline on this device <button type="button" class="tip" data-tip="When her server can't be reached, this device shows the chats and notes it kept, read-only, and keeps what you write to send when the connection is back.">?</button></h3>
         <label class="row"><input id="offline-keep" type="checkbox" data-nodirty> Keep a copy on this device for offline</label>
@@ -6074,10 +6075,10 @@
         <h3>Apps asking to sign in <button type="button" class="tip" data-tip="The terminal client (sara-chat) and the VS Code extension sign in with a short code instead of the owner token. Approve only a code you see in your own terminal or editor right now. Each app is then listed below and can be signed out there.">?</button></h3>
         <ul id="devreq-list" class="dev-list"></ul>
       </div>
-      <p class="muted small">Every browser, phone or app signed in to Sara. Sign out any you don't recognize or no longer use.</p>
+      <p class="muted small">Every browser, phone or app signed in to {brand}. Sign out any you don't recognize or no longer use.</p>
       <ul id="dev-list" class="dev-list"></ul>
       <div id="dev-apps-members" class="dev-apps-members" data-owner-only hidden>
-        <h3>Household members' apps <button type="button" class="tip" data-tip="The Sara apps your household members signed in to, with their versions. Update it asks that app to update itself the next time it checks in (within a few minutes, when it is running).">?</button></h3>
+        <h3>Household members' apps <button type="button" class="tip" data-tip="The {brand} apps your household members signed in to, with their versions. Update it asks that app to update itself the next time it checks in (within a few minutes, when it is running).">?</button></h3>
         <ul id="dev-apps-list" class="dev-list"></ul>
       </div>
       <p id="dev-apps-status" class="muted small" role="status"></p>
@@ -6166,7 +6167,7 @@
         <p id="sso-status" class="muted small" role="status"></p>
         <p id="sso-test-result" class="small" role="status"></p>
       </div>
-      <h3 id="bx-h">Browser extension <button type="button" class="tip" data-tip="Sara's extension for Chrome, Edge and Firefox: ask about the page you are on, save it to the Library, fill a form after you approve. Pair it with the code it shows.">?</button></h3>
+      <h3 id="bx-h">Browser extension <button type="button" class="tip" data-tip="{brand}'s extension for Chrome, Edge and Firefox: ask about the page you are on, save it to the Library, fill a form after you approve. Pair it with the code it shows.">?</button></h3>
       <div id="bx-box" class="bx-box" data-nodirty data-noauto>
         <label class="row"><input id="bx-on" type="checkbox"> Let the browser extension send pages to Sara</label>
         <label class="row"><input id="bx-forms" type="checkbox"> Let it fill forms from My details after you approve</label>
@@ -6176,7 +6177,7 @@
       </div>
 </section>
         <section class="settings-page" data-page="dh-backups" data-group="Privacy & system" data-title="Backups" data-owner-only hidden>
-      <p class="muted small">A backup has everything needed to rebuild Sara on a new server, including your keys, so keep downloaded copies private. Restore one where she runs with <code data-admin="restore">sudo sara restore &lt;file&gt;</code>.</p>
+      <p class="muted small">A backup has everything needed to rebuild {brand} on a new server, including your keys, so keep downloaded copies private. Restore one where she runs with <code data-admin="restore">sudo sara restore &lt;file&gt;</code>.</p>
       <label class="row"><input id="bk-auto" type="checkbox"> Back up automatically every day, keep <input id="bk-keep" type="number" min="1" max="60" class="tiny" aria-label="Days of backups to keep"> days</label>
       <p class="small"><button id="bk-now" type="button" class="ghost">Back up now</button> <span id="bk-status" class="muted"></span></p>
       <ul id="bk-list" class="backups"></ul>
@@ -6214,19 +6215,19 @@
       <!-- W5.3 (docs/design/W5BACKUP.md): backups you can carry (web/carry.js). -->
       <h3>Recovery sheet <button type="button" class="tip" data-tip="One printed page with 18 words and a QR code. Carried copies are sealed with it, and it is the only way to open them. Sara shows it once.">?</button></h3>
       <div id="cy-sheet" class="cy-box" data-noauto data-nodirty></div>
-      <h3>Carry copies <button type="button" class="tip" data-tip="Sealed copies of your backups on a USB drive, another folder or a friend's Sara. If this computer is lost, any new one can restore them with your sheet.">?</button></h3>
-      <p class="muted small">Keep a copy away from this computer. Copies are sealed with your recovery sheet: whoever holds the drive or the friend's Sara can't open them.</p>
+      <h3>Carry copies <button type="button" class="tip" data-tip="Sealed copies of your backups on a USB drive, another folder or a friend's {brand}. If this computer is lost, any new one can restore them with your sheet.">?</button></h3>
+      <p class="muted small">Keep a copy away from this computer. Copies are sealed with your recovery sheet: whoever holds the drive or the friend's {brand} can't open them.</p>
       <div id="cy-targets" class="cy-box" data-noauto data-nodirty></div>
       <div id="cy-add" class="cy-box cy-add" data-noauto data-nodirty hidden>
-        <label class="cy-field"><button type="button" class="tip" data-tip="A USB drive, another disk, a linked friend's Sara, or any folder (on a server: a mounted drive).">?</button> Copy to <select id="cy-where"></select></label>
-        <label class="cy-field"><button type="button" class="tip" data-tip="The full path of the folder. Copies go into a Sara backups folder inside it.">?</button> <input id="cy-path" aria-label="Folder" hidden></label>
+        <label class="cy-field"><button type="button" class="tip" data-tip="A USB drive, another disk, a linked friend's {brand}, or any folder (on a server: a mounted drive).">?</button> Copy to <select id="cy-where"></select></label>
+        <label class="cy-field"><button type="button" class="tip" data-tip="The full path of the folder. Copies go into a {brand} backups folder inside it.">?</button> <input id="cy-path" aria-label="Folder" hidden></label>
         <label class="cy-field"><button type="button" class="tip" data-tip="How often a fresh sealed copy goes there. A drive that isn't plugged in is filled as soon as it is back.">?</button> How often <select id="cy-every"><option value="day">Every day</option><option value="week">Every week</option></select></label>
         <label class="cy-field"><button type="button" class="tip" data-tip="How many sealed copies to keep there. Older ones are deleted.">?</button> Keep <input id="cy-keep" type="number" min="1" max="60" value="4" class="tiny" aria-label="Copies to keep"> copies</label>
         <p class="small"><button id="cy-add-go" type="button" class="ghost">Add this place</button> <span id="cy-add-status" class="muted small" role="status"></span></p>
       </div>
       <h3>Backups you keep for friends <button type="button" class="tip" data-tip="A linked friend can send their sealed backups here. You can't open them; you can hand one back on a drive if they lose their computer.">?</button></h3>
       <div id="cy-hold" class="cy-box" data-noauto data-nodirty></div>
-      <h3>Restore on a new computer <button type="button" class="tip" data-tip="Bring Sara back from a sealed copy: pick the .sara file, type the 18 words from your sheet, Sara checks it in a throwaway folder, then restores it when she restarts.">?</button></h3>
+      <h3>Restore on a new computer <button type="button" class="tip" data-tip="Bring {brand} back from a sealed copy: pick the .sara file, type the 18 words from your sheet, Sara checks it in a throwaway folder, then restores it when she restarts.">?</button></h3>
       <div id="cy-restore" class="cy-box" data-noauto data-nodirty></div>
         </section>
         <section class="settings-page" data-page="dh-data" data-group="Privacy & system" data-title="Move in and export" data-owner-only hidden>
@@ -6250,7 +6251,7 @@
       <p class="actions-left"><button id="hist-learn-rest" type="button" class="ghost small" hidden>Learn from the rest</button> <button id="hist-remove" type="button" class="small danger" hidden>Remove imported history</button></p>
       <p id="hist-msg" class="muted small" role="status"></p>
       <h3>Export and import</h3>
-      <p class="muted small">Download everything (chats, memories, to-dos, reminders, notes) as one file, or bring in a file from another Sara. Keys and passwords are blanked out in the export; add your provider keys again after moving.</p>
+      <p class="muted small">Download everything (chats, memories, to-dos, reminders, notes) as one file, or bring in a file from another {brand}. Keys and passwords are blanked out in the export; add your provider keys again after moving.</p>
       <div class="row">
         <a id="export-link" class="button ghost" href="/api/export" download>Export all data</a>
         <label class="row small"><input id="export-runs" type="checkbox" data-nodirty> Include run history</label>
@@ -6260,7 +6261,7 @@
         </section>
         <section class="settings-page" data-page="dh-movein" data-group="Privacy & system" data-title="Move in from another agent" data-host="dh-data" data-owner-only hidden>
       <h3>How it works <button type="button" class="tip" data-tip="Bring a Hermes Agent, OpenClaw or custom companion over: personality, notes, past chats, people, skills, schedules and her old databases. The old computer is not changed. Undo removes it all for 30 days.">?</button></h3>
-      <p class="muted small">Bring your old assistant's memories, past chats, skills and schedules into Sara. Nothing on the old computer is changed, passwords and keys are never copied, and you see everything before it comes in.</p>
+      <p class="muted small">Bring your old assistant's memories, past chats, skills and schedules into {brand}. Nothing on the old computer is changed, passwords and keys are never copied, and you see everything before it comes in.</p>
       <!-- 3.1.1: the easy way in first (web/movein.js renderStart); the step-by-step wizard stays below for files and by-hand runs. -->
       <div id="mi-easy" class="mi-easy" data-noauto></div>
       <!-- V4e: a guided wizard (web/movein.js + web/movein-wizard.js). Every earlier control keeps its id. -->
@@ -6347,7 +6348,7 @@
       <p id="mi-map-note" class="muted small" role="status"></p>
         </section>
         <section class="settings-page" data-page="dh-updates" data-group="Privacy & system" data-title="Updates" data-owner-only hidden>
-      <p class="muted small page-lead">New versions bring fixes and new things to do. Updating makes a backup first, then installs and restarts Sara (about a minute; conversations in progress stop). If the new version doesn't start properly, Sara goes back to the version she had by herself.</p>
+      <p class="muted small page-lead">New versions bring fixes and new things to do. Updating makes a backup first, then installs and restarts {brand} (about a minute; conversations in progress stop). If the new version doesn't start properly, Sara goes back to the version she had by herself.</p>
       <p><strong id="up-version"></strong></p>
       <p id="up-message" class="small" role="status"></p>
       <p id="up-auto" class="muted small" hidden></p>
@@ -6433,7 +6434,7 @@
         <!-- EC25: the trust report (web/trust-report.js). Owner only. -->
         <section class="settings-page" data-page="dh-trust" data-group="Household" data-title="Trust report" data-owner-only hidden>
       <div class="tr-page" data-noauto data-nodirty>
-        <p class="muted small page-lead">What Sara said, set against what actually ran: flagged claims, tool calls and their outcomes, approvals, refusals, the sandbox, sources and the audit trail. <button type="button" class="tip" data-tip="Built from the run records, the receipts check, research runs and the audit trail Sara already keeps. Nothing is sent anywhere. Message text is left out except a flagged sentence.">?</button></p>
+        <p class="muted small page-lead">What Sara said, set against what actually ran: flagged claims, tool calls and their outcomes, approvals, refusals, the sandbox, sources and the audit trail. <button type="button" class="tip" data-tip="Built from the run records, the receipts check, research runs and the audit trail {brand} already keeps. Nothing is sent anywhere. Message text is left out except a flagged sentence.">?</button></p>
         <div class="tr-filters">
           <label>Report on <select id="tr-scope"><option value="week">A week</option><option value="run">One run</option><option value="project">One project</option></select> <button type="button" class="tip" data-tip="A week: everything from the day you pick, for seven days. One run: one chat turn, job or team task by its number. One project: every chat in that project.">?</button></label>
           <label id="tr-from-box">From <input id="tr-from" type="date"> <button type="button" class="tip" data-tip="The first day of the week. Empty: the last seven days, today included.">?</button></label>
@@ -6528,7 +6529,7 @@
       <p id="hh-none" class="muted small">Nobody else uses this server yet.</p>
       <div id="hh-members" class="hh-members" data-noauto data-nodirty></div>
       <!-- W2.3 (docs/HOSTING_FRIENDS.md): a Sara hosted for a friend (web/hosted.js, src/hosted.ts). -->
-      <h3>Host a Sara for a friend <button type="button" class="tip" data-tip="Their own Sara on your server, not part of your household: their own model, key and spending limit. You see only how much they use it, and can pause or remove it.">?</button></h3>
+      <h3>Host a {brand} for a friend <button type="button" class="tip" data-tip="Their own {brand} on your server, not part of your household: their own model, key and spending limit. You see only how much they use it, and can pause or remove it.">?</button></h3>
       <div id="hst-box" class="hst-box" data-nodirty data-noauto>
         <label>Their name <button type="button" class="tip" data-tip="Only a label for you in this list. They name their own companion later.">?</button> <input id="hst-name" maxlength="40" placeholder="e.g. Robin"></label>
         <label>The invite works for <button type="button" class="tip" data-tip="How long the link and code can be used. After that, or once used, it stops working.">?</button>
@@ -6625,7 +6626,7 @@
         <p class="muted small">Reports you send from Help go only when you press Send, with only the parts you ticked. <a href="/help#support" target="_blank" rel="noopener">Guide</a></p>
       </div>
       <div class="store-privacy" data-noauto data-nodirty>
-        <label class="row"><input id="store-on" type="checkbox"> <span>Sara Store</span> <button type="button" class="tip" data-tip="Once a day Sara downloads the store's public list to show add-ons and updates. The list is the same for everyone and nothing about you is sent. Off: no store, your add-ons keep working.">?</button></label>
+        <label class="row"><input id="store-on" type="checkbox"> <span>Sara Store</span> <button type="button" class="tip" data-tip="Once a day {brand} downloads the store's public list to show add-ons and updates. The list is the same for everyone and nothing about you is sent. Off: no store, your add-ons keep working.">?</button></label>
         <p id="store-status" class="muted small" role="status"></p>
         <div id="store-notices" class="store-notices"></div>
         <div class="add-row"><button id="store-check" type="button" class="ghost">Check now</button> <button type="button" class="tip" data-tip="Downloads the store's list now and checks its signature, so you see new add-ons and updates. Nothing about you is sent with it.">?</button></div>
@@ -6639,7 +6640,7 @@
         <p class="muted small">Things that only connect to this computer (a model running here) are not listed: they never leave. <a href="/help#privacy-ledger" target="_blank" rel="noopener">Guide</a></p>
       </div>
       <!-- V5.3 (docs/LEGACY.md): legacy and emergency access (web/legacy.js). -->
-      <h3>Legacy and emergency access <button type="button" class="tip" data-tip="Name one person you trust. If you stop using Sara, she reminds you, waits, then opens a page for them with only what you picked. Any sign-in cancels.">?</button></h3>
+      <h3>Legacy and emergency access <button type="button" class="tip" data-tip="Name one person you trust. If you stop using {brand}, she reminds you, waits, then opens a page for them with only what you picked. Any sign-in cancels.">?</button></h3>
       <p id="lg-status" class="muted small" role="status"></p>
       <div id="lg-box" class="lg-box" data-nodirty data-noauto></div>
         </section>
@@ -6648,7 +6649,7 @@
       <div id="reports-list" class="list"></div>
       <div id="reports-inbox-box" hidden>
         <h3>Reports from the apps</h3>
-        <p class="muted small">This server is the developer's report inbox (SARA_REPORT_INBOX=1): reports sent from other Sara servers and the phone apps.</p>
+        <p class="muted small">This server is the developer's report inbox (SARA_REPORT_INBOX=1): reports sent from other {brand} servers and the phone apps.</p>
         <div id="reports-inbox" class="list"></div>
       </div>
         </section>
@@ -6688,7 +6689,7 @@
   <dialog id="hub-report" class="small-dialog" aria-labelledby="hub-report-title">
     <form id="hub-report-form" method="dialog" class="settings-body hub-sheet" novalidate>
       <h2 id="hub-report-title">Report a problem</h2>
-      <p class="muted small">This goes to the people who make Sara (not to her), and only when you press Send.</p>
+      <p class="muted small">This goes to the people who make {brand} (not to her), and only when you press Send.</p>
       <label>What is it <select id="hub-kind"><option value="bug">A problem</option><option value="idea">An idea</option><option value="question">A question</option></select> <button type="button" class="tip" data-tip="A problem: something broke or acts wrong. An idea: something you'd like her to do. A question: anything else for the team.">?</button></label>
       <label>Title <input id="hub-title" maxlength="120" autocomplete="off"> <button type="button" class="tip" data-tip="One short line, like &quot;Reminders come an hour late&quot;. Up to 120 characters.">?</button></label>
       <label>What happened <textarea id="hub-body" rows="5" maxlength="8000"></textarea> <button type="button" class="tip" data-tip="What you did, what you expected and what happened instead. Leave out passwords and private details.">?</button></label>
@@ -6704,7 +6705,7 @@
   <dialog id="try-these" class="small-dialog" aria-labelledby="try-these-title">
     <div class="settings-body hub-sheet ochk-sheet">
       <h2 id="try-these-title">Try these</h2>
-      <p class="muted small">Short checks of what is new in Sara, newest first. Try one, then mark Worked, Didn’t work or Skip. Nothing is sent unless you press Send.</p>
+      <p class="muted small">Short checks of what is new in {brand}, newest first. Try one, then mark Worked, Didn’t work or Skip. Nothing is sent unless you press Send.</p>
       <p id="try-progress" class="small" role="status"></p>
       <progress id="try-bar" value="0" max="1"></progress>
       <div id="try-list" class="ochk-list"></div>
@@ -6722,7 +6723,7 @@
       <h2 id="wn-title">What's new</h2>
       <p id="wn-lead" class="muted small"></p>
       <div id="wn-list" class="wn-list"></div>
-      <label class="row wn-auto"><input id="wn-auto" type="checkbox" checked> Show this after each update <button type="button" class="tip" data-tip="On: after Sara updates, this page opens once the next time you open her. Off: only from Help → What's new.">?</button></label>
+      <label class="row wn-auto"><input id="wn-auto" type="checkbox" checked> Show this after each update <button type="button" class="tip" data-tip="On: after {brand} updates, this page opens once the next time you open her. Off: only from Help → What's new.">?</button></label>
       <p class="wn-actions"><button id="wn-ok" type="button">Got it</button></p>
     </div>
   </dialog>
@@ -6772,7 +6773,7 @@
       <h3 id="cu-desk-explain-title">Let Sara see your whole screen?</h3>
       <ul class="cu-explain-list">
         <li>She can take a picture of this screen or one window and read the list of what's in it (buttons, fields, text), when you ask her to look.</li>
-        <li>Before anything leaves this computer, password managers, banking and security windows are blacked out and left out of the list, and password fields are hidden. Sara's own windows never show.</li>
+        <li>Before anything leaves this computer, password managers, banking and security windows are blacked out and left out of the list, and password fields are hidden. {brand}'s own windows never show.</li>
         <li>Pictures go to the model you chose for her. To keep them on your own hardware, turn on Screenshots only to models on this computer.</li>
         <li>For now she only looks: clicking and typing outside her browser comes later, with its own approvals.</li>
       </ul>

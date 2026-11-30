@@ -100,7 +100,7 @@ export async function renderTailscale(host, opts = {}) {
     }
   };
   const wrap = el('div', 'rch-away');
-  wrap.append(el('p', 'small', t('Tailscale is a free app from another company. It links your own phone and computers privately, so your phone reaches Sara from anywhere, and nobody else on the internet can.')));
+  wrap.append(el('p', 'small', t('Tailscale is a free app from another company. It links your own phone and computers privately, so your phone reaches {brand} from anywhere, and nobody else on the internet can.')));
 
   // 1. Tailscale on this computer.
   const comp = el('section', 'rch-card');
@@ -159,7 +159,7 @@ export async function renderTailscale(host, opts = {}) {
   // The computer's Tailscale has its own three steps in Use Sara away from home (below).
   let checklist = own ? her.checklist : null;
   if (!own) {
-    card.append(el('p', 'small', t('Turn on secure access with Tailscale under Use Sara away from home, below. Each companion can also have a Tailscale device of her own, with her own address.')));
+    card.append(el('p', 'small', t('Turn on secure access with Tailscale under Use {brand} away from home, below. Each companion can also have a Tailscale device of her own, with her own address.')));
     if (inst.installed && her.ready.daemon) card.append(button(t('Give her a device of her own instead'), 'ghost small', act('/tailscale/device', { action: 'on' }, t('Give {name} a Tailscale device of her own, named {host}? It gets its own address and its own sign-in.', { name, host: her.hostname }))));
   } else if (!her.on) {
     card.append(el('p', 'small', t('A device of her own on your tailnet, named {host}: her own address and her own sign-in, apart from the other companions. No network adapter and no administrator rights are needed.', { host: her.hostname })));
@@ -236,7 +236,7 @@ export async function renderTailscale(host, opts = {}) {
   card.append(row, say, out);
   if (opts.said) say.textContent = opts.said;
   wrap.append(card);
-  wrap.append(el('p', 'muted small', t('Tailscale is made by Tailscale Inc., not by Sara. It is free for personal use. Signing in there is your account with them.')));
+  wrap.append(el('p', 'muted small', t('Tailscale is made by Tailscale Inc., not by {brand}. It is free for personal use. Signing in there is your account with them.')));
   host.replaceChildren(wrap);
 
   // The computer's Tailscale: "Use Sara away from home" (turning its serve on and off) stays as it was.

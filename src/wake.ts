@@ -24,8 +24,14 @@ export const SENSITIVITY: Record<Sensitivity, { boost: number; threshold: number
 };
 export const SENSITIVITIES: readonly Sensitivity[] = ['relaxed', 'normal', 'strict'];
 
-/** "Hey Sara" is built in: both spellings the lexicon gives "Sara" ("S EH1 R AH0", "S AA1 R AH0"). */
+/**
+ * "Hey Sara" is built in: both spellings the lexicon gives "Sara" ("S EH1 R AH0", "S AA1 R AH0"). These
+ * are the default companion name's sounds (src/identity.ts DEFAULT_IDENTITY), not the product's: a
+ * renamed companion gets "Hey {her name}" from the word list (src/routes/wake.ts builtIn).
+ */
 export const HEY_SARA = ['HH EY1 S EH1 R AH0', 'HH EY1 S AA1 R AH0'] as const;
+/** The phrase those spellings say, the one that works without the word list. */
+export const BUILT_IN_PHRASE = 'Hey Sara';
 /** "Stop" (said while she speaks) and "Sara stop". */
 export const STOP_SPELLINGS = ['S T AA1 P'] as const;
 export const SARA_SPELLINGS = ['S EH1 R AH0', 'S AA1 R AH0'] as const;
@@ -108,7 +114,7 @@ export function phraseLines(text: string, lexicon?: Lexicon, opts: { label?: str
   const label = opts.label ?? 'W1';
   const sens = opts.sensitivity ?? 'normal';
   const words = phraseWords(text);
-  if (words.join(' ') === 'HEY SARA') return { ok: true, lines: HEY_SARA.map((s) => keywordLine(s, label, sens)), sounds: 6 };
+  if (words.join(' ') === BUILT_IN_PHRASE.toUpperCase()) return { ok: true, lines: HEY_SARA.map((s) => keywordLine(s, label, sens)), sounds: 6 };
   let combos: string[][] = [[]];
   for (const w of words) {
     const sp = lexicon?.get(w);

@@ -13,6 +13,7 @@
 import { randomUUID } from 'node:crypto';
 import { browserSetup, isPlaywrightMcp, ownNpx, playwrightLaunch } from '../browser-setup.ts';
 import { clearSizes } from '../lean.ts';
+import { withBrand } from '../identity.ts';
 import { en } from '../i18n.ts';
 import { MCP_CHANGED_NOTE, McpPins, mcpToolPrint } from './mcp-pins.ts';
 import { netFetch, privateLocalOn } from '../net-guard.ts';
@@ -400,8 +401,9 @@ const LEGACY_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 /** C3: the era a server configuration answered with last time (re-probed after a failed connect). */
 const eraCache = new Map<string, 'modern' | 'legacy'>();
 const eraKey = (c: McpServerConfig) => JSON.stringify([c.name, c.transport, c.command ?? '', c.args ?? [], c.url ?? '']);
-const noCommonVersion = (v: string[]) => `${en('The tool server speaks only MCP versions Sara does not know yet.')} (${v.join(', ') || '?'})`;
-export const MCP_INPUT_REQUIRED = en("The tool server asked for more input during this call, which Sara can't give yet.");
+// Tool errors she reads: the product's name, not {brand}.
+const noCommonVersion = (v: string[]) => `${withBrand(en('The tool server speaks only MCP versions {brand} does not know yet.'))} (${v.join(', ') || '?'})`;
+export const MCP_INPUT_REQUIRED = withBrand(en("The tool server asked for more input during this call, which {brand} can't give yet."));
 
 export class McpConnection {
   readonly config: McpServerConfig;

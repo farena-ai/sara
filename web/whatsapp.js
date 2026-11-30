@@ -19,9 +19,9 @@ export const DIAG = {
   PERMISSION: () => [t('The key is missing a permission.'), t('Tick whatsapp_business_messaging and whatsapp_business_management when you make it.')],
   IDS_SWAPPED: () => [t('Those two numbers are swapped.'), t('Phone number ID is the one next to the phone number.')],
   NOT_REGISTERED: () => [t("This number isn't switched on for the Cloud API yet."), t('Press Register my number.')],
-  NO_DOOR: () => [t("Meta can't reach Sara yet."), t('It needs a public https address; choose one in step 7.')],
-  DOOR_CLOSED: () => [t("Meta couldn't reach Sara."), t('Is Tailscale running and Funnel allowed? (Admin console → Access controls → Funnel.)')],
-  VERIFY_TOKEN: () => [t('Meta knocked, but with a different verify token.'), t("Copy Sara's verify token again into Meta's Verify token box.")],
+  NO_DOOR: () => [t("Meta can't reach {brand} yet."), t('It needs a public https address; choose one in step 7.')],
+  DOOR_CLOSED: () => [t("Meta couldn't reach {brand}."), t('Is Tailscale running and Funnel allowed? (Admin console → Access controls → Funnel.)')],
+  VERIFY_TOKEN: () => [t('Meta knocked, but with a different verify token.'), t("Copy {brand}'s verify token again into Meta's Verify token box.")],
   BAD_SIGNATURE: () => [t("Messages from Meta aren't signed with the secret Sara has."), t('Copy the App secret again (App settings → Basic → Show).')],
   NOT_SUBSCRIBED: () => [t("Meta isn't sending her your messages."), t('In Configuration → Webhook fields, subscribe to messages, or press Fix it.')],
   DEV_MODE: () => [t('Your Meta app may still be in development mode.'), t('App Dashboard → Publish (it asks for a privacy policy address).')],
@@ -133,7 +133,7 @@ function stepBody(id) {
   }
   if (id === 'door') {
     const d = view.door;
-    if (d.hookUrl) body.append(okLine(t('Meta can reach Sara at {url}', { url: d.hookUrl })));
+    if (d.hookUrl) body.append(okLine(t('Meta can reach {brand} at {url}', { url: d.hookUrl })));
     else {
       const row = el('div', 'add-row');
       row.append(
@@ -146,11 +146,11 @@ function stepBody(id) {
             out.replaceChildren(diagLine({ code: 'DOOR_CLOSED', detail: err.message }));
           }
         }),
-        tip(t('Lets Meta reach Sara\'s message address on the internet through Tailscale Funnel. Only that address is public; the app itself stays private. Close it any time.')),
+        tip(t('Lets Meta reach {brand}\'s message address on the internet through Tailscale Funnel. Only that address is public; the app itself stays private. Close it any time.')),
       );
       body.append(row, copyRow(t('Or run this yourself'), d.command, t('The same command the button runs. Funnel may first need Allow Funnel in the Tailscale admin console.')));
     }
-    const other = field('wa-door-url', t('Something else: your tunnel address'), t('A Cloudflare Tunnel or another https proxy that forwards /hook/ to Sara. Paste its public address.'), { placeholder: 'https://…', value: d.pasted ? d.hookUrl : '' });
+    const other = field('wa-door-url', t('Something else: your tunnel address'), t('A Cloudflare Tunnel or another https proxy that forwards /hook/ to {brand}. Paste its public address.'), { placeholder: 'https://…', value: d.pasted ? d.hookUrl : '' });
     body.append(other, btn(t('Use this address'), 'ghost', async () => {
       try {
         await api('/plugins/whatsapp/door-url', { method: 'POST', body: { companion, url: $('#wa-door-url').value.trim() } });
@@ -164,9 +164,9 @@ function stepBody(id) {
     const h = view.hook;
     if (!h) body.append(diagLine({ code: 'NOT_SET' }));
     else {
-      body.append(copyRow(t('Callback URL'), h.callbackUrl ?? '', t('Paste both into Meta\'s Webhook settings. The address is secret: keep it to yourself. The verify token only proves to Meta that this is your Sara.')));
-      if (h.verifyToken) body.append(copyRow(t('Verify token'), h.verifyToken, t('Paste both into Meta\'s Webhook settings. The address is secret: keep it to yourself. The verify token only proves to Meta that this is your Sara.')));
-      if (h.verifiedAt) body.append(okLine(t('Meta reached Sara at {time}', { time: clock(h.verifiedAt) })));
+      body.append(copyRow(t('Callback URL'), h.callbackUrl ?? '', t('Paste both into Meta\'s Webhook settings. The address is secret: keep it to yourself. The verify token only proves to Meta that this is your {brand}.')));
+      if (h.verifyToken) body.append(copyRow(t('Verify token'), h.verifyToken, t('Paste both into Meta\'s Webhook settings. The address is secret: keep it to yourself. The verify token only proves to Meta that this is your {brand}.')));
+      if (h.verifiedAt) body.append(okLine(t('Meta reached {brand} at {time}', { time: clock(h.verifiedAt) })));
       body.append(btn(t('Check'), '', () => check('connect', out)), btn(t('Fix it (subscribe the app)'), 'ghost', async () => {
         await api('/plugins/whatsapp/fix', { method: 'POST', body: { companion, fix: 'subscribe' } }).catch(() => undefined);
         await check('connect', out);
@@ -191,7 +191,7 @@ function stepBody(id) {
   }
   if (id === 'test') {
     const row = el('div', 'add-row');
-    row.append(btn(t('Test'), '', () => test(out)), tip(t('Checks each step (the key, the number, Meta reaching Sara, the link) and says what to fix. Sends nothing to anyone.')));
+    row.append(btn(t('Test'), '', () => test(out)), tip(t('Checks each step (the key, the number, Meta reaching {brand}, the link) and says what to fix. Sends nothing to anyone.')));
     body.append(row);
   }
   if (st?.diagnosis && !out.childNodes.length) out.append(diagLine(st.diagnosis));
@@ -231,7 +231,7 @@ function side() {
 function intro(box, builtin) {
   box.replaceChildren(setupCard('whatsapp', {
     builtin,
-    missing: t("WhatsApp doesn't come with this copy of Sara."),
+    missing: t("WhatsApp doesn't come with this copy of {brand}."),
     onStart: async () => {
       localStorage.setItem('wa-terms', new Date().toISOString());
       await startFirstParty('whatsapp', box, { name: 'WhatsApp', reach: t("It can reach graph.facebook.com and your number's messages; nothing else."), reviewCard, full: addBuiltin, done: load });

@@ -116,7 +116,7 @@ function readHead(file: string): Buffer {
 /** The fingerprint hex of a sealed copy, or throws CarryError 'not'. */
 export function carryFingerprint(file: string): string {
   const h = readHead(file);
-  if (!isCarry(h)) throw new CarryError('not', en('This file is not a sealed Sara backup (.sara).'));
+  if (!isCarry(h)) throw new CarryError('not', en('This file is not a sealed {brand} backup (.sara).'));
   return h.subarray(8, 16).toString('hex');
 }
 
@@ -150,7 +150,7 @@ export async function sealCarryFile(file: string, out: string, key: Buffer): Pro
 export async function openCarryFile(file: string, out: string, key: Buffer): Promise<void> {
   const size = statSync(file).size;
   const header = readHead(file);
-  if (!isCarry(header)) throw new CarryError('not', en('This file is not a sealed Sara backup (.sara).'));
+  if (!isCarry(header)) throw new CarryError('not', en('This file is not a sealed {brand} backup (.sara).'));
   if (!header.subarray(8, 16).equals(fingerprint(key))) throw new CarryError('key', en("This recovery sheet doesn't fit this backup. It was sealed with another sheet."));
   const changed = () => new CarryError('changed', en("This backup was changed or damaged after it was made, so it can't be trusted. Try another copy."));
   if (size < HEADER + TAG) throw changed();

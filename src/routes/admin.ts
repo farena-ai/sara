@@ -521,7 +521,7 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
           return send(res, 200, await view());
         }
         // B2: a Store server keeps the recipe's type; its settings are edited instead (fields above).
-        if (r && body.transport !== undefined && body.transport !== r.recipe.transport) throw new HttpError(400, 'This tool server came from the Sara Store: change its settings (like the ComfyUI address) instead of its type.');
+        if (r && body.transport !== undefined && body.transport !== r.recipe.transport) throw new HttpError(400, 'This tool server came from the {brand} Store: change its settings (like the ComfyUI address) instead of its type.');
         try {
           cfg = validateMcpConfig(body, b);
           const cur = mcpSecrets(app.vault, b);
@@ -736,8 +736,8 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
       const body = await readJson(req, 4096);
       const action = body.action === 'off' ? 'off' : body.action === 'on' ? 'on' : null;
       if (!action) throw new HttpError(400, 'Say on or off.');
-      if (body.confirm !== true) throw new HttpError(400, 'Confirm first: this changes how your devices reach Sara.', { needsConfirm: true });
-      if (action === 'on' && privateLocalOn()) throw new HttpError(409, 'Paused in private local mode: nothing reaches Sara from other devices while it is on.');
+      if (body.confirm !== true) throw new HttpError(400, 'Confirm first: this changes how your devices reach {brand}.', { needsConfirm: true });
+      if (action === 'on' && privateLocalOn()) throw new HttpError(409, 'Paused in private local mode: nothing reaches {brand} from other devices while it is on.');
       const { browserOrigin, listenPort, resolveReach, serveOff, serveOn } = await import('../reach.ts');
       const r = action === 'on' ? await serveOn({ dataDir: app.dataDir, port: listenPort(req) }) : await serveOff({ dataDir: app.dataDir, port: listenPort(req) });
       const reach = await resolveReach({ origin: browserOrigin(req), dataDir: app.dataDir, fresh: true, port: listenPort(req) });

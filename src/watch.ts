@@ -240,8 +240,8 @@ function cleanEvery(raw: unknown): number {
 }
 
 const REFUSED: Record<string, string> = {
-  outside: en('Pick a file inside one of your workspaces, or Sara’s own log.'),
-  secret: en('That file can’t be watched: it holds keys or Sara’s own data.'),
+  outside: en('Pick a file inside one of your workspaces, or {brand}’s own log.'),
+  secret: en('That file can’t be watched: it holds keys or {brand}’s own data.'),
   link: en('That isn’t a plain file (a folder, a link or a device).'),
   'not-file': en('That isn’t a plain file (a folder, a link or a device).'),
   swapped: en('That isn’t a plain file (a folder, a link or a device).'),

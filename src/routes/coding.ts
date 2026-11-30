@@ -1,6 +1,7 @@
 // Coding: workspaces, approvals, jobs, starters, GitHub, code projects, code map, recipes, team, previews, SSH.
 // Moved from src/server.ts unchanged (wave 3); shared state comes from the RouteCtx (src/routes/context.ts).
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
+import { BRAND } from '../identity.ts';
 import { decideAnyCompanion } from '../group-round.ts';
 import { join } from 'node:path';
 import { buildHistory, resolveChain } from '../chat.ts';
@@ -982,8 +983,8 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
             if (conv && !conv.private) {
               const sayParams = { name: srv.name, path: r.keyPath, line: r.publicLine };
               const said = r.passwordSaved
-                ? trOwner('I made my own SSH key for {name} and installed it there. The private key is at {path} on the Sara server, and the line I added to ~/.ssh/authorized_keys is: {line}. I’ll use the key from now on. You asked me to keep the password, so it is saved encrypted; you can forget it any time in Settings → Skills & tools → Servers over SSH.', app.settings.get(), sayParams, identityOf(app.persona))
-                : trOwner('I made my own SSH key for {name} and installed it there. The private key is at {path} on the Sara server, and the line I added to ~/.ssh/authorized_keys is: {line}. I’ll use the key from now on, and I did not keep your password.', app.settings.get(), sayParams, identityOf(app.persona));
+                ? trOwner('I made my own SSH key for {name} and installed it there. The private key is at {path} on the {brand} server, and the line I added to ~/.ssh/authorized_keys is: {line}. I’ll use the key from now on. You asked me to keep the password, so it is saved encrypted; you can forget it any time in Settings → Skills & tools → Servers over SSH.', app.settings.get(), sayParams, identityOf(app.persona))
+                : trOwner('I made my own SSH key for {name} and installed it there. The private key is at {path} on the {brand} server, and the line I added to ~/.ssh/authorized_keys is: {line}. I’ll use the key from now on, and I did not keep your password.', app.settings.get(), sayParams, identityOf(app.persona));
               const msg = app.store.addMessage(conv.id, 'assistant', said, { ssh: id });
               app.events?.publish({ type: 'message', conversationId: conv.id, message: msg, reason: 'job' });
             }
@@ -1017,7 +1018,7 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
       if (method === 'GET') {
         const token = app.vault.get(GITHUB_VAULT);
         if (!token) return send(res, 200, { hasToken: false });
-        const r = await netFetch('https://api.github.com/user', { headers: { authorization: `Bearer ${token}`, 'user-agent': 'Sara' }, signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
+        const r = await netFetch('https://api.github.com/user', { headers: { authorization: `Bearer ${token}`, 'user-agent': BRAND }, signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
         const login = r?.ok ? ((await r.json()) as { login?: string }).login : undefined;
         return send(res, 200, { hasToken: true, login: login ?? null, ok: Boolean(login) });
       }

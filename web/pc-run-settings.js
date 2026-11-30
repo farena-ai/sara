@@ -29,7 +29,7 @@ export function initPcRunSettings(bridge) {
   const status = (s) => ($('#cu-this-status').textContent = s);
   const set = async (key, value) => {
     const d = bridge();
-    if (!d) return { error: t('Only in the Sara app on this computer.') };
+    if (!d) return { error: t('Only in the {brand} app on this computer.') };
     return d.call('setPref', { key, value }).catch((err) => ({ error: String(err) }));
   };
   $('#cu-run').addEventListener('change', async () => {

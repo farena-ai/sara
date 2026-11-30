@@ -88,12 +88,12 @@ const LEFT_NAME = {
   derived: () => t('Search indexes Sara builds herself'),
   other: () => t('Not part of a move-in'),
   since: () => t('Older than your --since date'),
-  'safety-layer': () => t("Lines that conflict with Sara's safety layer"),
+  'safety-layer': () => t("Lines that conflict with {brand}'s safety layer"),
   'minors-check': () => t('Failed the minors check (not shown)'),
 };
 
 const WHY = {
-  "Sara's safety layer stays on": () => t("Sara's safety layer stays on"),
+  "Sara's safety layer stays on": () => t("{brand}'s safety layer stays on"),
   'explicit (Adult mode is off)': () => t('explicit (Adult mode is off)'),
   'already happened': () => t('already happened'),
   'a script job: imported as a task, never run': () => t('a script job: imported as a task, never run'),
@@ -299,8 +299,8 @@ async function otherComputer() {
   // Offer the file route, or setting up access with Tailscale first.
   if (r.reachable === false) {
     const c = el('section', 'mi-card mi-paste mi-far');
-    c.append(el('h4', '', t('The other computer can’t reach Sara yet')));
-    c.append(el('p', 'small', t('Right now Sara only answers on this computer, so a line pasted on another computer would have nowhere to send to. Two easy ways instead:')));
+    c.append(el('h4', '', t('The other computer can’t reach {brand} yet')));
+    c.append(el('p', 'small', t('Right now {brand} only answers on this computer, so a line pasted on another computer would have nowhere to send to. Two easy ways instead:')));
     const row = el('div', 'mi-sources');
     row.append(
       bigChoice(t('I have a move-in file'), t('Make the file on the old computer, then bring it here on a USB stick, by email or a shared folder.'), () => {
@@ -308,7 +308,7 @@ async function otherComputer() {
         box.replaceChildren(backRow());
         setStep('file');
       }),
-      bigChoice(t('Let other devices reach Sara'), t('A free app called Tailscale links your own devices, at home and away. Then come back here.'), () => document.dispatchEvent(new CustomEvent('sara:open-away'))),
+      bigChoice(t('Let other devices reach {brand}'), t('A free app called Tailscale links your own devices, at home and away. Then come back here.'), () => document.dispatchEvent(new CustomEvent('sara:open-away'))),
     );
     c.append(row);
     box.replaceChildren(c, backRow());
@@ -341,7 +341,7 @@ async function otherComputer() {
   wait.append(bar, waitLine);
   const det = el('details', 'mi-whatif');
   det.append(el('summary', '', t('What does this line do?')));
-  det.append(el('p', 'small', t('It downloads Sara’s small, read-only packing program from this Sara, finds Hermes Agent or OpenClaw on that computer, packs a copy of her memories, chats, skills and schedules (never passwords or keys) and sends it here. It needs Python 3 or Node there; if neither is installed it says so. The line works once, for 30 minutes.')));
+  det.append(el('p', 'small', t('It downloads {brand}’s small, read-only packing program from this {brand}, finds Hermes Agent or OpenClaw on that computer, packs a copy of her memories, chats, skills and schedules (never passwords or keys) and sends it here. It needs Python 3 or Node there; if neither is installed it says so. The line works once, for 30 minutes.')));
   const paint = async () => {
     const os = easy.system ?? system;
     for (const b of tabs.querySelectorAll('[data-easy-os]')) b.setAttribute('aria-selected', String(b.dataset.easyOs === os));
@@ -920,7 +920,7 @@ function heldCard(pv) {
   const ch = state.choices;
   const c = el('section', 'mi-card mi-held');
   const h = el('h4', '', t('Held for you'));
-  h.append(tip(t('Health and intimate items stay out unless you say yes for that category. Intimate items also need Adult mode. Saying no keeps them out of Sara completely.')));
+  h.append(tip(t('Health and intimate items stay out unless you say yes for that category. Intimate items also need Adult mode. Saying no keeps them out of {brand} completely.')));
   c.append(h);
   for (const [cat, n] of Object.entries(pv.held)) {
     if (!n) continue;
@@ -960,7 +960,7 @@ function laterCard(list) {
 function leftCard(lines) {
   const c = el('details', 'mi-card mi-left');
   const s = el('summary', '');
-  s.append(el('strong', '', t('Left behind (why)')), tip(t('Nothing is skipped silently: every skipped thing has a reason. Secrets were never even opened; reconnect accounts in Sara instead.')));
+  s.append(el('strong', '', t('Left behind (why)')), tip(t('Nothing is skipped silently: every skipped thing has a reason. Secrets were never even opened; reconnect accounts in {brand} instead.')));
   c.append(s);
   const ul = el('ul', 'small');
   for (const l of lines) {
@@ -1010,7 +1010,7 @@ function reportView(r, batchId) {
       const go = l.page ? pageButton(l.page, t('Open')) : null;
       if (go) li.append(go);
       if (l.key === 'rebuild' && l.ref && batchId) {
-        li.append(btn(t('Rebuild as a Sara plugin'), 'small', async (b) => {
+        li.append(btn(t('Rebuild as a {brand} plugin'), 'small', async (b) => {
           b.disabled = true;
           try {
             const x = await api(`/movein/batches/${enc(batchId)}/rebuild`, { method: 'POST', body: { key: l.ref } });
@@ -1034,11 +1034,11 @@ function reportView(r, batchId) {
   if (r.lives?.length) {
     const d = el('details', 'mi-card mi-lives');
     const sm = el('summary', '');
-    sm.append(el('strong', '', t('Where your old features live now ({n})', { n: r.lives.length })), tip(t('Every old feature and the place in Sara where you find it now.')));
+    sm.append(el('strong', '', t('Where your old features live now ({n})', { n: r.lives.length })), tip(t('Every old feature and the place in {brand} where you find it now.')));
     d.append(sm);
     const tbl = el('table', 'mi-rows-table small');
     const hr = el('tr', '');
-    hr.append(el('th', '', t('On the old agent')), el('th', '', t('In Sara now')));
+    hr.append(el('th', '', t('On the old agent')), el('th', '', t('In {brand} now')));
     tbl.append(hr);
     for (const x of r.lives) {
       const tr = el('tr', '');
@@ -1534,7 +1534,7 @@ function editor(c) {
       m.fields = {};
       renderCards(state.cards);
     });
-    row.append(el('span', '', t('Goes to')), sel, tip(t('Where the rows of this table land in Sara. Skip leaves the table out.')));
+    row.append(el('span', '', t('Goes to')), sel, tip(t('Where the rows of this table land in {brand}. Skip leaves the table out.')));
     fs.append(row);
     for (const f of TARGET_FIELDS[m.target] ?? []) {
       const r = el('label', 'mi-field');
@@ -1602,7 +1602,7 @@ const KIND_NAME = {
   approvals: () => t('Approvals'), roster: () => t('Another agent'), knob: () => t('Other setting'),
 };
 const KIND_TIP = {
-  provider: () => t('A model service the old agent used. Confirm adds it to Sara with an empty key: paste your own key in Settings → Models & usage. Pick another kind if the match is wrong.'),
+  provider: () => t('A model service the old agent used. Confirm adds it to {brand} with an empty key: paste your own key in Settings → Models & usage. Pick another kind if the match is wrong.'),
   'sign-in': () => t('The old agent signed in to a subscription. Confirm adds Sara\'s own sign-in for it; you sign in again with your account.'),
   local: () => t('Models on the old computer or your home network. Sara adds them only if her server can reach that address.'),
   voice: () => t('Her old voice. Confirm switches Sara to the same service and voice when she has it; paste that service\'s key in Settings → Voice.'),
@@ -1611,7 +1611,7 @@ const KIND_TIP = {
   webhook: () => t('Outside services that sent events to the old agent. Sara makes new signed addresses; confirm puts the steps in your report.'),
   mcp: () => t('Tool servers the old agent started. Programs never start from a move-in; add the ones you still want in Settings → Skills & tools → Other programs (MCP).'),
   timezone: () => t('Your time zone from the old agent. Sara uses it only when she has none yet.'),
-  info: () => t('Shown so nothing is silent, never copied. Old allowlists and approvals never become "Always allowed" in Sara.'),
+  info: () => t('Shown so nothing is silent, never copied. Old allowlists and approvals never become "Always allowed" in {brand}.'),
 };
 const TR_NAME = {
   rule: () => t('Becomes a personality rule'), guard: () => t('Sara asks first'), feature: () => t('Sara does this already'), left: () => t('Left behind'),
@@ -1744,10 +1744,10 @@ function configCard(p) {
     sel.addEventListener('change', () => {
       if (p.state === 'confirmed') void api(`/movein/bundles/${enc(state.bundle)}/translations/config`, { method: 'POST', body: { key: p.key, decision: 'confirm', choice: sel.value } }).then(loadTranslations).catch(() => null);
     });
-    lab.append(el('span', '', p.kind === 'voice' ? t('Becomes') : t('In Sara')), sel, tip(p.kind === 'voice' ? t('The voice service Sara uses. Her own voice on the server needs no key.') : t("Sara's name for this kind of service. The key stays empty until you paste yours.")));
+    lab.append(el('span', '', p.kind === 'voice' ? t('Becomes') : t('In {brand}')), sel, tip(p.kind === 'voice' ? t('The voice service Sara uses. Her own voice on the server needs no key.') : t("{brand}'s name for this kind of service. The key stays empty until you paste yours.")));
     c.append(lab);
   }
-  c.append(el('p', 'muted small', t('Lives in Sara now: {where}', { where: p.lives })));
+  c.append(el('p', 'muted small', t('Lives in {brand} now: {where}', { where: p.lives })));
   if (p.secrets?.length) c.append(el('p', 'small mi-keys', t('Keys removed, never moved: {names}', { names: p.secrets.join(', ') })));
   if (p.warn) c.append(el('p', 'small mi-warn', p.warn));
   if (p.why) c.append(el('p', 'small mi-why', p.why));
@@ -1776,11 +1776,11 @@ function codeCard(cd) {
   if (tr.type === 'rule') what.append(el('p', '', `“${tr.rule}”`), el('p', 'muted small', t('Added to her sheet under "How she talks" when you confirm. Her safety rules stay as they are.')));
   if (tr.type === 'guard') what.append(el('p', '', t('Sara will ask you before every "{tool}" step. This only ever makes her more careful.', { tool: tr.tool })));
   if (tr.type === 'feature' || tr.type === 'left') what.append(el('p', '', tr.feature ?? tr.why ?? ''));
-  if (tr.where) what.append(el('p', 'muted small', t('Lives in Sara now: {where}', { where: tr.where })));
+  if (tr.where) what.append(el('p', 'muted small', t('Lives in {brand} now: {where}', { where: tr.where })));
   if (tr.type === 'rebuild' && tr.plan) {
     const ul = el('ul', 'small mi-think');
     ul.append(el('li', '', t('What it did: {what}', { what: tr.plan.did })), el('li', '', t('Hosts: {list}', { list: tr.plan.hosts.join(', ') || t('none found') })), el('li', '', t('Secrets it needs (names only): {list}', { list: tr.plan.secrets.join(', ') || t('none') })));
-    what.append(ul, el('p', 'muted small', t('After the move-in, the report has "Rebuild as a Sara plugin": a coding task you approve, ending in the normal plugin review.')));
+    what.append(ul, el('p', 'muted small', t('After the move-in, the report has "Rebuild as a {brand} plugin": a coding task you approve, ending in the normal plugin review.')));
   }
   if (tr.type === 'flag' && tr.why) what.append(el('p', 'small mi-warn', tr.why));
   c.append(what);

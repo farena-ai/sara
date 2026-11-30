@@ -511,7 +511,7 @@ test('routes: the translation routes are not in the demo', async (t) => {
 
 test('UI: the cards, the explainer and the report page are wired, themed, translated and cached fresh', () => {
   const js = readFileSync(join(ROOT, 'web', 'movein.js'), 'utf8');
-  for (const f of ['translationsBox', 'configCard', 'codeCard', 'reportView', 'Download the report', 'Rebuild as a Sara plugin', '/translations/config', '/report.md']) assert.ok(js.includes(f), f);
+  for (const f of ['translationsBox', 'configCard', 'codeCard', 'reportView', 'Download the report', 'Rebuild as a {brand} plugin', '/translations/config', '/report.md']) assert.ok(js.includes(f), f);
   assert.doesNotMatch(js, /\.style\.|innerHTML\s*=/);
   const css = readFileSync(join(ROOT, 'web', 'movein.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgb\(/i);

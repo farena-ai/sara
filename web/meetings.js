@@ -662,7 +662,7 @@ function desktopForm(r) {
   problem(box, r);
   const status = el('p', 'small', '');
   status.setAttribute('role', 'status');
-  const micOnly = el('p', 'small muted', globalThis.SaraDesktop?.platform === 'mac' ? t('Only your microphone is being recorded. To include the call’s sound, allow Sara in System Settings → Privacy & Security → Screen & System Audio Recording, then start again.') : t('Only your microphone is being recorded: the sound of this computer could not be captured.'));
+  const micOnly = el('p', 'small muted', globalThis.SaraDesktop?.platform === 'mac' ? t('Only your microphone is being recorded. To include the call’s sound, allow {brand} in System Settings → Privacy & Security → Screen & System Audio Recording, then start again.') : t('Only your microphone is being recorded: the sound of this computer could not be captured.'));
   micOnly.hidden = true;
   const acts = el('div', 'actions-left');
   const stop = btn(t('Stop and write the notes'), '', () => {

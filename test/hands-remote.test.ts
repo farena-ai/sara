@@ -182,7 +182,7 @@ test('the apps: plain states (Connected / Not connected: why / Try again), the p
   const page = readFileSync(join(ROOT, 'web/app.js'), 'utf8');
   for (const s of ["t('Connected: Sara can use this computer.')", "t('Not connected: {why}', { why })", "d.call('handsRetry')", 'dev?.blocked?.why']) assert.ok(page.includes(s), s);
   assert.match(readFileSync(join(ROOT, 'web/index.html'), 'utf8'), /id="cu-retry"[^>]*hidden>Try again</);
-  assert.match(readFileSync(join(ROOT, 'web/device-approval.js'), 'utf8'), /Waiting for your OK on Sara…/);
+  assert.match(readFileSync(join(ROOT, 'web/device-approval.js'), 'utf8'), /Waiting for your OK on \{brand\}…/);
   const win = readFileSync(join(ROOT, 'desktop/windows/src/main.cpp'), 'utf8');
   assert.match(win, /case WM_POWERBROADCAST:[\s\S]{0,200}PBT_APMRESUMEAUTOMATIC[\s\S]{0,80}reconnectNow\(true\)/);
   assert.match(win, /NotifyIpInterfaceChange/);

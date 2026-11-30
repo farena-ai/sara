@@ -698,7 +698,7 @@ $('#lib-doc-delete').addEventListener('click', () => {
 });
 $('#lib-shared').addEventListener('change', async () => {
   const r = await api('/library/settings', { method: 'PUT', body: { shared: $('#lib-shared').checked } });
-  $('#lib-upload-status').textContent = r.restart ? t('Saved. It takes effect after Sara restarts (Settings → Updates → Restart).') : t('Saved.');
+  $('#lib-upload-status').textContent = r.restart ? t('Saved. It takes effect after {brand} restarts (Settings → Updates → Restart).') : t('Saved.');
 });
 let searchTimer = 0;
 $('#lib-q').addEventListener('input', () => {

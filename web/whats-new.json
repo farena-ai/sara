@@ -2,6 +2,41 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.59.0",
+   "date": "2026-11-30",
+   "title": "Her name and the app's name, kept apart",
+   "items": [
+    {
+     "id": "3-59-0-the-apps-name-now-comes",
+     "kind": "new",
+     "text": "The app's name now comes from one place, apart from your companion's name, so renaming the app later is one change plus a written checklist."
+    },
+    {
+     "id": "3-59-0-forget-also-reaches-the-notes",
+     "kind": "new",
+     "text": "Forget also reaches the notes she wrote for herself: lines about what you forgot are removed from notes files she wrote in her workspace.",
+     "try": [
+      "forget-notes"
+     ]
+    },
+    {
+     "id": "3-59-0-with-a-renamed-companion-sentences",
+     "kind": "fixed",
+     "text": "With a renamed companion, sentences about the app (updates, the server, the Store, the team, a friend's linked server) no longer use her name; they keep the app's name."
+    },
+    {
+     "id": "3-59-0-notifications-chat-app-replies-siri-and",
+     "kind": "fixed",
+     "text": "Notifications, chat-app replies, Siri and email use her own name where they mean her and the app's name where they mean the app."
+    },
+    {
+     "id": "3-59-0-the-computer-check-ups-suggestions-and",
+     "kind": "fixed",
+     "text": "The computer check-up's suggestions and the card on that computer name your companion, while app and extension names found on the computer stay exactly as they are."
+    }
+   ]
+  },
+  {
    "version": "3.58.0",
    "date": "2026-11-29",
    "title": "Check your model, chats never stored, holidays",
@@ -286,41 +321,6 @@
      "id": "3-53-0-group-chats-can-be-linked",
      "kind": "new",
      "text": "Group chats can be linked to a Telegram group or a Discord channel her bot is in (the group chat's settings, Linked chats)."
-    }
-   ]
-  },
-  {
-   "version": "3.52.0",
-   "date": "2026-11-28",
-   "title": "She comes alive: video loops from her look, everywhere and in calls",
-   "items": [
-    {
-     "id": "3-52-0-she-can-come-alive-in",
-     "kind": "new",
-     "text": "She can come alive in short video loops made from her own look: idle (breathing, a blink, a small sway), listening, a greeting and a laugh.",
-     "link": "#view=library",
-     "owner": true,
-     "try": [
-      "bring-alive"
-     ]
-    },
-    {
-     "id": "3-52-0-her-moving-picture-is-the",
-     "kind": "new",
-     "text": "Her moving picture is the same everywhere it fits: her page, her panel, Today and the companion lists play her loop; small places keep the lighter blinking picture.",
-     "try": [
-      "bring-alive"
-     ]
-    },
-    {
-     "id": "3-52-0-video-calls-feel-more-alive",
-     "kind": "new",
-     "text": "Video calls feel more alive: she greets you when the call connects, listens while you talk, her lips follow her voice while she speaks."
-    },
-    {
-     "id": "3-52-0-after-a-new-look-her",
-     "kind": "new",
-     "text": "After a new look, her moving pictures can be made by themselves on your own computer (Off, Only on my PC, Always; never a paid service by itself)."
     }
    ]
   }

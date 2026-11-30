@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { personalize, personalizeTranslation, selectPronoun, type Identity } from './identity.ts';
+import { DEFAULT_IDENTITY, personalize, personalizeTranslation, selectPronoun, withBrand, type Identity } from './identity.ts';
 import type { Settings } from './settings.ts';
 
 export const LANGUAGES = ['en', 'es', 'fr', 'de', 'pt-BR', 'it'] as const;
@@ -103,7 +103,7 @@ const DISCLOSURE: Record<Lang, string> = {
 /** The disclosure in a language (English when unknown). */
 export function disclosureIn(name: string, lang: Lang | string | undefined = 'en'): string {
   const l = toLang(lang) ?? 'en';
-  return DISCLOSURE[l].replace('{name}', name.trim() || 'Sara');
+  return DISCLOSURE[l].replace('{name}', name.trim() || DEFAULT_IDENTITY.name);
 }
 
 /** Every translation of the disclosure (tests, and the client's fallback for old notices). */
@@ -137,8 +137,9 @@ export const en = <S extends string>(text: S): S => text;
 
 /** Fills {name}-style placeholders. */
 export function fill(text: string, params?: Record<string, unknown>): string {
-  if (!params) return text;
-  return text.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k] ?? '') : m));
+  if (!params) return withBrand(text);
+  // {brand} first, so a value that happens to hold "{brand}" stays as it was written.
+  return withBrand(text).replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k] ?? '') : m));
 }
 
 /**
@@ -187,7 +188,8 @@ export function tr(text: string, lang: Lang | string | undefined, params?: Recor
   const found = l === 'en' ? undefined : dictFor(l)[text.replace(/\s+/g, ' ').trim()];
   let out = typeof found === 'string' && found.trim() ? found : text;
   // Translations may hold {p, select, she {…} he {…} other {…}} for gendered grammar (src/identity.ts).
-  out = who ? (l === 'en' ? personalize(out, who) : personalizeTranslation(text, out, who, l)) : selectPronoun(out, 'she');
+  // {brand} is the product (src/identity.ts withBrand): the same name with or without her identity.
+  out = who ? (l === 'en' ? personalize(out, who) : personalizeTranslation(text, out, who, l)) : withBrand(selectPronoun(out, 'she'));
   return fill(out, params);
 }
 

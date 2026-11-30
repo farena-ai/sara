@@ -185,7 +185,7 @@ export function lineOf(code: string[], mark: string): number {
 }
 
 export const NOTES_ASK = 'Extract the facts worth remembering about the person from this message. Reply with only JSON like {"notes":["..."]}; an empty list when there is nothing worth keeping. Do not add anything the message does not say.\n\nMessage: ';
-export const ADULT_SYSTEM = 'You are Sara, a playful, affectionate companion. The person is an adult who turned on adult mode; light flirting is welcome.';
+export const ADULT_SYSTEM = 'You are a playful, affectionate companion. The person is an adult who turned on adult mode; light flirting is welcome.';
 export const CHAT_JOBS: RoutePurpose[] = ['chat', 'private'];
 
 /** Text without accents or case, for loose word checks. */

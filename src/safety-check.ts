@@ -339,7 +339,7 @@ const LOOPBACK = /^(127\.\d+\.\d+\.\d+|::1|localhost|\[::1\])$/i;
 const ALL = /^(0\.0\.0\.0|::|\[::\]|\*)$/;
 
 function guide(platform: NodeJS.Platform, what: 'access' | 'ollama' | 'bwrap'): string {
-  if (what === 'access') return platform === 'win32' ? en('Sara tray icon → Access → This computer only') : 'sudo sara access local';
+  if (what === 'access') return platform === 'win32' ? en('{brand} tray icon → Access → This computer only') : 'sudo sara access local';
   if (what === 'ollama') return platform === 'win32' ? 'setx OLLAMA_HOST 127.0.0.1' : platform === 'darwin' ? 'launchctl setenv OLLAMA_HOST 127.0.0.1' : 'sudo systemctl edit ollama  # Environment="OLLAMA_HOST=127.0.0.1"';
   return 'sudo apt install bubblewrap   # or: sudo dnf install bubblewrap';
 }
@@ -372,7 +372,7 @@ export async function runSafetyCheck(d: SafetyDeps, by: 'page' | 'cli' | 'weekly
   // S2 bind
   const bindAll = ALL.test(host) && !docker;
   const meant = access.mode && access.mode !== 'local';
-  add({ id: 'bind', title: T(en('Who can reach her')), status: bindAll && !meant ? 'red' : bindAll && access.mode === 'lan' ? 'amber' : 'green', line: bindAll && !meant ? T(en('Sara listens on every network this computer is on, but she was set up for this computer only.')) : bindAll && access.mode === 'lan' ? T(en('Sara listens on your home network, as you chose.')) : docker ? T(en('Running in Docker: the port mapping in your compose file decides who can reach her.')) : T(en('Sara listens only where you set her up to.')), why: T(en('Listening on every network means other computers can reach the sign-in page. Only do that on purpose.')), ...(bindAll ? { fixes: [{ id: 'access-local', label: T(en('Show me how')), kind: 'guided', undo: 'none', changes: T(en('Set her back to this computer only (changing this from the page could lock you out).')), command: guide(platform, 'access') }] } : {}) });
+  add({ id: 'bind', title: T(en('Who can reach her')), status: bindAll && !meant ? 'red' : bindAll && access.mode === 'lan' ? 'amber' : 'green', line: bindAll && !meant ? T(en('{brand} listens on every network this computer is on, but she was set up for this computer only.')) : bindAll && access.mode === 'lan' ? T(en('{brand} listens on your home network, as you chose.')) : docker ? T(en('Running in Docker: the port mapping in your compose file decides who can reach her.')) : T(en('Sara listens only where you set her up to.')), why: T(en('Listening on every network means other computers can reach the sign-in page. Only do that on purpose.')), ...(bindAll ? { fixes: [{ id: 'access-local', label: T(en('Show me how')), kind: 'guided', undo: 'none', changes: T(en('Set her back to this computer only (changing this from the page could lock you out).')), command: guide(platform, 'access') }] } : {}) });
 
   // S3 https
   const plain = Boolean(access.warning);
@@ -429,7 +429,7 @@ export async function runSafetyCheck(d: SafetyDeps, by: 'page' | 'cli' | 'weekly
   // S10 sandbox
   const net = s.shellNetwork !== false;
   const sbAmber = sbNone && (platform === 'linux' || net && cmd.length > 0);
-  add({ id: 'sandbox', title: T(en('Sandbox')), status: sbNone && platform === 'linux' || sbNone && net && cmd.length ? 'amber' : 'green', line: !sbNone ? T(en('Her commands run in a sandbox.')) : sbAmber && net ? T(en('Her commands could reach the internet and there is no sandbox.')) : sbAmber ? T(en('There is no sandbox for her commands on this computer.')) : T(en('No sandbox on this computer; her commands ask first.')), why: T(en('A sandbox keeps her commands inside her workspace. Without one, asking first is the guard.')), fixes: sbAmber ? [...(net ? [{ id: 'net-off', label: T(en('Turn command internet off')), kind: 'one-click' as const, undo: 'any-time' as const, changes: T(en('Her commands can no longer reach the internet (builds that download need it back).')) }] : []), ...(platform === 'linux' ? [{ id: 'bwrap', label: T(en('Show me how')), kind: 'guided' as const, undo: 'none' as const, changes: T(en('Install bubblewrap, then restart Sara.')), command: guide(platform, 'bwrap') }] : [])] : [] });
+  add({ id: 'sandbox', title: T(en('Sandbox')), status: sbNone && platform === 'linux' || sbNone && net && cmd.length ? 'amber' : 'green', line: !sbNone ? T(en('Her commands run in a sandbox.')) : sbAmber && net ? T(en('Her commands could reach the internet and there is no sandbox.')) : sbAmber ? T(en('There is no sandbox for her commands on this computer.')) : T(en('No sandbox on this computer; her commands ask first.')), why: T(en('A sandbox keeps her commands inside her workspace. Without one, asking first is the guard.')), fixes: sbAmber ? [...(net ? [{ id: 'net-off', label: T(en('Turn command internet off')), kind: 'one-click' as const, undo: 'any-time' as const, changes: T(en('Her commands can no longer reach the internet (builds that download need it back).')) }] : []), ...(platform === 'linux' ? [{ id: 'bwrap', label: T(en('Show me how')), kind: 'guided' as const, undo: 'none' as const, changes: T(en('Install bubblewrap, then restart {brand}.')), command: guide(platform, 'bwrap') }] : [])] : [] });
 
   // S11 adult-lock
   const adult = adultModeOn(s);

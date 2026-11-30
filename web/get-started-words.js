@@ -14,8 +14,8 @@ export function stepWords(id, t) {
     chat: { title: t('Where do you text?'), text: t('Pick the chat app you use most. She answers you there, and a test message shows it works.'), go: t('Pick a chat app'), page: 'co-services' },
     mail: { title: t('Connect your mail'), text: t('Gmail, Outlook or another mailbox. She reads and sorts it; sending always asks you first.'), go: t('Connect mail'), page: 'ab-mail' },
     calendar: { title: t('Connect your calendar'), text: t('Google Calendar or Outlook, so your day shows on Today and she can tell you when to leave.'), go: t('Connect a calendar'), page: 'ab-mail' },
-    phone: { title: t('Add your phone'), text: t('Scan a code with your phone to get Sara there, with notifications.'), go: t('Show the code'), page: 'co-phone' },
-    computer: { title: t('Add your computer'), text: t('The Sara app for Windows or Mac. With your OK she can help on that computer: files, forms and her own browser.'), go: t('Get the app'), page: 'dh-devices' },
+    phone: { title: t('Add your phone'), text: t('Scan a code with your phone to get {brand} there, with notifications.'), go: t('Show the code'), page: 'co-phone' },
+    computer: { title: t('Add your computer'), text: t('The {brand} app for Windows or Mac. With your OK she can help on that computer: files, forms and her own browser.'), go: t('Get the app'), page: 'dh-devices' },
   };
   return w[id];
 }
@@ -23,7 +23,7 @@ export function stepWords(id, t) {
 /** "Step 2 of 5", the done line, the button labels. */
 export function guideWords(t) {
   return {
-    title: t('Set up Sara'),
+    title: t('Set up {brand}'),
     count: (n, total) => t('Step {n} of {total}', { n, total }),
     done: t('Done: connected.'),
     todo: t('Not connected yet.'),
@@ -40,7 +40,7 @@ export function guideWords(t) {
     examples: t('Show me with examples'),
     examplesTip: t('Adds clearly marked example cards to Today (a bill, a package, a watch, a decision and an invoice) and a short tour of them. They are kept apart from your own data, and one press removes them.'),
     finish: t('Finish'),
-    today: (done, total) => t('Finish setting up Sara: {done} of {total} done', { done, total }),
+    today: (done, total) => t('Finish setting up {brand}: {done} of {total} done', { done, total }),
     resume: t('Continue setup'),
     hide: t('Hide'),
     open: t('Guided setup'),

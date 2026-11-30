@@ -205,7 +205,7 @@ test('the plugin parts: Teams text in, escape-first Markdown out, cards, error c
 test('the Settings page explains every diagnosis and states both address cases plainly', () => {
   const page = readFileSync(join(ROOT, 'web', 'teams.js'), 'utf8');
   for (const c of Object.keys(DIAGNOSES)) assert.ok(page.includes(`${c}:`), `the card explains ${c}`);
-  assert.match(page, /Sara has a public https address, so nothing else is needed here\./);
+  assert.match(page, /\{brand\} has a public https address, so nothing else is needed here\./);
   assert.match(page, /No public address: Teams can't reach this computer\./);
   assert.match(page, /app-package/);
   const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');

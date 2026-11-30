@@ -4,6 +4,7 @@
 // (principal → calendar home → calendars), events in a time range (the server expands repeats),
 // add (one VEVENT, PUT) and remove (DELETE). All HTTP through netFetch (public hosts only).
 import { randomUUID } from 'node:crypto';
+import { BRAND } from '../identity.ts';
 import { netFetch } from '../net-guard.ts';
 import { zonedToUtc } from '../planner.ts';
 import type { CalendarEventIn, CalendarEventOut } from './types.ts';
@@ -127,7 +128,7 @@ export function eventsFromIcs(text: string, href: string): CalendarEventOut[] {
 export function icsFor(e: CalendarEventIn, uid: string, now = new Date()): string {
   const wall = (v: string) => v.replace(/[-:]/g, '').slice(0, 13) + '00';
   const date = (v: string) => v.replace(/-/g, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sara//Calendar//EN', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${utcStamp(now)}`];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${BRAND}//Calendar//EN`, 'BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${utcStamp(now)}`];
   if (e.allDay) lines.push(`DTSTART;VALUE=DATE:${date(e.start)}`, ...(e.end ? [`DTEND;VALUE=DATE:${date(e.end)}`] : []));
   else lines.push(`DTSTART;TZID=${e.timeZone}:${wall(e.start)}`, ...(e.end ? [`DTEND;TZID=${e.timeZone}:${wall(e.end)}`] : []));
   lines.push(`SUMMARY:${escapeText(e.title)}`);

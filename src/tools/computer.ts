@@ -1369,10 +1369,10 @@ export function createComputerTools(app: AppContext): Tool[] {
       if (!checks.length) return 'Nothing to check: the owner left browser extensions out of check-ups (Settings, Computer use).';
       const r = await op(ctx, d, 's.check', { checks }, 'checking this computer (read only)', 90_000);
       const data = checkupData(r.result);
-      const report = buildReport(data, nameOf(d), { canApply: Boolean(d.ops?.includes('s.apply')) });
+      const report = buildReport(data, nameOf(d), { canApply: Boolean(d.ops?.includes('s.apply')), name: NAME() });
       checkups.set(checkKey(conv.id, d), { report, done: new Set(), at: Date.now() });
       for (const [k, v] of checkups) if (Date.now() - v.at > 6 * 3600_000) checkups.delete(k);
-      return `${UNTRUSTED_CHECKUP}\n${reportText(report)}\nNext: tell the owner what you found in plain words and ask which suggestions (by number) they want; change nothing they didn't choose.\n[checkup-result ${JSON.stringify(reportCard(report))}]`;
+      return `${UNTRUSTED_CHECKUP}\n${reportText(report, NAME())}\nNext: tell the owner what you found in plain words and ask which suggestions (by number) they want; change nothing they didn't choose.\n[checkup-result ${JSON.stringify(reportCard(report))}]`;
     },
   };
 

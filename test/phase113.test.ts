@@ -428,7 +428,7 @@ test('/bug and /idea: the web app opens the sheet; chat apps link to it or file 
 
 test('the page: the notice text, Privacy page, report sheet and My reports (tips ≤ 260, no inline style, 44 px, sw bumped, help)', () => {
   const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
-  assert.ok(html.includes("Sara sends one small anonymous check-in a day so we can support you and plan features: the version, the kind of computer (Windows, Mac or Linux) and which features are switched on. We don&#39;t keep your IP address, your name, your chats or anything about your system beyond that."));
+  assert.ok(html.includes("{brand} sends one small anonymous check-in a day so we can support you and plan features: the version, the kind of computer (Windows, Mac or Linux) and which features are switched on. We don&#39;t keep your IP address, your name, your chats or anything about your system beyond that."));
   for (const id of ['hub-first', 'hub-first-show', 'hub-first-off', 'hub-banner', 'hub-on', 'hub-show', 'hub-reset', 'hub-preview', 'hub-report', 'hub-kind', 'hub-title', 'hub-body', 'hub-email', 'hub-diag-add', 'hub-mine', 'help-report', 'help-suggest', 'help-mine']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(html, /data-page="dh-privacy"[^>]*data-owner-only/);
   const part = html.slice(html.indexOf('id="hub-first"'), html.indexOf('id="update-note"')) + html.slice(html.indexOf('data-page="dh-privacy"'), html.indexOf('data-page="dh-reports"')) + html.slice(html.indexOf('id="hub-report"'), html.indexOf('Phase 88: the one-time'));

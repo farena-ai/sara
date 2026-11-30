@@ -24,33 +24,33 @@ const names = () => ({ windows: t('Windows'), mac: t('Mac'), linux: t('Linux'), 
 function words(which) {
   const w = {
     windows: {
-      lead: t('The Sara app for Windows: Sara on this computer, in its own window.'),
+      lead: t('The {brand} app for Windows: Sara on this computer, in its own window.'),
       button: t('Download for Windows'),
-      steps: [t('Open the file you downloaded (Sara-Setup).'), t('If Windows says "Windows protected your PC", choose More info, then Run anyway.'), t('Sara opens when it is installed. Sign in, or let the guide set her up.')],
+      steps: [t('Open the file you downloaded ({brand}-Setup).'), t('If Windows says "Windows protected your PC", choose More info, then Run anyway.'), t('{brand} opens when it is installed. Sign in, or let the guide set her up.')],
       note: t('The installer is not code-signed yet, so Windows SmartScreen warns about it. It is the same file as on the release page, with its checksum in SHA256SUMS.'),
     },
     mac: {
-      lead: t('The Sara app for Mac: Sara on this computer, in the menu bar and her own window.'),
+      lead: t('The {brand} app for Mac: Sara on this computer, in the menu bar and her own window.'),
       button: t('Download for Mac'),
-      steps: [t('Open the file you downloaded (Sara.dmg).'), t('Drag Sara into Applications.'), t('Open Sara from Applications. Sign in, or let the guide set her up.')],
+      steps: [t('Open the file you downloaded ({brand}.dmg).'), t('Drag {brand} into Applications.'), t('Open {brand} from Applications. Sign in, or let the guide set her up.')],
       note: '',
     },
     linux: {
-      lead: t('Sara on a Linux computer or server, with one command.'),
+      lead: t('{brand} on a Linux computer or server, with one command.'),
       button: t('Open the installer'),
       steps: [t('Open a terminal.'), t('Paste this command and press Enter:'), t('When it finishes it shows her address. Open it in a browser.')],
       note: '',
     },
     android: {
-      lead: t('The Sara app for Android phones and tablets.'),
+      lead: t('The {brand} app for Android phones and tablets.'),
       button: t('Get it on Google Play'),
-      steps: [t('Install Sara from Google Play.'), t('Open it and scan the code from Settings → Connections → Phone and notifications on your computer.'), t('Allow notifications when it asks.')],
+      steps: [t('Install {brand} from Google Play.'), t('Open it and scan the code from Settings → Connections → Phone and notifications on your computer.'), t('Allow notifications when it asks.')],
       note: '',
     },
     iphone: {
-      lead: t('On iPhone and iPad, Sara is a web app you add to your Home Screen.'),
+      lead: t('On iPhone and iPad, {brand} is a web app you add to your Home Screen.'),
       button: '',
-      steps: [t('Open your Sara address in Safari (scan the code from Settings → Connections → Phone and notifications on your computer).'), t('Tap Share, then Add to Home Screen.'), t('Open Sara from the Home Screen and allow notifications when it asks.')],
+      steps: [t('Open your {brand} address in Safari (scan the code from Settings → Connections → Phone and notifications on your computer).'), t('Tap Share, then Add to Home Screen.'), t('Open {brand} from the Home Screen and allow notifications when it asks.')],
       note: t('There is no App Store app. The Home Screen app gets notifications and works like an app.'),
     },
   };
@@ -60,7 +60,7 @@ function words(which) {
 function paint() {
   const w = words(os);
   const n = names();
-  $('#dl-title').textContent = t('Get Sara for {system}', { system: n[os] });
+  $('#dl-title').textContent = t('Get {brand} for {system}', { system: n[os] });
   $('#dl-lead').textContent = w.lead;
   const main = $('#dl-main');
   main.replaceChildren();
@@ -99,7 +99,7 @@ function paint() {
   all.href = assets?.page || RELEASES_PAGE;
   all.rel = 'noopener';
   other.append(all);
-  $('#dl-version').textContent = assets?.version ? t('Sara {version}, the latest release.', { version: assets.version }) : t('The release page lists every file.');
+  $('#dl-version').textContent = assets?.version ? t('{brand} {version}, the latest release.', { version: assets.version }) : t('The release page lists every file.');
   document.title = $('#dl-title').textContent;
 }
 

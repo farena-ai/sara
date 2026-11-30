@@ -212,7 +212,7 @@ async function toPhone() {
   if (!s) return ctx.notice(t('Open a chat first.'));
   try {
     const r = await ctx.api('/continue-here/phone', { method: 'POST', body: s });
-    ctx.notice(r.sent ? t('Sent to your phone. Open the notification to continue there.') : r.phones ? t('Your phone did not answer. Open Sara on it within the next half hour and it offers this chat.') : t('No phone gets notifications from Sara yet. Open Sara on your phone within the next half hour and it offers this chat, or turn on notifications there.'));
+    ctx.notice(r.sent ? t('Sent to your phone. Open the notification to continue there.') : r.phones ? t('Your phone did not answer. Open {brand} on it within the next half hour and it offers this chat.') : t('No phone gets notifications from Sara yet. Open {brand} on your phone within the next half hour and it offers this chat, or turn on notifications there.'));
   } catch (err) {
     ctx.notice(String(err?.message ?? err));
   }

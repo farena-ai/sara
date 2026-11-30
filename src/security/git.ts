@@ -2,6 +2,7 @@
 // Hardened like every git call of Sara's: no hooks, no fsmonitor, no pager, no external diff, no
 // credential helper, no prompts, and never a network operation (nothing here fetches or pushes).
 import { spawnSync } from 'node:child_process';
+import { DEFAULT_IDENTITY } from '../identity.ts';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +20,7 @@ export function git(cwd: string, args: string[], opts: { timeout?: number; input
   if (!GIT_ALLOWED.has(sub)) throw new Error(`git ${sub} is not allowed here`);
   gitLog.push([...args]);
   if (gitLog.length > 500) gitLog.splice(0, gitLog.length - 500);
-  const name = opts.name || 'Sara';
+  const name = opts.name || DEFAULT_IDENTITY.name;
   const r = spawnSync('git', [...GIT_SAFE, '-c', `user.name=${name}`, '-c', 'user.email=sara@localhost', ...args], {
     cwd,
     timeout: opts.timeout ?? 60_000,

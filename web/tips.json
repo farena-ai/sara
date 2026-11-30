@@ -118,7 +118,7 @@
       "data"
     ],
     "ds-key-thesportsdb": [
-      "Optional: your own TheSportsDB key. Without one Sara uses its free test key.",
+      "Optional: your own TheSportsDB key. Without one {brand} uses its free test key.",
       "data"
     ],
     "bx-on": [
@@ -134,7 +134,7 @@
       "signin"
     ],
     "offline-keep": [
-      "On in the Sara apps and installed web apps, off in a plain browser tab (it may be a shared computer). Turning it off deletes this device's copy at once.",
+      "On in the {brand} apps and installed web apps, off in a plain browser tab (it may be a shared computer). Turning it off deletes this device's copy at once.",
       "signin"
     ],
     "offline-private": [
@@ -186,7 +186,7 @@
       "board"
     ],
     "dk-quick": [
-      "The keys that open the small quick-ask window over any app, so you can ask her something without opening Sara. If another app already uses them it says so: pick other keys, or Off. Try it opens the window now.",
+      "The keys that open the small quick-ask window over any app, so you can ask her something without opening {brand}. If another app already uses them it says so: pick other keys, or Off. Try it opens the window now.",
       "desktop"
     ],
     "my-name": [
@@ -506,7 +506,7 @@
       "brain"
     ],
     "p-id": [
-      "A short name used inside Sara, letters and dashes. Example: openrouter.",
+      "A short name used inside {brand}, letters and dashes. Example: openrouter.",
       "brain"
     ],
     "p-label": [
@@ -566,7 +566,7 @@
       "start"
     ],
     "ap-accent": [
-      "The app's highlight color on this device. Violet is the default (Sara Classic: its rose); Theme color uses the palette's own; picking a palette sets it back to the default.",
+      "The app's highlight color on this device. Violet is the default ({brand} Classic: its rose); Theme color uses the palette's own; picking a palette sets it back to the default.",
       "start"
     ],
     "ap-chatbg": [
@@ -578,7 +578,7 @@
       "start"
     ],
     "ap-palette": [
-      "The colors of the whole app on this device. Graphite is the calm default; High contrast is the easiest to read; Sara Classic is the rose and violet look from before. Night or Day still picks light or dark.",
+      "The colors of the whole app on this device. Graphite is the calm default; High contrast is the easiest to read; {brand} Classic is the rose and violet look from before. Night or Day still picks light or dark.",
       "start"
     ],
     "ap-decor": [
@@ -610,7 +610,7 @@
       "start"
     ],
     "ap-reduce": [
-      "Reduced stops every animation and moving effect in Sara, not only the background. Follow the system does it when your system asks for less motion.",
+      "Reduced stops every animation and moving effect in {brand}, not only the background. Follow the system does it when your system asks for less motion.",
       "start"
     ],
     "ap-large": [
@@ -634,11 +634,11 @@
       "start"
     ],
     "ap-accent-custom": [
-      "Pick any color. Sara adjusts its shade for Night and for Day so text on it and next to it stays easy to read.",
+      "Pick any color. {brand} adjusts its shade for Night and for Day so text on it and next to it stays easy to read.",
       "start"
     ],
     "ap-accent-hex": [
-      "The same color as a code, like #8b5cf6. Sara adjusts the shade so it stays readable.",
+      "The same color as a code, like #8b5cf6. {brand} adjusts the shade so it stays readable.",
       "start"
     ],
     "ap-sync": [
@@ -702,7 +702,7 @@
       "plugins"
     ],
     "mk-tools": [
-      "Tool names it needs, separated by commas (for example web_search). Each receiving Sara checks that it has them; hard-limit tools are refused.",
+      "Tool names it needs, separated by commas (for example web_search). Each receiving {brand} checks that it has them; hard-limit tools are refused.",
       "plugins"
     ],
     "sy-remind": [
@@ -1042,7 +1042,7 @@
       "chatapps"
     ],
     "dcv-on": [
-      "Stays off: Discord voice needs a voice library Sara doesn't include yet.",
+      "Stays off: Discord voice needs a voice library {brand} doesn't include yet.",
       "chatapps"
     ],
     "push-preview": [
@@ -1126,7 +1126,7 @@
       "signin"
     ],
     "ts-code": [
-      "The 6-digit code your authenticator app shows for Sara.",
+      "The 6-digit code your authenticator app shows for {brand}.",
       "signin"
     ],
     "ts-off-code": [
@@ -1694,15 +1694,15 @@
       "ssh"
     ],
     "ssh-confirm-risk": [
-      "A second yes, because a saved password opens that server for anyone who gets into Sara. You can forget it later with one click.",
+      "A second yes, because a saved password opens that server for anyone who gets into {brand}. You can forget it later with one click.",
       "ssh"
     ],
     "ssh-key-text": [
-      "Paste the whole private key, from -----BEGIN to END-----. She keeps her own copy in her data folder (only readable by Sara).",
+      "Paste the whole private key, from -----BEGIN to END-----. She keeps her own copy in her data folder (only readable by {brand}).",
       "ssh"
     ],
     "ssh-key-path": [
-      "Or the full path of a key file on the computer Sara runs on (not your phone or laptop). She copies it into her data folder.",
+      "Or the full path of a key file on the computer {brand} runs on (not your phone or laptop). She copies it into her data folder.",
       "ssh"
     ],
     "ssh-token": [
@@ -1878,7 +1878,7 @@
       "skills"
     ],
     "skl-recipe": [
-      "Turn one of your old recipes into a skill again (they all became skills when Sara updated). Useful if you deleted one and want it back.",
+      "Turn one of your old recipes into a skill again (they all became skills when {brand} updated). Useful if you deleted one and want it back.",
       "skills"
     ],
     "ske-title-in": [
@@ -2064,7 +2064,7 @@
       "voice"
     ],
     "desktop-app": [
-      "How the Sara app behaves on this computer: start when you sign in, keep running next to the clock when you close the window (so she can still reach you), and notifications.",
+      "How the {brand} app behaves on this computer: start when you sign in, keep running next to the clock when you close the window (so she can still reach you), and notifications.",
       "start"
     ],
     "her-companions": [
@@ -2260,7 +2260,7 @@
       "slack"
     ],
     "co-teams": [
-      "Talk to her in Microsoft Teams through a free Azure Bot and a Teams app package Sara builds: her personal chat, and mentions in channels you switch on. Teams needs a public https address for Sara.",
+      "Talk to her in Microsoft Teams through a free Azure Bot and a Teams app package Sara builds: her personal chat, and mentions in channels you switch on. Teams needs a public https address for {brand}.",
       "teams"
     ],
     "co-apps": [
@@ -2328,7 +2328,7 @@
       "care"
     ],
     "dh-data": [
-      "Bring in your ChatGPT or Claude history, download everything as one file, or bring in an export from another Sara.",
+      "Bring in your ChatGPT or Claude history, download everything as one file, or bring in an export from another {brand}.",
       "care"
     ],
     "dh-movein": [
@@ -2364,7 +2364,7 @@
       "household"
     ],
     "ab-store": [
-      "Add-ons from the Sara Store: plugins, skills, tool servers and companions checked by the Sara team. Each shows what it can do before you add it, and nothing switches on by itself.",
+      "Add-ons from the {brand} Store: plugins, skills, tool servers and companions checked by the {brand} team. Each shows what it can do before you add it, and nothing switches on by itself.",
       "plugins"
     ],
     "her-hey": [

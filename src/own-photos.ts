@@ -6,7 +6,7 @@
 import { bondContext, type AppContext } from './chat.ts';
 import { appLanguage, en, languageLine, talkLanguage } from './i18n.ts';
 import { say } from './bridges/commands.ts';
-import { personalize } from './identity.ts';
+import { DEFAULT_IDENTITY, personalize } from './identity.ts';
 import { complete, inQuiet, proactiveSettings } from './life.ts';
 import { localDate } from './memory-worker.ts';
 import { appReady, ownerWebChat, ownerWebChats, placeChat } from './destinations.ts';
@@ -99,7 +99,7 @@ export function ownDest(own: OwnPhotoSettings): OwnDest {
 }
 
 /** "Pictures from <her name>", in the owner's language (the chat made for her pictures). */
-export const ownChatTitle = (app: AppContext) => say(app, appLanguage(app.settings.get()), en('Pictures from {name}'), { name: app.persona?.name || 'Sara' });
+export const ownChatTitle = (app: AppContext) => say(app, appLanguage(app.settings.get()), en('Pictures from {name}'), { name: app.persona?.name || DEFAULT_IDENTITY.name });
 
 // The owner's own chats, the app check and the chat placing are shared with every alert (src/destinations.ts).
 export { ownerWebChat, ownerWebChats };

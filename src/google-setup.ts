@@ -8,6 +8,7 @@
 // (address, title, visible text) that it is done. pc_google_setup asks this "where am I, what next?".
 // Google changes its console now and then: each step names the goal in plain words, so she can still find
 // it when a button moved. Real Google can't be tested here; test/google-setup.test.ts uses fake pages.
+import { BRAND } from './identity.ts';
 
 export interface SetupPage {
   url: string;
@@ -71,7 +72,7 @@ export function setupSteps(redirect: string): SetupStep[] {
       id: 'branding',
       title: 'Set up the Google Auth Platform (app name and contact)',
       open: 'https://console.cloud.google.com/auth/overview',
-      how: 'Press Get started. App name "Sara"; User support email: the person\u2019s own address from the list; Next. Audience: External; Next. Contact information: the same address; Next. Tick "I agree to the Google API Services: User Data Policy"; Continue; Create.',
+      how: `Press Get started. App name "${BRAND}"; User support email: the person\u2019s own address from the list; Next. Audience: External; Next. Contact information: the same address; Next. Tick "I agree to the Google API Services: User Data Policy"; Continue; Create.`,
       here: (p) => CONSOLE(p) && /\/auth\/(?:overview|branding)/.test(path(p.url)),
       done: (p) => CONSOLE(p) && /\/auth\//.test(path(p.url)) && /OAuth configuration created|Create OAuth client|\bMetrics\b|Project configuration/i.test(words(p)) && !/\bGet started\b/i.test(p.text ?? ''),
     },
@@ -87,7 +88,7 @@ export function setupSteps(redirect: string): SetupStep[] {
       id: 'client',
       title: 'Make the Web client with Sara\u2019s redirect address',
       open: 'https://console.cloud.google.com/auth/clients/create',
-      how: `Application type: Web application. Name: "Sara". Under "Authorized redirect URIs" press Add URI and type exactly ${redirect} (nothing else). Press Create. Google then shows the Client ID and Client secret: don't read the secret out; leave that window open for the person.`,
+      how: `Application type: Web application. Name: "${BRAND}". Under "Authorized redirect URIs" press Add URI and type exactly ${redirect} (nothing else). Press Create. Google then shows the Client ID and Client secret: don't read the secret out; leave that window open for the person.`,
       here: (p) => CONSOLE(p) && /\/auth\/clients|\/apis\/credentials\/oauthclient/.test(path(p.url)),
       done: (p) => CONSOLE(p) && /OAuth client created|Client secret/i.test(words(p)),
     },

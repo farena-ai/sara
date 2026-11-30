@@ -41,7 +41,7 @@ export function initPcFilesSettings(bridge) {
   const status = (s) => ($('#cu-this-status').textContent = s);
   const call = async (kind, args) => {
     const d = bridge();
-    if (!d) return { error: t('Only in the Sara app on this computer.') };
+    if (!d) return { error: t('Only in the {brand} app on this computer.') };
     return d.call(kind, args).catch((err) => ({ error: String(err) }));
   };
   $('#cu-files-scope').addEventListener('change', async () => {

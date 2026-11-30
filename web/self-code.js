@@ -203,10 +203,10 @@ function card(c) {
   }
   const row = el('p', 'actions-left cc-actions');
   if (c.status === 'proposed') {
-    row.append(button(t('Approve and apply'), '', () => void act(c.id, 'apply', t('Apply this change and restart Sara? She checks that she starts properly and goes back by herself if not.'))), ' ');
+    row.append(button(t('Approve and apply'), '', () => void act(c.id, 'apply', t('Apply this change and restart {brand}? She checks that she starts properly and goes back by herself if not.'))), ' ');
     row.append(button(t('Discard'), 'ghost', () => void act(c.id, 'discard')));
   } else if (c.status === 'applied') {
-    row.append(button(t('Undo'), 'ghost', () => void act(c.id, 'undo', t('Take this change out and restart Sara?'))));
+    row.append(button(t('Undo'), 'ghost', () => void act(c.id, 'undo', t('Take this change out and restart {brand}?'))));
   } else if (['failed', 'refused', 'stopped', 'parked', 'rolledback'].includes(c.status)) {
     row.append(button(t('Discard'), 'ghost', () => void act(c.id, 'discard')));
   } else if (BUSY.has(c.status)) row.append(el('span', 'muted small', t('Working on it…')));
@@ -218,13 +218,13 @@ function card(c) {
 function reportBox(c) {
   const wrap = el('div', 'cc-report');
   if (c.ticket) {
-    wrap.append(el('p', 'muted small', t('Sent to the Sara developers ({ticket}).', { ticket: c.ticket })));
+    wrap.append(el('p', 'muted small', t('Sent to the {brand} developers ({ticket}).', { ticket: c.ticket })));
     return wrap;
   }
   const label = el('label', 'cc-tick');
   const tick = el('input');
   tick.type = 'checkbox';
-  label.append(tick, ' ', t('Send this fix to the Sara developers'));
+  label.append(tick, ' ', t('Send this fix to the {brand} developers'));
   const out = el('div', 'cc-preview');
   out.hidden = true;
   tick.addEventListener('change', async () => {

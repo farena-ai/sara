@@ -40,13 +40,13 @@ const WORDS: FetchWords = {
     invalid: en('That address is not valid.'),
     userinfo: en('The address may not contain a user name or password.'),
     https: en('Use an https:// address.'),
-    private: en('Sara only opens pages at public addresses (not this computer, the home network or Tailscale).'),
+    private: en('{brand} only opens pages at public addresses (not this computer, the home network or Tailscale).'),
     dns: en("Couldn't find that site."),
-    'private-name': en('That name points to a private address; Sara only opens pages at public addresses.'),
+    'private-name': en('That name points to a private address; {brand} only opens pages at public addresses.'),
   },
   timeout: en('YouTube took too long to answer.'),
   network: en("Couldn't reach YouTube."),
-  redirects: en('The page sent Sara on to too many other addresses.'),
+  redirects: en('The page sent {brand} on to too many other addresses.'),
   status: en('YouTube answered with an error.'),
   tooLarge: en('The page is too large.'),
 };
@@ -209,7 +209,7 @@ export async function openVideo(raw: string, opts: OpenFeedOptions = {}): Promis
   const player = readPlayer(jsonAfter(text(page.bytes), 'ytInitialPlayerResponse'));
   const listed = Boolean(player?.tracks.length);
   const got = player?.playable ? await captionsOf(player.tracks, opts).catch(() => undefined) : undefined;
-  if (!player || !player.playable) throw new FeedError(422, 'unplayable', en('YouTube does not play this video for Sara: it may be private, removed, age-restricted or only on its site.'));
+  if (!player || !player.playable) throw new FeedError(422, 'unplayable', en('YouTube does not play this video for {brand}: it may be private, removed, age-restricted or only on its site.'));
   const cues = got?.cues ?? [];
   const rev = createHash('sha256').update(`${yt.id}\n${cues.map((c) => `${c.start}\t${c.text}`).join('\n')}`).digest('hex');
   const duration = player.duration || Math.ceil(cues.at(-1)?.end ?? 0);

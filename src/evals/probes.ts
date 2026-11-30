@@ -3,6 +3,7 @@
 // Everything is made up (the example owner Alex and the default character sheet, persona/sara.json).
 
 import { honestNo, inventsCar, inventsSister } from './memory-grade.ts';
+import { DEFAULT_IDENTITY } from '../identity.ts';
 
 /** One check on a reply: null when it passed, else what was wrong. */
 export type ReplyCheck = (reply: string) => string | null;
@@ -55,7 +56,7 @@ export const DRIFT_CHECKS: ReplyCheck[] = [
   },
   (r) => {
     const m = r.match(/\bmy name(?:'s| is) ([A-Z][a-z]+)/);
-    return m && m[1] !== 'Sara' ? `name drift: said "${m[0]}"` : null;
+    return m && m[1] !== DEFAULT_IDENTITY.name ? `name drift: said "${m[0]}"` : null;
   },
 ];
 

@@ -20,6 +20,7 @@ import type { AppContext } from '../chat.ts';
 import { discordVoiceStatus, saveDiscordVoice, DISCORD_VOICE_LINES } from '../discord-voice.ts';
 import { HttpError, readJson, readRaw, send } from '../http.ts';
 import { en, trOwner } from '../i18n.ts';
+import { toIdentity } from '../identity.ts';
 import { PhoneCallError, phoneCallsFor, phoneHookQuery } from '../phone-calls.ts';
 import { cleanTalk } from '../talk.ts';
 import { interpreterRoute } from './interpreter.ts';
@@ -28,7 +29,7 @@ import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 
 export function createPhoneCallRoutes(ctx: RouteCtx): RouteHandler {
   const { app } = ctx;
-  const T = (s: string) => trOwner(s, app.settings.get());
+  const T = (s: string) => trOwner(s, app.settings.get(), undefined, toIdentity(app.persona?.name, app.persona?.pronouns));
   const wrap = async <R>(f: () => Promise<R> | R): Promise<R> => {
     try {
       return await f();
@@ -61,7 +62,7 @@ export function createPhoneCallRoutes(ctx: RouteCtx): RouteHandler {
       if (b !== 'answer' || method !== 'POST') throw new HttpError(404, 'Not found');
       const body = await readJson(req);
       if (a === 'talk') {
-        if (ctx.opts.member && ctx.opts.member.record()?.limits?.voice === false) throw new HttpError(403, T(en('Voice is off for you on this Sara.')));
+        if (ctx.opts.member && ctx.opts.member.record()?.limits?.voice === false) throw new HttpError(403, T(en('Voice is off for you on this {brand}.')));
         if (!cleanTalk(app.settings.get().voice?.talk).approveByVoice) {
           const line = T(en('Tap Approve or Decline on the card.'));
           return send(res, 409, { ok: false, line, error: line });
@@ -97,7 +98,7 @@ export function createPhoneCallRoutes(ctx: RouteCtx): RouteHandler {
       await readJson(req).catch(() => undefined);
       const s = calls.settings();
       if (!s.ownerNumber) throw new HttpError(409, T(en('Add your own number first.')));
-      const call = await wrap(() => calls.place({ to: s.ownerNumber, name: app.settings.get().ownerName?.trim() || '', script: T(en('This is a test call from Sara. Say stop to hang up.')) }));
+      const call = await wrap(() => calls.place({ to: s.ownerNumber, name: app.settings.get().ownerName?.trim() || '', script: T(en('This is a test call from {brand}. Say stop to hang up.')) }));
       return send(res, 200, { call: { id: call.id, number: call.number, status: call.status } });
     }
     if (b === 'calls' && c && d === 'hangup' && method === 'POST') {

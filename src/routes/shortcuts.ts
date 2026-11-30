@@ -16,6 +16,7 @@ import { audit } from '../audit-trail.ts';
 import { SHORTCUT_SCOPES, SHORTCUT_TOKEN_PREFIX, type ShortcutScope, LoginLimiter } from '../auth.ts';
 import { clientIp, HttpError, readJson, readRaw, send } from '../http.ts';
 import { trOwner } from '../i18n.ts';
+import { toIdentity } from '../identity.ts';
 import { privateLocalOn } from '../net-guard.ts';
 import { externalTurn } from '../other-apps.ts';
 import { qrSvg } from '../qr.ts';
@@ -64,7 +65,7 @@ export function createShortcutRoutes(ctx: RouteCtx & { askBudgetMs?: number; lin
   const links = new ShortcutLinksFile(ctx.linksDir ?? ctx.rootDir);
   const role = () => (ctx.opts.member ? 'member' : 'owner') as 'member' | 'owner';
   const who = () => (ctx.opts.member ? `member:${spaceId}` : 'owner');
-  const tr = (key: string, params?: Record<string, unknown>) => trOwner(key, app.settings.get(), params);
+  const tr = (key: string, params?: Record<string, unknown>) => trOwner(key, app.settings.get(), params, toIdentity(app.persona?.name, app.persona?.pronouns));
   // The address the iPhone used (its links come back to it; loopback is fine for a test on this computer).
   const origin = (req: IncomingMessage): string => {
     const host = String(req.headers.host ?? '');
@@ -195,7 +196,7 @@ export function createShortcutRoutes(ctx: RouteCtx & { askBudgetMs?: number; lin
     if (!b && method === 'GET') return send(res, 200, view(req));
     if (b === 'tokens' && !c && method === 'POST') {
       // A token made by an app that signed in with its own token could outlive that app's sign-in: the web page only.
-      if (String(req.headers.authorization ?? '').startsWith('Bearer ')) throw new HttpError(403, 'Make Shortcuts tokens in the Sara web app.');
+      if (String(req.headers.authorization ?? '').startsWith('Bearer ')) throw new HttpError(403, 'Make Shortcuts tokens in the {brand} web app.');
       const body = await readJson(req, 4096);
       const scopes = Array.isArray(body.scopes) ? SHORTCUT_SCOPES.filter((x) => (body.scopes as unknown[]).includes(x)) : [...SHORTCUT_SCOPES];
       let made;
@@ -210,7 +211,7 @@ export function createShortcutRoutes(ctx: RouteCtx & { askBudgetMs?: number; lin
     }
     if (b === 'wear' && c === 'claim' && method === 'POST') {
       // D2: the code a watch shows. Like tokens: from the signed-in web page only.
-      if (String(req.headers.authorization ?? '').startsWith('Bearer ')) throw new HttpError(403, 'Make Shortcuts tokens in the Sara web app.');
+      if (String(req.headers.authorization ?? '').startsWith('Bearer ')) throw new HttpError(403, 'Make Shortcuts tokens in the {brand} web app.');
       const body = await readJson(req, 4096);
       const label = String(body.label ?? '').replace(/\s+/g, ' ').trim() || tr(WEAR_LINES.label);
       let ok = false;

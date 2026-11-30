@@ -1191,7 +1191,7 @@ export class TelegramBridge {
     const form = new FormData();
     form.append('chat_id', String(chat));
     form.append('photo', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'test.png');
-    form.append('caption', this.#tr('A test picture from Sara. Pictures and files reach you here.'));
+    form.append('caption', this.#tr('A test picture from {brand}. Pictures and files reach you here.'));
     await this.#sendUpload('sendPhoto', form);
   }
 

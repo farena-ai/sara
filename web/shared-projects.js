@@ -96,7 +96,7 @@ export async function renderProjectShare(project, conversations = []) {
 
 function shareForm(project, list) {
   if (list.privateLocal) return [el('p', 'muted small', t('Private local mode is on: nothing is shared until it is off.'))];
-  if (!list.friends.length) return [el('p', 'muted small', t('Link with a friend’s Sara under Messages first, then share this project with them.'))];
+  if (!list.friends.length) return [el('p', 'muted small', t('Link with a friend’s {brand} under Messages first, then share this project with them.'))];
   const open = btn(t('Share this project'), 'ghost small', () => {
     form.hidden = false;
     open.hidden = true;

@@ -26,6 +26,7 @@ import type { AppContext } from './chat.ts';
 import { netFetch, privateLocalOn } from './net-guard.ts';
 import { externalTurn, otherAppsSettings } from './other-apps.ts';
 import { DISCLOSURE_INTERVAL_MS } from './safety.ts';
+import { BRAND, DEFAULT_IDENTITY } from './identity.ts';
 
 export const ALEXA_CHANNEL = 'alexa';
 /** Amazon allows a skill about 8 seconds; her turn gets this much, the rest is for the network. */
@@ -486,9 +487,9 @@ export class AlexaService {
       return say(`This Alexa isn't linked to anyone on her server yet. ${UNLINKED}`, true, 'Say: link code, and then the six numbers.');
     }
     const app = this.#o.resolve(link);
-    if (!app) return say('This Alexa was linked to someone who is no longer on her server, or whose account is paused. Link it again with a new code from the Sara app.', false);
+    if (!app) return say(`This Alexa was linked to someone who is no longer on her server, or whose account is paused. Link it again with a new code from the ${BRAND} app.`, false);
     const name = app.persona.name;
-    if (!app.settings.get().disclosureAcceptedAt) return say(`Open ${name} in the Sara app or a browser once and accept the AI notice first. Then ask again.`, false);
+    if (!app.settings.get().disclosureAcceptedAt) return say(`Open ${name} in the ${BRAND} app or a browser once and accept the AI notice first. Then ask again.`, false);
     const now = this.#now();
     // The spoken AI notice: at every new Alexa session and every 3 hours (Phase 72 rule).
     const toldDue = body.session?.new === true || !link.toldAt || now.getTime() - Date.parse(link.toldAt) >= DISCLOSURE_INTERVAL_MS;
@@ -508,7 +509,7 @@ export class AlexaService {
       }
       return done(waiting ? 'I am still thinking about what you asked. Ask me again in a moment.' : 'What would you like to say?');
     }
-    if (intent === 'AMAZON.HelpIntent') return done(`You're talking with ${name}, an AI companion, through her Sara server. Just say what's on your mind, for example: tell her about my day. Say stop to end.`);
+    if (intent === 'AMAZON.HelpIntent') return done(`You're talking with ${name}, an AI companion, through her ${BRAND} server. Just say what's on your mind, for example: tell her about my day. Say stop to end.`);
     if (intent === 'AMAZON.NavigateHomeIntent') return say('Bye for now.', false);
     if (intent === 'AMAZON.FallbackIntent' || !said) return done(`Sorry, I didn't catch that. Start with "tell her", for example: tell her I'm home.`);
     if (STOP_WORDS.test(said.trim())) return say('Bye for now.', false);
@@ -530,12 +531,12 @@ export class AlexaService {
 
   #link(userId: string, code: string | undefined): AlexaResponse {
     if (!userId) return say('I could not tell which Alexa account this is.', false);
-    if (!code || !/\d/.test(code)) return say('Say: link code, and then the six numbers from the Sara app.', true, 'Say: link code, and then the six numbers.');
+    if (!code || !/\d/.test(code)) return say(`Say: link code, and then the six numbers from the ${BRAND} app.`, true, 'Say: link code, and then the six numbers.');
     const link = this.links.redeem(code, userId);
-    if (link === 'blocked') return say('Too many wrong codes. Wait ten minutes, then make a new code in the Sara app.', false);
-    if (!link) return say("That code didn't work. Codes work once, for ten minutes. Make a new one in the Sara app: Settings, Other apps, Alexa.", true, 'Say: link code, and then the six numbers.');
+    if (link === 'blocked') return say(`Too many wrong codes. Wait ten minutes, then make a new code in the ${BRAND} app.`, false);
+    if (!link) return say(`That code didn't work. Codes work once, for ten minutes. Make a new one in the ${BRAND} app: Settings, Other apps, Alexa.`, true, 'Say: link code, and then the six numbers.');
     const app = this.#o.resolve(link);
-    const name = app?.persona.name ?? 'Sara';
+    const name = app?.persona.name || DEFAULT_IDENTITY.name;
     this.links.update(link.id, { toldAt: this.#now().toISOString() });
     console.log('Alexa: an Alexa account was linked.');
     return say(`Linked. You're now talking with ${name}. ${name} is an AI companion, not a human. What would you like to say?`, true);
@@ -548,8 +549,8 @@ export class AlexaService {
     const turn = externalTurn(app, convId, text, opts, { stopOnApproval: true }).then((r) => {
       let words: string;
       if (r.busy) words = `${app.persona.name} is still answering something else. Ask me again in a moment.`;
-      else if (r.waiting) words = `${[...r.notices, r.text].filter((x) => x.trim()).join(' ')} I need your OK in the Sara app for that: ${r.waiting}`;
-      else if (r.error && !r.text.trim()) words = `${r.notices.join(' ')} Sorry, I couldn't answer just now. ${/model|provider|key|limit/i.test(r.error) ? 'Check her model in the Sara app.' : 'Try again in a moment.'}`;
+      else if (r.waiting) words = `${[...r.notices, r.text].filter((x) => x.trim()).join(' ')} I need your OK in the ${BRAND} app for that: ${r.waiting}`;
+      else if (r.error && !r.text.trim()) words = `${r.notices.join(' ')} Sorry, I couldn't answer just now. ${/model|provider|key|limit/i.test(r.error) ? `Check her model in the ${BRAND} app.` : 'Try again in a moment.'}`;
       else words = [...r.notices, r.text].filter((x) => x.trim()).join(' ');
       entry.done = true;
       entry.speech = speechText(words);
@@ -600,7 +601,8 @@ export class AlexaService {
   }
 }
 
-const UNLINKED = "Hi! This is Sara, an AI companion. To talk with her here, open the Sara app: Settings, Other apps, Alexa, and make a link code. Then say: link code, and the six numbers.";
+// Not linked yet: no companion to name, so the product speaks (src/identity.ts BRAND).
+const UNLINKED = `Hi! This is ${BRAND}, an AI companion. To talk with her here, open the ${BRAND} app: Settings, Other apps, Alexa, and make a link code. Then say: link code, and the six numbers.`;
 
 /** The companion's own conversation for one linked Alexa (channel 'alexa'). */
 export function alexaConversation(app: AppContext, linkId: string): string {

@@ -70,7 +70,7 @@ export interface ParsedCharacter {
 /** Checks a character file completely before anything is changed. Throws a plain-words error. */
 export function parseCharacter(raw: unknown): ParsedCharacter {
   const f = raw as Partial<CharacterFile> | null;
-  if (!f || typeof f !== 'object' || f.format !== CHARACTER_FORMAT) throw new Error("This isn't a Sara character file.");
+  if (!f || typeof f !== 'object' || f.format !== CHARACTER_FORMAT) throw new Error("This isn't a {brand} character file.");
   if (f.version !== 1) throw new Error('This character file is from a newer Sara: update this server first.');
   const persona = validatePersona(f.persona); // adult only, the same checks as the editor
   let look: Record<string, Buffer> | undefined;

@@ -1072,7 +1072,7 @@ export function createHomeAssistantApi(ctx: RouteCtx): (req: IncomingMessage, re
     if (a === 'conversations' && !b && method === 'GET') return send(res, 200, mine().map((x) => ({ ...x, working: active.has(x.id) })));
     if (a === 'conversations' && !b && method === 'POST') {
       await readJson(req);
-      if (mine().length >= 500) throw new HttpError(429, 'Home Assistant has made 500 conversations: delete some in Sara first.');
+      if (mine().length >= 500) throw new HttpError(429, 'Home Assistant has made 500 conversations: delete some in {brand} first.');
       return send(res, 201, app.store.createConversation({ title: 'Home Assistant', channel: HA_CHANNEL, channelKey: `${prefix}${randomBytes(6).toString('base64url')}` }));
     }
     if (a === 'conversations' && b) {
@@ -1104,7 +1104,7 @@ export function createHomeAssistantApi(ctx: RouteCtx): (req: IncomingMessage, re
     // Declining what she asked for in its own conversations (approving is for the owner, in Sara).
     if (a === 'approvals' && b && method === 'POST') {
       const body = await readJson(req);
-      if (body.approved !== false) throw new HttpError(403, 'Approve her actions in Sara itself.');
+      if (body.approved !== false) throw new HttpError(403, 'Approve her actions in {brand} itself.');
       if (!mine().some((x) => app.approvals.pendingFor(x.id).includes(b)) || !app.approvals.decide(b, false)) throw new HttpError(404, 'That request is no longer waiting.');
       return send(res, 200, { ok: true });
     }

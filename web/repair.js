@@ -112,7 +112,7 @@ function paint() {
       li.append(el('span', 'mark', r.result === 'fixed' || r.result === 'applied' ? '✓' : '·'));
       const body = el('span', 'rp-body');
       body.append(el('strong', '', RESULT()[r.result] ?? r.result), document.createTextNode(t(r.title, r.params ?? {})));
-      const meta = [when(r.at), r.by === 'auto' ? t('on her own') : String(r.by).startsWith('link:') ? t('by {name}’s Sara (fix pass)', { name: String(r.by).slice(5) }) : '', r.trialUntil && !r.undone ? t('on trial until {when}', { when: when(r.trialUntil) }) : ''].filter(Boolean).join(' · ');
+      const meta = [when(r.at), r.by === 'auto' ? t('on her own') : String(r.by).startsWith('link:') ? t('by {name}’s {brand} (fix pass)', { name: String(r.by).slice(5) }) : '', r.trialUntil && !r.undone ? t('on trial until {when}', { when: when(r.trialUntil) }) : ''].filter(Boolean).join(' · ');
       body.append(el('span', 'muted small rp-fix', meta));
       if (r.steps?.length) {
         const d = el('details', 'rp-steps');
@@ -160,7 +160,7 @@ async function loadShared() {
 }
 function devButton(r) {
   const out = el('div', 'rp-dev');
-  const b = btn(t('Send to the Sara developers'), 'ghost small', async () => {
+  const b = btn(t('Send to the {brand} developers'), 'ghost small', async () => {
     try {
       const { preview } = await api(`/remote-repair/recipes/${r.id}/report`);
       const pre = el('pre', 'rp-preview small', `${preview.title}\n\n${preview.body}${preview.diagnostics?.error ? `\n\n${preview.diagnostics.error}` : ''}`);
@@ -173,7 +173,7 @@ function devButton(r) {
       say(err.message);
     }
   });
-  if (r.ticket) out.append(el('span', 'muted small', t('Sent to the Sara developers ({ticket}).', { ticket: r.ticket })));
+  if (r.ticket) out.append(el('span', 'muted small', t('Sent to the {brand} developers ({ticket}).', { ticket: r.ticket })));
   else out.append(b);
   return out;
 }
@@ -193,7 +193,7 @@ function paintShared() {
   }
   const friends = shared.friends ?? [];
   if (shared.share?.on) {
-    if (!friends.length) box.append(el('p', 'small muted', t('Link a friend’s Sara under Messages first.')));
+    if (!friends.length) box.append(el('p', 'small muted', t('Link a friend’s {brand} under Messages first.')));
     else {
       const fs = el('fieldset', 'rp-friends');
       fs.append(el('legend', 'small', t('Share with')));
@@ -220,7 +220,7 @@ function paintShared() {
       const li = el('li', r.status === 'used' ? 'ok' : 'warn');
       li.append(el('span', 'mark', r.status === 'used' ? '✓' : '+'));
       const body = el('span', 'rp-body');
-      body.append(el('strong', '', t('From {name}’s Sara', { name: r.peer })), document.createTextNode(recipeLine(r)));
+      body.append(el('strong', '', t('From {name}’s {brand}', { name: r.peer })), document.createTextNode(recipeLine(r)));
       const meta = [t('worked on version {version}', { version: r.version })];
       if (r.checks?.length) meta.push(r.checks.map((c) => `${c.name} ${c.skipped ? t('skipped') : c.ok ? t('passed') : t('failed')}`).join(', '));
       body.append(el('span', 'muted small rp-fix', meta.join(' · ')));

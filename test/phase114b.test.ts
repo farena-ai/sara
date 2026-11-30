@@ -269,7 +269,7 @@ test('114b.6 starter chips send a real message; the short tours (6 stops) are of
 
 test('114b.7 F2: the check-in notice folds into the last step (same text, same three buttons) and the first ping still waits for it', () => {
   const html = web('index.html');
-  assert.ok(html.includes("Sara sends one small anonymous check-in a day so we can support you and plan features: the version, the kind of computer (Windows, Mac or Linux) and which features are switched on. We don&#39;t keep your IP address, your name, your chats or anything about your system beyond that."), 'the text is unchanged');
+  assert.ok(html.includes("{brand} sends one small anonymous check-in a day so we can support you and plan features: the version, the kind of computer (Windows, Mac or Linux) and which features are switched on. We don&#39;t keep your IP address, your name, your chats or anything about your system beyond that."), 'the text is unchanged');
   const hub = web('hub.js');
   assert.match(hub, /export function foldFirstRun\(host\) \{[^]*?st\.queue\?\.drop\('notice'\);[^]*?note\.classList\.replace\('hub-note', 'hub-note-folded'\);[^]*?host\.append\(note\);[^]*?api\('\/hub\/first-run', \{ method: 'POST', body: \{ action: 'shown' \} \}\)/, 'shown is recorded when folded in');
   assert.match(hub, /export function unfoldFirstRun\(\) \{[^]*?if \(st\.firstPending\) void firstRun\('dismiss'\);/);

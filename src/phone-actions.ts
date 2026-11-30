@@ -49,8 +49,8 @@ const b64u = (b: Buffer | string) => Buffer.from(b).toString('base64url');
 
 /** Why a token was refused (English; the route translates). */
 export const ACT_LINES = {
-  bad: en('This action link is not valid. Open Sara to do it there.'),
-  expired: en('This notification is too old to act on. Open Sara to do it there.'),
+  bad: en('This action link is not valid. Open {brand} to do it there.'),
+  expired: en('This notification is too old to act on. Open {brand} to do it there.'),
   used: en('This was already done from the notification.'),
   wrongUser: en('This notification belongs to someone else.'),
   notAllowed: en('That action is not offered for this notification.'),

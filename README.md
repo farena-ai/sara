@@ -24,7 +24,7 @@
 
 **Update:** on a Linux server `sudo sara update` (backs up first, rolls back if she doesn't answer) · Docker: `sudo git pull && sudo docker compose up -d --build` · Windows and Mac apps: Settings → Privacy & system → Updates · Android: Google Play. [Upgrading](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.58.0, [Check your model, chats never stored, holidays](https://github.com/farena-ai/sara/releases/tag/v3.58.0). A model check-up in Settings tells you in plain words what your model is good and bad at. Never stored chats write nothing anywhere. The Calendar shows public holidays and lets you drag on a phone, and the layout is cleaner and more even. [See what changed](#whats-new)
+> **Status:** 3.59.0, [Her name and the app's name, kept apart](https://github.com/farena-ai/sara/releases/tag/v3.59.0). With a renamed companion, sentences about her use her name and sentences about the app use the app's, on the page, in notifications, chat apps and the wake phrase. Forget now also clears her own notes files. [See what changed](#whats-new)
 >
 > Windows installer: unsigned ([SmartScreen guidance](docs/INSTALL.md)). The macOS release process requires signed and notarized downloads; each build is qualified separately. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [home-screen web app](docs/PHONE.md).
 
@@ -164,20 +164,21 @@ Recent releases · 6 November 2026. [Full changelog](CHANGELOG.md) · [All downl
 
 | Release | What changed for you |
 |---|---|
+| **[3.59.0](https://github.com/farena-ai/sara/releases/tag/v3.59.0)** | **Her name and the app's name, kept apart** — The app's name is its own word, never her name (708 sentences and their translations); her name in the parents' message, Siri, push and chat-app texts, the check-up and the wake phrase; the public card with her name hidden says Sara assistant; commits by a companion named Sara carry her name; Forget reaches notes files she wrote herself. |
 | **[3.58.0](https://github.com/farena-ai/sara/releases/tag/v3.58.0)** | **Check your model, chats never stored, holidays** — Model check-up (Settings → Which model does what): about 24 short tests, a plain report, a model to try instead; Never stored chats; a chat's own thinking level in its header; Calendar holidays for 12 countries and touch drag; one page header, even spacing, 44 px phone taps; Firefox and Safari fixes; steadier evals and a receipt check that catches twice as much. |
 | **[3.57.0](https://github.com/farena-ai/sara/releases/tag/v3.57.0)** | **A calendar of everything she knows for you** — Calendar under Planner: month, week, day and list views of every calendar, to-do, reminder, bill, birthday, leave-by, package and trip; colour per kind with a legend that filters; add, edit, delete and drag with undo; search, .ics export, print, Ask her about this day. |
 | **[3.56.1](https://github.com/farena-ai/sara/releases/tag/v3.56.1)** | **Quieter checks and a wider chat** — The receipt check shows only clear misses, as one grey line (setting: Show unmatched claims); the chat uses its width beside the viewer with a draggable divider; no "Done" line on plain Discord and Telegram replies. |
-| **[3.56.0](https://github.com/farena-ai/sara/releases/tag/v3.56.0)** | **Pictures and videos in the chat, documents beside it** — Pictures and videos inline with a lightbox; a viewer beside the chat for web pages, Markdown, PDF, text, code and Word; her web pages run in a sandbox with the internet off unless you allow it; the receipt check knows what her tools made, work from another chat and things in her Library. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara knows who you're linked with, and names follow renames](docs/MESSAGES.md)** — Linked friends awareness (names, unread counts, times, request kinds; never message text; switch in Messages settings); one friend-name lookup for all friend tools; signed rename events with "formerly" names for 30 days; Rename in a chat's Options. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Settings and the new windows open again](docs/MONEY.md)** — Settings, Health, Family and every window after Money open again; a test now checks every window in the page is closed. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Earlier 2.6x releases</b>: 3.55.0 back to 2.61.5</summary>
+<summary><b>Earlier 2.6x releases</b>: 3.56.0 back to 2.61.5</summary>
 
 | Release | What changed for you |
 |---|---|
+| **[3.56.0](https://github.com/farena-ai/sara/releases/tag/v3.56.0)** | **Pictures and videos in the chat, documents beside it** — Pictures and videos inline with a lightbox; a viewer beside the chat for web pages, Markdown, PDF, text, code and Word; her web pages run in a sandbox with the internet off unless you allow it; the receipt check knows what her tools made, work from another chat and things in her Library. |
 | **[3.55.0](https://github.com/farena-ai/sara/releases/tag/v3.55.0)** | **Every companion has her own connections** — Her own Discord and Telegram bots and chat plugins; her own email, calendars, Google, Spotify, GitHub, Home Assistant and phone line (Share with for yours); moved-in models stay hers; Tailscale in Apps and services with her own device, an easy install, a self-checking checklist and Update Tailscale. |
 | **[3.54.0](https://github.com/farena-ai/sara/releases/tag/v3.54.0)** | **Watch videos together, and companions with their own names in Discord** — Watch a YouTube video together (captions or a pasted transcript, her place by the time); each companion under her own name in Discord; documents and voice notes in linked rooms; Easy start finds AMD, Intel and Apple graphics; Your day learned in six languages; the Mac command sandbox checked on a real Mac; surer next-message guesses. |
 | **[3.53.0](https://github.com/farena-ai/sara/releases/tag/v3.53.0)** | **Back in without the server, and her day follows yours** — Lost your token? (recovery codes, passkey, email link, chat code); Your day for night and evening workers; Suggest my next message (Tab); group chats in Telegram groups and Discord channels; reading together beside the chat; easy start with no terminal; her look with OpenAI images or ComfyUI; commands on Windows can't read her data; Grok skips its own useless tools. |

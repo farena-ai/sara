@@ -15,6 +15,7 @@ import { accessInfo } from '../platform.ts';
 import { doorCommand, findTailscale } from '../tailscale.ts';
 import type { PluginManager } from './manager.ts';
 import { teamsPackage } from './teams-package.ts';
+import { BRAND, DEFAULT_IDENTITY, forms, personalize, toIdentity } from '../identity.ts';
 
 export const TE = 'teams';
 export const TE_STEPS = ['bot', 'credentials', 'door', 'endpoint', 'package', 'link', 'test'] as const;
@@ -217,17 +218,18 @@ export function useDoorUrl(pm: PluginManager, companion: string, raw: unknown): 
 export function appPackage(app: AppContext, pm: PluginManager, companion: string): Buffer {
   const appId = String(pm.settingsView(TE, companion).settings.find((s) => s.key === 'appId')?.value ?? '');
   if (!appId) throw new HttpError(400, 'Paste the App ID first (step 2).');
-  const name = app.persona.name || 'Sara';
+  const name = app.persona.name || DEFAULT_IDENTITY.name;
+  const her = forms(toIdentity(app.persona.name, app.persona.pronouns).pronouns);
   const zip = teamsPackage({
     botId: appId,
     companion,
     name,
     words: {
-      short: `${name}, your companion from Sara`,
-      full: `${name} is the companion you run yourself with Sara. Chat with her here; in channels, mention her.`,
-      help: 'What she can do here',
+      short: `${name}, your companion from ${BRAND}`,
+      full: `${name} is the companion you run yourself with ${BRAND}. Chat with ${her.obj} here; in channels, mention ${her.obj}.`,
+      help: personalize('What she can do here', toIdentity(app.persona.name, app.persona.pronouns)),
       newChat: 'Start a new conversation',
-      stop: 'Stop what she is doing',
+      stop: personalize('Stop what she is doing', toIdentity(app.persona.name, app.persona.pronouns)),
     },
   });
   pm.store.kvSet(TE, companion, '__package', (app.now?.() ?? new Date()).toISOString());

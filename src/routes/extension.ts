@@ -36,7 +36,7 @@ const LINES = {
   empty: en('There is nothing on this page to ask about.'),
   slow: en('Too many requests from the browser extension. Wait a minute and try again.'),
   noLibrary: en('The Library is not available on this server.'),
-  failed: en('Sara could not answer just now. Try again, or continue in Sara.'),
+  failed: en('Sara could not answer just now. Try again, or continue in {brand}.'),
   busy: en('Sara is still working on this conversation. Wait for her or press Stop.'),
 } as const;
 

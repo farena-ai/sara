@@ -3,11 +3,12 @@
 // protection, never remove it). They are not optional and not configurable off.
 
 import { disclosureIn } from './i18n.ts';
+import { DEFAULT_IDENTITY } from './identity.ts';
 
 export const DISCLOSURE_INTERVAL_MS = 3 * 60 * 60 * 1000;
 
 /** The required AI notice, naming the owner's companion, in the owner's language (Phase 53). */
-export function disclosureText(name = 'Sara', lang: string = 'en'): string {
+export function disclosureText(name = DEFAULT_IDENTITY.name, lang: string = 'en'): string {
   return disclosureIn(name, lang);
 }
 

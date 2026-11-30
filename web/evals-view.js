@@ -502,7 +502,7 @@ export function initEvals() {
   // "Re-check monthly" saves on change; switching it on needs an explicit yes.
   $('#ev-monthly').addEventListener('change', async (e) => {
     const on = e.target.value === 'on';
-    if (on && !confirm(t('Once a month, when nobody has used Sara for 20 minutes, run your last eval again on fresh tasks, inside the budget you pick. Paid models cost money each time. Switch it on?'))) {
+    if (on && !confirm(t('Once a month, when nobody has used {brand} for 20 minutes, run your last eval again on fresh tasks, inside the budget you pick. Paid models cost money each time. Switch it on?'))) {
       e.target.value = 'off';
       return;
     }

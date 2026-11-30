@@ -121,7 +121,7 @@ export function openViewer(item, { auto = false } = {}) {
   const dl = $('#dv-download');
   dl.href = target.download;
   dl.setAttribute('download', item.name ?? 'document');
-  setNote(target.kind === 'run' ? t('Her page runs here in a closed box: it can’t see your Sara, your files or your sign-in.') : '');
+  setNote(target.kind === 'run' ? t('Her page runs here in a closed box: it can’t see your {brand}, your files or your sign-in.') : '');
   panel.hidden = false;
   panel.classList.remove('dv-folded');
   $('#dv-fold')?.setAttribute('aria-expanded', 'true');

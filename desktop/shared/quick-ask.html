@@ -122,7 +122,7 @@ html.offering #ask,html.offering #foot,html.offering #out,html.offering #ctx,htm
     <span id="orb" role="img" aria-label="Sara: here"><canvas id="orb-c" width="56" height="56" aria-hidden="true"></canvas></span>
     <div class="who"><b id="name">Sara</b><span id="mood"></span></div>
     <span class="badge" id="private" hidden title="Private local mode: nothing leaves this computer">🔒 Only this computer</span>
-    <button id="open" hidden title="Continue this conversation in the main window">Open in Sara</button>
+    <button id="open" hidden title="Continue this conversation in the main window">Open in {brand}</button>
     <button id="new" class="icon" hidden title="Ask something new" aria-label="Ask something new">＋</button>
     <button id="close" class="icon" title="Close (Esc)" aria-label="Close">✕</button>
   </header>
@@ -179,7 +179,7 @@ html.offering #ask,html.offering #foot,html.offering #out,html.offering #ctx,htm
     if (files.length && wv && typeof wv.postMessageWithAdditionalObjects === 'function') {
       try { wv.postMessageWithAdditionalObjects({ m: 'qa', a: 'files' }, files); } catch (err) { /* the app is going away */ }
     } else if (files.length) {
-      $('drop').textContent = t('Drop them on Sara\u2019s main window');
+      $('drop').textContent = t('Drop them on {brand}\u2019s main window');
       $('drop').classList.add('on');
       setTimeout(() => { $('drop').classList.remove('on'); $('drop').textContent = t('Drop to give these to Sara'); }, 2500);
     }
@@ -296,9 +296,9 @@ html.offering #ask,html.offering #foot,html.offering #out,html.offering #ctx,htm
     $('ask').hidden = $('foot').hidden = q.disabled;
     if (!why || why === 'loading') { info.hidden = true; info.textContent = ''; fit(); return; }
     let html = '';
-    const open = '<button id=go class=primary>' + esc(t('Open Sara')) + '</button>';
-    if (why === 'demo') html = '<p><b>' + esc(t('Quick ask is off on the demo.')) + '</b> ' + esc(t('The demo server is read-only for apps; open Sara to try her in the main window.')) + '</p>' + open;
-    if (why === 'signin') html = '<p>' + esc(t('Sign in to this Sara in the main window first, then ask her from anywhere.')) + '</p>' + open;
+    const open = '<button id=go class=primary>' + esc(t('Open {brand}')) + '</button>';
+    if (why === 'demo') html = '<p><b>' + esc(t('Quick ask is off on the demo.')) + '</b> ' + esc(t('The demo server is read-only for apps; open {brand} to try her in the main window.')) + '</p>' + open;
+    if (why === 'signin') html = '<p>' + esc(t('Sign in to this {brand} in the main window first, then ask her from anywhere.')) + '</p>' + open;
     if (why === 'disclosure') html = '<div class="notice disclosure">' + esc(session.disclosure || '') + '</div><p>' + esc(t('Read and accept this notice in the main window once; then you can ask her from here.')) + '</p>' + open;
     info.innerHTML = html;
     info.hidden = false;
@@ -492,7 +492,7 @@ html.offering #ask,html.offering #foot,html.offering #out,html.offering #ctx,htm
     return d;
   };
   const approvalCard = (ev) => {
-    const card = add('card', '<div>' + esc(ev.summary || ev.name) + '</div><div class=row><button class=primary data-ok=1>' + esc(t('Allow')) + '</button><button data-ok=0>' + esc(t('Deny')) + '</button><button data-open=1>' + esc(t('Open in Sara')) + '</button></div>');
+    const card = add('card', '<div>' + esc(ev.summary || ev.name) + '</div><div class=row><button class=primary data-ok=1>' + esc(t('Allow')) + '</button><button data-ok=0>' + esc(t('Deny')) + '</button><button data-open=1>' + esc(t('Open in {brand}')) + '</button></div>');
     card.onclick = async (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -876,7 +876,7 @@ html.offering #ask,html.offering #foot,html.offering #out,html.offering #ctx,htm
         if (res.ok) await playPiece(await res.blob());
       } catch (e) { /* her text stays on screen */ }
     }
-    if (data.open || data.more) add('step', esc(data.needsOk ? t('She needs your OK in Sara.') : t('The rest is in Sara.')));
+    if (data.open || data.more) add('step', esc(data.needsOk ? t('She needs your OK in {brand}.') : t('The rest is in {brand}.')));
     endWake(data.open ? 'open' : 'answered');
   };
   const endWake = (why) => {

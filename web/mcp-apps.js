@@ -5,6 +5,7 @@
 // ui/initialize, its size, ping, and tools/call on its own server's app tools; every call goes to
 // the server, where the tool's permission decides (Off, Ask: an approval card here, or on its own).
 import { serverText, t } from './naming.js';
+import { BRAND } from './identity.js';
 
 const MIN_H = 80;
 const MAX_H = 720;
@@ -58,7 +59,7 @@ export function mcpAppCard(c) {
     listening = true;
     window.addEventListener('message', onMessage);
   }
-  card.append(frame, el('p', 'muted small mcp-app-note', t('Runs apart from Sara: it can only ask, and changes wait for your OK.')));
+  card.append(frame, el('p', 'muted small mcp-app-note', t('Runs apart from {brand}: it can only ask, and changes wait for your OK.')));
   return card;
 }
 
@@ -78,7 +79,7 @@ function onMessage(e) {
     case 'ui/initialize':
       return reply({
         protocolVersion: '2026-01-26',
-        hostInfo: { name: 'Sara', version: '1' },
+        hostInfo: { name: BRAND, version: '1' },
         hostCapabilities: { serverTools: {}, logging: {} },
         hostContext: { theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', displayMode: 'inline', availableDisplayModes: ['inline'], containerDimensions: { maxHeight: MAX_H }, locale: document.documentElement.lang || 'en' },
       });
@@ -112,6 +113,6 @@ function onMessage(e) {
       );
     }
     default:
-      return fail(-32601, t('Sara does not offer this to apps.'));
+      return fail(-32601, t('{brand} does not offer this to apps.'));
   }
 }

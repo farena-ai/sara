@@ -339,13 +339,13 @@ function renderMine(tickets) {
       chip.dataset.status = x.status;
       head.append(el('strong', 'hub-ticket-id', x.ticket), el('span', 'muted small', (KIND[x.kind] ?? KIND.bug)()), chip);
       card.append(head, el('p', 'hub-ticket-title', x.title));
-      if (x.fixedIn) card.append(el('p', 'small hub-fixed', t('Fixed in Sara {version}', { version: x.fixedIn })));
+      if (x.fixedIn) card.append(el('p', 'small hub-fixed', t('Fixed in {brand} {version}', { version: x.fixedIn })));
       const meta = [t('Sent {when}', { when: when(x.createdAt) })];
       if (x.checkedAt) meta.push(t('checked {when}', { when: when(x.checkedAt) }));
       card.append(el('p', 'muted small', meta.join(' · ')));
       for (const rep of x.replies ?? []) {
         const r = el('div', `hub-reply ${rep.from === 'you' ? 'mine' : 'team'}`);
-        r.append(el('span', 'muted small', `${rep.from === 'you' ? t('You') : t('The Sara team')} · ${when(rep.at)}`), el('p', 'hub-reply-text', rep.text));
+        r.append(el('span', 'muted small', `${rep.from === 'you' ? t('You') : t('The {brand} team')} · ${when(rep.at)}`), el('p', 'hub-reply-text', rep.text));
         card.append(r);
       }
       if (x.status !== 'closed') {

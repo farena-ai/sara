@@ -583,7 +583,7 @@ function showClaim(c) {
     ? t('This server has no owner yet. Your server already checked who you are, so one click makes you her owner.')
     : t('This server has no owner yet. Enter the setup code Sara showed when she started to become her owner.');
   $('#claim-closed').hidden = c.open;
-  $('#claim-closed').textContent = c.closed === 'locked' ? t('Too many wrong setup codes. Restart Sara for a new code, or sign in with the owner token from her log.') : t('Setup in the browser has timed out. Restart Sara to open it again (with a new setup code), or sign in with the owner token from her log.');
+  $('#claim-closed').textContent = c.closed === 'locked' ? t('Too many wrong setup codes. Restart {brand} for a new code, or sign in with the owner token from her log.') : t('Setup in the browser has timed out. Restart {brand} to open it again (with a new setup code), or sign in with the owner token from her log.');
   $('#login-intro').textContent = t('Already have the owner token? Enter it here.');
 }
 async function claimServer() {
@@ -1886,8 +1886,8 @@ initCommandBar({
     if (!isMember() && !document.body.classList.contains('demo')) add('pair', 'phone', t('Add a phone or computer'), () => startPairing(), '', t('pair pairing code sign in another device add device add phone add computer desktop app QR'), () => ({ lines: [t('Makes a one-time code and QR that sign in your phone or another computer, without the owner token.')], kv: [[t('Where'), devicesPath(t)]] }));
     // 3.3.0: the phone app and away from home, from anywhere.
     if (!isMember() && !document.body.classList.contains('demo')) {
-      add('away', 'phone', t('Use Sara away from home'), () => openAway(), '', t('away from home tailscale use on my phone outside anywhere remote reach her from my phone when I am out'), () => ({ lines: [t('Three steps with Tailscale, a free app that links your own devices, so your phone reaches Sara from anywhere.')], kv: [[t('Where'), t('Settings → Connections → Apps and services → Tailscale')]] }));
-      add('phone-app', 'phone', t('Connect the Sara phone app'), async () => {
+      add('away', 'phone', t('Use {brand} away from home'), () => openAway(), '', t('away from home tailscale use on my phone outside anywhere remote reach her from my phone when I am out'), () => ({ lines: [t('Three steps with Tailscale, a free app that links your own devices, so your phone reaches {brand} from anywhere.')], kv: [[t('Where'), t('Settings → Connections → Apps and services → Tailscale')]] }));
+      add('phone-app', 'phone', t('Connect the {brand} phone app'), async () => {
         await openSettings('co-phone');
         $('#reach-phone')?.scrollIntoView({ block: 'start' });
       }, '', t('phone app android app get the app install on my phone connect my phone put her on my phone'));
@@ -4229,7 +4229,7 @@ function computerApproval(card, title, k, decide) {
   const ask = (k.action === 'login' && managers ? CU_ASK.pmLogin : (CU_ASK[k.action] ?? CU_ASK.click))({ name: currentIdentity().name || t('Sara'), target: cuTarget(k), site: k.site, login: k.name || '', managers });
   title.replaceChildren(iconSpan('approval-icon', k.action === 'type' ? 'keyboard' : k.action === 'login' ? 'lock' : 'pointer'), el('span', 'approval-what', ask));
   title.dataset.raw = '';
-  const where = el('p', 'approval-about muted small', t('In the Sara browser on {computer}.', { computer: k.computer }));
+  const where = el('p', 'approval-about muted small', t('In the {brand} browser on {computer}.', { computer: k.computer }));
   where.dataset.raw = '';
   const lines = [where];
   if (k.text && CU_TEXT[k.action]) {
@@ -6052,7 +6052,7 @@ async function loadVoice() {
   $('#v-el-model').value = v.elevenlabs.model;
   $('#v-oa-key').placeholder = d.keys.openai ? t('saved (leave empty to keep)') : t('not set');
   $('#v-el-key').placeholder = d.keys.elevenlabs ? t('saved (leave empty to keep)') : t('not set');
-  $('#v-xai-key').placeholder = d.keys.xai ? t('saved (leave empty to keep)') : d.keys.grokSubscription ? t('not needed: uses your Grok subscription') : d.keys.xaiShared ? t('using your xAI key from elsewhere in Sara') : t('sign in to Grok, or paste an xAI API key');
+  $('#v-xai-key').placeholder = d.keys.xai ? t('saved (leave empty to keep)') : d.keys.grokSubscription ? t('not needed: uses your Grok subscription') : d.keys.xaiShared ? t('using your xAI key from elsewhere in {brand}') : t('sign in to Grok, or paste an xAI API key');
   $('#v-xai-note').textContent = d.keys.xai
     ? t('Uses the xAI API key you saved here (billed per character by xAI). Clear it to use your Grok subscription instead.')
     : d.keys.grokSubscription
@@ -6726,7 +6726,7 @@ async function loadPush() {
   $('#push-off').hidden = !sub;
   $('#push-test').hidden = !info.devices.length;
   $('#push-status').textContent = !supported
-    ? t('This browser can’t do notifications here (on iPhone: open Sara from the Home Screen).')
+    ? t('This browser can’t do notifications here (on iPhone: open {brand} from the Home Screen).')
     : Notification.permission === 'denied'
       ? t('Notifications are blocked for this site in your browser settings.')
       : `${sub ? 'On for this device. ' : ''}${info.devices.length} device${info.devices.length === 1 ? '' : 's'} signed up.`;
@@ -6767,7 +6767,7 @@ let adminHelp = null;
 // L11: on Windows/Mac the hint is plain words (the server's version names PATH and variables).
 const agentsHint = () => {
   const h = adminHelp?.agents ?? t('Run deploy/install-agents.sh.');
-  return /PATH/.test(h) ? t('Install it on this computer, then restart Sara.') : t(h);
+  return /PATH/.test(h) ? t('Install it on this computer, then restart {brand}.') : t(h);
 };
 function applyAdminHelp(h) {
   if (!h) return;
@@ -6845,10 +6845,10 @@ $('#sub-chatgpt-done').addEventListener('click', async () => {
   }
 });
 $('#sub-chatgpt-out').addEventListener('click', async () => {
-  if (!confirm(t('Sign out of ChatGPT in Sara?'))) return;
+  if (!confirm(t('Sign out of ChatGPT in {brand}?'))) return;
   const v = await api('/subscriptions/chatgpt/signout', { method: 'POST', body: {} });
   renderSubs(v);
-  if (!v.revoked) $('#sub-error').textContent = t('Signed out here, but ChatGPT did not confirm it; you can also disconnect Sara in ChatGPT Settings.');
+  if (!v.revoked) $('#sub-error').textContent = t('Signed out here, but ChatGPT did not confirm it; you can also disconnect {brand} in ChatGPT Settings.');
 });
 $('#sub-claude-go').addEventListener('click', async () => {
   $('#sub-error').textContent = '';
@@ -7412,7 +7412,7 @@ if (window.SaraPhone) {
   if (ios) $('#phone-app-note').textContent = t('Her messages arrive here as notifications right away (once Apple notifications are set up on the server, below).');
   $('#phone-widget').addEventListener('click', () => {
     if (!window.SaraPhone.addWidget())
-      alert(ios ? t('Touch and hold an empty spot on your Home Screen, tap Edit → Add Widget, and choose Sara. For the Lock Screen: touch and hold it, tap Customize → Lock Screen → add a widget.') : t('Long-press an empty spot on your home screen, choose Widgets, and drag hers out.'));
+      alert(ios ? t('Touch and hold an empty spot on your Home Screen, tap Edit → Add Widget, and choose {brand}. For the Lock Screen: touch and hold it, tap Customize → Lock Screen → add a widget.') : t('Long-press an empty spot on your home screen, choose Widgets, and drag hers out.'));
   });
   $('#phone-server').addEventListener('click', () => (nativeServersApi() ? openServers() : window.SaraPhone.changeServer()));
 }
@@ -7457,7 +7457,7 @@ if (window.SaraPhone?.getPref) {
       $('#phone-places').checked = st !== 'off';
       const note = $('#phone-places-note');
       note.replaceChildren();
-      if (st === 'off') note.textContent = t('Your location stays on this phone. Sara only tells your server "arrived at Store" or "left Work".');
+      if (st === 'off') note.textContent = t('Your location stays on this phone. {brand} only tells your server "arrived at Store" or "left Work".');
       else if (st === 'on') note.textContent = t('On. Your location stays on this phone.');
       else {
         note.append(`${st === 'need-location' ? t('Sara needs location permission.') : t('For reminders when the app is closed, choose "Allow all the time".')} `, btn(t('Fix'), () => window.SaraPhone.fixPlacePermissions()));
@@ -7602,7 +7602,7 @@ $('#g-disconnect').addEventListener('click', async () => {
   loadGoogle();
 });
 $('#g-forget').addEventListener('click', async () => {
-  if (!confirm(t('Remove your Google app details from Sara? (You can add them again.)'))) return;
+  if (!confirm(t('Remove your Google app details from {brand}? (You can add them again.)'))) return;
   await api('/google/client', { method: 'DELETE' });
   loadGoogle();
 });
@@ -8946,7 +8946,7 @@ function memoryCard(m) {
         : t('Forget this? The note is deleted and the message it came from, and later messages that mention it, will be hidden from Sara for good (you can still see them). Summaries and notes that mention it are removed and rewritten.');
       if (!confirm(ask)) return;
       const r = await api(`/memories/${m.id}/forget`, { method: 'POST', body: {} });
-      $('#mem-reflect-status').textContent = r?.hiddenMessages ? t('Forgotten: {hiddenMessages} message(s) hidden from her.', { hiddenMessages: r.hiddenMessages.length }) : '';
+      $('#mem-reflect-status').textContent = r?.hiddenMessages ? [t('Forgotten: {hiddenMessages} message(s) hidden from her.', { hiddenMessages: r.hiddenMessages.length }), r.files?.length ? t('Lines about it were also removed from {n} notes file(s) she wrote herself.', { n: r.files.length }) : ''].filter(Boolean).join(' ') : '';
       await loadMemories();
     }),
   );
@@ -9030,7 +9030,7 @@ function mcpRecipeForm(m) {
     return;
   }
   $('#mcp-add').dataset.recipe = m.name;
-  const note = el('p', 'muted small', t('This one came from the Sara Store: change its settings here. Its type and command stay as the Store set them.'));
+  const note = el('p', 'muted small', t('This one came from the {brand} Store: change its settings here. Its type and command stay as the Store set them.'));
   const rows = m.recipe.fields.map((f) => {
     const label = el('label', 'mcp-field');
     label.append(document.createTextNode(`${f.label} `));
@@ -10789,7 +10789,7 @@ boot()
     }
   })
   .catch((err) => {
-    document.body.textContent = t('Could not reach Sara: {message}', { message: err.message });
+    document.body.textContent = t('Could not reach {brand}: {message}', { message: err.message });
   });
 
 // ---------- search ----------
@@ -11022,7 +11022,7 @@ function classicNote() {
     row.after(note);
   }
   const classic = document.documentElement.dataset.palette === 'classic' || $('#ap-palette')?.value === 'classic';
-  note.textContent = classic ? t('Sara Classic changes the whole layout, not only the colors: chat bubbles, a pink look and the older sidebar. To go back to the new look, pick Graphite (or any other palette).') : t('Sara Classic (the last palette) changes the whole layout, not only the colors.');
+  note.textContent = classic ? t('{brand} Classic changes the whole layout, not only the colors: chat bubbles, a pink look and the older sidebar. To go back to the new look, pick Graphite (or any other palette).') : t('{brand} Classic (the last palette) changes the whole layout, not only the colors.');
 }
 classicNote();
 $('#ap-palette')?.addEventListener('change', () => setTimeout(classicNote, 0));
@@ -11692,7 +11692,7 @@ $('#pp-ch-settings').addEventListener('click', () => {
 });
 $('#pp-ch-unfile').addEventListener('click', async () => {
   const n = pageProject.filed ?? 0;
-  if (!confirm(t('Put the {n} chats that were filed here when Sara updated back in No project? Chats that arrive later stay here.', { n }))) return;
+  if (!confirm(t('Put the {n} chats that were filed here when {brand} updated back in No project? Chats that arrive later stay here.', { n }))) return;
   try {
     const r = await api(`/projects/${pageProject.id}/unfile`, { method: 'POST', body: {} });
     await loadConversations();
@@ -11906,7 +11906,7 @@ $('#pk-add').addEventListener('click', async () => {
     $('#pk-label').value = '';
     $('#pk-status').textContent = t('Passkey added. Next time, choose “Sign in with a passkey”.');
   } catch (err) {
-    $('#pk-status').textContent = err.name === 'NotAllowedError' ? t('Cancelled.') : err.name === 'InvalidStateError' ? t('This device already has a passkey for Sara.') : err.message;
+    $('#pk-status').textContent = err.name === 'NotAllowedError' ? t('Cancelled.') : err.name === 'InvalidStateError' ? t('This device already has a passkey for {brand}.') : err.message;
   }
 });
 $('#ts-start').addEventListener('click', async () => {
@@ -11981,12 +11981,12 @@ async function loadUpdates() {
   const auto = release && Boolean(st.auto);
   if (release && !auto) $('#up-go').hidden = true;
   // The Windows service install: Windows installs the update with the Sara Update task (no download page).
-  const via = st.via === 'service-task' ? t('Sara runs as a Windows service: Windows installs the update for her with the Sara Update task, so no administrator prompt is needed here.') : st.via === 'service-setup' ? t('Sara runs as a Windows service. Run the newest Sara-Setup once as administrator: it sets up the Sara Update task, and from then on Update now works here.') : '';
+  const via = st.via === 'service-task' ? t('{brand} runs as a Windows service: Windows installs the update for her with the {brand} Update task, so no administrator prompt is needed here.') : st.via === 'service-setup' ? t('{brand} runs as a Windows service. Run the newest {brand}-Setup once as administrator: it sets up the {brand} Update task, and from then on Update now works here.') : '';
   $('#up-auto').hidden = !release || !(via || st.autoWhy) || !(st.state === 'available' || (via && st.state === 'updating'));
   $('#up-auto').textContent = via || (st.autoWhy ?? '');
   $('#up-download-row').hidden = !release || auto || !['available', 'failed', 'rolledback'].includes(st.state) || !st.downloadUrl;
   if (st.downloadUrl) $('#up-download').href = st.downloadUrl;
-  $('#up-download').textContent = st.state === 'available' && st.latest ? t('Download Sara {latest}', { latest: st.latest }) : t('Open the download page');
+  $('#up-download').textContent = st.state === 'available' && st.latest ? t('Download {brand} {latest}', { latest: st.latest }) : t('Open the download page');
   $('#up-changes').hidden = st.state !== 'available' || !st.changes?.length;
   $('#up-changes').replaceChildren(...(st.changes ?? []).map((c) => el('li', '', c)));
   if (busy && !$('#settings').hidden && $('#settings').open) upTimer = setTimeout(loadUpdates, 2500);
@@ -12006,7 +12006,7 @@ async function requestUpdate(action) {
 }
 $('#up-check').addEventListener('click', () => requestUpdate('check'));
 $('#up-go').addEventListener('click', () => {
-  if (!confirm(t('Update now? Sara makes a backup, installs the new version and restarts (about a minute). If it does not start properly she goes back to this version.'))) return;
+  if (!confirm(t('Update now? {brand} makes a backup, installs the new version and restarts (about a minute). If it does not start properly she goes back to this version.'))) return;
   watchForNewVersion(20 * 60_000);
   void requestUpdate('update').then((ok) => {
     if (ok) return;
@@ -12045,7 +12045,7 @@ function initUpdates(session) {
   upx.member = session.role === 'member';
   upx.privateLocal = Boolean(session.privateLocal) && !(session.localAllow ?? []).includes('updates');
   if (!upx.version) return;
-  if (updatedNote(store(localStorage, SEEN_KEY), upx.version)) showUpdateNote(t('Sara was updated to {version}.', { version: upx.version }), false);
+  if (updatedNote(store(localStorage, SEEN_KEY), upx.version)) showUpdateNote(t('{brand} was updated to {version}.', { version: upx.version }), false);
   store(localStorage, SEEN_KEY, upx.version);
 }
 function startUpdateChecks() {
@@ -12091,7 +12091,7 @@ function paintUpdateLink() {
   const s = upx.status ?? {};
   const on = updatesShown(upx) && s.state === 'available' && Boolean(s.latest);
   $('#side-update').hidden = !on;
-  if (on) $('#side-update').title = t('Sara {latest} is available: open Settings → Updates', { latest: s.latest });
+  if (on) $('#side-update').title = t('{brand} {latest} is available: open Settings → Updates', { latest: s.latest });
   // C9: the top bar's Update button; its colour rises with the release's age (web/update-check.js).
   const tone = updatesShown(upx) ? updateTone(s) : null;
   const head = $('#head-update');
@@ -12100,10 +12100,10 @@ function paintUpdateLink() {
     head.className = `head-update upd-${tone.tone}`;
     $('#head-update-text').textContent = tone.required ? t('Update required') : t('Update');
     head.title = tone.required
-      ? t('This version is no longer supported: update to Sara {latest}', { latest: s.latest })
+      ? t('This version is no longer supported: update to {brand} {latest}', { latest: s.latest })
       : s.security
-        ? t('Sara {latest} fixes a security problem: update soon', { latest: s.latest })
-        : t('Sara {latest} is available: open Settings → Updates', { latest: s.latest });
+        ? t('{brand} {latest} fixes a security problem: update soon', { latest: s.latest })
+        : t('{brand} {latest} is available: open Settings → Updates', { latest: s.latest });
   }
 }
 $('#head-update').addEventListener('click', () => void openSettings('dh-updates'));
@@ -12112,7 +12112,7 @@ function offerUpdate() {
   if (!updatesShown(upx) || !shouldRemind({ status: s, version: upx.version, dismissed: store(localStorage, DISMISS_KEY), later: store(sessionStorage, LATER_KEY) })) return;
   // Never on top of another window (setup, Settings…): the sidebar link stays, the next look offers it again.
   if (document.querySelector('dialog[open]:not(.today-view)')) return;
-  $('#upp-title-text').textContent = t('Sara {latest} is available', { latest: s.latest });
+  $('#upp-title-text').textContent = t('{brand} {latest} is available', { latest: s.latest });
   $('#upp-changes').replaceChildren(...(s.changes ?? []).slice(0, 8).map((c) => el('li', '', c)));
   $('#upp-dismiss').checked = false;
   // C9: a signed notice lets Windows (per-user) and macOS update here; else the download page.
@@ -12180,7 +12180,7 @@ function watchForNewVersion(ms) {
     }
     if (Date.now() > until) {
       upx.startedHere = false;
-      return void showUpdateNote(t("Sara hasn't come back on a new version yet. Reload when the update has finished."), true);
+      return void showUpdateNote(t("{brand} hasn't come back on a new version yet. Reload when the update has finished."), true);
     }
     upx.watch = setTimeout(look, 4000);
   };
@@ -12191,7 +12191,7 @@ async function onNewVersion(v) {
   if (upx.reloading) return;
   const dialogOpen = Boolean(document.querySelector('dialog[open]:not(.today-view)'));
   if (reloadNow({ composer: $('#input')?.value ?? '', dialogOpen, startedHere: upx.startedHere })) return void reloadOntoNewVersion();
-  showUpdateNote(t('Sara was updated to {version}. Reload to use it.', { version: v }), true);
+  showUpdateNote(t('{brand} was updated to {version}. Reload to use it.', { version: v }), true);
 }
 async function reloadOntoNewVersion() {
   upx.reloading = true;
@@ -12205,7 +12205,7 @@ async function reloadOntoNewVersion() {
   // Still here a few seconds later: the button does it by hand.
   setTimeout(() => {
     upx.reloading = false;
-    showUpdateNote(t('Sara was updated. Reload to use the new version.'), true);
+    showUpdateNote(t('{brand} was updated. Reload to use the new version.'), true);
   }, 6000);
 }
 function showUpdateNote(text, withReload) {
@@ -12837,7 +12837,7 @@ function ownDestShow() {
   $('#ph-own-project-row').hidden = here !== 'project';
   const p = ownDestView;
   const to = [];
-  if (here === 'own') to.push({ kind: 'chat', name: t('Pictures from {name}', { name: p.herName || 'Sara' }) });
+  if (here === 'own') to.push({ kind: 'chat', name: t('Pictures from {name}', { name: p.herName || currentIdentity().name || t('Sara') }) });
   if (here === 'chat') { const c = (p.chats ?? []).find((x) => x.id === $('#ph-own-chat').value); if (c) to.push({ kind: 'chat', name: c.title }); }
   if (here === 'project') { const x = (p.projects ?? []).find((y) => String(y.id) === $('#ph-own-project').value); if (x) to.push({ kind: 'project', name: x.name }); }
   const notes = [];
@@ -13440,7 +13440,7 @@ const studio = { defs: null, draft: null, opened: null };
 // Phase 114 (PL1a): the dial rows live in web/dials.js (a word, a sample line and five bands per
 // dial; the ? tip keeps only its one line). The sample line is written copy: moving a dial never
 // asks the model (Try it does).
-const dialVars = () => ({ you: $('#owner-name')?.value.trim() ?? '', name: currentIdentity()?.name || 'Sara' });
+const dialVars = () => ({ you: $('#owner-name')?.value.trim() ?? '', name: currentIdentity()?.name || t('Sara') });
 const dialPlans = () => {
   $('#settings').close();
   void openHerPlans();
@@ -14667,7 +14667,7 @@ $('#char-file').addEventListener('change', async () => {
   $('#char-status').textContent = '';
   try {
     charFile = JSON.parse(await f.text());
-    if (charFile?.format !== 'sara-character') throw new Error(t("This isn't a Sara character file."));
+    if (charFile?.format !== 'sara-character') throw new Error(t("This isn't a {brand} character file."));
     const p = charFile.persona ?? {};
     $('#char-import-who').textContent = `${p.name ?? '?'}${p.age ? `, ${p.age}` : ''}: ${p.summary ?? ''}`;
     $('#char-look').parentElement.hidden = !charFile.look;
@@ -14675,7 +14675,7 @@ $('#char-file').addEventListener('change', async () => {
     $('#char-import-box').hidden = false;
   } catch (err) {
     charFile = null;
-    $('#char-status').textContent = err instanceof SyntaxError ? t("This isn't a Sara character file.") : err.message;
+    $('#char-status').textContent = err instanceof SyntaxError ? t("This isn't a {brand} character file.") : err.message;
   }
 });
 $('#char-import-cancel').addEventListener('click', () => {
@@ -15016,7 +15016,7 @@ async function loadDesktop() {
   $('#dk-login').checked = Boolean(p.startAtLogin);
   $('#dk-keep').checked = p.keepRunning !== false;
   $('#dk-notify').checked = p.notifications !== false;
-  $('#dk-version').textContent = `${t('Sara for {platform}', { platform: p.platform === 'mac' ? 'Mac' : 'Windows' })} ${p.version ?? ''} · ${t('connected to {host}', { host: location.host })}`;
+  $('#dk-version').textContent = `${t('{brand} for {platform}', { platform: p.platform === 'mac' ? 'Mac' : 'Windows' })} ${p.version ?? ''} · ${t('connected to {host}', { host: location.host })}`;
   fillQuickAsk(p);
   fillSaveSettings(p);
   fillScreen(p);
@@ -15078,14 +15078,14 @@ async function appUpdPrefs() {
 }
 function appUpdText(st) {
   const v = { version: st.latest || '' };
-  if (st.state === 'current') return t('The Sara app is up to date ({version}).', { version: st.version });
+  if (st.state === 'current') return t('The {brand} app is up to date ({version}).', { version: st.version });
   if (st.state === 'checking') return t('Checking for a new app…');
-  if (st.state === 'downloading') return t('Downloading Sara app {version}…', v);
-  if (st.state === 'ready') return t('Sara app {version} is ready.', v);
-  if (st.state === 'installing') return t('Installing Sara app {version}…', v);
-  if (st.state === 'available' && st.how === 'server') return t('Sara {version} is out. Sara’s server on this computer brings the new app with her: Settings → Updates.', v);
-  if (st.state === 'available' && st.how === 'manual') return t('Sara app {version} is out. This copy wasn’t installed with Sara-Setup: download it from the download page.', v);
-  if (st.state === 'available') return t('Sara app {version} is out.', v);
+  if (st.state === 'downloading') return t('Downloading {brand} app {version}…', v);
+  if (st.state === 'ready') return t('{brand} app {version} is ready.', v);
+  if (st.state === 'installing') return t('Installing {brand} app {version}…', v);
+  if (st.state === 'available' && st.how === 'server') return t('{brand} {version} is out. {brand}’s server on this computer brings the new app with her: Settings → Updates.', v);
+  if (st.state === 'available' && st.how === 'manual') return t('{brand} app {version} is out. This copy wasn’t installed with {brand}-Setup: download it from the download page.', v);
+  if (st.state === 'available') return t('{brand} app {version} is out.', v);
   if (st.state === 'failed') return t('The app update didn’t work: {why}', { why: st.message || '' });
   return '';
 }
@@ -15095,7 +15095,7 @@ function renderAppUpdate(st) {
   // The banner: a new app that waits for the person (not after Later, unless it fixes a security problem).
   const waiting = st.latest && (st.state === 'ready' || (st.state === 'available' && st.how === 'remote'));
   const later = st.later === st.latest && !st.security;
-  $('#app-update-note-text').textContent = st.state === 'ready' ? t('Sara app {version} is ready.', { version: st.latest }) : t('Sara app {version} is out.', { version: st.latest || '' });
+  $('#app-update-note-text').textContent = st.state === 'ready' ? t('{brand} app {version} is ready.', { version: st.latest }) : t('{brand} app {version} is out.', { version: st.latest || '' });
   $('#app-update-note').hidden = !waiting || later || st.want === true;
   // This computer: the switch, the state and the buttons.
   if ($('#dk-appupd-row')) {
@@ -15154,7 +15154,7 @@ if (window.SaraDesktop) {
 /** Settings → Devices: each Sara app's version and Update it (members: their own; the owner: members' too). */
 function appInstallLine(a, server, path) {
   const box = el('span', 'muted small dev-app');
-  const what = t('Sara app for {platform} {version}', { platform: a.platform === 'mac' ? 'Mac' : 'Windows', version: a.version });
+  const what = t('{brand} app for {platform} {version}', { platform: a.platform === 'mac' ? 'Mac' : 'Windows', version: a.version });
   let state;
   if (a.state === 'installing') state = t('installing {version}', { version: a.latest || server });
   else if (a.state === 'downloading') state = t('downloading {version}', { version: a.latest || server });
@@ -15179,8 +15179,8 @@ function appInstallLine(a, server, path) {
       void loadAppInstalls();
     });
     box.append(' ', b);
-  } else if ((a.behind || a.state === 'ready') && a.how === 'server') box.append(` · ${t('it updates with Sara’s server on that computer')}`);
-  else if (a.behind && !a.canAsk) box.append(` · ${t('update it there: download Sara-Setup and run it')}`);
+  } else if ((a.behind || a.state === 'ready') && a.how === 'server') box.append(` · ${t('it updates with {brand}’s server on that computer')}`);
+  else if (a.behind && !a.canAsk) box.append(` · ${t('update it there: download {brand}-Setup and run it')}`);
   return box;
 }
 async function loadAppInstalls() {
@@ -15306,7 +15306,7 @@ async function loadComputer() {
       if (d.busy) bits.push(t('in use now'));
       // Phase 91: the password managers the owner turned on there (locked or unlocked for Sara).
       const pms = (d.managers ?? []).filter((m) => m.on);
-      for (const m of pms) bits.push(m.state === 'unlocked' ? t('{manager} unlocked for Sara', { manager: m.name }) : t('{manager} locked', { manager: m.name }));
+      for (const m of pms) bits.push(m.state === 'unlocked' ? t('{manager} unlocked for {brand}', { manager: m.name }) : t('{manager} locked', { manager: m.name }));
       main.append(el('span', 'cu-row-meta', bits.join(' · ')));
       li.append(dot, main);
       if (d.connected && pms.some((m) => m.state === 'unlocked')) {
@@ -15380,7 +15380,7 @@ async function renderLogins(devices, p) {
       }
       if (!r.supported) {
         ul.hidden = true;
-        note.textContent = r.connected ? t('This computer can’t save logins yet: update the Sara app there.') : t('Not connected: its saved logins show when it is.');
+        note.textContent = r.connected ? t('This computer can’t save logins yet: update the {brand} app there.') : t('Not connected: its saved logins show when it is.');
         return wrap;
       }
       const logins = r.logins ?? [];
@@ -15428,7 +15428,7 @@ async function renderThisLogins() {
 }
 // Phase 91: the password managers on this computer, straight from the app. Turning one on shows the
 // app's own warning (a window of the app, not this page); unlocking is never done from here.
-const PM_STATE = { missing: () => t('Not installed here'), off: () => t('Off'), locked: () => t('On · locked'), unlocked: () => t('On · unlocked for Sara') };
+const PM_STATE = { missing: () => t('Not installed here'), off: () => t('Off'), locked: () => t('On · locked'), unlocked: () => t('On · unlocked for {brand}') };
 async function renderThisManagers(p) {
   const d = handsBridge();
   const box = $('#cu-pm');
@@ -15469,7 +15469,7 @@ async function renderThisManagers(p) {
       sw.addEventListener('click', async () => {
         sw.disabled = true;
         const x = await d.call('pmSet', { manager: m.id, on: !m.on }).catch((err) => ({ error: String(err) }));
-        $('#cu-this-status').textContent = x?.error ? x.error : x?.cancelled ? t('Not changed.') : m.on ? t('{manager} is off for Sara.', { manager: m.name }) : t('{manager} is on for Sara. You unlock it yourself when she needs it.', { manager: m.name });
+        $('#cu-this-status').textContent = x?.error ? x.error : x?.cancelled ? t('Not changed.') : m.on ? t('{manager} is off for {brand}.', { manager: m.name }) : t('{manager} is on for {brand}. You unlock it yourself when she needs it.', { manager: m.name });
         void renderThisManagers(await handsPrefs());
       });
       li.append(sw);
@@ -15574,7 +15574,7 @@ function cuThisState(p, dev) {
   retry.hidden = true;
   if (!p.handsOptIn) return void (st.textContent = t('Off.'));
   if (p.handsConnected) return void (st.textContent = t('Connected: Sara can use this computer.'));
-  const why = dev?.blocked?.why === 'proxy' ? t('the web server in front of this Sara blocks the connection (WebSocket). Whoever runs the server turns on WebSocket forwarding (see Behind a proxy in the install guide).') : p.handsError;
+  const why = dev?.blocked?.why === 'proxy' ? t('the web server in front of this {brand} blocks the connection (WebSocket). Whoever runs the server turns on WebSocket forwarding (see Behind a proxy in the install guide).') : p.handsError;
   st.textContent = why ? t('Not connected: {why}', { why }) : t('Connecting…');
   retry.hidden = !why;
   // Check again in a few seconds while this page is open (the app reconnects by itself).
@@ -15617,7 +15617,7 @@ $('#cu-optin').addEventListener('change', async () => {
         return;
       }
       // §3.3: a server reached without HTTPS on another machine gets the hands only after a warning.
-      if (location.protocol === 'http:' && !/^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname) && !confirm(t('This Sara is reached without HTTPS, so others on your network could see what she sends this computer. Let her use it anyway?'))) {
+      if (location.protocol === 'http:' && !/^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname) && !confirm(t('This {brand} is reached without HTTPS, so others on your network could see what she sends this computer. Let her use it anyway?'))) {
         box.checked = false;
         return;
       }
@@ -15900,7 +15900,7 @@ async function onComputerEvent(ev) {
     liveView.deviceId = ev.deviceId;
     liveView.n = f.n;
     $('#cu-live-img').src = f.image;
-    $('#cu-live-text').textContent = t('Sara is using the Sara browser on your computer.');
+    $('#cu-live-text').textContent = t('Sara is using the {brand} browser on your computer.');
     $('#cu-live').hidden = false;
     clearTimeout(liveView.timer);
     // No new picture for two minutes: the view folds away (the last frame is in Runs).
@@ -16311,7 +16311,7 @@ async function renderTeamDetail() {
   const tk = v.task;
   const live = tk.status === 'running' || tk.status === 'planning' || tk.status === 'waiting';
   const names = new Map((team.data?.helpers ?? []).map((h) => [h.id, h]));
-  names.set('lead', { name: state.persona?.name || $('.side-her')?.textContent || 'Sara', emoji: '⭐' });
+  names.set('lead', { name: state.persona?.name || currentIdentity().name || t('Sara'), emoji: '⭐' });
   const head = el('div', 'head');
   head.append(el('strong', '', `#${tk.id}`), chip(tk.status), el('small', 'muted', `${t('Reading and writing used: about {pct}% of its limit', { pct: Math.min(100, Math.round((100 * tk.tokens) / Math.max(1, tk.limits.tokens))) })}${tk.limits.usd ? ` · ${t('spending limit {usd}', { usd: `$${tk.limits.usd.toFixed(2)}` })}` : ''} · ${t('time limit {n} min', { n: tk.limits.minutes })}`));
   // Phase 52: what it used (real counts where the models report them), and carrying on past a limit.

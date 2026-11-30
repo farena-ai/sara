@@ -13,6 +13,7 @@
 // (src/security/git.ts), and pushing or opening a PR goes through the normal approval like always.
 // The fix has its own token budget (the security pass's budget; M4 rule: no override, it stops).
 import { randomUUID } from 'node:crypto';
+import { DEFAULT_IDENTITY, gitAuthorName } from '../identity.ts';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { AppContext } from '../chat.ts';
@@ -226,7 +227,7 @@ export class FixBranches {
     const s = securitySettings(app.settings.get());
     const signal = outer ? AbortSignal.any([outer, AbortSignal.timeout(15 * 60_000)]) : AbortSignal.timeout(15 * 60_000);
     const stage = (st: string, extra: Partial<FixState> = {}) => store.setFix(f.id, { ...(store.get(f.id)!.fix as FixState), stage: st, ...extra });
-    const name = app.persona.name && app.persona.name !== 'Sara' ? app.persona.name : 'Sara';
+    const name = gitAuthorName(app.persona.name) ?? DEFAULT_IDENTITY.name;
     // 1. The branch in its own worktree (the owner's branch and files stay as they are).
     mkdirSync(dirname(dir), { recursive: true });
     const add = git(ws, ['worktree', 'add', '-b', branch, dir, 'HEAD'], { timeout: 120_000 });
@@ -442,7 +443,7 @@ export class FixBranches {
     const signal = outer ? AbortSignal.any([outer, AbortSignal.timeout(15 * 60_000)]) : AbortSignal.timeout(15 * 60_000);
     const cur = () => store.get(lead.id)!.fix as FixState;
     const stage = (st: string, extra: Partial<FixState> = {}) => this.#setAll(lead, { ...cur(), stage: st, ...extra });
-    const name = app.persona.name && app.persona.name !== 'Sara' ? app.persona.name : 'Sara';
+    const name = gitAuthorName(app.persona.name) ?? DEFAULT_IDENTITY.name;
     const redteam = lead.source === 'redteam';
     const what = redteam ? 'red-team breaks' : 'threats';
     const baseSha = this.#worktree(ws, dir, branch, name, `${what} ${list.map((f) => `#${f.id}`).join(', ')}`);

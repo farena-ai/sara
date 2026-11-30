@@ -38,6 +38,6 @@ export function reviewNotices(r, o = {}) {
   if (r.store?.yanked) warn.push(t('This version was pulled from the store: {reason}', { reason: r.store.yanked }));
   if (r.unknownCallTools?.length) warn.push(t('It asks for tools this server does not have: {names}', { names: r.unknownCallTools.join(', ') }));
   const windows = o.windows ?? r.os === 'win32';
-  const line = r.fence === 'node-only' ? (windows ? t('Runs with Node’s permission limits; no sandbox on Windows. Made and checked by the Sara team.') : t('Runs with Node’s permission limits; no sandbox on this computer. Made and checked by the Sara team.')) : null;
+  const line = r.fence === 'node-only' ? (windows ? t('Runs with Node’s permission limits; no sandbox on Windows. Made and checked by the {brand} team.') : t('Runs with Node’s permission limits; no sandbox on this computer. Made and checked by the {brand} team.')) : null;
   return { calm: calm ? line : null, warn, amberChip: r.fence === 'node-only' && !calm };
 }

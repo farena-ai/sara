@@ -1,7 +1,7 @@
 // Builds Sara's system prompt from the character sheet plus live context (time, owner).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Identity, personalize, type Pronouns, toIdentity } from './identity.ts';
+import { DEFAULT_IDENTITY, type Identity, personalize, type Pronouns, toIdentity } from './identity.ts';
 import { AWAY, bondLines, cleanIntimacy, CONFLICT, type Intimacy, OTHERS } from './bond.ts';
 import { nowSentence } from './time-sense.ts';
 import { cleanStyle, type PersonaStyleFile } from './persona-style-file.ts';
@@ -262,7 +262,7 @@ const SHIPPED_LINES: Set<string> = (() => {
  */
 export function withOwnPronouns(p: Persona): Persona {
   const id = identityOf(p);
-  if (id.name === 'Sara' && id.pronouns === 'she') return p;
+  if (id.name === DEFAULT_IDENTITY.name && id.pronouns === DEFAULT_IDENTITY.pronouns) return p;
   const fix = (s: string) => (SHIPPED_LINES.has(s) ? personalize(s, id) : s);
   return { ...p, summary: fix(p.summary), background: p.background.map(fix), personality: p.personality.map(fix), speech: p.speech.map(fix) };
 }

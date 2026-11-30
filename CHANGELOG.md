@@ -5,6 +5,19 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.59.0 (2026-11-30): Her name and the app's name, kept apart
+
+- Fixed: with a renamed companion, sentences about the app (updates, the server, the Store, the team, a friend's linked server) no longer use her name; they keep the app's name, in every language and in the guide.
+- New: the app's name now comes from one place, apart from your companion's name, so renaming the app later is one change plus a written checklist.
+- Fixed: notifications, chat-app replies, Siri and email use her own name where they mean her and the app's name where they mean the app (also Alexa, phone calls, Teams and the printed recovery sheet).
+- Fixed: the computer check-up's suggestions and the card on that computer name your companion, while app and extension names found on the computer stay exactly as they are.
+- Fixed: the Hey page says plainly when "Hey" plus your companion's new name needs the English word list, or isn't in it, and that "Hey Sara" wakes her until then; the words you saved show exactly as you typed them, and nothing in your settings changes.
+- Fixed: with her name hidden, the public agent card says "Sara assistant" instead of a name that looks like a person's.
+- Fixed: apps connected over MCP see your companion's name as the title, the same through the bridge and the server.
+- Fixed: a companion named Sara is now the author of the commits she makes, like a companion with any other name.
+- Fixed: the business workspace's assistant calls itself the Sara assistant, not Sara the companion.
+- New: Forget also reaches the notes she wrote for herself: lines about what you forgot are removed from notes files she wrote in her workspace, and her project notes about it go too; your own files and code are never touched.
+
 ## 3.58.0 (2026-11-29): Check your model, chats never stored, holidays
 
 - Fixed: the model check-up no longer marks a plain "I don't have that in my notes" as a miss; it grades memory the same way as the memory test.

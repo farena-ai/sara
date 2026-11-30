@@ -119,9 +119,9 @@ export class FirstClaim {
     if (!st.open) {
       const message =
         st.closed === 'expired'
-          ? en('Setup in the browser has timed out. Restart Sara to open it again (with a new setup code), or sign in with the owner token from her log.')
+          ? en('Setup in the browser has timed out. Restart {brand} to open it again (with a new setup code), or sign in with the owner token from her log.')
           : st.closed === 'locked'
-            ? en('Too many wrong setup codes. Restart Sara for a new code, or sign in with the owner token from her log.')
+            ? en('Too many wrong setup codes. Restart {brand} for a new code, or sign in with the owner token from her log.')
             : en('This server already has an owner. Sign in with the owner token.');
       return { ok: false, status: 404, message };
     }
