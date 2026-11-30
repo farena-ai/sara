@@ -518,7 +518,7 @@ export function createWakeRoutes(ctx: RouteCtx): RouteHandler {
     await new Promise<void>((resolve) => {
       const onEvent = (ev: ChatEvent) => {
         if (ev.type === 'notice' && ev.kind === 'disclosure') spoken.push({ kind: 'disclosure', text: ev.text });
-        if (ev.type === 'notice' && ev.kind === 'crisis') spoken.push({ kind: 'crisis', text: CRISIS_RESOURCES });
+        if (ev.type === 'notice' && ev.kind === 'crisis') spoken.push({ kind: 'crisis', text: ev.text || CRISIS_RESOURCES });
         if (ev.type === 'image' || ev.type === 'file') open = true;
         if (ev.type === 'error') failed = ev.message;
         if (ev.type === 'done') replyId = ev.messageId;

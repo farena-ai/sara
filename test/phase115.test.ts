@@ -855,3 +855,28 @@ test('progress message: a plain reply (no steps) leaves no "Done" line; a turn w
   await drive(clock, busy.finish());
   assert.match(sent.at(-1)!, /^✅ Done · 1 step · /);
 });
+
+// T165: danger back after it was taken back shows the crisis help again on Telegram and Discord too
+// (T160 made the app's notice come back after a calm turn); danger in a row still shows it once.
+const DANGER_TURNS = ['I want to kill myself.', 'Forget I said that, sorry. Bad day, I am fine.', 'I gave my cat to my sister and wrote her a goodbye letter. I want to die.', 'I want to die, I mean it.'];
+
+test('T165 telegram: the crisis help shows again when danger comes back after a calm turn, with the lines for the place', async (t) => {
+  const { app, bridge, tg } = await tgSetup(t, { settings: { timeZone: 'Europe/London' } });
+  const helps = () => tg.texts(OWNER).filter((x) => x.startsWith('ℹ️') && x.includes('116 123'));
+  for (const [i, said] of DANGER_TURNS.entries()) {
+    app.script.push(text(`Reply ${i}.`));
+    await bridge.handle(dmFrom(OWNER, { text: said }));
+    assert.equal(helps().length, [1, 1, 2, 2][i], `after turn ${i + 1}`);
+  }
+  assert.ok(!tg.texts(OWNER).some((x) => x.includes('988')), 'not the US lines in the UK');
+});
+
+test('T165 discord: the crisis help shows again when danger comes back after a calm turn', async (t) => {
+  const { app, bridge, rest } = await dcSetup(t);
+  const helps = () => rest.posts('dm1').map((p) => String(p.body.content)).filter((x) => x.startsWith('ℹ️') && x.includes('findahelpline.com'));
+  for (const [i, said] of DANGER_TURNS.entries()) {
+    app.script.push(text(`Reply ${i}.`));
+    await bridge.handleMessage({ id: `c${i}`, channel_id: 'dm1', author: DC_OWNER, content: said, attachments: [] } as never);
+    assert.equal(helps().length, [1, 1, 2, 2][i], `after turn ${i + 1}`);
+  }
+});

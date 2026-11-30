@@ -28,6 +28,7 @@ import { readWorkspaceText, validateQuotes, type Finding, type FindingSeverity, 
 import { repoState, reviewDiff } from './git.ts';
 import { askModel, jsonIn, securitySettings, walkFiles } from './pass.ts';
 import { analyze, pathLine, THREAT_KINDS, THREAT_RULES, type Analysis, type Entry, type Hit, type Step, type ThreatKind } from './threat-graph.ts';
+import { BRAND } from '../identity.ts';
 
 export type ThreatMode = 'off' | 'report' | 'offer';
 export const THREAT_MODES: readonly ThreatMode[] = ['offer', 'report', 'off'];
@@ -202,7 +203,7 @@ export function threatModelOf(workspace: string, a: Analysis, open: Finding[], c
 const BOUNDARY_WORDS: Record<string, string> = { 'network-in': 'Network → your server (HTTP routes, uploads)', 'messages-in': 'Messages from clients (WebSocket, workers)', 'local-in': 'Command line and environment', outbound: 'Your server → other servers', database: 'Your server → database', files: 'Your server → files', shell: 'Your server → commands and code', deserialize: 'Loading serialized data', 'html-out': 'Your server → browsers (HTML, redirects)' };
 
 export function threatMarkdown(m: ThreatModel): string {
-  const L: string[] = [`# Threat model: ${m.workspace}`, '', `Written by Sara's threat pass on ${m.at} from ${m.files} code files${m.truncated ? ' (the first 400)' : ''}. Every threat below quotes real lines; nothing here was run.`, ''];
+  const L: string[] = [`# Threat model: ${m.workspace}`, '', `Written by ${BRAND}'s threat pass on ${m.at} from ${m.files} code files${m.truncated ? ' (the first 400)' : ''}. Every threat below quotes real lines; nothing here was run.`, ''];
   L.push('## Surfaces (entry points)', '');
   if (!m.entries.length) L.push('No entry points found.');
   for (const e of m.entries) L.push(`- ${e.label} · \`${e.file}:${e.line}\`${e.kind === 'http' || e.kind === 'upload' ? (e.authed ? ' · signed in' : ' · no sign-in check seen') : ''}${e.upload ? ' · file upload' : ''}`);

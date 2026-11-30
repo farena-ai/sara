@@ -32,6 +32,7 @@ import { createSaraServer } from '../src/server.ts';
 import type { Tool } from '../src/tools/types.ts';
 import { UsageStore } from '../src/usage.ts';
 import { call, listen, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 const SARA_PKG_VERSION: string = JSON.parse((await import('node:fs')).readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 const NOW = new Date('2026-11-01T15:00:00Z');
@@ -150,7 +151,7 @@ test('loop guard (main): 3 identical failures run, the 4th is refused before any
   assert.equal(s.ran.shell, 4, 'buidl ran exactly 3 times, then build once');
   const results = evs.filter((e): e is Extract<ChatEvent, { type: 'tool_result' }> => e.type === 'tool_result');
   assert.deepEqual(results.map((r) => r.status), ['ok', 'ok', 'ok', 'denied', 'ok']);
-  assert.ok(results[3].output.startsWith(`Blocked by Sara's loop guard: this exact call has failed 3 times in this turn with the same error: "npm ERR! Missing script: "buidl""`), results[3].output);
+  assert.ok(results[3].output.startsWith(`Blocked by ${BRAND}'s loop guard: this exact call has failed 3 times in this turn with the same error: "npm ERR! Missing script: "buidl""`), results[3].output);
   assert.match(results[3].output, /Change your approach .* or ask Alex what to do\./);
   assert.equal(evs.filter((e) => e.type === 'approval').length, 0, 'no approval card for the blocked call');
   const guards = evs.filter((e) => e.type === 'loop_guard');

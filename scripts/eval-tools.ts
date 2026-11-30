@@ -19,6 +19,8 @@
 //        [--upstream http://127.0.0.1:11434/v1] [--ollama: the upstream is an Ollama daemon on another port, e.g. a tunnel] [--ctx 32768] [--only id,id] [--list-tools] [--out outputs/tool-evals/<date>]
 //   node scripts/eval-tools.ts --embed nomic-embed-text   with tools also picked by meaning (src/tool-meaning.ts)
 //   node scripts/eval-tools.ts --embed bge-m3 --adopt      the same, but she has to turn Meaning search on herself (src/meaning-auto.ts)
+//   node scripts/eval-tools.ts --accounts [--model m]  B2: the cases for tools that need a connected account (mail,
+//        calendar, GitHub, Home Assistant, a paired computer), all faked locally (scripts/eval-tools-accounts.ts)
 //   A key for a hosted model is read from the EVAL_API_KEY environment variable (never written out).
 //   node scripts/eval-tools.ts --via claude --model sonnet [--only id,id]   A2: through the Claude subscription
 //        (the signed-in `claude` program, the same provider code as Sara's; --via grok: the Grok CLI).
@@ -33,7 +35,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { CASES, grade, type EvalCase, type Move, type Verdict } from '../src/evals/tool-cases.ts';
+import { ACCOUNT_CASES, CASES, grade, type EvalCase, type Move, type Verdict } from '../src/evals/tool-cases.ts';
+import { FAKE_ACCOUNTS, fakeAccounts, pairFakeComputer } from './eval-tools-accounts.ts';
+import type { WsConnection } from '../src/ws.ts';
 import { CliAgentProvider, closeAgentSessions, type AgentKind } from '../src/providers/cli-agent.ts';
 import type { ChatMessage, ToolSpec } from '../src/providers/types.ts';
 
@@ -190,6 +194,8 @@ export interface Summary {
   routeFresh: { asked: number; right: number; research: [number, number]; notResearch: [number, number] };
   toolsOffered: { median: number; max: number };
   toolChars: { median: number };
+  /** B2: the account cases (ids a-<area>-…, held out ah-<area>-…) by area: [offered, asked] and, with a model, [right, judged]. */
+  areas?: Record<string, { offered: [number, number]; right?: [number, number] }>;
 }
 
 const median = (xs: number[]): number => {
@@ -234,15 +240,40 @@ export function summarize(results: CaseResult[]): Summary {
     })(),
     toolsOffered: { median: median(seen.map((s) => s.tools.length)), max: Math.max(0, ...seen.map((s) => s.tools.length)) },
     toolChars: { median: median(seen.map((s) => s.toolChars)) },
+    ...(results.some((r) => /^ah?-/.test(r.id)) ? { areas: areasOf(results) } : {}),
   };
+}
+
+const AREA_NAMES: Record<string, string> = { mail: 'mail', cal: 'calendar', gh: 'GitHub', home: 'Home Assistant', pc: 'paired computer', de: 'other languages', es: 'other languages', fr: 'other languages', it: 'other languages', pt: 'other languages', not: 'no tool wanted' };
+/** B2: the account cases by area (the second part of the id). */
+export function areasOf(results: CaseResult[]): Record<string, { offered: [number, number]; right?: [number, number] }> {
+  const out: Record<string, { offered: [number, number]; right?: [number, number] }> = {};
+  for (const r of results.filter((x) => /^a[hd]?-/.test(x.id))) {
+    // T165: ad- = dev cases added later (tuned on), kept apart from the first 40 and the held-out set.
+    const set = r.id.startsWith('ah-') ? 'held-out' : r.id.startsWith('ad-') ? 'added (T165)' : '';
+    const k = `${set ? `${set}, ` : ''}${AREA_NAMES[r.id.split('-')[1] ?? ''] ?? 'other'}`;
+    for (const key of [set ? `ALL ${set}` : 'ALL written first', k]) {
+      const a = (out[key] ??= { offered: [0, 0] });
+      if (r.offered !== 'n/a') {
+        a.offered[1]++;
+        if (r.offered) a.offered[0]++;
+      }
+      if (r.verdict) {
+        a.right ??= [0, 0];
+        a.right[1]++;
+        if (r.verdict === 'right') a.right[0]++;
+      }
+    }
+  }
+  return out;
 }
 
 const pct = (a: number, b: number): string => (b ? `${Math.round((100 * a) / b)}%` : 'n/a');
 
-export function report(results: CaseResult[], meta: { version: string; model?: string; at: string; embed?: string }): string {
+export function report(results: CaseResult[], meta: { version: string; model?: string; at: string; embed?: string; accounts?: string[] }): string {
   const s = summarize(results);
   const out: string[] = [];
-  out.push(`# Tool and routing evals`, '', `Sara ${meta.version} · ${meta.at}${meta.model ? ` · model: ${meta.model}` : ' · no model (offer and route only)'}${meta.embed ? ` · tools also picked by meaning (${meta.embed})` : ''}`, '');
+  out.push(`# Tool and routing evals`, '', `Sara ${meta.version} · ${meta.at}${meta.model ? ` · model: ${meta.model}` : ' · no model (offer and route only)'}${meta.embed ? ` · tools also picked by meaning (${meta.embed})` : ''}${meta.accounts ? ` · connected (fake, local): ${meta.accounts.join(', ')}` : ''}`, '');
   out.push(`- **Offer:** the tool for the job was in the list sent to the model in ${s.offer.offered} of ${s.offer.asked} cases (${pct(s.offer.offered, s.offer.asked)}).`);
   out.push(`- **Route:** the message went to the expected model in ${s.route.right} of ${s.route.asked} cases (${pct(s.route.right, s.route.asked)}).`);
   if (s.choice) {
@@ -255,6 +286,7 @@ export function report(results: CaseResult[], meta: { version: string; model?: s
   if (s.otherLanguages.offer.asked) out.push(`- **Other languages** (a person's own words, five languages): offered in ${s.otherLanguages.offer.offered} of ${s.otherLanguages.offer.asked} (${pct(s.otherLanguages.offer.offered, s.otherLanguages.offer.asked)}).`);
   if (s.otherLanguagesFresh.offer.asked) out.push(`- **Other languages, second set** (written after the numbers were set, run as found): offered in ${s.otherLanguagesFresh.offer.offered} of ${s.otherLanguagesFresh.offer.asked} (${pct(s.otherLanguagesFresh.offer.offered, s.otherLanguagesFresh.offer.asked)}).`);
   if (s.routeFresh.asked) out.push(`- **Fresh routing cases:** research asks without the usual words reached the research model in ${s.routeFresh.research[0]} of ${s.routeFresh.research[1]}; messages that only sound like research stayed with the talking model in ${s.routeFresh.notResearch[0]} of ${s.routeFresh.notResearch[1]}.`);
+  if (s.areas) for (const [k, a] of Object.entries(s.areas)) out.push(`- **${k}:** offered in ${a.offered[0]} of ${a.offered[1]}${a.right ? `; the model's first move right in ${a.right[0]} of ${a.right[1]}` : ''}.`);
   out.push(`- **Size:** ${s.toolsOffered.median} tools offered on a typical turn (most: ${s.toolsOffered.max}); the tool list is about ${Math.round(s.toolChars.median / 4).toLocaleString('en-US')} tokens.`, '');
   const bad = results.filter((r) => r.offered === false || r.routeOk === false || (r.verdict && r.verdict !== 'right') || r.error);
   if (bad.length) {
@@ -292,7 +324,7 @@ interface Waiting {
 
 async function main(): Promise<void> {
   const { values: opt } = parseArgs({
-    options: { model: { type: 'string' }, upstream: { type: 'string', default: 'http://127.0.0.1:11434/v1' }, only: { type: 'string' }, out: { type: 'string' }, 'list-tools': { type: 'boolean' }, 'turn-seconds': { type: 'string', default: '180' }, ctx: { type: 'string', default: '32768' }, embed: { type: 'string' }, adopt: { type: 'boolean' }, 'embed-upstream': { type: 'string', default: 'http://127.0.0.1:11434/v1' }, via: { type: 'string' }, 'cli-home': { type: 'string' }, 'cli-bin': { type: 'string' }, ollama: { type: 'boolean' } },
+    options: { model: { type: 'string' }, upstream: { type: 'string', default: 'http://127.0.0.1:11434/v1' }, only: { type: 'string' }, out: { type: 'string' }, 'list-tools': { type: 'boolean' }, 'turn-seconds': { type: 'string', default: '180' }, ctx: { type: 'string', default: '32768' }, embed: { type: 'string' }, adopt: { type: 'boolean' }, 'embed-upstream': { type: 'string', default: 'http://127.0.0.1:11434/v1' }, via: { type: 'string' }, 'cli-home': { type: 'string' }, 'cli-bin': { type: 'string' }, ollama: { type: 'boolean' }, accounts: { type: 'boolean' } },
   });
   if (opt.via && opt.via !== 'claude' && opt.via !== 'grok') throw new Error('--via takes claude or grok');
   if (opt.via && !opt.model) throw new Error('--via needs --model (e.g. sonnet, opus, grok-4.6)');
@@ -314,7 +346,7 @@ async function main(): Promise<void> {
   const at = new Date().toISOString();
   const outDir = resolve(opt.out ?? join(ROOT, 'outputs', 'tool-evals', at.slice(0, 10)));
   const only = opt.only ? new Set(opt.only.split(',').map((s) => s.trim())) : undefined;
-  const cases = CASES.filter((c) => !only || only.has(c.id));
+  const cases = (opt.accounts ? ACCOUNT_CASES : CASES).filter((c) => !only || only.has(c.id));
   const TURN_MS = Number(opt['turn-seconds']) * 1000;
   const key = process.env.EVAL_API_KEY;
   /** The Ollama daemon's own address when the model server is one (its usual port, or --ollama for a tunnel port). */
@@ -413,6 +445,9 @@ async function main(): Promise<void> {
       setupDone: true,
     }),
   );
+  // B2: fake sign-ins written before she starts (nothing of them reaches a real service).
+  const accountsEnv = opt.accounts ? await fakeAccounts(data, providerUrl.replace(/\/v1$/, '')) : {};
+  let computer: WsConnection | undefined;
   const port = await new Promise<number>((ok) => {
     const s = createServer();
     s.listen(0, '127.0.0.1', () => {
@@ -424,13 +459,14 @@ async function main(): Promise<void> {
   const sara: ChildProcess = spawn(process.execPath, [join(ROOT, 'src', 'main.ts')], {
     cwd: ROOT,
     // No check-ins with the hub or the store while this runs.
-    env: { ...process.env, SARA_DATA: data, SARA_PORT: String(port), SARA_HOST: '127.0.0.1', SARA_HUB_FIRST_MS: '999999999', SARA_STORE_FIRST_MS: '999999999', SARA_STOP_ON_STDIN_END: '' },
+    env: { ...process.env, SARA_DATA: data, SARA_PORT: String(port), SARA_HOST: '127.0.0.1', SARA_HUB_FIRST_MS: '999999999', SARA_STORE_FIRST_MS: '999999999', SARA_STOP_ON_STDIN_END: '', ...accountsEnv },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   sara.stdout!.on('data', (c: Buffer) => (log += c.toString()));
   sara.stderr!.on('data', (c: Buffer) => (log += c.toString()));
   const base = `http://127.0.0.1:${port}`;
   const stop = async () => {
+    computer?.close();
     sara.kill();
     await new Promise((ok) => setTimeout(ok, 800));
     provider.close();
@@ -456,6 +492,13 @@ async function main(): Promise<void> {
       if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${String(j.error ?? '')}`);
       return j;
     };
+
+    if (opt.accounts) {
+      computer = await pairFakeComputer(base, token);
+      // The hub takes the hello; the pc_ tools show once it is in.
+      await new Promise((ok) => setTimeout(ok, 1500));
+      console.log(`Fake accounts connected: ${FAKE_ACCOUNTS.join(', ')}.`);
+    }
 
     if (opt.adopt) {
       // --adopt: no Meaning search job was written; she has to set it herself from the provider's list
@@ -511,9 +554,9 @@ async function main(): Promise<void> {
       }
     }
     mkdirSync(outDir, { recursive: true });
-    const name = (opt.model ? `results-${opt.via ? `${opt.via}-` : ''}${opt.model.replace(/[^\w.-]+/g, '_')}` : 'results-offer') + (opt.embed ? '-meaning' : '');
-    writeFileSync(join(outDir, `${name}.json`), JSON.stringify({ version, at, model: opt.model ?? null, embed: opt.embed ?? null, summary: summarize(results), results }, null, 1));
-    const md = report(results, { version, at, ...(opt.model ? { model: opt.model } : {}), ...(opt.embed ? { embed: opt.embed } : {}) });
+    const name = (opt.model ? `results-${opt.via ? `${opt.via}-` : ''}${opt.model.replace(/[^\w.-]+/g, '_')}` : 'results-offer') + (opt.embed ? '-meaning' : '') + (opt.accounts ? '-accounts' : '');
+    writeFileSync(join(outDir, `${name}.json`), JSON.stringify({ version, at, model: opt.model ?? null, embed: opt.embed ?? null, accounts: opt.accounts ? FAKE_ACCOUNTS : null, summary: summarize(results), results }, null, 1));
+    const md = report(results, { version, at, ...(opt.model ? { model: opt.model } : {}), ...(opt.embed ? { embed: opt.embed } : {}), ...(opt.accounts ? { accounts: [...FAKE_ACCOUNTS] } : {}) });
     writeFileSync(join(outDir, `${name.replace('results', 'report')}.md`), md);
     console.log(`\n${md.split('\n## ')[0]}`);
     console.log(`Written to ${outDir}`);

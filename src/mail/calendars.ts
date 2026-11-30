@@ -18,7 +18,7 @@ export type LabeledEvent = CalendarEventOut & { account?: string; accountId?: st
 
 type Accts = NonNullable<AppContext['mailAccounts']>;
 const GCAL = 'https://www.googleapis.com/calendar/v3/calendars';
-type GItem = { id: string; summary?: string; status?: string; recurringEventId?: string; location?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; attendees?: { email: string }[] };
+type GItem = { id: string; summary?: string; status?: string; recurringEventId?: string; originalStartTime?: { dateTime?: string; date?: string }; location?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; attendees?: { email: string }[] };
 
 /** One Google account's chosen calendars (default: its main one). */
 export function googleSource(g: GoogleAccount, chosen: string[] | undefined): CalSource | undefined {
@@ -37,7 +37,7 @@ export function googleSource(g: GoogleAccount, chosen: string[] | undefined): Ca
         const r = (await g.api(`${GCAL}/${cal === 'primary' ? 'primary' : encodeURIComponent(cal)}/events?${q}`, { signal })) as { items?: GItem[] };
         for (const e of r.items ?? []) {
           if (e.status === 'cancelled') continue;
-          all.push({ id: e.id, title: e.summary ?? '(no title)', start: e.start?.dateTime ?? e.start?.date ?? '', ...(e.end?.dateTime || e.end?.date ? { end: e.end.dateTime ?? e.end.date } : {}), allDay: !e.start?.dateTime, ...(e.location ? { location: e.location } : {}), ...(e.attendees?.length ? { attendees: e.attendees.map((x) => x.email) } : {}), ...(cal !== 'primary' ? { calendarId: cal } : {}), ...(e.recurringEventId ? { recurring: true } : {}) });
+          all.push({ id: e.id, title: e.summary ?? '(no title)', start: e.start?.dateTime ?? e.start?.date ?? '', ...(e.end?.dateTime || e.end?.date ? { end: e.end.dateTime ?? e.end.date } : {}), allDay: !e.start?.dateTime, ...(e.location ? { location: e.location } : {}), ...(e.attendees?.length ? { attendees: e.attendees.map((x) => x.email) } : {}), ...(cal !== 'primary' ? { calendarId: cal } : {}), ...(e.recurringEventId ? { recurring: true, series: e.recurringEventId, ...(e.originalStartTime?.dateTime || e.originalStartTime?.date ? { originalStart: e.originalStartTime.dateTime ?? e.originalStartTime.date } : {}) } : {}) });
         }
       }
       return all;
@@ -71,8 +71,10 @@ export function calendarSources(app: { google?: AppContext['google']; mailAccoun
     });
   }
   // HANDSFREE 3a: calendars added by link (read only), labeled by the name the person gave them.
-  const links = (accts as { calendarLinks?: { sources(): CalSource[] } } | undefined)?.calendarLinks;
-  if (links && typeof links.sources === 'function') out.push(...links.sources());
+  const links = (accts as { calendarLinks?: { sources(tz?: string): CalSource[] } } | undefined)?.calendarLinks;
+  // T163: a published calendar's floating times and series step in the owner's zone when it names none.
+  const tz = (app as { settings?: { get(): { timeZone?: string } } }).settings?.get().timeZone;
+  if (links && typeof links.sources === 'function') out.push(...links.sources(tz));
   return out;
 }
 

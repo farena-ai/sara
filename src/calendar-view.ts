@@ -11,6 +11,7 @@ import type { AppContext } from './chat.ts';
 import { calendarSources, type CalSource } from './mail/calendars.ts';
 import { localDate } from './memory-worker.ts';
 import { dayStartUtc, PLACE_DUE, type Repeat, zonedParts, zonedToUtc } from './planner.ts';
+import { keptTimes } from './planner-repeat.ts';
 import { comingDates } from './today.ts';
 import { myDayOf } from './my-day.ts';
 import { planOf } from './family-plan.ts';
@@ -52,6 +53,12 @@ export interface CalItem {
   series?: boolean;
   /** T150: an event that is one time of a repeating one (a change asks: this one, this and later ones, or all). */
   recurring?: boolean;
+  /** T159: a repeating to-do's or reminder's time as its rule has it (the routes' `occ`). */
+  occ?: string;
+  /** T159: the same for every time of one series (the .ics export writes them as one event with RRULE). */
+  seriesId?: string;
+  /** T159: an event's time as its series has it (Google's original start), when it was moved. */
+  originalStart?: string;
   amountCents?: number | null;
   autopay?: boolean;
   person?: string;
@@ -172,6 +179,23 @@ const isChild = (app: AppContext): boolean => {
   }
 };
 
+/**
+ * Where one time of a repeating calendar event was before it was moved (only when it moved). T163: an
+ * all-day time too (Google and CalDAV give the date; Outlook an instant, read as its day in the zone).
+ */
+function originalOf(orig: string | undefined, start: string, allDay: boolean, tz?: string): { originalStart?: string } {
+  if (!orig || Number.isNaN(Date.parse(orig))) return {};
+  if (allDay) {
+    // Outlook's instant is midnight in the event's own zone: its day in the companion's zone when it is
+    // midnight there, else the nearest day (midnight anywhere from UTC-11 to UTC+11 rounds to its date).
+    const z = zonedParts(new Date(orig), tz);
+    const day = DAY_RE.test(orig) ? orig : z.h === 0 && z.mi === 0 ? localDate(orig, tz) : new Date(Date.parse(orig) + 12 * 3_600_000).toISOString().slice(0, 10);
+    return day !== start ? { originalStart: day } : {};
+  }
+  const at = new Date(orig).toISOString();
+  return Date.parse(at) !== Date.parse(start) ? { originalStart: at } : {};
+}
+
 interface CacheEntry {
   key: string;
   at: number;
@@ -187,6 +211,7 @@ export function forgetCalendar(app: AppContext): void {
 async function calendarItems(app: AppContext, from: Date, to: Date, fresh: boolean): Promise<{ items: CalItem[]; calendars: CalSourceInfo[]; cached?: boolean }> {
   const sources = calendarSources(app);
   if (!sources.length) return { items: [], calendars: [] };
+  const tz = app.settings.get().timeZone;
   const key = `${app.companionId ?? 'main'}|${from.toISOString()}|${to.toISOString()}|${sources.map((s) => s.id).join(',')}`;
   let cache = eventCache.get(app);
   if (!cache) eventCache.set(app, (cache = new Map()));
@@ -209,7 +234,7 @@ async function calendarItems(app: AppContext, from: Date, to: Date, fresh: boole
       let end = e.end ? (allDay ? e.end.slice(0, 10) : new Date(e.end).toISOString()) : undefined;
       if (allDay && (!end || end <= start)) end = addDays(start, 1);
       const rights = eventRights(app, s, e.calendarId);
-      items.push({ id: `event:${s.id}:${e.calendarId ? `${e.calendarId}:` : ''}${e.id}`, kind: 'event', title: e.title || en('(no title)'), start, ...(end ? { end } : {}), allDay, source: s.address, account: s.id, ref: e.id, ...rights, ...(e.location ? { location: e.location } : {}), ...(e.recurring ? { recurring: true } : {}) });
+      items.push({ id: `event:${s.id}:${e.calendarId ? `${e.calendarId}:` : ''}${e.id}`, kind: 'event', title: e.title || en('(no title)'), start, ...(end ? { end } : {}), allDay, source: s.address, account: s.id, ref: e.id, ...rights, ...(e.location ? { location: e.location } : {}), ...(e.recurring ? { recurring: true } : {}), ...(e.series ? { seriesId: `event:${s.id}:${e.series}` } : {}), ...originalOf(e.originalStart, start, allDay, tz) });
     }
   });
   // Many entries (month after month) only hold the last few.
@@ -267,17 +292,22 @@ export async function buildCalendar(app: AppContext, opts: { from?: string; to?:
     for (const t of pl.tasks({ status: 'all' })) {
       if (!t.dueAt) continue;
       const open = t.status !== 'done';
-      const times = open && t.repeat && t.repeat !== 'none' ? occurrences(t.dueAt, t.repeat, lo, hi, tz) : inRange(t.dueAt) ? [t.dueAt] : [];
-      times.forEach((at) => {
-        const series = at !== new Date(t.dueAt!).toISOString();
-        items.push({ id: `task:${t.id}${series ? `@${localDate(at, tz)}` : ''}`, kind: 'task', title: t.title, start: new Date(at).toISOString(), allDay: false, source: en('Planner'), ...(t.project ? { project: t.project } : {}), ref: t.id, can: series ? { done: false } : { edit: true, move: open, remove: true, done: open }, done: !open, overdue: open && !series && Date.parse(at) < now.getTime(), ...(t.notes ? { notes: t.notes.slice(0, 500) } : {}), ...(t.repeat !== 'none' ? { repeat: t.repeat } : {}), ...(series ? { series: true } : {}) });
+      // T159: every time of a repeating to-do can be changed on its own (src/planner-repeat.ts): skipped
+      // times leave, times ticked off on their own show done, and the series ends at its untilAt.
+      const reps = open && t.repeat && t.repeat !== 'none';
+      const times = reps ? keptTimes(t, occurrences(t.dueAt, t.repeat, lo, hi, tz)) : inRange(t.dueAt) ? [{ at: t.dueAt, done: false }] : [];
+      times.forEach(({ at, done }) => {
+        const later = at !== new Date(t.dueAt!).toISOString();
+        const isOpen = open && !done;
+        items.push({ id: `task:${t.id}${later ? `@${localDate(at, tz)}` : ''}`, kind: 'task', title: t.title, start: new Date(at).toISOString(), allDay: false, source: en('Planner'), ...(t.project ? { project: t.project } : {}), ref: t.id, can: done ? {} : { edit: true, move: isOpen, remove: true, done: isOpen }, done: !isOpen, overdue: isOpen && !later && Date.parse(at) < now.getTime(), ...(t.notes ? { notes: t.notes.slice(0, 500) } : {}), ...(t.repeat !== 'none' ? { repeat: t.repeat } : {}), ...(reps ? { recurring: true, occ: new Date(at).toISOString(), seriesId: `task:${t.id}` } : {}) });
       });
     }
     for (const r of pl.reminders({ status: 'pending', kind: 'timed', limit: 2000 })) {
       if (r.dueAt === PLACE_DUE || r.placeId !== null || billReminders.has(r.id)) continue;
-      for (const at of occurrences(r.dueAt, r.repeat, lo, hi, tz)) {
-        const series = at !== new Date(r.dueAt).toISOString();
-        items.push({ id: `reminder:${r.id}${series ? `@${localDate(at, tz)}` : ''}`, kind: 'reminder', title: r.text, start: at, allDay: false, source: en('Planner'), ref: r.id, can: series ? {} : { edit: true, move: true, remove: true }, ...(r.repeat !== 'none' ? { repeat: r.repeat } : {}), ...(series ? { series: true } : {}) });
+      const reps = r.repeat !== 'none';
+      for (const { at } of keptTimes(r, occurrences(r.dueAt, r.repeat, lo, hi, tz))) {
+        const later = at !== new Date(r.dueAt).toISOString();
+        items.push({ id: `reminder:${r.id}${later ? `@${localDate(at, tz)}` : ''}`, kind: 'reminder', title: r.text, start: at, allDay: false, source: en('Planner'), ref: r.id, can: { edit: true, move: true, remove: true }, ...(reps ? { repeat: r.repeat, recurring: true, occ: at, seriesId: `reminder:${r.id}` } : {}) });
       }
     }
   }
@@ -289,7 +319,7 @@ export async function buildCalendar(app: AppContext, opts: { from?: string; to?:
     for (let n = 0; day && day <= to && n < 14; n++) {
       const paid = b.paidFor === day;
       const first = n === 0;
-      items.push({ id: `bill:${b.id}@${day}`, kind: 'bill', title: b.name, start: day, end: addDays(day, 1), allDay: true, source: en('Money'), ref: b.id, can: first ? { edit: true, move: true, remove: true, paid: !paid } : { paid: false }, amountCents: b.amountCents, autopay: b.autopay, done: paid, repeat: b.repeat, ...(first ? {} : { series: true }), overdue: !paid && day < today });
+      items.push({ id: `bill:${b.id}@${day}`, kind: 'bill', title: b.name, start: day, end: addDays(day, 1), allDay: true, source: en('Money'), ref: b.id, can: first ? { edit: true, move: true, remove: true, paid: !paid } : { paid: false }, amountCents: b.amountCents, autopay: b.autopay, done: paid, repeat: b.repeat, ...(first ? {} : { series: true }), ...(b.repeat !== 'once' ? { seriesId: `bill:${b.id}` } : {}), overdue: !paid && day < today });
       if (b.repeat === 'once') break;
       day = nextDue(b, from, day);
     }

@@ -22,6 +22,7 @@ import { createSaraServer } from '../src/server.ts';
 import { createComputerTools } from '../src/tools/computer.ts';
 import type { ToolContext } from '../src/tools/types.ts';
 import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const NOW = new Date();
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -241,7 +242,7 @@ test('pc_files reads an extra folder by name (or a path that starts with it), an
   assert.match(await run(e, 'pc_files', { folder: 'Pictures' }), /^Error: "Pictures" is not a folder you may read on Files PC\. folder: one of "desktop", "documents", "downloads", "Projects"\./);
   const e2 = await env();
   await device(e2, { name: 'Three PC', files: rootsFor('three', s.base) });
-  assert.match(await run(e2, 'pc_files', { folder: 'Projects' }), /The owner can allow more folders in the Sara app there \(Settings \u2192 Computer use \u2192 Files \u2192 Which folders\)/);
+  assert.match(await run(e2, 'pc_files', { folder: 'Projects' }), new RegExp(String.raw`The owner can allow more folders in the ${BRAND} app there \(Settings \u2192 Computer use \u2192 Files \u2192 Which folders\)`));
 });
 
 test("the owner's own browser: switch to a tab (approved there), then look and click on its page; banking blocked, sign-in pages ask every time", async () => {

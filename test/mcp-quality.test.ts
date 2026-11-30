@@ -11,6 +11,7 @@ import { DESCRIBE_TOOLS, describeAnswer, describeVersion, SARA_VERSION } from '.
 import { describeTools } from '../src/mcp-server.ts';
 import { createSaraServer } from '../src/server.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 type Tool = { name: string; title?: string; description: string; inputSchema: { type: string; properties: Record<string, { type?: string; description?: string }>; required?: string[] }; annotations: { title?: string; readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean } };
 const tools = describeTools() as unknown as Tool[];
@@ -47,7 +48,7 @@ test('MCP tool definitions stay at directory quality', () => {
     assert.equal(t.annotations.destructiveHint, /^(delete|update)_/.test(t.name), `${t.name}: destructiveHint for update/delete`);
     if (write) {
       assert.match(t.description, /Let other apps change things/, `${t.name}: says it needs the owner's switch`);
-      assert.match(t.description, /Waiting for approval in Sara/, `${t.name}: says it can wait for the owner's approval`);
+      assert.match(t.description, new RegExp(`Waiting for approval in ${BRAND}`), `${t.name}: says it can wait for the owner's approval`);
       assert.match(t.description, /nothing (changes|is stored) until the owner presses Allow/, `${t.name}: says nothing changes before Allow`);
     }
   }
@@ -152,7 +153,7 @@ test('MCP planner write tools: complete, update and delete to-dos and notes (all
     assert.equal((await call('update_task', { id: t.id })).isError, true, 'nothing to change is an error');
     assert.match((await call('update_task', { id: t.id, due: 'whenever-ish blah' })).text, /Couldn't understand the time/);
     // Deleting always waits for the owner, even with to-dos set to "allowed".
-    assert.match((await call('delete_task', { id: t.id })).text, /Waiting for approval in Sara/);
+    assert.match((await call('delete_task', { id: t.id })).text, new RegExp(`Waiting for approval in ${BRAND}`));
     assert.ok(app.planner!.task(t.id), 'not deleted before Allow');
     await allowLatest(/Delete to-do #\d+: Call the vet about Biscuit/);
     await until(() => !app.planner!.task(t.id));
@@ -175,7 +176,7 @@ test('MCP planner write tools: complete, update and delete to-dos and notes (all
     assert.equal(app.planner!.note(n.id)!.title, 'Deploy (server 2)');
     assert.equal(app.planner!.note(n.id)!.body, 'ssh in, git pull, restart', 'body kept');
     assert.equal(app.planner!.note(n.id)!.project, 'Ops');
-    assert.match((await call('delete_note', { id: n.id })).text, /Waiting for approval in Sara/);
+    assert.match((await call('delete_note', { id: n.id })).text, new RegExp(`Waiting for approval in ${BRAND}`));
     assert.ok(app.planner!.note(n.id), 'not deleted before Allow');
     await allowLatest(/Delete note #\d+: Deploy \(server 2\)/);
     await until(() => !app.planner!.note(n.id));
@@ -196,7 +197,7 @@ test('MCP planner write tools follow her approval rules: ask → waits in Sara u
   try {
     const t = app.planner!.addTask({ title: 'Renew passport' });
     const n = app.planner!.saveNote({ title: 'Packing list', body: 'socks' });
-    assert.match((await call('delete_task', { id: t.id })).text, /Waiting for approval in Sara/);
+    assert.match((await call('delete_task', { id: t.id })).text, new RegExp(`Waiting for approval in ${BRAND}`));
     assert.ok(app.planner!.task(t.id), 'not deleted before Allow');
     const conv = app.store.listConversations().find((c) => c.channel === 'mcp' && c.title === 'Cursor: changes (MCP)')!;
     assert.ok(conv);
@@ -213,7 +214,7 @@ test('MCP planner write tools follow her approval rules: ask → waits in Sara u
     assert.ok(app.store.messages(conv.id).some((m) => m.role === 'notice' && /Deleted to-do/.test(m.content)));
 
     // Declined: the note stays as it was.
-    assert.match((await call('update_note', { id: n.id, body: 'socks, charger' })).text, /Waiting for approval in Sara/);
+    assert.match((await call('update_note', { id: n.id, body: 'socks, charger' })).text, new RegExp(`Waiting for approval in ${BRAND}`));
     list = await approvals(conv.id);
     const upd = list.find((a) => /Change note #\d+ \(Packing list\)/.test(a.summary))!;
     assert.ok(upd, JSON.stringify(list));

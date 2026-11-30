@@ -10,7 +10,7 @@ import { trimTick } from './money/trim.ts';
 import { guard } from './log.ts';
 import { everyJob, tickJob, type EveryJob } from './tick-jobs.ts';
 import type { AppContext } from './chat.ts';
-import { formatLocal, nextOccurrence, type PlannerStore, type Reminder, zonedParts } from './planner.ts';
+import { formatLocal, nextKept, type PlannerStore, type Reminder, zonedParts } from './planner.ts';
 import { healthTick } from './health-log.ts';
 import { photoLibraryTick } from './photo-library.ts';
 import { SharedProjects, sharedProjectsOf } from './shared-projects.ts';
@@ -64,7 +64,7 @@ export class ReminderScheduler {
         // Phase 26: ring instead, when the owner asked for a call (or wants every reminder as one).
         // Monthly: the day it was first set for (the 31st), kept from the first time it fires.
         const anchor = r.repeat === 'monthly' ? (r.anchorDay ?? zonedParts(new Date(r.dueAt), tz).d) : undefined;
-        this.#deliver(r, conv.id, reminderText(r, now, tz), nextOccurrence(r.dueAt, r.repeat, now, tz, anchor), anchor);
+        this.#deliver(r, conv.id, reminderText(r, now, tz), nextKept(r.dueAt, r.repeat, now, tz, anchor, r.skips, r.untilAt), anchor);
         delivered++;
       }
       if (delivered) this.#app.events?.publish({ type: 'planner', what: 'reminders' });

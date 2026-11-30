@@ -1,7 +1,7 @@
 # Email: give her a mailbox of her own
 
 Sara can have **her own email address**. You write to it (or forward a mail to it) and she answers
-**in the same thread**, with pictures and files as attachments. It is a plugin that comes with Sara
+**in the same thread**, with pictures and files as attachments. It is a plugin that comes with Noetrel
 (`plugins/email`), installed from Settings through the normal review card. Design and reasons:
 `docs/design/BRIDGES3.md` §5 and its *As built (2.50.0), part B* note.
 
@@ -37,7 +37,7 @@ turns ✓ only when Sara has checked it.
 
 1. **Pick her mail provider** (Gmail, iCloud, Fastmail or Other). The card shows where that
    provider makes an app password, with the link.
-2. **Add Email to Sara**: it comes with Sara, so this is one short step ("It can reach her mail
+2. **Add Email to Sara**: it comes with Noetrel, so this is one short step ("It can reach her mail
    servers (IMAP and SMTP, always encrypted); nothing else.") and *Add email*. The full plugin card
    is under *Details*; the fingerprint check is the same as for every plugin.
 3. **Her address and app password**: type both and press *Save and check*. The server names fill

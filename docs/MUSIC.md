@@ -10,7 +10,7 @@ API through a small Spotify developer app that **you** own. Nothing goes through
 
 ## Set it up (about 5 minutes, once)
 
-1. Open **Settings → Connections → Apps and services → Spotify** in Sara. It shows the *redirect address* to copy.
+1. Open **Settings → Connections → Apps and services → Spotify** in Noetrel. It shows the *redirect address* to copy.
 2. Open the [Spotify developer dashboard](https://developer.spotify.com/dashboard), sign in and press
    **Create app** (any name, e.g. "Sara").
 3. Under **Redirect URIs** paste the address Sara showed, e.g. `https://sara.example.com/api/spotify/callback`.

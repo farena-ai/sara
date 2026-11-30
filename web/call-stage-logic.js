@@ -187,8 +187,9 @@ export function applyPhase(m, phase, src) {
   }
 }
 
-// A laugh in what she says: words, the live voice's tags and emoji (English; other languages: tags, emoji).
-const LAUGH = /\b(?:ha(?:ha)+|he(?:he)+|hihi+|lol|lmao)\b|\[(?:laugh|laughs|giggle|chuckle)\]|<laugh-speak>|😂|🤣|😆/i;
+// A laugh in what she says: words (English, Spanish "jaja", French "mdr", Brazilian "kkkk"/"rsrs",
+// Italian "ahah", German "haha"), the live voice's tags and emoji (any other language: tags, emoji).
+const LAUGH = /\b(?:ha(?:ha)+|he(?:he)+|hihi+|lol|lmao|ja(?:ja)+|je(?:je)+|js(?:js)+|k{4,}|rs(?:rs)+|mdr|ptdr|ah(?:ah)+h?)\b|\[(?:laugh|laughs|giggle|chuckle)\]|<laugh-speak>|😂|🤣|😆/i;
 
 /** Whether this bit of her words is a laugh. */
 export const laughIn = (text) => LAUGH.test(String(text ?? ''));

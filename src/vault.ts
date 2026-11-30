@@ -39,6 +39,13 @@ function sources(): SecretSources {
   }
   return s;
 }
+/**
+ * T166: how often a read looks at the file's stamp (a stat) to catch another process's write. Writes in
+ * this process bump `writes` for the file, so every instance here sees them on its next read at once;
+ * a change to the file is always checked before a write, so a write never puts back an old list.
+ */
+export const VAULT_RECHECK_MS = 1000;
+const writes = new Map<string, number>();
 const kindOf = (stored: string | undefined): string => (stored === undefined ? 'none' : stored.startsWith(REF_PREFIX) ? [...new Set((parseReference(stored.slice(REF_PREFIX.length)) ?? []).map((r) => r.kind))].join('-') || 'vault' : 'vault');
 
 export class Vault {
@@ -47,6 +54,9 @@ export class Vault {
   #data: Record<string, string>;
   /** HANKFIX: the file as last read or written here (another copy's write is read before ours). */
   #stamp = '';
+  /** T166: when the stamp was last looked at, and this process's write count for the file then. */
+  #checkedAt = 0;
+  #seenWrites = 0;
 
   constructor(dataDir: string, masterKeyEnv?: string) {
     this.#dir = dataDir;
@@ -66,7 +76,13 @@ export class Vault {
   /** HANKFIX: another copy of this vault (another process, or an instance opened earlier) wrote the
    *  file since: read it again, so a change here never writes back an old list (a second Gmail
    *  account replacing the first). */
-  #fresh(): void {
+  #fresh(force = false): void {
+    const path = join(this.#dir, FILE);
+    const t = Date.now();
+    const w = writes.get(path) ?? 0;
+    if (!force && w === this.#seenWrites && t - this.#checkedAt < VAULT_RECHECK_MS && t >= this.#checkedAt) return;
+    this.#checkedAt = t;
+    this.#seenWrites = w;
     const now = this.#fileStamp();
     if (now === this.#stamp) return;
     try {
@@ -120,6 +136,10 @@ export class Vault {
     const path = join(this.#dir, FILE);
     writeFileAtomic(path, out, 0o600);
     this.#stamp = this.#fileStamp();
+    const w = (writes.get(path) ?? 0) + 1;
+    writes.set(path, w);
+    this.#seenWrites = w;
+    this.#checkedAt = Date.now();
   }
 
   /** Authenticated recovery payload; deliberately excluded from stored secret values. */
@@ -250,7 +270,7 @@ export class Vault {
     const refs = parseReference(value);
     // EC5 pin: server keys only from external sources (a pasted key is refused; Sara's own secrets are not affected).
     if (!refs && SERVER_SECRET.test(name) && policy().pins.externalSecrets) throw policy().refusal('externalSecrets');
-    this.#fresh();
+    this.#fresh(true);
     const before = kindOf(this.#data[name]);
     this.#data[name] = refs ? REF_PREFIX + refs.map((r) => r.raw).join(' | ') : value;
     this.#write();
@@ -265,7 +285,7 @@ export class Vault {
   }
 
   delete(name: string): void {
-    this.#fresh();
+    this.#fresh(true);
     if (!(name in this.#data)) return;
     const before = kindOf(this.#data[name]);
     delete this.#data[name];

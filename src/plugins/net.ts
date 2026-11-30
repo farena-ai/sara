@@ -41,6 +41,7 @@ import { isPrivateAddress } from '../tools/builtin.ts';
 import { realClock, type Clock } from '../bridges/sendq.ts';
 import { tailscaleStatus } from '../tailscale.ts';
 import { OTHER_MACHINE_SETTING, STARTTLS_PORTS, type ConnectEndpoint } from './manifest.ts';
+import { BRAND } from '../identity.ts';
 
 export const MAX_SOCKETS = 4;
 export const WRITE_MAX = 256 * 1024;
@@ -307,7 +308,7 @@ export class PluginSockets {
     });
     sock.on('error', () => undefined);
     sock.on('close', () => this.#gone(h, 'closed by the other side'));
-    this.#d.log('call', `connected to ${addr.host}:${port}${tlsInfo ? `, ${String(tlsInfo.protocol ?? 'TLS')}${tlsInfo.starttls ? ' (STARTTLS by Sara)' : ''}` : ''} (${ep.id})`);
+    this.#d.log('call', `connected to ${addr.host}:${port}${tlsInfo ? `, ${String(tlsInfo.protocol ?? 'TLS')}${tlsInfo.starttls ? ` (STARTTLS by ${BRAND})` : ''}` : ''} (${ep.id})`);
     return { socket: id, ...(tlsInfo ? { tls: tlsInfo } : {}), ...(greeting !== undefined ? { greeting } : {}) };
   }
 

@@ -7,6 +7,7 @@ import { BRAND } from '../identity.ts';
 import { createHash } from 'node:crypto';
 import { closeSync, createReadStream, fstatSync, openSync, readSync } from 'node:fs';
 import { createInflateRaw } from 'node:zlib';
+import { en, enf } from '../i18n.ts';
 
 export const BUNDLE_FORMAT = 'saramove';
 export const BUNDLE_VERSION = 1;
@@ -56,7 +57,7 @@ export function cleanPath(name: string): boolean {
   return !name.split('/').some((p) => p === '..' || p === '.');
 }
 
-const DAMAGED = 'This bundle looks damaged or incomplete. Make it again with the collector.';
+const DAMAGED = en('This bundle looks damaged or incomplete. Make it again with the collector.');
 
 function readAt(fd: number, pos: number, len: number): Buffer {
   const b = Buffer.alloc(len);
@@ -95,17 +96,17 @@ export class Bundle {
       closeSync(fd);
     }
     const mtext = await b.text('manifest.json', 64 * 1024 * 1024).catch((err: Error) => {
-      throw err instanceof BundleError ? err : new BundleError("This isn't a move-in bundle (it has no manifest.json).");
+      throw err instanceof BundleError ? err : new BundleError(en("This isn't a move-in bundle (it has no manifest.json)."));
     });
     let m: Manifest;
     try {
       m = JSON.parse(mtext) as Manifest;
     } catch {
-      throw new BundleError("This bundle's manifest isn't valid JSON.");
+      throw new BundleError(en("This bundle's manifest isn't valid JSON."));
     }
-    if (m.format !== BUNDLE_FORMAT) throw new BundleError("This isn't a move-in bundle (.saramove).");
-    if (typeof m.version !== 'number' || m.version > BUNDLE_VERSION) throw new BundleError(`This bundle was made by a newer collector. Update ${BRAND} first, then import it.`);
-    if (!m.source || !['hermes', 'openclaw', 'custom'].includes(m.source.kind)) throw new BundleError("This bundle doesn't say which agent it came from.");
+    if (m.format !== BUNDLE_FORMAT) throw new BundleError(en("This isn't a move-in bundle (.saramove)."));
+    if (typeof m.version !== 'number' || m.version > BUNDLE_VERSION) throw new BundleError(enf('This bundle was made by a newer collector. Update {BRAND} first, then import it.', { BRAND }));
+    if (!m.source || !['hermes', 'openclaw', 'custom'].includes(m.source.kind)) throw new BundleError(en("This bundle doesn't say which agent it came from."));
     m.items = Array.isArray(m.items) ? m.items : [];
     m.skipped = Array.isArray(m.skipped) ? m.skipped : [];
     b.manifest = m;
@@ -113,8 +114,8 @@ export class Bundle {
       const x = /^([0-9a-f]{64}) {2}(\d+) {2}(.+)$/.exec(line.trim());
       if (x) b.hashes.set(x[3], { sha: x[1], bytes: Number(x[2]) });
     }
-    if (!b.hashes.size) throw new BundleError('This bundle has no list of hashes, so it can\'t be checked.');
-    for (const name of b.entries.keys()) if (name !== 'hashes.txt' && !b.hashes.has(name)) throw new BundleError(`This bundle holds a file that isn't in its list of hashes (${name.slice(0, 80)}).`);
+    if (!b.hashes.size) throw new BundleError(en("This bundle has no list of hashes, so it can't be checked."));
+    for (const name of b.entries.keys()) if (name !== 'hashes.txt' && !b.hashes.has(name)) throw new BundleError(enf("This bundle holds a file that isn't in its list of hashes ({name}).", { name: name.slice(0, 80) }));
     return b;
   }
 
@@ -137,7 +138,7 @@ export class Bundle {
         dirOffset = Number(rec.readBigUInt64LE(48));
       }
     }
-    if (count > this.limits.maxEntries) throw new BundleError('This bundle holds far too many files to read safely.');
+    if (count > this.limits.maxEntries) throw new BundleError(en('This bundle holds far too many files to read safely.'));
     if (dirOffset + dirSize > this.size || dirSize > 512 * 1024 * 1024) throw new BundleError(DAMAGED);
     const dir = readAt(fd, dirOffset, dirSize);
     let p = 0;
@@ -174,16 +175,16 @@ export class Bundle {
       }
       p += 46 + nameLen + extraLen + commentLen;
       if (name.endsWith('/')) continue;
-      if (!cleanPath(name)) throw new BundleError(`This bundle holds a file with an unsafe name (${name.slice(0, 80)}).`);
+      if (!cleanPath(name)) throw new BundleError(enf('This bundle holds a file with an unsafe name ({name}).', { name: name.slice(0, 80) }));
       // Unix links (mode S_IFLNK in the high bits of the external attributes) are never accepted.
-      if (madeBy >> 8 === 3 && ((attrs >>> 16) & 0o170000) === 0o120000) throw new BundleError('This bundle holds a link, which a move-in never carries.');
-      if (method !== 0 && method !== 8) throw new BundleError(`This bundle uses a kind of compression ${BRAND} does not read.`);
+      if (madeBy >> 8 === 3 && ((attrs >>> 16) & 0o170000) === 0o120000) throw new BundleError(en('This bundle holds a link, which a move-in never carries.'));
+      if (method !== 0 && method !== 8) throw new BundleError(enf('This bundle uses a kind of compression {BRAND} does not read.', { BRAND }));
       if (size < 0 || compressedSize < 0 || localOffset < 0) throw new BundleError(DAMAGED);
-      if (size > this.limits.maxEntryBytes) throw new BundleError('One file in this bundle is bigger than 4 GB.');
-      if (method === 8 && size > 1024 * 1024 && compressedSize > 0 && size / compressedSize > this.limits.maxRatio) throw new BundleError('One file in this bundle unpacks to far more than its size (a zip bomb?), so it is refused.');
+      if (size > this.limits.maxEntryBytes) throw new BundleError(en('One file in this bundle is bigger than 4 GB.'));
+      if (method === 8 && size > 1024 * 1024 && compressedSize > 0 && size / compressedSize > this.limits.maxRatio) throw new BundleError(en('One file in this bundle unpacks to far more than its size (a zip bomb?), so it is refused.'));
       total += size;
-      if (total > this.limits.maxTotalBytes) throw new BundleError('This bundle unpacks to more than the move-in limit (20 GB).');
-      if (this.entries.has(name)) throw new BundleError('This bundle holds the same file twice.');
+      if (total > this.limits.maxTotalBytes) throw new BundleError(en('This bundle unpacks to more than the move-in limit (20 GB).'));
+      if (this.entries.has(name)) throw new BundleError(en('This bundle holds the same file twice.'));
       this.entries.set(name, { name, method, compressedSize, size, localOffset, attrs, madeBy });
     }
   }
@@ -211,7 +212,7 @@ export class Bundle {
   /** Streams one entry's bytes (inflated), never more than its declared size. */
   async *stream(name: string): AsyncGenerator<Buffer> {
     const e = this.entries.get(name);
-    if (!e) throw new BundleError(`The bundle has no ${name}.`);
+    if (!e) throw new BundleError(enf('The bundle has no {name}.', { name }));
     if (!e.compressedSize && !e.size) return;
     const start = this.#dataStart(e);
     const raw = createReadStream(this.path, { start, end: start + e.compressedSize - 1, highWaterMark: 1024 * 1024 });
@@ -220,7 +221,7 @@ export class Bundle {
     try {
       for await (const chunk of src as AsyncIterable<Buffer>) {
         out += chunk.length;
-        if (out > e.size) throw new BundleError(`${name} unpacks to more than it says.`);
+        if (out > e.size) throw new BundleError(enf('{name} unpacks to more than it says.', { name }));
         yield chunk;
       }
     } finally {
@@ -231,8 +232,8 @@ export class Bundle {
   /** A whole entry as text (only for small ones: refused over `max`). */
   async text(name: string, max = 16 * 1024 * 1024): Promise<string> {
     const e = this.entries.get(name);
-    if (!e) throw new BundleError(`The bundle has no ${name}.`);
-    if (e.size > max) throw new BundleError(`${name} is too big to read in one go.`);
+    if (!e) throw new BundleError(enf('The bundle has no {name}.', { name }));
+    if (e.size > max) throw new BundleError(enf('{name} is too big to read in one go.', { name }));
     const parts: Buffer[] = [];
     for await (const c of this.stream(name)) parts.push(c);
     return Buffer.concat(parts).toString('utf8');
@@ -241,8 +242,8 @@ export class Bundle {
   /** A whole entry as bytes (small ones only). */
   async bytes(name: string, max = 16 * 1024 * 1024): Promise<Buffer> {
     const e = this.entries.get(name);
-    if (!e) throw new BundleError(`The bundle has no ${name}.`);
-    if (e.size > max) throw new BundleError(`${name} is too big to read in one go.`);
+    if (!e) throw new BundleError(enf('The bundle has no {name}.', { name }));
+    if (e.size > max) throw new BundleError(enf('{name} is too big to read in one go.', { name }));
     const parts: Buffer[] = [];
     for await (const c of this.stream(name)) parts.push(c);
     return Buffer.concat(parts);
@@ -268,15 +269,15 @@ export class Bundle {
     const total = [...this.entries.values()].reduce((n, e) => n + e.size, 0);
     let done = 0;
     for (const [name, want] of this.hashes) {
-      if (signal?.aborted) throw new BundleError('Stopped.');
-      if (!this.entries.has(name)) throw new BundleError(`The bundle is missing ${name.slice(0, 80)}.`);
+      if (signal?.aborted) throw new BundleError(en('Stopped.'));
+      if (!this.entries.has(name)) throw new BundleError(enf('The bundle is missing {name}.', { name: name.slice(0, 80) }));
       const h = createHash('sha256');
       let n = 0;
       for await (const c of this.stream(name)) {
         h.update(c);
         n += c.length;
       }
-      if (n !== want.bytes || h.digest('hex') !== want.sha) throw new BundleError(`A file in the bundle doesn't match its hash (${name.slice(0, 80)}). Copy the bundle again.`);
+      if (n !== want.bytes || h.digest('hex') !== want.sha) throw new BundleError(enf("A file in the bundle doesn't match its hash ({name}). Copy the bundle again.", { name: name.slice(0, 80) }));
       done += n;
       progress?.(done, total);
     }

@@ -5,6 +5,7 @@
 
 import { inflateRawSync } from 'node:zlib';
 import { ReadError } from './read.ts';
+import { en } from '../i18n.ts';
 
 export interface ZipEntry {
   name: string;
@@ -26,7 +27,7 @@ export interface ZipLimits {
   maxRatio?: number;
 }
 
-const DAMAGED = 'This file looks damaged or incomplete, so she can\'t open it.';
+const DAMAGED = en("This file looks damaged or incomplete, so she can't open it.");
 
 export class Zip {
   readonly entries = new Map<string, ZipEntry>();
@@ -62,7 +63,7 @@ export class Zip {
         }
       }
     }
-    if (count > maxEntries) throw new ReadError('This file holds far too many pieces to read safely.');
+    if (count > maxEntries) throw new ReadError(en('This file holds far too many pieces to read safely.'));
     if (dirOffset + dirSize > buf.length) {
       // Some writers get the offset wrong when the zip is glued onto something else; try to
       // find the directory by measuring back from the end record.
@@ -126,7 +127,7 @@ export class Zip {
   read(name: string): Buffer {
     const entry = this.get(name);
     if (!entry) throw new ReadError(DAMAGED);
-    if (entry.flags & 0x1) throw new ReadError('This file is locked with a password, so she can\'t read it.');
+    if (entry.flags & 0x1) throw new ReadError(en("This file is locked with a password, so she can't read it."));
     const buf = this.#buf;
     const lo = entry.localOffset;
     if (lo < 0 || lo + 30 > buf.length || buf.readUInt32LE(lo) !== 0x04034b50) throw new ReadError(DAMAGED);
@@ -149,9 +150,9 @@ export class Zip {
         throw new ReadError(DAMAGED);
       }
     } else if (entry.method === 99) {
-      throw new ReadError('This file is locked with a password, so she can\'t read it.');
+      throw new ReadError(en("This file is locked with a password, so she can't read it."));
     } else {
-      throw new ReadError('This file uses a kind of compression she doesn\'t understand. Try saving it again from the program that made it.');
+      throw new ReadError(en("This file uses a kind of compression she doesn't understand. Try saving it again from the program that made it."));
     }
     if (!ratioOk(out.length)) throw new ReadError(tooBig());
     this.#used += out.length;
@@ -166,7 +167,7 @@ export class Zip {
 }
 
 function tooBig(): string {
-  return 'This file unpacks to something far too big to read safely.';
+  return en('This file unpacks to something far too big to read safely.');
 }
 
 function findEndRecord(buf: Buffer): number {

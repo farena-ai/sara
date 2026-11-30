@@ -8,6 +8,7 @@ import { isGroupChannel } from '../group.ts';
 import { memberRouteCheck } from '../household.ts';
 import { isSameOrigin, safeDecode } from '../http.ts';
 import { LiveCall } from '../live.ts';
+import { frameDescriber, frameReaders } from '../live-frames.ts';
 import { acceptWebSocket, refuseUpgrade } from '../ws.ts';
 import type { RouteCtx } from './context.ts';
 import { en } from '../i18n.ts';
@@ -138,7 +139,10 @@ export function createLiveUpgrade(ctx: RouteCtx): (req: IncomingMessage, socket:
         opening = openingNote(ring, app.settings.get().ownerName?.trim() || 'the owner');
       }
       ctx.liveCall?.end('A new call started on another device.');
-      ctx.liveCall = new LiveCall(app, conv.id, ws, key, { engine: choice.engine, video: url.searchParams.get('video') === '1', onEnd: () => videos.drop(conv.id), ...(opts.liveConnect ? { connect: opts.liveConnect } : {}), ...(opening ? { opening } : {}) });
+      const video = url.searchParams.get('video') === '1';
+      // T155: Grok voice can't see pictures: the owner's picture model describes the camera for her.
+      const readers = video && choice.engine === 'grok' ? await frameReaders(app, conv).catch(() => []) : [];
+      ctx.liveCall = new LiveCall(app, conv.id, ws, key, { engine: choice.engine, video, ...(readers.length ? { describe: frameDescriber(readers) } : {}), onEnd: () => videos.drop(conv.id), ...(opts.liveConnect ? { connect: opts.liveConnect } : {}), ...(opening ? { opening } : {}) });
       ctx.liveCall.start();
     })().catch((err) => {
       console.error('live call failed:', err);

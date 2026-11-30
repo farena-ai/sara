@@ -23,7 +23,7 @@ Open **Settings → Sara → Companions** and press **Share her** on her row.
   limits and your stop word stay here.
 - Pick the rating (For everyone, Mature themes, Explicit 18+), whether she is romantic, a licence and
   your name on it (a nickname is fine).
-- Press **Check it**. Every check runs on your own Sara (until then the button reads *Save the file:
+- Press **Check it**. Every check runs on your own Noetrel server (until then the button reads *Save the file:
   check it first*). Then **Save the file**, or **Send to the Noetrel
   Store** (the store asks for a little more: a square cover picture and a rights row for every picture).
 

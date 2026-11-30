@@ -24,6 +24,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { fileURLToPath } from 'node:url';
 import { applyUpdate, windowsDriver, type UpdateDriver, type UpdatePlan, type UpdateResult } from './update-apply.ts';
 import { assetKey, NOTICE_KEYS, verifyNotice } from './update-notice.ts';
+import { BRAND } from './identity.ts';
 
 export const TASK_PATH = '\\Sara\\';
 export const TASK_NAME = 'Update';
@@ -110,7 +111,7 @@ export async function serviceUpdate(o: ServiceUpdateOptions = {}): Promise<Servi
   const v = verifyNotice(req.notice, { keys: o.keys ?? NOTICE_KEYS });
   if (!v.ok) return refuse(`The update notice didn't check out (${v.reason}).`);
   const to = v.notice.version;
-  if (cmp(to, from) <= 0) return refuse(`Sara ${to} is not newer than ${from}.`);
+  if (cmp(to, from) <= 0) return refuse(`${BRAND} ${to} is not newer than ${from}.`);
   const asset = v.notice.assets[assetKey('win32', o.arch ?? process.arch)];
   if (!asset) return refuse('The release has no installer for this computer.');
   if (!inside(req.installer, join(dir, 'download'))) return refuse("The installer isn't the one Sara downloaded.");
@@ -119,7 +120,7 @@ export async function serviceUpdate(o: ServiceUpdateOptions = {}): Promise<Servi
   const staged = join(safe, basename(asset.name).replace(/[^A-Za-z0-9._-]/g, '_'));
   // The installer of exactly the installed version (Setup keeps itself there; a good update keeps the new one).
   const previous = (existsSync(keepDir) ? readdirSync(keepDir) : []).filter((f) => f.toLowerCase() === `sara-setup-${from}.exe`).map((f) => join(keepDir, f))[0] ?? '';
-  if (o.dryRun) return { state: 'dry-run', message: `Would install Sara ${to} from ${staged} (checked against the signed notice)${previous ? `, going back with ${previous}` : ' (no previous installer kept: no going back)'}.`, installer: staged, previous, to };
+  if (o.dryRun) return { state: 'dry-run', message: `Would install ${BRAND} ${to} from ${staged} (checked against the signed notice)${previous ? `, going back with ${previous}` : ' (no previous installer kept: no going back)'}.`, installer: staged, previous, to };
   mkdirSync(keepDir, { recursive: true });
   copyFileSync(req.installer, `${staged}.part`);
   if (sha256(`${staged}.part`) !== asset.sha256) {

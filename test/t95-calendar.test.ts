@@ -289,8 +289,8 @@ test('T95.6 GET /api/calendar merges every source, each item with its kind, sour
   assert.equal(by('Book flights')[0].can.move, false);
   const plants = by('Water the plants');
   assert.equal(plants.length, 5, 'a weekly to-do on each week of the range');
-  assert.equal(plants.filter((x) => x.series).length, 4);
-  assert.deepEqual(plants[1].can, { done: false }, 'a later time can\'t be moved on its own');
+  assert.equal(plants.filter((x) => x.recurring && x.seriesId).length, 5, 'T159: every time is one time of the series');
+  assert.deepEqual(plants[1].can, { edit: true, move: true, remove: true, done: true }, 'T159: a later time can change on its own');
   const vit = by('Take vitamins');
   assert.equal(vit.length, 33, 'every day from Dec 1 to Jan 2');
   assert.equal(L.wall(vit.at(-1)!.start, TZ).slice(11), '08:00', 'the same wall time every day');

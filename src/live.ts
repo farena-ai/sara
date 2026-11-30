@@ -29,12 +29,14 @@ import { isForgotten, localDate, memorySettings } from './memory-worker.ts';
 import { describeInner } from './inner.ts';
 import { dayNote, dayShiftMin } from './my-day.ts';
 import { legacyInnerConversation, ownerEvidenceConversation } from './owner-evidence.ts';
-import { ADULT_OFF_NOTE, CRISIS_RESOURCES, CRISIS_SYSTEM_NOTE, detectCrisis, detectMinorSexualContent, disclosureDue, disclosureText, MINOR_BLOCK_REPLY } from './safety.ts';
+import { ADULT_OFF_NOTE, crisisSystemNote, detectCrisis, detectMinorSexualContent, disclosureDue, disclosureText, MINOR_BLOCK_REPLY } from './safety.ts';
+import { crisisLines } from './crisis-lines.ts';
 import { CONFLICT } from './bond.ts';
 import { stripTags } from './expressive.ts';
 import { personalize } from './identity.ts';
 import type { WsConnection } from './ws.ts';
-import { frameNote, videoCallNote } from './video.ts';
+import { describedFrameNote, frameNote, videoCallNote } from './video.ts';
+import { DESCRIBE_PER_CALL, sigChanged, validSig, type FrameDescriber } from './live-frames.ts';
 
 export const LIVE_URL = 'wss://api.x.ai/v1/realtime';
 export const LIVE_MODEL = 'grok-voice-latest';
@@ -388,6 +390,8 @@ interface Opts {
   onEnd?: (ms: number) => void;
   /** Phase 69: a video call (the owner sees her moving portrait; their camera may send pictures). */
   video?: boolean;
+  /** T155: for a voice service that can't see (Grok), the picture model that describes each camera picture. */
+  describe?: FrameDescriber;
 }
 
 export class LiveCall {
@@ -429,6 +433,12 @@ export class LiveCall {
   #video: boolean;
   /** Phase 69: after a safety block on this call, no more camera pictures. */
   #framesBlocked = false;
+  /** T155: describes camera pictures for a voice service without picture input; one at a time. */
+  #describe?: FrameDescriber;
+  #describing = false;
+  /** T155: pictures described on this call (at most DESCRIBE_PER_CALL) and the last one's signature. */
+  #described = 0;
+  #lastSig?: string;
   /** R2c: ends with the call: tool runs stop and approval waits are cancelled. */
   #abort = new AbortController();
   /** R2c: the tools declared to the voice service, and approval waits an interruption cancels. */
@@ -453,6 +463,7 @@ export class LiveCall {
     this.#maxReason = opts.maxReason ?? 'Calls last up to an hour; call again any time.';
     this.#onEnd = opts.onEnd;
     this.#video = Boolean(opts.video);
+    if (!this.#engine.seesImages && opts.describe) this.#describe = opts.describe;
     this.#before = this.#earlier();
   }
 
@@ -499,20 +510,62 @@ export class LiveCall {
 
   /** Phase 69: pictures from the owner's camera can reach her on this call. */
   get seesFrames(): boolean {
-    return this.#video && this.#engine.seesImages && !this.#framesBlocked && !this.#ended;
+    return this.#video && (this.#engine.seesImages || Boolean(this.#describe)) && !this.#framesBlocked && !this.#ended;
+  }
+
+  /** T155: how many more pictures may be described on this call. */
+  get describeLeft(): number {
+    return Math.max(0, DESCRIBE_PER_CALL - this.#described);
+  }
+
+  /** T155: camera pictures reach her as another model's descriptions (Grok voice). */
+  get describedFrames(): boolean {
+    return this.seesFrames && !this.#engine.seesImages;
   }
 
   /**
    * Phase 69: one still picture from the owner's camera (already checked and rate-limited by the
    * server). Asked ("Look at this"): she answers now, unless she is already talking. Returns false
    * when it can't reach her (not a video call, a voice service without pictures, a safety block).
+   * T155 (described pictures): 'unchanged' when an automatic picture was skipped (no noticeable
+   * change since the last described one, or one is still being described); 'limit' at the cap.
    */
-  frame(jpeg: Buffer, ask: boolean): boolean {
-    if (!this.seesFrames || !this.#ready || !this.#engine.image) return false;
+  frame(jpeg: Buffer, ask: boolean, sig?: string | null): boolean | 'unchanged' | 'limit' {
+    if (!this.seesFrames || !this.#ready) return false;
     const owner = this.#app.settings.get().ownerName?.trim() || 'the owner';
+    if (!this.#engine.image) return this.#describeFrame(jpeg, ask, owner, validSig(sig) ? sig : undefined);
     for (const ev of this.#engine.image(jpeg, frameNote(owner, ask))) this.#send(ev);
     this.#lastActivity = this.#now();
     if (ask && !this.#replying) this.#send({ type: 'response.create' });
+    return true;
+  }
+
+  /**
+   * T155: a voice service without picture input: the picture model describes the picture and the
+   * description goes in as a marked text note. Each one is a picture-model call (it may cost money),
+   * so never on a timer alone: only when asked ("Look at this"), or when the app's on-device
+   * signature shows the picture changed noticeably since the last described one; at most
+   * DESCRIBE_PER_CALL a call. An automatic picture while one is being described is skipped.
+   * Nothing is sent if the call ended or was blocked meanwhile.
+   */
+  #describeFrame(jpeg: Buffer, ask: boolean, owner: string, sig: string | undefined): boolean | 'unchanged' | 'limit' {
+    if (!this.#describe) return false;
+    if (this.#described >= DESCRIBE_PER_CALL) return 'limit';
+    if (!ask && (!sig || this.#describing || !sigChanged(this.#lastSig, sig))) return 'unchanged';
+    this.#described++;
+    if (sig) this.#lastSig = sig;
+    this.#describing = true;
+    void this.#describe(jpeg, this.#abort.signal)
+      .then((got) => {
+        if (!got || !this.seesFrames || !this.#ready) return;
+        this.#send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: describedFrameNote(owner, ask, got.by, got.text) }] } });
+        this.#lastActivity = this.#now();
+        if (ask && !this.#replying) this.#send({ type: 'response.create' });
+      })
+      .catch((err: unknown) => console.warn(`call picture: ${(err as Error).message}`))
+      .finally(() => {
+        this.#describing = false;
+      });
     return true;
   }
 
@@ -587,7 +640,7 @@ export class LiveCall {
       timeZone: s.timeZone,
       ownerName: s.ownerName,
       theirDay: dayNote(s, now),
-      safetyNotes: [...(this.#crisis ? [CRISIS_SYSTEM_NOTE] : []), ...(scope ? scope.sections.safetyNotes : [ADULT_OFF_NOTE])],
+      safetyNotes: [...(this.#crisis ? [crisisSystemNote(crisisLines(s))] : []), ...(scope ? scope.sections.safetyNotes : [ADULT_OFF_NOTE])],
       tools: [],
       // Spoken: the same pick as a typed turn, without the bracket notes.
       memories: scope?.memoryInput && app.memory ? selectMemories(app.memory, { ...scope.memoryInput, notes: false }).text : undefined,
@@ -604,7 +657,7 @@ export class LiveCall {
     // Phase 37: expressive voice on a live call: she may laugh, sigh or whisper with her voice.
     const level = s.voice?.expressive ?? 'subtle';
     const expressive = level === 'off' ? '' : `\n${level === 'lively' ? 'Let your voice be expressive: laugh when something is funny, sigh, take a breath, drop to a whisper for something private, the way you would with someone close.' : 'Your voice can show feeling now and then: a small laugh at something funny, a sigh, a softer voice for something tender. Keep it natural and occasional.'} Never say the names of these sounds out loud and never write them as words.`;
-    const video = this.#video ? `\n\n${videoCallNote(owner, this.#engine.seesImages && !this.#framesBlocked)}` : '';
+    const video = this.#video ? `\n\n${videoCallNote(owner, this.seesFrames, this.describedFrames)}` : '';
     const extra = [scope?.sections.checkpoint, scope?.sections.session].filter((x): x is string => Boolean(x)).map((x) => `\n\n${x}`).join('');
     const toolsNote = this.#declared.size ? `${LIVE_TOOLS}${this.#toolsMore ? ' Other tools are only in the chat.' : ''}` : LIVE_NO_TOOLS;
     const tail = `\n\n${personalize(`${LIVE_NOTE} ${toolsNote}`, identityOf(app.persona)).replaceAll('{owner}', owner)}${expressive}${video}${this.#opening ? `\n\n${this.#opening}` : ''}`;
@@ -907,8 +960,8 @@ export class LiveCall {
     this.#crisis = true;
     // B4: the notice once per conversation (every time for a child); the event every time.
     if (store.crisisFlag(this.#convId, { every: Boolean(this.#app.member?.child?.()) })) {
-      store.addMessage(this.#convId, 'notice', `crisis:${CRISIS_RESOURCES}`);
-      this.#tell({ type: 'notice', kind: 'crisis', text: CRISIS_RESOURCES });
+      store.addMessage(this.#convId, 'notice', `crisis:${crisisLines(this.#app.settings.get())}`);
+      this.#tell({ type: 'notice', kind: 'crisis', text: crisisLines(this.#app.settings.get()) });
     }
     // Answer again with the crisis guidance in her instructions.
     this.#send({ type: 'session.update', session: this.#engine.update(this.instructions(store.messages(this.#convId).filter((m) => m.role === 'user').at(-1)?.content ?? '')) });

@@ -11,7 +11,8 @@ import { personalize } from './identity.ts';
 import { isForgotten } from './memory-worker.ts';
 import { buildSystemPrompt, identityOf } from './persona.ts';
 import { whileBusySettings } from './pending.ts';
-import { CRISIS_RESOURCES, CRISIS_SYSTEM_NOTE, detectExplicit, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
+import { crisisSystemNote, detectExplicit, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
+import { crisisLines } from './crisis-lines.ts';
 import { adultModeOn } from './settings.ts';
 import { redactTypedPassword } from './ssh.ts';
 import type { Conversation } from './store.ts';
@@ -70,7 +71,7 @@ export async function answerAside(app: AppContext, conv: Conversation, question:
   }
   // Adult content only where a turn would allow it (his own chats with Adult mode on; adult channels).
   const adultOn = adultModeOn(s) && !conv.channel.includes('-work') && (conv.channel.endsWith('-nsfw') || (!conv.partner && ['web', 'telegram', 'discord'].includes(conv.channel)));
-  const safetyNotes = [BTW_RULE, ...(pf.crisis ? [CRISIS_SYSTEM_NOTE] : [])];
+  const safetyNotes = [BTW_RULE, ...(pf.crisis ? [crisisSystemNote(crisisLines(s))] : [])];
   const system = buildSystemPrompt(app.persona, { now: app.now(), timeZone: s.timeZone, ownerName: conv.partner ?? s.ownerName, safetyNotes, tools: [], partner: Boolean(conv.partner) });
   const { transcript, doing } = slice(app, conv);
   const user = [transcript ? `The conversation so far (most recent last):\n\n${transcript}` : '', doing.length ? `What you're doing right now:\n${doing.join('\n')}` : '', `The side question: ${q}`].filter(Boolean).join('\n\n');
@@ -80,7 +81,7 @@ export async function answerAside(app: AppContext, conv: Conversation, question:
   const notice = pf.crisis ? app.store.crisisFlag(conv.id, { every: Boolean(app.member?.child?.()) }) : false;
   if (!r.ok) {
     // No answer at all: the resources are the answer, shown before or not.
-    if (pf.crisis) return { ok: true, text: CRISIS_RESOURCES, model: '', local: true, crisis: true };
+    if (pf.crisis) return { ok: true, text: crisisLines(s), model: '', local: true, crisis: true };
     if (r.skipped === 'cap') return { ok: false, status: 429, text: BTW_LINES.cap, key: BTW_LINES.cap };
     if (r.skipped === 'no-model') return { ok: false, status: 503, text: BTW_LINES.none, key: BTW_LINES.none };
     return { ok: false, status: 503, text: personalize(BTW_LINES.busy, identityOf(app.persona)), key: BTW_LINES.busy };
@@ -90,6 +91,6 @@ export async function answerAside(app: AppContext, conv: Conversation, question:
     app.store.recordSafetyEvent('minor_sexual_block', conv.id);
     text = MINOR_BLOCK_REPLY;
   } else if (!adultOn && detectExplicit(text)) text = BTW_LINES.explicit;
-  if (notice) text = `${text}\n\n${CRISIS_RESOURCES}`.trim();
+  if (notice) text = `${text}\n\n${crisisLines(s)}`.trim();
   return { ok: true, text: text || '…', model: r.model, local: r.local, ...(pf.crisis ? { crisis: true } : {}) };
 }

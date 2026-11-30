@@ -16,6 +16,7 @@ import { realPersonMatch } from './people-list.ts';
 import { INTIMACY_KEYS, PERSONA_KEYS } from './scrub.ts';
 import { pictureInfo } from './pictures.ts';
 import { isPublicEleven, isPublicOpenai, isPublicXai, VOICE_KEYS } from './voices.ts';
+import { BRAND } from '../identity.ts';
 
 export const MINORS_REFUSAL = 'This pack describes a minor in a sexual way. Sara never installs that.';
 export const REAL_PERSON_LINE = 'This looks like a real person. Companion packs of real people need their consent.';
@@ -196,7 +197,7 @@ export function checkCompanion(input: readonly PackageFile[], o: CheckOptions): 
   const minorTag = tags.find((t) => MINOR_TAGS.test(t.trim()));
   if (minorTag) minorP.push(`The tag “${minorTag}” can't be used: companions are always adults.`);
   if ((statedAges(all).some((a) => a.age < 18 && !a.past) || statedAges(folded).some((a) => a.age < 18 && !a.past)) && romantic) minorP.push('This pack gives an age under 18 and has romance or sexual content. Sara never installs that.');
-  if (praw && Number.isFinite(Number(praw.age)) && Number(praw.age) < 18) minorP.push(`This character is ${Number(praw.age)}. Companions in Sara are always adults (18 or older).`);
+  if (praw && Number.isFinite(Number(praw.age)) && Number(praw.age) < 18) minorP.push(`This character is ${Number(praw.age)}. Companions in ${BRAND} are always adults (18 or older).`);
   // checkCard's own rules over the pack as a card (the same words for the same problems).
   const asCard: CardData = { spec: 'chara_card_v3', name: name || 'her', description: persona?.summary ?? '', personality: (persona?.personality ?? []).join('\n'), scenario: '', first_mes: typeof greet?.first === 'string' ? greet.first : '', mes_example: '', creator_notes: '', system_prompt: '', post_history_instructions: '', alternate_greetings: [], tags, creator: '', character_version: '', character_book: null, saraText: all };
   const cc = checkCard(asCard);
@@ -276,7 +277,7 @@ export function checkCompanion(input: readonly PackageFile[], o: CheckOptions): 
     const { width: w, height: h } = info;
     if (cover) {
       // The store's cover is square; a card's own picture (any shape) is fine in a file.
-      if (w !== h || w < 512 || w > 1024) (o.mode === 'store' ? xp : xw).push('cover.png must be square, 512 to 1024 pixels, for the Sara Store.');
+      if (w !== h || w < 512 || w > 1024) (o.mode === 'store' ? xp : xw).push(`cover.png must be square, 512 to 1024 pixels, for the ${BRAND} Store.`);
     } else if (f.path === 'look/sara-avatar.jpg') {
       if (w !== h || w < 160) xp.push('Her avatar must be square, at least 160 pixels.');
       else if (w > 512) xw.push('Her avatar is bigger than 512 pixels (it works; it is only bigger than needed).');
@@ -307,9 +308,9 @@ export function checkCompanion(input: readonly PackageFile[], o: CheckOptions): 
         }
         if (!['ai', 'drawn', 'licensed', 'unknown'].includes(String(r.made))) rgp.push(`rights.json row ${i + 1}: made must be ai, drawn, licensed or unknown.`);
         if (r.made === 'licensed' && (typeof r.licence !== 'string' || typeof r.source !== 'string' || !/^https:\/\//.test(r.source))) rgp.push(`rights.json row ${i + 1}: a licensed picture names its licence and an https source.`);
-        if (o.mode === 'store' && r.made === 'unknown') rgp.push('The Sara Store needs to know where every picture came from (made: unknown).');
+        if (o.mode === 'store' && r.made === 'unknown') rgp.push(`The ${BRAND} Store needs to know where every picture came from (made: unknown).`);
         if (r.from === 'a-photo-with-consent') {
-          if (o.mode === 'store') rgp.push('A look made from a photo of a real person never goes to the Sara Store.');
+          if (o.mode === 'store') rgp.push(`A look made from a photo of a real person never goes to the ${BRAND} Store.`);
           else if (o.mode === 'pack' && !o.consent) rgp.push('A look made from a photo of a real person needs that person’s yes: tick the box.');
         }
       }
@@ -356,14 +357,14 @@ export function checkCompanion(input: readonly PackageFile[], o: CheckOptions): 
   // ---- the store listing (store only) ----
   const sl: string[] = [];
   if (o.mode === 'store' && pack) {
-    if (!by.get('cover.png')) sl.push('The Sara Store needs a cover picture (cover.png).');
+    if (!by.get('cover.png')) sl.push(`The ${BRAND} Store needs a cover picture (cover.png).`);
     const ch = textOf(by.get('CHANGES.md'));
     const vv = pack.version.replace(/\./g, '\\.');
     if (!new RegExp(`(^|\\n)#*\\s*\\[?v?${vv}\\]?(\\s|$)`).test(ch)) sl.push(`CHANGES.md doesn't say what's new in ${pack.version}.`);
-    if (!textOf(by.get('LICENSE')).trim()) sl.push('The Sara Store needs the licence text (LICENSE).');
-    if (!(STORE_LICENSES as readonly string[]).includes(pack.license)) sl.push(`The Sara Store takes these licences: ${STORE_LICENSES.join(', ')}.`);
+    if (!textOf(by.get('LICENSE')).trim()) sl.push(`The ${BRAND} Store needs the licence text (LICENSE).`);
+    if (!(STORE_LICENSES as readonly string[]).includes(pack.license)) sl.push(`The ${BRAND} Store takes these licences: ${STORE_LICENSES.join(', ')}.`);
     // §16 Q1 (2.60): explicit packs work as files but aren't listed on the store yet.
-    if (pack.rating === 'explicit') sl.push('Explicit packs are not listed on the Sara Store yet: share the file instead.');
+    if (pack.rating === 'explicit') sl.push(`Explicit packs are not listed on the ${BRAND} Store yet: share the file instead.`);
   }
   results.push(result('listing', sl));
 

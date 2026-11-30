@@ -11,6 +11,7 @@ import { OwnerAuth } from '../src/auth.ts';
 import { MEMBER_ROUTES } from '../src/household.ts';
 import { createSaraServer } from '../src/server.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const APP = { platform: 'windows', version: '3.4.4', computer: 'DESK-1', how: 'remote', auto: true, selfUpdate: true, state: 'current', latest: '3.4.4' };
 
@@ -112,7 +113,7 @@ test('app updates routes: check-in, the list, Update it, and the owner reaching 
   assert.equal(me.current, true);
   assert.equal(me.behind, true);
   assert.equal(me.canAsk, true);
-  assert.equal(me.label, 'Sara app on Windows');
+  assert.equal(me.label, `${BRAND} app on Windows`);
   // Bea's app is listed for the owner, with her name.
   assert.deepEqual(list.body.members.map((m: { name: string; apps: { computer: string }[] }) => [m.name, m.apps[0].computer]), [['Bea', 'BEA-LAPTOP']]);
   // Update it: handed to the app once, at its next check-in.

@@ -4,6 +4,7 @@
 // card (only used when the person presses it) and the history. Nothing here calls a model.
 import { t } from './naming.js';
 import { proposalCard } from './proposal-card.js';
+import { dateChip } from './date-chip.js';
 
 /** @type {{ api: (path: string, o?: object) => Promise<any>, el: (tag: string, cls?: string, text?: string) => HTMLElement, openConversation?: (id: string) => void, openErrands?: () => void } | null} */
 let ctx = null;
@@ -25,8 +26,11 @@ export const GOAL_WORDS = () => ({ active: t('On its way'), paused: t('Paused'),
 const LINK_WORDS = () => ({ task: t('Task'), reminder: t('Reminder'), errand: t('Errand'), automation: t('Automation') });
 const KIND_OPTIONS = () => [['none', t('Just a checkpoint')], ['task', t('A task')], ['reminder', t('A reminder')], ['errand', t('An errand')]];
 
+let dueChip = null;
 export function initGoals(c) {
   ctx = c;
+  // T159 (E2, V7): "By when" and each new milestone's day as date chips.
+  dueChip = dateChip($('#gl-due'), t);
   $('#gl-add')?.addEventListener('click', () => void addGoal());
   $('#gl-title')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -70,6 +74,7 @@ async function addGoal() {
     await ctx.api('/goal-plans', { method: 'POST', body: { title, ...(due ? { due } : {}) } });
     $('#gl-title').value = '';
     $('#gl-due').value = '';
+    dueChip?.sync();
     say(t('Set up with three checkpoints. Change them below, or ask her in a chat for a fuller plan.'));
     await loadGoals();
   } catch (err) {
@@ -153,6 +158,7 @@ function addRow(g) {
     void act(g.id, '', 'PATCH', { addMilestone: { text: text.value.trim(), ...(due.value ? { due: due.value } : {}), kind: kind.value } });
   });
   row.append(text, due, kind, add);
+  dateChip(due, t);
   return row;
 }
 

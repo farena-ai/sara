@@ -10,7 +10,7 @@ import { audit } from '../audit-trail.ts';
 import { APPS_PAGE } from '../cards.ts';
 import { HandsError, type HandsDeviceView } from '../hands.ts';
 import { capOutput, maskRunText, openPlan, runPlan, runResult, RunRuleError, RUN_LIMITS, RUN_SHELLS, type RunShell } from '../hands-run.ts';
-import { toIdentity } from '../identity.ts';
+import { BRAND, toIdentity } from '../identity.ts';
 import type { AppContext } from '../chat.ts';
 import { SERVER_VERSION } from './computer.ts';
 import { str, ToolError, type Tool, type ToolContext } from './types.ts';
@@ -25,7 +25,7 @@ export function createPcRunTools(app: AppContext): Tool[] {
   const hub = () => app.hands;
   const NAME = () => toIdentity(app.persona?.name, app.persona?.pronouns).name;
   const isMac = (d: HandsDeviceView) => /mac/i.test(`${d.os ?? ''} ${d.app ?? ''}`);
-  const updateHow = (d: HandsDeviceView) => `update the Sara app on ${nameOf(d)} to Sara ${SERVER_VERSION() || 'the latest version'} or later (download it from ${APPS_PAGE} and install it over the old one: it keeps its settings)`;
+  const updateHow = (d: HandsDeviceView) => `update the ${BRAND} app on ${nameOf(d)} to ${BRAND} ${SERVER_VERSION() || 'the latest version'} or later (download it from ${APPS_PAGE} and install it over the old one: it keeps its settings)`;
   // Owner space only: a member's companion never runs anything on a computer.
   const on = () => !app.member && !app.demo && Boolean(hub()?.allowed()) && hub()!.devices().some((d) => d.connected);
 
@@ -35,15 +35,15 @@ export function createPcRunTools(app: AppContext): Tool[] {
     const norm = (x: string) => x.toLowerCase().replace(/[\u2018\u2019`\u00b4]/g, "'").replace(/\s+/g, ' ').trim();
     const want = norm(str(args, 'computer', false));
     const online = h.devices().filter((d) => d.connected && (!want || norm(nameOf(d)).includes(want) || norm(d.label).includes(want) || d.id === want));
-    if (!online.length) throw new ToolError(want ? `No connected computer is called "${want}".` : 'No computer is connected. Call pc_devices and tell the owner how to connect the Sara app.');
+    if (!online.length) throw new ToolError(want ? `No connected computer is called "${want}".` : `No computer is connected. Call pc_devices and tell the owner how to connect the ${BRAND} app.`);
     const good = online.filter(runOn);
     if (good.length > 1 || (!good.length && online.length > 1)) throw new ToolError(`Several computers are connected: ${(good.length ? good : online).map((d) => `"${nameOf(d)}"`).join(', ')}. Say which with "computer".`);
     return good[0] ?? online[0];
   };
   /** Why that computer can't run it now (undefined: it can). */
   const notReady = (d: HandsDeviceView, op: 'c.run' | 'c.open'): string | undefined => {
-    if (!d.ops?.includes(op)) return `The Sara app on ${nameOf(d)} is older and can't run commands yet. Tell the owner to ${updateHow(d)}; then switch on "Let ${NAME()} run commands on this computer" there (Settings \u2192 Computer use). Nothing was run.`;
-    if (!d.optIn?.run) return `"Let ${NAME()} run commands on this computer" is off on ${nameOf(d)}. Tell the owner: to let you, open the Sara app on ${nameOf(d)} \u2192 Settings \u2192 Computer use \u2192 switch it on. Every command is still shown there first, and they decide there. Nothing was run.`;
+    if (!d.ops?.includes(op)) return `The ${BRAND} app on ${nameOf(d)} is older and can't run commands yet. Tell the owner to ${updateHow(d)}; then switch on "Let ${NAME()} run commands on this computer" there (Settings \u2192 Computer use). Nothing was run.`;
+    if (!d.optIn?.run) return `"Let ${NAME()} run commands on this computer" is off on ${nameOf(d)}. Tell the owner: to let you, open the ${BRAND} app on ${nameOf(d)} \u2192 Settings \u2192 Computer use \u2192 switch it on. Every command is still shown there first, and they decide there. Nothing was run.`;
     if (d.approvalsHere !== true) return `${nameOf(d)} has no approval card of its own, so nothing runs there. Nothing was run.`;
     return undefined;
   };
@@ -88,7 +88,7 @@ export function createPcRunTools(app: AppContext): Tool[] {
     spec: {
       name: 'pc_run',
       description:
-        "Run ONE PowerShell (default) or cmd command on the OWNER'S OWN Windows computer (zsh on a Mac: the shell is chosen for you there), as them (never as administrator), through the Sara app there. Only when \"Let Sara run commands on this computer\" is on there; the computer shows the owner the whole command and they choose Allow once / Allow for this task / Don't there (a phone can't approve). Output streams to the chat; you get the exit code and up to 16,000 characters. Use it for things on their PC (\"what's in my Temp folder\", \"git status in my project\", \"how much disk space\"). Say what a command will do before running anything that changes things; prefer read-only commands; one step at a time. If they say no, don't try another way to do the same thing.",
+        "Run ONE PowerShell (default) or cmd command on the OWNER'S OWN Windows computer (zsh on a Mac: the shell is chosen for you there), as them (never as administrator), through the " + BRAND + " app there. Only when \"Let Sara run commands on this computer\" is on there; the computer shows the owner the whole command and they choose Allow once / Allow for this task / Don't there (a phone can't approve). Output streams to the chat; you get the exit code and up to 16,000 characters. Use it for things on their PC (\"what's in my Temp folder\", \"git status in my project\", \"how much disk space\"). Say what a command will do before running anything that changes things; prefer read-only commands; one step at a time. If they say no, don't try another way to do the same thing.",
       parameters: obj({ command: { type: 'string', description: 'The command, e.g. "Get-ChildItem $env:TEMP | Select -First 3"' }, shell: { type: 'string', enum: [...RUN_SHELLS], description: 'powershell (default) or cmd on Windows; a Mac always uses zsh' }, cwd: { type: 'string', description: 'A full folder path on that computer (default: the home folder)' }, timeout: { type: 'number', description: `Seconds before it is stopped (${RUN_LIMITS.timeoutS.min}\u2013${RUN_LIMITS.timeoutS.max}, default ${RUN_LIMITS.timeoutS.def})` }, ...COMPUTER_ARG }, ['command']),
     },
     isAvailable: on,
@@ -142,7 +142,7 @@ export function createPcRunTools(app: AppContext): Tool[] {
     defaultPermission: 'auto',
     spec: {
       name: 'pc_open',
-      description: "Open ONE thing on the OWNER'S OWN computer with its default app, through the Sara app there: a web address (https, mailto), a file or folder by its full path, or an installed app by its Start-menu name (\"Notepad\") or, on a Mac, its name in Applications (\"TextEdit\"). Never a program file or a command line (that is pc_run). Needs \"Let Sara run commands on this computer\" on there; the owner allows it there first.",
+      description: "Open ONE thing on the OWNER'S OWN computer with its default app, through the " + BRAND + " app there: a web address (https, mailto), a file or folder by its full path, or an installed app by its Start-menu name (\"Notepad\") or, on a Mac, its name in Applications (\"TextEdit\"). Never a program file or a command line (that is pc_run). Needs \"Let Sara run commands on this computer\" on there; the owner allows it there first.",
       parameters: obj({ target: { type: 'string', description: 'https://…, mailto:…, C:\\Users\\…\\file.pdf, or an app name' }, ...COMPUTER_ARG }, ['target']),
     },
     isAvailable: on,

@@ -28,6 +28,7 @@ import { mcpToolName } from './tools/mcp.ts';
 import { en } from './i18n.ts';
 import { ToolError } from './tools/types.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { BRAND } from './identity.ts';
 
 export type EditOp = 'inpaint' | 'outpaint' | 'upscale' | 'background' | 'restyle';
 export const EDIT_OPS: readonly EditOp[] = ['inpaint', 'outpaint', 'upscale', 'background', 'restyle'];
@@ -706,7 +707,7 @@ export class MediaStudio {
       }
     }
     if (got.images.length) return got.images[0];
-    throw new ToolError("The result was made, but this Sara couldn't fetch it from ComfyUI.");
+    throw new ToolError(`The result was made, but this ${BRAND} server couldn't fetch it from ComfyUI.`);
   }
 
   #keep(j: MediaJob, bytes: Buffer, ext: string, name: string): number {

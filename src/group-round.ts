@@ -10,7 +10,8 @@ import { appLanguage } from './i18n.ts';
 import type { SharedDoc } from './library/intake.ts';
 import { complete } from './life.ts';
 import { adultModeOn } from './settings.ts';
-import { CRISIS_RESOURCES, detectCrisis, disclosureDue, disclosureText, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
+import { detectCrisis, disclosureDue, disclosureText, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
+import { crisisLines } from './crisis-lines.ts';
 import { banterSpeaker, fallbackSpeaker, groupNote, guestLine, guestOf, MAX_DIRECT_REPLIES, otherLine, ownerLine, parseMentions, parseRouterAnswer, PASS_RE, planSpeakers, replyCap, ROUTER_SYSTEM, routerPrompt, type GroupGuest, type GroupRoom, type GroupRooms, type Speaker } from './group.ts';
 
 /** One member of the room for this round: her app and her copy of the conversation. */
@@ -126,10 +127,10 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     let shown = false;
     all((x) => {
       if (!x.app.store.crisisFlag(x.convId, { every: Boolean(x.app.member?.child?.()) })) return;
-      x.app.store.addMessage(x.convId, 'notice', `crisis:${CRISIS_RESOURCES}`);
+      x.app.store.addMessage(x.convId, 'notice', `crisis:${crisisLines(x.app.settings.get())}`);
       if (x === viewer) shown = true;
     });
-    if (shown) yield { type: 'notice', kind: 'crisis', text: CRISIS_RESOURCES };
+    if (shown) yield { type: 'notice', kind: 'crisis', text: crisisLines(viewer.app.settings.get()) };
   }
 
   // 4. Who answers.

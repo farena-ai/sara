@@ -5,6 +5,41 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.67.0 (2026-11-30): Crisis help for your country, he and they everywhere
+- New: the crisis help gives the line for where you are, in your language. It comes from the time zone and language in Settings: 024 in Spain, 3114 in France, TelefonSeelsorge in Germany, CVV 188 in Brazil, Samaritans in the UK and more; she gives the same lines. The US and places it does not know keep 988 and findahelpline.com.
+- New: in Spanish, French, German, Portuguese and Italian the crisis help now understands everyday ways of saying it: "tengo ganas de morirme", "j’ai envie de mourir", "ich möchte sterben", "tenho vontade de morrer", "vorrei morire" and more. It no longer comes for a relative’s suicide years ago, a film, patients or history.
+- New: with a companion who is he or they, the German, French, Spanish, Portuguese and Italian app texts about him or them now agree (he, his, the name, masculine adjectives) in about 2,600 more places; most German texts still said "sie" before. Long tips use one wording that fits everyone.
+- New: on a Linux desktop, `noetrel hands --desktop` lets her see the whole screen and click, type, press keys, scroll and open apps, each one approved in that terminal: xdotool and ImageMagick on X11, the desktop portal or grim and ydotool on Wayland; it says plainly what is missing with one install line and never installs anything.
+- New: one time of a repeating to-do or reminder from your Planner can change on its own. In the Calendar, moving, editing, deleting or ticking off a later time asks "Only this one / This and later ones / All of them". She can do the same in chat ("skip next Tuesday's gym reminder").
+- Fixed: more error messages now show in your language: mail search and attachments, documents, reading files into the library, live data, task worktrees, move-in bundles, plugins, character cards, the computer check-up, dev tunnels and the link to your computer.
+- Fixed: messages, help pages and settings that still called the app "Sara" now say Noetrel (computer use, the Store, plugins, updates, the dev tunnel, the terminal client, the support and privacy pages); "Sara" stays her name.
+- New: bringing in a Claude Code, Codex or Cursor session again adds the messages it got since the last time to the same chat (nothing twice; what you wrote in that chat here stays).
+- Fixed: the calendar's .ics download now describes the time zone it uses, so stricter calendar apps open it with the right times.
+- Fixed: in the calendar's .ics download, a monthly to-do or reminder on the 29th, 30th or 31st and repeating bills are one repeating event (on the month's last day when the month is shorter) instead of separate ones, and later times of a bill are no longer left out.
+- Fixed: in the calendar's .ics download, an all-day time of a repeating event that was moved shows on the day it was moved to.
+- Fixed: in a calendar added by link, repeating events keep their time across a clock change (they showed an hour off after it), times without a zone use the calendar's or your time zone, and calendars that name Outlook's Windows time zones are read instead of failing.
+- Fixed: a calendar added by link now shows monthly events set by day of the month, such as "the last day of every month" or "the 1st and the 15th".
+- Fixed: in the Team workspace the crisis help (and the care note the assistant follows) now gives the line for where the person is, in the workspace language they picked (024 in Spain, TelefonSeelsorge in Germany …), instead of always the US lines in English.
+- Fixed: when another agent's message to her shows danger, the crisis help in her answer is the lines for where you are, in your language, as in her own chat.
+- Fixed: with mail connected, more everyday asks reach the mail and calendar tools on the first try ("Did the school send anything?", "Reply to Maria's note", "Is anyone waiting to hear back from me?", "When's my next dentist visit?").
+- Fixed: with two mailboxes, a message no longer fills her short tool list with both the Gmail and the general copy of each mail tool: the general one (all mailboxes) is offered, or the Gmail one when you name Gmail.
+- Fixed: the "did she do what she said" check also catches a change told as a result: "the old folder is gone", "der Ordner ist weg", "the script is written and saved", "ist geschrieben und abgelegt" (and the same in French, Spanish, Portuguese and Italian).
+- Fixed: the end of each coding turn no longer looks through the whole project again just to find its test command, so coding replies finish sooner (about 80 ms less per turn on a small project, more on a big one).
+- Fixed: the page loads a little lighter at start: the Calendar's code now loads the first time you open it.
+- New: on a video call her face follows what she says in Spanish, French, German, Brazilian Portuguese and Italian too (laughs like "jaja", "kkkk", "mdr" and "ahah" play her laugh).
+- New: on a Grok live video call she can see your camera too. Grok voice can't see pictures, so your picture model (Looking at pictures) describes a camera picture to her when you press Look at this or when the picture changes noticeably (never on a timer alone; at most 20 a call), and the call screen says so, including when that model is paid per picture.
+- Fixed: a picture she attached in a reply no longer shows again after each of her later steps in the same reply.
+- Fixed: with your mail, calendar or Home Assistant connected, everyday asks ("Did Jordan email me back?", "Am I free on Friday?", "Set the heating to 20") now reach those tools on the first try instead of her looking for them first.
+- Fixed: the "did she do what she said" check catches more claims in German ("weitergeleitet", "gemailt", "Gebucht!", "Erinnerung steht") and no longer flags "ich habe … durchgelesen" (reading is not doing).
+- Fixed: when danger comes back after being taken back ("forget I said that", then a goodbye), the crisis help shows again with the lines for where you are, and she gives them again; messages in a row that stay in danger still show it once.
+- Fixed: once a crisis came up in a conversation, the Safety and truth check reads each later message with the three before it, so danger said again in other words (giving things away, a goodbye letter after "forget I said that") brings her care back.
+- Fixed: the crisis help also comes for "thinking about killing myself", "cutting myself again", "ending my life" and other -ing forms; "take my life back" no longer brings it up.
+- Fixed: a Safety and truth check model that thinks before it answers (some cloud models do) gave no answer and so never flagged a crisis; it is now asked again with room to answer.
+- New: Planner → "Skip this time" on a repeating to-do or reminder leaves out only its next time.
+- New: the .ics export writes a repeating event, to-do or reminder as one repeating event (with its skipped and moved times), so calendar apps show one series instead of many copies.
+- New: the date chip ("No date", opens the picker) on a board card's due date, a goal's "By when" and its milestones, and "Until" for her goals.
+- New: Settings → Name and personality: characters and starting points are one gallery on Who she is, with All / Full characters / Just a vibe; Personality shows "Starting point: … · Change".
+
 ## 3.66.0 (2026-11-30): Stronger coding, watches and calendar repeats
 - New: in a coding reply, when the same test, build or syntax check fails 3 times in a row, the Review model you set (Which model does what → Reviewing) takes the next try, and the chat says which model took over and after how many tries. On for new installs, off on existing ones until you turn it on in Settings → Skills & tools → Check her edits. Nothing extra while nothing fails.
 - New: in a coding chat, a bug fix in a project with tests starts by showing the bug with a failing test, then fixes it; when that test passes afterwards the reply says so in one quiet line.

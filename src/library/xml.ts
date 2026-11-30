@@ -5,6 +5,7 @@
 // are ignored and anything left open at the end is closed for you.
 
 import { ReadError } from './read.ts';
+import { en } from '../i18n.ts';
 
 export interface XmlElement {
   name: string; // the full name, with any prefix ("w:p")
@@ -125,7 +126,7 @@ export function scanXml(src: string, h: XmlHandlers): void {
         }
         const attrs = sp < 0 ? {} : parseAttrs(body.slice(sp + 1));
         if (!selfClosing && ++depth > MAX_DEPTH) {
-          throw new ReadError('This document is nested too deeply to read safely. It may be damaged.');
+          throw new ReadError(en('This document is nested too deeply to read safely. It may be damaged.'));
         }
         if (h.open) h.open(name, attrs, selfClosing);
         if (selfClosing && h.close) h.close(name);

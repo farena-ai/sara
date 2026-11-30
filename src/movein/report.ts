@@ -12,6 +12,7 @@ import { workspaceDir, workspacesBase } from '../tools/workspace.ts';
 import { batch, type BatchRow, type LivesLine, type Report, type ReportLine, UNDO_DAYS } from './batch.ts';
 import type { CodeCard } from './code-read.ts';
 import type { Proposal } from './config.ts';
+import { BRAND } from '../identity.ts';
 
 /** One line per old feature: where it lives in Sara now (§10). */
 export function livesLines(counts: Record<string, number>, config: Proposal[], code: CodeCard[], board: boolean, people: boolean): LivesLine[] {
@@ -31,7 +32,7 @@ export function livesLines(counts: Record<string, number>, config: Proposal[], c
   }
   for (const c of code) {
     const t = c.translation;
-    const now = t.type === 'rule' ? 'Settings → Sara → How she talks (a rule line)' : t.type === 'guard' ? `Settings → Skills & tools → Tools and approvals (${t.tool} asks first)` : t.type === 'rebuild' ? 'A rebuild plan (Rebuild as a Sara plugin)' : t.type === 'flag' ? 'Needs you (not translated)' : (t.where ?? t.feature ?? 'Left behind');
+    const now = t.type === 'rule' ? 'Settings → Sara → How she talks (a rule line)' : t.type === 'guard' ? `Settings → Skills & tools → Tools and approvals (${t.tool} asks first)` : t.type === 'rebuild' ? `A rebuild plan (Rebuild as a ${BRAND} plugin)` : t.type === 'flag' ? 'Needs you (not translated)' : (t.where ?? t.feature ?? 'Left behind');
     add(`${c.kind} "${c.name}"`, now, t.page);
   }
   return out.slice(0, 400);
@@ -73,7 +74,7 @@ export function reportMarkdown(b: BatchRow): string {
     for (const x of r.lives) out.push(`| ${md(x.old)} | ${md(x.now)} |`);
     out.push('');
   }
-  out.push('Hooks and plugins were read as text and never run. Keys and passwords never moved; paste them again in Sara.', '');
+  out.push(`Hooks and plugins were read as text and never run. Keys and passwords never moved; paste them again in ${BRAND}.`, '');
   return out.join('\n');
 }
 
@@ -111,7 +112,7 @@ export function rebuildTask(app: AppContext, batchId: string, key: string): { co
   };
   walk(src, join(dir, 'old-code'));
   const brief = [
-    `# Rebuild "${plan.name}" as a Sara plugin`,
+    `# Rebuild "${plan.name}" as a ${BRAND} plugin`,
     '',
     `What it did on the old agent: ${plan.did}`,
     '',
@@ -129,7 +130,7 @@ export function rebuildTask(app: AppContext, batchId: string, key: string): { co
   ].join('\n');
   writeFileAtomic(join(dir, 'REBUILD.md'), brief, 0o600);
   writeFileAtomic(join(dir, 'sara-plugin.draft.json'), JSON.stringify(plan.manifest, null, 2) + '\n', 0o600);
-  const conv = app.store.createConversation({ title: `Rebuild ${plan.name} as a Sara plugin`.slice(0, 120), mode: 'coding', workspace: ws });
+  const conv = app.store.createConversation({ title: `Rebuild ${plan.name} as a ${BRAND} plugin`.slice(0, 120), mode: 'coding', workspace: ws });
   app.store.addMessage(conv.id, 'assistant', `I've set up a workspace to rebuild "${plan.name}" as one of my plugins. The plan is in REBUILD.md and the old code is in old-code/ as text (${copied} files), only for reference: nothing of it has run.\n\n${plan.summary}\n\nSay "go ahead" when you want me to start. Every step asks you as usual, and the finished plugin goes through the plugin review before it can do anything.`, { moveIn: batchId });
   return { conversationId: conv.id };
 }

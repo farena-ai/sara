@@ -11,6 +11,7 @@ import type { SearchResult } from '../tools/search.ts';
 import { matchScore, parsePrice, readProductPage, type Availability, type Offer } from './extract.ts';
 import type { GeoPlace, NearbyStore, OsmPlaces } from './places.ts';
 import { GENERAL, isProductUrl, ONLINE_DEFAULT, RETAILERS, retailerByName, retailerForStore, retailerForUrl, type Retailer } from './retailers.ts';
+import { BRAND } from '../identity.ts';
 
 export const FIND = { maxLoads: 8, maxRetailers: 6, nearbyChains: 4, minScore: 0.6, defaultRadius: 10, maxRadius: 25, pageTimeoutMs: 25_000, maxRows: 8 };
 
@@ -295,7 +296,7 @@ export function formatFind(r: FindResult, o: { id?: number; time: (iso: string) 
     lines.push('', 'Couldn\u2019t check:');
     for (const c of r.couldNot) lines.push(`- ${c.retailer}: ${c.reason}${c.store?.phone ? `. Call the store (${c.store.name}, ${c.store.miles} mi): ${c.store.phone}` : c.store ? `. Nearest store: ${c.store.name}, ${c.store.miles} mi${c.store.address ? `, ${c.store.address}` : ''}` : ''}${c.url ? ` \u00b7 ${c.url}` : ''}`);
     const left = r.couldNot.filter((c) => c.url && !c.triedBrowser).length;
-    lines.push(!left ? 'Offer: check these sites yourself, or call the store.' : o.canUsePc ? `Offer: “check in my browser”: I can check ${left === 1 ? 'it' : 'these'} in your own browser on your computer, where your store and sign-in apply (find_product with result_id${o.id ? ` ${o.id}` : ''} and in_my_browser: true; you approve each step there).` : 'Offer: check these sites yourself, or call the store; with the Sara desktop app connected (“The whole screen” on) I can check them in your own browser.');
+    lines.push(!left ? 'Offer: check these sites yourself, or call the store.' : o.canUsePc ? `Offer: “check in my browser”: I can check ${left === 1 ? 'it' : 'these'} in your own browser on your computer, where your store and sign-in apply (find_product with result_id${o.id ? ` ${o.id}` : ''} and in_my_browser: true; you approve each step there).` : `Offer: check these sites yourself, or call the store; with the ${BRAND} desktop app connected (“The whole screen” on) I can check them in your own browser.`);
   }
   const near = r.stores.slice(0, 6);
   if (near.length) {

@@ -10,6 +10,7 @@ import { cleanTags as cleanRecipeTags } from './recipes.ts';
 import { cleanBudget, cleanPrices } from './usage.ts';
 import { cleanLimits } from './team.ts';
 import { turnBudgetSettings } from './budget.ts';
+import { BRAND } from './identity.ts';
 
 export const EXPORT_FORMAT = 'sara-export';
 export const EXPORT_VERSION = 1;
@@ -122,7 +123,7 @@ const req = (x: unknown, what: string): string => {
 export function importAll(app: AppContext, data: unknown): ImportResult {
   const f = data as Partial<ExportFile>;
   if (!f || f.format !== EXPORT_FORMAT) throw new Error('Not a Sara export file.');
-  if (typeof f.version !== 'number' || f.version > EXPORT_VERSION) throw new Error(`Export version ${String(f.version)} is newer than this Sara supports (${EXPORT_VERSION}).`);
+  if (typeof f.version !== 'number' || f.version > EXPORT_VERSION) throw new Error(`Export version ${String(f.version)} is newer than this ${BRAND} server supports (${EXPORT_VERSION}).`);
   const db = app.store.db;
   const r: ImportResult = { conversations: 0, skippedConversations: 0, messages: 0, memories: 0, projects: 0, tasks: 0, notes: 0, reminders: 0 };
   const msgMap = new Map<number, number>();

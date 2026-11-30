@@ -6,6 +6,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { type OutlineItem, openPdfFile, type PageText, type PdfBook } from './pdf.ts';
 import { ReadError } from './read.ts';
 import type { FileSource, ReadStats } from './source.ts';
+import { en, enf } from '../i18n.ts';
 
 /** The reader thread's memory limit (MB); a small server can set less (SARA_LIBRARY_MEMORY_MB). */
 export const PAGER_MEMORY_MB = Math.max(128, Number(process.env.SARA_LIBRARY_MEMORY_MB) || 768);
@@ -35,7 +36,7 @@ if (!isMainThread && (workerData as { saraPager?: boolean } | null)?.saraPager) 
         const info: PagerInfo = { pages: book.pageCount, ...(book.title ? { title: book.title } : {}), outline: book.outline(), bodySize: body, mode: book.doc.mode, warnings: book.warnings };
         return parentPort!.postMessage({ id: m.id, ok: true, value: info });
       }
-      if (!book) throw new ReadError('The document is not open.');
+      if (!book) throw new ReadError(en('The document is not open.'));
       if (m.op === 'page') return parentPort!.postMessage({ id: m.id, ok: true, value: book.pageText(m.i, body) });
       if (m.op === 'image') {
         const im = book.pageImage(m.i);
@@ -65,7 +66,7 @@ export class Pager {
       this.#waiting.delete(r.id);
       clearTimeout(w.timer);
       if (r.ok) w.resolve(r.value);
-      else w.reject(r.readError ? new ReadError(r.message ?? 'She couldn\'t read this page.') : new Error(r.message));
+      else w.reject(r.readError ? new ReadError(r.message ?? en("She couldn't read this page.")) : new Error(r.message));
     });
     const fail = (err: Error) => {
       this.#dead = err;
@@ -75,8 +76,8 @@ export class Pager {
       }
       this.#waiting.clear();
     };
-    this.#w.on('error', (err: Error & { code?: string }) => fail(err.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new ReadError('This page needs more memory to read than she allows.') : new ReadError(`The reader stopped (${err.message}).`)));
-    this.#w.on('exit', (code) => fail(new ReadError(`The reader stopped (code ${code}).`)));
+    this.#w.on('error', (err: Error & { code?: string }) => fail(err.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new ReadError(en('This page needs more memory to read than she allows.')) : new ReadError(enf('The reader stopped ({message}).', { message: err.message }))));
+    this.#w.on('exit', (code) => fail(new ReadError(enf('The reader stopped (code {code}).', { code }))));
   }
 
   static async open(path: string, opts: { memoryMb?: number; bodySize?: number } = {}): Promise<Pager> {
@@ -101,7 +102,7 @@ export class Pager {
       const timer = setTimeout(() => {
         this.#waiting.delete(id);
         // A page that runs too long: the thread is stopped (a new one opens for the next page).
-        this.#dead = new ReadError('This page took too long to read.');
+        this.#dead = new ReadError(en('This page took too long to read.'));
         void this.#w.terminate();
         reject(this.#dead);
       }, ms);
@@ -127,7 +128,7 @@ export class Pager {
   }
 
   async close(): Promise<void> {
-    if (!this.#dead) this.#dead = new ReadError('The reader was closed.');
+    if (!this.#dead) this.#dead = new ReadError(en('The reader was closed.'));
     await this.#w.terminate();
   }
 }

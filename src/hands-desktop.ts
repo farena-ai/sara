@@ -241,6 +241,31 @@ export function readPng(png: Buffer): { w: number; h: number; rgb: Buffer } | un
   return { w, h, rgb };
 }
 
+/**
+ * T162: what a hands device's desktop must offer (the fixture desktop below, and the real Linux desktop in
+ * desktop/linux/desktop.ts, which answers through xdotool / ImageMagick / grim / the portal / ydotool, so its
+ * answers may come later).
+ */
+export interface DesktopHands {
+  readonly screen: { id: string; w: number; h: number; scale: number; primary: boolean };
+  ownOrigin: string;
+  transportSecure: boolean;
+  beginTask(walkAway: boolean): void;
+  endTask(): void;
+  ownerInput(): void;
+  resume(): void;
+  stop(): void;
+  screens(): Record<string, unknown> | Promise<Record<string, unknown>>;
+  list(): Record<string, unknown> | Promise<Record<string, unknown>>;
+  tabs(): Record<string, unknown> | Promise<Record<string, unknown>>;
+  elements(a: Record<string, unknown>): Record<string, unknown> | Promise<Record<string, unknown>>;
+  inspect(op: string, a: Record<string, unknown>): { element?: { role?: string; name?: string; secure?: boolean }; once?: boolean } | Promise<{ element?: { role?: string; name?: string; secure?: boolean }; once?: boolean }>;
+  refreshApproved(a: Record<string, unknown>): void | Promise<void>;
+  act(op: string, a: Record<string, unknown>): Record<string, unknown> | Promise<Record<string, unknown>>;
+  shot(a: Record<string, unknown>): DesktopShot | Promise<DesktopShot>;
+}
+export interface DesktopShot { png: Buffer; w: number; h: number; viewId: string; result: Record<string, unknown> }
+
 // ---------------- the fixture desktop (reference hands, tests, conformance) ----------------
 export interface FixtureElement {
   role: string;
@@ -316,7 +341,7 @@ interface View {
 export const changedWhy = (what: string) => `The page changed while I was about to act (${what}). This is Sara's own safety check on this computer, not the website: look again.`;
 
 /** The fixture desktop: the same rules as the apps, on known windows. */
-export class TestDesktop {
+export class TestDesktop implements DesktopHands {
   readonly screen = { id: 's1', w: 1100, h: 700, scale: 1, primary: true };
   readonly windows: FixtureWindow[];
   readonly extra: string[];

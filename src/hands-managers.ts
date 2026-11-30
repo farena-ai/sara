@@ -32,6 +32,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { loginOrigin } from './hands-logins.ts';
+import { BRAND } from './identity.ts';
 
 export const MANAGERS = [
   { id: 'bitwarden', name: 'Bitwarden', cli: 'bw' },
@@ -399,10 +400,10 @@ export class ManagerSessions {
    * Throws ManagerError for: off, missing, too many prompts, no window to show the prompt in.
    */
   async unlock(id: ManagerId, site: string, signal?: AbortSignal): Promise<boolean> {
-    if (!this.isOn(id)) throw new ManagerError('denied_local', `${managerName(id)} is off for Sara on this computer (the owner turns it on in the Sara app there).`);
+    if (!this.isOn(id)) throw new ManagerError('denied_local', `${managerName(id)} is off for ${BRAND} on this computer (the owner turns it on in the ${BRAND} app there).`);
     if (this.#sessions.has(id)) return true;
     if (!this.opts.prompt) throw new ManagerError('perm_missing', `This computer has no window to show ${managerName(id)}\u2019s own unlock prompt in.`);
-    if (id === 'keepassxc' && !this.opts.keepassDb) throw new ManagerError('not_found', 'No KeePassXC database was chosen for Sara in the Sara app on this computer.');
+    if (id === 'keepassxc' && !this.opts.keepassDb) throw new ManagerError('not_found', `No KeePassXC database was chosen for ${BRAND} in the ${BRAND} app on this computer.`);
     const now = Date.now();
     const recent = (this.#prompts.get(id) ?? []).filter((t) => now - t < 10 * 60_000);
     if (recent.length >= UNLOCK_PROMPTS_PER_10_MIN) throw new ManagerError('rate_limited', `${managerName(id)}\u2019s unlock window was shown ${UNLOCK_PROMPTS_PER_10_MIN} times in 10 minutes: wait a little.`);

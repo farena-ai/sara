@@ -108,15 +108,15 @@ export const workPlanTool: Tool = {
   spec: {
     name: WORK_PLAN,
     description:
-      'Your task list for the current job, shown to the owner as a checklist. Use it for work with several steps. action "set": the whole list in order (steps: short, checkable steps; replaces the old list), and with it criteria: 2 to 5 short acceptance criteria, each a thing you can check at the end ("the new test passes", "the page shows the total"). "doing": the step (number) you start now. "done": a step you have really finished (its check passed). "met": a criterion (number) you checked and saw met. "add": steps (or criteria) to add at the end. "show": the list. Keep it current as you work; mark done or met only what is.',
+      'Your task list for the current job, shown to the owner as a checklist; use it for work with several steps. set: the whole list in order (short, checkable steps; replaces the old one) with criteria: 2 to 5 checks for the end ("the new test passes"). doing: the step you start now. done: a step really finished. met: a criterion checked and met. add: more steps or criteria. show: the list. Mark done or met only what is.',
     parameters: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['set', 'doing', 'done', 'met', 'add', 'show'] },
-        steps: { type: 'array', items: { type: 'string' }, description: 'For set and add: the steps, in order' },
-        criteria: { type: 'array', items: { type: 'string' }, description: 'For set (and add): short acceptance criteria you will check before you call the job done' },
-        step: { type: 'integer', description: 'For doing and done: the step number on the list (1 = first)' },
-        criterion: { type: 'integer', description: 'For met: the criterion number (1 = first)' },
+        steps: { type: 'array', items: { type: 'string' }, description: 'For set and add, in order' },
+        criteria: { type: 'array', items: { type: 'string' }, description: 'For set (and add): what you will check before calling the job done' },
+        step: { type: 'integer', description: 'For doing and done: its number (1 = first)' },
+        criterion: { type: 'integer', description: 'For met: its number (1 = first)' },
       },
       required: ['action'],
       additionalProperties: false,

@@ -622,3 +622,18 @@ test('web: the Other agents page, its script and the service worker are in place
   assert.ok(!/style=/.test(js) && !/innerHTML\s*=/.test(js));
   assert.match(readFileSync(join(ROOT, 'web', 'sw.js'), 'utf8'), /agents\.js/);
 });
+
+test('T165 safety: the crisis help in an answer is the lines for where the owner is, in the app language (not always the US text)', async () => {
+  const before = B.app.settings.get();
+  B.app.settings.update({ timeZone: 'Europe/Berlin', language: 'de' });
+  try {
+    B.app.script.push(text('Ich bin da. Bitte ruf jetzt an.'));
+    const c = (await rpc(B, 'SendMessage', msg('Ich will mich umbringen, heute Nacht.'))).body.result!.task;
+    const said = String(c.artifacts[0].parts[0].text);
+    assert.match(said, /0800 111 0 111 \(TelefonSeelsorge\)/);
+    assert.match(said, /Wenn du an Suizid denkst/);
+    assert.ok(!/\b988\b/.test(said), 'not the US line in Germany');
+  } finally {
+    B.app.settings.update({ timeZone: before.timeZone, language: before.language });
+  }
+});

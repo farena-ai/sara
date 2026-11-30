@@ -8,6 +8,7 @@ import type { DocPart, ReadResult } from './read.ts';
 import { ReadError } from './read.ts';
 import { attr, find, findAll, kid, kids, localName, parseXml, scanXml, StopScan, textOf, type XmlElement } from './xml.ts';
 import type { Zip } from './zip.ts';
+import { en, enf } from '../i18n.ts';
 
 export interface OoxmlOptions {
   signal?: AbortSignal;
@@ -15,7 +16,7 @@ export interface OoxmlOptions {
 }
 
 function checkAbort(signal?: AbortSignal): void {
-  if (signal?.aborted) throw new ReadError('Reading was stopped before it finished.');
+  if (signal?.aborted) throw new ReadError(en('Reading was stopped before it finished.'));
 }
 
 /** The document title from docProps/core.xml, if the author set one. */
@@ -63,7 +64,7 @@ function decodeURIComponentSafe(s: string): string {
 
 function requireXml(zip: Zip, path: string, what: string): XmlElement {
   const xml = zip.text(path);
-  if (xml === undefined) throw new ReadError(`This ${what} file is missing its main content, so it may be damaged.`);
+  if (xml === undefined) throw new ReadError(enf('This {what} file is missing its main content, so it may be damaged.', { what }));
   return parseXml(xml);
 }
 

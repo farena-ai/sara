@@ -7,6 +7,7 @@ import { NOT_IMPORTED } from './store.ts';
 import { GITHUB_VAULT } from './tools/coding.ts';
 import { DEFAULT_VOICE, VOICE_VAULT } from './voice.ts';
 import { routinesFor, ROUTINES_DIR } from './routines.ts';
+import { BRAND } from './identity.ts';
 
 /** Phase 121: any routine on (read from the engines: a briefing, a review, a repeating reminder, a watched repo, a repeat). */
 function anyRoutineOn(app: AppContext): boolean {
@@ -71,7 +72,7 @@ export function checklist(app: AppContext, input: ChecklistInput): { hidden: boo
     { id: 'brain', label: 'Connect a brain', hint: 'The AI model she thinks with: on this computer, in the cloud, or your subscription.', done: brain, open: 'settings:models-default' },
     { id: 'talk', label: 'Say hello', hint: 'Just type: ask her anything, or tell her about your day.', done: talked, open: 'chat' },
     { id: 'yours', label: 'Make Sara your own', hint: 'Her name, personality and look.', done: input.personaCustom || Boolean(app.look?.custom), open: 'settings:her-character' },
-    { id: 'phone', label: 'Put her on your phone', hint: 'Install the app or add her to your home screen, and get notifications.', done: input.pushDevices > 0 || input.devices.some((d) => /Sara app|iPhone|Android/i.test(d)), open: 'settings:co-phone' },
+    { id: 'phone', label: 'Put her on your phone', hint: 'Install the app or add her to your home screen, and get notifications.', done: input.pushDevices > 0 || input.devices.some((d) => new RegExp(`Sara app|${BRAND} app|iPhone|Android`, "i").test(d)), open: 'settings:co-phone' },
     { id: 'voice', label: 'Pick her voice', hint: 'For voice notes, read-aloud and calls.', done: voiceWorks(app), open: 'settings:her-voice' },
     // Phase 121 (BEGIN §4.9): the morning step became *Turn on a routine* (id kept; a briefing still ticks it).
     { id: 'morning', label: 'Turn on a routine', hint: 'A morning briefing, a weekly review, a reminder…', done: Boolean(s.briefing?.enabled) || anyRoutineOn(app), open: 'routines' },

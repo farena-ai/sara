@@ -5,6 +5,7 @@
 // sidecar only means no badges. The source is store/qualified.json in the Sara checkout, curated
 // from the Q-ADDONS records; `sara addons requalify` folds new qualify-addons-native results in.
 import { StoreRefused } from './verify.ts';
+import { BRAND } from '../identity.ts';
 
 export const QUALIFIED_OS = ['windows', 'linux', 'macos'] as const;
 export type QualifiedOs = (typeof QUALIFIED_OS)[number];
@@ -28,7 +29,7 @@ function record(id: string, raw: unknown): QualifiedRecord {
   const x = obj(raw, id);
   for (const k of Object.keys(x)) if (!['version', 'at', 'sara', 'os', 'checks'].includes(k)) bad(`${id}: unknown field ${k.slice(0, 30)}`);
   if (typeof x.version !== 'string' || !VERSION.test(x.version)) bad(`${id}: the version is not valid`);
-  if (typeof x.sara !== 'string' || !VERSION.test(x.sara)) bad(`${id}: the Sara version is not valid`);
+  if (typeof x.sara !== 'string' || !VERSION.test(x.sara)) bad(`${id}: the ${BRAND} version is not valid`);
   if (typeof x.at !== 'string' || !DAY.test(x.at) || Number.isNaN(Date.parse(x.at))) bad(`${id}: the date is not valid`);
   const os: QualifiedRecord['os'] = {};
   for (const [k, v] of Object.entries(obj(x.os, `${id} os`))) {

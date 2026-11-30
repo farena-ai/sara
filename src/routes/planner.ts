@@ -14,6 +14,8 @@ import { channelName, channelOfBuiltin, channelOn, filedCount, roomChip, roomOfC
 import type { Conversation } from '../store.ts';
 import { ReminderScheduler } from '../reminders.ts';
 import { setMention } from '../mentions.ts';
+import { scopeOf } from '../calendar-repeat.ts';
+import { type PlannerAction, plannerScoped, PlannerRepeatError } from '../planner-repeat.ts';
 import { dropProjectHooks, projectHooks, setProjectHooks } from '../project-hooks.ts';
 import { reviewSettings, reviewTime } from '../review.ts';
 import { adultModeOn } from '../settings.ts';
@@ -120,6 +122,15 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
     if (!d) throw new HttpError(400, 'Couldn\'t understand the time "{time}"', { params: { time: String(v) } });
     return d.toISOString();
   }
+  /** T159: one time of a repeating to-do or reminder (`occ`, an instant from its rule) and its scope. */
+  function scoped(pl: PlannerStore, kind: 'task' | 'reminder', id: number, occ: unknown, scope: unknown, action: PlannerAction) {
+    try {
+      return plannerScoped(pl, kind, id, occ, scopeOf(scope), action, app.settings.get().timeZone);
+    } catch (err) {
+      if (err instanceof PlannerRepeatError) throw new HttpError(400, err.message);
+      throw err;
+    }
+  }
   function validPriority(v: unknown): Priority | undefined {
     if (v === undefined || v === null || v === '') return undefined;
     if (!['low', 'normal', 'high'].includes(String(v))) throw new HttpError(400, 'priority must be low, normal or high');
@@ -152,6 +163,8 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
   };
   return async (req, res, method, parts) => {
     const [a, b, c] = parts;
+    /** T159: the `occ` and `scope` of a DELETE (query, since a DELETE here has no body). */
+    const queryOf = () => new URL(req.url ?? '/', 'http://x').searchParams;
     // Phase 14: the phone app's home-screen widget (her face, mood, last message) and its
     // notification check (her messages that arrived on their own, after a given id).
     if (a === 'today' && !b && method === 'GET') {
@@ -237,6 +250,13 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
       const id = Number(b);
       if (b && method === 'PATCH') {
         const body = await readJson(req);
+        // T159: one time of a repeating to-do ("only this one", "this and later ones", "all of them").
+        if (body.occ !== undefined && body.occ !== null && pl.task(id)?.repeat !== 'none' && pl.task(id)?.status === 'open') {
+          const done = body.status === 'done';
+          const r = scoped(pl, 'task', id, body.occ, body.scope, done ? { kind: 'done' } : { kind: 'change', ...(body.title !== undefined ? { title: String(body.title).trim().slice(0, 300) } : {}), ...(body.notes !== undefined ? { notes: String(body.notes) } : {}), ...(body.due !== undefined && body.due !== null && body.due !== '' ? { dueAt: whenOrNull(body.due, 17)! } : {}), ...(body.repeat !== undefined && REPEATS.includes(String(body.repeat) as Repeat) ? { repeat: String(body.repeat) as Repeat } : {}) });
+          app.events?.publish({ type: 'planner', what: 'tasks' });
+          return send(res, 200, { ...(r.item ?? {}), what: r.what, ...(r.made ? { made: r.made } : {}) });
+        }
         const t = pl.updateTask(id, {
           ...(body.title !== undefined ? { title: String(body.title) } : {}),
           ...(body.project !== undefined ? { project: body.project ? String(body.project) : null } : {}),
@@ -250,6 +270,12 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
         return send(res, 200, t);
       }
       if (b && method === 'DELETE') {
+        const q = queryOf();
+        if (q.get('occ') && pl.task(id)?.repeat !== 'none') {
+          const r = scoped(pl, 'task', id, q.get('occ'), q.get('scope'), { kind: 'remove' });
+          app.events?.publish({ type: 'planner', what: 'tasks' });
+          return send(res, 200, { ok: true, what: r.what });
+        }
         if (!pl.deleteTask(id)) throw new HttpError(404, 'Task not found');
         app.events?.publish({ type: 'planner', what: 'tasks' });
         return send(res, 200, { ok: true });
@@ -440,12 +466,24 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
         if (repeat !== undefined && !REPEATS.includes(repeat)) throw new HttpError(400, 'repeat must be one of {list}', { params: { list: REPEATS.join(', ') } });
         const due = body.when === undefined ? undefined : whenOrNull(body.when);
         if (body.when !== undefined && !due) throw new HttpError(400, 'When should the reminder go off?');
+        // T159: one time of a repeating reminder, this and later ones, or all of them.
+        if (body.occ !== undefined && body.occ !== null && pl.reminder(Number(b))?.repeat !== 'none') {
+          const r = scoped(pl, 'reminder', Number(b), body.occ, body.scope, { kind: 'change', ...(text !== undefined ? { title: text } : {}), ...(due ? { dueAt: due } : {}), ...(repeat ? { repeat } : {}) });
+          app.events?.publish({ type: 'planner', what: 'reminders' });
+          return send(res, 200, { ...(r.item ?? {}), what: r.what, ...(r.made ? { made: r.made } : {}) });
+        }
         const r = pl.updateReminder(Number(b), { ...(text !== undefined ? { text } : {}), ...(due ? { dueAt: due } : {}), ...(repeat ? { repeat } : {}) });
         if (!r) throw new HttpError(404, 'No upcoming reminder with that id');
         app.events?.publish({ type: 'planner', what: 'reminders' });
         return send(res, 200, r);
       }
       if (b && method === 'DELETE') {
+        const q = queryOf();
+        if (q.get('occ') && pl.reminder(Number(b))?.repeat !== 'none') {
+          const r = scoped(pl, 'reminder', Number(b), q.get('occ'), q.get('scope'), { kind: 'remove' });
+          app.events?.publish({ type: 'planner', what: 'reminders' });
+          return send(res, 200, { ok: true, what: r.what });
+        }
         if (!pl.cancelReminder(Number(b))) throw new HttpError(404, 'No upcoming reminder with that id');
         app.events?.publish({ type: 'planner', what: 'reminders' });
         return send(res, 200, { ok: true });

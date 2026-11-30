@@ -244,7 +244,7 @@ test('test (quick host): a failing add-on test fails the run', () => {
 test('test --sara: a throwaway in-process Sara installs it through the real PluginManager and runs the same tests', () => {
   const r = cli(['test', ADDON(), '--sara', ROOT]);
   assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /Sara \d+\.\d+\.\d+ \(throwaway, in this process\): installed my-addon/);
+  assert.match(r.out, /\w+ \d+\.\d+\.\d+ \(throwaway, in this process\): installed my-addon/);
   assert.match(r.out, /my_addon__greet \(asks first\)/);
   assert.match(r.out, /# pass 3/);
 });

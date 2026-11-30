@@ -14,6 +14,7 @@ import { openZip, type Zip } from '../library/zip.ts';
 import { cloneEl, element, removeAttr, repack, serializeXml, setAttr, xmlSafe } from './ooxml-edit.ts';
 import { fillPdf } from './pdf-form.ts';
 import { DocError } from './spec.ts';
+import { en, enf } from '../i18n.ts';
 
 export type FillValue = string | number | boolean;
 export type FillItem =
@@ -49,7 +50,7 @@ const cleanValue = (v: unknown): FillValue | undefined => {
   if (v === null || v === undefined) return undefined;
   if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
   if (typeof v === 'boolean') return v;
-  if (typeof v === 'object') throw new DocError('Each value is plain text or a number.');
+  if (typeof v === 'object') throw new DocError(en('Each value is plain text or a number.'));
   const s = xmlSafe(String(v)).slice(0, 4000);
   return s.trim() ? s : undefined;
 };
@@ -79,10 +80,10 @@ export function fillItems(args: Record<string, unknown>): FillItem[] {
     const r = o as Record<string, unknown>;
     if (r.table !== undefined) {
       const table = cleanKey(r.table);
-      if (!table) throw new DocError('A table needs the text of one of its column headers (e.g. "DAY").');
+      if (!table) throw new DocError(en('A table needs the text of one of its column headers (e.g. "DAY").'));
       if (!Array.isArray(r.rows) || !r.rows.length) throw new DocError(`The table "${table}" needs rows, like [{"${table}": "SUNDAY", "START TIME": "2200"}].`);
       const rows = r.rows.map((row) => {
-        if (!row || typeof row !== 'object' || Array.isArray(row)) throw new DocError(`Each row of "${table}" is an object of column: value.`);
+        if (!row || typeof row !== 'object' || Array.isArray(row)) throw new DocError(enf('Each row of "{table}" is an object of column: value.', { table }));
         const clean: Record<string, FillValue> = {};
         for (const [k, v] of Object.entries(row)) {
           const key = cleanKey(k);
@@ -98,7 +99,7 @@ export function fillItems(args: Record<string, unknown>): FillItem[] {
     if (r.cell !== undefined) {
       const cell = cleanKey(r.cell);
       const ref = parseCellRef(cell);
-      if (!ref) throw new DocError(`"${cell}" isn't a cell address (like B3 or Sheet1!B3).`);
+      if (!ref) throw new DocError(enf('"{cell}" isn\'t a cell address (like B3 or Sheet1!B3).', { cell }));
       if (value !== undefined) out.push({ kind: 'cell', cell, value, ...sheetOf(r) });
       return;
     }
@@ -119,7 +120,7 @@ export function fillItems(args: Record<string, unknown>): FillItem[] {
   if (Array.isArray(args.tables)) args.tables.forEach(one);
   const count = out.reduce((n, it) => n + (it.kind === 'table' ? it.rows.reduce((m, r) => m + Math.max(0, Object.keys(r).length - 1), 0) : 1), 0);
   if (!count) throw new DocError('Say what to fill in: values like {"EMPLOYEE NAME": "Kent"}, cells like {"cell": "B3", "value": 8}, or tables like {"table": "DAY", "rows": [{"DAY": "SUNDAY", "START TIME": "2200"}]}.');
-  if (count > MAX_FIELDS) throw new DocError(`That's more than ${MAX_FIELDS} fields at once; fill it in parts.`);
+  if (count > MAX_FIELDS) throw new DocError(enf("That's more than {MAX_FIELDS} fields at once; fill it in parts.", { MAX_FIELDS }));
   return out;
 }
 
@@ -144,7 +145,7 @@ export function fillFile(name: string, bytes: Buffer, items: FillItem[]): FillRe
   const zip = openZip(bytes);
   if (ext === 'xlsx' || (!ext && zip.has('xl/workbook.xml'))) return fillXlsx(bytes, items);
   if (ext === 'docx' || (!ext && zip.has('word/document.xml'))) return fillDocx(bytes, items);
-  throw new DocError('She can fill in Excel (.xlsx), Word (.docx) and PDF forms.');
+  throw new DocError(en('She can fill in Excel (.xlsx), Word (.docx) and PDF forms.'));
 }
 
 // ---------------------------------------------------------------- Excel
@@ -294,7 +295,7 @@ class XBook {
     this.zip = zip;
     this.wbPath = zip.has('xl/workbook.xml') ? 'xl/workbook.xml' : ([...zip.entries.keys()].find((k) => /^xl\/workbook[^/]*\.xml$/i.test(k)) ?? 'xl/workbook.xml');
     const wbXml = zip.text(this.wbPath);
-    if (!wbXml) throw new DocError('This Excel file is missing its workbook, so it may be damaged.');
+    if (!wbXml) throw new DocError(en('This Excel file is missing its workbook, so it may be damaged.'));
     this.wb = parseXml(wbXml);
     const rels = readRels(zip, this.wbPath);
     let sst: string | undefined;
@@ -324,7 +325,7 @@ class XBook {
       if (!target || !xml) continue;
       this.sheets.push(new XSheet(attr(s, 'name') ?? 'Sheet', target, parseXml(xml)));
     }
-    if (!this.sheets.length) throw new DocError('This Excel file has no sheets with cells to fill.');
+    if (!this.sheets.length) throw new DocError(en('This Excel file has no sheets with cells to fill.'));
   }
 
   text(c: XCell | undefined): string {
@@ -647,11 +648,11 @@ export function fillDocx(bytes: Buffer, items: FillItem[]): FillResult {
   const m = ct ? /PartName="\/?([^"]+)"[^>]*ContentType="application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.(?:document|template)\.main\+xml/.exec(ct) : null;
   if (m && zip.has(m[1])) main = m[1];
   const xml = zip.text(main);
-  if (!xml) throw new DocError('This Word file is missing its main content, so it may be damaged.');
+  if (!xml) throw new DocError(en('This Word file is missing its main content, so it may be damaged.'));
   const root = parseXml(xml);
   const docEl = find(root, 'document');
   const body = find(docEl, 'body');
-  if (!docEl || !body) throw new DocError('This Word file has no body to fill.');
+  if (!docEl || !body) throw new DocError(en('This Word file has no body to fill.'));
   const W = docEl.name.includes(':') ? docEl.name.slice(0, docEl.name.indexOf(':') + 1) : '';
   const isW = (el: XmlElement, local: string) => el.local === local && el.name === `${W}${local}`;
   const all = (el: XmlElement, local: string) => findAll(el, local).filter((x) => isW(x, local));

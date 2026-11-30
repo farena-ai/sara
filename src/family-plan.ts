@@ -255,7 +255,7 @@ const localStart = (iso: string, allDay: boolean, tz?: string) => {
 };
 /** An iCal file's events for the next year (repeats expanded), in the household's local time. */
 export function eventsFromIcs(ics: string, now: Date, tz?: string): FoundEvent[] {
-  const evs = linkEvents(ics, 'import', new Date(now.getTime() - 86_400_000), new Date(now.getTime() + 366 * 86_400_000), 300);
+  const evs = linkEvents(ics, 'import', new Date(now.getTime() - 86_400_000), new Date(now.getTime() + 366 * 86_400_000), 300, tz);
   return evs.map((e) => ({ title: clip(e.title, 80) || 'Event', start: localStart(e.start, e.allDay, tz), ...(e.end ? { end: localStart(e.end, e.allDay, tz) } : {}), allDay: e.allDay, uid: e.id }));
 }
 

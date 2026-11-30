@@ -3,7 +3,7 @@
 Skills teach Sara how to do a kind of job your way: "review a pull request", "write the weekly
 review", "plan a trip". Each skill is a folder with a `SKILL.md` file (the open
 [Agent Skills](https://agentskills.io/specification) format), so skills written for other agents
-work in Sara too.
+work in Noetrel too.
 
 ## Where to find them
 

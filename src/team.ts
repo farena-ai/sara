@@ -4,7 +4,7 @@
 // only what the receipts show. Helpers are not companions: no persona, no relationship, just a
 // named role with its own model (Phase 38 jobs), tools and the same sandbox and approvals.
 import { retryingStream } from './providers/retry.ts';
-import { gitAuthorName } from './identity.ts';
+import { BRAND, gitAuthorName } from './identity.ts';
 import { captureToolScope, assertCurrentScope, assertToolAdmission, ToolAdmissionError, type ToolScope } from './tool-admission.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
@@ -909,7 +909,7 @@ export class TeamManager {
         `**Task:** ${clip(task.goal, 1500)}`,
         `**What the team did:**\n${done.map((s) => `- ${byId.get(s.helper)?.name ?? s.helper}: ${s.title}`).join('\n')}`,
         testRun ? `**Tests:** \`${clip(String(testRun.args.command ?? ''), 120)}\` → ${/^\[(exit code \w+)/.exec(testRun.output)?.[1] ?? testRun.status}` : '',
-        `Made by ${app.persona.name}'s team in Sara (team task #${task.id}).`,
+        `Made by ${app.persona.name}'s team in ${BRAND} (team task #${task.id}).`,
       ]
         .filter(Boolean)
         .join('\n\n');

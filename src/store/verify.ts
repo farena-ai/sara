@@ -8,6 +8,7 @@ import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto
 import { fromZip, hashFiles, stripTop, type PackageFile, type PackageLimits } from '../packages.ts';
 import { parseIndex, type StoreIndex, type StoreVersion } from './format.ts';
 import { STORE_KEYS } from './keys.ts';
+import { BRAND } from '../identity.ts';
 
 /** A new index may be at most this far past its expiry and still be taken (then browse only). */
 export const EXPIRED_GRACE_MS = 24 * 3600_000;
@@ -75,7 +76,7 @@ export function signatureOk(bytes: Uint8Array, sigRaw: Uint8Array | string, keys
   const { key, sig } = parseSig(sigRaw);
   if (revoked.includes(key)) throw new StoreRefused('revoked', `The store list was signed with a key that was withdrawn (${key}).`);
   const raw = Object.hasOwn(keys, key) ? keys[key] : undefined;
-  if (!raw) throw new StoreRefused('unknown-key', `The store list was signed with a key this Sara doesn't know (${key}).`);
+  if (!raw) throw new StoreRefused('unknown-key', `The store list was signed with a key this ${BRAND} server doesn't know (${key}).`);
   if (!verify(null, bytes, publicKey(raw), sig)) throw new StoreRefused('signature', "The store list's signature doesn't match.");
   return { key };
 }

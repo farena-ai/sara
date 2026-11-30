@@ -47,10 +47,10 @@ import { findBrowser, pageAgentCall, type BrowserInfo } from './browser.ts';
 import { CdpClient, type CdpEvent } from './cdp.ts';
 import { HANDS_OPS, HANDS_PROTOCOL, packBinary, parseBinary } from './hands.ts';
 import { DesktopConsent, type DesktopPrompt } from './hands-desktop-consent.ts';
-import { CU5_OPS, CU6_OPS, DESKTOP_INPUT_OPS, TAB_OPS, TAB_SWITCH_OPS, TestDesktop } from './hands-desktop.ts';
+import { CU5_OPS, CU6_OPS, DESKTOP_INPUT_OPS, TAB_OPS, TAB_SWITCH_OPS, TestDesktop, type DesktopHands } from './hands-desktop.ts';
 import { FILE_OPS, FileRuleError, listFiles, readTextFile, type FileAreas, type FileScope } from './hands-files.ts';
 import { applyAllowed, applyCardText, CheckupError, CU7_OPS, TestSystem, type CheckData } from './hands-checkup.ts';
-import { DEFAULT_IDENTITY } from './identity.ts';
+import { BRAND, DEFAULT_IDENTITY } from './identity.ts';
 import { CAUGHT_KEEP_MS, cleanLoginName, defaultLoginName, LoginError, loginOrigin, SAVE_LOGIN_WARNING, siteMatches, TestVault, type ConsentAnswer, type ConsentRequest } from './hands-logins.ts';
 import { RUN_OPS, RUN_OPS_SET, RunDevice, RunRuleError, type RunDeviceOptions } from './hands-run.ts';
 import { managerName, ManagerError, MANAGER_IDS, type ManagerId, type ManagerSessions } from './hands-managers.ts';
@@ -90,9 +90,9 @@ export function addressAllowed(raw: string, serverOrigin: string): { ok: true; u
     return { ok: false, why: 'That is not a web address.' };
   }
   if (u.href === 'about:blank') return { ok: true, url: u };
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, why: `The Sara browser doesn't open ${u.protocol} addresses.` };
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, why: `The ${BRAND} browser doesn't open ${u.protocol} addresses.` };
   if (u.username || u.password) return { ok: false, why: 'Addresses with a user name or password are not opened.' };
-  if (serverOrigin && u.origin === serverOrigin && !/^\/preview\/[0-9a-f]{32}(\/|$)/.test(u.pathname)) return { ok: false, why: "Sara's own server is never opened in the Sara browser." };
+  if (serverOrigin && u.origin === serverOrigin && !/^\/preview\/[0-9a-f]{32}(\/|$)/.test(u.pathname)) return { ok: false, why: `${BRAND}'s own server is never opened in the ${BRAND} browser.` };
   return { ok: true, url: u };
 }
 
@@ -301,7 +301,7 @@ export class SaraBrowser {
   countOpen(): void {
     const now = Date.now();
     while (this.#opens.length && now - this.#opens[0] > 60_000) this.#opens.shift();
-    if (this.#opens.length >= 20) throw new OpError('rate_limited', 'At most 20 pages a minute in the Sara browser.');
+    if (this.#opens.length >= 20) throw new OpError('rate_limited', `At most 20 pages a minute in the ${BRAND} browser.`);
     this.#opens.push(now);
   }
 
@@ -350,7 +350,7 @@ export class SaraBrowser {
         const url = String((p.request as { url?: string })?.url ?? '');
         const ok = addressAllowed(url, this.serverOrigin).ok && (!this.addressCheck || this.addressCheck(url));
         void this.cdp!.send(ok ? 'Fetch.continueRequest' : 'Fetch.failRequest', ok ? { requestId: p.requestId } : { requestId: p.requestId, errorReason: 'BlockedByClient' }, t.sessionId).catch(() => {});
-        if (!ok) this.#log(t, { kind: 'network', method: 'GET', url: short(url), error: 'blocked by the Sara browser (Sara\u2019s own server)', type: String((p as { resourceType?: string }).resourceType ?? '') });
+        if (!ok) this.#log(t, { kind: 'network', method: 'GET', url: short(url), error: `blocked by the ${BRAND} browser (${BRAND}\u2019s own server)`, type: String((p as { resourceType?: string }).resourceType ?? '') });
         return;
       }
       case 'Page.javascriptDialogOpening': {
@@ -512,7 +512,7 @@ export interface HandsRefOptions {
   /** Tests: an older app without d.tabs (the server falls back to the window titles). */
   noTabs?: boolean;
   /** Phase 92: a desktop to look at (the fixture desktop: known windows, a fixture KeePass, Sara's own window). */
-  desktop?: TestDesktop;
+  desktop?: DesktopHands;
   /** Phase 88/93: "When you move the mouse": pause Sara (default) or let her keep control. */
   takeover?: 'pause' | 'keep';
   /** Phase 88: Downloads/Sara (a temporary folder when not given). */
@@ -774,7 +774,7 @@ export class HandsRef {
     if ((this.opts.takeover ?? 'pause') !== 'keep') this.opts.desktop?.ownerInput();
     if ((this.opts.takeover ?? 'pause') === 'keep' || this.paused) return;
     this.paused = true;
-    for (const [id, ac] of this.#running) if (this.#acting.has(id)) ac.abort(new OpError('takeover', 'Paused: the owner took over the Sara browser.'));
+    for (const [id, ac] of this.#running) if (this.#acting.has(id)) ac.abort(new OpError('takeover', `Paused: the owner took over the ${BRAND} browser.`));
     this.badge = 'Paused: you\u2019re in control';
     this.ws?.send(JSON.stringify({ t: 'ev', kind: 'takeover' }));
   }
@@ -796,7 +796,7 @@ export class HandsRef {
     const now = Date.now();
     while (this.#inputs.length && now - this.#inputs[0] > 60_000) this.#inputs.shift();
     const lastSecond = this.#inputs.filter((x) => now - x < 1000).length;
-    if (lastSecond >= INPUT_LIMITS.perSecond || this.#inputs.length >= INPUT_LIMITS.perMinute) throw new OpError('rate_limited', `At most ${INPUT_LIMITS.perSecond} actions a second and ${INPUT_LIMITS.perMinute} a minute in the Sara browser.`);
+    if (lastSecond >= INPUT_LIMITS.perSecond || this.#inputs.length >= INPUT_LIMITS.perMinute) throw new OpError('rate_limited', `At most ${INPUT_LIMITS.perSecond} actions a second and ${INPUT_LIMITS.perMinute} a minute in the ${BRAND} browser.`);
     this.#inputs.push(now);
   }
 
@@ -889,7 +889,7 @@ export class HandsRef {
       // 3.4.x: the person's own files only with "Files" on here (read only).
       if (op.startsWith('f.') && this.opts.optIn?.files !== true) throw new OpError('denied_local', '"Files" is off on this computer.');
       if (INPUT_OPS.has(op) || DESKTOP_INPUT.has(op) || op === 's.apply') {
-        if (this.paused) throw new OpError('takeover', 'Paused: the owner took over the Sara browser. Nothing acts until they press Resume.');
+        if (this.paused) throw new OpError('takeover', `Paused: the owner took over the ${BRAND} browser. Nothing acts until they press Resume.`);
         this.#countInput();
       }
       const args = (m.args && typeof m.args === 'object' ? m.args : {}) as Record<string, unknown>;
@@ -1148,7 +1148,7 @@ export class HandsRef {
     const b = this.browser;
     const t = b.tab(a.tab);
     const site = loginOrigin((await b.info2(t)).url);
-    if (!site) throw new OpError('not_found', 'Open the site\u2019s sign-in page in the Sara browser first: a login is saved for the site that is open.');
+    if (!site) throw new OpError('not_found', `Open the site\u2019s sign-in page in the ${BRAND} browser first: a login is saved for the site that is open.`);
     if (!this.opts.consent) throw new OpError('perm_missing', 'This computer has no window to save a login with.');
     const c = b.caught && b.caught.origin === site && Date.now() - b.caught.at < CAUGHT_KEEP_MS ? b.caught : undefined;
     const name = cleanLoginName(a.name) || defaultLoginName(site);
@@ -1296,24 +1296,24 @@ export class HandsRef {
   async #desktop(ws: WsConnection, id: string, op: string, a: Record<string, unknown>): Promise<Record<string, unknown>> {
     const dt = this.opts.desktop!;
     try {
-      if (op === 'd.screens') return dt.screens();
-      if (op === 'd.windows') return dt.list();
-      if (op === 'd.tabs') return dt.tabs();
-      if (op === 'd.elements') return dt.elements(a);
+      if (op === 'd.screens') return await dt.screens();
+      if (op === 'd.windows') return await dt.list();
+      if (op === 'd.tabs') return await dt.tabs();
+      if (op === 'd.elements') return await dt.elements(a);
       if (DESKTOP_INPUT.has(op)) {
         const signal = this.#running.get(id)?.signal;
         if (!signal) throw new OpError('stopped', 'The desktop request was cancelled.');
         const act = async () => {
           if (signal.aborted) throw new OpError('stopped', 'The queued desktop request was cancelled.');
-          const target = dt.inspect(op, a);
+          const target = await dt.inspect(op, a);
           dt.beginTask(this.opts.walkAway === true);
           const prompt = { op, forceOnce: a.forceOnce === true || a.approvalLevel === 'ask' || target.once === true, task: String(a.task ?? ''), target: { role: target.element?.role ?? (op === 'd.tabswitch' ? 'tab' : undefined), name: target.element?.name ?? (op === 'd.tabswitch' ? String(a.title ?? '') : String(a.app ?? '')), secret: target.element?.secure }, ...(typeof a.text === 'string' ? { text: a.text } : {}), ...(op === 'd.type' && typeof a.review === 'string' && a.review ? { review: a.review } : {}), ...(typeof a.allowAll === 'string' && a.allowAll ? { allowAll: a.allowAll.slice(0, 160), allowAllMs: Number(a.allowAllMs) || 0 } : {}) };
           const ok = await this.desktopConsent.allow(prompt, this.opts.desktopConsent, signal);
           if (signal?.aborted) throw new OpError('stopped', 'Stopped.');
           this.ws?.send(JSON.stringify({ t: 'ev', kind: 'local_approval', op, allowed: ok }));
           if (!ok) throw new OpError('denied_local', 'The person at this computer did not approve that action.');
-          if (op !== 'd.launch' && op !== 'd.tabswitch') dt.refreshApproved(a);
-          const result = dt.act(op, a); // Re-check after the person answers; never trust the earlier inspection.
+          if (op !== 'd.launch' && op !== 'd.tabswitch') await dt.refreshApproved(a);
+          const result = await dt.act(op, a); // Re-check after the person answers; never trust the earlier inspection.
           this.#localLog(op, String(a.task ?? ''), String(target.element?.name ?? a.app ?? ''));
           return result;
         };
@@ -1321,7 +1321,7 @@ export class HandsRef {
         this.#desktopQueue = next.catch(() => {});
         return await next;
       }
-      const s = dt.shot(a);
+      const s = await dt.shot(a);
       this.#image(ws, { id, kind: 'shot', mime: 'image/png', w: s.w, h: s.h, viewId: s.viewId }, s.png);
       this.#localLog(op, 'looked at the screen', String(a.window ?? 'screen'));
       return s.result;
@@ -1466,7 +1466,7 @@ export class HandsRef {
           const h = (await b.cdp!.send('Page.getNavigationHistory', {}, t.sessionId)) as { currentIndex: number; entries: { id: number; url: string }[] };
           const e = h.entries[h.currentIndex + (action === 'back' ? -1 : 1)];
           if (!e) throw new OpError('not_found', `There is no page to go ${action} to.`);
-          if (!addressAllowed(e.url, b.serverOrigin).ok) throw new OpError('denied_local', "That page isn't opened in the Sara browser.");
+          if (!addressAllowed(e.url, b.serverOrigin).ok) throw new OpError('denied_local', `That page isn't opened in the ${BRAND} browser.`);
           await b.waitLoad(t, () => b.cdp!.send('Page.navigateToHistoryEntry', { entryId: e.id }, t.sessionId), 15_000);
         } else throw new OpError('unsupported', 'action: back, forward or reload.');
         const info = await b.info2(t);

@@ -32,6 +32,7 @@ import { parseAnswer } from './mapping.ts';
 import type { Staging } from './staging.ts';
 import { unsafeLine } from './text.ts';
 import { en, fill } from '../i18n.ts';
+import { BRAND } from '../identity.ts';
 
 /** Where each kind of old agent keeps its hooks and plugins inside the bundle. */
 export const CODE_ROOTS: Record<'hermes' | 'openclaw' | 'custom', { hooks: string[]; plugins: string[] }> = {
@@ -103,7 +104,7 @@ export class Translations {
       p.reach = ok ? 'yes' : 'no';
       if (!ok) {
         p.mode = 'info';
-        p.why = "That address is the old machine's own (or Sara's server can't reach it). Set up Ollama where Sara runs, or give its address in Settings → Models & usage.";
+        p.why = `That address is the old machine's own (or the ${BRAND} server can't reach it). Set up Ollama where ${BRAND} runs, or give its address in Settings → Models & usage.`;
       }
     }
     this.#d.staging.setMeta('configKeys', trees.reduce((n, t) => n + (t.tree ? keyPaths(t.tree).length : (t.keys?.length ?? 0)), 0));
@@ -351,11 +352,11 @@ export function applyTranslations(app: AppContext, config: Proposal[], code: Cod
       continue;
     }
     if (t.type === 'rebuild') {
-      r.needsYou.push(line('rebuild', `${label} → a rebuild plan: ${c.summary} Press "Rebuild as a Sara plugin" to start a coding task you approve.`, { examples: [c.folder], ref: c.key } as Partial<ReportLine>));
+      r.needsYou.push(line('rebuild', `${label} → a rebuild plan: ${c.summary} Press "Rebuild as a ${BRAND} plugin" to start a coding task you approve.`, { examples: [c.folder], ref: c.key } as Partial<ReportLine>));
       continue;
     }
     if (t.type === 'left') {
-      r.leftBehind.push(line('code-left', `${label}: ${t.why ?? t.feature ?? 'not needed in Sara'}`, { examples: [c.folder] }));
+      r.leftBehind.push(line('code-left', `${label}: ${t.why ?? t.feature ?? `not needed in ${BRAND}`}`, { examples: [c.folder] }));
       continue;
     }
     if (c.state !== 'confirmed') {

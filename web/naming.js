@@ -84,7 +84,8 @@ export const translateOnly = (s, pronouns = 'she') => withBrand(selectPronoun(tr
 const render = (s) => (lang === 'en' ? personalize(s, identity) : personalizeTranslation(s, translate(s), identity, lang));
 // Text that names pronouns as choices ("she / her" in a pronoun picker): translated, never personalized.
 const NONAME = '[data-noname]';
-const renderFor = (el, s) => (el?.closest?.(NONAME) ? withBrand(translate(s)) : render(s));
+// T158: a pronoun choice there reads as written for "she" (never the raw {p, select} text).
+const renderFor = (el, s) => (el?.closest?.(NONAME) ? withBrand(selectPronoun(translate(s), 'she')) : render(s));
 const needsWork = (s) => NAME_RE.test(s) || (lang !== 'en' && Boolean(dict[norm(s)]));
 
 // `safe`: called from walk(), whose tree walker already skips raw subtrees (no closest() per node:

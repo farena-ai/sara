@@ -17,6 +17,7 @@ import { LineSplitter, spawnSpec } from '../src/plugins/runtime.ts';
 import { SAFETY_BOUNDARIES } from '../src/persona.ts';
 import { CRISIS_RESOURCES, MINOR_BLOCK_REPLY } from '../src/safety.ts';
 import { call, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const EX = join(ROOT, 'examples', 'plugins');
 const HOSTILE = join(ROOT, 'test', 'fixtures', 'plugins', 'hostile');
@@ -37,7 +38,7 @@ test('manifest: unknown permission, missing tip, IP-literal host, bad semver, sa
     [base({ permissions: { network: ['printer.local'] } }), /private or local/],
     [base({ permissions: { network: ['localhost'] } }), /isn't a host name|private/],
     [base({ version: '1.2' }), /semantic version/],
-    [base({ sara: '>=9.0.0' }), /needs Sara >=9\.0\.0; this server runs 2\.31\.0/],
+    [base({ sara: '>=9.0.0' }), new RegExp(`needs ${BRAND} >=9\\.0\\.0; this server runs 2\\.31\\.0`)],
     [base({ permissions: { hooks: ['turn.during'] } }), /Unknown hook "turn\.during"/],
     [base({ extra: 1 }), /Unknown field "extra"/],
     [base({ main: '../evil.mjs' }), /main must be/],

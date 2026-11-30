@@ -13,7 +13,7 @@ const web = (f: string) => readFileSync(join(ROOT, 'web', f), 'utf8');
 test('Leftover 2: a command the person stopped reads "Stopped", not "Didn\'t work"', () => {
   // The server's own words for a stopped command (src/tool-call.ts), for the owner or by name.
   const chat = readFileSync(join(ROOT, 'src', 'tool-call.ts'), 'utf8');
-  assert.match(chat, /stopped this command before it finished\.\\n\$\{output\}/);
+  assert.match(chat, /stopped this command before it finished\.\\n\$\{st\.output\}/);
   assert.equal(stoppedByPerson({ status: 'error', output: 'The owner stopped this command before it finished.\nExit code 130' }), true);
   assert.equal(stoppedByPerson({ status: 'error', output: 'Alex stopped this command before it finished.\n' }), true);
   assert.equal(stoppedByPerson({ status: 'error', stopped: true, output: '' }), true);

@@ -41,7 +41,7 @@ import { BROWSER_APP, browserLabel, browserTabs, desktopItems, desktopWindows, m
 import { cleanRelPath, fileEntries, fileRootsOf, FileRuleError, matchRoot, rootLabel } from '../hands-files.ts';
 /** 3.5.x: "Desktop, Documents, Downloads and Projects" (the allowed places by name; never paths). */
 const rootsText = (roots: readonly string[]): string => { const l = roots.map((r) => (r === 'home' ? 'their whole user folder ("home")' : rootLabel(r))); return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] ?? 'no folders'; };
-import { personalize, toIdentity } from '../identity.ts';
+import { BRAND, personalize, toIdentity } from '../identity.ts';
 import { APPS_PAGE } from '../cards.ts';
 import { TunnelError } from '../tunnel.ts';
 import { APPLY_KINDS, buildReport, CHECKS, checkupData, orderHints, reportCard, reportText, TEMP_MIN_AGE_DAYS, type CheckName, type CheckupReport } from '../hands-checkup.ts';
@@ -116,7 +116,7 @@ export function createComputerTools(app: AppContext): Tool[] {
   /** A computer's own message: only its words for her browser and switch get the name ("turn on Sara" in a Mac's System Settings is the app). */
   const namedDevice = (text: string): string => text.replace(/\b[Tt]he Sara browser\b/g, BR()).replace(/\bLet Sara use this computer\b/g, `Let ${NAME()} use this computer`);
   /** The Sara app on a computer, when it is older than what a feature needs: how to update it. */
-  const updateHow = (d: HandsDeviceView) => `update the Sara app on ${nameOf(d)} to Sara ${SERVER_VERSION() || 'the latest version'} or later (download it from ${APPS_PAGE} and install it over the old one: it keeps its settings)`;
+  const updateHow = (d: HandsDeviceView) => `update the ${BRAND} app on ${nameOf(d)} to ${BRAND} ${SERVER_VERSION() || 'the latest version'} or later (download it from ${APPS_PAGE} and install it over the old one: it keeps its settings)`;
   const isMac = (d: HandsDeviceView) => /mac/i.test(`${d.os ?? ''} ${d.app ?? ''}`);
   const on = () => Boolean(hub() && hub()!.allowed());
   const anyOnline = () => on() && hub()!.devices().some((d) => d.connected && d.optIn?.browser);
@@ -195,7 +195,7 @@ export function createComputerTools(app: AppContext): Tool[] {
     if (!list.length) throw new ToolError(`No connected computer is called "${want}". Connected: ${online.map((d) => `"${nameOf(d)}"`).join(', ')}.`);
     if (list.length > 1) throw new ToolError(`Several computers are connected: ${list.map((d) => `"${nameOf(d)}"`).join(', ')}. Say which with "computer".`);
     const d = list[0];
-    if (!d.optIn?.browser) throw new ToolError(`"Let ${NAME()} use this computer" is off on ${nameOf(d)}. Only the owner can switch it on, in the Sara app there.`);
+    if (!d.optIn?.browser) throw new ToolError(`"Let ${NAME()} use this computer" is off on ${nameOf(d)}. Only the owner can switch it on, in the ${BRAND} app there.`);
     return d;
   };
 
@@ -264,7 +264,7 @@ export function createComputerTools(app: AppContext): Tool[] {
     defaultPermission: 'auto',
     spec: {
       name: 'pc_devices',
-      description: "Which of the owner's computers let you use them (the Sara app with \"Let Sara use this computer\" on): connected or not, what you may do there (your own browser window; the owner's own browser tabs, screen and files when they switched those on), and whether pictures may go to your model. Call it before using a computer, and when the owner asks you to use theirs, look at their tabs, screen or files.",
+      description: "Which of the owner's computers let you use them (the " + BRAND + " app with \"Let Sara use this computer\" on): connected or not, what you may do there (your own browser window; the owner's own browser tabs, screen and files when they switched those on), and whether pictures may go to your model. Call it before using a computer, and when the owner asks you to use theirs, look at their tabs, screen or files.",
       parameters: obj({}),
     },
     isAvailable: on,
@@ -276,7 +276,7 @@ export function createComputerTools(app: AppContext): Tool[] {
         // A computer that tries but can't get through: the web server in front of Sara blocks it.
         const blocked = list.filter((d) => d.blocked?.why === 'proxy');
         if (blocked.length) return `${NO_COMPUTER} ${blocked.map((d) => `"${nameOf(d)}"`).join(', ')} ${blocked.length > 1 ? 'are' : 'is'} signed in and trying to connect right now, but it can't get through. ${PROXY_BLOCKED_MESSAGE} Tell the owner exactly this in plain words (the chat shows them a card with the fix): nothing on their computer needs changing and the switch there is already on.`;
-        return `${NO_COMPUTER} If the owner already has the Sara app on that computer: open it there, check it is signed in to this ${NAME()}, then Settings \u2192 Computer use \u2192 switch on "Let ${NAME()} use this computer". The app then says "Connected: ${NAME()} can use this computer" within seconds (or says in plain words why not), and they can ask you again. Without the app, they install the Sara app for Windows or Mac first (the chat shows them a card with both: Connect it, and the download link). Phones can watch and stop you but can't be driven. Meanwhile you can test web apps in your own testing browser on the server (browser_open), or they can send you a screenshot.${list.length ? ` Signed in but not connected now: ${list.map((d) => `"${nameOf(d)}"`).join(', ')} (the app there is closed, asleep or offline, or the switch is off there).` : ''}`;
+        return `${NO_COMPUTER} If the owner already has the ${BRAND} app on that computer: open it there, check it is signed in to this ${NAME()}, then Settings \u2192 Computer use \u2192 switch on "Let ${NAME()} use this computer". The app then says "Connected: ${NAME()} can use this computer" within seconds (or says in plain words why not), and they can ask you again. Without the app, they install the ${BRAND} app for Windows or Mac first (the chat shows them a card with both: Connect it, and the download link). Phones can watch and stop you but can't be driven. Meanwhile you can test web apps in your own testing browser on the server (browser_open), or they can send you a screenshot.${list.length ? ` Signed in but not connected now: ${list.map((d) => `"${nameOf(d)}"`).join(', ')} (the app there is closed, asleep or offline, or the switch is off there).` : ''}`;
       }
       const lines = online.map((d) => {
         const bits: string[] = [];
@@ -287,15 +287,15 @@ export function createComputerTools(app: AppContext): Tool[] {
         if (managersOn(d).length) bits.push(`the owner's password managers there: ${managersOn(d).map((m) => `${m.name} (${m.state})`).join(', ')}`);
         if (d.ops?.includes('d.shot')) {
           if (d.optIn?.desktop) bits.push(`the owner's own screen, windows and browser tabs: you may look (pc_my_tabs for their open tabs, pc_windows, pc_look) and act in their apps and browser windows with pc_click, pc_type, pc_keys, pc_scroll, pc_drag (the owner approves on that computer)${d.perms && d.perms.capture === false ? ' but screen pictures are not allowed there yet (Screen Recording permission)' : ''}${d.perms && d.perms.ax === false ? '; element lists need the Accessibility permission there' : ''}`);
-          else bits.push(`"The whole screen" is off there, so the owner's own browser tabs, windows and screen are not visible to you (only ${BR()}); the owner can switch it on in the Sara app there (Settings \u2192 Computer use)`);
+          else bits.push(`"The whole screen" is off there, so the owner's own browser tabs, windows and screen are not visible to you (only ${BR()}); the owner can switch it on in the ${BRAND} app there (Settings \u2192 Computer use)`);
         }
         // 3.5 (PC tools): commands there (src/tools/pc-run.ts).
-        if (d.ops?.includes('c.run')) bits.push(d.optIn?.run ? `you may run ${isMac(d) ? 'zsh' : 'PowerShell or cmd'} commands there and open things (pc_run, pc_open; the owner approves each on that computer${d.runReadOnly ? ', except simple read-only commands' : ''})` : `"Let ${NAME()} run commands on this computer" is off there (they can switch it on in the Sara app there: Settings \u2192 Computer use)`);
+        if (d.ops?.includes('c.run')) bits.push(d.optIn?.run ? `you may run ${isMac(d) ? 'zsh' : 'PowerShell or cmd'} commands there and open things (pc_run, pc_open; the owner approves each on that computer${d.runReadOnly ? ', except simple read-only commands' : ''})` : `"Let ${NAME()} run commands on this computer" is off there (they can switch it on in the ${BRAND} app there: Settings \u2192 Computer use)`);
         const roots = fileRootsOf(d.fileRoots);
-        if (d.ops?.includes('f.list')) bits.push(d.optIn?.files ? `the owner's own files: you may list and read (never change) ${rootsText(roots)} (pc_files)` : `"Files" is off there (the owner's own files; they can switch it on in the Sara app there: Settings \u2192 Computer use \u2192 Files)`);
+        if (d.ops?.includes('f.list')) bits.push(d.optIn?.files ? `the owner's own files: you may list and read (never change) ${rootsText(roots)} (pc_files)` : `"Files" is off there (the owner's own files; they can switch it on in the ${BRAND} app there: Settings \u2192 Computer use \u2192 Files)`);
         const missing = [d.ops?.includes('d.shot') && !d.ops?.includes('d.tabs') ? 'see every open tab of their own browsers' : '', !d.ops?.includes('f.list') ? 'read their files' : ''].filter(Boolean);
-        if (d.optIn?.tabs === false && d.ops?.includes('d.tabs')) bits.push(`"Let ${NAME()} see my tabs" is off there, so their own browser tabs are not listed (they can switch it on in the Sara app there: Settings \u2192 Computer use)`);
-        if (missing.length && (/windows/i.test(d.app ?? '') || isMac(d))) bits.push(`this Sara app is older (${d.app}): to let you ${missing.join(' and ')}, the owner needs to ${updateHow(d)}. Tell them that in plain words when they ask for it`);
+        if (d.optIn?.tabs === false && d.ops?.includes('d.tabs')) bits.push(`"Let ${NAME()} see my tabs" is off there, so their own browser tabs are not listed (they can switch it on in the ${BRAND} app there: Settings \u2192 Computer use)`);
+        if (missing.length && (/windows/i.test(d.app ?? '') || isMac(d))) bits.push(`this ${BRAND} app is older (${d.app}): to let you ${missing.join(' and ')}, the owner needs to ${updateHow(d)}. Tell them that in plain words when they ask for it`);
         if (d.busy) bits.push('busy with a task now');
         // 3.5.x (reach): first a short plain list of everything she can do there now and what each needs.
         const can: string[] = [];
@@ -310,8 +310,8 @@ export function createComputerTools(app: AppContext): Tool[] {
         if (d.ops?.includes('c.run')) (d.optIn?.run ? can : cannot).push(d.optIn?.run ? 'run commands they approve (pc_run) and open pages, files or apps (pc_open)' : `run commands or open things: "Let ${NAME()} run commands on this computer" is off`);
         if (d.ops?.includes('f.list')) (d.optIn?.files ? can : cannot).push(d.optIn?.files ? `read (never change) their files in ${rootsText(roots)} (pc_files)` : 'read their files: "Files" is off');
         if (d.optIn?.browser) can.push(`use ${BR()}, your own separate browser window (pc_browser_*)`);
-        const summary = `\n  What you can do there right now:\n${can.map((c) => `  \u2022 ${c}`).join('\n') || '  (nothing yet)'}${cannot.length ? `\n  Not now (the owner can switch these on in the Sara app there, Settings \u2192 Computer use):\n${cannot.map((c) => `  \u2022 ${c}`).join('\n')}` : ''}`;
-        return `- "${nameOf(d)}" (${d.app ?? 'Sara app'}${d.os ? `, ${d.os}` : ''}): ${bits.join('; ')}.${summary}`;
+        const summary = `\n  What you can do there right now:\n${can.map((c) => `  \u2022 ${c}`).join('\n') || '  (nothing yet)'}${cannot.length ? `\n  Not now (the owner can switch these on in the ${BRAND} app there, Settings \u2192 Computer use):\n${cannot.map((c) => `  \u2022 ${c}`).join('\n')}` : ''}`;
+        return `- "${nameOf(d)}" (${d.app ?? `${BRAND} app`}${d.os ? `, ${d.os}` : ''}): ${bits.join('; ')}.${summary}`;
       });
       const off = list.filter((d) => !d.connected);
       return `Computers you can use:\n${lines.join('\n')}${off.length ? `\nNot connected now: ${off.map((d) => `"${nameOf(d)}"`).join(', ')}.` : ''}\nWhen the owner asks what you can do on their computer, answer with ALL of "What you can do there right now" in a few plain words (not only the files), and what the "Not now" items need.\n${DO_FOR_THEM(online.some((d) => Boolean(d.ops?.includes('d.click') && d.optIn?.desktop)), online.some((d) => Boolean(d.ops?.includes('c.run') && d.optIn?.run)))}\nTwo different browsers: ${BR()} is your OWN separate window you open to browse for the owner (pc_browser_*); the owner's OWN browser and its tabs are theirs (pc_my_tabs lists them and can bring one to the front; then pc_look at that window and pc_click/pc_type in it, with their approval). "Look at my tabs / my browser / what I have open / my screen / this app" means theirs: LOOK first (pc_look, pc_windows or pc_my_tabs), say what you see, then offer to act; never pc_browser_* for that. "My files / my Desktop / my Documents" means pc_files.\nIn ${BR()} you can open pages, go back/forward/reload, look (element list, screenshot), read text, list tabs, read console and network logs, and act: click, type, choose in lists, press keys, scroll and upload a file the owner named. Look first; act on refs from your latest look; look again after each action. Actions may ask the owner first (an approval card); payments and account settings always do. If the owner takes over (moves the mouse in ${BR()}) you are paused: stop and wait. Sign-ins: never ask for a password in chat. Use a saved login with pc_browser_login (the computer fills it; you never see it; the owner approves each use), or hand ${BR()} to the owner with pc_browser_your_turn so they sign in themselves (it then stays signed in).`;
@@ -389,7 +389,7 @@ export function createComputerTools(app: AppContext): Tool[] {
       const plan = await tunnelPlan(args, conv.id);
       if (plan) {
         if (!d.ops?.includes('c.tunnel')) {
-          if (args.app_port !== undefined && args.app_port !== null && args.app_port !== '') throw new ToolError(`The Sara app on ${nameOf(d)} can't open a dev tunnel yet (it needs Sara 2.22 or later there: tell the owner to ${updateHow(d)}). Meanwhile use preview_start and open its link.`);
+          if (args.app_port !== undefined && args.app_port !== null && args.app_port !== '') throw new ToolError(`The ${BRAND} app on ${nameOf(d)} can't open a dev tunnel yet (it needs ${BRAND} 2.22 or later there: tell the owner to ${updateHow(d)}). Meanwhile use preview_start and open its link.`);
         } else {
           try {
             const tv = await hub()!.tunnels.open({ deviceId: d.id, conversationId: conv.id, workspace: conv.workspace, port: plan.port, jobs: app.jobs, signal: ctx.signal });
@@ -937,7 +937,7 @@ export function createComputerTools(app: AppContext): Tool[] {
     async prepare(args, ctx) {
       if (!ctx.conversationId) return {};
       const d = pick(args);
-      if (!d.ops?.includes('b.login')) return { refuse: `Error: The Sara app on ${nameOf(d)} can't use saved logins yet (it needs Sara 2.23 or later there: tell the owner to ${updateHow(d)}).` };
+      if (!d.ops?.includes('b.login')) return { refuse: `Error: The ${BRAND} app on ${nameOf(d)} can't use saved logins yet (it needs ${BRAND} 2.23 or later there: tell the owner to ${updateHow(d)}).` };
       const want = cleanLoginName(args.login).toLowerCase();
       const saved = (d.logins ?? []).find((l) => l.name.toLowerCase() === want);
       // Phase 91: no saved login by that name, but the owner's password manager is on there.
@@ -1023,7 +1023,7 @@ export function createComputerTools(app: AppContext): Tool[] {
     },
     async run(args, ctx) {
       const d = pick(args);
-      if (!d.ops?.includes('b.saveLogin')) throw new ToolError(`The Sara app on ${nameOf(d)} can't save logins yet (it needs Sara 2.23 or later there: tell the owner to ${updateHow(d)}).`);
+      if (!d.ops?.includes('b.saveLogin')) throw new ToolError(`The ${BRAND} app on ${nameOf(d)} can't save logins yet (it needs ${BRAND} 2.23 or later there: tell the owner to ${updateHow(d)}).`);
       const name = cleanLoginName(args.name);
       const r = await op(ctx, d, 'b.saveLogin', { ...(name ? { name } : {}) }, 'waiting for you to save a login');
       const x = r.result;
@@ -1048,7 +1048,7 @@ export function createComputerTools(app: AppContext): Tool[] {
     summarize: (a) => `wait while you ${String(a.what ?? 'sign in').slice(0, 80)} in ${BR()}`,
     async run(args, ctx) {
       const d = pick(args);
-      if (!d.ops?.includes('b.yourTurn')) throw new ToolError(`The Sara app on ${nameOf(d)} can't do that yet (it needs Sara 2.23 or later there: tell the owner to ${updateHow(d)}): ask the owner to tell you in chat when they are done.`);
+      if (!d.ops?.includes('b.yourTurn')) throw new ToolError(`The ${BRAND} app on ${nameOf(d)} can't do that yet (it needs ${BRAND} 2.23 or later there: tell the owner to ${updateHow(d)}): ask the owner to tell you in chat when they are done.`);
       const what = String(args.what ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 100) || 'sign in';
       const r = await op(ctx, d, 'b.yourTurn', { what }, `your turn: ${what}`);
       const x = r.result;
@@ -1070,8 +1070,8 @@ export function createComputerTools(app: AppContext): Tool[] {
     const desk = online.filter(deskOn);
     if (!desk.length) {
       const d = online[0];
-      if (!d.ops?.includes('d.shot')) throw new ToolError(`The Sara app on ${nameOf(d)} can't look at the whole screen yet (it needs Sara 2.25 or later there: tell the owner to ${updateHow(d)}).`);
-      throw new ToolError(`"The whole screen" is off on ${nameOf(d)}. Only the owner can switch it on, in the Sara app there (Settings \u2192 Computer use \u2192 "The whole screen"). Meanwhile you can use ${BR()} there.`);
+      if (!d.ops?.includes('d.shot')) throw new ToolError(`The ${BRAND} app on ${nameOf(d)} can't look at the whole screen yet (it needs ${BRAND} 2.25 or later there: tell the owner to ${updateHow(d)}).`);
+      throw new ToolError(`"The whole screen" is off on ${nameOf(d)}. Only the owner can switch it on, in the ${BRAND} app there (Settings \u2192 Computer use \u2192 "The whole screen"). Meanwhile you can use ${BR()} there.`);
     }
     if (desk.length > 1) throw new ToolError(`Several computers let you see their screen: ${desk.map((d) => `"${nameOf(d)}"`).join(', ')}. Say which with "computer".`);
     return desk[0];
@@ -1081,8 +1081,8 @@ export function createComputerTools(app: AppContext): Tool[] {
   const permHelp = (d: HandsDeviceView, what: 'capture' | 'ax') =>
     /mac/i.test(`${d.os ?? ''} ${d.app ?? ''}`)
       ? what === 'capture'
-        ? ` On a Mac the owner allows it once: System Settings → Privacy & Security → Screen Recording → turn on Sara (the Sara app's Computer use page has an Open System Settings button), then quit and reopen Sara.`
-        : ` On a Mac the owner allows it once: System Settings → Privacy & Security → Accessibility → turn on Sara (the Sara app's Computer use page has an Open System Settings button).`
+        ? ` On a Mac the owner allows it once: System Settings → Privacy & Security → Screen Recording → turn on ${BRAND} (the ${BRAND} app's Computer use page has an Open System Settings button), then quit and reopen Sara.`
+        : ` On a Mac the owner allows it once: System Settings → Privacy & Security → Accessibility → turn on ${BRAND} (the ${BRAND} app's Computer use page has an Open System Settings button).`
       : '';
   const deskOp = async (ctx: ToolContext, d: HandsDeviceView, name: string, args: Record<string, unknown>, what: string): Promise<HandsReply> => {
     try {
@@ -1339,8 +1339,8 @@ export function createComputerTools(app: AppContext): Tool[] {
     const ok = online.filter(checkOn);
     if (!ok.length) {
       const d = online[0];
-      if (!d.ops?.includes('s.check')) throw new ToolError(`The Sara app on ${nameOf(d)} can't do check-ups yet (it needs Sara 2.27 or later there: tell the owner to ${updateHow(d)}).`);
-      throw new ToolError(`"The whole screen" is off on ${nameOf(d)}: a check-up reads more than ${BR()}, so the owner switches it on in the Sara app there first (Settings, Computer use).`);
+      if (!d.ops?.includes('s.check')) throw new ToolError(`The ${BRAND} app on ${nameOf(d)} can't do check-ups yet (it needs ${BRAND} 2.27 or later there: tell the owner to ${updateHow(d)}).`);
+      throw new ToolError(`"The whole screen" is off on ${nameOf(d)}: a check-up reads more than ${BR()}, so the owner switches it on in the ${BRAND} app there first (Settings, Computer use).`);
     }
     if (ok.length > 1) throw new ToolError(`Several computers can be checked: ${ok.map((d) => `"${nameOf(d)}"`).join(', ')}. Say which with "computer".`);
     return ok[0];
@@ -1348,7 +1348,7 @@ export function createComputerTools(app: AppContext): Tool[] {
   const checkKey = (conversationId: string, d: HandsDeviceView) => `${conversationId}:${d.id}`;
 
   /** 3.6.x: the do-it-for-them rule (pc_devices and the persona say it the same way). */
-  const DO_FOR_THEM = (desk: boolean, run: boolean) => `If the owner could do it on their computer, offer to do it for them with their approval there${desk || run ? ` (${[desk ? "remove a browser extension: pc_checkup_apply's steps or pc_look + pc_click on its extensions page" : '', run ? `uninstall an app: pc_run "winget uninstall --name '<app>'"; clean or delete files: pc_run, to the Recycle Bin` : '', desk ? 'switch off a startup app: pc_checkup_apply or the Settings app' : ''].filter(Boolean).join('; ')})` : ''}. Never say they must do it themselves unless it is a hard limit: typing a password, banking or password-manager windows, the browser's passwords/payment/sync pages, answering Windows' administrator prompt (they press Yes there: tell them \u201cWindows will ask you to allow this change \u2014 press Yes\u201d), administrator windows, or a locked computer. When you can't, say exactly what's missing: a switch (its name and where: the Sara app on that computer \u2192 Settings \u2192 Computer use), an older Sara app (update it), or which hard limit, and offer the next best step.`;
+  const DO_FOR_THEM = (desk: boolean, run: boolean) => `If the owner could do it on their computer, offer to do it for them with their approval there${desk || run ? ` (${[desk ? "remove a browser extension: pc_checkup_apply's steps or pc_look + pc_click on its extensions page" : '', run ? `uninstall an app: pc_run "winget uninstall --name '<app>'"; clean or delete files: pc_run, to the Recycle Bin` : '', desk ? 'switch off a startup app: pc_checkup_apply or the Settings app' : ''].filter(Boolean).join('; ')})` : ''}. Never say they must do it themselves unless it is a hard limit: typing a password, banking or password-manager windows, the browser's passwords/payment/sync pages, answering Windows' administrator prompt (they press Yes there: tell them \u201cWindows will ask you to allow this change \u2014 press Yes\u201d), administrator windows, or a locked computer. When you can't, say exactly what's missing: a switch (its name and where: the ${BRAND} app on that computer \u2192 Settings \u2192 Computer use), an older ${BRAND} app (update it), or which hard limit, and offer the next best step.`;
   const checkup: Tool = {
     defaultPermission: 'auto',
     spec: {
@@ -1378,15 +1378,15 @@ export function createComputerTools(app: AppContext): Tool[] {
 
   /** 3.6.x: what is missing on that computer for her desktop actions / commands ('' when they work). */
   const deskMissing = (d: HandsDeviceView): string => {
-    if (!d.ops?.includes('d.click')) return isMac(d) ? 'the Sara app for Mac can\u2019t act in the owner\u2019s apps for this yet' : `the Sara app on ${nameOf(d)} is older and can't click or type for you yet: ${updateHow(d)}`;
-    if (!d.optIn?.desktop) return `"The whole screen" is off on ${nameOf(d)}: the owner switches it on in the Sara app there (Settings \u2192 Computer use \u2192 "The whole screen")`;
-    if (d.approvalsHere !== true) return `the Sara app on ${nameOf(d)} can't show its approval cards, so it refuses actions: ${updateHow(d)}`;
+    if (!d.ops?.includes('d.click')) return isMac(d) ? `the ${BRAND} app for Mac can\u2019t act in the owner\u2019s apps for this yet` : `the ${BRAND} app on ${nameOf(d)} is older and can't click or type for you yet: ${updateHow(d)}`;
+    if (!d.optIn?.desktop) return `"The whole screen" is off on ${nameOf(d)}: the owner switches it on in the ${BRAND} app there (Settings \u2192 Computer use \u2192 "The whole screen")`;
+    if (d.approvalsHere !== true) return `the ${BRAND} app on ${nameOf(d)} can't show its approval cards, so it refuses actions: ${updateHow(d)}`;
     return '';
   };
   const runMissing = (d: HandsDeviceView): string => {
-    if (!d.ops?.includes('c.run')) return `the Sara app on ${nameOf(d)} is older and can't run commands yet: ${updateHow(d)}`;
-    if (!d.optIn?.run) return `"Let ${NAME()} run commands on this computer" is off on ${nameOf(d)}: the owner switches it on in the Sara app there (Settings \u2192 Computer use)`;
-    if (d.approvalsHere !== true) return `the Sara app on ${nameOf(d)} can't show its approval cards, so nothing runs there: ${updateHow(d)}`;
+    if (!d.ops?.includes('c.run')) return `the ${BRAND} app on ${nameOf(d)} is older and can't run commands yet: ${updateHow(d)}`;
+    if (!d.optIn?.run) return `"Let ${NAME()} run commands on this computer" is off on ${nameOf(d)}: the owner switches it on in the ${BRAND} app there (Settings \u2192 Computer use)`;
+    if (d.approvalsHere !== true) return `the ${BRAND} app on ${nameOf(d)} can't show its approval cards, so nothing runs there: ${updateHow(d)}`;
     return '';
   };
   const START_NAME: Record<string, string> = { Edge: 'Microsoft Edge', Chrome: 'Google Chrome', Firefox: 'Firefox', Brave: 'Brave', Opera: 'Opera Browser', Vivaldi: 'Vivaldi' };
@@ -1514,7 +1514,7 @@ export function createComputerTools(app: AppContext): Tool[] {
     if (good.length > 1 || (!good.length && online.length > 1)) throw new ToolError(`Several computers are connected: ${(good.length ? good : online).map((d) => `"${nameOf(d)}"`).join(', ')}. Say which with "computer".`);
     return good[0] ?? online[0];
   };
-  const SCREEN_SWITCH = (d: HandsDeviceView) => `"The whole screen" is off on ${nameOf(d)}, so the owner's own browser tabs are not visible to you. Tell the owner: to let you see them, open the Sara app on ${nameOf(d)} \u2192 Settings \u2192 Computer use \u2192 switch on "The whole screen" (you only read tab titles and addresses; nothing is changed). Don't suggest opening things in your own browser instead.`;
+  const SCREEN_SWITCH = (d: HandsDeviceView) => `"The whole screen" is off on ${nameOf(d)}, so the owner's own browser tabs are not visible to you. Tell the owner: to let you see them, open the ${BRAND} app on ${nameOf(d)} \u2192 Settings \u2192 Computer use \u2192 switch on "The whole screen" (you only read tab titles and addresses; nothing is changed). Don't suggest opening things in your own browser instead.`;
 
   /** 3.5.x: "w1a2#3" (a window id and the tab's number) or words of a tab's title or address. */
   const tabRef = (wins: ReturnType<typeof browserTabs>, raw: string): { window: string; index: number; title: string; url?: string } | string => {
@@ -1558,10 +1558,10 @@ export function createComputerTools(app: AppContext): Tool[] {
     },
     async run(args, ctx) {
       const d = pickAny(args, deskOn);
-      if (!d.ops?.includes('d.shot')) return `The Sara app on ${nameOf(d)} can't see the owner's own browser yet. Tell the owner to ${updateHow(d)}.`;
+      if (!d.ops?.includes('d.shot')) return `The ${BRAND} app on ${nameOf(d)} can't see the owner's own browser yet. Tell the owner to ${updateHow(d)}.`;
       if (!d.optIn?.desktop) return SCREEN_SWITCH(d);
       if (args.action === 'switch') {
-        if (!d.ops.includes('d.tabswitch')) return `The Sara app on ${nameOf(d)} can't switch the owner's tabs: tell the owner to ${updateHow(d)}. Meanwhile ask the owner to click the tab, then pc_look at that window.`;
+        if (!d.ops.includes('d.tabswitch')) return `The ${BRAND} app on ${nameOf(d)} can't switch the owner's tabs: tell the owner to ${updateHow(d)}. Meanwhile ask the owner to click the tab, then pc_look at that window.`;
         if (!d.ops.includes('d.tabs')) return 'This computer can\u2019t list the tabs yet.';
         const conv = convOf(ctx);
         const list = browserTabs((await deskOp(ctx, d, 'd.tabs', {}, 'reading your browser tabs')).result.browsers);
@@ -1598,7 +1598,7 @@ export function createComputerTools(app: AppContext): Tool[] {
       // An older app: each browser window's title is the tab in front.
       const r = await deskOp(ctx, d, 'd.windows', {}, 'listing the windows');
       const list = desktopWindows(r.result.windows).filter((w) => !w.hidden && BROWSER_APP.test(w.app ?? ''));
-      const old = /windows|mac/i.test(`${d.app ?? ''} ${d.os ?? ''}`) ? ` The Sara app there is older (${d.app}): it shows only the tab in front of each window. To see every tab, ${updateHow(d)}; tell the owner that.` : '';
+      const old = /windows|mac/i.test(`${d.app ?? ''} ${d.os ?? ''}`) ? ` The ${BRAND} app there is older (${d.app}): it shows only the tab in front of each window. To see every tab, ${updateHow(d)}; tell the owner that.` : '';
       if (!list.length) return `None of the owner's own browser windows are open on ${nameOf(d)} (Edge, Chrome, Firefox, Brave…).${old}`;
       return `${UNTRUSTED_SCREEN}\nThe owner's own browser windows on ${nameOf(d)} (the tab in front of each; read only):\n${list.map((w) => `- ${browserLabel(w.app ?? '')} window ${w.id}: ${w.title || '(no title)'}${w.minimized ? ' [minimized]' : ''}`).join('\n')}\n${old.trim()}${flagged(list.map((w) => w.title ?? '').join(' '))}`;
     },
@@ -1609,7 +1609,7 @@ export function createComputerTools(app: AppContext): Tool[] {
     defaultPermission: 'auto',
     spec: {
       name: 'pc_files',
-      description: "The OWNER'S OWN files on their computer, read only: list a folder (action list) or read a text file (action read: .txt, .md, .csv, .json, .log…, up to 1 MB) in the folders the owner allows there: Desktop, Documents and Downloads by default, and any others they added in the Sara app (pc_devices names them, e.g. \"Projects\", \"home\" for their whole user folder, \"drive D\"). Use it for \"what's on my Desktop\", \"look at my files\", \"read notes.txt in my Documents\". Nothing is ever changed, moved or deleted. Needs \"Files\" on there (off by default); if it is off, this says which switch the owner turns on. Hidden files, system folders, other people's folders and anything that looks like keys or passwords are never shown. For Word or PDF files, ask the owner to send them in the chat.",
+      description: "The OWNER'S OWN files on their computer, read only: list a folder (action list) or read a text file (action read: .txt, .md, .csv, .json, .log…, up to 1 MB) in the folders the owner allows there: Desktop, Documents and Downloads by default, and any others they added in the " + BRAND + " app (pc_devices names them, e.g. \"Projects\", \"home\" for their whole user folder, \"drive D\"). Use it for \"what's on my Desktop\", \"look at my files\", \"read notes.txt in my Documents\". Nothing is ever changed, moved or deleted. Needs \"Files\" on there (off by default); if it is off, this says which switch the owner turns on. Hidden files, system folders, other people's folders and anything that looks like keys or passwords are never shown. For Word or PDF files, ask the owner to send them in the chat.",
       parameters: obj({ action: { type: 'string', enum: ['list', 'read'], description: 'list a folder (default) or read a text file' }, folder: { type: 'string', description: 'Which allowed folder: desktop, documents, downloads, or another one by the name pc_devices gives (e.g. "Projects", "home", "drive D"). May be left out when path starts with it.' }, path: { type: 'string', description: 'Inside that folder, e.g. "Projects" or "Projects/notes.txt" (empty: the folder itself). Without folder, start with the folder\u2019s name: "Documents/notes.txt".' }, ...COMPUTER_ARG }),
     },
     isAvailable: anyConnected,
@@ -1623,16 +1623,16 @@ export function createComputerTools(app: AppContext): Tool[] {
         throw new ToolError((err as FileRuleError).message);
       }
       const d = pickAny(args, filesOn);
-      if (!d.ops?.includes('f.list')) return `The Sara app on ${nameOf(d)} can't read the owner's files yet. Tell the owner to ${updateHow(d)}; then switch on "Files" there (Settings \u2192 Computer use). Meanwhile they can send the file in the chat.`;
+      if (!d.ops?.includes('f.list')) return `The ${BRAND} app on ${nameOf(d)} can't read the owner's files yet. Tell the owner to ${updateHow(d)}; then switch on "Files" there (Settings \u2192 Computer use). Meanwhile they can send the file in the chat.`;
       const roots = fileRootsOf(d.fileRoots);
-      if (!d.optIn?.files) return `"Files" is off on ${nameOf(d)}, so the owner's own files are not visible to you. Tell the owner: to let you see them, open the Sara app on ${nameOf(d)} \u2192 Settings \u2192 Computer use \u2192 switch on "Files" (you can then list and read files in ${rootsText(roots)}, never change them; under "Which folders" they can allow more). Or they can send the file in the chat.`;
+      if (!d.optIn?.files) return `"Files" is off on ${nameOf(d)}, so the owner's own files are not visible to you. Tell the owner: to let you see them, open the ${BRAND} app on ${nameOf(d)} \u2192 Settings \u2192 Computer use \u2192 switch on "Files" (you can then list and read files in ${rootsText(roots)}, never change them; under "Which folders" they can allow more). Or they can send the file in the chat.`;
       // 3.5.x: the folder by its name, or the path's first part when that names an allowed folder.
       let folder = args.folder !== undefined && String(args.folder).trim() ? matchRoot(args.folder, roots) : undefined;
       if (!folder && !(args.folder !== undefined && String(args.folder).trim()) && parts.length) {
         folder = matchRoot(parts[0], roots);
         if (folder) parts = parts.slice(1);
       }
-      if (!folder) throw new ToolError(`${args.folder ? `"${String(args.folder).slice(0, 60)}" is not a folder you may read on ${nameOf(d)}. ` : ''}folder: one of ${roots.map((r) => `"${r}"`).join(', ')}.${d.fileScope === 'three' || !d.fileScope ? ' The owner can allow more folders in the Sara app there (Settings \u2192 Computer use \u2192 Files \u2192 Which folders).' : ''}`);
+      if (!folder) throw new ToolError(`${args.folder ? `"${String(args.folder).slice(0, 60)}" is not a folder you may read on ${nameOf(d)}. ` : ''}folder: one of ${roots.map((r) => `"${r}"`).join(', ')}.${d.fileScope === 'three' || !d.fileScope ? ` The owner can allow more folders in the ${BRAND} app there (Settings \u2192 Computer use \u2192 Files \u2192 Which folders).` : ''}`);
       if (action === 'read' && !parts.length) throw new ToolError('path: which file to read, e.g. "notes.txt".');
       const where = `${rootLabel(folder)}${parts.length ? `/${parts.join('/')}` : ''}`;
       if (action === 'list') {
@@ -1675,7 +1675,7 @@ export function createComputerTools(app: AppContext): Tool[] {
       if (conv?.partner || /-work(-nsfw)?$/.test(conv?.channel ?? '')) return { refuse: 'Error: My details are used only in the person\u2019s own chats.' };
       const d = pickDesk(a);
       if (d.approvalsHere !== true) return { refuse: 'Error: Filling a form needs an approval surface on that computer.' };
-      if (d.reviewCards !== true) return { refuse: `Error: The Sara app on ${nameOf(d)} is too old to show the form review card: tell the owner to ${updateHow(d)}. Until then fill fields one at a time with pc_type.` };
+      if (d.reviewCards !== true) return { refuse: `Error: The ${BRAND} app on ${nameOf(d)} is too old to show the form review card: tell the owner to ${updateHow(d)}. Until then fill fields one at a time with pc_type.` };
       if (!a.window && !a.tab) return { refuse: 'Error: Say which window (window) or tab (tab): pc_my_tabs lists them.' };
       return {};
     },
@@ -1686,7 +1686,7 @@ export function createComputerTools(app: AppContext): Tool[] {
       hub()!.desktopUsed(conv.id, d.id);
       let windowId = '';
       if (typeof args.tab === 'string' && args.tab.trim()) {
-        if (!d.ops?.includes('d.tabswitch') || !d.ops.includes('d.tabs')) throw new ToolError(`The Sara app on ${nameOf(d)} can't switch tabs: ${updateHow(d)}.`);
+        if (!d.ops?.includes('d.tabswitch') || !d.ops.includes('d.tabs')) throw new ToolError(`The ${BRAND} app on ${nameOf(d)} can't switch tabs: ${updateHow(d)}.`);
         const list = browserTabs((await deskOp(ctx, d, 'd.tabs', {}, 'reading your browser tabs')).result.browsers);
         const t = tabRef(list, args.tab);
         if (typeof t === 'string') throw new ToolError(t);

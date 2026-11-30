@@ -13,7 +13,7 @@ import type { AppContext, ChatEvent, TurnOptions } from './chat.ts';
 import { en } from './i18n.ts';
 import { complete } from './life.ts';
 import { failureOf } from './loop-guard.ts';
-import { scanProject } from './projectknow.ts';
+import { projectCommands } from './projectknow.ts';
 import { classifyCommand, type RiskReason } from './sandbox-run.ts';
 import { detectTests } from './security/fix.ts';
 import type { Conversation } from './store.ts';
@@ -244,7 +244,7 @@ export function checkOptions(app: AppContext, conv: Conversation): GoalCheck[] {
   }
   let cmds: { test?: string; build?: string; lint?: string } = {};
   try {
-    cmds = scanProject(dir, dir).commands;
+    cmds = projectCommands(dir);
   } catch {
     /* not a project */
   }

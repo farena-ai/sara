@@ -207,7 +207,7 @@ export async function runCheckupEval(opts: { app: AppContext; ref: HandsRef; bas
     opts.resetPage();
     const system = new TestSystem(task.preset);
     opts.ref.opts.system = system;
-    const desktop = opts.ref.opts.desktop;
+    const desktop = opts.ref.opts.desktop as TestDesktop | undefined; // the evals always run on the fixture desktop
     if (desktop) {
       desktop.clicked = '';
       desktop.launched = [];

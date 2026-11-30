@@ -4,6 +4,7 @@
 // to make in memory on an old server, and the checks keep it inert: no macros (only .docx, .xlsx and
 // .pptx, never the macro kinds), no external links in formulas, nothing fetched from the internet.
 import { type Block, inline, parseMarkdown, plain, type Run } from './markdown.ts';
+import { en, enf } from '../i18n.ts';
 
 export const FORMATS = ['docx', 'pdf', 'xlsx', 'pptx', 'md', 'csv', 'html'] as const;
 export type DocFormat = (typeof FORMATS)[number];
@@ -101,7 +102,7 @@ const FORMAT_WORDS: Record<string, DocFormat> = { word: 'docx', doc: 'docx', doc
 export function formatOf(v: unknown): DocFormat {
   const s = String(v ?? '').trim().toLowerCase().replace(/^\./, '');
   const f = (FORMATS as readonly string[]).includes(s) ? (s as DocFormat) : FORMAT_WORDS[s];
-  if (!f) throw new DocError(`Pick a format: ${FORMATS.join(', ')}.`);
+  if (!f) throw new DocError(enf('Pick a format: {FORMATS}.', { FORMATS: FORMATS.join(', ') }));
   return f;
 }
 
@@ -133,8 +134,8 @@ export function fileName(title: string, format: DocFormat, version = 1): string 
 const BAD_FORMULA = /\[|\||https?:|\\\\|\b(WEBSERVICE|FILTERXML|RTD|CALL|REGISTER(\.ID)?|EXEC|DDE|DDEAUTO|IMPORTDATA|IMPORTXML|IMPORTHTML|IMPORTRANGE|IMPORTFEED|IMAGE|INFO|CELL)\s*\(/i;
 export function checkFormula(f: string): string {
   const s = f.trim();
-  if (s.length > 1000) throw new DocError('A formula can be up to 1000 characters.');
-  if (BAD_FORMULA.test(s)) throw new DocError(`This formula reaches outside the spreadsheet, so I won't add it: ${s.slice(0, 80)}`);
+  if (s.length > 1000) throw new DocError(en('A formula can be up to 1000 characters.'));
+  if (BAD_FORMULA.test(s)) throw new DocError(enf("This formula reaches outside the spreadsheet, so I won't add it: {s}", { s: s.slice(0, 80) }));
   return s;
 }
 
@@ -153,7 +154,7 @@ export function cellValue(v: unknown): Cell {
 
 function cleanSheets(v: unknown): Sheet[] | undefined {
   if (!Array.isArray(v) || !v.length) return undefined;
-  if (v.length > LIMITS.sheets) throw new DocError(`A spreadsheet can have up to ${LIMITS.sheets} sheets.`);
+  if (v.length > LIMITS.sheets) throw new DocError(enf('A spreadsheet can have up to {sheets} sheets.', { sheets: LIMITS.sheets }));
   let cells = 0;
   const names = new Set<string>();
   return v.map((s, i) => {
@@ -162,14 +163,14 @@ function cleanSheets(v: unknown): Sheet[] | undefined {
     while (names.has(name.toLowerCase())) name = `${name.slice(0, 28)} ${i + 1}`;
     names.add(name.toLowerCase());
     const rows = Array.isArray(o.rows) ? o.rows : [];
-    if (rows.length > LIMITS.rowsPerSheet) throw new DocError(`A sheet can have up to ${LIMITS.rowsPerSheet} rows.`);
+    if (rows.length > LIMITS.rowsPerSheet) throw new DocError(enf('A sheet can have up to {rowsPerSheet} rows.', { rowsPerSheet: LIMITS.rowsPerSheet }));
     return {
       name,
       rows: rows.map((r) => {
         const row = Array.isArray(r) ? r : [r];
-        if (row.length > LIMITS.cols) throw new DocError(`A row can have up to ${LIMITS.cols} columns.`);
+        if (row.length > LIMITS.cols) throw new DocError(enf('A row can have up to {cols} columns.', { cols: LIMITS.cols }));
         cells += row.length;
-        if (cells > LIMITS.cells) throw new DocError(`A spreadsheet can have up to ${LIMITS.cells} cells.`);
+        if (cells > LIMITS.cells) throw new DocError(enf('A spreadsheet can have up to {cells} cells.', { cells: LIMITS.cells }));
         return row.map(cellValue);
       }),
     };
@@ -178,11 +179,11 @@ function cleanSheets(v: unknown): Sheet[] | undefined {
 
 function cleanSlides(v: unknown): Slide[] | undefined {
   if (!Array.isArray(v) || !v.length) return undefined;
-  if (v.length > LIMITS.slides) throw new DocError(`A presentation can have up to ${LIMITS.slides} slides.`);
+  if (v.length > LIMITS.slides) throw new DocError(enf('A presentation can have up to {slides} slides.', { slides: LIMITS.slides }));
   return v.map((s) => {
     const o = (s && typeof s === 'object' ? s : {}) as { title?: unknown; bullets?: unknown; notes?: unknown; image?: unknown; subtitle?: unknown };
     const bullets = (Array.isArray(o.bullets) ? o.bullets : typeof o.bullets === 'string' ? o.bullets.split('\n') : []).map(String).filter((b) => b.trim());
-    if (bullets.length > LIMITS.bulletsPerSlide * 2) throw new DocError(`A slide can have up to ${LIMITS.bulletsPerSlide * 2} bullets.`);
+    if (bullets.length > LIMITS.bulletsPerSlide * 2) throw new DocError(enf('A slide can have up to {value} bullets.', { value: LIMITS.bulletsPerSlide * 2 }));
     const image = o.image ? imageOf(String(o.image)) : undefined;
     return {
       title: cleanTitle(o.title, ''),
@@ -207,10 +208,10 @@ const imageOf = (s: string): string | undefined => {
 export function cleanSpec(args: Record<string, unknown>): DocSpec {
   const format = formatOf(args.format);
   const content = typeof args.content === 'string' ? args.content.replace(/\r\n?/g, '\n') : '';
-  if (content.length > LIMITS.contentChars) throw new DocError(`That's too long for one document (up to ${LIMITS.contentChars.toLocaleString('en-US')} characters).`);
+  if (content.length > LIMITS.contentChars) throw new DocError(enf("That's too long for one document (up to {value} characters).", { value: LIMITS.contentChars.toLocaleString('en-US') }));
   const sheets = cleanSheets(args.sheets);
   const slides = cleanSlides(args.slides);
-  if (!content.trim() && !sheets && !slides) throw new DocError('Put the document in content, as Markdown (headings with #, lists with -, tables with |).');
+  if (!content.trim() && !sheets && !slides) throw new DocError(en('Put the document in content, as Markdown (headings with #, lists with -, tables with |).'));
   // A title given as a file name ("Pat_Resume.docx") loses its extension.
   const title = cleanTitle(String(args.title ?? '').replace(/\.(docx?|pdf|xlsx?|pptx?|md|markdown|csv|html?|txt)$/i, ''), cleanTitle(/^#\s+(.+)$/m.exec(content)?.[1], 'Document'));
   const t = String(args.template ?? '').toLowerCase();
@@ -223,7 +224,7 @@ export function cleanSpec(args: Record<string, unknown>): DocSpec {
   }
   if (content.includes('|')) checkTables(content);
   const images = (content.match(/!\[[^\]]*\]\((upload|library):/gi) ?? []).length + (slides?.filter((s) => s.image).length ?? 0);
-  if (images > LIMITS.images) throw new DocError(`A document can have up to ${LIMITS.images} pictures.`);
+  if (images > LIMITS.images) throw new DocError(enf('A document can have up to {images} pictures.', { images: LIMITS.images }));
   return { format, title, template, content, ...(sheets ? { sheets } : {}), ...(slides ? { slides } : {}) };
 }
 
@@ -234,7 +235,7 @@ function checkTables(content: string): void {
     const bad = b.rows.findIndex((r) => r.length > b.head.length);
     if (bad >= 0) {
       const name = plain(b.head[0] ?? []).trim();
-      throw new DocError(`Row ${bad + 1} of a table${name ? ` (the one starting "${name.slice(0, 40)}")` : ''} has ${b.rows[bad].length} cells but its header has ${b.head.length} columns. Put each value under its own column (leave a cell empty with | |) so nothing shifts, and send it again.`);
+      throw new DocError(enf('Row {value} of a table{value2} has {value3} cells but its header has {length} columns. Put each value under its own column (leave a cell empty with | |) so nothing shifts, and send it again.', { value: bad + 1, value2: name ? ` (the one starting "${name.slice(0, 40)}")` : '', value3: b.rows[bad].length, length: b.head.length }));
     }
   }
 }
@@ -307,7 +308,7 @@ export function sheetsOf(spec: DocSpec): Sheet[] {
     pending = [];
     const rows = [...above, ...table];
     cells += rows.reduce((n, r) => n + r.length, 0);
-    if (cells > LIMITS.cells || rows.length > LIMITS.rowsPerSheet) throw new DocError('That table is too big for one spreadsheet.');
+    if (cells > LIMITS.cells || rows.length > LIMITS.rowsPerSheet) throw new DocError(en('That table is too big for one spreadsheet.'));
     out.push({ name, rows, ...(above.length ? { head: above.length } : {}), tableRows: table.length });
   }
   if (out.length) {
@@ -351,6 +352,6 @@ export function slidesOf(spec: DocSpec): Slide[] {
     else if (b.t === 'code') s.lines.push({ runs: [{ text: b.text, code: true }], depth: 0, bullet: false });
   });
   if (!slides.length) start(spec.title);
-  if (slides.length > LIMITS.slides) throw new DocError(`A presentation can have up to ${LIMITS.slides} slides.`);
+  if (slides.length > LIMITS.slides) throw new DocError(enf('A presentation can have up to {slides} slides.', { slides: LIMITS.slides }));
   return slides;
 }

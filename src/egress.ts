@@ -9,6 +9,7 @@ import { request as httpRequest, createServer as createHttpServer, type Incoming
 import { request as httpsRequest } from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { connect, createServer as createNetServer, isIP, type Socket } from 'node:net';
+import { BRAND } from './identity.ts';
 
 export class EgressError extends Error {}
 
@@ -118,7 +119,7 @@ export async function startEgressProxy(o: EgressProxyOptions): Promise<EgressPro
         /* the audit hook must never break the run */
       }
     }
-    return `Blocked by Sara's egress allowlist: ${k}${why === 'private' ? ' (a private address)' : why === 'key-http-only' ? ' (send plain http:// to this host; Sara adds the key)' : why === 'offline' ? ' (nothing leaves this computer)' : ''}\n`;
+    return `Blocked by ${BRAND}'s egress allowlist: ${k}${why === 'private' ? ' (a private address)' : why === 'key-http-only' ? ` (send plain http:// to this host; ${BRAND} adds the key)` : why === 'offline' ? ' (nothing leaves this computer)' : ''}\n`;
   };
   /** The address to dial, or a refusal text. */
   const admit = async (host: string, port: number, tunnel: boolean): Promise<{ addr: string; entry: EgressEntry } | { refused: string } | { failed: string }> => {
@@ -157,7 +158,7 @@ export async function startEgressProxy(o: EgressProxyOptions): Promise<EgressPro
     const tls = Boolean(a.entry.key) && o.upstreamHttps !== false;
     if (a.entry.key) {
       const value = o.secret?.(a.entry.key);
-      if (!value) return void res.writeHead(502, { 'content-type': 'text/plain' }).end(`The key for ${host} isn't saved in Sara.\n`);
+      if (!value) return void res.writeHead(502, { 'content-type': 'text/plain' }).end(`The key for ${host} isn't saved in ${BRAND}.\n`);
       headers.authorization = `Bearer ${value}`;
     } else if (req.headers.authorization) headers.authorization = req.headers.authorization;
     const up = (tls ? httpsRequest : httpRequest)({ host: a.addr, port: tls && !u.port ? 443 : port, method: req.method, path: `${u.pathname}${u.search}`, headers, ...(tls ? { servername: host } : {}) }, (r) => {

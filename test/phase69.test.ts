@@ -433,7 +433,11 @@ test('video (live call on Grok): no pictures reach her; her instructions say she
       ups.push(up);
       return up;
     },
-    setup: (app) => app.vault.set('voice:xai', 'xai-test'),
+    setup: (app) => {
+      app.vault.set('voice:xai', 'xai-test');
+      // T155: no model set up that can see, so nothing can describe the camera for Grok voice.
+      app.settings.update({ defaultModel: 'llama3.1:8b' });
+    },
   });
   const conv = await api('/conversations', { method: 'POST', body: '{}' });
   const ws = new WebSocket(`ws://127.0.0.1:${port}/api/live/${conv.id}?video=1`, { headers: H } as unknown as string[]);

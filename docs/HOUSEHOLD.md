@@ -68,9 +68,9 @@ Only what's needed to manage the bill: each member's name, status, when they joi
 day** and an **estimated cost per model** (from the token counts). Never their conversations,
 memories, companions' names or characters, moments, documents, devices or settings.
 
-Said plainly: Sara's app gives the owner no way to read your space. But whoever runs a server can
+Said plainly: Noetrel gives the owner no way to read your space. But whoever runs a server can
 technically read its disk (and the owner's server backup contains every space, encrypted when it
-leaves the server). If that matters to you, run your own Sara.
+leaves the server). If that matters to you, run your own Noetrel server.
 
 ### Limits (owner)
 
@@ -118,7 +118,7 @@ Household mode is off on the demo server (the server refuses every household rou
 ```
 <data>/                         the owner's space: exactly the layout Sara has today (no migration)
 <data>/household.json           members (name, status, limits) and pending invites (code hashes only)
-<data>/members/<id>/            a member's space: a complete Sara data folder of its own
+<data>/members/<id>/            a member's space: a complete Noetrel data folder of its own
     owner.json                  the member's sign-in (token hash, session secret, passkeys, devices, API keys)
     settings.json               the member's own settings (never the owner's server settings)
     sara.db                     their first companion's database

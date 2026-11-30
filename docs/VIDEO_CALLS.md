@@ -121,7 +121,7 @@ The server refuses camera pictures (and the screen says why):
 - when **Nothing leaves this computer** is on and the model (or live voice service) isn't on this
   computer, and in **private conversations** with a model that isn't on your own hardware;
 - for an hour after a **safety block** in that conversation (the check on sexual content involving
-  minors), and for the rest of a live call after one. There is no picture classifier in Sara: what
+  minors), and for the rest of a live call after one. There is no picture classifier in Noetrel: what
   is checked is everything said about the pictures, by you and by her, with the same rules as the
   chat; a block also stops the camera;
 - after the per-call cap, or more often than the setting allows.

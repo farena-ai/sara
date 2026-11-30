@@ -3287,3 +3287,10 @@ dialog#mx-editor:not(#_) { width: min(1180px, 96vw); max-height: 94vh; overflow:
 .hc-tabs { margin: 0 0 var(--s-3); }
 .hc-you-two { margin: var(--s-1) 0 var(--s-2); color: var(--muted); }
 .hc-you-two #hc-rel { color: var(--text); }
+/* T159 (E2, P5): characters and starting points in one gallery with a "Full characters / Just a vibe" filter. */
+.hc-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); margin: 0 0 var(--s-2); }
+.hc-kind-head { margin: var(--s-3) 0 var(--s-1); font-size: 14px; }
+[data-hc-gallery="full"] [data-hc-kind="vibe"], [data-hc-gallery="vibe"] [data-hc-kind="full"] { display: none; }
+[data-hc-gallery="vibe"] .hc-kind-head { display: none; }
+[data-hc-show="all"][data-hc-gallery] [data-hc-kind] { display: block; }
+.hc-you-two #hc-start-name { color: var(--text); }

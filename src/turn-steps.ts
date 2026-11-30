@@ -10,7 +10,8 @@ import { redactTypedPassword } from './ssh.ts';
 import { en, fill, trOwner } from './i18n.ts';
 import { pictureReaders, primePictureProviders, readPictures, type PictureReader } from './picture-reader.ts';
 import { type ChatMessage, type ImageData, type Provider } from './providers/types.ts';
-import { CRISIS_RESOURCES, crisisNoteFor, hasCrisisNote, minorSexualMatch, MINOR_BLOCK_REPLY } from './safety.ts';
+import { crisisNoteFor, hasCrisisNote, minorSexualMatch, MINOR_BLOCK_REPLY } from './safety.ts';
+import { crisisLines } from './crisis-lines.ts';
 import { afterReply as mentionAfterReply, takeCards, type MentionHit } from './mentions.ts';
 import { type Settings } from './settings.ts';
 import { TurnChecks } from './diagnostics.ts';
@@ -83,11 +84,11 @@ export async function* takeSteers(e: { app: AppContext; store: Store; conv: Conv
       // B4: the notice once per conversation (every time for a child); the event every time.
       const shownNow = store.crisisFlag(conv.id, { every: Boolean(app.member?.child?.() || opts.kidSafe) });
       if (shownNow) {
-        store.addMessage(conv.id, 'notice', `crisis:${CRISIS_RESOURCES}`);
-        yield { type: 'notice', kind: 'crisis', text: CRISIS_RESOURCES };
+        store.addMessage(conv.id, 'notice', `crisis:${crisisLines(app.settings.get())}`);
+        yield { type: 'notice', kind: 'crisis', text: crisisLines(app.settings.get()) };
       }
       // T139: one care note (the repeat wording when the lines were given before in this conversation).
-      if (!hasCrisisNote(safetyNotes)) safetyNotes.push(crisisNoteFor(!shownNow));
+      if (!hasCrisisNote(safetyNotes)) safetyNotes.push(crisisNoteFor(!shownNow, crisisLines(app.settings.get())));
       // She answers the person now: no more tools in this turn.
       st.tools = [];
       st.crisisSteer = true;

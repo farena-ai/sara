@@ -9,6 +9,7 @@ import { readDocx, readPptx, readXlsx } from './ooxml.ts';
 import { formFieldsText } from '../documents/pdf-form.ts';
 import { readPdf } from './pdf.ts';
 import { openZip } from './zip.ts';
+import { en, enf } from '../i18n.ts';
 
 export type DocKind = 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'epub' | 'html' | 'markdown' | 'text' | 'csv' | 'image';
 export interface DocPart {
@@ -286,15 +287,15 @@ function capChars(result: ReadResult, maxChars: number): ReadResult {
 /** Reads a document into text parts (and page pictures for anything that needs a vision model). */
 export async function readDocument(name: string, bytes: Buffer, opts: { signal?: AbortSignal; maxChars?: number } = {}): Promise<ReadResult> {
   const maxChars = opts.maxChars ?? 5_000_000;
-  if (opts.signal?.aborted) throw new ReadError('Reading was stopped before it finished.');
-  if (!bytes.length) throw new ReadError('This file is empty.');
+  if (opts.signal?.aborted) throw new ReadError(en('Reading was stopped before it finished.'));
+  if (!bytes.length) throw new ReadError(en('This file is empty.'));
   const kind = detectKind(name, bytes);
   if (!kind) {
     const ext = extOf(name);
-    if (isOle(bytes) && ['.docx', '.xlsx', '.pptx'].includes(ext)) throw new ReadError('This Office file is locked with a password, so she can\'t read it. Remove the password in Office and add it again.');
-    if (isOle(bytes) || ['.doc', '.xls', '.ppt'].includes(ext)) throw new ReadError('This is an older Office file (.doc, .xls or .ppt). Open it in Office and save it as .docx, .xlsx or .pptx, then add it again.');
-    if (kindFromExt(name)) throw new ReadError(`This file is named like a ${SUPPORTED.find((s) => s.kind === kindFromExt(name))!.label}, but it isn't one inside. It may be damaged.`);
-    throw new ReadError('She can\'t read this kind of file yet. She can read PDFs, Word, Excel, PowerPoint, EPUB, web pages, Markdown, text and CSV files, and photos of pages.');
+    if (isOle(bytes) && ['.docx', '.xlsx', '.pptx'].includes(ext)) throw new ReadError(en("This Office file is locked with a password, so she can't read it. Remove the password in Office and add it again."));
+    if (isOle(bytes) || ['.doc', '.xls', '.ppt'].includes(ext)) throw new ReadError(en('This is an older Office file (.doc, .xls or .ppt). Open it in Office and save it as .docx, .xlsx or .pptx, then add it again.'));
+    if (kindFromExt(name)) throw new ReadError(enf("This file is named like a {value}, but it isn't one inside. It may be damaged.", { value: SUPPORTED.find((s) => s.kind === kindFromExt(name))!.label }));
+    throw new ReadError(en("She can't read this kind of file yet. She can read PDFs, Word, Excel, PowerPoint, EPUB, web pages, Markdown, text and CSV files, and photos of pages."));
   }
   let result: ReadResult;
   try {
@@ -334,7 +335,7 @@ export async function readDocument(name: string, bytes: Buffer, opts: { signal?:
         result = readCsv(decodeText(bytes), extOf(name) === '.tsv');
         break;
       case 'image': {
-        if (isWebp(bytes)) throw new ReadError('She can\'t pass WebP pictures on yet. Save the picture as JPEG or PNG and add it again.');
+        if (isWebp(bytes)) throw new ReadError(en("She can't pass WebP pictures on yet. Save the picture as JPEG or PNG and add it again."));
         const mime = bytes[0] === 0xff ? 'image/jpeg' : 'image/png';
         result = { kind, parts: [], images: [{ where: '', mime, data: bytes }], warnings: [] };
         break;
@@ -343,7 +344,7 @@ export async function readDocument(name: string, bytes: Buffer, opts: { signal?:
   } catch (err) {
     if (err instanceof ReadError) throw err;
     // Anything unexpected inside a reader means the file is malformed in a way we didn't plan for.
-    throw new ReadError('This file looks damaged, so she couldn\'t read it.');
+    throw new ReadError(en("This file looks damaged, so she couldn't read it."));
   }
   if (!result.parts.length && !result.images.length && !['image'].includes(kind) && !result.warnings.length) {
     result.warnings.push('She found no text in this file.');

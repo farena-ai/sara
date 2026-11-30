@@ -18,6 +18,7 @@ import { isIP } from 'node:net';
 import type { Bundle } from './bundle.ts';
 import { PROVIDER_PRESETS } from '../providers/registry.ts';
 import type { ProviderConfig } from '../providers/types.ts';
+import { BRAND } from '../identity.ts';
 
 export type ProposalKind = 'provider' | 'sign-in' | 'local' | 'route' | 'voice' | 'channel' | 'peer' | 'webhook' | 'mcp' | 'timezone' | 'approvals' | 'roster' | 'knob';
 /** apply: becomes a Sara setting when confirmed · connect: a "connect this" card (steps for the owner) · info: shown, never copied. */
@@ -262,7 +263,7 @@ const HERMES_KNOBS: Record<string, { lives: string; page: string; why: string }>
   privacy: { lives: 'Settings → Privacy & system', page: 'checkup', why: 'Privacy choices live there.' },
   browser: { lives: 'Settings → Connections → Apps and services → Web search', page: 'abilities', why: 'Web search and page reading are tools; switch them on there.' },
   human_delay: { lives: 'Settings → Sara', page: 'her', why: 'She answers as fast as her model does; nothing to set.' },
-  streaming: { lives: 'Settings → Sara → Look', page: 'look', why: 'Replies always stream in Sara.' },
+  streaming: { lives: 'Settings → Sara → Look', page: 'look', why: `Replies always stream in ${BRAND}.` },
   cron: { lives: 'Your planner (schedules came across as tasks)', page: 'planner', why: 'Jobs came across as planner tasks and reminders.' },
   skills: { lives: 'Settings → Skills & tools → Skills', page: 'skills', why: 'Skills came across on their own list.' },
   personalities: { lives: 'Settings → Sara', page: 'her', why: 'Extra personalities came across as drafts on the personality card.' },
@@ -360,7 +361,7 @@ function channel(t: ConfigTree, path: string, name: string, v: unknown, add: Add
         ? ['Stop the old agent\'s Telegram bot first, or both of us will answer.', 'Settings → Telegram: paste the bot token (or make a new bot with @BotFather).', 'Send your bot /start to link your private chat.']
         : ['Stop the old agent\'s Discord bot first, or both of us will answer.', 'Settings → Discord: paste the bot token (or make a new bot in the Discord developer portal).', 'Invite the bot and send it a direct message to link yourself.'],
       warn: `Stop the old agent's ${label} bot before turning this on, or both of us will answer.`,
-      ...(allow?.length ? { why: `The old allowlist is not copied: in Sara only you can talk to her there until you switch on "Let others talk to her". ${phones ? 'Phone numbers are personal data and stay out of her memory.' : ''}`.trim() } : {}),
+      ...(allow?.length ? { why: `The old allowlist is not copied: in ${BRAND} only you can talk to her there until you switch on "Let others talk to her". ${phones ? 'Phone numbers are personal data and stay out of her memory.' : ''}`.trim() } : {}),
       ...(secrets.length ? { secrets: secrets.slice(0, 6) } : {}), lives: `Settings → ${label}`, page: id,
     });
     return;

@@ -42,10 +42,10 @@ Start*. Six steps, each turning ✓ only when Sara has checked it:
    computer, with *Copy*. *Check* asks signal-cli for its version (one call, this computer only)
    and steps 1–3 turn ✓. If it can't: "Sara can't reach signal-cli at …" with the fix, and under
    *It won't start?* the three usual messages (no Java, address already in use, not registered).
-4. **Add Signal to Sara**: it comes with Sara, so this is one short step ("It can reach signal-cli
+4. **Add Signal to Sara**: it comes with Noetrel, so this is one short step ("It can reach signal-cli
    on this computer, at the address in step 3; nothing else.") and *Add Signal*. The full plugin
    card is under *Details*. Sara proves it is her own plugin herself (it comes from the plugins
-   folder that ships with Sara); the files' fingerprint is checked as for every plugin.
+   folder that ships with Noetrel); the files' fingerprint is checked as for every plugin.
 5. **Link your Signal**: a 6-digit code for 10 minutes. Send `/link 123456` to her number from your
    own Signal. She answers *Linked*. Your Signal account id and your safety number are remembered.
 6. **Test**: each part gets a ✓ or the fix. Nothing is sent to anyone.

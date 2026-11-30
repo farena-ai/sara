@@ -18,6 +18,7 @@ import { createReportProblemTool } from '../src/tools/report-problem.ts';
 import { createSaraServer } from '../src/server.ts';
 import { setPrivateLocal } from '../src/net-guard.ts';
 import { call, makeApp, readBody, ROOT, tempDir, text } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const FACTS: HubFacts = { version: '3.6.1', channel: 'desktop-app', os: 'linux', arch: 'x64', lang: 'en', companions: 1, members: 0, bridges: [], features: [], model: 'local' };
 
@@ -108,14 +109,14 @@ test('C: a "Report this" report (empty body, every diagnostics part ticked) pass
   const { app, dir } = setup(t, hubSrv.base);
   const api = await serve(t, app, dir);
   const d = (await api('POST', '/hub/diagnostics', { error: 'The model returned an empty reply.' })).json.diagnostics;
-  assert.match(d.system, /^Sara 3\.6\.1/, 'the page still shows the system line');
+  assert.match(d.system, new RegExp(`^${BRAND} 3\\.6\\.1`), 'the page still shows the system line');
   const r = await api('POST', '/hub/tickets', { kind: 'bug', title: 'The model returned an empty reply.', body: '', contact: '', diagnostics: d });
   assert.equal(r.status, 201, JSON.stringify(r.json));
   const sent = hubSrv.seen.at(-1)!;
   assert.ok(String(sent.body).length > 0, 'a body always goes');
   const diag = sent.diagnostics as Record<string, unknown>;
   assert.deepEqual(Object.keys(diag).filter((k) => !DIAG.has(k)), [], 'only fields the hub accepts');
-  assert.match(String(diag.log), /Sara 3\.6\.1/, 'the system line rides in the log instead');
+  assert.match(String(diag.log), new RegExp(`${BRAND} 3\\.6\\.1`), 'the system line rides in the log instead');
 });
 
 test('C: ticketWire keeps exactly the hub’s fields', () => {

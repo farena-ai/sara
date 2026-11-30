@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { detectSandbox } from '../tools/sandbox.ts';
 import { fenceFor } from '../plugins/runtime.ts';
 import { packPath, reportText, type Pack } from './pack.ts';
+import { BRAND } from '../identity.ts';
 
 const opt = (args: string[], name: string): string | undefined => {
   const i = args.indexOf(name);
@@ -71,7 +72,7 @@ export async function runSubmit(args: string[], c: { saraVersion: string; dataDi
   log(`  · the package (${r.pack.size} bytes) and this report`);
   log(`  · the name shown on the store: ${name}${contact ? `\n  · your email for replies: ${contact}` : ''}`);
   log(`  · your author key's public half (${key ? shortFingerprint(key.fingerprint) : 'made now, kept in the vault'})`);
-  log(`  · this Sara's install id (for the limits and My submissions), Sara ${c.saraVersion}, ${c.os}`);
+  log(`  · this ${BRAND} server's install id (for the limits and My submissions), ${BRAND} ${c.saraVersion}, ${c.os}`);
   const answer = args.includes('--yes') ? 'y' : await (c.ask ?? (async (q: string) => {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
     try {

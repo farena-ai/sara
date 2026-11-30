@@ -10,6 +10,7 @@ import { cleanOrigins, companionForModel, KeyLimiter, modelIds, slugOf } from '.
 import { createSaraServer } from '../src/server.ts';
 import { CRISIS_RESOURCES, MINOR_BLOCK_REPLY } from '../src/safety.ts';
 import { call as toolCall, makeApp, ROOT, tempDir, text } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const { dir, cleanup } = tempDir();
 const clock = { now: new Date('2026-10-27T15:00:00Z') };
@@ -342,7 +343,7 @@ test('MCP write tools: on only when allowed; her approval rules decide (auto, as
     // 'ask': an approval card waits in the app's MCP conversation; nothing changes until Allow.
     app.settings.update({ toolPermissions: { note: 'ask' } });
     const before = app.planner!.notes().length;
-    assert.match(await toolText('add_note', { title: 'Idea', body: 'A sundial clock' }), /Waiting for approval in Sara/);
+    assert.match(await toolText('add_note', { title: 'Idea', body: 'A sundial clock' }), new RegExp(`Waiting for approval in ${BRAND}`));
     assert.equal(app.planner!.notes().length, before);
     const conv = app.store.listConversations().find((c) => c.channel === 'mcp')!;
     assert.equal(conv.title, 'SillyTavern: changes (MCP)');

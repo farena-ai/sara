@@ -10,6 +10,7 @@ import { KEY_SHAPED } from '../redact.ts';
 import { BODY_TOKENS_ADVISED, estimateTokens, parseSkill, SKILL_NAME_RE } from '../skills.ts';
 import { windowsCommand } from '../tools/mcp.ts';
 import { parseRecipe, type McpRecipe, type StoreIndex, type StoreKind } from './format.ts';
+import { BRAND } from '../identity.ts';
 
 export type CheckId = 'limits' | 'manifest' | 'id' | 'permissions' | 'secrets' | 'scan' | 'smoke' | 'shots' | 'listing'
   // Phase 127: a companion pack's own checks (src/packs/checks.ts)
@@ -141,7 +142,7 @@ export function checkPlugin(files: readonly PackageFile[], o: { saraVersion: str
   const mf = pkg.find((f) => f.path === MANIFEST_FILE);
   let m: PluginManifest | undefined;
   try {
-    if (!mf) throw new Error(`There is no ${MANIFEST_FILE} at the top of it, so it isn't a Sara plugin.`);
+    if (!mf) throw new Error(`There is no ${MANIFEST_FILE} at the top of it, so it isn't a ${BRAND} plugin.`);
     m = parseManifest(mf.data.toString('utf8'), { saraVersion: o.saraVersion, files: pkg.map((f) => f.path) });
     const untipped = m.settings.filter((s) => !s.tip || s.tip.trim().length < 10);
     results.push(result('manifest', untipped.map((s) => `The setting “${s.label}” needs a ? tip (10 to 260 characters).`)));

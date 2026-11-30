@@ -90,6 +90,16 @@ const unescapeText = (s: string) => s.replace(/\\n/gi, '\n').replace(/\\([,;\\])
 const escapeText = (s: string) => s.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
 
 /** DTSTART/DTEND → ISO time, or YYYY-MM-DD for a date. */
+function zoneKnown(tz: string | undefined): boolean {
+  if (!tz) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function icsTime(p: { params: Record<string, string>; value: string } | undefined): { at: string; allDay: boolean } | undefined {
   if (!p) return undefined;
   const v = p.value.trim();
@@ -99,7 +109,8 @@ export function icsTime(p: { params: Record<string, string>; value: string } | u
   if (!m) return undefined;
   const [y, mo, dd, h, mi, s] = m.slice(1, 7).map(Number);
   if (m[7] === 'Z') return { at: new Date(Date.UTC(y, mo - 1, dd, h, mi, s)).toISOString(), allDay: false };
-  const tz = p.params.TZID;
+  // T163: a zone name the runtime doesn't know (Outlook writes Windows names) reads as floating, not an error.
+  const tz = zoneKnown(p.params.TZID) ? p.params.TZID : undefined;
   return { at: (tz ? new Date(zonedToUtc(y, mo, dd, h, mi, tz).getTime() + s * 1000) : new Date(Date.UTC(y, mo - 1, dd, h, mi, s))).toISOString(), allDay: false };
 }
 
@@ -115,7 +126,7 @@ export function eventsFromIcs(text: string, href: string): CalendarEventOut[] {
     const attendees = ev.props.filter((x) => x.name === 'ATTENDEE').map((x) => x.value.replace(/^mailto:/i, '')).filter(Boolean);
     out.push({
       id: rid ? `${href}#${rid}` : href,
-      ...(rid ? { recurring: true } : {}),
+      ...(rid ? { recurring: true, series: href, ...(icsTime(get('RECURRENCE-ID')) ? { originalStart: icsTime(get('RECURRENCE-ID'))!.at } : {}) } : {}),
       title: unescapeText(get('SUMMARY')?.value ?? '') || '(no title)',
       start: start.at,
       ...(end ? { end: end.at } : {}),

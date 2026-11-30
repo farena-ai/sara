@@ -37,7 +37,7 @@ password and you can delete it at Google any time.
 1. Press **Where to make an app password** and sign in at Google. 2-Step Verification must be on
    (Google Account → Security → 2-Step Verification).
 2. Under App passwords, name it *Sara*, press **Create** and copy the 16 letters.
-3. Back in Sara: your Gmail address, paste the app password, **Add and check**.
+3. Back in Noetrel: your Gmail address, paste the app password, **Add and check**.
 
 The server names are under *Server details (you can ignore these)*. **Advanced: full Gmail organizing
 (Google Cloud)** under the form is the older route with your own Google app ([GMAIL.md](GMAIL.md),

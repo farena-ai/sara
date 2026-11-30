@@ -1188,8 +1188,8 @@ normal browser. That signed-in page names computer control explicitly and asks f
 two-step or passkey confirmation. It issues a separate revocable `hands` token; no owner token is
 stored on the computer. Settings → Devices can revoke it. HTTPS is required except for loopback.
 
-This draft implements **browser mode** and optional **read-only check-ups**, not Linux desktop pictures
-or input. The browser is visible, uses CDP over a pipe and its own per-server profile below
+This draft implements **browser mode**, optional **read-only check-ups** and, with `--desktop`, the
+**whole screen** (below). The browser is visible, uses CDP over a pipe and its own per-server profile below
 `$XDG_DATA_HOME/sara-hands/` (default `~/.local/share/sara-hands/`). It never uses your normal browser
 profile. Downloads/uploads stay in that server profile's `Downloads/Sara` folder. The browser's own
 password saving and autofill are disabled; sign in yourself and keep the site's session cookies, or
@@ -1233,6 +1233,41 @@ installed Chromium-family extensions, and `apt list --upgradable` from the **exi
 No cache refresh, update install, startup change, cleanup or uninstall runs. Other package managers
 report updates unavailable. Extensions are listed as installed; enabled state is not independently
 verified. Localized/custom XDG user-folder paths are not discovered in this draft.
+
+### The whole screen on Linux (`--desktop`, T162)
+
+```sh
+noetrel hands --server https://sara.example.com --desktop
+```
+
+The terminal first says what this desktop has and, when something is missing, one install line to run
+yourself (Noetrel never installs anything), then asks once whether Noetrel may see the whole screen.
+Every click, typed text, key, scroll, drag or app opening is then asked for in this terminal (`once`, or
+`task` for the rest of that task where the rules allow it; Enter refuses), exactly like the cards of the
+Windows and Mac apps; payment, account and sign-in words always ask, password fields are always refused.
+
+| Desktop | Pictures | Mouse and keyboard | Install line (Ubuntu) |
+| --- | --- | --- | --- |
+| X11 | ImageMagick `import` | `xdotool` (also lists windows) | `sudo apt install imagemagick xdotool` |
+| Wayland (GNOME, KDE) | the desktop portal's Screenshot (the desktop may ask once) | `ydotool` with `ydotoold` running | `sudo apt install ydotool` |
+| Wayland (Sway, Hyprland) | `grim` | `ydotool` with `ydotoold` running | `sudo apt install grim ydotool` |
+
+- Password managers, banking, security settings, your own hidden list and this terminal are blacked out
+  of pictures and listed by kind only (X11). Wayland does not let apps list windows: there Noetrel sees the
+  whole screen only and refuses pictures and input while a password manager is running at all.
+- A look is good for 20 seconds. Input goes only to the window of that look; when you answered in this
+  terminal, that window is brought back to the front first. A moved or changed window, another window
+  in front, a locked screen, a root-owned window or a point outside the window is refused before anything
+  is asked. Browser windows are not acted in (their address can't be checked here): Noetrel uses her own
+  browser for web pages. On Wayland every typing or key action clicks its point first.
+- Text is typed through standard input of xdotool/ydotool, never on a command line. When the accessibility
+  bus answers, a focused password field is refused after the focusing click.
+- Moving the mouse yourself during a task pauses Noetrel (X11); `resume` continues, `stop` ends it. On
+  Wayland use `pause`/`stop` here. Opening an app takes an installed menu app's id (like
+  `org.gnome.TextEditor`) through `gio launch`; terminals, admin tools, hidden entries and blocked apps are
+  refused.
+- Not yet on Linux: positions for the accessibility list (act on points from a picture), reading your own
+  browser's tabs, a global Stop shortcut, keep-awake, and secure-field boxes inside pictures.
 
 Before considering Linux release acceptance, try a real Ubuntu desktop on **both X11 and Wayland**:
 code pairing, keyring and fallback permissions, visible profile, approvals, masked pictures, manual

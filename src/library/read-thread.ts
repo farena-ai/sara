@@ -3,6 +3,7 @@
 // file that would use too much memory or time is stopped with a plain message.
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { readDocument, ReadError, type ReadResult } from './read.ts';
+import { en, enf } from '../i18n.ts';
 
 const READ_TIMEOUT_MS = 3 * 60_000;
 const READ_MEMORY_MB = 1536;
@@ -43,21 +44,21 @@ export function readInThread(name: string, bytes: Buffer, opts: { signal?: Abort
       void w.terminate();
       fn();
     };
-    const timer = setTimeout(() => finish(() => reject(new ReadError('Reading this document took too long, so she stopped. Try saving it again from the program that made it, or as a PDF.'))), opts.timeoutMs ?? READ_TIMEOUT_MS);
-    const onAbort = () => finish(() => reject(new ReadError('Reading was stopped before it finished.')));
+    const timer = setTimeout(() => finish(() => reject(new ReadError(en('Reading this document took too long, so she stopped. Try saving it again from the program that made it, or as a PDF.')))), opts.timeoutMs ?? READ_TIMEOUT_MS);
+    const onAbort = () => finish(() => reject(new ReadError(en('Reading was stopped before it finished.'))));
     opts.signal?.addEventListener('abort', onAbort, { once: true });
     w.once('message', (r: Reply) =>
       finish(() => {
-        if (!r.ok || !r.result) return reject(r.readError ? new ReadError(r.message ?? 'She couldn\'t read this document.') : new Error(r.message));
+        if (!r.ok || !r.result) return reject(r.readError ? new ReadError(r.message ?? en("She couldn't read this document.")) : new Error(r.message));
         // Pictures come back as plain bytes: make them Buffers again.
         const result = r.result;
         resolve({ ...result, images: result.images.map((im) => ({ ...im, data: Buffer.from(im.data) })) });
       }),
     );
     w.once('error', (err: Error & { code?: string }) =>
-      finish(() => reject(err.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new ReadError('This document needs more memory to read than she allows, so she stopped.') : new ReadError(`She couldn't read this document (${err.message}).`))),
+      finish(() => reject(err.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new ReadError(en('This document needs more memory to read than she allows, so she stopped.')) : new ReadError(enf("She couldn't read this document ({message}).", { message: err.message })))),
     );
-    w.once('exit', (code) => finish(() => reject(new ReadError(`She couldn't read this document (the reader stopped, code ${code}).`))));
+    w.once('exit', (code) => finish(() => reject(new ReadError(enf("She couldn't read this document (the reader stopped, code {code}).", { code })))));
     w.postMessage({ name, bytes });
   });
 }

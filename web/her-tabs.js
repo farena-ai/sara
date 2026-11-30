@@ -4,6 +4,9 @@
 // carry data-hc in web/index.html; nothing moves in the DOM, so every id and handler stays as it was.
 // The relationship is picked on Relationship only: Personality shows "You two: Close friend · Change".
 // A search in Settings shows every tab while it runs.
+// T159 (P5): characters and starting points are one gallery on Who she is, with a filter (All / Full
+// characters / Just a vibe, kept per device); Personality shows "Starting point: Warm · Change", which opens
+// the gallery on Just a vibe. The starting-point cards are the same #st-archetypes app.js fills and marks.
 
 const KEY = 'sara.hcTab';
 export const HC_TABS = ['who', 'personality', 'life'];
@@ -32,6 +35,35 @@ export function showHcTab(page, tab, { remember = true } = {}) {
       /* private mode: the first tab next time */
     }
   }
+}
+
+const FILTER_KEY = 'sara.hcGallery';
+export const HC_FILTERS = ['all', 'full', 'vibe'];
+export const hcFilterOf = (v) => (HC_FILTERS.includes(v) ? v : 'all');
+
+/** Shows all of the gallery, only the full characters or only the vibes (starting points). */
+export function showHcFilter(page, kind, { remember = true } = {}) {
+  if (!page) return;
+  const pick = hcFilterOf(kind);
+  page.dataset.hcGallery = pick;
+  for (const b of page.querySelectorAll('[data-hc-filter]')) b.setAttribute('aria-checked', String(b.dataset.hcFilter === pick));
+  if (remember) {
+    try {
+      localStorage.setItem(FILTER_KEY, pick);
+    } catch {
+      /* private mode: All next time */
+    }
+  }
+}
+
+/** "Starting point: …" under Personality, from the starting-point card that is picked. */
+export function syncStart(page) {
+  const line = page?.querySelector('#hc-start');
+  if (!line) return;
+  const on = page.querySelector('#st-archetypes [aria-checked="true"]');
+  const name = on?.querySelector('strong')?.textContent ?? '';
+  line.querySelector('#hc-start-name').textContent = name;
+  line.hidden = !name;
 }
 
 /** The one-line relationship under Personality, from the (hidden) picker's current choice. */
@@ -76,4 +108,24 @@ export function initHerTabs(doc = document) {
   search?.addEventListener('input', () => showHcTab(page, search.value.trim() ? 'all' : saved, { remember: false }));
   for (const b of tabs) b.addEventListener('click', () => (saved = b.dataset.hcTab));
   syncYouTwo(page);
+  // T159: the gallery's filter, and the starting point's line under Personality.
+  let kind = 'all';
+  try {
+    kind = localStorage.getItem(FILTER_KEY) ?? 'all';
+  } catch {
+    /* no storage */
+  }
+  showHcFilter(page, kind, { remember: false });
+  for (const b of page.querySelectorAll('[data-hc-filter]')) b.addEventListener('click', () => showHcFilter(page, b.dataset.hcFilter));
+  page.querySelector('#hc-start-change')?.addEventListener('click', () => {
+    showHcTab(page, 'who');
+    saved = 'who';
+    showHcFilter(page, 'vibe', { remember: false });
+    const cards = page.querySelector('#st-archetypes');
+    cards?.scrollIntoView?.({ block: 'center' });
+    (cards?.querySelector('[aria-checked="true"]') ?? cards?.querySelector('button'))?.focus?.();
+  });
+  const cards = page.querySelector('#st-archetypes');
+  if (cards && typeof MutationObserver !== 'undefined') new MutationObserver(() => syncStart(page)).observe(cards, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-checked'] });
+  syncStart(page);
 }

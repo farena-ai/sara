@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { PRIVATE } from './public-export.ts';
 import { render, textOf } from './build-docs.ts';
 import { helpBlocks, norm, decode, SAME_OK } from './i18n-extract.ts';
-import { withBrand } from '../src/identity.ts';
+import { selectPronoun, withBrand } from '../src/identity.ts';
 import { pageTitles, VIEW_TITLES, howtoAnchor, HOWTO_START, HOWTO_END, type HowtoData } from '../src/guide-howto.ts';
 
 export const HELP_LANGS = ['en', 'es', 'fr', 'de', 'pt-BR', 'it'] as const;
@@ -123,7 +123,8 @@ function labelBefore(html: string, at: number, from: number): string {
 
 /** Translates the entries with one language's dictionary (`english` = the English file: nothing marked). */
 export function translateEntries(src: HelpSource[], dict: Record<string, string>, english = false): HelpEntry[] {
-  const tr = (s: string) => (english ? s : dict[s]);
+  // T158: a pronoun choice ({p, select, …}) is searched and shown as written for her, as the guide is.
+  const tr = (s: string) => (english ? s : dict[s] === undefined ? undefined : selectPronoun(dict[s], 'she'));
   return src.map((s) => {
     const title = tr(s.t);
     const pieces = s.xs.map((x) => tr(x));

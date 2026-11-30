@@ -180,12 +180,12 @@ export class MoveIn {
   // Uploads (8 MB chunks, resumable)
   // ---------------------------------------------------------------------------------------------
   startUpload(name: string, size: number, code?: string): { id: string; chunk: number; received: number } {
-    if (!Number.isFinite(size) || size <= 0) throw new BundleError('That file is empty.');
-    if (size > MAX_BUNDLE) throw new BundleError('That bundle is bigger than 20 GB.');
-    if (!/\.saramove$/i.test(name)) throw new BundleError('Choose the .saramove file the collector made.');
+    if (!Number.isFinite(size) || size <= 0) throw new BundleError(en('That file is empty.'));
+    if (size > MAX_BUNDLE) throw new BundleError(en('That bundle is bigger than 20 GB.'));
+    if (!/\.saramove$/i.test(name)) throw new BundleError(en('Choose the .saramove file the collector made.'));
     for (const s of this.#sessions.values()) if (s.state === 'uploading' && s.name === name && s.size === size) return { id: s.id, chunk: CHUNK, received: s.received };
     const free = freeBytes(this.dir);
-    if (free !== undefined && free < size * 1.1) throw new BundleError('There is not enough free space on the server for this bundle.');
+    if (free !== undefined && free < size * 1.1) throw new BundleError(en('There is not enough free space on the server for this bundle.'));
     const id = randomUUID();
     closeSync(openSync(this.#file(id), 'w', 0o600));
     const s: Session = { id, name: name.slice(0, 200), size, received: 0, state: 'uploading', line: 'Uploading', createdAt: Date.now(), via: code ? 'code' : 'upload', ...(code ? { code: hashCode(code).toString('hex') } : {}) };
@@ -206,13 +206,13 @@ export class MoveIn {
 
   async putChunk(id: string, offset: number, body: AsyncIterable<Buffer>): Promise<{ received: number; size: number }> {
     const s = this.#sessions.get(id);
-    if (!s || s.state !== 'uploading') throw new BundleError('That upload is gone. Start it again.');
+    if (!s || s.state !== 'uploading') throw new BundleError(en('That upload is gone. Start it again.'));
     if (offset !== s.received) return { received: s.received, size: s.size };
     const fd = openSync(this.#file(id), 'r+');
     let pos = s.received;
     try {
       for await (const c of body) {
-        if (pos + c.length > s.size || pos + c.length - offset > CHUNK + 1024) throw new BundleError('That piece is bigger than the upload said.');
+        if (pos + c.length > s.size || pos + c.length - offset > CHUNK + 1024) throw new BundleError(en('That piece is bigger than the upload said.'));
         writeSync(fd, c, 0, c.length, pos);
         pos += c.length;
       }
@@ -228,9 +228,9 @@ export class MoveIn {
   /** The upload is complete: check the bundle and read it in the background. */
   finish(id: string): Session {
     const s = this.#sessions.get(id);
-    if (!s) throw new BundleError('That upload is gone. Start it again.');
+    if (!s) throw new BundleError(en('That upload is gone. Start it again.'));
     if (s.state !== 'uploading') return s;
-    if (s.received !== s.size || fstatOf(this.#file(id)) !== s.size) throw new BundleError('The upload is not complete yet.');
+    if (s.received !== s.size || fstatOf(this.#file(id)) !== s.size) throw new BundleError(en('The upload is not complete yet.'));
     s.state = 'checking';
     s.line = 'Checking the bundle';
     this.#save(s);
@@ -243,7 +243,7 @@ export class MoveIn {
    * responsive), with its progress as the session's line; then check and read it like any upload.
    */
   collectLocal(target: LocalTarget, node = process.execPath): Session {
-    for (const x of this.#sessions.values()) if (x.state === 'collecting') throw new BundleError('Sara is already packing an agent. Wait for it to finish.');
+    for (const x of this.#sessions.values()) if (x.state === 'collecting') throw new BundleError(en('Sara is already packing an agent. Wait for it to finish.'));
     const id = randomUUID();
     const out = join(this.dir, `${id}.collect.saramove`);
     const s: Session = { id, name: `${target.kind}-${target.agentId}.saramove`, size: 0, received: 0, state: 'collecting', line: 'Looking for her things', createdAt: Date.now(), via: 'local' };
@@ -335,7 +335,7 @@ export class MoveIn {
       }, ac.signal);
       s.sha = await Bundle.fileSha(this.#file(s.id));
       const reader = READERS[b.manifest.source.kind];
-      if (!reader) throw new BundleError('Sara has no reader for this kind of agent yet.');
+      if (!reader) throw new BundleError(en('Sara has no reader for this kind of agent yet.'));
       s.state = 'reading';
       s.line = 'Reading what she brought';
       this.#save(s);
@@ -405,7 +405,7 @@ export class MoveIn {
     let st = this.#staging.get(id);
     if (!st) {
       const p = join(this.dir, `${id}.db`);
-      if (!create && !existsSync(p)) throw new BundleError('That bundle has not been read yet.');
+      if (!create && !existsSync(p)) throw new BundleError(en('That bundle has not been read yet.'));
       st = new Staging(p);
       this.#staging.set(id, st);
     }
@@ -440,8 +440,8 @@ export class MoveIn {
   }
   #readyTrans(id: string): Translations {
     const s = this.#sessions.get(id);
-    if (!s) throw new BundleError('That bundle is gone.');
-    if (s.state !== 'ready') throw new BundleError(s.state === 'imported' ? 'This bundle was already imported.' : 'The bundle is not ready yet.');
+    if (!s) throw new BundleError(en('That bundle is gone.'));
+    if (s.state !== 'ready') throw new BundleError(s.state === 'imported' ? en('This bundle was already imported.') : en('The bundle is not ready yet.'));
     return this.#transOf(id);
   }
 
@@ -450,7 +450,7 @@ export class MoveIn {
   // ---------------------------------------------------------------------------------------------
   translations(id: string): Record<string, unknown> {
     const s = this.#sessions.get(id);
-    if (!s) throw new BundleError('That bundle is gone.');
+    if (!s) throw new BundleError(en('That bundle is gone.'));
     if (s.state !== 'ready' && s.state !== 'imported') return { state: s.state, config: [], code: [] };
     return { state: s.state, ...this.#transOf(id).view() };
   }
@@ -469,9 +469,9 @@ export class MoveIn {
   /** The text of one hook or plugin, secrets scrubbed (the explainer's "Show the code"). Never run. */
   async codeText(id: string, key: string): Promise<{ files: { path: string; text: string }[] }> {
     const s = this.#sessions.get(id);
-    if (!s || (s.state !== 'ready' && s.state !== 'imported')) throw new BundleError('The bundle is not ready.');
+    if (!s || (s.state !== 'ready' && s.state !== 'imported')) throw new BundleError(en('The bundle is not ready.'));
     const inp = await this.#transOf(id).input(key);
-    if (!inp) throw new BundleError('That card is gone.');
+    if (!inp) throw new BundleError(en('That card is gone.'));
     const app = this.#app();
     return { files: [...inp.files.entries()].slice(0, 40).map(([path, text]) => ({ path, text: scrub(app, text).slice(0, 60_000) })) };
   }
@@ -482,8 +482,8 @@ export class MoveIn {
 
   #readyCards(id: string): StoreCards {
     const s = this.#sessions.get(id);
-    if (!s) throw new BundleError('That bundle is gone.');
-    if (s.state !== 'ready') throw new BundleError(s.state === 'imported' ? 'This bundle was already imported.' : 'The bundle is not ready yet.');
+    if (!s) throw new BundleError(en('That bundle is gone.'));
+    if (s.state !== 'ready') throw new BundleError(s.state === 'imported' ? en('This bundle was already imported.') : en('The bundle is not ready yet.'));
     return this.#cardsOf(id);
   }
 
@@ -493,7 +493,7 @@ export class MoveIn {
   /** The cards, the stores' skipped tables, and what asking her would cost. */
   cards(id: string, opts: { localOnly?: boolean; sensitive?: string[] } = {}): Record<string, unknown> {
     const s = this.#sessions.get(id);
-    if (!s) throw new BundleError('That bundle is gone.');
+    if (!s) throw new BundleError(en('That bundle is gone.'));
     if (s.state !== 'ready' && s.state !== 'imported') return { state: s.state, stores: [], cards: [] };
     const c = this.#cardsOf(id);
     return { state: s.state, ...c.view(new Set(opts.sensitive ?? [])), estimate: c.estimate(opts.localOnly !== false), busy: c.busy(), saved: savedMappings(this.#app().store.db).length };
@@ -533,7 +533,7 @@ export class MoveIn {
   }
   importMappings(raw: unknown): number {
     const o = raw as { format?: string; mappings?: unknown[] };
-    if (!o || o.format !== 'sara-movein-mappings' || !Array.isArray(o.mappings)) throw new BundleError("That isn't a file of saved move-in mappings.");
+    if (!o || o.format !== 'sara-movein-mappings' || !Array.isArray(o.mappings)) throw new BundleError(en("That isn't a file of saved move-in mappings."));
     let n = 0;
     for (const x of o.mappings.slice(0, 500)) {
       const m = x as Partial<SavedMapping>;
@@ -555,7 +555,7 @@ export class MoveIn {
   // ---------------------------------------------------------------------------------------------
   preview(id: string, choices: Choices = {}): Record<string, unknown> {
     const s = this.#sessions.get(id);
-    if (!s) throw new BundleError('That bundle is gone.');
+    if (!s) throw new BundleError(en('That bundle is gone.'));
     if (s.state !== 'ready' && s.state !== 'imported') return { id, state: s.state, line: s.line, error: s.error ?? null, name: s.name };
     const app = this.#app();
     const st = this.#stagingOf(id);
@@ -624,7 +624,7 @@ export class MoveIn {
    */
   everything(id: string): { preview: Record<string, unknown>; choices: ImportChoices; bring: Record<string, number> } {
     const trans = this.#readyTrans(id);
-    if (trans.busy()) throw new BundleError('She is still reading a hook or plugin. Wait for her to finish.');
+    if (trans.busy()) throw new BundleError(en('She is still reading a hook or plugin. Wait for her to finish.'));
     const v = trans.view();
     // A chat app that was switched off on the old agent stays undecided (it is not one you used).
     for (const p of v.config) if (p.state === 'proposed' && p.mode !== 'info' && !(p.kind === 'channel' && /:\s*off\b/.test(p.old))) trans.decideConfig(p.key, 'confirm');
@@ -656,10 +656,10 @@ export class MoveIn {
   /** V1.1: run a previewed ChatGPT/Claude export with this bundle's Import (one press, one review). */
   alsoHistory(id: string, historyId: string, opts: { learn?: boolean } = {}): void {
     const s = this.#sessions.get(id);
-    if (!s) throw new BundleError('That bundle is gone.');
+    if (!s) throw new BundleError(en('That bundle is gone.'));
     const app = this.#app();
     const hi = (app.historyImport ??= new HistoryImporter(() => app));
-    if (!hi.hasPreview(historyId)) throw new BundleError('That export preview has expired. Choose the export again.');
+    if (!hi.hasPreview(historyId)) throw new BundleError(en('That export preview has expired. Choose the export again.'));
     s.history = {};
     const run = (async () => {
       // After the bundle's batch, so her past chats and the export's never race for the store.
@@ -687,7 +687,7 @@ export class MoveIn {
     const last = app.historyImport?.lastRun();
     if (!batchId) return eveningChecklist(app, null, last);
     const b = this.batch(batchId);
-    if (!b) throw new BundleError('No such move-in.');
+    if (!b) throw new BundleError(en('No such move-in.'));
     const s = [...this.#sessions.values()].find((x) => x.batchId === batchId);
     return eveningChecklist(app, (b as { report?: unknown }).report as never, s?.history?.name ? last : undefined);
   }
@@ -702,13 +702,13 @@ export class MoveIn {
   // ---------------------------------------------------------------------------------------------
   async start(id: string, choices: ImportChoices): Promise<Session> {
     const s = this.#sessions.get(id);
-    if (!s) throw new BundleError('That bundle is gone.');
-    if (s.state !== 'ready') throw new BundleError(s.state === 'imported' ? 'This bundle was already imported. Undo it first, or upload a newer one.' : 'The bundle is not ready yet.');
-    for (const x of this.#sessions.values()) if (x.state === 'importing') throw new BundleError('Another move-in is running. Wait for it to finish.');
+    if (!s) throw new BundleError(en('That bundle is gone.'));
+    if (s.state !== 'ready') throw new BundleError(s.state === 'imported' ? en('This bundle was already imported. Undo it first, or upload a newer one.') : en('The bundle is not ready yet.'));
+    for (const x of this.#sessions.values()) if (x.state === 'importing') throw new BundleError(en('Another move-in is running. Wait for it to finish.'));
     const cards = this.#cardsOf(id);
-    if (cards.busy()) throw new BundleError('She is still working on the store cards. Wait for them to finish.');
+    if (cards.busy()) throw new BundleError(en('She is still working on the store cards. Wait for them to finish.'));
     const trans = this.#transOf(id);
-    if (trans.busy()) throw new BundleError('She is still reading a hook or plugin. Wait for her to finish.');
+    if (trans.busy()) throw new BundleError(en('She is still reading a hook or plugin. Wait for her to finish.'));
     const tview = trans.view();
     const codeInputs = await Promise.all(tview.code.map((c) => trans.input(c.key))).then((l) => l.filter((x): x is NonNullable<typeof x> => Boolean(x)));
     const app = this.#app();
@@ -913,6 +913,7 @@ function freeBytes(dir: string): number | undefined {
 }
 // statfsSync is looked up lazily so a platform without it still runs.
 import * as fsAll from 'node:fs';
+import { en } from '../i18n.ts';
 function require_fs(): { statfsSync: (p: string) => { bavail: number | bigint; bsize: number | bigint } } {
   return fsAll as unknown as { statfsSync: (p: string) => { bavail: number | bigint; bsize: number | bigint } };
 }

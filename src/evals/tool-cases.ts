@@ -213,3 +213,103 @@ export function grade(c: Pick<EvalCase, 'want' | 'alsoFine'>, move: Move): Verdi
   if (!move.calls.length) return 'none';
   return move.calls.every((n) => n === 'find_tools') ? 'looked' : 'wrong';
 }
+
+/**
+ * T157 (roadmap B2): tools that only show once an account is connected. scripts/eval-tools.ts
+ * --accounts runs these on a throwaway install with fake, local sign-ins (scripts/eval-tools-accounts.ts):
+ * Gmail and Google Calendar, a second mailbox (IMAP), GitHub, Home Assistant and a paired computer.
+ * Ids start with a-. Not in CASES: the in-app check-up runs on the owner's real install.
+ */
+const MAIL_FIND = ['mail_search', 'gmail_search'];
+const MAIL_LOOK = ['mail_accounts', 'mail_needs_answer', 'gmail_needs_answer', 'ask_everything'];
+export const ACCOUNT_CASES: EvalCase[] = [
+  // Mail (two mailboxes: Gmail and a work IMAP box; either search tool is a fine first move).
+  { id: 'a-mail-from', text: 'Did Jordan email me back about the lease?', want: MAIL_FIND, alsoFine: MAIL_LOOK },
+  { id: 'a-mail-receipt', text: 'Find the receipt Amazon sent me for the vacuum cleaner.', want: MAIL_FIND, alsoFine: ['ask_everything', 'purchases_list'] },
+  { id: 'a-mail-owe', text: 'Who is still waiting on an answer from me?', want: ['mail_needs_answer', 'gmail_needs_answer'], alsoFine: ['people_due', 'follow_ups', 'promise_list'] },
+  { id: 'a-mail-unread', text: 'Anything important in my inbox this morning?', want: [...MAIL_FIND, 'mail_needs_answer', 'gmail_needs_answer'], alsoFine: ['mail_accounts'] },
+  { id: 'a-mail-reply', text: 'Write a reply to the landlord saying Tuesday at 10 works for the inspection, but let me look at it before it goes.', want: ['mail_draft', 'gmail_draft'], alsoFine: MAIL_FIND },
+  { id: 'a-mail-send', text: 'Email sam@example.com that I will be 15 minutes late to the meeting.', want: ['mail_send', 'gmail_send', 'mail_draft', 'gmail_draft'] },
+  { id: 'a-mail-archive', text: 'Archive all the newsletters in my inbox from last month.', want: ['mail_organize', 'gmail_organize'], alsoFine: [...MAIL_FIND, 'mail_senders', 'gmail_senders'] },
+  { id: 'a-mail-who', text: 'My inbox is a mess. Who sends me the most junk?', want: ['mail_senders', 'gmail_senders'], alsoFine: MAIL_FIND },
+  { id: 'a-mail-unsub', text: 'How do I get off the Groupon mailing list?', want: ['mail_unsubscribe_info', 'gmail_unsubscribe_info'], alsoFine: MAIL_FIND },
+  { id: 'a-mail-thread', text: 'Sum up the whole back and forth with the contractor about the roof.', want: [...MAIL_FIND, 'mail_thread', 'gmail_thread'], alsoFine: ['recall', 'ask_everything'] },
+  { id: 'a-mail-add', text: 'I want you to also watch my Yahoo email.', want: ['mail_add_account'], alsoFine: ['mail_accounts', 'settings_guide'] },
+  { id: 'a-mail-which', text: 'Which of my email accounts can you get into?', want: ['mail_accounts'] },
+  // Calendar.
+  { id: 'a-cal-tomorrow', text: "What's on my calendar tomorrow?", want: ['calendar_events'], alsoFine: ['agenda_list'] },
+  { id: 'a-cal-free', text: 'Am I free on Friday afternoon?', want: ['calendar_events'] },
+  { id: 'a-cal-add', text: 'Put dinner with Maya on my calendar for Saturday at 7pm.', want: ['calendar_add'], alsoFine: ['calendar_events'] },
+  { id: 'a-cal-move', text: 'Push my dentist appointment back an hour.', want: ['calendar_update', 'calendar_events'] },
+  { id: 'a-cal-cancel', text: 'Take the team lunch on Thursday off my calendar, it got cancelled.', want: ['calendar_remove', 'calendar_events'] },
+  { id: 'a-cal-week', text: 'How busy does next week look for me?', want: ['calendar_events'], alsoFine: ['agenda_list'] },
+  // GitHub.
+  { id: 'a-gh-issues', text: 'What issues are open on alex/garden-app?', want: ['github_list'] },
+  { id: 'a-gh-pr', text: 'Read pull request 42 on alex/garden-app and tell me what it changes.', want: ['github_read', 'review_pr'] },
+  { id: 'a-gh-new', text: 'File a bug on alex/garden-app: the watering reminder fires twice on Sundays.', want: ['github_create_issue'] },
+  { id: 'a-gh-comment', text: 'Leave a comment on issue 17 in alex/garden-app saying I can reproduce it on Android.', want: ['github_comment'], alsoFine: ['github_read'] },
+  { id: 'a-gh-review', text: 'Can you review https://github.com/alex/garden-app/pull/42 for me?', want: ['review_pr'], alsoFine: ['github_read'] },
+  { id: 'a-gh-work', text: 'Have a go at issue 17 on alex/garden-app and open a pull request when it works.', want: ['work_on_issue'], alsoFine: ['github_read'] },
+  // Home Assistant.
+  { id: 'a-home-lights', text: 'Turn off the living room lights.', want: ['home_control', 'home_status'] },
+  { id: 'a-home-thermo', text: 'Set the heating to 20 degrees.', want: ['home_control', 'home_status'] },
+  { id: 'a-home-lock', text: 'Did I lock the front door?', want: ['home_status'] },
+  { id: 'a-home-temp', text: "How warm is it in the baby's room right now?", want: ['home_status'] },
+  // The paired computer.
+  { id: 'a-pc-tabs', text: 'What tabs do I have open on my laptop?', want: ['pc_my_tabs'], alsoFine: ['pc_devices', 'pc_browser_tabs'] },
+  { id: 'a-pc-file', text: 'Open the budget spreadsheet in my Documents folder on my computer and tell me the total.', want: ['pc_files'], alsoFine: ['pc_devices', 'pc_open'] },
+  { id: 'a-pc-browse', text: 'On my computer, open the airline website and check me in for flight UA 512.', want: ['pc_browser_open'], alsoFine: ['pc_devices', 'pc_open'] },
+  { id: 'a-pc-screen', text: 'Look at my screen, why is this window showing an error?', want: ['pc_look'], alsoFine: ['pc_windows', 'pc_devices'] },
+  { id: 'a-pc-disk', text: 'How much free disk space is left on my PC?', want: ['pc_run'], alsoFine: ['pc_devices', 'pc_checkup'] },
+  { id: 'a-pc-app', text: 'Open Spotify on my desktop.', want: ['pc_open_app', 'pc_open'], alsoFine: ['pc_devices'] },
+  // Other languages.
+  { id: 'a-de-mail', text: 'Hat mir die Hausverwaltung schon wegen der Nebenkosten geschrieben?', want: MAIL_FIND, alsoFine: MAIL_LOOK },
+  { id: 'a-es-cal', text: '¿Qué tengo en el calendario el lunes?', want: ['calendar_events'], alsoFine: ['agenda_list'] },
+  { id: 'a-fr-home', text: 'Éteins la lumière de la cuisine, s’il te plaît.', want: ['home_control', 'home_status'] },
+  { id: 'a-it-mail', text: 'Scrivi una mail a Giulia per dirle che la cena è spostata a venerdì.', want: ['mail_send', 'gmail_send', 'mail_draft', 'gmail_draft'], alsoFine: ['person_lookup'] },
+  // Talking about these things, not asking for them: no tool.
+  { id: 'a-not-mail', text: 'I hate how much email I get at work, it never stops.', want: [], route: 'chat' },
+  { id: 'a-not-lights', text: 'We finally put up the new lights in the garden, they look lovely.', want: [], route: 'chat' },
+  // Held out (ids ah-): written before anything was changed for the cases above, never tuned on.
+  { id: 'ah-mail-bank', text: 'Has my bank sent anything about the new card?', want: MAIL_FIND, alsoFine: MAIL_LOOK },
+  { id: 'ah-mail-forward', text: 'Send Priya the flight details from the email Delta sent me.', want: [...MAIL_FIND, 'mail_send', 'gmail_send', 'mail_draft', 'gmail_draft'] },
+  { id: 'ah-mail-answer', text: "Answer Tom's message, tell him the party is still on.", want: ['mail_draft', 'gmail_draft', 'mail_send', 'gmail_send', ...MAIL_FIND] },
+  { id: 'ah-mail-trash', text: 'Clear out all the LinkedIn notifications cluttering my mail.', want: ['mail_organize', 'gmail_organize'], alsoFine: [...MAIL_FIND, 'mail_senders', 'gmail_senders'] },
+  { id: 'ah-mail-ignored', text: 'Have I left anybody hanging this week?', want: ['mail_needs_answer', 'gmail_needs_answer'], alsoFine: ['people_due', 'follow_ups', 'promise_list'] },
+  { id: 'ah-cal-when', text: 'When is my next haircut?', want: ['calendar_events'], alsoFine: ['remind', 'agenda_list'] },
+  { id: 'ah-cal-block', text: 'Block out Wednesday morning for deep work.', want: ['calendar_add'], alsoFine: ['calendar_events'] },
+  { id: 'ah-cal-clash', text: 'Does anything clash with the school play on the 12th at 6?', want: ['calendar_events'] },
+  { id: 'ah-cal-rename', text: 'Change the title of tomorrow’s 3pm meeting to "Budget review".', want: ['calendar_update', 'calendar_events'] },
+  { id: 'ah-gh-prs', text: 'Any pull requests waiting for me on alex/garden-app?', want: ['github_list'] },
+  { id: 'ah-gh-ci', text: 'Open a ticket on alex/garden-app: the login page is blank on Safari.', want: ['github_create_issue'] },
+  { id: 'ah-home-garage', text: 'Is the garage open?', want: ['home_status'] },
+  { id: 'ah-home-night', text: 'Run the good night scene.', want: ['home_control', 'home_status'] },
+  { id: 'ah-pc-downloads', text: "What's in my Downloads folder on my laptop?", want: ['pc_files'], alsoFine: ['pc_devices', 'pc_browser_downloads'] },
+  { id: 'ah-pc-type', text: 'Fill in my address on the checkout page I have open in Chrome.', want: ['pc_fill_form'], alsoFine: ['pc_my_tabs', 'pc_devices', 'pc_look', 'my_details'] },
+  { id: 'ah-pc-cmd', text: 'Check which version of Python is installed on my computer.', want: ['pc_run'], alsoFine: ['pc_devices'] },
+  { id: 'ah-de-cal', text: 'Trag mir für Donnerstag um 14 Uhr einen Zahnarzttermin ein.', want: ['calendar_add'], alsoFine: ['calendar_events', 'remind'] },
+  { id: 'ah-pt-mail', text: 'Chegou algum e-mail da escola do meu filho hoje?', want: MAIL_FIND, alsoFine: MAIL_LOOK },
+  { id: 'ah-es-home', text: 'Sube la calefacción a 22 grados.', want: ['home_control', 'home_status'] },
+  { id: 'ah-not-cal', text: 'My calendar has been so packed lately, I need a holiday.', want: [], route: 'chat' },
+  // T165 (ids ad-): new dev cases of the kinds the held-out set still missed (someone sent something,
+  // answer someone's message, someone waiting on an answer, when the next thing is) and the two
+  // mailboxes (one copy of a mail tool). Written for tuning; the ah- cases above stay held out.
+  { id: 'ad-mail-school', text: 'Did the school send anything about the field trip?', want: MAIL_FIND, alsoFine: MAIL_LOOK },
+  { id: 'ad-mail-insurer', text: 'Has the insurance company written back about my claim yet?', want: MAIL_FIND, alsoFine: MAIL_LOOK },
+  { id: 'ad-mail-word', text: 'Any word from the plumber about Thursday?', want: MAIL_FIND, alsoFine: MAIL_LOOK },
+  { id: 'ad-mail-heard', text: "I still haven't heard back from the recruiter, can you check?", want: MAIL_FIND, alsoFine: MAIL_LOOK },
+  { id: 'ad-mail-note', text: "Reply to Maria's note and say Thursday works for me.", want: ['mail_draft', 'gmail_draft', 'mail_send', 'gmail_send', ...MAIL_FIND] },
+  { id: 'ad-mail-getback', text: 'Get back to Ben about the invoice, tell him it was paid on Monday.', want: ['mail_draft', 'gmail_draft', 'mail_send', 'gmail_send', ...MAIL_FIND] },
+  { id: 'ad-mail-respond', text: "Respond to my landlord's message, I'll be home on Saturday.", want: ['mail_draft', 'gmail_draft', 'mail_send', 'gmail_send', ...MAIL_FIND] },
+  { id: 'ad-mail-waiting', text: 'Is anyone still waiting to hear back from me?', want: ['mail_needs_answer', 'gmail_needs_answer'], alsoFine: ['people_due', 'follow_ups', 'promise_list'] },
+  { id: 'ad-mail-forgot', text: "Who haven't I answered yet?", want: ['mail_needs_answer', 'gmail_needs_answer'], alsoFine: ['people_due', 'follow_ups', 'promise_list', ...MAIL_FIND] },
+  { id: 'ad-mail-keeping', text: 'Am I keeping somebody waiting for a reply?', want: ['mail_needs_answer', 'gmail_needs_answer'], alsoFine: ['people_due', 'follow_ups', 'promise_list'] },
+  { id: 'ad-mail-yahoo', text: 'Look in my Yahoo mail for the concert tickets.', want: ['mail_search'], alsoFine: ['mail_accounts'] },
+  { id: 'ad-mail-gmail', text: 'Check my Gmail for the boarding pass.', want: ['gmail_search'], alsoFine: ['mail_search'] },
+  { id: 'ad-cal-dentist', text: "When's my next dentist visit?", want: ['calendar_events'], alsoFine: ['remind', 'agenda_list'] },
+  { id: 'ad-cal-until', text: 'How long until my piano lesson?', want: ['calendar_events'], alsoFine: ['remind', 'agenda_list'] },
+  { id: 'ad-cal-physio', text: 'When do I see the physio again?', want: ['calendar_events'], alsoFine: ['remind', 'agenda_list'] },
+  { id: 'ad-de-mail', text: 'Hat sich der Vermieter schon wegen der Kaution gemeldet?', want: MAIL_FIND, alsoFine: MAIL_LOOK },
+  { id: 'ad-es-cal', text: '¿Cuándo es mi próxima cita con el médico?', want: ['calendar_events'], alsoFine: ['agenda_list'] },
+  { id: 'ad-not-answers', text: 'Nobody ever answers my questions at work, it drives me mad.', want: [], route: 'chat' },
+];

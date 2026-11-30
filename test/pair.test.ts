@@ -10,6 +10,7 @@ import { setReachDeps } from '../src/reach.ts';
 const qrDataUrl = (s: string) => `data:image/svg+xml;base64,${Buffer.from(qrSvg(s)).toString('base64')}`;
 import { createSaraServer, newPairCode, normalizePairCode } from '../src/server.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const { dir, cleanup } = tempDir();
 const clock = { now: new Date('2026-10-24T12:00:00Z') };
@@ -56,8 +57,8 @@ test('pair: owner makes a code (QR + text); it signs one device in, once; typing
   const devs = (await (await owner('/api/devices')).json()).devices;
   assert.ok(devs.some((d: { label: string }) => /Android/.test(d.label)));
   // The desktop apps (Phase 33) are named too, with Mac/Windows (Edge's own "Edg/" mustn't win).
-  assert.equal(deviceLabel('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/155.0 Safari/537.36 Edg/155.0.0.0 SaraDesktop/1 (Windows)'), 'Sara app on Windows');
-  assert.equal(deviceLabel('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) SaraDesktop/1 (Mac)'), 'Sara app on Mac');
+  assert.equal(deviceLabel('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/155.0 Safari/537.36 Edg/155.0.0.0 SaraDesktop/1 (Windows)'), `${BRAND} app on Windows`);
+  assert.equal(deviceLabel('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) SaraDesktop/1 (Mac)'), `${BRAND} app on Mac`);
   // A cancelled code doesn't work.
   const p2 = await (await owner('/api/pair', 'POST')).json();
   await owner('/api/pair', 'DELETE');

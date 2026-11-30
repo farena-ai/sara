@@ -19,6 +19,7 @@ import { setPrivateLocal } from '../src/net-guard.ts';
 import { RunStore } from '../src/runs.ts';
 import { createSaraServer } from '../src/server.ts';
 import { makeApp, readBody, ROOT, tempDir } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const FACTS: HubFacts = { version: '2.46.0', channel: 'source', os: 'linux', arch: 'x64', lang: 'en', companions: 2, members: 1, bridges: ['telegram'], features: ['plugins', 'mcp'], model: 'both' };
 
@@ -349,7 +350,7 @@ test('diagnostics are built here, scrubbed (planted secrets, emails, home paths,
   const d = (await api('POST', '/hub/diagnostics', { error: `TypeError at ${home}: ${stripe}`, conversationId: conv.id })).json.diagnostics;
   const all = JSON.stringify(d);
   for (const leak of [stripe, openai, vaultValue, mail, 'secret-project', 'alexander', '203.0.113.9', 'abcdefghijklmnopqrstuvwxyz0123', 'Alex', 'Europe/Berlin']) assert.ok(!all.includes(leak), `leaked ${leak}`);
-  assert.match(d.system, /^Sara 2\.46\.0/);
+  assert.match(d.system, new RegExp(`^${BRAND} 2\\.46\\.0`));
   assert.deepEqual(d.steps, [{ tool: 'shell', status: 'error' }]);
   assert.ok(!all.includes('fake-small'), 'no model names');
   assert.equal(d.settingsShape.ownerName, true, 'which keys are set, never their values');

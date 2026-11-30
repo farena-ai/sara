@@ -214,7 +214,7 @@ test('real server: the answer is lost on the way back, the next flush finds it t
   const copy = await openOfflineCopy(memoryKV());
   await copy.queue({ kind: 'chat', conversationId: c.id, text: 'Book the train for Friday' });
   await copy.queue({ kind: 'chat', conversationId: c.id, text: 'And a seat by the window' });
-  app.script.push(text('Booked.'), text('Window seat noted.'));
+  app.script.push(text('Friday it is.'), text('Window seat noted.'));
   // The first send reaches the server, but the connection drops before the answer comes back.
   let cut = true;
   const r1 = await flushOutbox(copy, {
@@ -236,5 +236,5 @@ test('real server: the answer is lost on the way back, the next flush finds it t
   assert.equal(r2.sent, 2);
   assert.deepEqual(await copy.outbox(), []);
   assert.deepEqual(app.store.messages(c.id).filter((m) => m.role === 'user').map((m) => m.content), ['Book the train for Friday', 'And a seat by the window']);
-  assert.deepEqual(app.store.messages(c.id).filter((m) => m.role === 'assistant').map((m) => m.content), ['Booked.', 'Window seat noted.']);
+  assert.deepEqual(app.store.messages(c.id).filter((m) => m.role === 'assistant').map((m) => m.content), ['Friday it is.', 'Window seat noted.']);
 });

@@ -45,7 +45,7 @@ phone apps all get it.
 
 Settings → Connections → Devices and sign-in → **Offline on this device**:
 
-- **Keep a copy on this device for offline:** on by default in Sara's own apps (Windows, Mac, phone)
+- **Keep a copy on this device for offline:** on by default in Noetrel's own apps (Windows, Mac, phone)
   and in an installed web app, which are one person's device; off by default in a plain browser tab,
   which may be a shared or borrowed computer. It is this device's own choice; turning it off deletes
   the copy at once.

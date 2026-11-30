@@ -13,6 +13,7 @@ import { eventsFromIcs, icsTime, parseIcs } from './mail/caldav.ts';
 import type { CalSource } from './mail/calendars.ts';
 import type { CalendarEventOut } from './mail/types.ts';
 import { publicGet } from './net-guard.ts';
+import { zonedParts, zonedToUtc } from './planner.ts';
 
 export const CAL_LINK = { max: 10, refreshMs: 15 * 60_000, maxBytes: 5_000_000, maxEvents: 5000 } as const;
 export const CAL_LINK_LINES = [en('Give the calendar a name.'), en('That is not a calendar link. Copy the address that ends in .ics (or starts with webcal://).'), en('You have the most calendar links this keeps.'), en('That calendar link didn’t answer like a calendar.'), en('Calendar link not found.')];
@@ -63,12 +64,32 @@ function icsDate(v: string): Date | undefined {
   const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})Z?)?$/.exec(v.trim());
   return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0))) : undefined;
 }
+/** Is this a zone name the runtime knows (an IANA name; Outlook's Windows names are not)? */
+export function knownZone(tz: string | undefined): tz is string {
+  if (!tz) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** An instant's wall clock in the zone, as a Date whose UTC fields are that wall clock. */
+function wallOf(at: Date, tz: string): Date {
+  const p = zonedParts(at, tz);
+  return new Date(Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi) + (at.getTime() % 60_000));
+}
+/** The other way: a wall clock (UTC fields) in the zone as the instant. */
+function wallToInstant(w: Date, tz: string): Date {
+  return new Date(zonedToUtc(w.getUTCFullYear(), w.getUTCMonth() + 1, w.getUTCDate(), w.getUTCHours(), w.getUTCMinutes(), tz).getTime() + (w.getTime() % 60_000));
+}
+
 /**
  * The starts of one recurring event inside [from, to): the first start (as eventsFromIcs read it) moved by
- * the rule in whole days or months, so the wall-clock time in UTC stays (close enough for Today; a DST change
- * moves a repeating event by an hour at most).
+ * the rule in whole days or months. T163: with `tz` (the event's zone) the steps are taken on the wall clock
+ * there, so 09:00 stays 09:00 across a clock change; without it, in UTC (all-day events, UTC-only files).
  */
-export function expandRule(first: Date, rule: string, from: Date, to: Date, exdates: Set<number> = new Set(), cap = 400): Date[] {
+export function expandRule(first: Date, rule: string, from: Date, to: Date, exdates: Set<number> = new Set(), cap = 400, tz?: string): Date[] {
   const r: Record<string, string> = {};
   for (const part of rule.split(';')) {
     const [k, v] = part.split('=');
@@ -76,13 +97,22 @@ export function expandRule(first: Date, rule: string, from: Date, to: Date, exda
   }
   const freq = r.FREQ;
   if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(freq)) return first >= from && first < to ? [first] : [];
+  const zone = knownZone(tz) ? tz : undefined;
+  const real = (w: Date) => (zone ? wallToInstant(w, zone) : w);
+  // Steps are taken from the wall-clock start (in UTC without a zone); `take` turns each into the instant.
+  const realFirst = first;
+  first = zone ? wallOf(first, zone) : first;
+  const fromW = zone ? wallOf(from, zone) : from;
   const interval = Math.max(1, Math.min(1000, Number(r.INTERVAL) || 1));
   const count = r.COUNT ? Math.max(1, Math.min(5000, Number(r.COUNT))) : Infinity;
-  const until = r.UNTIL ? icsDate(r.UNTIL) : undefined;
+  // UNTIL in UTC (Z) is an instant; a local one (floating) or a date is on the zone's wall clock.
+  const u = r.UNTIL ? icsDate(r.UNTIL) : undefined;
+  const until = !u ? undefined : r.UNTIL.endsWith('Z') || !zone ? (/^\d{8}$/.test(r.UNTIL) ? new Date(u.getTime() + DAY - 1000) : u) : real(/^\d{8}$/.test(r.UNTIL) ? new Date(u.getTime() + DAY - 1000) : u);
   const byDay = freq === 'WEEKLY' && r.BYDAY ? r.BYDAY.split(',').map((d) => WD.indexOf(d.replace(/^[+-]?\d+/, ''))).filter((d) => d >= 0) : [];
   const out: Date[] = [];
   let n = 0;
-  const take = (d: Date): boolean => {
+  const take = (w: Date): boolean => {
+    const d = w.getTime() === first.getTime() ? realFirst : real(w);
     if (until && d > until) return false;
     if (n >= count) return false;
     n++;
@@ -92,19 +122,43 @@ export function expandRule(first: Date, rule: string, from: Date, to: Date, exda
   if (freq === 'DAILY' || (freq === 'WEEKLY' && !byDay.length)) {
     const step = (freq === 'DAILY' ? 1 : 7) * interval * DAY;
     // Skip ahead without counting when there is no COUNT (COUNT needs every occurrence counted).
-    let k = count === Infinity && from > first ? Math.max(0, Math.floor((from.getTime() - first.getTime()) / step) - 1) : 0;
+    let k = count === Infinity && fromW > first ? Math.max(0, Math.floor((fromW.getTime() - first.getTime()) / step) - 1) : 0;
     n = k;
     for (; k < 100_000; k++) if (!take(new Date(first.getTime() + k * step))) break;
     return out;
   }
   if (freq === 'WEEKLY') {
     const weekStart = new Date(first.getTime() - first.getUTCDay() * DAY);
-    let w = count === Infinity && from > first ? Math.max(0, Math.floor((from.getTime() - weekStart.getTime()) / (7 * interval * DAY)) - 1) : 0;
+    let w = count === Infinity && fromW > first ? Math.max(0, Math.floor((fromW.getTime() - weekStart.getTime()) / (7 * interval * DAY)) - 1) : 0;
     for (; w < 20_000; w++) {
       const base = weekStart.getTime() + w * 7 * interval * DAY;
       let go = true;
       for (const d of [...byDay].sort((a, b) => a - b)) {
         const at = new Date(base + d * DAY + (first.getTime() - weekStart.getTime()) % DAY);
+        if (at < first) continue;
+        if (!take(at)) {
+          go = false;
+          break;
+        }
+      }
+      if (!go) break;
+    }
+    return out;
+  }
+  // T163: monthly by day of the month (BYMONTHDAY=-1 is the last day), picked from with BYSETPOS.
+  const byMonthDay = freq === 'MONTHLY' && r.BYMONTHDAY ? r.BYMONTHDAY.split(',').map(Number).filter((n) => Number.isInteger(n) && n !== 0 && Math.abs(n) <= 31) : [];
+  if (byMonthDay.length) {
+    const setPos = r.BYSETPOS ? r.BYSETPOS.split(',').map(Number).filter((n) => Number.isInteger(n) && n !== 0) : [];
+    const clock = first.getTime() - Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate());
+    for (let k = 0; k < 5000; k++) {
+      const y = first.getUTCFullYear();
+      const m = first.getUTCMonth() + k * interval;
+      const len = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      let days = [...new Set(byMonthDay.map((n) => (n > 0 ? n : len + n + 1)).filter((d) => d >= 1 && d <= len))].sort((a, b) => a - b);
+      if (setPos.length) days = [...new Set(setPos.map((p) => days[p > 0 ? p - 1 : days.length + p]).filter((d): d is number => d !== undefined))].sort((a, b) => a - b);
+      let go = true;
+      for (const d of days) {
+        const at = new Date(Date.UTC(y, m, d) + clock);
         if (at < first) continue;
         if (!take(at)) {
           go = false;
@@ -125,10 +179,20 @@ export function expandRule(first: Date, rule: string, from: Date, to: Date, exda
   return out;
 }
 
-/** Events of one published calendar inside [from, to), recurring ones expanded, moved occurrences replaced. */
-export function linkEvents(ics: string, id: string, from: Date, to: Date, max = 500): CalendarEventOut[] {
+/**
+ * Events of one published calendar inside [from, to), recurring ones expanded, moved occurrences replaced.
+ * T163: a timed series steps on its own zone's wall clock: its DTSTART's TZID, else the calendar's
+ * X-WR-TIMEZONE, else `tz` (the owner's zone); a floating time (no zone, no Z) is in the calendar's zone
+ * or the owner's. UTC times step in UTC.
+ */
+export function linkEvents(ics: string, id: string, from: Date, to: Date, max = 500, tz?: string): CalendarEventOut[] {
   const parsed = parseIcs(ics);
   const base = eventsFromIcs(ics, id);
+  const xwr = /^X-WR-TIMEZONE:(.+)$/m.exec(ics.replace(/\r?\n[ \t]/g, ''))?.[1]?.trim();
+  const calZone = knownZone(xwr) ? xwr : knownZone(tz) ? tz : undefined;
+  const floating = (p: { params: Record<string, string>; value: string }, v = p.value) => !knownZone(p.params.TZID) && p.params.VALUE !== 'DATE' && /^\d{8}T\d{6}$/.test(v.trim());
+  /** A floating time was read as UTC: on the calendar's (or owner's) wall clock instead. */
+  const local = (ms: number) => (calZone ? wallToInstant(new Date(ms), calZone).getTime() : ms);
   const out: CalendarEventOut[] = [];
   // RECURRENCE-ID overrides (a moved, changed or cancelled occurrence) replace the rule's one at that time.
   // T150: read with their TZID like DTSTART (a local-time RECURRENCE-ID used to miss, so the time showed
@@ -137,7 +201,9 @@ export function linkEvents(ics: string, id: string, from: Date, to: Date, max = 
   const overridden = new Map<string, number[]>();
   const instant = (p: { params: Record<string, string>; value: string }): number | undefined => {
     const t = icsTime(p);
-    return t ? Date.parse(t.allDay ? `${t.at}T00:00:00.000Z` : t.at) : undefined;
+    if (!t) return undefined;
+    const ms = Date.parse(t.allDay ? `${t.at}T00:00:00.000Z` : t.at);
+    return floating(p) ? local(ms) : ms;
   };
   for (const ev of parsed) {
     const uid = ev.props.find((p) => p.name === 'UID')?.value ?? '';
@@ -154,8 +220,14 @@ export function linkEvents(ics: string, id: string, from: Date, to: Date, max = 
     const uid = ev.props.find((p) => p.name === 'UID')?.value ?? `${i}`;
     const rule = ev.props.find((p) => p.name === 'RRULE')?.value;
     const isOverride = ev.props.some((p) => p.name === 'RECURRENCE-ID');
-    const start = new Date(e.allDay ? `${e.start}T00:00:00.000Z` : e.start);
-    const len = e.end ? new Date(e.allDay ? `${e.end}T00:00:00.000Z` : e.end).getTime() - start.getTime() : 0;
+    const dt = ev.props.find((p) => p.name === 'DTSTART')!;
+    const float = !e.allDay && floating(dt);
+    const start = new Date(e.allDay ? `${e.start}T00:00:00.000Z` : float ? local(Date.parse(e.start)) : e.start);
+    const endProp = ev.props.find((p) => p.name === 'DTEND');
+    const endMs = e.end ? (e.allDay ? Date.parse(`${e.end}T00:00:00.000Z`) : endProp && floating(endProp) ? local(Date.parse(e.end)) : Date.parse(e.end)) : undefined;
+    const len = endMs !== undefined ? endMs - start.getTime() : 0;
+    // The zone the series steps in (none: all day, or a UTC start).
+    const stepZone = e.allDay || /Z$/i.test(dt.value.trim()) ? undefined : knownZone(dt.params.TZID) ? dt.params.TZID : calZone;
     const emit = (at: Date) => {
       const s = e.allDay ? at.toISOString().slice(0, 10) : at.toISOString();
       const end = len > 0 ? (e.allDay ? new Date(at.getTime() + len).toISOString().slice(0, 10) : new Date(at.getTime() + len).toISOString()) : undefined;
@@ -172,7 +244,7 @@ export function linkEvents(ics: string, id: string, from: Date, to: Date, max = 
       const at = instant({ params: p.params, value: v.trim() });
       if (at !== undefined) ex.push(at);
     }
-    for (const at of expandRule(start, rule, new Date(from.getTime() - Math.max(len, 0)), to)) {
+    for (const at of expandRule(start, rule, new Date(from.getTime() - Math.max(len, 0)), to, new Set(), 400, stepZone)) {
       if (near(overridden.get(uid), at) || near(ex, at)) continue;
       emit(at);
     }
@@ -295,7 +367,7 @@ export class CalendarLinks {
   }
 
   /** One read-only calendar source per link, labeled by its name (src/mail/calendars.ts). */
-  sources(): CalSource[] {
+  sources(tz?: string): CalSource[] {
     return this.list().map((l) => ({
       id: l.id,
       address: l.name,
@@ -303,7 +375,7 @@ export class CalendarLinks {
       events: async (from: Date, to: Date, max: number, signal: AbortSignal, query?: string) => {
         const text = await this.text(l.id, signal);
         if (!text) return [];
-        const all = linkEvents(text, l.id, from, to, query ? CAL_LINK.maxEvents : max);
+        const all = linkEvents(text, l.id, from, to, query ? CAL_LINK.maxEvents : max, tz);
         const q = query?.toLowerCase();
         return (q ? all.filter((e) => `${e.title} ${e.location ?? ''}`.toLowerCase().includes(q)) : all).slice(0, max);
       },

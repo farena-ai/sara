@@ -46,6 +46,18 @@ a second provider "on this computer" that has the embedding model, and has to se
 (src/meaning-auto.ts), as a fresh install with Ollama would. The run waits for that and fails if it
 does not happen.
 
+## With connected accounts (T157, roadmap B2)
+
+`npm run eval:tools -- --accounts [--model m]` runs the account cases (`ACCOUNT_CASES` in
+src/evals/tool-cases.ts: 40 written first, ids `a-`, and 20 held out, ids `ah-`) on a throwaway Sara
+that has, all faked locally by scripts/eval-tools-accounts.ts: a Google sign-in (Gmail and Calendar;
+its API address is the script's own stand-in server), a second mailbox (IMAP on a closed local port),
+a GitHub token that is not a token, Home Assistant at the stand-in, and a computer paired over the
+real hands channel (a WebSocket that says hello and never runs anything). No tool runs, nothing
+reaches Google, GitHub or a mail server. The report adds a line per area (mail, calendar, GitHub,
+Home Assistant, paired computer, other languages) for the cases written first and the held-out ones.
+Numbers: docs/results/2026-11-30-t157-evals.md.
+
 ## The cases
 
 scripts/eval-tools-cases.ts: one message each, the tool that should do the job (`want`), other

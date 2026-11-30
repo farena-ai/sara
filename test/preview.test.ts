@@ -14,6 +14,7 @@ import { socketShim } from '../src/preview-ws.ts';
 import { createSaraServer } from '../src/server.ts';
 import { workspaceDir } from '../src/tools/workspace.ts';
 import { listen, makeApp, readBody, ROOT, tempDir } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const { dir, cleanup } = tempDir();
 const clock = { now: new Date('2026-10-26T12:00:00Z') };
@@ -231,7 +232,7 @@ test('only a port her own job in that workspace opened; never Sara’s own port'
   await assert.rejects(previews.start({ conversationId: c, workspace: 'main', port: otherPort, jobs }), PreviewError, 'a local service her job did not open');
   await assert.rejects(previews.start({ conversationId: c, workspace: 'main', port: 11434, jobs }), PreviewError);
   await assert.rejects(previews.start({ conversationId: c, workspace: 'other', port: appPort, jobs }), /Nothing is running in this workspace/);
-  await assert.rejects(previews.start({ conversationId: c, workspace: 'main', port: Number(new URL(base).port), jobs }), /Sara's own port/);
+  await assert.rejects(previews.start({ conversationId: c, workspace: 'main', port: Number(new URL(base).port), jobs }), new RegExp(`${BRAND}'s own port`));
   await assert.rejects(previews.start({ conversationId: c, workspace: 'main', port: 80, jobs }), /between 1024/);
   await assert.rejects(previews.start({ conversationId: c, workspace: 'main', port: appPort, jobs: undefined }), PreviewError);
   // Without a port: found in the job's output (and still checked).

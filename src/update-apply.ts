@@ -11,6 +11,10 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** The product name (src/identity.ts BRAND). A copy: this file is copied and run alone, so it imports nothing of Noetrel's. */
+export const RUNNER_BRAND = 'Noetrel';
+const BRAND = RUNNER_BRAND;
+
 // ---------- HANKFIX: one Sara in Settings → Apps (src/install-scope.ts re-exports this; this file runs alone) ----------
 // Setup (Inno, desktop/windows/installer/sara.iss) installs for all users (the service, HKLM) or for
 // this user (the app only, or her server while signed in, HKCU) under one AppId; very old apps also
@@ -235,7 +239,7 @@ export async function applyUpdate(plan: UpdatePlan, driver: UpdateDriver, o: { s
     } while (Date.now() < end);
     return driver.healthy(version).catch(() => false);
   };
-  write('updating', `Installing Sara ${plan.to}…`);
+  write('updating', `Installing ${BRAND} ${plan.to}…`);
   let why = '';
   try {
     await driver.install(plan.installer);
@@ -243,9 +247,9 @@ export async function applyUpdate(plan: UpdatePlan, driver: UpdateDriver, o: { s
       keep(plan);
       return write('updated', `Sara was updated to ${plan.to}.`);
     }
-    why = `Sara ${plan.to} didn't start within ${within(plan.timeoutMs)}`;
+    why = `${BRAND} ${plan.to} didn't start within ${within(plan.timeoutMs)}`;
   } catch (err) {
-    why = `Installing Sara ${plan.to} failed (${(err as Error).message.split('\n')[0]})`;
+    why = `Installing ${BRAND} ${plan.to} failed (${(err as Error).message.split('\n')[0]})`;
   }
   try {
     await driver.restore(plan.previous);

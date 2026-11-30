@@ -21,7 +21,7 @@ import { createInterface, type Interface } from 'node:readline';
 // step as src/env-alias.ts is written out here; it runs before anything below reads the environment.
 for (const [k, v] of Object.entries(process.env)) if (k.startsWith('NOETREL_') && k.length > 8 && v !== undefined) process.env[`SARA_${k.slice(8)}`] = v;
 
-export const VERSION = '1.66.0';
+export const VERSION = '1.67.0';
 
 // ---------- output ----------
 export interface Io {
@@ -495,6 +495,12 @@ export function parseArgs(argv: string[]): Args {
   return { cmd, rest, flags };
 }
 
+/**
+ * The product's name (equal to src/identity.ts BRAND; the terminal client runs on its own, so it
+ * keeps a copy). Her own name comes from the server (/device/whoami).
+ */
+export const CLI_BRAND = 'Noetrel';
+
 export const HELP = `sara-chat ${VERSION}: Sara in your terminal
 
   sara-chat login <server>          sign in with a code you approve in Settings (adds the server)
@@ -729,7 +735,7 @@ export async function main(argv: string[], io: Io, dir = configDir(), rl?: Inter
       const cfg = loadConfig(dir);
       const p = findProfile(cfg, typeof flags.server === 'string' ? flags.server : undefined);
       if (!p) {
-        io.out(cfg.servers.length ? `No saved server called ${String(flags.server)}.\n` : 'Signed out. This computer no longer has a token for Sara.\n');
+        io.out(cfg.servers.length ? `No saved server called ${String(flags.server)}.\n` : `Signed out. This computer no longer has a token for ${CLI_BRAND}.\n`);
         return cfg.servers.length ? 1 : 0;
       }
       return await forget(p, io, dir);

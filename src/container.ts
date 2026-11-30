@@ -85,7 +85,7 @@ export function selectBackend(i: { platform: NodeJS.Platform; native: SandboxInf
   const container = (e: EngineInfo): SandboxInfo => ({
     mode: 'container',
     network: i.native.network,
-    detail: `${ENGINE_LABEL[e.engine]}${e.rootless ? ' (rootless)' : ''} container: only the workspace is mounted; Sara's data, your home folder and the system are out of reach; no network unless allowed.`,
+    detail: `${ENGINE_LABEL[e.engine]}${e.rootless ? ' (rootless)' : ''} container: only the workspace is mounted; the server's data, your home folder and the system are out of reach; no network unless allowed.`,
     container: { engine: e.engine, exe: e.exe, rootless: e.rootless, image: e.image },
     native: i.native,
   });

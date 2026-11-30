@@ -9,7 +9,7 @@ attendees that waits for you to press *Send*. Three ways in, all in the Library 
 
 - **Record this computer** (the Windows and Mac apps): your microphone and the computer's sound, so a Zoom,
   Teams or Meet call on this computer is captured without a bot joining it.
-- **A meeting room** in Sara, for people in the same room (or on another call with a Noetrel server device on
+- **A meeting room** in Noetrel, for people in the same room (or on another call with a Noetrel server device on
   speaker).
 - **Notes from a recording**: a recorded call or meeting (WAV, MP3, M4A, MP4, WebM, OGG), for example
   a Discord voice call you recorded, or a memo from your phone.
@@ -175,7 +175,7 @@ server; notes already written stay readable. See [AUDIT_AND_POLICY.md](AUDIT_AND
 Sara does not join Discord voice channels yet. Since March 2026 Discord requires every voice
 connection, bots included, to use its end-to-end encryption (DAVE, built on MLS) on top of its voice
 gateway, UDP transport encryption and Opus audio. Doing that well means either a large amount of
-cryptography code in Sara or native add-on libraries that would have to be built for every platform
+cryptography code in Noetrel or native add-on libraries that would have to be built for every platform
 Noetrel runs on. Until that is decided, record the call (Discord's own clients, OBS or a recording bot
 you trust) with everyone's agreement and use **Notes from a recording**. Sara's Discord chat bridge
 (text, voice notes, files) is not affected.

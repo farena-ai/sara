@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
 # Default locale manifest (T128: the package under the product's new name). scripts/update-packaging.ts fills PackageVersion and ReleaseNotesUrl.
 PackageIdentifier: BackstageCoding.Noetrel
-PackageVersion: 3.65.0
+PackageVersion: 3.66.0
 PackageLocale: en-US
 Publisher: Backstage Coding
 PublisherUrl: https://sara.backstagecoding.com/
@@ -28,7 +28,7 @@ Tags:
   - coding
   - self-hosted
   - ollama
-ReleaseNotesUrl: https://github.com/farena-ai/noetrel/releases/tag/v3.65.0
+ReleaseNotesUrl: https://github.com/farena-ai/noetrel/releases/tag/v3.66.0
 Documentations:
   - DocumentLabel: Install guide
     DocumentUrl: https://github.com/farena-ai/sara/blob/main/docs/INSTALL.md

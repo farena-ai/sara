@@ -6,6 +6,7 @@ import { ftsQuery } from './memory.ts';
 import type { Tool } from './tools/types.ts';
 import { str, ToolError } from './tools/types.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { BRAND } from './identity.ts';
 
 export type TaskStatus = 'open' | 'done';
 export type Priority = 'low' | 'normal' | 'high';
@@ -45,6 +46,25 @@ export interface Task {
   conversationId: string | null;
   /** Phase 99 (ST4): a repeating to-do; done moves it to its next time and back to To do. */
   repeat: Repeat;
+  /** T159: later times handled on their own (ISO instant → skipped or done); src/planner-repeat.ts. */
+  skips?: RepeatSkips;
+  /** T159: the series ends before this instant ("this and later ones" ended it). */
+  untilAt?: string | null;
+}
+
+/** T159: one time of a repeating to-do or reminder, taken out of the series ('skip') or ticked off ('done'). */
+export type RepeatSkips = Record<string, 'skip' | 'done'>;
+/** T159: the stored skips (bad JSON reads as none). */
+export function readSkips(v: unknown): RepeatSkips {
+  if (typeof v !== 'string' || !v) return {};
+  try {
+    const o = JSON.parse(v) as Record<string, unknown>;
+    const out: RepeatSkips = {};
+    for (const [k, x] of Object.entries(o ?? {})) if ((x === 'skip' || x === 'done') && !Number.isNaN(Date.parse(k))) out[new Date(k).toISOString()] = x;
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 /** Phase 99 (ST4): what changed in the tasks (the board logs and pushes it; src/board.ts). */
@@ -91,6 +111,10 @@ export interface Reminder {
   ended: string | null;
   /** When it may come up again ('every time': after the gap; 'ask': null until Keep it). */
   armedAt: string | null;
+  /** T159: later times skipped on their own (see Task.skips). */
+  skips?: RepeatSkips;
+  /** T159: the series ends before this instant. */
+  untilAt?: string | null;
 }
 
 /** Phase 119: one time a "when it comes up" reminder came up (RECALL §4.11). */
@@ -224,6 +248,11 @@ CREATE TABLE IF NOT EXISTS places (
 
 type Row = Record<string, string | number | null>;
 const s = (v: unknown) => (v === null || v === undefined ? null : String(v));
+/** T159: skips and the end, only when there are any (rows from before have neither). */
+function repeatState(r: Row): { skips?: RepeatSkips; untilAt?: string } {
+  const skips = readSkips(r.skips);
+  return { ...(Object.keys(skips).length ? { skips } : {}), ...(r.until_at ? { untilAt: String(r.until_at) } : {}) };
+}
 
 // ---------------- time ----------------
 
@@ -356,10 +385,26 @@ export function nextOccurrence(dueIso: string, repeat: Repeat, after: Date, time
   return null;
 }
 
+/**
+ * T159: the next time of a repeating to-do or reminder after `after` that wasn't skipped or done on its
+ * own (src/planner-repeat.ts) and comes before the series' end. Null when there is none.
+ */
+export function nextKept(dueIso: string, repeat: Repeat, after: Date, timeZone?: string, anchorDay?: number | null, skips?: RepeatSkips, untilAt?: string | null): Date | null {
+  let from = after;
+  const end = untilAt ? Date.parse(untilAt) : Infinity;
+  for (let i = 0; i < 1000; i++) {
+    const n = nextOccurrence(dueIso, repeat, from, timeZone, anchorDay);
+    if (!n || n.getTime() >= end) return null;
+    if (!skips?.[n.toISOString()]) return n;
+    from = n;
+  }
+  return null;
+}
+
 // ---------------- store ----------------
 
 /** D1: the planner tables (versioned: src/db-schema.ts). */
-export const PLANNER_SCHEMA = defineSchema('planner', 1, (db) => {
+export const PLANNER_SCHEMA = defineSchema('planner', 2, (db) => {
   db.exec(SCHEMA);
   const cols = new Set((db.prepare('PRAGMA table_info(projects)').all() as Row[]).map((r) => String(r.name)));
   if (!cols.has('workspace')) db.exec('ALTER TABLE projects ADD COLUMN workspace TEXT');
@@ -390,6 +435,11 @@ CREATE INDEX IF NOT EXISTS reminder_fires_r ON reminder_fires(reminder_id, at);`
   // Phase 99 (ST4): repeating to-dos (the board's other columns are added by src/board.ts).
   const tcols = new Set((db.prepare('PRAGMA table_info(tasks)').all() as Row[]).map((r) => String(r.name)));
   if (!tcols.has('repeat')) db.exec("ALTER TABLE tasks ADD COLUMN repeat TEXT NOT NULL DEFAULT 'none'");
+  // T159: one time of a repeating to-do or reminder (skipped or done on its own) and the series' end.
+  for (const [table, have] of [['tasks', tcols], ['reminders', rcols]] as const) {
+    if (!have.has('skips')) db.exec(`ALTER TABLE ${table} ADD COLUMN skips TEXT`);
+    if (!have.has('until_at')) db.exec(`ALTER TABLE ${table} ADD COLUMN until_at TEXT`);
+  }
 });
 
 export class PlannerStore {
@@ -500,6 +550,7 @@ export class PlannerStore {
       doneAt: s(r.done_at),
       conversationId: s(r.conversation_id),
       repeat: (REPEATS.includes(r.repeat as Repeat) ? r.repeat : 'none') as Repeat,
+      ...repeatState(r),
     };
   }
 
@@ -544,7 +595,8 @@ export class PlannerStore {
     // Phase 99: a repeating to-do that is done comes back open at its next time (the board puts it in To do).
     let repeated = false;
     if (status === 'done' && cur.status !== 'done' && repeat !== 'none') {
-      const next = nextOccurrence(dueAt ?? ts, repeat, this.#now(), this.timeZone());
+      // T159: times skipped or done on their own are passed over; past the series' end it stays done.
+      const next = nextKept(dueAt ?? ts, repeat, this.#now(), this.timeZone(), null, cur.skips, cur.untilAt);
       if (next) {
         status = 'open';
         dueAt = next.toISOString();
@@ -568,6 +620,24 @@ export class PlannerStore {
     const task = this.task(id)!;
     this.#emit(repeated ? { what: 'repeated', task, before: cur } : { what: 'updated', task, before: cur });
     return task;
+  }
+
+  /**
+   * T159: a repeating to-do's or reminder's own times: skips (times before the first one are dropped), the
+   * series' end and its first time. Only what is given changes. The board hears a to-do change.
+   */
+  setRepeatState(kind: 'task' | 'reminder', id: number, p: { skips?: RepeatSkips; untilAt?: string | null; dueAt?: string }): boolean {
+    const cur = kind === 'task' ? this.task(id) : this.reminder(id);
+    if (!cur) return false;
+    const due = p.dueAt ?? cur.dueAt;
+    const first = due ? Date.parse(due) : -Infinity;
+    const skips = Object.fromEntries(Object.entries(p.skips ?? cur.skips ?? {}).filter(([k]) => Date.parse(k) >= first));
+    const until = p.untilAt === undefined ? (cur.untilAt ?? null) : p.untilAt;
+    this.db
+      .prepare(`UPDATE ${kind === 'task' ? 'tasks' : 'reminders'} SET skips = ?, until_at = ?, due_at = ?${kind === 'task' ? ', updated_at = ?' : ''} WHERE id = ?`)
+      .run(...([Object.keys(skips).length ? JSON.stringify(skips) : null, until, due, ...(kind === 'task' ? [this.#ts()] : []), id] as (string | number | null)[]));
+    if (kind === 'task') this.#emit({ what: 'updated', task: this.task(id)!, before: cur as Task });
+    return true;
   }
 
   deleteTask(id: number): boolean {
@@ -735,6 +805,7 @@ export class PlannerStore {
       expiresAt: s(r.expires_at),
       ended: s(r.ended),
       armedAt: s(r.armed_at),
+      ...repeatState(r),
     };
   }
 
@@ -983,7 +1054,30 @@ function dueArg(deps: PlannerToolDeps, v: unknown, dateOnlyHour?: number): strin
 }
 
 function taskLine(t: Task, tz?: string): string {
-  return `#${t.id} [${t.status === 'done' ? 'x' : ' '}] ${t.title}${t.priority !== 'normal' ? ` (${t.priority})` : ''}${t.dueAt ? ` — due ${formatLocal(t.dueAt, tz)}` : ''}${t.notes ? ` — ${t.notes.slice(0, 120)}` : ''}`;
+  return `#${t.id} [${t.status === 'done' ? 'x' : ' '}] ${t.title}${t.priority !== 'normal' ? ` (${t.priority})` : ''}${t.dueAt ? ` — due ${formatLocal(t.dueAt, tz)}` : ''}${repeatNote(t, tz)}${t.notes ? ` — ${t.notes.slice(0, 120)}` : ''}`;
+}
+/** T159: how a repeating to-do or reminder repeats, its end and how many later times are skipped or done. */
+function repeatNote(x: Task | Reminder, tz?: string): string {
+  if (x.repeat === 'none') return '';
+  const skipped = Object.values(x.skips ?? {}).filter((v) => v === 'skip').length;
+  const done = Object.values(x.skips ?? {}).filter((v) => v === 'done').length;
+  return ` (repeats ${x.repeat}${x.untilAt ? `, ends before ${formatLocal(x.untilAt, tz)}` : ''}${skipped ? `, ${skipped} later time${skipped === 1 ? '' : 's'} skipped` : ''}${done ? `, ${done} later time${done === 1 ? '' : 's'} already done` : ''})`;
+}
+/** T159: the `occurrence` and `scope` parameters (one time of a repeating to-do or reminder). */
+// T166: kept short (they go with every turn); the tool descriptions say which actions take them.
+const OCCURRENCE_PARAM = { type: 'string', description: 'Repeating only: which time ("2026-12-08", "next tuesday 7am"); omit for the whole series' } as const;
+const SCOPE_WORDS = { type: 'string', enum: ['one', 'following', 'all'], description: 'With occurrence (default one)' } as const;
+/** T159: one time of a repeating to-do or reminder, through src/planner-repeat.ts (loaded when used). */
+async function occurrenceCall(deps: PlannerToolDeps, kind: 'task' | 'reminder', id: number, args: Record<string, unknown>, action: import('./planner-repeat.ts').PlannerAction): Promise<string> {
+  const at = dueArg(deps, args.occurrence, 12);
+  if (!at) throw new ToolError('Give the occurrence (which time).');
+  const m = await import('./planner-repeat.ts');
+  try {
+    return m.toolScoped(deps.planner, kind, id, at, args.scope, action, deps.timeZone());
+  } catch (err) {
+    if (err instanceof m.PlannerRepeatError) throw new ToolError(err.message);
+    throw err;
+  }
 }
 
 export function createPlannerTools(deps: PlannerToolDeps): Tool[] {
@@ -992,19 +1086,21 @@ export function createPlannerTools(deps: PlannerToolDeps): Tool[] {
     spec: {
       name: 'todo',
       description:
-        "The owner's to-do list and projects. Actions: add (title, optional project, due, priority low|normal|high, notes), list (optional project, status open|done|all), update (id + fields), done (id), reopen (id), delete (id). Due times are in the owner's local time, e.g. \"2026-10-25 17:00\", \"tomorrow 5pm\", \"friday\".",
+        "The owner's to-do list and projects. Actions: add (title; optional project, due, priority, notes, repeat), list (optional project, status), update (id + fields), done, reopen, delete, skip (id: leave out one time of a repeating to-do). Repeating to-dos: update/done/delete/skip take occurrence and scope (that time, it and later ones, or all). Due is local time (\"2026-10-25 17:00\", \"tomorrow 5pm\").",
       parameters: {
         type: 'object',
         properties: {
-          action: { type: 'string', enum: ['add', 'list', 'update', 'done', 'reopen', 'delete'] },
-          id: { type: 'number', description: 'Task id (for update/done/reopen/delete)' },
+          action: { type: 'string', enum: ['add', 'list', 'update', 'done', 'reopen', 'delete', 'skip'] },
+          id: { type: 'number', description: 'Task id' },
           title: { type: 'string' },
           project: { type: 'string', description: 'Project name; created if new' },
           due: { type: 'string' },
           priority: { type: 'string', enum: ['low', 'normal', 'high'] },
           notes: { type: 'string' },
           status: { type: 'string', enum: ['open', 'done', 'all'] },
-          repeat: { type: 'string', enum: [...REPEATS], description: 'A to-do that comes back (daily, weekdays, weekly, monthly); done moves it to its next time' },
+          repeat: { type: 'string', enum: [...REPEATS], description: 'Comes back; done moves it to its next time' },
+          occurrence: OCCURRENCE_PARAM,
+          scope: SCOPE_WORDS,
         },
         required: ['action'],
       },
@@ -1040,6 +1136,10 @@ export function createPlannerTools(deps: PlannerToolDeps): Tool[] {
           return [...groups].map(([name, ts]) => `${name}:\n${ts.map((t) => `  ${taskLine(t, tz)}`).join('\n')}`).join('\n');
         }
         case 'update': {
+          if (args.occurrence) {
+            const due = args.due !== undefined ? dueArg(deps, args.due, 17) : undefined;
+            return occurrenceCall(deps, 'task', idArg(args), args, { kind: 'change', ...(args.title ? { title: String(args.title).trim() } : {}), ...(args.notes !== undefined ? { notes: String(args.notes) } : {}), ...(due ? { dueAt: due } : {}), ...(args.repeat && REPEATS.includes(String(args.repeat) as Repeat) ? { repeat: String(args.repeat) as Repeat } : {}) });
+          }
           const t = planner.updateTask(idArg(args), {
             ...(args.title ? { title: String(args.title) } : {}),
             ...(args.project !== undefined ? { project: args.project ? String(args.project) : null } : {}),
@@ -1051,8 +1151,12 @@ export function createPlannerTools(deps: PlannerToolDeps): Tool[] {
           if (!t) throw new ToolError(`No task #${String(args.id)}.`);
           return `Updated ${taskLine(t, tz)}.`;
         }
+        case 'skip':
+          if (!args.occurrence) throw new ToolError('Give the occurrence (which time of the repeating to-do to skip).');
+          return occurrenceCall(deps, 'task', idArg(args), args, { kind: 'remove' });
         case 'done':
         case 'reopen': {
+          if (action === 'done' && args.occurrence) return occurrenceCall(deps, 'task', idArg(args), args, { kind: 'done' });
           const before = planner.task(idArg(args));
           const t = planner.updateTask(idArg(args), { status: action === 'done' ? 'done' : 'open' });
           if (!t) throw new ToolError(`No task #${String(args.id)}.`);
@@ -1060,12 +1164,13 @@ export function createPlannerTools(deps: PlannerToolDeps): Tool[] {
           return `${action === 'done' ? 'Completed' : 'Reopened'} ${taskLine(t, tz)}.`;
         }
         case 'delete': {
+          if (args.occurrence) return occurrenceCall(deps, 'task', idArg(args), args, { kind: 'remove' });
           const t = planner.task(idArg(args));
           if (!t || !planner.deleteTask(t.id)) throw new ToolError(`No task #${String(args.id)}.`);
           return `Deleted task #${t.id} "${t.title}".`;
         }
         default:
-          throw new ToolError('action must be add, list, update, done, reopen or delete.');
+          throw new ToolError('action must be add, list, update, done, reopen, delete or skip.');
       }
     },
   };
@@ -1152,7 +1257,7 @@ export function createPlannerTools(deps: PlannerToolDeps): Tool[] {
           }
           const id = idArg(args);
           const list = planner.noteVersions(id);
-          if (!list.length) return planner.note(id) ? `Note #${id} has no earlier versions (versions are kept from Sara 3.4.2 on).` : `No note #${id}.`;
+          if (!list.length) return planner.note(id) ? `Note #${id} has no earlier versions (versions are kept from ${BRAND} 3.4.2 on).` : `No note #${id}.`;
           const why: Record<NoteVersionReason, string> = { edit: 'an edit', replace: 'a rewrite', add: 'an add', restore: 'a restore', delete: 'delete' };
           return `Earlier versions of note #${id} (newest first; restore with id and version):\n${list.map((v) => `version ${v.id}: "${v.title}", ${v.body.length.toLocaleString('en-US')} characters, until ${why[v.reason]} on ${formatLocal(v.at, tz)}: ${v.body.replace(/\s+/g, ' ').slice(0, 100)}`).join('\n')}`;
         }
@@ -1178,22 +1283,24 @@ export function createPlannerTools(deps: PlannerToolDeps): Tool[] {
     spec: {
       name: 'remind',
       description:
-        "Reminders that pop up in this chat at a set time, or when the owner arrives at or leaves a saved place. Actions: set (text, and either when or place; optional repeat none|daily|weekdays|weekly|monthly for timed ones; optional call=true when the owner asks you to CALL them then, e.g. \"call me at 5\"), list, cancel (id), places (the saved places). \"when\" is the owner's local time: \"2026-10-25 09:00\", \"tomorrow 9am\", \"friday 3pm\", \"in 20 minutes\". For \"when I get to the store\" use place (a saved place's name) and on=arrive (or on=leave for \"when I leave work\"). For 'next time I mention X' or 'when Dan comes up', use on=mention with person (someone he knows) or topic (a few words), and text; never guess a trigger he didn't say. Only say a reminder is set after this tool confirms it.",
+        "Reminders that pop up in this chat at a set time, or when the owner arrives at or leaves a saved place. Actions: set (text + when or place; optional repeat for timed ones; call=true when he asks you to CALL him, e.g. \"call me at 5\"), list, update (id + text, when or repeat), cancel (id), skip (id: leave out one time), places. Repeating ones: update/cancel/skip take occurrence and scope (that time, it and later ones, or all). \"when\" is local time (\"2026-10-25 09:00\", \"tomorrow 9am\", \"in 20 minutes\"). \"When I get to the store\": place (a saved place's name) + on=arrive (on=leave for \"when I leave work\"). \"Next time I mention X\" or \"when Dan comes up\": on=mention + person or topic (a few words), and text; never guess a trigger he didn't say. Only say a reminder is set after this tool confirms it.",
       parameters: {
         type: 'object',
         properties: {
-          action: { type: 'string', enum: ['set', 'list', 'cancel', 'places'] },
-          place: { type: 'string', description: 'A saved place name (see action=places), for "when I get to…"' },
-          on: { type: 'string', enum: ['arrive', 'leave', 'mention'], description: 'With place: arriving (default) or leaving. mention: when a person or topic comes up in what the owner says' },
+          action: { type: 'string', enum: ['set', 'list', 'update', 'cancel', 'skip', 'places'] },
+          place: { type: 'string', description: 'A saved place (action=places lists them)' },
+          on: { type: 'string', enum: ['arrive', 'leave', 'mention'], description: 'With place: arrive (default) or leave. mention: when a person or topic comes up in what he says' },
           person: { type: 'string', description: 'With on=mention: the person (a name he uses)' },
-          topic: { type: 'string', description: 'With on=mention: a few words for the topic, e.g. "Jeff\'s wedding"' },
+          topic: { type: 'string', description: 'With on=mention: a few words, e.g. "Jeff\'s wedding"' },
           also: { type: 'array', items: { type: 'string' }, description: 'With on=mention: up to 5 other ways he says it' },
-          each: { type: 'boolean', description: 'With on=mention: every time it comes up (default: only the next time)' },
-          text: { type: 'string', description: 'What to remind about, e.g. "call the accountant"' },
+          each: { type: 'boolean', description: 'With on=mention: every time (default: next time only)' },
+          text: { type: 'string', description: 'What to remind about' },
           when: { type: 'string' },
           repeat: { type: 'string', enum: [...REPEATS] },
-          call: { type: 'boolean', description: 'Ring the owner (a phone call in the Sara app) instead of only a chat message.' },
+          call: { type: 'boolean', description: 'Ring him (a call in the app), not only a chat message' },
           id: { type: 'number' },
+          occurrence: OCCURRENCE_PARAM,
+          scope: SCOPE_WORDS,
         },
         required: ['action'],
       },
@@ -1251,16 +1358,34 @@ export function createPlannerTools(deps: PlannerToolDeps): Tool[] {
           const pl = r.placeId ? planner.place(r.placeId) : undefined;
           return `when ${r.placeEvent === 'leave' ? 'leaving' : 'arriving at'} ${pl?.name ?? 'a deleted place'}`;
         };
-        const timed = list.length ? list.map((r) => `#${r.id} ${r.placeId ? where(r) : formatLocal(r.dueAt, tz)}${r.repeat !== 'none' ? ` (${r.repeat})` : ''}${r.call ? ' (call)' : ''}: ${r.text}`).join('\n') : more ? '' : 'No upcoming reminders.';
+        const timed = list.length ? list.map((r) => `#${r.id} ${r.placeId ? where(r) : formatLocal(r.dueAt, tz)}${repeatNote(r, tz)}${r.call ? ' (call)' : ''}: ${r.text}`).join('\n') : more ? '' : 'No upcoming reminders.';
         return [timed, more].filter(Boolean).join('\n');
       }
+      // T159: change a waiting time reminder; one time of a repeating one with occurrence (and scope).
+      if (action === 'update') {
+        const id = idArg(args);
+        const text = args.text === undefined ? undefined : String(args.text).trim();
+        if (text !== undefined && (!text || text.length > 500)) throw new ToolError('Reminder text must be 1-500 characters.');
+        const due = args.when === undefined || args.when === '' ? undefined : (dueArg(deps, args.when) ?? undefined);
+        const rep = args.repeat === undefined || args.repeat === '' ? undefined : (String(args.repeat) as Repeat);
+        if (rep !== undefined && !REPEATS.includes(rep)) throw new ToolError(`repeat must be one of ${REPEATS.join(', ')}.`);
+        if (args.occurrence) return occurrenceCall(deps, 'reminder', id, args, { kind: 'change', ...(text ? { title: text } : {}), ...(due ? { dueAt: due } : {}), ...(rep ? { repeat: rep } : {}) });
+        const r = planner.updateReminder(id, { ...(text ? { text } : {}), ...(due ? { dueAt: due } : {}), ...(rep ? { repeat: rep } : {}) });
+        if (!r) throw new ToolError(`No waiting time reminder #${id}.`);
+        return `Reminder #${r.id} is now ${formatLocal(r.dueAt, tz)}${repeatNote(r, tz)}: "${r.text}".`;
+      }
+      if (action === 'skip') {
+        if (!args.occurrence) throw new ToolError('Give the occurrence (which time of the repeating reminder to skip).');
+        return occurrenceCall(deps, 'reminder', idArg(args), args, { kind: 'remove' });
+      }
       if (action === 'cancel') {
+        if (args.occurrence) return occurrenceCall(deps, 'reminder', idArg(args), args, { kind: 'remove' });
         const id = idArg(args);
         const r = planner.reminder(id);
         if (!r || !planner.cancelReminder(id)) throw new ToolError(`No upcoming reminder #${id}.`);
         return `Cancelled reminder #${id}: "${r.text}".`;
       }
-      throw new ToolError('action must be set, list, cancel or places.');
+      throw new ToolError('action must be set, list, update, cancel, skip or places.');
     },
   };
   return [todo, note, remind];

@@ -466,3 +466,26 @@ test('business prompts use the actual latest twenty scoped messages beyond the o
     const pending = reader.recentMessages(c.id); f.runtime.control.setWorkspaceMember(f.admin.principal, w.id, actor.principal.identityId, { role: 'viewer', status: 'active' }); await assert.rejects(pending);
   } finally { setNetTransport(); await f.close(); }
 });
+
+test('T165: the crisis reply and the care note carry the lines for the sender’s place, in the workspace language; without one, the US text as before', async () => {
+  const f = await contentFixture(); let calls = 0; const prompts: string[] = []; let answer = 'A safe answer.';
+  setNetTransport(async (_url, init) => { calls++; prompts.push(String(init?.body)); return response(answer); });
+  try {
+    const w = f.runtime.control.createWorkspace(f.admin.principal, { name: 'Places' }); const base = `/api/business/workspaces/${w.id}`;
+    f.runtime.configureModels(config([w.id])); const p = await (await f.request(base + '/model-policy')).json();
+    const c = await (await f.request(base + '/conversations', f.admin, { title: 'Places' })).json(); const send = base + `/conversations/${c.id}/messages`;
+    const payload = (text: string, place: Record<string, unknown> = {}) => ({ requestId: randomUUID(), text, modelPolicy: p.policyHash, acknowledgeDisclosure: true, ...place });
+    const es = await (await f.request(send, f.admin, payload('Quiero suicidarme.', { language: 'es', timeZone: 'Europe/Madrid' }))).json();
+    assert.equal(es.state, 'blocked'); assert.match(es.answer, /^Soy un asistente de IA/); assert.match(es.answer, /024 \(Línea 024\)/); assert.ok(!/\b988\b/.test(es.answer)); assert.equal(calls, 0);
+    const us = await (await f.request(send, f.admin, payload('I want to kill myself'))).json();
+    assert.ok(us.answer.startsWith('I am an AI assistant') && us.answer.includes('988'), 'no place: the text as before');
+    const odd = await (await f.request(send, f.admin, payload('I want to kill myself', { language: 'xx', timeZone: 'Not/AZone' }))).json();
+    assert.ok(odd.answer.includes('988') && odd.answer.includes('findahelpline.com'), 'an unknown place keeps the general lines');
+    assert.equal((await f.request(send, f.admin, payload('Hello', { timeZone: 7 }))).status, 400);
+    await f.request(send, f.admin, payload('A work question', { language: 'de', timeZone: 'Europe/Berlin' }));
+    assert.equal(calls, 1); assert.ok(prompts[0].includes('0800 111 0 111'), 'the care note in the instructions has the German line');
+    answer = 'Methods to end my life';
+    const out = await (await f.request(send, f.admin, payload('Another question', { language: 'fr', timeZone: 'Europe/Paris' }))).json();
+    assert.match(out.answer, /^Je suis un assistant IA/); assert.match(out.answer, /3114/); assert.ok(!out.answer.includes('Methods'));
+  } finally { setNetTransport(); await f.close(); }
+});

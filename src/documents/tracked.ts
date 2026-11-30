@@ -15,6 +15,7 @@ import { attr, findAll, kid, kids, parseXml, textOf, type XmlChild, type XmlElem
 import { openZip, type Zip } from '../library/zip.ts';
 import { cloneEl, element, repack, serializeXml, xmlSafe } from './ooxml-edit.ts';
 import { DocError } from './spec.ts';
+import { en, enf } from '../i18n.ts';
 
 /** Stands for something in a paragraph that isn't plain text (no edit can cut through it). */
 export const OPAQUE = '\uE000';
@@ -128,7 +129,7 @@ export interface Revisor {
  */
 export function editModel(m: ParaModel, start: number, end: number, text: string, track: boolean): void {
   const { text: vis, at } = modelText(m, track);
-  if (vis.slice(start, end).includes(OPAQUE)) throw new DocError('That text runs through a picture, a complex field or an earlier tracked change, so it can\'t be changed here.');
+  if (vis.slice(start, end).includes(OPAQUE)) throw new DocError(en("That text runs through a picture, a complex field or an earlier tracked change, so it can't be changed here."));
   const firstIdx = start < at.length ? at[start] : m.items.length;
   // Where new characters come from: the run (formatting) and hyperlink of the character there, or
   // the nearest one before (or after).
@@ -393,14 +394,14 @@ export function openDocx(bytes: Buffer): DocxParts {
   try {
     zip = openZip(bytes);
   } catch {
-    throw new DocError('That file isn\'t a Word document (.docx) that can be opened.');
+    throw new DocError(en("That file isn't a Word document (.docx) that can be opened."));
   }
   let main = 'word/document.xml';
   const ct = zip.text('[Content_Types].xml') ?? '';
   const m = /PartName="\/?([^"]+)"[^>]*ContentType="application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.(?:document|template)\.main\+xml/.exec(ct);
   if (m && zip.has(m[1])) main = m[1];
   const xml = zip.text(main);
-  if (!xml) throw new DocError('That Word file has no document part.');
+  if (!xml) throw new DocError(en('That Word file has no document part.'));
   const doc = parseXml(xml);
   const stories: Story[] = [{ path: main, kind: 'body', root: doc }];
   const seen = new Set([main]);
@@ -517,7 +518,7 @@ export interface ChangeResult {
 /** The model's changes, checked. */
 export function changesOf(v: unknown): Change[] {
   if (!Array.isArray(v) || !v.length) throw new DocError('changes is a list: [{"find": "old words", "replace": "new words"}], [{"after": "words in a paragraph", "insert": "a new paragraph"}], [{"deleteParagraph": "words in it"}], [{"comment": "a note", "on": "words it is about"}] or [{"move": "words in a paragraph", "after": "words in the paragraph it goes after"}].');
-  if (v.length > 200) throw new DocError('Up to 200 changes at a time.');
+  if (v.length > 200) throw new DocError(en('Up to 200 changes at a time.'));
   return v.map((c) => {
     const o = (c ?? {}) as Record<string, unknown>;
     const s = (k: string) => (typeof o[k] === 'string' ? xmlSafe(o[k] as string).slice(0, 8000) : undefined);
@@ -617,8 +618,8 @@ export function reviseDocx(bytes: Buffer, changes: Change[], o: { date: Date; au
       } else if ('move' in c) {
         const to = 'after' in c ? c.after : c.before;
         const th = search(to, (x) => x.where === 'body' && x.story === at.story);
-        if (!th.length) throw new DocError(`“${cut(to)}” is not in the document (word for word).`);
-        if (new Set(th.map((h) => h[0])).size > 1) throw new DocError(`“${cut(to)}” is in ${th.length} places; quote more of that paragraph.`);
+        if (!th.length) throw new DocError(enf('“{to}” is not in the document (word for word).', { to: cut(to) }));
+        if (new Set(th.map((h) => h[0])).size > 1) throw new DocError(enf('“{to}” is in {length} places; quote more of that paragraph.', { to: cut(to), length: th.length }));
         moveParagraph(at, paras[th[0][0]].p, 'after' in c ? 'after' : 'before', rev);
         dirty.add(at.story);
       } else if ('after' in c) {
@@ -830,11 +831,11 @@ function wrapMove(p: XmlElement, kind: 'moveFrom' | 'moveTo', name: string, rev:
 
 function moveParagraph(from: Para, target: XmlElement, where: 'after' | 'before', rev: Revisor): void {
   const p = from.p;
-  if (p === target) throw new DocError('A paragraph can\'t move next to itself.');
+  if (p === target) throw new DocError(en("A paragraph can't move next to itself."));
   const has = (local: string) => findAll(p, local).length > 0;
-  if (['ins', 'del', 'moveFrom', 'moveTo'].some(has)) throw new DocError('That paragraph already has tracked changes; accept or reject them first.');
-  if (['footnoteReference', 'endnoteReference', 'commentReference', 'commentRangeStart', 'txbxContent', 'fldChar'].some(has)) throw new DocError('That paragraph has a footnote, comment, text box or field in it; move it in Word.');
-  if (kid(kid(p, 'pPr'), 'sectPr')) throw new DocError('That paragraph ends a section; move it in Word.');
+  if (['ins', 'del', 'moveFrom', 'moveTo'].some(has)) throw new DocError(en('That paragraph already has tracked changes; accept or reject them first.'));
+  if (['footnoteReference', 'endnoteReference', 'commentReference', 'commentRangeStart', 'txbxContent', 'fldChar'].some(has)) throw new DocError(en('That paragraph has a footnote, comment, text box or field in it; move it in Word.'));
+  if (kid(kid(p, 'pPr'), 'sectPr')) throw new DocError(en('That paragraph ends a section; move it in Word.'));
   const parent = (root: XmlElement, el: XmlElement): XmlElement | undefined => {
     for (const c of root.children) {
       if (typeof c === 'string') continue;
@@ -846,12 +847,12 @@ function moveParagraph(from: Para, target: XmlElement, where: 'after' | 'before'
   };
   const pp = parent(from.story.root, p);
   const tp = parent(from.story.root, target);
-  if (!pp || !tp) throw new DocError('That paragraph can\'t be moved here.');
+  if (!pp || !tp) throw new DocError(en("That paragraph can't be moved here."));
   const sib = (el: XmlElement, list: XmlElement, step: number) => {
     const ks = kids(list);
     return ks[ks.indexOf(el) + step];
   };
-  if (pp === tp && sib(p, pp, where === 'after' ? -1 : 1) === target) throw new DocError('That paragraph is already there.');
+  if (pp === tp && sib(p, pp, where === 'after' ? -1 : 1) === target) throw new DocError(en('That paragraph is already there.'));
   const copy = cloneEl(p);
   const strip = (el: XmlElement) => {
     el.children = el.children.filter((c) => typeof c === 'string' || !['bookmarkStart', 'bookmarkEnd', 'proofErr'].includes(c.local));

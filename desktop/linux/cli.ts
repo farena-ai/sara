@@ -13,13 +13,17 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { ManagerSessions, MANAGER_IDS, MANAGER_WARNING, type ManagerId, type PromptRequest } from '../../src/hands-managers.ts';
 import { maskSecrets } from '../../src/hands-ref.ts';
 import type { ConsentAnswer, ConsentRequest } from '../../src/hands-logins.ts';
+import type { DesktopPrompt } from '../../src/hands-desktop-consent.ts';
+import { AtSpi } from './atspi.ts';
 import { DBus } from './dbus.ts';
+import { LinuxDesktop, describeCaps, detectLinuxDesktop } from './desktop.ts';
 import { LinuxHands, normalizeServer, linuxBrowser } from './hands.ts';
+import { Portal } from './portals.ts';
 import { KeyringStore, PrivateStore, type SecretStore } from './secrets.ts';
 
 const localText = (s: string) => maskSecrets(s).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ');
 
-export const HELP = `Usage: sara hands --server https://sara.example.com [--checks] [--local-only]
+export const HELP = `Usage: sara hands --server https://sara.example.com [--desktop] [--checks] [--local-only]
 Run as your desktop user, without sudo, in a visible terminal. Requires Node 24 and Chrome/Chromium.
 First run: approve the displayed device code in Sara, then confirm your identity to pair hands.
 Browser use is explicitly confirmed locally. --checks separately offers read-only system check-ups.
@@ -27,7 +31,10 @@ Browser use is explicitly confirmed locally. --checks separately offers read-onl
 --keepass-db /path/to/database.kdbx selects your database; you unlock it yourself.
 Local commands: pause, resume, continue, stop. Ctrl+C stops and disconnects.
 Pictures go to your chosen model; --local-only requests local models only.
-Linux desktop pictures, mouse/keyboard, global hotkey and keep-awake are unavailable in this build.
+--desktop offers the whole screen: pictures (password managers and banking windows blacked out) and, with
+your yes in this terminal each time, mouse and keyboard. X11 needs xdotool and ImageMagick; Wayland needs the
+desktop portal or grim for pictures and ydotool (with ydotoold running) for input. Nothing is installed for you.
+A global hotkey and keep-awake are not available on Linux; use stop here.
 `;
 class Terminal {
   #muted = false; busy = false; #queue: Promise<unknown> = Promise.resolve();
@@ -74,6 +81,29 @@ class Terminal {
     return { save: true, understood: true, name, username, password };
   }
 }
+const VERB: Record<string, string> = { 'd.click': 'click in', 'd.type': 'type into', 'd.keys': 'press a key in', 'd.scroll': 'scroll in', 'd.drag': 'drag in', 'd.launch': 'open' };
+/** T162: the local yes for one desktop action. An answer typed within half a second of the question is not taken
+ * (keys Sara herself just sent can't answer for the person). */
+export async function desktopAsk(terminal: { ask(prompt: string): Promise<string> }, p: DesktopPrompt, now = () => Date.now()): Promise<'once' | 'task' | 'deny'> {
+  const what = `${VERB[p.op] ?? p.op} ${p.target.name ? `"${p.target.name}"` : 'the screen'}${p.op === 'd.keys' || !p.text ? '' : `: "${p.text.slice(0, 200)}"`}`;
+  const asked = now();
+  const answer = (await terminal.ask(`\n${localText(`Sara wants to ${what}.`)}\nType once${p.choices.includes('task') ? ', or task to allow this for the rest of the task' : ''}; Enter refuses: `)).trim().toLowerCase();
+  if (now() - asked < 500) return 'deny';
+  return answer === 'once' ? 'once' : answer === 'task' && p.choices.includes('task') ? 'task' : 'deny';
+}
+/** The real desktop: its own session-bus connection for the portal and the accessibility bus, opened on first use. */
+function desktopFor(caps: ReturnType<typeof detectLinuxDesktop>): LinuxDesktop {
+  let session: Promise<DBus> | undefined;
+  const bus = () => (session ??= (async () => { const b = new DBus(); await b.connect(); return b; })());
+  let a11y: Promise<AtSpi> | undefined;
+  const atspi = () => (a11y ??= bus().then((b) => AtSpi.connect(b)));
+  return new LinuxDesktop({ caps,
+    close: () => { void session?.then((b) => b.close(), () => {}); void a11y?.then((a) => a.bus.close(), () => {}); },
+    ...(caps.capture === 'portal' ? { portalShot: async () => new Portal(await bus()).screenshot(undefined, false) } : {}),
+    accessible: async () => (await atspi()).elements(),
+    focusedSecret: async () => (await atspi()).focusedSecret(),
+  });
+}
 async function api(server: string, path: string, body: unknown, token = '', signal?: AbortSignal): Promise<Record<string, any>> {
   // Device-side network, outside src/: exact server origin only, no redirect following.
   const r = await fetch(new URL(path, server), { method: 'POST', redirect: 'error', signal: AbortSignal.any([AbortSignal.timeout(15_000), ...(signal ? [signal] : [])]), headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
@@ -103,7 +133,7 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
   if (process.getuid!() === 0) throw new Error('Run sara hands as your desktop user, without sudo');
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Keep sara hands in a visible interactive terminal so local Stop and consent stay available');
   if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) throw new Error('No Linux desktop session is available');
-  const values = new Set(['--server', '--manager', '--keepass-db']); const flags = new Set(['--checks', '--local-only']);
+  const values = new Set(['--server', '--manager', '--keepass-db']); const flags = new Set(['--checks', '--local-only', '--desktop']);
   for (let i = 0; i < args.length; i++) { if (values.has(args[i])) { if (!args[++i] || args[i].startsWith('--')) throw new Error('Missing option value'); } else if (!flags.has(args[i])) throw new Error(`Unknown option: ${args[i]}`); }
   const option = (key: string) => args[args.indexOf(key) + 1];
   if (!args.includes('--server')) throw new Error(HELP);
@@ -118,6 +148,18 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
   try {
     if ((await terminal.ask(`Sara will use a visible browser with its own profile. Pictures go to your chosen model. Local commands: pause, resume, continue, stop; Ctrl+C stops. Allow browser use on ${new URL(server).host}? Type yes: `)) !== 'yes') return;
     const checks = args.includes('--checks') && (await terminal.ask('Allow read-only startup, disk, folders, battery, cached updates, extensions and cache checks? Type yes: ')) === 'yes';
+    let desktop: LinuxDesktop | undefined;
+    if (args.includes('--desktop')) {
+      const caps = detectLinuxDesktop();
+      console.log(localText(describeCaps(caps)));
+      if (caps.capture !== 'none' || caps.input !== 'none') {
+        if ((await terminal.ask('Let Sara see this whole screen (pictures go to your chosen model; password managers, banking and this terminal are blacked out) and, with your yes here each time, click and type? Type yes: ')) === 'yes') {
+          desktop = desktopFor(caps);
+          await desktop.screens();
+          await desktop.markOwnActive(); // This terminal is in front right now: it stays out of her pictures and input.
+        }
+      }
+    }
     try { bus = new DBus(); await bus.connect(); const keyring = new KeyringStore(bus, server); await keyring.open(); store = keyring; }
     catch { bus?.close(); bus = undefined; store = new PrivateStore(dir, (s) => console.error(s)); }
     let token = store.get('token');
@@ -131,7 +173,7 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
       if ((await terminal.ask(`Allow ${id} for Sara on this server? You unlock it; she fills only exact sites. Type yes: `)) === 'yes') await managers.setOn(id, true);
     }
     abort.signal.throwIfAborted();
-    device = new LinuxHands({ server, token, dir, store, info, checks, managers, localOnly: args.includes('--local-only'), consent: (r) => terminal.consent(r, store!.kind === 'file-0600'), log: (s) => console.log(localText(s)),
+    device = new LinuxHands({ server, token, dir, store, info, checks, managers, ...(desktop ? { desktop, desktopConsent: (p: DesktopPrompt) => desktopAsk(terminal, p) } : {}), localOnly: args.includes('--local-only'), consent: (r) => terminal.consent(r, store!.kind === 'file-0600'), log: (s) => console.log(localText(s)),
       onToken: (newToken, expires) => { store!.set('token', newToken); store!.set('expiresAt', expires); void store!.flush().catch(() => { console.error('Could not save the renewed hands token; stopping.'); void stop(); }); },
     });
     device.opts.renewBefore = store.get('expiresAt');

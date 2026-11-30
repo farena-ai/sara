@@ -173,7 +173,7 @@ export function detectSandbox(preference: SandboxPreference = 'auto', network = 
   if (preference === 'none') return { mode: 'none', network, ...(opts.dataDir ? { dataDir: opts.dataDir } : {}), detail: `Sandbox switched off by configuration (SARA_SANDBOX=none). ${noSandboxNote()}` };
   if (process.platform === 'darwin') {
     const probe = existsSync(SANDBOX_EXEC) ? spawnSync(SANDBOX_EXEC, ['-p', '(version 1)(allow default)', '/usr/bin/true'], { timeout: 5000 }) : undefined;
-    if (probe?.status === 0) return { mode: 'seatbelt', network, ...(opts.dataDir ? { dataDir: opts.dataDir } : {}), detail: "macOS sandbox: only the workspace writable; your home folder (documents, keys, mail) and Sara's data hidden." };
+    if (probe?.status === 0) return { mode: 'seatbelt', network, ...(opts.dataDir ? { dataDir: opts.dataDir } : {}), detail: "macOS sandbox: only the workspace writable; your home folder (documents, keys, mail) and the server's data hidden." };
     if (preference !== 'auto') throw new Error('Sandbox required but the macOS sandbox (sandbox-exec) is not working.');
     return { mode: 'none', network, ...(opts.dataDir ? { dataDir: opts.dataDir } : {}), detail: `The macOS sandbox (sandbox-exec) isn't working. ${noSandboxNote('darwin')}` };
   }
@@ -182,14 +182,14 @@ export function detectSandbox(preference: SandboxPreference = 'auto', network = 
     // C30: Windows: low integrity when it can be set up and proven here (SARA_LOW_RUN=off skips it).
     if (process.platform === 'win32' && opts.dataDir && process.env.SARA_LOW_RUN !== 'off') {
       const r = prepareLowRun({ dataDir: opts.dataDir, shell: windowsShell() });
-      if (r.low) return { mode: 'none', network, dataDir: opts.dataDir, lowRun: r.low, detail: `Commands run at low integrity in the workspace: they can't read Sara's data or change files outside it. ${noSandboxNote()}` };
+      if (r.low) return { mode: 'none', network, dataDir: opts.dataDir, lowRun: r.low, detail: `Commands run at low integrity in the workspace: they can't read the server's data or change files outside it. ${noSandboxNote()}` };
       return { mode: 'none', network, dataDir: opts.dataDir, detail: `Commands run directly in the workspace (low integrity could not be used: ${r.why}). ${noSandboxNote()}` };
     }
     return { mode: 'none', network, ...(opts.dataDir ? { dataDir: opts.dataDir } : {}), detail: `Commands run directly in the workspace. ${noSandboxNote()}` };
   }
   if (preference === 'seatbelt') throw new Error('The seatbelt sandbox is for macOS; use bwrap or auto on Linux.');
   const probe = spawnSync('bwrap', [...bwrapArgs('/tmp', network), '/bin/sh', '-c', 'true'], { timeout: 5000 });
-  if (probe.status === 0) return { mode: 'bwrap', network, detail: 'bubblewrap: read-only system, workspace writable, Sara data hidden.' };
+  if (probe.status === 0) return { mode: 'bwrap', network, detail: "bubblewrap: read-only system, workspace writable, the server's data hidden." };
   const why = probe.error ? 'bubblewrap is not installed' : `bubblewrap failed: ${String(probe.stderr).trim().slice(0, 200)}`;
   if (preference === 'bwrap') throw new Error(`Sandbox required but ${why}.`);
   // Containers (Docker) usually can't use bubblewrap. Running as root there, commands run as a
@@ -200,7 +200,7 @@ export function detectSandbox(preference: SandboxPreference = 'auto', network = 
     const uid = id('-u');
     const gid = id('-g');
     if (Number.isInteger(uid) && uid > 0 && Number.isInteger(gid) && gid > 0) {
-      return { mode: 'user', network, uid, gid, detail: `separate user "${toolsUser}": commands can't read Sara's data, only the workspace.` };
+      return { mode: 'user', network, uid, gid, detail: `separate user "${toolsUser}": commands can't read the server's data, only the workspace.` };
     }
   }
   return { mode: 'none', network, detail: `${why}; commands run directly. Install bubblewrap for isolation. ${noSandboxNote('linux')}` };

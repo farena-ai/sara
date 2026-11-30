@@ -18,6 +18,7 @@ import { createComputerTools } from '../src/tools/computer.ts';
 import { createPcRunTools } from '../src/tools/pc-run.ts';
 import type { ToolContext } from '../src/tools/types.ts';
 import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const NOW = new Date();
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -277,7 +278,7 @@ test('off by default, older apps and no local approval surface: nothing is sent,
   const e2 = await env();
   const old = await device(e2, { old: true });
   const out = await call(e2, 'pc_run', { command: 'Get-Date' });
-  assert.match(out, /older and can't run commands yet\. Tell the owner to update the Sara app on Alex PC/);
+  assert.match(out, new RegExp(String.raw`older and can't run commands yet\. Tell the owner to update the ${BRAND} app on Alex PC`));
   assert.ok(!old.ref.seen.includes('c.run'));
   const devs = await call(e2, 'pc_devices', {});
   assert.doesNotMatch(devs, /pc_run/);

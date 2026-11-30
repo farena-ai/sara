@@ -6,6 +6,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import type { AppContext } from '../chat.ts';
 import { sharedFile } from '../bridges/media.ts';
 import { mimeOf } from '../tools/send-file.ts';
+import { enf } from '../i18n.ts';
 
 export interface MailAttachment {
   name: string;
@@ -24,7 +25,7 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 1024 * 1024 ? 2 : 1)}
 export function resolveAttachments(app: AppContext, ids: unknown, kind: keyof typeof ATTACH_CAP): MailAttachment[] {
   if (ids === undefined || ids === null || ids === '') return [];
   const list = (Array.isArray(ids) ? ids : [ids]).map((x) => String(x).trim()).filter(Boolean);
-  if (list.length > MAX_ATTACHMENTS) throw new AttachmentError(`At most ${MAX_ATTACHMENTS} attachments in one email.`);
+  if (list.length > MAX_ATTACHMENTS) throw new AttachmentError(enf('At most {MAX_ATTACHMENTS} attachments in one email.', { MAX_ATTACHMENTS }));
   const out: MailAttachment[] = [];
   for (const raw of list) {
     const lib = /^(?:library:|#)?(\d{1,9})$/i.exec(raw);
@@ -33,20 +34,20 @@ export function resolveAttachments(app: AppContext, ids: unknown, kind: keyof ty
     if (lib) {
       const doc = app.library?.get(Number(lib[1]));
       path = doc ? app.library?.filePath(doc) : undefined;
-      if (!doc || !path || !existsSync(path)) throw new AttachmentError(`Library document ${lib[1]} has no file to attach.`);
+      if (!doc || !path || !existsSync(path)) throw new AttachmentError(enf('Library document {lib} has no file to attach.', { lib: lib[1] }));
       name = doc.name;
     } else {
       const f = sharedFile(app, raw.replace(/^file:/, ''));
-      if (!f || f.status !== 'ok' || !f.path || !existsSync(f.path) || (f.expiresAt && Date.parse(f.expiresAt) < app.now().getTime())) throw new AttachmentError(`No file \u201c${raw.slice(0, 40)}\u201d to attach (it may have expired: use the Library document instead).`);
+      if (!f || f.status !== 'ok' || !f.path || !existsSync(f.path) || (f.expiresAt && Date.parse(f.expiresAt) < app.now().getTime())) throw new AttachmentError(enf('No file “{raw}” to attach (it may have expired: use the Library document instead).', { raw: raw.slice(0, 40) }));
       path = f.path;
       name = f.name ?? 'file';
     }
     const size = statSync(path).size;
-    if (size > ATTACH_CAP[kind]) throw new AttachmentError(`${name} is ${mb(size)}; ${kind === 'graph' ? 'Outlook' : kind === 'google' ? 'Gmail' : 'this mailbox'} takes attachments up to ${mb(ATTACH_CAP[kind])} here.`);
+    if (size > ATTACH_CAP[kind]) throw new AttachmentError(kind === 'imap' ? enf('{name} is {size}; this mailbox takes attachments up to {max} here.', { name, size: mb(size), max: mb(ATTACH_CAP[kind]) }) : enf('{name} is {size}; {service} takes attachments up to {max} here.', { name, size: mb(size), service: kind === 'graph' ? 'Outlook' : 'Gmail', max: mb(ATTACH_CAP[kind]) }));
     out.push({ name: name.replace(/[\r\n"\\]/g, '_').slice(0, 180), mime: mimeOf(name), data: readFileSync(path) });
   }
   const total = out.reduce((n, a) => n + a.data.length, 0);
-  if (total > ATTACH_CAP[kind]) throw new AttachmentError(`Together the files are ${mb(total)}; ${kind === 'graph' ? 'Outlook' : kind === 'google' ? 'Gmail' : 'this mailbox'} takes up to ${mb(ATTACH_CAP[kind])} in one email here.`);
+  if (total > ATTACH_CAP[kind]) throw new AttachmentError(kind === 'imap' ? enf('Together the files are {total}; this mailbox takes up to {max} in one email here.', { total: mb(total), max: mb(ATTACH_CAP[kind]) }) : enf('Together the files are {total}; {service} takes up to {max} in one email here.', { total: mb(total), service: kind === 'graph' ? 'Outlook' : 'Gmail', max: mb(ATTACH_CAP[kind]) }));
   return out;
 }
 

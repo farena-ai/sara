@@ -7,6 +7,7 @@ import { netFetch } from './net-guard.ts';
 import { mcpToolName } from './tools/mcp.ts';
 import type { Permission, Tool, ToolContext } from './tools/types.ts';
 import { ToolError } from './tools/types.ts';
+import { BRAND } from './identity.ts';
 
 export type PhotoEngine = 'grok' | 'openai' | 'comfyui' | 'tool';
 export const PHOTO_ENGINES: readonly PhotoEngine[] = ['grok', 'openai', 'comfyui', 'tool'];
@@ -149,7 +150,7 @@ export async function loadComfyWorkflow(d: EngineDeps, server: string, name: str
   return cleanWorkflow(wf);
 }
 
-const NO_PICTURE = "The picture was made, but this Sara can't receive pictures from tool servers yet, so nothing was sent.";
+const NO_PICTURE = `The picture was made, but this ${BRAND} server can't receive pictures from tool servers yet, so nothing was sent.`;
 
 export type ComfyRun = { state: 'pending' } | { state: 'done'; file: string; type?: string } | { state: 'error'; reason: string };
 

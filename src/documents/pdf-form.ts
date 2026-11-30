@@ -12,6 +12,7 @@ import { isPdfDict, isPdfStream, PdfBook, PdfDoc, PdfName, PdfRef, PdfString, pd
 import { BufferSource } from '../library/source.ts';
 import { DocError } from './spec.ts';
 import type { FieldResult, FillItem, FillResult, FillValue } from './fill.ts';
+import { en, enf } from '../i18n.ts';
 
 export type PdfFieldKind = 'text' | 'checkbox' | 'radio' | 'choice' | 'signature' | 'button';
 interface Widget {
@@ -42,10 +43,10 @@ export interface PdfField {
 }
 
 const FF = { readOnly: 1, multiline: 1 << 12, password: 1 << 13, radio: 1 << 15, push: 1 << 16, combo: 1 << 17, edit: 1 << 18, fileSelect: 1 << 20, comb: 1 << 24 };
-const PROTECTED = 'This PDF is protected; ask for an unprotected copy (or the form as Excel or Word).';
+const PROTECTED = en('This PDF is protected; ask for an unprotected copy (or the form as Excel or Word).');
 const XFA_ONLY = "This PDF form is an XFA (LiveCycle) form, which can't be filled here; ask for a regular PDF form, or the form as Excel or Word.";
 const FLAT = "This PDF has no fillable fields. She can make a new document with the values instead (make_document), or fill an Excel or Word version of the form if there is one.";
-const DAMAGED = "This PDF's structure is damaged, so it can't be filled safely; ask for a fresh copy of the form.";
+const DAMAGED = en("This PDF's structure is damaged, so it can't be filled safely; ask for a fresh copy of the form.");
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 /** Text for matching: no case, accents, punctuation or [0] indexes. */
@@ -83,7 +84,7 @@ export function readPdfForm(bytes: Buffer): PdfForm {
   try {
     book = new PdfBook(new BufferSource(bytes));
   } catch (err) {
-    throw new DocError(`This PDF couldn't be opened: ${(err as Error).message}`);
+    throw new DocError(enf("This PDF couldn't be opened: {value}", { value: (err as Error).message }));
   }
   const doc = book.doc;
   const rootRef = doc.trailer.get('Root');
@@ -286,7 +287,7 @@ function ser(v: PdfValue | undefined): string {
   if (v instanceof PdfRef) return `${v.num} ${v.gen} R`;
   if (Array.isArray(v)) return `[${v.map(ser).join(' ')}]`;
   if (isPdfDict(v)) return `<<${[...v].map(([k, x]) => `${ser(new PdfName(k))} ${ser(x)}`).join(' ')}>>`;
-  throw new DocError('A form field object holds a stream where it should not.');
+  throw new DocError(en('A form field object holds a stream where it should not.'));
 }
 
 interface Font {

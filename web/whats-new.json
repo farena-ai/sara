@@ -2,6 +2,48 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.67.0",
+   "date": "2026-11-30",
+   "title": "Crisis help for your country, he and they everywhere",
+   "items": [
+    {
+     "id": "3-67-0-the-crisis-help-gives-the",
+     "kind": "new",
+     "text": "The crisis help gives the line for where you are, in your language.",
+     "try": [
+      "crisis-country"
+     ]
+    },
+    {
+     "id": "3-67-0-in-spanish-french-german-portuguese",
+     "kind": "new",
+     "text": "In Spanish, French, German, Portuguese and Italian the crisis help now understands everyday ways of saying it: \"tengo ganas de morirme\", \"j’ai envie de mourir\"."
+    },
+    {
+     "id": "3-67-0-with-a-companion-who-is",
+     "kind": "new",
+     "text": "With a companion who is he or they, the German, French, Spanish, Portuguese and Italian app texts about him or them now agree."
+    },
+    {
+     "id": "3-67-0-on-a-linux-desktop-noetrel",
+     "kind": "new",
+     "text": "On a Linux desktop, noetrel hands --desktop lets her see the whole screen and click, type, press keys, scroll and open apps, each one approved in that terminal."
+    },
+    {
+     "id": "3-67-0-one-time-of-a-repeating",
+     "kind": "new",
+     "text": "One time of a repeating to-do or reminder from your Planner can change on its own."
+    },
+    {
+     "id": "3-67-0-bringing-in-a-claude-code",
+     "kind": "new",
+     "text": "Bringing in a Claude Code, Codex or Cursor session again adds the messages it got since the last time to the same chat.",
+     "link": "#view=msgs",
+     "owner": true
+    }
+   ]
+  },
+  {
    "version": "3.66.0",
    "date": "2026-11-30",
    "title": "Stronger coding, watches and calendar repeats",
@@ -258,41 +300,6 @@
      "id": "3-60-0-in-coding-she-can-make",
      "kind": "new",
      "text": "In coding, she can make several changes across one or more files in one step; they land together or not at all."
-    }
-   ]
-  },
-  {
-   "version": "3.59.0",
-   "date": "2026-11-30",
-   "title": "Her name and the app's name, kept apart",
-   "items": [
-    {
-     "id": "3-59-0-the-apps-name-now-comes",
-     "kind": "new",
-     "text": "The app's name now comes from one place, apart from your companion's name, so renaming the app later is one change plus a written checklist."
-    },
-    {
-     "id": "3-59-0-forget-also-reaches-the-notes",
-     "kind": "new",
-     "text": "Forget also reaches the notes she wrote for herself: lines about what you forgot are removed from notes files she wrote in her workspace.",
-     "try": [
-      "forget-notes"
-     ]
-    },
-    {
-     "id": "3-59-0-with-a-renamed-companion-sentences",
-     "kind": "fixed",
-     "text": "With a renamed companion, sentences about the app (updates, the server, the Store, the team, a friend's linked server) no longer use her name; they keep the app's name."
-    },
-    {
-     "id": "3-59-0-notifications-chat-app-replies-siri-and",
-     "kind": "fixed",
-     "text": "Notifications, chat-app replies, Siri and email use her own name where they mean her and the app's name where they mean the app."
-    },
-    {
-     "id": "3-59-0-the-computer-check-ups-suggestions-and",
-     "kind": "fixed",
-     "text": "The computer check-up's suggestions and the card on that computer name your companion, while app and extension names found on the computer stay exactly as they are."
     }
    ]
   }

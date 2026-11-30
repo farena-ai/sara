@@ -19,14 +19,21 @@ const block = (head: string): string => {
   const b = lines.findIndex((l, i) => i > a && l === '}');
   return lines.slice(a + 1, b).join('\n');
 };
+// T156: runToolCall is a list of steps; the steps are the functions after it, up to runCodeCall.
+const steps = (): string => {
+  const a = lines.findIndex((l) => l.startsWith('export async function* runToolCall('));
+  const b = lines.findIndex((l, i) => i > a && l.startsWith('export async function* runCodeCall('));
+  assert.ok(a >= 0 && b > a, 'runToolCall and its steps exist');
+  return lines.slice(a + 1, b).join('\n');
+};
 
 // Browser globals that are plain words someone might name a variable (lib.dom declares them), plus Node's.
 const DOM_WORDS = ['external', 'name', 'status', 'event', 'origin', 'top', 'parent', 'self', 'length', 'closed', 'history', 'location', 'screen', 'opener', 'frames', 'focus', 'blur', 'close', 'stop', 'open', 'print', 'find', 'scroll', 'confirm', 'alert', 'prompt', 'caches', 'crypto', 'performance', 'navigator', 'document', 'window'];
 const GLOBALS = new Set([...DOM_WORDS, ...Object.getOwnPropertyNames(globalThis)]);
 
-test('Z3 tool call: no turn variable that is also a global is used bare in runToolCall', () => {
+test('Z3 tool call: no turn variable that is also a global is used bare in runToolCall or its steps', () => {
   const turn = block('async function* runTurnInner(');
-  const call = block('export async function* runToolCall(');
+  const call = steps();
   const declared = new Set<string>();
   for (const m of turn.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) declared.add(m[1]!);
   for (const m of turn.matchAll(/\bfunction\*?\s+([A-Za-z_$][\w$]*)/g)) declared.add(m[1]!);
@@ -46,12 +53,26 @@ test('Z3 tool call: no turn variable that is also a global is used bare in runTo
 test('Z3 tool call: the turn hands over its state through env, and only there', () => {
   assert.match(src, /^export interface ToolCallEnv \{$/m);
   assert.match(src, /const oneCall = \(call: ToolCall, callIdx: number, parent\?: string\): AsyncGenerator<ChatEvent, CallEnd> => runToolCall\(env, call, callIdx, parent\);/);
-  const call = block('export async function* runToolCall(');
-  assert.ok(call.split('\n').length > 500, 'the executor lives in runToolCall');
+  assert.ok(steps().split('\n').length > 500, 'the executor lives in runToolCall and its steps');
   const turn = block('async function* runTurnInner(');
   assert.ok(turn.split('\n').length < 1950, `runTurnInner stays split (${turn.split('\n').length} lines)`);
   // What a call may change is written down: the properties without readonly.
   const iface = block('export interface ToolCallEnv {');
   const writable = [...iface.matchAll(/^  (?!readonly |\/\/|\/\*\*| \*)([A-Za-z]\w*)[?]?:/gm)].map((m) => m[1]).sort();
   assert.deepEqual(writable, ['attachedThisTurn', 'outsideWords', 'peerAnswered', 'projectRefDue', 'stopCmd', 'tools', 'toolsBeforePause', 'wsDir']);
+});
+
+test('T156 tool call: runToolCall stays a short list of steps, and no step grows back into one long function', () => {
+  const call = block('export async function* runToolCall(').split('\n').length;
+  assert.ok(call < 40, `runToolCall stays split (${call} lines)`);
+  // Every function between runToolCall and runCodeCall (the steps) stays readable on its own.
+  const body = steps().split('\n');
+  const long: string[] = [];
+  for (let i = 0; i < body.length; i++) {
+    const m = /^(?:async )?function\*? (\w+)\(/.exec(body[i]!);
+    if (!m) continue;
+    const end = body.findIndex((l, j) => j > i && l === '}');
+    if (end - i > 150) long.push(`${m[1]} (${end - i} lines)`);
+  }
+  assert.deepEqual(long, [], 'split these steps further');
 });

@@ -175,13 +175,16 @@ test('each step on a 3.57.0 database: runs once, keeps every row and schema obje
       try {
         const schema357 = objects(db);
         for (const dep of step.after()) installWithDeps(db, dep);
+        // The steps it needs first may add to a 3.57 table themselves (T159: the planner's version 2 adds
+        // columns to the board's home file); "nothing changes" is what this step itself does after them.
+        const afterDeps = objects(db);
         const rowsBefore = rows(db);
         assert.equal(ensureSchema(db, step), true, `${step.name} runs on a 3.57 database`);
         const schemaAfter = objects(db);
         // A step bumped after 3.57 (version 2 or more) may only add: new columns go at the end of a
         // table's CREATE text (SQLite's ALTER TABLE ADD COLUMN), every other object stays as it was.
         const kept = (o: { sql: string | null }, a: { sql: string | null }) => a.sql === o.sql || (step.version > 1 && Boolean(o.sql && a.sql && /^CREATE TABLE/i.test(o.sql) && a.sql.startsWith(o.sql.replace(/\)\s*$/, ''))));
-        if (home && step.version === 1) assert.deepEqual(schemaAfter, schema357, `${step.name}: ${home} from 3.57 already has this schema; nothing changes`);
+        if (home && step.version === 1) assert.deepEqual(schemaAfter, afterDeps, `${step.name}: ${home} from 3.57 already has this schema; nothing changes`);
         else for (const o of schema357) assert.ok(schemaAfter.some((a) => key(a) === key(o) && kept(o, a)), `${step.name} kept ${key(o)} as it was`);
         const rowsAfter = rows(db);
         // Every row keeps every value it had (a column added by a bumped step only adds a value).

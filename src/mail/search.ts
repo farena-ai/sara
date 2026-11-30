@@ -3,6 +3,7 @@
 // SEARCH. Words a provider can't do are refused with a plain sentence, never silently dropped.
 // Pure (no I/O). Dates are the owner's time zone, like Gmail's (gmail-dates.ts).
 import { gmailDates, midnightIn, ymdIn } from '../gmail-dates.ts';
+import { en, enf } from '../i18n.ts';
 
 export interface SearchTerms {
   from: string[];
@@ -71,10 +72,10 @@ export function parseSearch(query: string, opts: { dates?: string; tz?: string; 
   const later = (cur: number | undefined, v: number) => (cur === undefined ? v : Math.max(cur, v));
   const sooner = (cur: number | undefined, v: number) => (cur === undefined ? v : Math.min(cur, v));
   let q = query.trim();
-  if (/[{}()]|\s(OR|AND)\s/.test(q)) throw new SearchWordsError('Groups and OR searches only work in Gmail. Split it into simpler searches (one sender at a time).');
+  if (/[{}()]|\s(OR|AND)\s/.test(q)) throw new SearchWordsError(en('Groups and OR searches only work in Gmail. Split it into simpler searches (one sender at a time).'));
   if (opts.dates?.trim()) {
     const d = gmailDates(opts.dates, opts.tz, now);
-    if (!d) throw new SearchWordsError(`I couldn't read the dates "${opts.dates}".`);
+    if (!d) throw new SearchWordsError(enf('I couldn\'t read the dates "{dates}".', { dates: opts.dates }));
     q = `${q} ${d.exact}`;
     t.dates = d.meaning;
   }
@@ -99,27 +100,27 @@ export function parseSearch(query: string, opts: { dates?: string; tz?: string; 
     else if (key === 'in' && !neg) t.folder = FOLDERS[lv] ?? (lv === 'anywhere' ? undefined : v);
     else if ((key === 'label' || key === 'category') && FOLDERS[lv] && !neg) t.folder = FOLDERS[lv];
     else if (key === 'label' || key === 'category') {
-      if (key === 'category' && /^(promotions|social|updates|forums|primary)$/.test(lv)) throw new SearchWordsError(`category:${lv} is a Gmail tab; this mailbox doesn't have it. Search by sender instead (from:…).`);
+      if (key === 'category' && /^(promotions|social|updates|forums|primary)$/.test(lv)) throw new SearchWordsError(enf("category:{lv} is a Gmail tab; this mailbox doesn't have it. Search by sender instead (from:…).", { lv }));
       if (neg) t.notLabel = v;
       else t.label = v;
     } else if ((key === 'before' || key === 'older') && !neg) {
       const d = DAY(v, opts.tz);
-      if (d === undefined) throw new SearchWordsError(`"${tok}" isn't a date (use before:YYYY/MM/DD).`);
+      if (d === undefined) throw new SearchWordsError(enf('"{tok}" isn\'t a date (use before:YYYY/MM/DD).', { tok }));
       t.before = sooner(t.before, d);
     } else if ((key === 'after' || key === 'newer') && !neg) {
       const d = DAY(v, opts.tz);
-      if (d === undefined) throw new SearchWordsError(`"${tok}" isn't a date (use after:YYYY/MM/DD).`);
+      if (d === undefined) throw new SearchWordsError(enf('"{tok}" isn\'t a date (use after:YYYY/MM/DD).', { tok }));
       t.after = later(t.after, d);
     } else if (key === 'older_than' && !neg) {
       const d = AGO(v, now);
-      if (d === undefined) throw new SearchWordsError(`"${tok}" isn't a length of time (like older_than:6m).`);
+      if (d === undefined) throw new SearchWordsError(enf('"{tok}" isn\'t a length of time (like older_than:6m).', { tok }));
       t.before = sooner(t.before, d);
     } else if (key === 'newer_than' && !neg) {
       const d = AGO(v, now);
-      if (d === undefined) throw new SearchWordsError(`"${tok}" isn't a length of time (like newer_than:7d).`);
+      if (d === undefined) throw new SearchWordsError(enf('"{tok}" isn\'t a length of time (like newer_than:7d).', { tok }));
       t.after = later(t.after, d);
     } else if ((key === 'larger' || key === 'size') && !neg && SIZE(v)) t.larger = SIZE(v);
-    else throw new SearchWordsError(`"${raw}" only works in Gmail. This mailbox understands from:, to:, subject:, is:unread, is:read, is:starred, has:attachment, in:inbox/sent/trash/spam/archive, label:, before:, after:, older_than:, newer_than:, larger: and plain words.`);
+    else throw new SearchWordsError(enf('"{raw}" only works in Gmail. This mailbox understands from:, to:, subject:, is:unread, is:read, is:starred, has:attachment, in:inbox/sent/trash/spam/archive, label:, before:, after:, older_than:, newer_than:, larger: and plain words.', { raw }));
   }
   return t;
 }
@@ -148,7 +149,7 @@ const kqlStr = (s: string) => `"${s.replace(/["\\]/g, ' ').trim()}"`;
  * (KQL) and the rest is checked on each result; otherwise everything is one $filter.
  */
 export function toGraph(t: SearchTerms): GraphQuery {
-  if (t.larger !== undefined) throw new SearchWordsError('larger: only works in Gmail and IMAP mailboxes. Search by sender or date instead.');
+  if (t.larger !== undefined) throw new SearchWordsError(en('larger: only works in Gmail and IMAP mailboxes. Search by sender or date instead.'));
   const folder = t.folder ? (WELL_KNOWN[t.folder] ? { wellKnown: WELL_KNOWN[t.folder] } : { name: t.folder }) : undefined;
   const kql: string[] = [
     ...t.from.map((v) => `from:${kqlStr(v)}`),
@@ -205,8 +206,8 @@ export function imapString(s: string): string {
 
 /** UID SEARCH criteria (without "UID SEARCH") and the folder role or name to search in. */
 export function toImap(t: SearchTerms, tz: string | undefined, keywords: boolean): { folder?: string; criteria: string; utf8: boolean } {
-  if (t.important !== undefined) throw new SearchWordsError('is:important only works in Gmail and Outlook. Use is:starred, a sender or a date instead.');
-  if ((t.label || t.notLabel) && !keywords) throw new SearchWordsError("This mail server has no labels. Use a folder instead (in:\"Folder name\").");
+  if (t.important !== undefined) throw new SearchWordsError(en('is:important only works in Gmail and Outlook. Use is:starred, a sender or a date instead.'));
+  if ((t.label || t.notLabel) && !keywords) throw new SearchWordsError(en('This mail server has no labels. Use a folder instead (in:"Folder name").'));
   const c: string[] = [];
   for (const v of t.from) c.push(`FROM ${imapString(v)}`);
   for (const v of t.to) c.push(`TO ${imapString(v)}`);

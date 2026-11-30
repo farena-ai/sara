@@ -37,7 +37,7 @@ export const EVERYDAY = [
     words: ['email', 'e mail', 'mail', 'gmail', 'inbox', 'correo', 'courriel', 'e-mail', 'posta', 'add account', 'another account', 'second account', 'multiple accounts', 'other gmail', 'another gmail', 'second gmail'] },
   { id: 'backup', page: 'dh-backups', title: 'Backups (Settings → Privacy & system)', how: 'Backups: make a copy now, or have her keep one every day.',
     words: ['backup', 'back up', 'save a copy', 'keep a copy', 'copia de seguridad', 'sauvegarde', 'sicherung', 'copia di sicurezza'] },
-  { id: 'update', page: 'dh-updates', title: 'Updates (Settings → Privacy & system)', how: 'Updates: see if a new Sara is ready and install it.',
+  { id: 'update', page: 'dh-updates', title: 'Updates (Settings → Privacy & system)', how: 'Updates: see if a new version is ready and install it.',
     words: ['update', 'upgrade', 'new version', 'latest version', 'actualizar', 'actualizacion', 'mise a jour', 'aktualisieren', 'atualizar', 'aggiornare', 'aggiornamento'] },
   // V5.5 (docs/design/V5_ACCESS.md).
   { id: 'accessibility', page: 'you-appearance', title: 'Accessibility (Settings → You → Appearance)', how: 'Appearance → Accessibility: one switch for easier reading, no motion and a larger layout, plus line focus.',

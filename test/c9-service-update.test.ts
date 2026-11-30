@@ -15,6 +15,7 @@ import { keyIdOf, signNotice, type NoticePayload } from '../src/update-notice.ts
 import { REQUEST_FILE, serviceUpdate, TASK_FULL } from '../src/update-service.ts';
 import { Updater } from '../src/updates.ts';
 import { ROOT, tempDir } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const pubB64 = (k: KeyObject) => k.export({ type: 'spki', format: 'der' }).subarray(12).toString('base64');
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
@@ -159,7 +160,7 @@ test('the task trusts nothing in the request: tampered download, foreign or olde
     request(dry.updates);
     const d = await serviceUpdate({ app: dry.app, keys: KEYS, arch: 'x64', dryRun: true });
     assert.equal(d?.state, 'dry-run');
-    assert.match(d!.message, /Would install Sara 2\.87\.0 .*going back with .*Sara-Setup-2\.86\.0\.exe/);
+    assert.match(d!.message, new RegExp(`Would install ${BRAND} 2\\.87\\.0 .*going back with .*Sara-Setup-2\\.86\\.0\\.exe`));
     assert.ok(existsSync(join(dry.updates, REQUEST_FILE)));
     assert.equal(existsSync(join(dry.app, 'updater', 'Sara-Setup-2.87.0.exe')), false);
   } finally {

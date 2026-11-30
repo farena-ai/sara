@@ -96,7 +96,7 @@ sara-addon test --sara ~/sara
 ```
 
 ```
-Sara 3.31.0 (throwaway, in this process): installed my-addon 0.1.0 through the review card, switched on for main; Node permission flags, no OS sandbox here
+Noetrel 3.31.0 (throwaway, in this process): installed my-addon 0.1.0 through the review card, switched on for main; Node permission flags, no OS sandbox here
   tools: my_addon__greet (asks first), my_addon__goodbye (asks first)
 # pass 4
 ```

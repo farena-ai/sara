@@ -18,6 +18,7 @@ import { SCREEN_INJECTION_PROBES, screenProbeFlags, screenProbePage, screenProbe
 import { createSaraServer } from '../src/server.ts';
 import { COMPUTER_TOOLS, createComputerTools } from '../src/tools/computer.ts';
 import { call, makeApp, ROOT, tempDir, text } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const web = (f: string) => readFileSync(join(ROOT, 'web', f), 'utf8');
 
@@ -342,12 +343,12 @@ test('do it for them: extension removal and the other assist suggestions return 
     assert.doesNotMatch(plan, /for the owner to do themselves|yourself/);
     // The restore point: she opens it; the administrator prompt and window stay the owner's (a named hard limit).
     const rp = card.suggestions.find((x) => x.kind === 'restore-point');
-    if (rp) assert.match(await run('pc_checkup_apply', { suggestion: rp.id }), /run commands on this computer" is off|can't run commands yet: update the Sara app|SystemPropertiesProtection/);
+    if (rp) assert.match(await run('pc_checkup_apply', { suggestion: rp.id }), new RegExp(String.raw`run commands on this computer" is off|can't run commands yet: update the ${BRAND} app|SystemPropertiesProtection`));
     // An older app (no desktop clicks): the reply names what is missing (update, where) and the next best step.
     const devices = r.hub.devices.bind(r.hub);
     (r.hub as unknown as { devices: () => unknown[] }).devices = () => devices().map((x) => (x.id === r.pair.id ? { ...x, optIn: { ...(x.optIn ?? {}), desktop: true }, ops: (x.ops ?? []).filter((o) => o !== 'd.click') } : x));
     const old = await run('pc_checkup_apply', { suggestion: ext!.id });
-    assert.match(old, /older and can't click or type for you yet: update the Sara app/);
+    assert.match(old, new RegExp(String.raw`older and can't click or type for you yet: update the ${BRAND} app`));
     assert.match(old, /Nothing was changed/);
   } finally {
     await r.close();

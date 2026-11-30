@@ -1,6 +1,6 @@
 # Business workspaces
 
-> Looking for invoices, clients, time tracking and the client portal in your own Sara? That is the
+> Looking for invoices, clients, time tracking and the client portal in your own Noetrel? That is the
 > business pack: [BUSINESS_PACK.md](BUSINESS_PACK.md). This page is about the separate business-workspace instance.
 
 **Business workspaces in Noetrel 2.64.0.** Business mode is optional and runs as a separate instance

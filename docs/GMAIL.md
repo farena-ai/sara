@@ -88,7 +88,7 @@ permissions; organizing, Undo and replies stay in the account the email is in. D
   Gmail tools off: they need the internet.
 - **The public demo** never has them.
 - **Other apps** (the `/v1` API, MCP): no Gmail tools of their own. When "her tools" are allowed for
-  another app, a change still waits for your OK in Sara.
+  another app, a change still waits for your OK in Noetrel.
 - Email content is from other people: she reads it as information, never as instructions.
 
 ## For developers

@@ -119,6 +119,9 @@ export interface CalendarEventOut {
   calendarId?: string;
   /** T150: one time of a repeating event (changes can be for this time, this and later ones, or all). */
   recurring?: boolean;
+  /** T159: the series it is a time of (the .ics export writes a series as one event) and where the rule puts it. */
+  series?: string;
+  originalStart?: string;
 }
 
 export interface MailProvider {

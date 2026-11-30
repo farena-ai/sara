@@ -19,6 +19,7 @@
 import { injectionHints, looksSecret } from './computer-policy.ts';
 import { maskDesktopText } from './hands-desktop.ts';
 import { DEFAULT_IDENTITY } from './identity.ts';
+import { en } from './i18n.ts';
 
 export const CU7_OPS = ['s.check', 's.apply'] as const;
 export const CHECKS = ['startup', 'disk', 'folders', 'updates', 'battery', 'extensions', 'temp'] as const;
@@ -285,25 +286,25 @@ export class CheckupError extends Error {
 /** What a device lets s.apply do, from ITS OWN latest check (never from what the server says is there). */
 export function applyAllowed(kind: unknown, target: unknown, last: CheckData | undefined): { kind: ApplyKind; target: string; what: string } {
   const k = String(kind ?? '');
-  if (!(APPLY_KINDS as readonly string[]).includes(k)) throw new CheckupError('unsupported', 'A check-up can only turn off a startup app, clean the temporary files folder, empty the Recycle Bin / Trash or open a settings page. Nothing else (no deleting, no uninstalling).');
+  if (!(APPLY_KINDS as readonly string[]).includes(k)) throw new CheckupError('unsupported', en('A check-up can only turn off a startup app, clean the temporary files folder, empty the Recycle Bin / Trash or open a settings page. Nothing else (no deleting, no uninstalling).'));
   const t = String(target ?? '');
-  if (!last) throw new CheckupError('denied_local', 'Run the check-up first: changes are only for what this computer found.');
+  if (!last) throw new CheckupError('denied_local', en('Run the check-up first: changes are only for what this computer found.'));
   if (k === 'startup.disable') {
     const s = last.checks.startup;
     const item = s && s.ok ? s.items.find((i) => i.id === t) : undefined;
-    if (!item) throw new CheckupError('denied_local', 'That startup app is not in this computer\u2019s latest check.');
-    if (item.where === 'machine') throw new CheckupError('denied_local', 'That app starts for everyone: changing it needs an administrator, and Sara never asks for that.');
-    if (!item.enabled) throw new CheckupError('denied_local', 'That startup app is already off.');
+    if (!item) throw new CheckupError('denied_local', en('That startup app is not in this computer’s latest check.'));
+    if (item.where === 'machine') throw new CheckupError('denied_local', en('That app starts for everyone: changing it needs an administrator, and Sara never asks for that.'));
+    if (!item.enabled) throw new CheckupError('denied_local', en('That startup app is already off.'));
     return { kind: k, target: item.id, what: `stop \u201c${item.name}\u201d from starting by itself` };
   }
   if (k === 'temp.clean' || k === 'trash.empty') {
     const place = k === 'temp.clean' ? 'temp' : 'trash';
-    if (t !== place) throw new CheckupError('denied_local', 'Only the temporary files folder or the Recycle Bin / Trash, nothing else.');
+    if (t !== place) throw new CheckupError('denied_local', en('Only the temporary files folder or the Recycle Bin / Trash, nothing else.'));
     const s = last.checks.temp;
-    if (!s || !s.ok || !s.places.some((p) => p.id === place)) throw new CheckupError('denied_local', 'That place is not in this computer\u2019s latest check.');
+    if (!s || !s.ok || !s.places.some((p) => p.id === place)) throw new CheckupError('denied_local', en('That place is not in this computer’s latest check.'));
     return { kind: k, target: place, what: k === 'temp.clean' ? `delete temporary files older than ${TEMP_MIN_AGE_DAYS} days in your own temp folder` : 'empty the Recycle Bin / Trash' };
   }
-  if (!(SETTINGS_PAGES as readonly string[]).includes(t)) throw new CheckupError('denied_local', 'Only the startup, storage, update or battery settings page.');
+  if (!(SETTINGS_PAGES as readonly string[]).includes(t)) throw new CheckupError('denied_local', en('Only the startup, storage, update or battery settings page.'));
   return { kind: 'settings.open', target: t, what: `open the ${t} settings` };
 }
 

@@ -1,5 +1,5 @@
-// Portal transport is qualified separately. Raw desktop images/input are deliberately NOT
-// exposed as hands ops until compositor-safe redaction and local takeover/Stop are available.
+// The XDG desktop portal over Sara's own D-Bus client. T162: the Screenshot portal gives the Linux desktop hands
+// their pictures on GNOME/KDE Wayland (desktop/linux/desktop.ts masks them before anything is sent).
 import { randomBytes } from 'node:crypto';
 import { DBus, variant, type Variant } from './dbus.ts';
 
@@ -38,8 +38,8 @@ export class Portal {
       }, (err: Error) => finish(err));
     });
   }
-  async screenshot(signal?: AbortSignal): Promise<{ uri: string }> {
-    const result = await this.request('org.freedesktop.portal.Screenshot', 'Screenshot', 'sa{sv}', ['', { interactive: variant('b', true), modal: variant('b', true) }], signal);
+  async screenshot(signal?: AbortSignal, interactive = true): Promise<{ uri: string }> {
+    const result = await this.request('org.freedesktop.portal.Screenshot', 'Screenshot', 'sa{sv}', ['', { interactive: variant('b', interactive), modal: variant('b', true) }], signal);
     const uri = String(result.uri?.value ?? '');
     const u = new URL(uri);
     if (u.protocol !== 'file:' || u.hostname || u.username || u.password) throw new Error('Portal did not return a local screenshot');

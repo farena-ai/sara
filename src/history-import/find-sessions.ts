@@ -18,6 +18,7 @@ import { ReadError } from '../library/read.ts';
 import { countCursor, readCursor } from './cursor.ts';
 import { parseClaudeCode, parseCodex, type SessionFile } from './sessions.ts';
 import type { ParsedExport } from './types.ts';
+import { enf } from '../i18n.ts';
 
 export type FoundKind = 'claudecode' | 'codex' | 'cursor';
 export const FOUND_KINDS: readonly FoundKind[] = ['claudecode', 'codex', 'cursor'];
@@ -174,7 +175,7 @@ function readLines(path: string): unknown[] {
 /** Reads one tool's sessions from its folders (newest first, up to `maxBytes`). `filesLeft`: older files not read. */
 export function readFound(kind: FoundKind, now: Date, opts: FindOpts = {}): { parsed: ParsedExport; filesLeft: number } {
   const places = sessionPlaces(kind, opts);
-  const none = () => new ReadError(`No ${FOUND_NAME[kind]} sessions were found on this computer.`);
+  const none = () => new ReadError(enf('No {FOUND_NAME} sessions were found on this computer.', { FOUND_NAME: FOUND_NAME[kind] }));
   if (!places.length) throw none();
   if (kind === 'cursor') {
     const parts = places.map((p) => readCursor(p, now));

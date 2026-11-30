@@ -20,6 +20,7 @@ import { getLayout, putLayout, SECTIONS, type SectionId } from './today-layout.t
 import { PACK_HINTS } from './pack-hint.ts';
 import { broughtIn, chatAppName } from './first-ten.ts';
 import { dayClockWords } from './my-day.ts';
+import { BRAND } from './identity.ts';
 
 export { packNote } from './pack-hint.ts';
 
@@ -98,8 +99,9 @@ export interface Connected {
   member?: boolean;
 }
 
-const PHONE = /Sara app on (iPhone|Android)|on (iPhone|Android)$/;
-const COMPUTER = /^Sara app on (Windows|Mac|Linux)$/;
+// Labels made before the rename say "Sara app"; newer ones the product's name (BRAND).
+const PHONE = new RegExp(`(?:Sara|${BRAND}) app on (iPhone|Android)|on (iPhone|Android)$`);
+const COMPUTER = new RegExp(`^(?:Sara|${BRAND}) app on (Windows|Mac|Linux)$`);
 
 /** Which steps are done now, read from what is connected (only reads). */
 export function detect(app: AppContext, c: Connected): Record<StepId, boolean> {

@@ -58,6 +58,8 @@ import { CU7_OPS } from './hands-checkup.ts';
 import { managerViews, relockMinutes, type ManagerView } from './hands-managers.ts';
 import { Tunnels } from './tunnel.ts';
 import type { WsConnection } from './ws.ts';
+import { en, enf } from './i18n.ts';
+import { BRAND } from './identity.ts';
 
 export const HANDS_PROTOCOL = 1;
 /** CU1's command set: look, read, navigate, pictures and logs. */
@@ -98,7 +100,7 @@ export const COMPUTER_BUDGET = { steps: 60, minutes: 15 };
  * and pc_devices and the Computer use page say it, so it is never a silent "connecting…".
  */
 export const PROXY_BLOCKED_MESSAGE =
-  'The web server in front of this Sara (a reverse proxy such as Apache or nginx) did not pass the computer\u2019s connection (a WebSocket to /api/hands), so the computer can\u2019t connect. Whoever runs the server turns on WebSocket forwarding for all of Sara (Apache 2.4.47 or newer: add upgrade=websocket to the ProxyPass "/" line; nginx: the Upgrade and Connection headers), then the app connects by itself. See docs/INSTALL.md (Behind a proxy).';
+  `The web server in front of this ${BRAND} server (a reverse proxy such as Apache or nginx) did not pass the computer\u2019s connection (a WebSocket to /api/hands), so the computer can\u2019t connect. Whoever runs the server turns on WebSocket forwarding for all of ${BRAND} (Apache 2.4.47 or newer: add upgrade=websocket to the ProxyPass "/" line; nginx: the Upgrade and Connection headers), then the app connects by itself. See docs/INSTALL.md (Behind a proxy).`;
 /** How long a blocked attempt is shown after the last one (the app tries again every 30 seconds). */
 export const BLOCKED_SHOWN_MS = 15 * 60_000;
 
@@ -471,7 +473,7 @@ export class HandsHub {
       if (m.ok === true) this.#settle(p, undefined, { result: (m.result && typeof m.result === 'object' ? m.result : {}) as Record<string, unknown>, images: p.images });
       else {
         const e = (m.error ?? {}) as Record<string, unknown>;
-        this.#settle(p, new HandsError(plain(e.code, 40) || 'error', plain(e.message, 600) || 'The computer refused that.'));
+        this.#settle(p, new HandsError(plain(e.code, 40) || 'error', plain(e.message, 600) || en('The computer refused that.')));
       }
       return;
     }
@@ -507,7 +509,7 @@ export class HandsHub {
       }
       if (kind === 'stopped') {
         // Stop on the computer (its button, tray or hotkey) ends the task at once.
-        for (const p of [...this.#pending.values()]) if (p.deviceId === d.id) this.#settle(p, new HandsError('stopped', 'Stopped on the computer.'));
+        for (const p of [...this.#pending.values()]) if (p.deviceId === d.id) this.#settle(p, new HandsError('stopped', en('Stopped on the computer.')));
         const conv = d.lease?.conversationId;
         d.lease = undefined;
         // Stop ends her dev tunnels on that computer too.
@@ -619,19 +621,19 @@ export class HandsHub {
    */
   async request(deviceId: string, op: string, args: Record<string, unknown> = {}, opts: { signal?: AbortSignal; deadlineMs?: number; runId?: number; id?: string; what?: string; who?: string } = {}): Promise<HandsReply> {
     const d = this.#devices.get(deviceId);
-    if (!d?.ws?.open) throw new HandsError('offline', 'That computer is not connected right now (the Sara app is closed, asleep or offline).');
+    if (!d?.ws?.open) throw new HandsError('offline', enf('That computer is not connected right now (the {brand} app is closed, asleep or offline).', {}));
     await this.#ready(d);
-    if (!d.hello) throw new HandsError('offline', "That computer didn't say hello: update the Sara app there.");
-    if (op.startsWith('b.') && !d.hello.optIn.browser) throw new HandsError('denied_local', '"Let Sara use this computer" is off on that computer.');
+    if (!d.hello) throw new HandsError('offline', enf("That computer didn't say hello: update the {brand} app there.", {}));
+    if (op.startsWith('b.') && !d.hello.optIn.browser) throw new HandsError('denied_local', en('"Let Sara use this computer" is off on that computer.'));
     // Phase 92: the whole screen is a second switch on the computer (off by default); the device refuses too.
-    if (DESKTOP_OPS.has(op) && d.hello.ops?.includes(op) && !d.hello.optIn.desktop) throw new HandsError('denied_local', '"The whole screen" is off on that computer: only the owner can switch it on, in the Sara app there.');
+    if (DESKTOP_OPS.has(op) && d.hello.ops?.includes(op) && !d.hello.optIn.desktop) throw new HandsError('denied_local', enf('"The whole screen" is off on that computer: only the owner can switch it on, in the {brand} app there.', {}));
     // 3.4.x: the owner's own files are a third switch there ("Files", off by default); the device refuses too.
-    if (FILE_OPS_SET.has(op) && d.hello.ops?.includes(op) && d.hello.optIn.files !== true) throw new HandsError('denied_local', '"Files" is off on that computer: only the owner can switch it on, in the Sara app there (Settings, Computer use).');
+    if (FILE_OPS_SET.has(op) && d.hello.ops?.includes(op) && d.hello.optIn.files !== true) throw new HandsError('denied_local', enf('"Files" is off on that computer: only the owner can switch it on, in the {brand} app there (Settings, Computer use).', {}));
     // 3.5: commands on that computer are a fourth switch there ("Let her run commands", off by default); the device refuses too.
-    if (RUN_OPS_SET.has(op) && d.hello.ops?.includes(op) && d.hello.optIn.run !== true) throw new HandsError('denied_local', '"Let her run commands on this computer" is off on that computer: only the owner can switch it on, in the Sara app there (Settings, Computer use).');
+    if (RUN_OPS_SET.has(op) && d.hello.ops?.includes(op) && d.hello.optIn.run !== true) throw new HandsError('denied_local', enf('"Let her run commands on this computer" is off on that computer: only the owner can switch it on, in the {brand} app there (Settings, Computer use).', {}));
     // Phase 88: paused there because the person took over: nothing acts until they press Resume there.
-    if (d.hello.paused && ACTING_OPS.has(op)) throw new HandsError('takeover', 'Paused: the owner took over the Sara browser on that computer. Wait until they press Resume there.');
-    if (opts.signal?.aborted) throw new HandsError('stopped', 'Stopped.');
+    if (d.hello.paused && ACTING_OPS.has(op)) throw new HandsError('takeover', enf('Paused: the owner took over the {brand} browser on that computer. Wait until they press Resume there.', {}));
+    if (opts.signal?.aborted) throw new HandsError('stopped', en('Stopped.'));
     // A retried request with the same id gets the first answer (the device answers it once).
     if (opts.id && this.#pending.has(opts.id)) return this.#pending.get(opts.id)!.promise;
     const id = opts.id ?? randomUUID();
@@ -644,7 +646,7 @@ export class HandsHub {
     });
     const onAbort = () => {
       this.#cancel(d, id);
-      this.#settle(p, new HandsError('stopped', 'Stopped.'));
+      this.#settle(p, new HandsError('stopped', en('Stopped.')));
     };
     opts.signal?.addEventListener('abort', onAbort, { once: true });
     const p: Pending = {
@@ -657,7 +659,7 @@ export class HandsHub {
       reject,
       timer: setTimeout(() => {
         this.#cancel(d, id);
-        this.#settle(p, new HandsError('timeout', `The computer didn't finish ${op} within ${Math.round(deadlineMs / 1000)} seconds.`));
+        this.#settle(p, new HandsError('timeout', enf("The computer didn't finish {op} within {value} seconds.", { op, value: Math.round(deadlineMs / 1000) })));
       }, deadlineMs + 2000),
       off: () => opts.signal?.removeEventListener('abort', onAbort),
     };
@@ -686,7 +688,7 @@ export class HandsHub {
     let n = 0;
     for (const p of [...this.#pending.values()]) {
       if (p.deviceId !== deviceId) continue;
-      this.#settle(p, new HandsError('stopped', 'Stopped.'));
+      this.#settle(p, new HandsError('stopped', en('Stopped.')));
       n++;
     }
     d.lease = undefined;

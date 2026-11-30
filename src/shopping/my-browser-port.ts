@@ -5,6 +5,7 @@
 import { browserTabs, desktopItems } from '../hands-desktop.ts';
 import type { HandsDeviceView, HandsHub } from '../hands.ts';
 import type { BrowserPort, BrowserView } from './my-browser.ts';
+import { BRAND } from '../identity.ts';
 
 const NEEDS = ['d.tabs', 'd.elements', 'd.click', 'd.type', 'd.keys'];
 
@@ -12,11 +13,11 @@ const NEEDS = ['d.tabs', 'd.elements', 'd.click', 'd.type', 'd.keys'];
 export function myBrowserDevice(hub: HandsHub | undefined, owner?: string): { device?: HandsDeviceView; why?: string } {
   if (!hub || !hub.allowed()) return { why: 'computer use is not on here' };
   const online = hub.devices().filter((d) => d.connected);
-  if (!online.length) return { why: 'the Sara app on your computer is not connected' };
+  if (!online.length) return { why: `the ${BRAND} app on your computer is not connected` };
   const able = online.filter((d) => d.optIn?.desktop && NEEDS.every((o) => d.ops?.includes(o)));
-  if (!able.length) return { why: online.some((d) => !d.optIn?.desktop) ? '\u201cThe whole screen\u201d is off in the Sara app on your computer (Settings \u2192 Computer use)' : 'the Sara app on your computer is too old for this: update it' };
+  if (!able.length) return { why: online.some((d) => !d.optIn?.desktop) ? `\u201cThe whole screen\u201d is off in the ${BRAND} app on your computer (Settings \u2192 Computer use)` : `the ${BRAND} app on your computer is too old for this: update it` };
   const ready = able.filter((d) => d.approvalsHere === true);
-  if (!ready.length) return { why: 'the Sara app on your computer can\u2019t show approval cards' };
+  if (!ready.length) return { why: `the ${BRAND} app on your computer can\u2019t show approval cards` };
   // Busy = another conversation's task holds it (this one's own task may go on).
   const free = ready.filter((d) => !d.paused && (!d.busy || (owner !== undefined && hub.usedBy(d.id) === owner)));
   if (!free.length) return { why: ready.some((d) => d.paused) ? 'you are using the computer (Sara is paused there until you press Resume)' : 'Sara is busy on your computer with another task' };

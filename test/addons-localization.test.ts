@@ -78,7 +78,7 @@ const runtimeMessages = [
   'That plugin changed while it was stopping. Add it again for a fresh review.',
   'The plugin commit callback must be synchronous.',
   'A local candidate cannot change installation source. Remove it first, then review the new source.',
-  'This installation source does not allow a Sara Store update. Review it from its own card.',
+  'This installation source does not allow a {brand} Store update. Review it from its own card.',
   'Unknown local workflow candidate.',
   'This local workflow candidate is missing or changed. Restore the supplied package before reviewing it.',
   'The kept version has different files. Review a new version number instead.',

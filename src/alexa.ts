@@ -463,7 +463,7 @@ export class AlexaService {
     const appId = body.context?.System?.application?.applicationId ?? body.session?.application?.applicationId;
     if (!skill || appId !== skill) {
       console.warn('Alexa: refused a request for another skill id (Settings → Other apps → Alexa).');
-      return send(400, { error: 'This skill is not the one set up in Sara.' });
+      return send(400, { error: `This skill is not the one set up in ${BRAND}.` });
     }
     try {
       return send(200, await this.respond(body));

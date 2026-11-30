@@ -18,6 +18,7 @@ import type { AppContext } from './chat.ts';
 import type { CompanionManager } from './companions.ts';
 import { handleResponses } from './open-responses.ts';
 import { appConversation, callerOf, companionForModel, contentText, conversationKey, corsAllowed, externalTurn, KeyLimiter, modelIds, otherAppsSettings, type Caller } from './other-apps.ts';
+import { BRAND } from './identity.ts';
 
 export interface OpenAIDeps {
   app: AppContext;
@@ -91,13 +92,13 @@ export async function handleOpenAI(req: IncomingMessage, res: ServerResponse, pa
   const method = req.method ?? 'GET';
   if (deps.demo) return sendError(res, 404, 'The API for other apps is off on the demo server.', 'invalid_request_error', 'not_available');
   const s = otherAppsSettings(deps.app.settings.get());
-  if (!corsAllowed(req, res, s)) return sendError(res, 403, 'This web address may not use the API. Allow it in Sara: Settings → Connections → Apps and services → Other apps → Browser apps that may call her.', 'invalid_request_error', 'origin_not_allowed');
+  if (!corsAllowed(req, res, s)) return sendError(res, 403, `This web address may not use the API. Allow it in ${BRAND}: Settings → Connections → Apps and services → Other apps → Browser apps that may call her.`, 'invalid_request_error', 'origin_not_allowed');
   if (method === 'OPTIONS') {
     res.writeHead(204, BASE_HEADERS);
     return void res.end();
   }
   const caller = callerOf(req, deps.auth);
-  if (!caller) return sendError(res, 401, 'Incorrect or missing API key. Make one in Sara: Settings → Connections → Apps and services → Other apps → Create an API key.', 'invalid_request_error', 'invalid_api_key', { 'www-authenticate': 'Bearer' });
+  if (!caller) return sendError(res, 401, `Incorrect or missing API key. Make one in ${BRAND}: Settings → Connections → Apps and services → Other apps → Create an API key.`, 'invalid_request_error', 'invalid_api_key', { 'www-authenticate': 'Bearer' });
   const wait = deps.limiter.take(caller.id);
   if (wait) return sendError(res, 429, `Too many requests with this key. Try again in ${wait} seconds.`, 'rate_limit_exceeded', 'rate_limit_exceeded', { 'retry-after': String(wait) });
 
@@ -189,7 +190,7 @@ async function chatCompletions(req: IncomingMessage, res: ServerResponse, deps: 
           chunk({ content: t });
           if (t.trim()) said = true;
         },
-        onApproval: (summary) => write(`: waiting for the owner's OK in Sara: ${summary.replace(/[\r\n]+/g, ' ').slice(0, 200)}\n\n`),
+        onApproval: (summary) => write(`: waiting for the owner's OK in ${BRAND}: ${summary.replace(/[\r\n]+/g, ' ').slice(0, 200)}\n\n`),
       });
       if (r.busy) write(`data: ${JSON.stringify({ error: { message: `${app.persona.name} is still answering in this conversation.`, type: 'invalid_request_error', param: null, code: 'conversation_busy' } })}\n\n`);
       // UX 14: the notice was streamed already; a turn that then failed still ends with the error.

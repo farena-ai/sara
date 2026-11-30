@@ -3150,8 +3150,20 @@
           <span class="muted small">A guided setup with cards, about 5 minutes. Every step can be skipped.</span>
         </div>
         <h3>Start from a character <button type="button" class="tip" data-tip="Ready-made companions to start from. Try a line hears how they'd say hi; Use this loads that character (name, personality, dials). Her look and memories stay, and Undo changes brings her back.">?</button></h3>
+        <div id="hc-gallery-filter" class="hc-filter" role="radiogroup" aria-label="Show in the gallery">
+          <button type="button" class="chip" role="radio" data-hc-filter="all" aria-checked="true">All</button>
+          <button type="button" class="chip" role="radio" data-hc-filter="full" aria-checked="false">Full characters</button>
+          <button type="button" class="chip" role="radio" data-hc-filter="vibe" aria-checked="false">Just a vibe</button>
+          <button type="button" class="tip" data-tip="Full characters bring a name, a personality and a way of talking. Just a vibe only sets her personality (dials, humour, how she talks) and keeps her name, age, look and life.">?</button>
+        </div>
+        <div data-hc-kind="full">
         <div id="gallery-cards" class="gallery-cards" aria-label="Characters to start from"></div>
         <p class="muted small">Her picture stays when you choose a character. <button id="gallery-look" type="button" class="ghost small">Make a new look</button></p>
+        </div>
+        <div data-hc-kind="vibe">
+        <h4 class="hc-kind-head">Just a vibe <button type="button" class="tip" data-tip="A ready-made personality to start from: it sets her dials, humour and way of talking. Her name, age, look and life details stay. Then make her your own with the dials below, or press Make her one of a kind.">?</button></h4>
+        <div id="st-archetypes" class="pick-cards" role="radiogroup" aria-label="Starting point"></div>
+        </div>
         <p id="gallery-status" class="muted small" role="status"></p>
         <div id="card-drop" class="card-drop" data-nodirty data-noauto>
           <p class="actions-left"><button id="card-import" type="button" class="ghost small">Import a character…</button> <details id="card-share" class="share-menu"><summary class="button ghost small">Share or export ▾</summary><span class="share-menu-items"><a id="gallery-share" class="button ghost small" href="/api/character/export" download>{brand} character file (for another {brand})</a> <button id="card-export-png" type="button" class="ghost small">Character card, PNG (for SillyTavern and other apps)</button> <a id="card-export-json" class="button ghost small" href="/api/character/card/json" download>Character card, JSON (for other apps)</a> <button id="card-share-pack" type="button" class="ghost small" data-owner-only>A companion pack (her look, voice and skills too)</button></span></details> <button type="button" class="tip" data-tip="Import takes both kinds of file: a {brand} character file or a character card (PNG or JSON from SillyTavern and similar apps). You see a preview first. Share: a {brand} file for another {brand}, a card for other apps. Her safety rules always stay.">?</button></p>
@@ -3175,8 +3187,7 @@
         </div>
         <div data-hc="personality">
           <p id="hc-you-two" class="small hc-you-two" hidden>You two: <span id="hc-rel" data-raw></span> · <button type="button" class="linkish" data-open-page="her-relationship">Change</button></p>
-        <h3>Starting point <button type="button" class="tip" data-tip="A ready-made personality to start from: it sets her dials, humour and way of talking. Her name, age, look and life details stay. Then make her your own with the dials below, or press Make her one of a kind.">?</button></h3>
-        <div id="st-archetypes" class="pick-cards" role="radiogroup" aria-label="Starting point"></div>
+        <p id="hc-start" class="small hc-you-two" hidden>Starting point: <span id="hc-start-name" data-raw></span> · <button type="button" class="linkish" id="hc-start-change">Change</button></p>
         <p class="actions-left"><button id="st-unique" type="button" class="ghost">🎲 Make her one of a kind</button> <button id="st-surprise" type="button" class="ghost">🎁 Surprise me</button> <button type="button" class="tip" data-tip="One of a kind: fills in her life with specific details and nudges a few dials, so two companions from the same starting point never match. Surprise me: a whole new character at random (name, age, starting point, life). Nothing is saved until you press Save.">?</button></p>
         <div class="add-row">
           <label>Relationship <select id="st-rel"></select></label>
@@ -5844,7 +5855,7 @@
           <li>Open the app's "Settings", copy the <strong>Client ID</strong> into the box below and press Save. No secret is needed.</li>
           <li>Press <strong>Connect Spotify</strong> and allow access.</li>
         </ol>
-        <p id="spo-redirect-warn" class="small warn" hidden>Spotify only accepts an https address here, or http://127.0.0.1. Open Sara through her https address (for example Tailscale Serve or your own domain) and set it up from there.</p>
+        <p id="spo-redirect-warn" class="small warn" hidden>Spotify only accepts an https address here, or http://127.0.0.1. Open {brand} through its https address (for example Tailscale Serve or your own domain) and set it up from there.</p>
         <div class="add-row"><label>Client ID <input id="spo-client-id" autocomplete="off" spellcheck="false" maxlength="32" size="36" placeholder="32 letters and digits"></label><button id="spo-save" type="button">Save</button></div>
       </details>
       <h3>What she may do</h3>
@@ -6034,7 +6045,7 @@
         <p class="muted small page-lead">Who changed what, when and from where: settings, sign-ins, approvals and background work, for you and everyone in your household. Rows hold names, never values, keys or chat text. <button type="button" class="tip" data-tip="One row per change: who, what, where, the outcome and the policy in force. Rows are chained with SHA-256, so an edited or removed row shows up when you check the chain.">?</button></p>
         <div class="au-filters">
           <label>Who <button type="button" class="tip" data-tip="Only rows by you, a household member, an app with a device code or Sara herself (background work).">?</button> <select id="au-who"><option value="">Everyone</option><option value="owner">You</option><option value="member">Household members</option><option value="device">Apps</option><option value="system">Sara herself</option></select></label>
-          <label>What <button type="button" class="tip" data-tip="Only one kind of change, for example sign-ins, tool permissions or approvals.">?</button> <select id="au-action"><option value="">Everything</option><option value="settings">Settings</option><option value="tools">Tools and approvals settings</option><option value="approval">Approval cards</option><option value="providers">Model providers</option><option value="login">Sign-ins</option><option value="passkey">Passkeys</option><option value="devices">Devices</option><option value="household">Household</option><option value="store">Sara Store</option><option value="plugins">Plugins</option><option value="policy">Policy</option><option value="run">Background work</option><option value="audit">Audit trail</option></select></label>
+          <label>What <button type="button" class="tip" data-tip="Only one kind of change, for example sign-ins, tool permissions or approvals.">?</button> <select id="au-action"><option value="">Everything</option><option value="settings">Settings</option><option value="tools">Tools and approvals settings</option><option value="approval">Approval cards</option><option value="providers">Model providers</option><option value="login">Sign-ins</option><option value="passkey">Passkeys</option><option value="devices">Devices</option><option value="household">Household</option><option value="store">{brand} Store</option><option value="plugins">Plugins</option><option value="policy">Policy</option><option value="run">Background work</option><option value="audit">Audit trail</option></select></label>
           <label>Where <button type="button" class="tip" data-tip="Only rows from one place: the web app, the phone or desktop app, a chat app, or Sara herself.">?</button> <select id="au-channel"><option value="">Anywhere</option><option value="web">Web app</option><option value="phone">Phone app</option><option value="desktop">Desktop app</option><option value="app">Apps with a device code</option><option value="telegram">Telegram</option><option value="discord">Discord</option><option value="system">Sara herself</option></select></label>
           <label>Outcome <button type="button" class="tip" data-tip="Done, refused (sign-in failed, not allowed, or pinned by the policy), failed, or still waiting.">?</button> <select id="au-outcome"><option value="">Any</option><option value="ok">Done</option><option value="refused">Refused</option><option value="failed">Failed</option><option value="pending">Waiting</option></select></label>
           <label>From <button type="button" class="tip" data-tip="Rows from this day on.">?</button> <input id="au-from" type="date"></label>
@@ -6097,7 +6108,7 @@
         <label class="row"><input id="po-egress-on" type="checkbox"> Only these sites for sandboxed work <button type="button" class="tip" data-tip="Commands and add-on jobs reach only the sites listed here, whatever the owner chooses. An empty list means no internet for them at all.">?</button></label>
         <label>Sites, one per line <textarea id="po-egress" rows="3" placeholder="registry.npmjs.org"></textarea> <button type="button" class="tip" data-tip="One site per line: example.com, or *.example.com for its subdomains, or example.com:8443 for another port.">?</button></label>
         <label class="row"><input id="po-local" type="checkbox"> Keep private local mode on <button type="button" class="tip" data-tip="Once Nothing leaves this computer is on, it can't be turned off. If it's off now, the safety check-up says so until you turn it on.">?</button></label>
-        <label class="row">Sara Store <select id="po-store"><option value="">No limit</option><option value="official">Signed Store items only</option><option value="off">No installs</option></select> <button type="button" class="tip" data-tip="Signed Store items only: no community items. No installs: nothing can be installed or updated from the Store.">?</button></label>
+        <label class="row">{brand} Store <select id="po-store"><option value="">No limit</option><option value="official">Signed Store items only</option><option value="off">No installs</option></select> <button type="button" class="tip" data-tip="Signed Store items only: no community items. No installs: nothing can be installed or updated from the Store.">?</button></label>
         <label class="row">Replies at the same time <select id="po-parallel"><option value="">No limit</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="6">6</option><option value="8">8</option></select> <button type="button" class="tip" data-tip="The most chats one person's model can work on at once. They can choose fewer in Session continuity, never more. Busy chats wait their turn.">?</button></label>
         <label class="row"><input id="po-learning" type="checkbox"> Turn off Learn a topic <button type="button" class="tip" data-tip="Sara learns no new topics or websites on this server and refreshes none. What she already learned stays as skills.">?</button></label>
         <label class="row"><input id="po-workstyle" type="checkbox"> Turn off How she works with you <button type="button" class="tip" data-tip="Sara learns nothing about how people on this server like to work and uses none of what she learned. Their lists stay until they forget them.">?</button></label>
@@ -6826,7 +6837,7 @@
     </section>
         <section class="settings-page" data-page="dh-privacy" data-group="Privacy & system" data-title="Privacy" data-owner-only hidden>
       <div class="hub-privacy" data-noauto data-nodirty>
-        <label class="row"><input id="hub-on" type="checkbox"> <span>Anonymous daily check-in</span> <button type="button" class="tip" data-tip="Once a day Sara tells the people who make her the version, the kind of computer and which features are on, with a random ID. No names, chats, addresses or model names. Off: nothing is sent.">?</button></label>
+        <label class="row"><input id="hub-on" type="checkbox"> <span>Anonymous daily check-in</span> <button type="button" class="tip" data-tip="Once a day {brand} tells the people who make it the version, the kind of computer and which features are on, with a random ID. No names, chats, addresses or model names. Off: nothing is sent.">?</button></label>
         <p id="hub-status" class="muted small" role="status"></p>
         <div class="add-row"><button id="hub-show" type="button" class="ghost">Show what's sent</button> <button type="button" class="tip" data-tip="The exact text the next check-in would send, made from your settings right now. Nothing else goes with it.">?</button></div>
         <pre id="hub-preview" class="hub-preview" data-raw hidden></pre>
@@ -6834,7 +6845,7 @@
         <p class="muted small">Reports you send from Help go only when you press Send, with only the parts you ticked. <a href="/help#support" target="_blank" rel="noopener">Guide</a></p>
       </div>
       <div class="store-privacy" data-noauto data-nodirty>
-        <label class="row"><input id="store-on" type="checkbox"> <span>Sara Store</span> <button type="button" class="tip" data-tip="Once a day {brand} downloads the store's public list to show add-ons and updates. The list is the same for everyone and nothing about you is sent. Off: no store, your add-ons keep working.">?</button></label>
+        <label class="row"><input id="store-on" type="checkbox"> <span>{brand} Store</span> <button type="button" class="tip" data-tip="Once a day {brand} downloads the store's public list to show add-ons and updates. The list is the same for everyone and nothing about you is sent. Off: no store, your add-ons keep working.">?</button></label>
         <p id="store-status" class="muted small" role="status"></p>
         <div id="store-notices" class="store-notices"></div>
         <div class="add-row"><button id="store-check" type="button" class="ghost">Check now</button> <button type="button" class="tip" data-tip="Downloads the store's list now and checks its signature, so you see new add-ons and updates. Nothing about you is sent with it.">?</button></div>

@@ -18,7 +18,7 @@ import type { Receipt } from './receipts.ts';
 import { lspWrites } from './lsp-writes.ts';
 import type { PlanItem } from './work-plan.ts';
 import { criteriaNote, isBugFix, reproAgainNote, reproNote, reproOf, reproPassedNotice } from './repro-criteria.ts';
-import { scanProject } from './projectknow.ts';
+import { projectCommands } from './projectknow.ts';
 
 export const DONE_GATE = { nudges: 2 };
 
@@ -36,7 +36,7 @@ const exitOf = (output: string): number | null => {
 export interface DoneGateInput {
   receipts: Receipt[];
   reply: string;
-  /** The project's own test command, when its files name one (src/projectknow.ts scanProject). */
+  /** The project's own test command, when its files name one (src/projectknow.ts projectCommands). */
   testCommand?: string;
   ownerText: string;
   ownerName: string;
@@ -120,7 +120,7 @@ export function turnReproNote(ownerText: string, wsDir: string, ownerName: strin
   if (!wsDir || !isBugFix(ownerText) || NO_TESTS.test(ownerText)) return undefined;
   let testCommand: string | undefined;
   try {
-    testCommand = scanProject(wsDir, wsDir).commands.test;
+    testCommand = projectCommands(wsDir).test;
   } catch {
     /* no facts: no note */
   }

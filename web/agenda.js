@@ -5,6 +5,7 @@
 // Every value from the server is set as text (nothing becomes markup).
 import { locale, t } from './naming.js';
 import { proposalCard, whileBusy } from './proposal-card.js';
+import { dateChip } from './date-chip.js';
 import { emptyState } from './tidy.js';
 
 let ctx = null;
@@ -503,12 +504,16 @@ export function initAgenda(c) {
       $('#ag-new-what').value = '';
     }, t('Added to her plans.'));
   });
+  // T159 (E2, V7): "Until" as a date chip ("No date" until one is picked).
+  const goalEnds = dateChip($('#ag-goal-ends'), t);
   $('#ag-goal-add')?.addEventListener('click', () => {
     const title = $('#ag-goal-title').value.trim();
     void act(async () => {
       if (!title) throw new Error(t('Give the goal a name.'));
       await call('/goals', 'POST', { title, checkEvery: $('#ag-goal-every').value, endsOn: $('#ag-goal-ends').value || null });
       $('#ag-goal-title').value = '';
+      $('#ag-goal-ends').value = '';
+      goalEnds?.sync();
     }, t('Added to her plans.'));
   });
   $('#ag-run')?.addEventListener('click', () => {

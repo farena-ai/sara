@@ -116,7 +116,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): Options {
       key = saved.token;
     } else if (!isAddress) usage(`no server called "${server}" in sara-chat (sara-chat servers lists them), and it isn't an address starting with https://.`);
   }
-  if (!key) usage('no API key (SARA_API_KEY or --key-file). Make one in Sara: Settings → Connections → Apps and services → Other apps.');
+  if (!key) usage(`no API key (SARA_API_KEY or --key-file). Make one in ${BRIDGE_BRAND}: Settings → Connections → Apps and services → Other apps.`);
   let u: URL;
   try {
     u = new URL(server);
@@ -421,7 +421,7 @@ export const DESCRIBE_TOOLS = [
   {
     "name": "add_task",
     "title": "Add a to-do",
-    "description": "Add a new to-do to the owner's planner in Sara, with an optional due time, project and priority. Use update_task to change an existing one. Returns \"Added to-do #id: title\" (the #id works with complete_task, update_task and delete_task). A due time without an hour means 9:00 in the owner's time zone. Only listed when the owner turns on \"Let other apps change things\" in Sara. Follows the owner's approval setting for her todo tool (allowed, ask first, or off): when it asks first, it returns \"Waiting for approval in Sara\" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.",
+    "description": "Add a new to-do to the owner's planner in Sara, with an optional due time, project and priority. Use update_task to change an existing one. Returns \"Added to-do #id: title\" (the #id works with complete_task, update_task and delete_task). A due time without an hour means 9:00 in the owner's time zone. Only listed when the owner turns on \"Let other apps change things\" in Noetrel. Follows the owner's approval setting for her todo tool (allowed, ask first, or off): when it asks first, it returns \"Waiting for approval in Noetrel\" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -482,7 +482,7 @@ export const DESCRIBE_TOOLS = [
   {
     "name": "complete_task",
     "title": "Complete a to-do",
-    "description": "Mark one of the owner's to-dos in Sara as done, by its id (from list_tasks or get_today). Use update_task with status \"open\" to reopen one. Returns \"Done: to-do #id title\". Marking a to-do that is already done changes nothing. Only listed when the owner turns on \"Let other apps change things\" in Sara. Follows the owner's approval setting for her todo tool (allowed, ask first, or off): when it asks first, it returns \"Waiting for approval in Sara\" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.",
+    "description": "Mark one of the owner's to-dos in Sara as done, by its id (from list_tasks or get_today). Use update_task with status \"open\" to reopen one. Returns \"Done: to-do #id title\". Marking a to-do that is already done changes nothing. Only listed when the owner turns on \"Let other apps change things\" in Noetrel. Follows the owner's approval setting for her todo tool (allowed, ask first, or off): when it asks first, it returns \"Waiting for approval in Noetrel\" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -511,7 +511,7 @@ export const DESCRIBE_TOOLS = [
   {
     "name": "update_task",
     "title": "Change a to-do",
-    "description": "Change one of the owner's to-dos in Sara by its id (from list_tasks or get_today): its title, due time, project, priority, details or status. Only the fields you give change; the rest stay as they are. Use complete_task to simply tick one off. Returns \"Changed to-do #id: title\" with the new due time. Only listed when the owner turns on \"Let other apps change things\" in Sara. Follows the owner's approval setting for her todo tool (allowed, ask first, or off): when it asks first, it returns \"Waiting for approval in Sara\" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.",
+    "description": "Change one of the owner's to-dos in Sara by its id (from list_tasks or get_today): its title, due time, project, priority, details or status. Only the fields you give change; the rest stay as they are. Use complete_task to simply tick one off. Returns \"Changed to-do #id: title\" with the new due time. Only listed when the owner turns on \"Let other apps change things\" in Noetrel. Follows the owner's approval setting for her todo tool (allowed, ask first, or off): when it asks first, it returns \"Waiting for approval in Noetrel\" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -599,7 +599,7 @@ export const DESCRIBE_TOOLS = [
   {
     "name": "delete_task",
     "title": "Delete a to-do",
-    "description": "Delete one of the owner's to-dos from Sara's planner for good, by its id (from list_tasks or get_today). This can't be undone; to tick a to-do off instead, use complete_task. Returns \"Deleted to-do #id: title\". Only listed when the owner turns on \"Let other apps change things\" in Sara. Deleting always waits for the owner: it returns \"Waiting for approval in Sara\" and nothing changes until the owner presses Allow there (even when her todo tool is set to allowed); when that tool is off, it returns that it's turned off.",
+    "description": "Delete one of the owner's to-dos from Sara's planner for good, by its id (from list_tasks or get_today). This can't be undone; to tick a to-do off instead, use complete_task. Returns \"Deleted to-do #id: title\". Only listed when the owner turns on \"Let other apps change things\" in Noetrel. Deleting always waits for the owner: it returns \"Waiting for approval in Noetrel\" and nothing changes until the owner presses Allow there (even when her todo tool is set to allowed); when that tool is off, it returns that it's turned off.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -628,7 +628,7 @@ export const DESCRIBE_TOOLS = [
   {
     "name": "add_note",
     "title": "Add a note",
-    "description": "Save a new note (a title and free text, Markdown welcome) in the owner's planner in Sara, optionally in a project. Use update_note to change an existing note and remember_fact for a single fact about the owner. Returns \"Saved note #id: title\" (the #id works with read_note, update_note and delete_note). Only listed when the owner turns on \"Let other apps change things\" in Sara. Follows the owner's approval setting for her note tool (allowed, ask first, or off): when it asks first, it returns \"Waiting for approval in Sara\" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.",
+    "description": "Save a new note (a title and free text, Markdown welcome) in the owner's planner in Sara, optionally in a project. Use update_note to change an existing note and remember_fact for a single fact about the owner. Returns \"Saved note #id: title\" (the #id works with read_note, update_note and delete_note). Only listed when the owner turns on \"Let other apps change things\" in Noetrel. Follows the owner's approval setting for her note tool (allowed, ask first, or off): when it asks first, it returns \"Waiting for approval in Noetrel\" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -675,7 +675,7 @@ export const DESCRIBE_TOOLS = [
   {
     "name": "update_note",
     "title": "Change a note",
-    "description": "Change one of the owner's notes in Sara by its id (from list_notes): its title, its text (replaced as a whole) or its project. Only the fields you give change. Read the note with read_note first if you mean to edit part of the text. Sara keeps the text it had before as an earlier version (the owner can bring it back from the note's Earlier versions). Returns \"Changed note #id: title\". Only listed when the owner turns on \"Let other apps change things\" in Sara. Follows the owner's approval setting for her note tool (allowed, ask first, or off): when it asks first, it returns \"Waiting for approval in Sara\" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.",
+    "description": "Change one of the owner's notes in Sara by its id (from list_notes): its title, its text (replaced as a whole) or its project. Only the fields you give change. Read the note with read_note first if you mean to edit part of the text. Sara keeps the text it had before as an earlier version (the owner can bring it back from the note's Earlier versions). Returns \"Changed note #id: title\". Only listed when the owner turns on \"Let other apps change things\" in Noetrel. Follows the owner's approval setting for her note tool (allowed, ask first, or off): when it asks first, it returns \"Waiting for approval in Noetrel\" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -730,7 +730,7 @@ export const DESCRIBE_TOOLS = [
   {
     "name": "delete_note",
     "title": "Delete a note",
-    "description": "Delete one of the owner's notes from Sara's planner, by its id (from list_notes). Sara keeps its last version for 30 days, so the owner can bring it back in Sara until then. Returns \"Deleted note #id: title\". Only listed when the owner turns on \"Let other apps change things\" in Sara. Deleting always waits for the owner: it returns \"Waiting for approval in Sara\" and nothing changes until the owner presses Allow there (even when her note tool is set to allowed); when that tool is off, it returns that it's turned off.",
+    "description": "Delete one of the owner's notes from Sara's planner, by its id (from list_notes). Sara keeps its last version for 30 days, so the owner can bring it back in Sara until then. Returns \"Deleted note #id: title\". Only listed when the owner turns on \"Let other apps change things\" in Noetrel. Deleting always waits for the owner: it returns \"Waiting for approval in Noetrel\" and nothing changes until the owner presses Allow there (even when her note tool is set to allowed); when that tool is off, it returns that it's turned off.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -776,7 +776,7 @@ export const DESCRIBE_TOOLS = [
   {
     "name": "add_reminder",
     "title": "Add a reminder",
-    "description": "Set a reminder in Sara: at the time given she reminds the owner in her app. Use add_task for a to-do without a set time. Returns \"Reminder #id set for <time>: text\". Only listed when the owner turns on \"Let other apps change things\" in Sara. Follows the owner's approval setting for her remind tool (allowed, ask first, or off): when it asks first, it returns \"Waiting for approval in Sara\" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.",
+    "description": "Set a reminder in Sara: at the time given she reminds the owner in her app. Use add_task for a to-do without a set time. Returns \"Reminder #id set for <time>: text\". Only listed when the owner turns on \"Let other apps change things\" in Noetrel. Follows the owner's approval setting for her remind tool (allowed, ask first, or off): when it asks first, it returns \"Waiting for approval in Noetrel\" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -818,7 +818,7 @@ export const DESCRIBE_TOOLS = [
   {
     "name": "remember_fact",
     "title": "Remember a fact",
-    "description": "Ask Sara to remember one fact about the owner in her long-term memory, marked as told by this app. Use it to store something on purpose (ask_sara is for conversation, and she may or may not keep what is said there); use add_note for longer text. Returns \"Remembered (#id): fact\" once the owner allows it. Only listed when the owner turns on \"Let other apps change things\" in Sara, and it always asks first: it returns \"Waiting for approval in Sara\" and nothing is stored until the owner presses Allow there.",
+    "description": "Ask Sara to remember one fact about the owner in her long-term memory, marked as told by this app. Use it to store something on purpose (ask_sara is for conversation, and she may or may not keep what is said there); use add_note for longer text. Returns \"Remembered (#id): fact\" once the owner allows it. Only listed when the owner turns on \"Let other apps change things\" in Noetrel, and it always asks first: it returns \"Waiting for approval in Noetrel\" and nothing is stored until the owner presses Allow there.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -851,7 +851,7 @@ export const DESCRIBE_TOOLS = [
 const DESCRIBE_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
 /** Sara's version, for --describe when no package.json is next to this file. Kept equal to package.json by a test. */
-export const SARA_VERSION = '3.66.0';
+export const SARA_VERSION = '3.67.0';
 
 /** Sara's real version: package.json next to the repo when this runs from a checkout, else SARA_VERSION. */
 export function describeVersion(): string {

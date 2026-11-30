@@ -20,6 +20,7 @@ import { createSaraServer } from '../src/server.ts';
 import { HOME_VAULT } from '../src/tools/home.ts';
 import { listen, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
 import { makeChain } from './x509-test.ts';
+import { BRAND } from '../src/identity.ts';
 
 const closers: (() => void)[] = [];
 after(() => {
@@ -401,7 +402,7 @@ test('speech: markdown, code, links and emoji out; long replies cut at a sentenc
   assert.equal(speechText('Hi 👋🏽 there ❤️ 🇺🇸!'), 'Hi there !');
   assert.equal(speechText('See https://www.example.com/path?x=1 now'), 'See example.com now');
   const long = speechText('This is a sentence. '.repeat(200));
-  assert.ok(long.length < 1500 && long.endsWith('The rest is in the Sara app.'));
+  assert.ok(long.length < 1500 && long.endsWith(`The rest is in the ${BRAND} app.`));
   assert.equal(escapeSsml(`<a href="x">'&'</a>`), '&lt;a href=&quot;x&quot;&gt;&apos;&amp;&apos;&lt;/a&gt;');
   assert.equal(ssml('a < b'), '<speak>a &lt; b</speak>');
 });

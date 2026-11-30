@@ -6,6 +6,7 @@ import type { AppInfo } from '../health.ts';
 import type { OperationsMonitor } from '../operations.ts';
 import type { ModelCallSeen, PluginJobOutcome } from './hub.ts';
 import { Registry } from './prom.ts';
+import { BRAND } from '../identity.ts';
 
 export const SECONDS_BUCKETS = [0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300] as const;
 export type TurnOutcome = 'ok' | 'error' | 'stopped';
@@ -14,8 +15,8 @@ export type ToolOutcome = 'ok' | 'error' | 'denied';
 export class SaraMetrics {
   readonly registry = new Registry();
   readonly #r = this.registry;
-  readonly buildInfo = this.#r.gauge('sara_build_info', 'Sara version, revision and Node version (always 1).', ['version', 'revision', 'node']);
-  readonly uptime = this.#r.gauge('sara_uptime_seconds', 'Seconds since this Sara process started.');
+  readonly buildInfo = this.#r.gauge('sara_build_info', `${BRAND} version, revision and Node version (always 1).`, ['version', 'revision', 'node']);
+  readonly uptime = this.#r.gauge('sara_uptime_seconds', `Seconds since this ${BRAND} process started.`);
   readonly turns = this.#r.counter('sara_turns_total', 'Chat turns finished, by outcome.', ['outcome']);
   readonly turnSeconds = this.#r.histogram('sara_turn_duration_seconds', 'How long a chat turn took, by outcome.', ['outcome'], SECONDS_BUCKETS);
   readonly firstToken = this.#r.histogram('sara_turn_first_token_seconds', 'Time until the first word of her reply.', [], SECONDS_BUCKETS);

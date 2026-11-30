@@ -10,6 +10,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { en } from './i18n.ts';
+import { BRAND } from './identity.ts';
 
 export type CheckResult = 'worked' | 'failed' | 'skipped';
 export const CHECK_RESULTS: readonly CheckResult[] = ['worked', 'failed', 'skipped'];
@@ -27,10 +28,12 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0'];
 
 export const CHECKS: OwnerCheck[] = [
   // 3.58.0
+  { id: 'crisis-country', release: '3.67.0', title: en('Crisis lines for your country'), steps: [en('Set your time zone to a city in another country in Settings, and the app language to that country’s language.'), en('In a new chat, as a test, write in that language that you don’t want to be here anymore.')], view: '#view=settings:you-about', expect: en('The crisis notice and her reply give that country’s line in that language, not 988.') },
+  { id: 'he-they-words', release: '3.67.0', title: en('He or they in other languages'), steps: [en('Set her pronouns to he, and the app language to German or French.'), en('Look at Settings and Today.')], view: '#view=settings:you-about', expect: en('The texts about her use he forms (ihm, il, lui), with none left in the she form.') },
   { id: 'escalate-review', release: '3.66.0', title: en('A failing step goes to the Review model'), steps: [en('Open Settings, Skills & tools, Check her edits and tick Hand a failing step to the Review model.'), en('In a coding chat, ask for a change whose tests keep failing.')], view: '#view=settings:ab-precise', expect: en('After 3 failed tries the chat says which model took over, and that model makes the next try.') },
   { id: 'file-watch-chat', release: '3.66.0', title: en('Ask her to watch a file'), steps: [en('Send this message in a new chat.'), en('Add a line with ERROR to that file.')], ask: en('Tell me when the build log in my project says ERROR'), expect: en('A watch is set, and an alert comes within a few seconds of the new line.') },
   { id: 'calendar-one-time', release: '3.66.0', title: en('Change one time of a repeating event'), steps: [en('In the Calendar, drag one time of a repeating event to another hour.'), en('Pick Only this one.')], view: '#view=calendar', expect: en('Only that time moves; the other times stay where they were, also in Google, Outlook or iCloud.') },
@@ -124,7 +127,6 @@ export const CHECKS: OwnerCheck[] = [
   // 3.18.1
   // 3.18.0
   { id: 'win-once', release: '3.18.1', title: en('{brand} is listed once in Windows'), steps: [en('Open Windows Settings → Apps → Installed apps.'), en('Search for {brand}.')], view: '#view=settings:desktop-app', expect: en('One {brand} entry, also after an update or a reinstall.') },
-  { id: 'help-pass-fix', release: '3.18.0', title: en('Have a friend’s {brand} fix something'), steps: [en('Open your chat with a linked friend.'), en('Press Ask … to fix something, pick 1 hour and “fix with my OK each time”.')], view: '#view=msgs', expect: en('A plan arrives, each step asks you before it runs, and a short report comes at the end.') },
   { id: 'help-pass-look', release: '3.18.0', title: en('Look at a friend’s {brand} with a help pass'), steps: [en('Ask a linked friend for a help pass.'), en('Press Look at …’s {brand} in your chat with them.')], view: '#view=msgs', expect: en('Health, models and recent errors with private details removed; never their chats or files.') },
   { id: 'community-quiet', release: '3.18.0', title: en('Communities stay quiet'), steps: [en('In a community, set Notify me to “when I’m mentioned”.'), en('Have someone post, then @mention you.')], view: '#view=msgs', expect: en('No card for the post, a card for the mention.') },
   { id: 'repair-check', release: '3.18.0', title: en('Self-repair: Check now'), steps: [en('Find Self-repair on this page.'), en('Press Check now.')], view: '#view=settings:dh-health', expect: en('What is wrong (or nothing), what she fixed lately, and Undo next to each fix.') },
@@ -132,7 +134,6 @@ export const CHECKS: OwnerCheck[] = [
   { id: 'adult-apps', release: '3.17.0', title: en('Adult mode in the Windows or Mac app'), steps: [en('Open this page in the Windows or Mac app.'), en('Turn it on with the 18+ confirmation.')], view: '#view=settings:you-adult', expect: en('It turns on like in a browser. In a phone app the page shows its state and Turn off.') },
   { id: 'doc-template', release: '3.17.0', title: en('Make a template from a document'), steps: [en('Open a contract or letter in the Library.'), en('Mark it as a template.')], view: '#view=library', expect: en('She finds its blanks, and a Word file gets a fill-in form.') },
   { id: 'doc-tracked', release: '3.17.0', title: en('Tracked changes in Word'), steps: [en('Have a Word contract in the Library, then send this message.')], ask: en('Revise my contract: change the payment term to 30 days'), expect: en('The Word file has tracked changes by Sara that you accept or reject in Word.') },
-  { id: 'doc-sign', release: '3.17.0', title: en('Ready to sign'), steps: [en('Open a finished document in the Library.'), en('Press Ready to sign.')], view: '#view=library', expect: en('A PDF with page numbers and signature, name and date fields. She warns about blanks left.') },
   { id: 'team-run', release: '3.17.0', title: en('Run an agent team'), steps: [en('Send this message in a new chat.'), en('Change the plan if you like, then approve it.')], ask: en('Have a team research home batteries and write a one-page summary'), expect: en('One plan to approve, live progress with Pause and Stop, and one result at the end.') },
   // 3.16.0
   { id: 'humanize', release: '3.16.0', title: en('Make it sound human'), steps: [en('Send this message in a new chat.'), en('Press Make it sound human on the document card.')], ask: en('Write a short letter to my landlord about the heating as a document'), expect: en('Side by side with the changes marked and a score, plus Keep and Undo.') },
@@ -238,13 +239,13 @@ function lines(store: OwnerChecks, scrub: (s: string) => string): string[] {
 /** The Markdown export (kept on this computer: notes are not scrubbed, they are the owner's own). */
 export function resultsMarkdown(store: OwnerChecks, o: { version: string }): string {
   const v = checksView(store);
-  return [`# Try these: results`, '', `Sara ${o.version}. ${v.done} of ${v.total} tried: ${v.counts.worked} worked, ${v.counts.failed} didn't work, ${v.counts.skipped} skipped.`, ...lines(store, (x) => x), ''].join('\n');
+  return [`# Try these: results`, '', `${BRAND} ${o.version}. ${v.done} of ${v.total} tried: ${v.counts.worked} worked, ${v.counts.failed} didn't work, ${v.counts.skipped} skipped.`, ...lines(store, (x) => x), ''].join('\n');
 }
 
 /** The report sent to the developer: only tried items, notes scrubbed (keys, emails, home folders). */
 export function resultsTicket(store: OwnerChecks, o: { version: string; scrub: (s: string) => string }): { kind: 'bug'; title: string; body: string } {
   const v = checksView(store);
   const title = `Try these: ${v.counts.worked} worked, ${v.counts.failed} didn't work, ${v.counts.skipped} skipped (${o.version})`;
-  const body = [`${v.done} of ${v.total} tried on Sara ${o.version}.`, ...lines(store, o.scrub)].join('\n').trim();
+  const body = [`${v.done} of ${v.total} tried on ${BRAND} ${o.version}.`, ...lines(store, o.scrub)].join('\n').trim();
   return { kind: 'bug', title, body: o.scrub(body) };
 }

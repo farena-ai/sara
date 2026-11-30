@@ -15,10 +15,12 @@ import { historyParts, memorySettings, summarizeConversation } from '../memory-w
 import { looksLikeChatGPT, parseChatGPT } from './chatgpt.ts';
 import { looksLikeClaude, parseClaude } from './claude.ts';
 import { type FindOpts, findSessions, type FoundKind, type FoundSessions, readFound } from './find-sessions.ts';
+import { growthOf } from './grow.ts';
 import { exportNotes, type ExportNote } from './notes.ts';
 import { looksLikeClaudeCode, looksLikeCodex, parseClaudeCode, parseCodex, type SessionFile } from './sessions.ts';
 import { type HistorySource, noSkips, type ParsedExport, type SkipCounts, SOURCE_CHANNEL, SOURCE_NAME } from './types.ts';
 import { type ChatExport, importChatExport, isChatExport, readChatExport, scrubSecrets } from '../chat-export.ts';
+import { en } from '../i18n.ts';
 
 export { SOURCE_CHANNEL, SOURCE_NAME } from './types.ts';
 
@@ -45,7 +47,7 @@ export function readExport(bytes: Buffer, now: Date): ParsedExport {
       if (!jsonl) return JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text) as unknown;
       return text.split(/\r?\n/).filter((l) => l.trim()).map((l) => JSON.parse(l) as unknown);
     } catch {
-      throw new ReadError("The conversations file in this export isn't valid JSON, so it can't be read.");
+      throw new ReadError(en("The conversations file in this export isn't valid JSON, so it can't be read."));
     }
   };
   if (head.startsWith('[') || head.startsWith('{')) {
@@ -78,10 +80,10 @@ export function readExport(bytes: Buffer, now: Date): ParsedExport {
       const chats = files.filter((n) => /\.json$/i.test(n)).map((n) => safeJson(zip.read(n).toString('utf8'))).filter(isChatExport);
       if (chats.length) return readChats(chats, now);
     }
-    if (!names.length) throw new ReadError('No conversations.json in this file. Upload the .zip that ChatGPT or Claude emailed you (Export data).');
+    if (!names.length) throw new ReadError(en('No conversations.json in this file. Upload the .zip that ChatGPT or Claude emailed you (Export data).'));
     for (const n of names) {
       const e = zip.get(n)!;
-      if (e.size > MAX_JSON_BYTES) throw new ReadError('The conversations file in this export is too big to read in one go (over 450 MB).');
+      if (e.size > MAX_JSON_BYTES) throw new ReadError(en('The conversations file in this export is too big to read in one go (over 450 MB).'));
       const v = parse(zip.read(n).toString('utf8'), /\.jsonl$/i.test(n));
       lists.push(Array.isArray(v) ? v : (v as { conversations?: unknown })?.conversations);
     }
@@ -92,8 +94,8 @@ export function readExport(bytes: Buffer, now: Date): ParsedExport {
   };
   if (lists.some(looksLikeChatGPT)) return withNotes(parseChatGPT(lists, now));
   if (lists.some(looksLikeClaude)) return withNotes(parseClaude(lists, now));
-  if (lists.every((l) => Array.isArray(l) && !l.length)) throw new ReadError('This export has no conversations in it.');
-  throw new ReadError("This doesn't look like a ChatGPT or Claude export. Upload the .zip from Settings → Data controls → Export (ChatGPT) or Settings → Privacy → Export data (Claude).");
+  if (lists.every((l) => Array.isArray(l) && !l.length)) throw new ReadError(en('This export has no conversations in it.'));
+  throw new ReadError(en("This doesn't look like a ChatGPT or Claude export. Upload the .zip from Settings → Data controls → Export (ChatGPT) or Settings → Privacy → Export data (Claude)."));
 }
 
 function safeJson(text: string): unknown {
@@ -108,7 +110,7 @@ function safeJson(text: string): unknown {
 function readSessions(files: SessionFile[], now: Date): ParsedExport {
   const cc = files.filter((f) => looksLikeClaudeCode(f.lines));
   const cx = files.filter((f) => !looksLikeClaudeCode(f.lines) && looksLikeCodex(f.lines));
-  if (!cc.length && !cx.length) throw new ReadError("This doesn't look like a Claude Code or Codex session file (one JSON line per step).");
+  if (!cc.length && !cx.length) throw new ReadError(en("This doesn't look like a Claude Code or Codex session file (one JSON line per step)."));
   return cc.length >= cx.length ? parseClaudeCode(cc, now) : parseCodex(cx, now);
 }
 
@@ -142,6 +144,8 @@ export interface HistoryPreview {
   yourMessages: number;
   /** Already brought in before (skipped on import). */
   already: number;
+  /** T163: coding sessions brought in before that have new messages since (they are added on import). */
+  grown: number;
   from: string | null;
   to: string | null;
   sampleTitles: string[];
@@ -164,6 +168,8 @@ export interface HistoryStatus {
   name?: string;
   imported: number;
   skippedExisting: number;
+  /** T163: sessions already here that got their new messages. */
+  updated?: number;
   total: number;
   /** Learning: conversations done / to do, notes written. */
   learned: number;
@@ -185,6 +191,8 @@ interface Queue {
   source?: HistorySource;
   /** C9: the first conversation in `ids` is long and already read through this message id. */
   part?: { id: string; through: number };
+  /** T163: a session that went on: learning starts after this message id (the part learned before). */
+  from?: Record<string, number>;
 }
 
 const QUEUE_KEY = 'history-import:queue';
@@ -319,7 +327,13 @@ export class HistoryImporter {
     const channel = SOURCE_CHANNEL[parsed.source];
     const convs = parsed.conversations;
     const times = convs.flatMap((c) => [c.createdAt, c.messages.at(-1)!.createdAt]).sort();
-    const already = convs.filter((c) => (parsed.source === 'sarachat' ? app.store.getConversation(c.sourceId) : app.store.firstChannelConversation(channel, c.sourceId))).length;
+    let grown = 0;
+    const already = convs.filter((c) => {
+      if (parsed.source === 'sarachat') return Boolean(app.store.getConversation(c.sourceId));
+      const had = app.store.firstChannelConversation(channel, c.sourceId);
+      if (had && growthOf(app, had.id, c)) grown++;
+      return Boolean(had);
+    }).length - grown;
     const id = randomUUID();
     const preview: HistoryPreview = {
       id,
@@ -329,6 +343,7 @@ export class HistoryImporter {
       messages: convs.reduce((n, c) => n + c.messages.length, 0),
       yourMessages: convs.reduce((n, c) => n + c.messages.filter((m) => m.role === 'user').length, 0),
       already,
+      grown,
       from: times[0] ?? null,
       to: times.at(-1) ?? null,
       sampleTitles: [...convs].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, 6).map((c) => c.title),
@@ -404,6 +419,8 @@ export class HistoryImporter {
     this.#status = { state: 'importing', source: parsed.source, name, imported: 0, skippedExisting: 0, total: convs.length, learned: 0, learnTotal: 0, notes: 0, failed: 0 };
     this.#publish();
     const added: string[] = [];
+    // T163: sessions that went on: the conversation and the message id learning starts after.
+    const grew: { id: string; after: number }[] = [];
     try {
       for (let i = 0; i < convs.length; i++) {
         const c = convs[i];
@@ -413,7 +430,18 @@ export class HistoryImporter {
           if (!chat || importChatExport(app, chat).already) this.#status.skippedExisting++;
           else this.#status.imported++;
         } else if (app.store.firstChannelConversation(channel, c.sourceId)) {
-          this.#status.skippedExisting++;
+          const had = app.store.firstChannelConversation(channel, c.sourceId)!;
+          const g = growthOf(app, had.id, c);
+          if (!g) this.#status.skippedExisting++;
+          else {
+            const before = Number((app.store.db.prepare('SELECT MAX(id) AS n FROM messages WHERE conversation_id = ?').get(had.id) as { n: number | null }).n ?? 0);
+            if (g.grown) app.store.updateMessageContent(g.grown.id, g.grown.content);
+            const r = g.add.length ? app.store.appendImported(had.id, parsed.source, g.add, c.updatedAt) : undefined;
+            // The everyday memory worker leaves these alone too; this job learns from the new part.
+            if (r) app.memory?.setState(had.id, { summarizedThrough: r.lastId, lastError: null });
+            grew.push({ id: had.id, after: g.grown ? g.grown.id - 1 : before });
+            this.#status.updated = (this.#status.updated ?? 0) + 1;
+          }
         } else {
           const r = app.store.insertImported({
             title: c.coding ? scrubSecrets(app.redactor, c.title) : c.title,
@@ -448,18 +476,21 @@ export class HistoryImporter {
     const brought = options.notes !== false ? saveNotes(app, parsed, channel, name) : 0;
     this.#last = { source: parsed.source, name, conversations: this.#status.imported, already: this.#status.skippedExisting, notes: brought, skipped: { ...parsed.skipped }, at: app.now().toISOString() };
     const memOn = app.memory && memorySettings(app).enabled;
-    if (learn && added.length && memOn) {
+    if (learn && (added.length || grew.length) && memOn) {
       const old = this.#queue();
-      const ids = oldestFirst ? added : [...added].reverse();
-      const q: Queue = old?.ids.length ? { ...old, ids: [...old.ids, ...ids], total: old.total + ids.length } : { ids, total: ids.length, learned: 0, notes: 0, failed: 0, paused: false, source: parsed.source };
+      // A session still waiting in the queue is learned whole anyway; one learned before only from its new part.
+      const later = grew.filter((g) => !old?.ids.includes(g.id));
+      const fresh = [...(oldestFirst ? added : [...added].reverse()), ...later.map((g) => g.id)];
+      const q: Queue = old?.ids.length ? { ...old, ids: [...old.ids, ...fresh], total: old.total + fresh.length } : { ids: fresh, total: fresh.length, learned: 0, notes: 0, failed: 0, paused: false, source: parsed.source };
+      if (later.length) q.from = { ...q.from, ...Object.fromEntries(later.map((g) => [g.id, g.after])) };
       this.#saveQueue(q);
-      this.#status = { ...this.#status, state: 'learning', message: `Brought in ${this.#status.imported} conversations. Learning from them in the background, a few a minute.` };
+      this.#status = { ...this.#status, state: 'learning', message: `Brought in ${this.#status.imported} conversations${this.#status.updated ? ` (${this.#status.updated} already here got their new messages)` : ''}. Learning from them in the background, a few a minute.` };
       this.start();
     } else {
       this.#status = {
         ...this.#status,
         state: 'done',
-        message: `Brought in ${this.#status.imported} conversations${this.#status.skippedExisting ? ` (${this.#status.skippedExisting} were already here)` : ''}.${learn && added.length && !memOn ? ' Memory is off, so she did not learn from them.' : ''}`,
+        message: `Brought in ${this.#status.imported} conversations${this.#status.skippedExisting ? ` (${this.#status.skippedExisting} were already here)` : ''}.${this.#status.updated ? ` ${this.#status.updated} already here got their new messages.` : ''}${learn && added.length && !memOn ? ' Memory is off, so she did not learn from them.' : ''}`,
       };
     }
     this.#publish();
@@ -505,7 +536,7 @@ export class HistoryImporter {
       // C9: a long conversation is read one part per round (historyParts), with the usual pause
       // between rounds. The queue remembers how far the first conversation got, so a pause or a
       // restart goes on from there.
-      const after = q.part?.id === id ? q.part.through : 0;
+      const after = q.part?.id === id ? q.part.through : (q.from?.[id] ?? 0);
       let parts: ReturnType<typeof historyParts> = [];
       let r: Awaited<ReturnType<typeof summarizeConversation>> | undefined;
       try {
@@ -548,6 +579,7 @@ export class HistoryImporter {
         if (part) now.part = part;
         this.#status = { ...this.#status, message: `Paused: the background model didn't answer (${r?.error ?? 'error'}). Check Settings → Models & usage, then press Resume.` };
       }
+      if (now.from && !now.ids.includes(id)) delete now.from[id];
       this.#saveQueue(now);
       if (!now.ids.length) {
         this.#status = { ...this.#status, state: 'done', message: `Learned from ${now.learned} imported conversations (${now.notes} notes).${now.failed ? ` ${now.failed} couldn't be read by the model.` : ''}` };

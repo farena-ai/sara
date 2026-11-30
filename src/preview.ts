@@ -25,6 +25,7 @@ import type { Duplex } from 'node:stream';
 import type { Job } from './jobs.ts';
 import { treeListensOn } from './ports.ts';
 import { joinUpgrade, MAX_PREVIEW_SOCKETS, previewSocketAllowed, refusePreviewUpgrade, socketShim, upgradeRequest } from './preview-ws.ts';
+import { BRAND } from './identity.ts';
 
 export const PREVIEW_TTL_MS = 12 * 60 * 60_000;
 export const MAX_PREVIEW_BODY = 10 * 1024 * 1024;
@@ -154,7 +155,7 @@ export class PreviewManager {
       if (!ports.length) throw new PreviewError("I couldn't find a port in your jobs' output yet. Say which port the app listens on.");
     }
     for (const port of ports) {
-      if (this.#ownPorts().includes(port)) throw new PreviewError("That's Sara's own port; previews are only for apps you run.");
+      if (this.#ownPorts().includes(port)) throw new PreviewError(`That's ${BRAND}'s own port; previews are only for apps you run.`);
       for (const job of jobs) {
         const pid = spec.jobs.pidOf(job.id);
         if (!pid || !(await this.#owns(pid, port))) continue;

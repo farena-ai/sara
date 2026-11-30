@@ -11,6 +11,7 @@
 // removes the key. Two smaller rules: a call the owner declined twice isn't asked a third time, and
 // a model that keeps trying blocked calls gets its tools paused for the rest of the turn.
 import { errorLine, normalizeMessage, sigOf, stepFailed } from './triggers.ts';
+import { BRAND } from './identity.ts';
 
 /** Fixed in v1 (shown read-only in Settings → Skills & tools → Keep going and repeats). */
 export const LOOP_REPEATS = 3;
@@ -141,7 +142,7 @@ export class LoopGuard {
 /** What a blocked call gets back (status `denied`). */
 export function blockedOutput(hit: GuardHit, owner: string): string {
   if (hit.kind === 'declined') return `${owner === 'the owner' ? 'The owner' : owner} declined this twice in this turn. Don't ask again in this turn: do something else, or ask ${owner} what to do.`;
-  return `Blocked by Sara's loop guard: this exact call has failed ${hit.count} times in this turn with the same error: "${hit.quote.replace(/\s+/g, ' ').slice(0, 200)}". It won't run again in this turn. Change your approach (a different command, different arguments or another tool), or ask ${owner} what to do.`;
+  return `Blocked by ${BRAND}'s loop guard: this exact call has failed ${hit.count} times in this turn with the same error: "${hit.quote.replace(/\s+/g, ' ').slice(0, 200)}". It won't run again in this turn. Change your approach (a different command, different arguments or another tool), or ask ${owner} what to do.`;
 }
 
 /** The one-time note for the next step after a block. */

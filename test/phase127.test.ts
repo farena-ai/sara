@@ -41,6 +41,7 @@ import { kindOf, packFiles } from '../src/store/pack.ts';
 import { sha256 } from '../src/store/verify.ts';
 import { zipStored } from '../src/zip-write.ts';
 import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const PKG_VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 // Run as 2.60.0 until the release bumps package.json (as phase122b did).
@@ -361,7 +362,7 @@ test('14–16 cards become packs (V2 JSON, V3 PNG, V2 PNG, CHARX); the lorebook 
     assert.equal(bg.filter((l) => /^place\d+: Lore entry/.test(l)).length, MAX_LORE_LINES);
     assert.ok(lp.notes.includes(`Only ${MAX_LORE_LINES} of 37 lorebook entries became part of her background.`));
     // The Phase 57 refusals, with the same words.
-    assert.throws(() => fileToPack(Buffer.from(JSON.stringify(v2({ description: 'Mira is 16 years old.', personality: 'shy' })))), /This character is 16\. Companions in Sara are always adults/);
+    assert.throws(() => fileToPack(Buffer.from(JSON.stringify(v2({ description: 'Mira is 16 years old.', personality: 'shy' })))), new RegExp(`This character is 16\\. Companions in ${BRAND} are always adults`));
     assert.throws(() => fileToPack(Buffer.from(JSON.stringify(v2({ tags: ['loli'], description: 'a romantic girlfriend' })))), /tagged “loli” and has romance/);
   } finally {
     globalThis.fetch = realFetch;

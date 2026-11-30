@@ -1,6 +1,7 @@
 // Her reply as words to be spoken aloud: one cleaner for every voice (the app's own voice,
 // Alexa, Home Assistant speakers). Markdown, code, emoji and long links go; what's said in their
 // place depends on where she is heard (see FOR_APP and FOR_SPEAKER).
+import { BRAND } from './identity.ts';
 
 export interface SpokenOptions {
   /** 'word': a bare web address is said as "a link"; 'host': as its site name ("example.com"). */
@@ -16,7 +17,7 @@ export interface SpokenOptions {
 /** The app's own voice: the code and links are right there in the chat. */
 export const FOR_APP: SpokenOptions = { links: 'word', codeNote: '(I put the code in the chat.)' };
 /** A smart speaker (Alexa, Home Assistant): nothing to look at, so name the site and point to the app. */
-export const FOR_SPEAKER: SpokenOptions = { links: 'host', codeNote: '(I left out some code: it is in the Sara app.)', max: 1_400, restNote: 'The rest is in the Sara app.' };
+export const FOR_SPEAKER: SpokenOptions = { links: 'host', codeNote: `(I left out some code: it is in the ${BRAND} app.)`, max: 1_400, restNote: `The rest is in the ${BRAND} app.` };
 
 /** Plain spoken words: no markdown, code, emoji, control characters or long links. */
 export function spokenText(input: string, opts: SpokenOptions = FOR_APP): string {

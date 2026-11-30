@@ -3,7 +3,8 @@
 // paragraph ends (what is stored stays one message), and errors, safety replies and coding
 // chats are never paced or split.
 import type { AppContext } from '../chat.ts';
-import { CRISIS_RESOURCES, isWorkChannel, MINOR_BLOCK_REPLY } from '../safety.ts';
+import { isWorkChannel, MINOR_BLOCK_REPLY } from '../safety.ts';
+import { ALL_CRISIS_LINES } from '../crisis-lines.ts';
 import { partBreaks } from '../../web/human-typing.js';
 
 export const TYPING = { baseMs: 900, perChar: 45, maxMs: 4000 };
@@ -22,7 +23,7 @@ export function typingPaced(app: AppContext, conv: { mode?: string | null; chann
 /** A safety reply (the minors block, crisis resources) goes at once and whole. */
 export function isSafetyText(text: string): boolean {
   const t = text.trim();
-  return t === MINOR_BLOCK_REPLY || t.includes(CRISIS_RESOURCES);
+  return t === MINOR_BLOCK_REPLY || ALL_CRISIS_LINES.some((l) => t.includes(l));
 }
 
 /**

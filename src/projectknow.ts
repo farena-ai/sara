@@ -99,34 +99,37 @@ export function findRepos(ws: string): string[] {
   return out.slice(0, 10);
 }
 
-/** Looks at one repository and writes down what it finds. */
-export function scanProject(ws: string, dir: string): ProjectFacts {
-  const rel = relative(ws, dir).split(sep).join('/') || '.';
+type PackageJson = { name?: string; scripts?: Record<string, string>; type?: string; packageManager?: string; engines?: Record<string, string> };
+
+/** The package manager a package.json folder uses (by its lock file). */
+const packageManager = (dir: string): string => (existsSync(join(dir, 'pnpm-lock.yaml')) ? 'pnpm' : existsSync(join(dir, 'yarn.lock')) ? 'yarn' : existsSync(join(dir, 'bun.lockb')) ? 'bun' : 'npm');
+
+/**
+ * T166: only the project's own commands (test, build, lint, run), from its manifest files. A handful of
+ * small reads: no git, no walk over the files, so the per-turn checks (the done gate, the repro note,
+ * a goal's checks) can ask on every turn without the full scan below.
+ */
+export function projectCommands(dir: string, pkg?: PackageJson | null): ProjectFacts['commands'] {
   const commands: ProjectFacts['commands'] = {};
-  const conventions: string[] = [];
-  let name = rel === '.' ? (dir.split(/[\\/]/).pop() ?? 'project') : rel;
-  // package.json
-  const pkgText = read(join(dir, 'package.json'), 20_000);
-  if (pkgText) {
+  if (pkg === undefined) {
+    const pkgText = read(join(dir, 'package.json'), 20_000);
     try {
-      const pkg = JSON.parse(pkgText) as { name?: string; scripts?: Record<string, string>; type?: string; packageManager?: string; engines?: Record<string, string> };
-      if (pkg.name) name = pkg.name;
-      const pm = existsSync(join(dir, 'pnpm-lock.yaml')) ? 'pnpm' : existsSync(join(dir, 'yarn.lock')) ? 'yarn' : existsSync(join(dir, 'bun.lockb')) ? 'bun' : 'npm';
-      const s = pkg.scripts ?? {};
-      const run = (k: string) => (pm === 'npm' ? (k === 'test' ? 'npm test' : `npm run ${k}`) : `${pm} ${k}`);
-      if (s.test) commands.test = run('test');
-      else if (s.check) commands.test = run('check');
-      if (s.build) commands.build = run('build');
-      if (s.lint) commands.lint = run('lint');
-      else if (s.typecheck) commands.lint = run('typecheck');
-      if (s.dev) commands.run = run('dev');
-      else if (s.start) commands.run = run('start');
-      if (pkg.type === 'module') conventions.push('ES modules (package.json "type": "module")');
-      if (pkg.engines?.node) conventions.push(`Node ${pkg.engines.node}`);
-      conventions.push(`package manager: ${pm}`);
+      pkg = pkgText ? (JSON.parse(pkgText) as PackageJson) : null;
     } catch {
-      /* not JSON */
+      pkg = null; // not JSON
     }
+  }
+  if (pkg) {
+    const pm = packageManager(dir);
+    const s = pkg.scripts ?? {};
+    const run = (k: string) => (pm === 'npm' ? (k === 'test' ? 'npm test' : `npm run ${k}`) : `${pm} ${k}`);
+    if (s.test) commands.test = run('test');
+    else if (s.check) commands.test = run('check');
+    if (s.build) commands.build = run('build');
+    if (s.lint) commands.lint = run('lint');
+    else if (s.typecheck) commands.lint = run('typecheck');
+    if (s.dev) commands.run = run('dev');
+    else if (s.start) commands.run = run('start');
   }
   if (!commands.test && existsSync(join(dir, 'pyproject.toml'))) commands.test = /pytest/.test(read(join(dir, 'pyproject.toml'))) || existsSync(join(dir, 'tests')) ? 'pytest' : 'python -m unittest';
   if (existsSync(join(dir, 'Cargo.toml'))) {
@@ -141,6 +144,29 @@ export function scanProject(ws: string, dir: string): ProjectFacts {
   }
   const make = read(join(dir, 'Makefile'));
   if (make) for (const k of ['test', 'build', 'lint'] as const) if (!commands[k] && new RegExp(`^${k}:`, 'm').test(make)) commands[k] = `make ${k}`;
+  return commands;
+}
+
+/** Looks at one repository and writes down what it finds. */
+export function scanProject(ws: string, dir: string): ProjectFacts {
+  const rel = relative(ws, dir).split(sep).join('/') || '.';
+  const conventions: string[] = [];
+  let name = rel === '.' ? (dir.split(/[\\/]/).pop() ?? 'project') : rel;
+  // package.json
+  const pkgText = read(join(dir, 'package.json'), 20_000);
+  let pkg: PackageJson | null = null;
+  if (pkgText) {
+    try {
+      pkg = JSON.parse(pkgText) as PackageJson;
+      if (pkg.name) name = pkg.name;
+      if (pkg.type === 'module') conventions.push('ES modules (package.json "type": "module")');
+      if (pkg.engines?.node) conventions.push(`Node ${pkg.engines.node}`);
+      conventions.push(`package manager: ${packageManager(dir)}`);
+    } catch {
+      /* not JSON */
+    }
+  }
+  const commands = projectCommands(dir, pkg);
   // Languages and layout.
   const counts = new Map<string, number>();
   let files = 0;

@@ -459,6 +459,27 @@ export class Store {
     return { id, firstId, lastId };
   }
 
+  /** T163: more imported messages at the end of an imported conversation (a session that went on). */
+  appendImported(conversationId: string, from: string, messages: { role: 'user' | 'assistant'; content: string; createdAt: string; attachments?: string[] }[], updatedAt?: string): { firstId: number; lastId: number } {
+    const ins = this.db.prepare('INSERT INTO messages (conversation_id, role, content, created_at, meta) VALUES (?, ?, ?, ?, ?)');
+    let firstId = 0;
+    let lastId = 0;
+    this.db.exec('BEGIN');
+    try {
+      for (const m of messages) {
+        const meta = { importedFrom: from, ...(m.attachments?.length ? { attachments: m.attachments } : {}) };
+        lastId = Number(ins.run(conversationId, m.role, m.content, m.createdAt, JSON.stringify(meta)).lastInsertRowid);
+        firstId ||= lastId;
+      }
+      if (updatedAt) this.db.prepare('UPDATE conversations SET updated_at = MAX(updated_at, ?) WHERE id = ?').run(updatedAt, conversationId);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+    return { firstId, lastId };
+  }
+
   /** Phase 51: ids of imported conversations (all, or from one channel). */
   importedConversationIds(channel?: string): string[] {
     const rows = (channel ? this.db.prepare('SELECT id FROM conversations WHERE channel = ? ORDER BY created_at').all(channel) : this.db.prepare("SELECT id FROM conversations WHERE channel LIKE 'import-%' ORDER BY created_at").all()) as Row[];

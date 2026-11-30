@@ -5,6 +5,10 @@
 // embeddings model when given). An answer passes when it names the right file(s). Reports both
 // scores, tool calls and files read, and merges the result into evals/results/<date>-codemap.json.
 //   node scripts/eval-codemap.ts [--model qwen3.8:27b-mtp-q4_K_M] [--embed nomic-embed-text] [--only with|without] [--timeout 420]
+// T157 (C28): --set hard asks questions that need two or three hops (a tool to the check it relies on, a
+// function to its caller in another file); --big maps a bigger codebase (also scripts, tools, clients,
+// packages, android, desktop, extension: about 4,000 files). An Ollama on another port (a tunnel) is
+// noted as one, so the model gets its whole context.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -23,10 +27,13 @@ import { Store } from '../src/store.ts';
 import { ApprovalBroker, ToolRegistry } from '../src/tools/registry.ts';
 import type { Permission } from '../src/tools/types.ts';
 import { workspaceDir } from '../src/tools/workspace.ts';
+import { noteOllamaDaemon } from '../src/model-context.ts';
 import { Vault } from '../src/vault.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const { values: opt } = parseArgs({ options: { model: { type: 'string', default: 'qwen3.8:27b-mtp-q4_K_M' }, ollama: { type: 'string', default: 'http://127.0.0.1:11434/v1' }, embed: { type: 'string' }, only: { type: 'string' }, timeout: { type: 'string', default: '420' }, questions: { type: 'string' } } });
+const { values: opt } = parseArgs({ options: { model: { type: 'string', default: 'qwen3.8:27b-mtp-q4_K_M' }, ollama: { type: 'string', default: 'http://127.0.0.1:11434/v1' }, embed: { type: 'string' }, only: { type: 'string' }, timeout: { type: 'string', default: '420' }, questions: { type: 'string' }, set: { type: 'string', default: 'plain' }, big: { type: 'boolean' } } });
+if (opt.set !== 'plain' && opt.set !== 'hard') throw new Error('--set takes plain or hard');
+noteOllamaDaemon(opt.ollama!);
 
 /** Each question and the file(s) a right answer names (all of `all`, or any of `any`). */
 const QUESTIONS: { ask: string; any?: RegExp[]; all?: RegExp[]; atLeast?: { of: RegExp[]; n: number } }[] = [
@@ -38,6 +45,23 @@ const QUESTIONS: { ask: string; any?: RegExp[]; all?: RegExp[]; atLeast?: { of: 
   { ask: 'Which file splits library documents into passages?', any: [/\blibrary\/store\.ts\b|\bstore\.ts\b/] },
   { ask: 'Where is the Telegram bot long polling implemented?', any: [/\btelegram\.ts\b/] },
   { ask: 'Which file encrypts the secrets vault, and with what cipher?', any: [/\bvault\.ts\b/] },
+];
+
+/**
+ * T157 (C28): harder questions. Each needs more than one hop: from a tool or a step to the file that
+ * really decides it, or from a function to its caller elsewhere. A right answer names every part.
+ */
+const HARD: typeof QUESTIONS = [
+  { ask: 'Which file decides whether the gmail_search tool is shown to the model, and which other file holds the sign-in status check it relies on? Name both files.', all: [/tools\/google\.ts\b/, /(?:^|[\s`'"(*]|src\/)google\.ts\b/] },
+  { ask: 'When the receipt check reads a German sentence like "ich habe die Nachricht weitergeleitet", which file decides that the sentence says something was done, and which function in receipts.ts calls into it?', all: [/receipts-kinds\.ts\b/, /\bkindClaim\b/] },
+  { ask: 'A coding conversation gets a screenshot. Which file and which function decide which model answers that turn?', all: [/route-resolve\.ts\b/, /\bturnJob\b/] },
+  { ask: 'Where is the WebSocket of a paired computer (the hands channel) accepted, and in which file is the list of desktop operations CU5_OPS defined?', all: [/hands-desktop\.ts\b/, /\b(?:server|hands)\.ts\b/] },
+  { ask: 'The short tool list offers at most twelve tools of one family. Which function orders them, which function scores the words of the message for it, and in which file?', all: [/\brankFamily\b/, /\bsearchTools\b/, /\blean\.ts\b/] },
+  { ask: 'Which environment variable overrides the master key of the secrets vault, and in which file is it read?', all: [/SARA_MASTER_KEY/, /\bvault\.ts\b/] },
+  { ask: 'Which class reads .gitignore lines (with ! negations) for the code map, in which file, and which other tool file uses the same class?', all: [/\bIgnoreRules\b/, /codemap\/ignore\.ts\b|\bignore\.ts\b/, /find-files\.ts\b/] },
+  { ask: 'When the restore drill boots a copy of the server, which environment variable tells it to start no background workers, and which file checks it to skip them?', all: [/SARA_RESTORE_DRILL/, /\bmain\.ts\b/] },
+  { ask: 'How many times per turn may the model call find_tools by default, and which setting and file hold that number?', all: [/\bfindsPerTurn\b/, /\blean\.ts\b/] },
+  { ask: 'When edit_file gets a list of edits across several files and the write of a later file fails, which file puts the earlier files back?', any: [/multi-edit\.ts\b/] },
 ];
 
 function passes(q: (typeof QUESTIONS)[number], answer: string): boolean {
@@ -67,7 +91,8 @@ for (const t of createCodeTools(() => app.codemap)) tools.add(t);
 
 // Sara's own code in a workspace.
 const ws = workspaceDir(dataDir, 'sara');
-for (const d of ['src', 'web', 'test']) cpSync(join(ROOT, d), join(ws, d), { recursive: true });
+const DIRS = opt.big ? ['src', 'web', 'test', 'scripts', 'tools', 'clients', 'packages', 'android', 'desktop', 'extension'] : ['src', 'web', 'test'];
+for (const d of DIRS) if (existsSync(join(ROOT, d))) cpSync(join(ROOT, d), join(ws, d), { recursive: true, filter: (p) => !/[\\/](node_modules|\.gradle|build|dist|out)([\\/]|$)/.test(p) });
 for (const f of ['package.json', 'README.md']) cpSync(join(ROOT, f), join(ws, f));
 const t0 = Date.now();
 const store0 = maps.get(ws);
@@ -93,7 +118,8 @@ async function runMode(mode: 'with' | 'without'): Promise<Run[]> {
   if (mode === 'without') for (const n of CODE_TOOLS) perms[n] = 'never';
   app.settings.update({ toolPermissions: perms });
   const out: Run[] = [];
-  const picked = opt.questions ? opt.questions.split(',').map((n) => QUESTIONS[Number(n) - 1]).filter(Boolean) : QUESTIONS;
+  const set = opt.set === 'hard' ? HARD : QUESTIONS;
+  const picked = opt.questions ? opt.questions.split(',').map((n) => set[Number(n) - 1]).filter(Boolean) : set;
   for (const q of picked) {
     const conv = store.createConversation({ mode: 'coding', workspace: 'sara', title: `${mode}: ${q.ask.slice(0, 40)}` });
     const started = Date.now();
@@ -126,7 +152,7 @@ async function runMode(mode: 'with' | 'without'): Promise<Run[]> {
 }
 
 const summary = (runs: Run[]) => ({ pass: runs.filter((r) => r.pass).length, of: runs.length, toolCalls: runs.reduce((n, r) => n + r.toolCalls, 0), filesRead: runs.reduce((n, r) => n + r.filesRead.length, 0), seconds: runs.reduce((n, r) => n + r.seconds, 0) });
-const result: Record<string, unknown> = { at: new Date().toISOString(), model: opt.model, embed: opt.embed ?? null, files: store0.status().files, indexMs, vectorMs };
+const result: Record<string, unknown> = { at: new Date().toISOString(), model: opt.model, embed: opt.embed ?? null, set: opt.set, big: Boolean(opt.big), files: store0.status().files, indexMs, vectorMs };
 try {
   if (opt.only !== 'with') {
     const runs = await runMode('without');

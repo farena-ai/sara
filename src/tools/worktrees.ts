@@ -11,6 +11,7 @@ import { git, pushBranch } from './coding.ts';
 import { type FetchLike, openPullRequest, repoFromRemote } from './github.ts';
 import { str, ToolError, type Tool, type ToolContext } from './types.ts';
 import { workspaceDir, workspacesBase } from './workspace.ts';
+import { en, enf } from '../i18n.ts';
 
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
 
@@ -31,15 +32,15 @@ export async function worktreeDraft(app: AppContext, rec: WorktreeRecord, wsDir:
 /** Push the worktree's branch and open its pull request (the caller has the owner's OK). */
 export async function worktreePr(app: AppContext, rec: WorktreeRecord, wsDir: string, o: { title?: string; body?: string; draft?: boolean; signal: AbortSignal; fetchImpl?: FetchLike }): Promise<{ record: WorktreeRecord; url: string; number: number }> {
   const wt = app.worktrees!;
-  if (rec.state !== 'active') throw new WorktreeError('state', `That worktree is already ${rec.state}.`);
+  if (rec.state !== 'active') throw new WorktreeError('state', enf('That worktree is already {state}.', { state: rec.state }));
   const st = await wt.status(rec, wsDir);
-  if (st.dirty.length) throw new WorktreeError('dirty', 'The worktree has changes that are not committed yet. Commit them first.', { dirty: st.dirty });
-  if (!st.ahead) throw new WorktreeError('state', `There are no commits on ${rec.branch} yet.`);
+  if (st.dirty.length) throw new WorktreeError('dirty', en('The worktree has changes that are not committed yet. Commit them first.'), { dirty: st.dirty });
+  if (!st.ahead) throw new WorktreeError('state', enf('There are no commits on {branch} yet.', { branch: rec.branch }));
   const ctx: ToolContext = { workspaceDir: wsDir, signal: o.signal, sandbox: { ...app.sandbox, network: true } };
   const dir = worktreeRel(rec);
   const remote = await git(ctx, ['-C', dir, 'remote', 'get-url', 'origin']);
   const repo = remote.code === 0 ? repoFromRemote(remote.out) : undefined;
-  if (!repo) throw new WorktreeError('state', 'This repository has no GitHub remote (origin).');
+  if (!repo) throw new WorktreeError('state', en('This repository has no GitHub remote (origin).'));
   await pushBranch(app, ctx, { dir, branch: rec.branch });
   const draft = o.title?.trim() ? { title: o.title.trim(), body: o.body ?? '' } : await worktreeDraft(app, rec, wsDir);
   const pr = await openPullRequest(app, o.fetchImpl ?? netFetch, { repo, head: rec.branch, base: rec.base, title: draft.title, body: o.body ?? draft.body, draft: o.draft, signal: o.signal });

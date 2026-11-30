@@ -3,6 +3,7 @@ import { lstatSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { listBackups } from './backup.ts';
 import type { AccessInfo } from './platform.ts';
+import { BRAND } from './identity.ts';
 
 /** Total size of the files in a folder (links not followed). */
 export function folderBytes(dir: string): number {
@@ -62,7 +63,7 @@ export function statusReport(s: StatusInput): string {
   const last = exists ? listBackups(s.dataDir)[0] : undefined;
   const age = last ? Math.max(0, Math.round((now.getTime() - Date.parse(last.createdAt)) / 3600_000)) : 0;
   const lines = [
-    `Sara ${s.version}`,
+    `${BRAND} ${s.version}`,
     `Running:      ${s.running ? `yes, on port ${s.port}` : `no (port ${s.port})`}`,
     `Data folder:  ${s.dataDir}${exists ? ` (${humanBytes(folderBytes(s.dataDir))})` : ' (not created yet)'}`,
     `Last backup:  ${last ? `${last.name} (${age < 1 ? 'under an hour' : `${age} h`} ago)` : 'none yet'}`,

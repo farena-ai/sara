@@ -12,6 +12,8 @@ import { isGroupChannel } from '../group.ts';
 import { as400, cookies, HttpError, readJson, readRaw, safeDecode, SECURITY_HEADERS, send } from '../http.ts';
 import { en, trOwner } from '../i18n.ts';
 import { OPENAI_LIVE_MODELS, OPENAI_LIVE_VOICES } from '../live.ts';
+import { billingOf } from '../usage.ts';
+import { DESCRIBE_PER_CALL, frameReaders } from '../live-frames.ts';
 import { cleanTalk } from '../talk.ts';
 import { interpLang } from '../interpreter.ts';
 import { privateLocalOn } from '../net-guard.ts';
@@ -40,10 +42,16 @@ export function createVoiceRoutes(ctx: RouteCtx): RouteHandler {
   };
   /** Where this conversation's camera pictures would go: the live call's voice service, or the model that answers. */
   const cameraTarget = async (cx: AppContext, conv: VideoConv): Promise<CameraTarget> => {
-    if (ctx.liveCall && !ctx.liveCall.ended && ctx.liveCall.conversationId === conv.id) return { kind: 'live', engine: ctx.liveCall.engine };
+    // T155: Grok voice can't see pictures; the owner's picture model describes them for her, if there is one.
+    const live = async (engine: 'grok' | 'openai'): Promise<CameraTarget> => {
+      if (engine !== 'grok') return { kind: 'live', engine };
+      const reader = (await frameReaders(cx, conv).catch(() => []))[0];
+      return { kind: 'live', engine, ...(reader ? { reader: reader.label, readerPaid: billingOf(reader.provider.config, reader.model) === 'api' } : {}) };
+    };
+    if (ctx.liveCall && !ctx.liveCall.ended && ctx.liveCall.conversationId === conv.id) return live(ctx.liveCall.engine);
     const choice = speech.liveChoice();
     // A live call about to start (live calls chosen and set up; private ones never go to a live service).
-    if ((speech.settings().calls ?? 'live') === 'live' && choice.engine && !conv.private && !privateLocalOn()) return { kind: 'live', engine: choice.engine };
+    if ((speech.settings().calls ?? 'live') === 'live' && choice.engine && !conv.private && !privateLocalOn()) return live(choice.engine);
     const s = cx.settings.get();
     const visionSet = Boolean(s.routes?.vision && s.providers.some((p) => p.id === s.routes!.vision!.providerId));
     try {
@@ -441,8 +449,11 @@ export function createVoiceRoutes(ctx: RouteCtx): RouteHandler {
         }
         sess.lastAt = now;
         if (ctx.liveCall && !ctx.liveCall.ended && ctx.liveCall.conversationId === conv.id) {
-          if (!ctx.liveCall.frame(raw!, ask)) throw new HttpError(409, 'She can’t see pictures on this call.');
-          return send(res, 200, { ok: true, via: 'live', ...count });
+          const sent = ctx.liveCall.frame(raw!, ask, new URL(req.url ?? '/', 'http://x').searchParams.get('sig'));
+          if (!sent) throw new HttpError(409, 'She can’t see pictures on this call.');
+          // T155: described pictures (Grok) have their own cap; an unchanged picture isn't described.
+          if (sent === 'limit') throw new HttpError(429, 'She already looked {n} times on this call (the limit in Settings → Voice).', { params: { n: DESCRIBE_PER_CALL } });
+          return send(res, 200, { ok: true, via: 'live', ...count, ...(sent === 'unchanged' ? { described: false } : {}), ...(ctx.liveCall.describedFrames ? { describeLeft: ctx.liveCall.describeLeft } : {}) });
         }
         // Classic calls: kept in memory for the next thing you say (or "Look at this"), then dropped.
         videos.keep(conv.id, raw!, now, ask);

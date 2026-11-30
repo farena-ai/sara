@@ -5,6 +5,7 @@ import { attachments, header, messageText, rawEmail, type GoogleAccount, type Gm
 import { clip, num, str, ToolError, type Tool } from './types.ts';
 import { googleScoped, SCOPE_PARAM, scopeOf, SeriesError } from '../calendar-repeat.ts';
 import { AttachmentError, attachmentCheck, type MailAttachment } from '../mail/attachments.ts';
+import { en } from '../i18n.ts';
 
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const CAL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
@@ -101,7 +102,7 @@ export function createGoogleTools(google: GoogleAccount, timeZone: () => string 
   };
 
   const files_ = (ids: unknown): MailAttachment[] => {
-    if (!files) throw new AttachmentError('Attachments are not available here.');
+    if (!files) throw new AttachmentError(en('Attachments are not available here.'));
     return files(ids);
   };
   const compose = (send: boolean): Tool => ({

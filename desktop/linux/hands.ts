@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import type { BrowserInfo } from '../../src/browser.ts';
 import { blockedKind } from '../../src/hands-desktop.ts';
 import { HandsRef, OpError, type HandsRefOptions } from '../../src/hands-ref.ts';
+import type { DesktopPrompt } from '../../src/hands-desktop-consent.ts';
 import { LinuxSystem } from './checkup.ts';
+import type { LinuxDesktop } from './desktop.ts';
 import { LinuxVault, type SecretStore } from './secrets.ts';
 
 export class DeviceGate {
@@ -29,7 +31,10 @@ export function linuxBrowser(env: NodeJS.ProcessEnv = process.env): BrowserInfo 
 export class LinuxHands extends HandsRef {
   readonly gate = new DeviceGate();
   #store: SecretStore;
-  constructor(opts: { server: string; token: string; dir: string; store: SecretStore; checks?: boolean; info?: BrowserInfo; name?: string; consent?: HandsRefOptions['consent']; managers?: HandsRefOptions['managers']; localOnly?: boolean; onToken?: HandsRefOptions['onToken']; log?: (s: string) => void; testBrowser?: { headless: true; args?: string[] } }) {
+  #desktop?: LinuxDesktop;
+  constructor(opts: { server: string; token: string; dir: string; store: SecretStore; checks?: boolean; info?: BrowserInfo; name?: string; consent?: HandsRefOptions['consent']; managers?: HandsRefOptions['managers']; localOnly?: boolean; onToken?: HandsRefOptions['onToken']; log?: (s: string) => void; testBrowser?: { headless: true; args?: string[] };
+    /** T162: the whole screen (pictures, and with a yes here each time, mouse and keyboard). */
+    desktop?: LinuxDesktop; desktopConsent?: (p: DesktopPrompt) => Promise<'once' | 'task' | 'deny'> }) {
     const profile = join(opts.dir, 'browser');
     for (const dir of [opts.dir, profile, join(profile, 'Default'), join(opts.dir, 'Downloads', 'Sara')]) {
       mkdirSync(dir, { recursive: true, mode: 0o700 }); const st = lstatSync(dir);
@@ -46,11 +51,14 @@ export class LinuxHands extends HandsRef {
     super({ server: normalizeServer(opts.server), token: opts.token, name: opts.name ?? 'Linux computer', info: opts.info ?? linuxBrowser(), headless: opts.testBrowser?.headless ?? false,
       profileDir: profile, folder: join(opts.dir, 'Downloads', 'Sara'), realProfile: true, serializeBrowser: true,
       ...(opts.testBrowser?.args ? { browserArgs: opts.testBrowser.args } : {}), vault: new LinuxVault(opts.store),
-      optIn: { browser: true, desktop: opts.checks === true }, ...(opts.checks ? { checkSystem: new LinuxSystem() } : {}),
+      optIn: { browser: true, desktop: opts.checks === true || Boolean(opts.desktop) }, ...(opts.checks ? { checkSystem: new LinuxSystem() } : {}),
+      ...(opts.desktop ? { desktop: opts.desktop, noTabs: true, ...(opts.desktopConsent ? { desktopConsent: async (p: DesktopPrompt) => { opts.desktop!.asking(true); try { return await opts.desktopConsent!(p); } finally { opts.desktop!.asking(false); } } } : {}) } : {}),
       logFile: join(opts.dir, 'hands-log.jsonl'), consent: opts.consent, managers: opts.managers, localOnly: opts.localOnly,
       onToken: opts.onToken, log: opts.log, flushSecrets: () => opts.store.flush(),
     });
     this.#store = opts.store;
+    this.#desktop = opts.desktop;
+    if (opts.desktop) opts.desktop.onOwnerInput = () => this.userInput();
     this.browser.beforeCommand = () => this.gate.check();
     this.browser.onOwnerInput = () => this.userInput();
     this.browser.addressCheck = (url) => { try { const u = new URL(url); return !blockedKind(u.hostname + u.pathname, ''); } catch { return false; } };
@@ -74,7 +82,8 @@ export class LinuxHands extends HandsRef {
     };
   }
   override hello(): Record<string, unknown> {
-    return { ...super.hello(), app: 'linux-hands 1', os: `linux ${process.arch}`, perms: { capture: false, input: false, ax: false }, approvalsHere: false, vault: { kind: this.#store.kind, verify: false } };
+    const d = this.#desktop?.caps;
+    return { ...super.hello(), app: 'linux-hands 1', os: `linux ${process.arch}`, perms: { capture: Boolean(d && d.capture !== 'none'), input: Boolean(d && d.input !== 'none'), ax: false }, approvalsHere: Boolean(this.#desktop && this.opts.desktopConsent), vault: { kind: this.#store.kind, verify: false } };
   }
   override tellLogins(): void {
     if (this.ws?.open) this.ws.send(JSON.stringify({ t: 'ev', kind: 'logins', logins: this.vault.list(this.serverOrigin), vault: { kind: this.#store.kind, verify: false } }));

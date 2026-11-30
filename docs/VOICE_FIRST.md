@@ -67,7 +67,7 @@ mic ─► Mic (AudioWorklet) ─► Call (web/voice.js)                    ─�
 - **VAD:** the existing classic-call energy VAD (adaptive noise floor, 160 ms of speech to start, 900 ms
   of quiet to end, a higher bar while she speaks) plus a new `SpeechGate`: a WebRTC-style check of the
   zero-crossing rate over 30 ms windows. Mains hum (too few crossings) and hiss, fans or keyboards (too
-  many) never start an utterance. No onnxruntime/Silero is vendored in Sara, so no model is downloaded.
+  many) never start an utterance. No onnxruntime/Silero is vendored in Noetrel, so no model is downloaded.
 - **Server:** `talk: true` on a message adds `talkNote` (short spoken sentences, no markdown, a short
   first sentence) and turns off private thinking for the turn. `src/talk.ts` holds the prefs
   (`VoiceSettings.talk`) and the note. `/api/talk/answer` shares car mode's `voiceAnswer`.

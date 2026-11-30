@@ -16,7 +16,7 @@ import { avatarConfig, livingMounts } from './avatar.js';
 import { CallStage, ensureAiLabel } from './call-stage.js';
 import { laughIn } from './call-stage-logic.js';
 import { serverText, t } from './naming.js';
-import { CaptionLog, expressionFromText, fitWithin, formatCallTime, FramePacer } from './video-logic.js';
+import { CaptionLog, expressionFromText, fitWithin, formatCallTime, FramePacer, frameSig, SIG_H, SIG_W, sigChanged } from './video-logic.js';
 
 const $ = (s) => document.getElementById(s);
 
@@ -252,7 +252,9 @@ export class VideoCallView {
       this.camera = { allowed: false, sees: false, message: err.message };
       this.settings = { lookEvery: 10, perCall: 60 };
     }
-    if (start || !this.pacer) this.pacer = new FramePacer({ everySec: this.settings.lookEvery, perCall: this.settings.perCall });
+    // T155: described pictures (Grok) have their own, lower cap.
+    const cap = this.camera?.describeCap ? Math.min(this.settings.perCall, this.camera.describeCap) : this.settings.perCall;
+    if (start || !this.pacer) [this.pacer, this.lastSig] = [new FramePacer({ everySec: this.settings.lookEvery, perCall: cap }), null];
     this.#renderCamera();
   }
 
@@ -293,6 +295,17 @@ export class VideoCallView {
     if (ask ? !this.pacer.canAsk(now) : !this.pacer.due(now)) return false;
     const v = $('vc-self-video');
     if (!v.videoWidth) return false;
+    // T155: a described picture (Grok) costs a picture-model call: automatic ones go only when the
+    // picture changed noticeably since the last one (a tiny grey thumbnail, compared on this device).
+    let sig = '';
+    if (this.camera?.describedBy) {
+      const s = document.createElement('canvas');
+      [s.width, s.height] = [SIG_W, SIG_H];
+      const g = s.getContext('2d', { willReadFrequently: true });
+      g.drawImage(v, 0, 0, SIG_W, SIG_H);
+      sig = frameSig(g.getImageData(0, 0, SIG_W, SIG_H).data);
+      if (!ask && !sigChanged(this.lastSig, sig)) return false;
+    }
     this.sending = true;
     this.pacer.mark(now);
     try {
@@ -303,7 +316,8 @@ export class VideoCallView {
       c.getContext('2d').drawImage(v, 0, 0, width, height);
       const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.72));
       if (!blob) return false;
-      const res = await fetch(`/api/video/${encodeURIComponent(this.conversationId)}/frame${ask ? '?ask=1' : ''}`, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob });
+      const q = new URLSearchParams({ ...(ask ? { ask: '1' } : {}), ...(sig ? { sig } : {}) }).toString();
+      const res = await fetch(`/api/video/${encodeURIComponent(this.conversationId)}/frame${q ? `?${q}` : ''}`, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         // Refused for good (a safety pause, private mode, the cap): stop sending and say why.
@@ -314,6 +328,7 @@ export class VideoCallView {
         return false;
       }
       this.lastSentAt = now;
+      if (sig && (await res.json().catch(() => ({}))).described !== false) this.lastSig = sig;
       this.#renderCamera();
       return true;
     } finally {
@@ -348,6 +363,14 @@ export class VideoCallView {
     if (!on) return this.#camNote('');
     if (!this.camera?.allowed) return this.#camNote(this.camera?.message ? serverText({ errorKey: this.camera.message, params: this.camera.params }) : t('Only you see your camera.'));
     const every = this.settings?.lookEvery ? t('every {n} seconds', { n: this.settings.lookEvery }) : t('only when you press Look at this');
+    if (this.camera.describedBy) {
+      const vars = { reader: this.camera.describedBy, cap: this.pacer?.perCall ?? this.camera.describeCap ?? 20 };
+      return this.#camNote(
+        this.camera.paidPerPicture
+          ? t('Pictures described by {reader}, paid per picture: one when you press Look at this or when the picture changes (up to {cap} this call). Nothing is recorded.', vars)
+          : t('Grok voice can’t see pictures, so {reader} describes one to her when you press Look at this or when the picture changes (up to {cap} this call). Nothing is recorded.', vars),
+      );
+    }
     this.#camNote(t('She sees a still picture {every} (up to {cap} this call). Nothing is recorded.', { every, cap: this.settings?.perCall ?? 60 }));
   }
 

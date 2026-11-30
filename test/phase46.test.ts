@@ -21,6 +21,7 @@ import type { Tool } from '../src/tools/types.ts';
 import { compareVersions, DOWNLOAD_PAGE, Updater } from '../src/updates.ts';
 import { createBackup, inspectBackup, restoreBackup } from '../src/backup.ts';
 import { call as toolCall, makeApp, ROOT, tempDir, text } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 // ---- macOS sandbox profile ----
 
@@ -362,7 +363,7 @@ test('status: version, running, data folder size, last backup', (t) => {
   assert.equal(humanBytes(5 * 1024 ** 3), '5.0 GB');
   const out = statusReport({ version: '0.46.0', dataDir: dir, port: 7860, running: false, now: new Date(Date.now() + 2 * 3600_000), access: accessInfo({ SARA_ACCESS: 'local', SARA_PUBLIC_URL: 'http://127.0.0.1:7860' }) });
   const lines = out.split('\n');
-  assert.equal(lines[0], 'Sara 0.46.0');
+  assert.equal(lines[0], `${BRAND} 0.46.0`);
   assert.match(out, /Running: +no \(port 7860\)/);
   assert.ok(out.includes(`Data folder:  ${dir} (3.0 KB)`));
   assert.match(out, /Last backup: +sara-2026-10-26-10-00-00-auto\.tar\.gz \(2 h ago\)/);

@@ -81,7 +81,7 @@ Under **Trends from your watch or phone** on the Health page, pick a file and pr
 
 Always, whatever the switches:
 - The log lives in **your own space** (`<your space>/health-log/`); each household member has their own,
-  and nobody else can open it in Sara (a parent sees a child's medicines and doses only). Whoever runs
+  and nobody else can open it in Noetrel (a parent sees a child's medicines and doses only). Whoever runs
   the server has the files and the key on disk, as with everything else on it.
 - Every record is **encrypted at rest** (AES-256-GCM) with your space's own key (`health.key`, mode 0600).
 - Chat messages that logged or read health are marked and **never become memories** and never show in

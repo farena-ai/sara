@@ -8,6 +8,7 @@
 // plainly (DataError), never guessed. Places and shopping (E2) plug in as further kinds later.
 import { BRAND } from './identity.ts';
 import { netFetch, isPrivateLocalError } from './net-guard.ts';
+import { en, enf } from './i18n.ts';
 
 export type DataKind = 'quote' | 'sports' | 'odds';
 export const DATA_KINDS: readonly DataKind[] = ['quote', 'sports', 'odds'];
@@ -199,12 +200,12 @@ export interface OddsResult extends Stamp {
 
 /** Implied probability (0-1) of American odds: +150 → 0.4, -200 → 0.667. */
 export function impliedFromAmerican(price: number): number {
-  if (!Number.isFinite(price) || price === 0 || (price > -100 && price < 100)) throw new DataError('bad-input', 'odds', `${price} isn't an American price.`);
+  if (!Number.isFinite(price) || price === 0 || (price > -100 && price < 100)) throw new DataError('bad-input', 'odds', enf("{price} isn't an American price.", { price }));
   return price > 0 ? 100 / (price + 100) : -price / (-price + 100);
 }
 /** Implied probability (0-1) of decimal odds: 2.5 → 0.4. */
 export function impliedFromDecimal(d: number): number {
-  if (!Number.isFinite(d) || d <= 1) throw new DataError('bad-input', 'odds', `${d} isn't a decimal price.`);
+  if (!Number.isFinite(d) || d <= 1) throw new DataError('bad-input', 'odds', enf("{d} isn't a decimal price.", { d }));
   return 1 / d;
 }
 /** No-vig (fair) probabilities: each implied probability divided by their sum. */
@@ -262,7 +263,7 @@ const LEAGUE_WORDS: Record<string, string> = { football: 'nfl', 'premier league'
 export function leagueOf(raw: unknown): string {
   const s = String(raw ?? '').trim().toLowerCase();
   const key = leagueDef(s) ? s : LEAGUE_WORDS[s] ?? s.replace(/[\s_-]+/g, '');
-  if (!leagueDef(key)) throw new DataError('bad-input', 'sports', `I don't know the league "${String(raw ?? '').slice(0, 40)}". Leagues: ${Object.keys(LEAGUES).join(', ')}.`);
+  if (!leagueDef(key)) throw new DataError('bad-input', 'sports', enf('I don\'t know the league "{league}". Leagues: {LEAGUES}.', { league: String(raw ?? '').slice(0, 40), LEAGUES: Object.keys(LEAGUES).join(', ') }));
   return key;
 }
 
@@ -445,7 +446,7 @@ export function parseNasdaqWatchlist(json: unknown, fetchedAt: string): QuoteRes
 /** Stooq's quote CSV (Symbol,Date,Time,Open,High,Low,Close,Volume). Change is from the day's open (Stooq gives no previous close here). */
 export function parseStooqCsv(csv: string, fetchedAt: string): QuoteResult {
   const lines = csv.trim().split(/\r?\n/);
-  if (!/^symbol,/i.test(lines[0] ?? '')) throw new DataError('no-answer', 'stooq', "Stooq didn't answer with prices.");
+  if (!/^symbol,/i.test(lines[0] ?? '')) throw new DataError('no-answer', 'stooq', en("Stooq didn't answer with prices."));
   const head = lines[0].toLowerCase().split(',');
   const col = (name: string) => head.indexOf(name);
   const quotes: Quote[] = [];
@@ -478,7 +479,7 @@ export function parseFinnhub(symbol: string, json: unknown, fetchedAt: string): 
 /** Alpha Vantage GLOBAL_QUOTE (a "Note"/"Information" answer means the free allowance is used up). */
 export function parseAlphaVantage(symbol: string, json: unknown, fetchedAt: string): Quote | undefined {
   const j = json as Record<string, unknown>;
-  if (j && (typeof j.Note === 'string' || typeof j.Information === 'string')) throw new DataError('quota', 'alphavantage', "Alpha Vantage's free allowance for today is used up (25 requests a day).", nextUtcDay(Date.parse(fetchedAt)));
+  if (j && (typeof j.Note === 'string' || typeof j.Information === 'string')) throw new DataError('quota', 'alphavantage', en("Alpha Vantage's free allowance for today is used up (25 requests a day)."), nextUtcDay(Date.parse(fetchedAt)));
   const q = j?.['Global Quote'] as Record<string, string> | undefined;
   const price = num(q?.['05. price']);
   if (!q || price === null) return undefined;
@@ -651,37 +652,37 @@ export class DataSources {
 
   #needKey(p: ProviderInfo): string {
     const k = this.#key(p);
-    if (!k) throw new DataError('needs-key', p.id, `${p.label} needs a free key: get one at ${p.keyUrl}, then paste it in Settings → Data sources.`);
+    if (!k) throw new DataError('needs-key', p.id, enf('{label} needs a free key: get one at {keyUrl}, then paste it in Settings → Data sources.', { label: p.label, keyUrl: p.keyUrl }));
     return k;
   }
 
   #pause(p: ProviderInfo, until: number): never {
     const q = this.#quota.get(p.id) ?? { remaining: null, used: null, at: new Date(this.#now()).toISOString() };
     this.#quota.set(p.id, { ...q, remaining: q.remaining ?? 0, pausedUntil: new Date(until).toISOString() });
-    throw new DataError('quota', p.id, `${p.label}'s free allowance is used up until ${new Date(until).toISOString().slice(0, 16).replace('T', ' ')} UTC.`, until);
+    throw new DataError('quota', p.id, enf("{label}'s free allowance is used up until {time} UTC.", { label: p.label, time: new Date(until).toISOString().slice(0, 16).replace('T', ' ') }), until);
   }
 
   /** One request through the guard, with a timeout and clear errors. */
   async #get(p: ProviderInfo, url: string, init: RequestInit = {}): Promise<{ res: Response; body: string }> {
     const paused = this.pausedUntil(p.id);
-    if (paused) throw new DataError('quota', p.id, `${p.label}'s free allowance is used up; Sara tries again after ${new Date(paused).toISOString().slice(0, 16).replace('T', ' ')} UTC.`, paused);
+    if (paused) throw new DataError('quota', p.id, enf("{label}'s free allowance is used up; Sara tries again after {time} UTC.", { label: p.label, time: new Date(paused).toISOString().slice(0, 16).replace('T', ' ') }), paused);
     const f = this.#deps.fetch ?? netFetch;
     this.calls.set(p.id, (this.calls.get(p.id) ?? 0) + 1);
     let res: Response;
     try {
       res = await f(url, { ...init, headers: { 'user-agent': `Mozilla/5.0 (${BRAND} assistant)`, accept: 'application/json,text/csv,*/*', ...((init.headers as Record<string, string>) ?? {}) }, signal: AbortSignal.timeout(TIMEOUT_MS) });
     } catch (err) {
-      if (isPrivateLocalError(err)) throw new DataError('private-local', p.id, 'Private local mode is on ("Nothing leaves this computer"), so live data is off.');
+      if (isPrivateLocalError(err)) throw new DataError('private-local', p.id, en('Private local mode is on ("Nothing leaves this computer"), so live data is off.'));
       const why = (err as Error).name === 'TimeoutError' ? 'no answer in 10 seconds' : 'no connection';
-      throw new DataError('no-answer', p.id, `${p.label} didn't answer (${why}). Try again in a minute.`);
+      throw new DataError('no-answer', p.id, enf("{label} didn't answer ({why}). Try again in a minute.", { label: p.label, why }));
     }
     if (res.status === 429) {
       const ra = Number(res.headers.get('retry-after'));
       this.#pause(p, this.#now() + (Number.isFinite(ra) && ra > 0 ? ra * 1000 : 15 * 60_000));
     }
-    if (res.status === 401 || res.status === 403) throw new DataError('needs-key', p.id, p.needsKey || p.keyOptional ? `${p.label} refused the key. Check it in Settings → Data sources (get a free one at ${p.keyUrl}).` : `${p.label} refused the request (${res.status}).`);
+    if (res.status === 401 || res.status === 403) throw new DataError('needs-key', p.id, p.needsKey || p.keyOptional ? enf('{label} refused the key. Check it in Settings → Data sources (get a free one at {keyUrl}).', { label: p.label, keyUrl: p.keyUrl }) : enf('{label} refused the request ({status}).', { label: p.label, status: res.status }));
     const body = await res.text().catch(() => '');
-    if (!res.ok) throw new DataError(res.status === 404 ? 'not-found' : 'no-answer', p.id, res.status === 404 ? `${p.label} has nothing at that address (404).` : `${p.label} didn't answer (HTTP ${res.status}). Try again in a minute.`);
+    if (!res.ok) throw new DataError(res.status === 404 ? 'not-found' : 'no-answer', p.id, res.status === 404 ? enf('{label} has nothing at that address (404).', { label: p.label }) : enf("{label} didn't answer (HTTP {status}). Try again in a minute.", { label: p.label, status: res.status }));
     return { res, body };
   }
 
@@ -689,7 +690,7 @@ export class DataSources {
     try {
       return JSON.parse(body);
     } catch {
-      throw new DataError('no-answer', p.id, `${p.label} didn't answer with data (it may be blocking automated readers right now).`);
+      throw new DataError('no-answer', p.id, enf("{label} didn't answer with data (it may be blocking automated readers right now).", { label: p.label }));
     }
   }
 
@@ -717,10 +718,10 @@ export class DataSources {
   /** Several symbols; batched into one request where the provider allows it. Each symbol is cached 60 s. */
   async quotes(raw: string[], opts: { fresh?: boolean; keyless?: boolean } = {}): Promise<QuoteResult> {
     const symbols = [...new Set(raw.map((s) => String(s).trim().toUpperCase().replace(/^\$/, '')).filter(Boolean))];
-    if (!symbols.length) throw new DataError('bad-input', 'quote', 'Give one or more ticker symbols, like AAPL or MSFT.');
-    if (symbols.length > 25) throw new DataError('bad-input', 'quote', 'At most 25 symbols at a time.');
+    if (!symbols.length) throw new DataError('bad-input', 'quote', en('Give one or more ticker symbols, like AAPL or MSFT.'));
+    if (symbols.length > 25) throw new DataError('bad-input', 'quote', en('At most 25 symbols at a time.'));
     const bad = symbols.filter((s) => !SYMBOL.test(s));
-    if (bad.length) throw new DataError('bad-input', 'quote', `"${bad[0].slice(0, 20)}" isn't a ticker symbol.`);
+    if (bad.length) throw new DataError('bad-input', 'quote', enf('"{bad}" isn\'t a ticker symbol.', { bad: bad[0].slice(0, 20) }));
     // T130: the ticker refreshes often, so it never spends a keyed provider's small daily allowance.
     const chosen = this.provider('quote');
     const p = opts.keyless && chosen.needsKey ? providerInfo(DEFAULT_PROVIDER.quote)! : chosen;
@@ -751,14 +752,14 @@ export class DataSources {
    */
   async screen(screen: Screen, count = 10, opts: { fresh?: boolean } = {}): Promise<ScreenResult> {
     const id = SCREENS[screen];
-    if (!id) throw new DataError('bad-input', 'quote', 'The lists are active, gainers and losers.');
+    if (!id) throw new DataError('bad-input', 'quote', en('The lists are active, gainers and losers.'));
     const n = Math.min(Math.max(1, Math.round(count) || 10), 25);
     const p = providerInfo('yahoo') as ProviderInfo;
     return this.#cached<ScreenResult>(`scr:${id}:${n}`, (v) => (v.marketState === 'REGULAR' ? 90_000 : 15 * 60_000), async () => {
       const fetchedAt = new Date(this.#now()).toISOString();
       const { body } = await this.#get(p, `https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=${id}&count=${n}`);
       const r = parseYahooScreener(this.#json(p, body), fetchedAt);
-      if (!r.quotes.length) throw new DataError('no-answer', p.id, "Yahoo Finance's list came back empty.");
+      if (!r.quotes.length) throw new DataError('no-answer', p.id, en("Yahoo Finance's list came back empty."));
       const latest = r.quotes.map((q) => q.at).sort().at(-1) ?? fetchedAt;
       return { screen, quotes: r.quotes, marketState: r.marketState, source: 'Yahoo Finance', at: latest, fetchedAt };
     }, opts.fresh);
@@ -767,14 +768,14 @@ export class DataSources {
   /** P2: one symbol's price line for a range (Yahoo Finance chart, free, no key), kept per range (CHART_RANGES). */
   async chart(raw: string, range: ChartRange): Promise<StockChart> {
     const symbol = String(raw ?? '').trim().toUpperCase().replace(/^\$/, '');
-    if (!SYMBOL.test(symbol)) throw new DataError('bad-input', 'quote', 'Give a ticker symbol, like AAPL.');
+    if (!SYMBOL.test(symbol)) throw new DataError('bad-input', 'quote', en('Give a ticker symbol, like AAPL.'));
     const r = CHART_RANGES[range];
-    if (!r) throw new DataError('bad-input', 'quote', 'The range is 1d, 1w, 1m or 1y.');
+    if (!r) throw new DataError('bad-input', 'quote', en('The range is 1d, 1w, 1m or 1y.'));
     const p = providerInfo('yahoo') as ProviderInfo;
     return this.#cached<StockChart>(`ch:${symbol}:${range}`, () => r.ttl, async () => {
       const { body } = await this.#get(p, `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${r.range}&interval=${r.interval}`);
       const c = parseYahooChart(this.#json(p, body), new Date(this.#now()).toISOString());
-      if (!c || !c.points.length) throw new DataError('not-found', p.id, `No chart for ${symbol}.`);
+      if (!c || !c.points.length) throw new DataError('not-found', p.id, enf('No chart for {symbol}.', { symbol }));
       return c;
     });
   }
@@ -833,10 +834,10 @@ export class DataSources {
     const ua = { 'user-agent': `Mozilla/5.0 (${BRAND} assistant)` };
     const first = await f('https://fc.yahoo.com/', { headers: ua, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
     const cookie = (first.headers.getSetCookie?.() ?? [first.headers.get('set-cookie') ?? '']).map((c) => c.split(';')[0]).filter(Boolean).join('; ');
-    if (!cookie) throw new DataError('no-answer', 'yahoo', "Yahoo Finance didn't hand out its session cookie.");
+    if (!cookie) throw new DataError('no-answer', 'yahoo', en("Yahoo Finance didn't hand out its session cookie."));
     const res = await f('https://query1.finance.yahoo.com/v1/test/getcrumb', { headers: { ...ua, cookie }, signal: AbortSignal.timeout(TIMEOUT_MS) });
     const crumb = (await res.text().catch(() => '')).trim();
-    if (!res.ok || !crumb || crumb.length > 40 || /[\s<{]/.test(crumb)) throw new DataError('no-answer', 'yahoo', "Yahoo Finance didn't give a crumb for its earnings dates.");
+    if (!res.ok || !crumb || crumb.length > 40 || /[\s<{]/.test(crumb)) throw new DataError('no-answer', 'yahoo', en("Yahoo Finance didn't give a crumb for its earnings dates."));
     this.#crumb = { crumb, cookie, at: this.#now() };
     return this.#crumb;
   }
@@ -938,7 +939,7 @@ export class DataSources {
   async schedule(leagueRaw: string, team: string, days = 14, opts: { fresh?: boolean } = {}): Promise<Games> {
     const league = leagueOf(leagueRaw);
     const t = String(team ?? '').trim();
-    if (!t) throw new DataError('bad-input', 'sports', 'Which team? Give its name or abbreviation (like LAL or Lakers).');
+    if (!t) throw new DataError('bad-input', 'sports', en('Which team? Give its name or abbreviation (like LAL or Lakers).'));
     const p = this.provider('sports');
     const span = Math.min(Math.max(1, Math.round(days) || 14), 60);
     const r = await this.#cached<Games>(`sch:${p.id}:${league}:${t.toLowerCase()}`, () => TTL.sports, async () => {
@@ -973,7 +974,7 @@ export class DataSources {
   async team(leagueRaw: string, team: string): Promise<EspnTeam> {
     const league = leagueOf(leagueRaw);
     const hit = findTeam(await this.teams(league), team);
-    if (!hit) throw new DataError('not-found', 'espn', `ESPN has no ${leagueDef(league).label} team called "${team.slice(0, 40)}".`);
+    if (!hit) throw new DataError('not-found', 'espn', enf('ESPN has no {league} team called "{team}".', { league: leagueDef(league).label, team: team.slice(0, 40) }));
     return hit;
   }
 
@@ -1015,14 +1016,14 @@ export class DataSources {
   }
 
   async #sportsDb(p: ProviderInfo, league: string, team: string | undefined, which: 'last' | 'next', fetchedAt: string): Promise<Games> {
-    if (!team) throw new DataError('bad-input', p.id, 'TheSportsDB needs a team for scores. Name the team, or switch Sports to ESPN in Settings → Data sources.');
+    if (!team) throw new DataError('bad-input', p.id, en('TheSportsDB needs a team for scores. Name the team, or switch Sports to ESPN in Settings → Data sources.'));
     const key = this.#key(p) ?? THESPORTSDB_FREE_KEY;
     const base = `https://www.thesportsdb.com/api/v1/json/${encodeURIComponent(key)}`;
     const { body } = await this.#get(p, `${base}/searchteams.php?t=${encodeURIComponent(team)}`);
     const teams = ((this.#json(p, body) as { teams?: { idTeam: string; strLeague?: string }[] | null })?.teams ?? []) as { idTeam: string; strLeague?: string }[];
     const want = LEAGUES[league]?.tsdb;
     const t = teams.find((x) => !want || x.strLeague === want) ?? teams[0];
-    if (!t) throw new DataError('not-found', p.id, `TheSportsDB has no team called "${team.slice(0, 40)}".`);
+    if (!t) throw new DataError('not-found', p.id, enf('TheSportsDB has no team called "{team}".', { team: team.slice(0, 40) }));
     const r = await this.#get(p, `${base}/events${which}.php?id=${encodeURIComponent(t.idTeam)}`);
     return { league, games: parseSportsDbEvents(this.#json(p, r.body), league), source: 'TheSportsDB', at: fetchedAt, fetchedAt };
   }
@@ -1036,7 +1037,7 @@ export class DataSources {
       const fetchedAt = new Date(this.#now()).toISOString();
       const { body } = await this.#get(espn, `https://site.api.espn.com/apis/v2/sports/${leagueDef(league).espn}/standings`);
       const groups = parseEspnStandings(this.#json(espn, body));
-      if (!groups.length) throw new DataError('not-found', espn.id, `ESPN has no ${leagueDef(league).label} standings right now${p.id !== 'espn' ? '' : ' (between seasons?)'}.`);
+      if (!groups.length) throw new DataError('not-found', espn.id, p.id !== 'espn' ? enf('ESPN has no {league} standings right now.', { league: leagueDef(league).label }) : enf('ESPN has no {league} standings right now (between seasons?).', { league: leagueDef(league).label }));
       return { league, groups, source: 'ESPN', at: fetchedAt, fetchedAt };
     }, opts.fresh);
   }
@@ -1050,10 +1051,10 @@ export class DataSources {
     try {
       sport = LEAGUES[leagueOf(s)]?.odds ?? s;
     } catch {
-      if (!/^[a-z0-9_]{3,60}$/.test(s)) throw new DataError('bad-input', 'odds', `I don't know the sport "${s.slice(0, 40)}". Use a league (nfl, nba, mlb, nhl, epl…) or The Odds API's sport key.`);
+      if (!/^[a-z0-9_]{3,60}$/.test(s)) throw new DataError('bad-input', 'odds', enf('I don\'t know the sport "{s}". Use a league (nfl, nba, mlb, nhl, epl…) or The Odds API\'s sport key.', { s: s.slice(0, 40) }));
     }
     const markets = [...new Set((opts.markets?.length ? opts.markets : ['h2h']).map((m) => String(m).toLowerCase()))];
-    if (markets.some((m) => !['h2h', 'spreads', 'totals'].includes(m))) throw new DataError('bad-input', 'odds', 'Markets are h2h (moneyline), spreads and totals.');
+    if (markets.some((m) => !['h2h', 'spreads', 'totals'].includes(m))) throw new DataError('bad-input', 'odds', en('Markets are h2h (moneyline), spreads and totals.'));
     const regions = opts.regions && /^[a-z,]{2,20}$/.test(opts.regions) ? opts.regions : 'us';
     const p = this.provider('odds');
     const key = this.#needKey(p);
@@ -1148,6 +1149,6 @@ export function teamMatch(g: Game, team: string): boolean {
 function ymd(raw: string): string {
   const s = raw.trim().toLowerCase();
   const d = s === 'today' ? new Date() : s === 'yesterday' ? new Date(Date.now() - 86_400_000) : s === 'tomorrow' ? new Date(Date.now() + 86_400_000) : /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s) ? new Date(`${s.split('/')[2]}-${s.split('/')[0].padStart(2, '0')}-${s.split('/')[1].padStart(2, '0')}T12:00:00Z`) : new Date(`${s.slice(0, 10)}T12:00:00Z`);
-  if (Number.isNaN(d.getTime())) throw new DataError('bad-input', 'sports', `"${raw.slice(0, 20)}" isn't a date (use 2026-11-12).`);
+  if (Number.isNaN(d.getTime())) throw new DataError('bad-input', 'sports', enf('"{raw}" isn\'t a date (use 2026-11-12).', { raw: raw.slice(0, 20) }));
   return d.toISOString().slice(0, 10).replace(/-/g, '');
 }

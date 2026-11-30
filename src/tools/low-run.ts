@@ -23,6 +23,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, win32 } from 'node:path';
+import { BRAND } from '../identity.ts';
 
 export interface LowRun {
   /** Folder with the Low launchers (outside Sara's data folder; not writable from Low). */
@@ -204,7 +205,7 @@ export function prepareLowRun(o: { dataDir: string; shell: { file: string; sh: b
     if (!lowCopy(win32.join(sys32(env), 'cmd.exe'), cmd, env)) return { why: 'the Low launcher could not be labelled (is this drive NTFS?)' };
     const bash = o.shell.sh ? prepareBash(root, o.shell.file, env) : undefined;
     // The data folder: "no read up" once (inherited by everything in it, now and later).
-    if (!labelOf(o.dataDir, env).noReadUp && !hideFromLow(o.dataDir, env)) return { why: "Sara's data folder could not be labelled (is this drive NTFS?)" };
+    if (!labelOf(o.dataDir, env).noReadUp && !hideFromLow(o.dataDir, env)) return { why: `${BRAND}'s data folder could not be labelled (is this drive NTFS?)` };
     for (const parts of LOW_READABLE) {
       const p = join(o.dataDir, ...parts);
       mkdirSync(p, { recursive: true });

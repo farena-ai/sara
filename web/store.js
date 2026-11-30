@@ -684,7 +684,7 @@ async function approveMcp(b) {
 
 // ---- My add-ons (§8.7) ----
 
-const ORIGIN = { candidate: () => t('Local workflow candidate'), store: () => t('Sara Store'), zip: () => t('A file you chose'), git: () => t('A git address'), folder: () => t('A folder on this server'), typed: () => t('You typed it in') };
+const ORIGIN = { candidate: () => t('Local workflow candidate'), store: () => t('{brand} Store'), zip: () => t('A file you chose'), git: () => t('A git address'), folder: () => t('A folder on this server'), typed: () => t('You typed it in') };
 const PAGE = { plugin: 'ab-plugins', skill: 'ab-skills', mcp: 'ab-mcp' };
 
 export async function openMine(o = {}) {

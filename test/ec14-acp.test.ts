@@ -13,6 +13,7 @@ import { AuditTrail, setAuditTrail } from '../src/audit-trail.ts';
 import { OwnerAuth } from '../src/auth.ts';
 import { policy, PolicyStore, setPolicy } from '../src/policy-profile.ts';
 import { createSaraServer } from '../src/server.ts';
+import { BRAND } from '../src/identity.ts';
 import { editFileTool, listDir, readFileTool, searchTool, shellTool, writeFileTool } from '../src/tools/builtin.ts';
 import { workspaceDir } from '../src/tools/workspace.ts';
 import { applyEdit, insideFolder, toolKind } from '../clients/cli/acp.ts';
@@ -167,7 +168,7 @@ test('EC14 acp: initialize negotiates version 1 and the capabilities; a terminal
   const ac = r.agentCapabilities as Json;
   assert.equal(ac.loadSession, true);
   assert.deepEqual(ac.promptCapabilities, { image: false, audio: false, embeddedContext: true });
-  assert.deepEqual((r.authMethods as Json[])[0], { id: 'sara-login', name: 'Sign in to Sara', description: 'Shows a code to approve in Sara (Settings → Devices and sign-in).', type: 'terminal', args: ['login'] });
+  assert.deepEqual((r.authMethods as Json[])[0], { id: 'sara-login', name: `Sign in to ${BRAND}`, description: `Shows a code to approve in ${BRAND} (Settings → Devices and sign-in).`, type: 'terminal', args: ['login'] });
   assert.equal((r.agentInfo as Json).name, 'sara');
   assert.equal(((await ed.request('nope/method', {})).error as Json).code, -32601);
 });

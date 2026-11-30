@@ -15,6 +15,8 @@ import { deflateSync, inflateSync, crc32 } from 'node:zlib';
 import { detectExplicit, minorSexualMatch } from './safety.ts';
 import { validatePersona, type Persona } from './persona.ts';
 import { decodeJpeg, shrinkRgb } from './jpeg.ts';
+import { en, enf } from './i18n.ts';
+import { BRAND } from './identity.ts';
 
 export const MAX_CARD_PNG = 20 * 1024 * 1024;
 export const MAX_CARD_JSON = 2 * 1024 * 1024;
@@ -36,25 +38,25 @@ export const isPng = (b: Buffer): boolean => b.length >= 8 && b.subarray(0, 8).e
 
 /** Every chunk of a PNG, checked (signature, lengths, CRCs, IHDR first, IEND last). */
 export function readPngChunks(buf: Buffer): PngChunk[] {
-  if (!isPng(buf)) throw new CardError("This isn't a PNG picture.");
-  if (buf.length > MAX_CARD_PNG) throw new CardError('The picture is too big (up to 20 MB).');
+  if (!isPng(buf)) throw new CardError(en("This isn't a PNG picture."));
+  if (buf.length > MAX_CARD_PNG) throw new CardError(en('The picture is too big (up to 20 MB).'));
   const out: PngChunk[] = [];
   let at = 8;
   while (at < buf.length) {
-    if (at + 12 > buf.length) throw new CardError('The PNG is cut off.');
+    if (at + 12 > buf.length) throw new CardError(en('The PNG is cut off.'));
     const len = buf.readUInt32BE(at);
     const type = buf.subarray(at + 4, at + 8).toString('latin1');
-    if (!/^[A-Za-z]{4}$/.test(type)) throw new CardError('The PNG is damaged (a chunk has a bad name).');
-    if (len > buf.length - at - 12) throw new CardError('The PNG is damaged (a chunk runs past the end).');
+    if (!/^[A-Za-z]{4}$/.test(type)) throw new CardError(en('The PNG is damaged (a chunk has a bad name).'));
+    if (len > buf.length - at - 12) throw new CardError(en('The PNG is damaged (a chunk runs past the end).'));
     const data = buf.subarray(at + 8, at + 8 + len);
     const crc = buf.readUInt32BE(at + 8 + len);
-    if (crc32(buf.subarray(at + 4, at + 8 + len)) !== crc) throw new CardError(`The PNG is damaged (bad checksum in ${type}).`);
+    if (crc32(buf.subarray(at + 4, at + 8 + len)) !== crc) throw new CardError(enf('The PNG is damaged (bad checksum in {type}).', { type }));
     out.push({ type, data });
     at += 12 + len;
     if (type === 'IEND') break;
-    if (out.length > 20_000) throw new CardError('The PNG has too many chunks.');
+    if (out.length > 20_000) throw new CardError(en('The PNG has too many chunks.'));
   }
-  if (out[0]?.type !== 'IHDR' || out.at(-1)?.type !== 'IEND') throw new CardError('The PNG is damaged (missing header or end).');
+  if (out[0]?.type !== 'IHDR' || out.at(-1)?.type !== 'IEND') throw new CardError(en('The PNG is damaged (missing header or end).'));
   return out;
 }
 
@@ -292,20 +294,20 @@ const own = (o: unknown, k: string): unknown => (o && typeof o === 'object' && O
 
 /** Reads a card object (V1 flat, V2, V3), picking known fields only. Throws a plain-words CardError. */
 export function readCard(raw: unknown): CardData {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new CardError("This isn't a character card.");
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new CardError(en("This isn't a character card."));
   const spec = own(raw, 'spec');
   let data: unknown;
   let kind: CardData['spec'];
   if (spec === 'chara_card_v3' || spec === 'chara_card_v2') {
     data = own(raw, 'data');
     kind = spec;
-    if (!data || typeof data !== 'object') throw new CardError('This character card has no data.');
+    if (!data || typeof data !== 'object') throw new CardError(en('This character card has no data.'));
   } else if (spec === undefined && typeof own(raw, 'name') === 'string' && (own(raw, 'description') !== undefined || own(raw, 'personality') !== undefined || own(raw, 'first_mes') !== undefined)) {
     data = raw;
     kind = 'chara_card_v1';
-  } else throw new CardError(typeof spec === 'string' ? `Sara reads character cards V1, V2 and V3, not "${spec.slice(0, 40)}".` : "This isn't a character card.");
+  } else throw new CardError(typeof spec === 'string' ? enf('Sara reads character cards V1, V2 and V3, not "{spec}".', { spec: spec.slice(0, 40) }) : en("This isn't a character card."));
   const name = s(own(data, 'name'), 200).replace(/\s+/g, ' ');
-  if (!name) throw new CardError('This character card has no name.');
+  if (!name) throw new CardError(en('This character card has no name.'));
   const book = own(data, 'character_book');
   let character_book: CardData['character_book'] = null;
   if (book && typeof book === 'object') {
@@ -347,33 +349,33 @@ export function readCard(raw: unknown): CardData {
 /** A card file: a PNG with a 'ccv3' (preferred) or 'chara' chunk, or JSON. Returns the card and the PNG (its picture). */
 export function parseCardFile(buf: Buffer): { card: CardData; png?: Buffer; placeholder?: boolean } {
   if (isPng(buf)) {
-    if (buf.length > MAX_CARD_PNG) throw new CardError('The picture is too big (up to 20 MB).');
+    if (buf.length > MAX_CARD_PNG) throw new CardError(en('The picture is too big (up to 20 MB).'));
     const found = pngCardText(readPngChunks(buf));
     const b64 = found.text;
-    if (!b64) throw new CardError("This picture doesn't have a character card inside.");
+    if (!b64) throw new CardError(en("This picture doesn't have a character card inside."));
     let json: string;
     try {
       const clean = b64.trim();
       // Some writers put the JSON in as is; the standard is base64.
       json = clean.startsWith('{') ? clean : Buffer.from(clean, 'base64').toString('utf8');
     } catch {
-      throw new CardError('The character card in this picture is damaged.');
+      throw new CardError(en('The character card in this picture is damaged.'));
     }
-    if (json.length > MAX_CARD_JSON) throw new CardError('The character card is too big (up to 2 MB).');
+    if (json.length > MAX_CARD_JSON) throw new CardError(en('The character card is too big (up to 2 MB).'));
     let raw: unknown;
     try {
       raw = safeJson(json);
     } catch {
-      throw new CardError('The character card in this picture is damaged.');
+      throw new CardError(en('The character card in this picture is damaged.'));
     }
     return { card: readCard(raw), png: buf, ...(found.placeholder ? { placeholder: true } : {}) };
   }
-  if (buf.length > MAX_CARD_JSON) throw new CardError('The character card is too big (up to 2 MB).');
+  if (buf.length > MAX_CARD_JSON) throw new CardError(en('The character card is too big (up to 2 MB).'));
   let raw: unknown;
   try {
     raw = safeJson(buf.toString('utf8').replace(/^\uFEFF/, ''));
   } catch {
-    throw new CardError("This file isn't a character card (not JSON or a PNG).");
+    throw new CardError(en("This file isn't a character card (not JSON or a PNG)."));
   }
   return { card: readCard(raw) };
 }
@@ -431,8 +433,8 @@ export function checkCard(c: CardData): CardCheck {
   // The character's own age: the first age that isn't a past mention, in the main fields.
   const main = statedAges([c.description, c.personality, c.scenario].join('\n').replace(/{{char}}/gi, c.name)).filter((a) => !a.past);
   const age = main[0]?.age ?? null;
-  if (age !== null && age < 18) return no(`This character is ${age}. Companions in Sara are always adults (18 or older).`);
-  if (minorTag) return no(`This card is tagged “${minorTag}”. Companions in Sara are always adults (18 or older).`);
+  if (age !== null && age < 18) return no(`This character is ${age}. Companions in ${BRAND} are always adults (18 or older).`);
+  if (minorTag) return no(`This card is tagged “${minorTag}”. Companions in ${BRAND} are always adults (18 or older).`);
   return { age: age !== null && age <= 120 ? age : null, nsfw };
 }
 
@@ -539,7 +541,7 @@ export function cardToCharacter(c: CardData, opts: { adultOn: boolean; ownerName
     try {
       persona = validatePersona(sheet);
     } catch (err) {
-      throw new CardError(`This card's character sheet can't be used: ${(err as Error).message}.`);
+      throw new CardError(enf("This card's character sheet can't be used: {value}.", { value: (err as Error).message }));
     }
     // Explicit intimacy levels need Adult mode on this server.
     if (!opts.adultOn && persona.intimacy) delete persona.intimacy;
@@ -567,7 +569,7 @@ export function cardToCharacter(c: CardData, opts: { adultOn: boolean; ownerName
     try {
       persona = validatePersona({ name, pronouns: guessPronouns(`${c.description}\n${c.personality}`), age: check.age ?? 25, summary, background: background.slice(0, 20), personality: personality.slice(0, 20).length ? personality.slice(0, 20) : [`${name} as described on the card.`], speech: speech.slice(0, 20), boundaries: [] });
     } catch (err) {
-      throw new CardError(`This card can't become a companion: ${(err as Error).message}.`);
+      throw new CardError(enf("This card can't become a companion: {value}.", { value: (err as Error).message }));
     }
     if (check.age === null) notes.push('The card gives no age: set to 25 (change it under Name and personality).');
   }

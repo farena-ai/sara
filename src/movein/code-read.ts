@@ -14,6 +14,7 @@
 import type { Bundle } from './bundle.ts';
 import { checkHost, MANIFEST_VERSION } from '../plugins/manifest.ts';
 import { unsafeLine } from './text.ts';
+import { BRAND } from '../identity.ts';
 
 export type Intent = 'style' | 'context' | 'guard' | 'logging' | 'ritual' | 'memory' | 'integration' | 'unclear';
 export type TranslationType = 'rule' | 'guard' | 'feature' | 'left' | 'rebuild' | 'flag';
@@ -362,7 +363,7 @@ export function readCode(inp: CodeInput): CodeCard {
     intent = 'integration';
     const via = ocChannels.join(', ') || inp.name;
     summary = `${what} connected the old agent to ${via}.`;
-    tr = { type: 'rebuild', plan: { did: `Connected the old agent to ${via}.`, hosts, secrets, manifest: draftManifest(inp.name, description, hosts, secrets, ['reply.after']) }, why: 'A messaging bridge: rebuild it as a Sara plugin bridge, or use Telegram/Discord in Sara.' };
+    tr = { type: 'rebuild', plan: { did: `Connected the old agent to ${via}.`, hosts, secrets, manifest: draftManifest(inp.name, description, hosts, secrets, ['reply.after']) }, why: `A messaging bridge: rebuild it as a ${BRAND} plugin bridge, or use Telegram/Discord in ${BRAND}.` };
   } else if (STYLE.test(hay) && styleRule(hay, description) && !hosts.length) {
     intent = 'style';
     const rule = styleRule(hay, description)!;
@@ -383,7 +384,7 @@ export function readCode(inp: CodeInput): CodeCard {
     intent = 'context';
     const f = FEATURES.find(([re]) => re.test(hay));
     summary = `${what} added things to the old agent's prompt before each turn${f ? ` (${f[1].split(':')[0].toLowerCase()})` : ''}.`;
-    tr = f && !hosts.length ? { type: 'feature', feature: f[1], where: f[2], page: f[3] } : { type: 'rebuild', plan: { did: 'Added outside information to every turn.', hosts, secrets, manifest: draftManifest(inp.name, description, hosts, secrets, ['turn.before']) }, why: 'Rebuild it as a Sara plugin with a "before turn" hook.' };
+    tr = f && !hosts.length ? { type: 'feature', feature: f[1], where: f[2], page: f[3] } : { type: 'rebuild', plan: { did: 'Added outside information to every turn.', hosts, secrets, manifest: draftManifest(inp.name, description, hosts, secrets, ['turn.before']) }, why: `Rebuild it as a ${BRAND} plugin with a "before turn" hook.` };
   } else if (LOGGING.test(hay) && !secrets.length) {
     intent = 'logging';
     const notify = /notify|notification|ping me|pushover|ntfy/i.test(hay);

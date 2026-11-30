@@ -1,7 +1,7 @@
 import './env-alias.ts'; // T128: NOETREL_X also sets SARA_X, before anything reads the environment
 import { aliasHeaders } from './header-alias.ts';
 import { CalendarLinks } from './calendar-links.ts';
-import { DEFAULT_IDENTITY, gitAuthorName } from './identity.ts';
+import { BRAND, DEFAULT_IDENTITY, gitAuthorName } from './identity.ts';
 import { asyncAutoBackupTick, beginBackupShutdown } from './backup-async.ts';
 // Entry point: `node src/main.ts`. Admin flags (the `sara` command on each system wraps them):
 //   --version · --status · --doctor · --backup [file] · --restore <file> · --reset-token
@@ -398,7 +398,7 @@ if (process.argv[2]?.startsWith('--business-')) {
 if (runtimeProfile(process.env) === 'business') {
   if (process.argv.slice(2).length === 1 && process.argv[2] === '--version') {
     const i = appInfo(root);
-    console.log(`Sara ${i.version}${i.revision ? ` (${i.revision})` : ''}`);
+    console.log(`${BRAND} ${i.version}${i.revision ? ` (${i.revision})` : ''}`);
     process.exit(0);
   }
   if (process.argv.slice(2).length) throw new Error('Personal CLI commands are unavailable in the business profile.');
@@ -413,7 +413,7 @@ if (personalRestoreIndex >= 0 && process.argv[personalRestoreIndex + 1]) assertP
 // Flags that read only (nothing is created): the installers and the `sara` command use them.
 if (process.argv.includes('--version')) {
   const i = appInfo(root);
-  console.log(`Sara ${i.version}${i.revision ? ` (${i.revision})` : ''}`);
+  console.log(`${BRAND} ${i.version}${i.revision ? ` (${i.revision})` : ''}`);
   process.exit(0);
 }
 if (process.argv.includes('--tailscale-status')) {
@@ -528,7 +528,7 @@ if (process.argv.includes('--restore')) {
   }
   try {
     const r = restoreBackup(source, dataDir);
-    console.log(`Restored backup from ${r.manifest.createdAt} (Sara ${r.manifest.saraVersion}). Previous data kept in ${r.movedTo}.`);
+    console.log(`Restored backup from ${r.manifest.createdAt} (${BRAND} ${r.manifest.saraVersion}). Previous data kept in ${r.movedTo}.`);
     process.exit(0);
   } catch (err) {
     console.error(`Restore failed: ${(err as Error).message}`);

@@ -14,6 +14,7 @@ import { makePptx } from './pptx.ts';
 import { cleanSpec, DocError, type DocFormat, type DocSpec, fileName, type ImageLookup, LIMITS, MIME, type Picture } from './spec.ts';
 import { makeCsv, makeXlsx } from './xlsx.ts';
 import { defineSchema, ensureSchema } from '../db-schema.ts';
+import { enf } from '../i18n.ts';
 
 export const MAX_PICTURE_BYTES = 8 * 1024 * 1024;
 
@@ -157,15 +158,15 @@ export function makeDocument(app: AppContext, args: Record<string, unknown>, o: 
   const store = madeDocs(app);
   const baseId = Number(args.basedOn);
   const base = args.basedOn !== undefined && args.basedOn !== null && args.basedOn !== '' ? store.get(baseId) : undefined;
-  if (args.basedOn !== undefined && args.basedOn !== null && args.basedOn !== '' && !base) throw new DocError(`There is no document #${String(args.basedOn)} here.`);
-  if (base?.spec.filled) throw new DocError(`Document #${base.id} is the person's own form, filled in with fill_document; remaking it here would lose its layout. To change it, call fill_document again on the original form "${base.spec.filled.fromName}" with all the values (the corrected ones too).`);
+  if (args.basedOn !== undefined && args.basedOn !== null && args.basedOn !== '' && !base) throw new DocError(enf('There is no document #{basedOn} here.', { basedOn: String(args.basedOn) }));
+  if (base?.spec.filled) throw new DocError(enf('Document #{id} is the person\'s own form, filled in with fill_document; remaking it here would lose its layout. To change it, call fill_document again on the original form "{fromName}" with all the values (the corrected ones too).', { id: base.id, fromName: base.spec.filled.fromName }));
   if (base?.spec.edited) throw new DocError(`Document #${base.id} is a Word file kept exactly as it is (${base.spec.edited.kind === 'sign' ? 'made ready to sign' : 'filled from a template or revised with tracked changes'}); remaking it here would lose its own formatting. Change it with doc_revise (tracked changes), or doc_to_sign for the PDF.`);
   const spec = cleanSpec({ ...args, format: args.format ?? base?.format, title: args.title ?? base?.title, template: args.template ?? base?.spec.template });
   // Leftover 8: the PDF writer has Latin fonts only; refuse rather than print "?" for whole words.
   const unshown = spec.format === 'pdf' ? lettersPdfCantShow(`${spec.title}\n${spec.content}`) : [];
-  if (unshown.length) throw new DocError(`A PDF made here can't show ${unshown.slice(0, 12).map((c) => `"${c}"`).join(' ')}${unshown.length > 12 ? ` and ${unshown.length - 12} more` : ''}: its built-in fonts are Latin only, so those letters would print as "?". Make it as a Word document (format "docx") instead; Word shows every language, and Word or LibreOffice can save it as a PDF.`);
+  if (unshown.length) throw new DocError(enf('A PDF made here can\'t show {unshown}{value}: its built-in fonts are Latin only, so those letters would print as "?". Make it as a Word document (format "docx") instead; Word shows every language, and Word or LibreOffice can save it as a PDF.', { unshown: unshown.slice(0, 12).map((c) => `"${c}"`).join(' '), value: unshown.length > 12 ? ` and ${unshown.length - 12} more` : '' }));
   const data = renderDocument(spec, imagesOf(app));
-  if (data.length > LIMITS.outBytes) throw new DocError(`That document came out at ${Math.round(data.length / 1048576)} MB; documents can be up to ${LIMITS.outBytes / 1048576} MB. Use fewer or smaller pictures, or split it.`);
+  if (data.length > LIMITS.outBytes) throw new DocError(enf('That document came out at {value} MB; documents can be up to {value2} MB. Use fewer or smaller pictures, or split it.', { value: Math.round(data.length / 1048576), value2: LIMITS.outBytes / 1048576 }));
   const made = keepMade(app, { spec, data, family: base?.family, conversationId: o.conversationId, keep: o.keep });
   return { made, data, mime: MIME[spec.format] };
 }

@@ -23,6 +23,7 @@ import type { Tool } from '../src/tools/types.ts';
 import { workspaceDir } from '../src/tools/workspace.ts';
 import { UsageStore } from '../src/usage.ts';
 import { call, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const SARA_VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const START = new Date('2026-11-01T15:00:00Z');
@@ -360,7 +361,7 @@ test('goal: the loop guard carries across rounds (seeded; listed in the note); t
   const r2 = reqWith(s, 'Round 2 of 2');
   assert.match(sentText(s.app, r2), /Still blocked from earlier rounds/);
   const blockedTool = s.app.store.messages(conv.id).filter((m) => m.role === 'tool').at(-1)!;
-  assert.match(blockedTool.content, /Blocked by Sara's loop guard/, 'refused at once in round 2');
+  assert.match(blockedTool.content, new RegExp(`Blocked by ${BRAND}'s loop guard`), 'refused at once in round 2');
   // Tools paused in a round → stuck.
   const s2 = await setup(t);
   const c2 = s2.app.store.createConversation({ mode: 'coding', title: 'p' });

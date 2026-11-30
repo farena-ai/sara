@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Crisis help for your country, he and they in every language, in 3.67
+
+Crisis help now understands everyday words in six languages and gives the line for your own country. A companion who
+is he or they is spoken of that way in every language, the app is called Noetrel everywhere, and a paired Linux
+desktop can be used by her like Windows and Mac.
+
 ## Stronger coding, watches and calendar repeats, in 3.66
 
 When a check keeps failing she hands the step to your Review model, shows a bug with a failing test before fixing it,

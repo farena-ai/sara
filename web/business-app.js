@@ -299,6 +299,12 @@ async function checkOriginal() {
   restoreDraft(); await loadMessages();
   if (result.state === 'held' && screen === 'content') composerNotice(t('Spending is held because usage is uncertain. The host operator must reconcile it; retrying cannot clear the hold.'));
 }
+// T165: the crisis lines (only ever used if a message shows danger) follow this language and time zone.
+function place() {
+  let timeZone = '';
+  try { timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { timeZone = ''; }
+  return { language: document.documentElement.lang || 'en', ...(timeZone && timeZone.length <= 64 ? { timeZone } : {}) };
+}
 async function send() {
   if (!writable() || !conversation || mountedEditor !== scope() || posts.has(scope())) return;
   updateComposer();
@@ -307,7 +313,7 @@ async function send() {
   if (!message.isWellFormed() || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(message) || new TextEncoder().encode(message).length > 8192) { composerNotice(t('Shorten your message to 8 KB of text and remove unsupported control characters. Your draft is still editable.')); return; }
   saveDraft(); const id = workspace; const cid = conversation; const key = scope(); const currentDrafts = drafts; const controller = new AbortController();
   if (drafts.pending(id, cid) && !drafts.ready(id, cid)) return;
-  const payload = drafts.begin(id, cid, { text: $('draft').value, documentIds: [...$('selected-documents').querySelectorAll('input:checked')].map(x => x.value), modelPolicy: policy.policyHash, acknowledgeDisclosure: true, ...(contextPages.length ? { pageIds: contextPages.map(page => page.id) } : {}) });
+  const payload = drafts.begin(id, cid, { text: $('draft').value, documentIds: [...$('selected-documents').querySelectorAll('input:checked')].map(x => x.value), modelPolicy: policy.policyHash, acknowledgeDisclosure: true, ...place(), ...(contextPages.length ? { pageIds: contextPages.map(page => page.id) } : {}) });
   const attempt = drafts.dispatch(id, cid, payload.requestId);
   drafts.markReady(id, cid, false, payload.requestId); posts.set(key, controller); updateComposer();
   try {

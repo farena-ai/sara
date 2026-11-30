@@ -24,6 +24,7 @@ import { makeCert } from './x509-test.ts';
 import { dmEnvelope, FakeSignalCli } from './signal-cli-fake.ts';
 import { keepRoomByKey, recentLines, setRoom } from '../src/bridges/keepup.ts';
 import { makeTestPicture } from '../src/bridges/test-picture.ts';
+import { BRAND } from '../src/identity.ts';
 const SARA_PKG_VERSION: string = JSON.parse((await import('node:fs')).readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 // ------------------------------------------------------------------ helpers
@@ -313,7 +314,7 @@ test('broker TLS: Sara does STARTTLS on 587 herself (the server never sees AUTH 
   assert.deepEqual(plainSeen, ['EHLO sara.localdomain', 'STARTTLS'], 'before TLS the server only saw EHLO and STARTTLS (never AUTH)');
   ps.write({ socket: String(r.socket), data: Buffer.from('AUTH PLAIN x\r\n').toString('base64') });
   assert.ok(await until(() => tlsSeen.join('').includes('AUTH PLAIN')), 'AUTH arrived only over TLS');
-  assert.ok(logs.some((l) => /STARTTLS by Sara/.test(l)));
+  assert.ok(logs.some((l) => new RegExp(`STARTTLS by ${BRAND}`).test(l)));
   ps.dispose();
   // A certificate for another host name: the handshake fails and nothing is relayed.
   const other = sockets(pub, { daemon: 'other.test' }, { lookup, ca: ca.pem });
@@ -390,7 +391,7 @@ test('builtin: Signal comes with Sara, installs only through the normal review c
   await assert.rejects(r.pm.approve(review.id), /trust/);
   await r.pm.approve(review.id, { trust: true });
   assert.equal(r.pm.processOf('signal', 'main'), undefined, 'installed, not running');
-  assert.throws(() => r.pm.stageBuiltin('../etc'), /No such plugin comes with Sara/);
+  assert.throws(() => r.pm.stageBuiltin('../etc'), new RegExp(`No such plugin comes with ${BRAND}`));
   assert.ok(r.pm.builtinList().find((x) => x.id === 'signal')!.installed);
   // The plugins/signal helper is the same file as the main helper (test/phase98 keeps the others).
   assert.equal(readFileSync(join(ROOT, 'plugins', 'signal', 'sara-plugin.mjs'), 'utf8'), readFileSync(join(ROOT, 'examples', 'plugins', 'sara-plugin.mjs'), 'utf8'));

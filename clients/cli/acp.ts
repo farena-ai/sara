@@ -15,7 +15,7 @@ import { lstat, readdir, readFile, stat } from 'node:fs/promises';
 import { platform } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
-import { ApiError, Client, configDir, findProfile, loadConfig, login, sseEvents, VERSION, type Io } from './sara.ts';
+import { ApiError, CLI_BRAND, Client, configDir, findProfile, loadConfig, login, sseEvents, VERSION, type Io } from './sara.ts';
 
 export const PROTOCOL_VERSION = 1;
 const MAX_READ = 200_000;
@@ -50,7 +50,7 @@ export class AcpError extends Error {
     this.data = data;
   }
 }
-const authRequired = () => new AcpError(-32000, 'Authentication required: sign in to Sara first (run "sara-chat acp login <address>" in a terminal).');
+const authRequired = () => new AcpError(-32000, `Authentication required: sign in to ${CLI_BRAND} first (run "sara-chat acp login <address>" in a terminal).`);
 
 /** A path inside the session folder (relative or absolute), or a plain-words error. */
 export function insideFolder(root: string, p: string): { abs: string; rel: string } {
@@ -216,8 +216,8 @@ export class AcpAgent {
         const info = (p.clientInfo ?? {}) as Json;
         this.#editor = String(info.title ?? info.name ?? 'Editor').replace(/[\u0000-\u001f]/g, '').slice(0, 40) || 'Editor';
         const login = this.#caps.authTerminal
-          ? { id: 'sara-login', name: 'Sign in to Sara', description: 'Shows a code to approve in Sara (Settings → Devices and sign-in).', type: 'terminal', args: ['login'] }
-          : { id: 'sara-login', name: 'Sign in to Sara', description: 'In a terminal run: sara-chat acp login https://your-sara-address, approve the code in Sara, then start a new thread.' };
+          ? { id: 'sara-login', name: `Sign in to ${CLI_BRAND}`, description: `Shows a code to approve in ${CLI_BRAND} (Settings → Devices and sign-in).`, type: 'terminal', args: ['login'] }
+          : { id: 'sara-login', name: `Sign in to ${CLI_BRAND}`, description: `In a terminal run: sara-chat acp login https://your-server-address, approve the code in ${CLI_BRAND}, then start a new thread.` };
         return {
           protocolVersion: PROTOCOL_VERSION,
           agentCapabilities: { loadSession: true, promptCapabilities: { image: false, audio: false, embeddedContext: true }, mcpCapabilities: { http: false, sse: false }, sessionCapabilities: { close: {} } },
@@ -577,7 +577,7 @@ export async function runAcp(argv: string[], env: NodeJS.ProcessEnv = process.en
   if (words[0] === 'login') {
     const rl = createInterface({ input: process.stdin, output: process.stderr });
     const ask = (q: string) => new Promise<string | undefined>((r) => rl.question(q, (a) => r(a)));
-    const address = words[1] ?? server ?? (findProfile(loadConfig(configDir(env)))?.url ? undefined : (await ask("Sara's address (like https://sara.example.com): "))?.trim());
+    const address = words[1] ?? server ?? (findProfile(loadConfig(configDir(env)))?.url ? undefined : (await ask(`Your ${CLI_BRAND} server's address (like https://sara.example.com): `))?.trim());
     const io: Io = { out: (s) => void process.stderr.write(s), err: (s) => void process.stderr.write(s), color: Boolean(process.stderr.isTTY), ask };
     try {
       return await login(address || undefined, io, configDir(env), { name: 'Editor (sara acp)' });

@@ -8,6 +8,7 @@
 // Everything the server sends is set as text: no card text ever becomes markup.
 import { currentIdentity, serverText, t } from './naming.js';
 import { icon } from './icons.js';
+import { dateChip } from './date-chip.js';
 import { proposalCard } from './proposal-card.js';
 import { emptyState } from './tidy.js';
 
@@ -769,6 +770,7 @@ function fillDetail(c, fresh) {
   if (fresh || document.activeElement !== $('#cd-title')) $('#cd-title').value = c.title;
   if (fresh || document.activeElement !== $('#cd-notes')) $('#cd-notes').value = c.notes;
   $('#cd-due').value = c.dueAt ? new Date(c.dueAt).toLocaleDateString('en-CA') : '';
+  cdDueChip?.sync();
   $('#cd-repeat').value = c.repeat ?? 'none';
   $('#cd-repeat').disabled = isShared();
   // Move to…: the board's columns, this card's selected.
@@ -1168,9 +1170,12 @@ export async function openCardOnBoard(boardId, ref) {
   openDetail(String(ref), true);
 }
 
+let cdDueChip = null;
 export function initBoard(c) {
   ctx = c;
   if (!$('#bd-cols')) return;
+  // T159 (E2, V7): the card's due date as the same chip as the Planner's to-do field.
+  cdDueChip = dateChip($('#cd-due'), t);
   $('#bd-board').addEventListener('change', async () => {
     st.boardId = $('#bd-board').value;
     localStorage.setItem(BOARD_KEY, String(st.boardId));

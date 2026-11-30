@@ -21,6 +21,7 @@ import { createSaraServer } from '../src/server.ts';
 import { createComputerTools, NO_COMPUTER } from '../src/tools/computer.ts';
 import { connectWebSocket } from '../src/ws.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const lan = Object.values(networkInterfaces())
   .flat()
@@ -144,7 +145,7 @@ test('a web server in front of Sara that drops the WebSocket upgrade: 426 to the
   const plain = await call('/api/hands', { at: proxyBase, headers: { authorization: `Bearer ${handsToken}` } });
   assert.equal(plain.status, 426);
   assert.equal(plain.json.code, 'proxy_no_websocket');
-  assert.match(plain.json.error, /web server in front of this Sara/);
+  assert.match(plain.json.error, new RegExp(`web server in front of this ${BRAND} server`));
   // A made-up hands token learns nothing (the usual sign-in answer).
   assert.equal((await call('/api/hands', { at: proxyBase, headers: { authorization: 'Bearer sara_hands.nope.nope' } })).status, 401);
   const dev = hub.devices().find((d) => d.id === handsId)!;
@@ -169,7 +170,7 @@ test('no computer: pc_devices says how to connect the app you already have, and 
   hub.forgetMissing();
   const said = await pcDevices();
   assert.ok(said.startsWith(NO_COMPUTER));
-  assert.match(said, /If the owner already has the Sara app on that computer: open it there, check it is signed in to this Sara, then Settings → Computer use → switch on "Let Sara use this computer"/);
+  assert.match(said, new RegExp(`If the owner already has the ${BRAND} app on that computer: open it there, check it is signed in to this Sara, then Settings → Computer use → switch on "Let Sara use this computer"`));
   assert.match(said, /Connected: Sara can use this computer/);
   assert.deepEqual(cardFor({ name: 'pc_devices', args: {}, output: said, status: 'ok' } as never), { kind: 'hands-install', url: 'https://github.com/farena-ai/sara/releases/latest' });
   const cards = readFileSync(join(ROOT, 'web/result-cards.js'), 'utf8');

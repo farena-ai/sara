@@ -6,6 +6,7 @@
 import type { AppContext } from '../chat.ts';
 import { buildDiagnostics, fileTicket, ticketBlocked, type DiagStep } from '../hub.ts';
 import type { Tool } from './types.ts';
+import { BRAND } from '../identity.ts';
 
 export const REPORT_PROBLEM = 'report_problem';
 
@@ -33,7 +34,7 @@ interface Draft { title: string; body: string; error?: string }
 function draftOf(app: AppContext, args: Record<string, unknown>, conversationId: string | undefined): Draft {
   const clean = (v: unknown, max: number) => String(v ?? '').replace(/\r\n/g, '\n').trim().slice(0, max);
   const error = args.include_last_error === false ? undefined : lastTurnError(app, conversationId);
-  const title = clean(args.title, 120).replace(/\s+/g, ' ') || (error ? error.split('\n')[0].slice(0, 120) : 'A problem in Sara');
+  const title = clean(args.title, 120).replace(/\s+/g, ' ') || (error ? error.split('\n')[0].slice(0, 120) : `A problem in ${BRAND}`);
   const body = clean(args.what_happened, 4000) || title;
   return { title, body, ...(error ? { error } : {}) };
 }

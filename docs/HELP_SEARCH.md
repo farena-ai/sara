@@ -3,7 +3,7 @@
 Type a word or a question and Sara's help answers from what it already knows: every **How do I…?**
 answer, every setting and its tip, every section of the guide and the user docs. It works in English,
 Spanish, French, German, Brazilian Portuguese and Italian, and nothing leaves your server: the search
-runs in your browser over an index that ships with Sara.
+runs in your browser over an index that ships with Noetrel.
 
 ## Where to find it
 

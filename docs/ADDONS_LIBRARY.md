@@ -11,7 +11,7 @@ A tool server that needs a program Sara's computer lacks (Chrome, uv, Docker, No
 
 ## What Sara shows today
 
-Every entry in the library appears in Sara once, in the place it can actually be used:
+Every entry in the library appears in Noetrel once, in the place it can actually be used:
 
 | Where in Settings | What you find there | Count |
 |---|---|---|

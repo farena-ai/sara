@@ -1,6 +1,6 @@
 # Code changes: Sara fixes her own code (self-repair level 3)
 
-When something in Sara is broken and settings or a repair can't fix it, she can change her own code.
+When something in Noetrel is broken and settings or a repair can't fix it, she can change her own code.
 She does it carefully: in a separate copy, tested, shown to you on one card, and only after you press
 **Approve**. If she doesn't start properly afterwards, she goes back to the files she had by herself.
 
@@ -61,7 +61,7 @@ the same way `sudo sara update` does:
    `<name>-updater` unit already watches. She never gets admin rights.
 3. The helper (root) reads the request and patch as her user (so a link can't make root read anything
    else), then checks everything again with **its own copy of the rules** from the root-owned source
-   checkout: the request is for this Sara only, it carries an approval id, the patch is the one that
+   checkout: the request is for this Noetrel server only, it carries an approval id, the patch is the one that
    was approved, no protected path, no test weakening, no path outside the folders the installer
    copies. It never runs a command from the request.
 4. It keeps a copy of the files it changes, applies the change to `/opt/<name>`, restarts her and waits

@@ -1214,6 +1214,11 @@ Protocol references: [D-Bus specification](https://dbus.freedesktop.org/doc/dbus
 [AT-SPI Accessible](https://gnome.pages.gitlab.gnome.org/at-spi2-core/devel-docs/doc-org.a11y.atspi.Accessible.html),
 and [Secret Service](https://specifications.freedesktop.org/secret-service/latest/).
 
+**T162 (2026-11-30): Linux whole screen.** `noetrel hands --desktop` adds the desktop ops through
+`desktop/linux/desktop.ts` (xdotool + ImageMagick on X11; grim or the portal's Screenshot + ydotool on Wayland),
+with the CU5/CU6 rules above and the terminal as the local approval surface. See docs/desktop.md and the C31
+line in docs/ROADMAP_AFTER_3.42.md for what is left (no RemoteDesktop portal, no global hotkey, no keep-awake).
+
 **CU8 qualification (2026-10-31).** Linux browser conformance: **80/80 applicable checks**, against
 `LinuxHands` on a throwaway scratch server with Chrome headless shell (test-only root sandbox exception).
 Positive native save-dialog and manager unlock/fill checks were not run without their local drivers;

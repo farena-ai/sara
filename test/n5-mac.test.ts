@@ -17,6 +17,7 @@ import { createComputerTools } from '../src/tools/computer.ts';
 import { createPcRunTools } from '../src/tools/pc-run.ts';
 import type { ToolContext } from '../src/tools/types.ts';
 import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const cleanups: (() => Promise<void> | void)[] = [];
 after(async () => {
@@ -162,11 +163,11 @@ test('an older Mac app (no tabs, files or commands) is told to update, like an o
   const old = macOps().filter((o) => !['d.tabs', 'd.tabswitch', 'f.list', 'f.read', 'c.run', 'c.open'].includes(o));
   await mac(e, { ops: old, app: 'Sara for Mac 3.5.0' });
   const out = await call(e, 'pc_devices', {});
-  assert.match(out, /this Sara app is older \(Sara for Mac 3\.5\.0\): to let you see every open tab of their own browsers and read their files, the owner needs to update the Sara app/);
+  assert.match(out, new RegExp(String.raw`this ${BRAND} app is older \(Sara for Mac 3\.5\.0\): to let you see every open tab of their own browsers and read their files, the owner needs to update the ${BRAND} app`));
   const run = await call(e, 'pc_run', { command: 'ls' });
-  assert.match(run, /The Sara app on Ali MacBook is older and can't run commands yet\. Tell the owner to update the Sara app/);
+  assert.match(run, new RegExp(String.raw`The ${BRAND} app on Ali MacBook is older and can't run commands yet\. Tell the owner to update the ${BRAND} app`));
   const files = await call(e, 'pc_files', { folder: 'documents' });
-  assert.match(files, /can't read the owner's files yet\. Tell the owner to update the Sara app/);
+  assert.match(files, new RegExp(String.raw`can't read the owner's files yet\. Tell the owner to update the ${BRAND} app`));
 });
 
 test('pc_run on a Mac runs zsh (whatever shell was asked), shown as zsh on the Mac\'s card', async () => {

@@ -4,6 +4,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { en } from './i18n.ts';
+import { BRAND } from './identity.ts';
 
 /** A friendly name for the operating system ("Windows", "macOS", "Linux"). */
 export function systemName(platform: NodeJS.Platform = process.platform): string {
@@ -63,7 +64,7 @@ export function adminHelp(o: HintEnv = {}): AdminHelp {
     : installed
       ? platform === 'linux'
         ? 'sudo sara update'
-        : `download the newest Sara installer for ${systemName(platform)} and run it (sara update opens the page)`
+        : `download the newest ${BRAND} installer for ${systemName(platform)} and run it (sara update opens the page)`
       : 'git pull, then start her again';
   const where = docker
     ? 'on the server, in the folder with docker-compose.yml'

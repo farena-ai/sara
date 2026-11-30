@@ -20,7 +20,8 @@ import type { OwnerAuth } from './auth.ts';
 import type { AppContext, ChatEvent, OutsidePolicy } from './chat.ts';
 import { KeyLimiter } from './other-apps.ts';
 import { BRAND } from './identity.ts';
-import { CRISIS_RESOURCES, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
+import { MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
+import { crisisLines } from './crisis-lines.ts';
 import { SECURITY_HEADERS } from './http.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
@@ -1178,6 +1179,8 @@ export class A2AServer {
     let toolsAfterText = false;
     let error = '';
     let crisis = false;
+    // T165: the lines for where the owner is, in the app language (src/crisis-lines.ts), as in her own chat.
+    let crisisText = '';
     const flush = (last: boolean) => {
       if (!pending && !last) return;
       const chunk = pending;
@@ -1199,7 +1202,8 @@ export class A2AServer {
         (ev: ChatEvent) => {
           if (ev.type === 'notice' && ev.kind === 'crisis') {
             crisis = true;
-            pending += `${CRISIS_RESOURCES}\n\n`;
+            crisisText = ev.text || crisisLines(app.settings.get());
+            pending += `${crisisText}\n\n`;
           } else if (ev.type === 'token') {
             step += ev.text;
             reply += ev.text;
@@ -1251,9 +1255,9 @@ export class A2AServer {
       pending = '';
       sent = '';
       first = true;
-      pending = `${firstOfContext ? `${disclosureLine(name, s.operator, s.showName)}\n\n` : ''}${crisis ? `${CRISIS_RESOURCES}\n\n` : ''}${finalText}`;
+      pending = `${firstOfContext ? `${disclosureLine(name, s.operator, s.showName)}\n\n` : ''}${crisis ? `${crisisText}\n\n` : ''}${finalText}`;
     }
-    const full = `${firstOfContext ? `${disclosureLine(name, s.operator, s.showName)}\n\n` : ''}${crisis ? `${CRISIS_RESOURCES}\n\n` : ''}${finalText}`;
+    const full = `${firstOfContext ? `${disclosureLine(name, s.operator, s.showName)}\n\n` : ''}${crisis ? `${crisisText}\n\n` : ''}${finalText}`;
     const cur = this.store.task(t.id)!;
     if (live.canceled) {
       if (finalText) this.store.putArtifact(t.id, { artifactId, name: 'Answer (stopped)', parts: [{ text: full }], metadata: aiMeta(name, s.operator) });

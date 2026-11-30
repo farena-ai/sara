@@ -18,6 +18,7 @@ import { SESSION_TOOLS } from './session-continuity-tools.ts';
 import { SCENE_CANON_TOOL } from './shared-scenes-tools.ts';
 import { sceneCanonPreview } from './shared-scenes-policy.ts';
 import { policy } from './policy-profile.ts';
+import { accountIntentBoost, ACCOUNT_FAMILY_SHAPES, ACCOUNT_FAMILY_WORDS, CALENDAR_ON_TIME, CALENDAR_TIME, CALENDAR_WHEN, mailCopyToDrop } from './lean-accounts.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Settings (owner-only; `lean` in OWNER_SETTINGS), §3.3
@@ -242,23 +243,22 @@ export function familyOf(tool: Pick<Tool, 'spec' | 'source'> & { family?: string
   return { id: name, label: name.replace(/_/g, ' '), kind: 'cold' };
 }
 
-const sizeCache = new Map<string, number>();
+// T166: kept per spec object, so a turn no longer turns every schema into JSON to find its size. A spec
+// counts as the same while its name, description and parameters object are the same (a tool that builds
+// a new spec, or changes one of these, is counted again); McpManager clears all of it when a list changes.
+let sizeCache = new WeakMap<ToolSpec, { name: string; description: string; parameters: unknown; n: number }>();
 /** Estimated tokens of a tool's schema: ceil(JSON chars / 4) (Sara's unit; no tokenizer). */
 export function specTokens(tool: { spec: ToolSpec }): number {
-  const json = JSON.stringify(tool.spec);
-  const key = `${tool.spec.name}\u0000${json.length}`;
-  let n = sizeCache.get(key);
-  if (n === undefined) {
-    n = Math.ceil(json.length / 4);
-    if (sizeCache.size > 5000) sizeCache.clear();
-    sizeCache.set(key, n);
-  }
+  const spec = tool.spec;
+  const hit = sizeCache.get(spec);
+  if (hit && hit.name === spec.name && hit.description === spec.description && hit.parameters === spec.parameters) return hit.n;
+  const n = Math.ceil(JSON.stringify(spec).length / 4);
+  sizeCache.set(spec, { name: spec.name, description: spec.description, parameters: spec.parameters, n });
   return n;
 }
-/** McpManager.start: a server's list changed. */
-export function clearSizes(prefix?: string): void {
-  if (!prefix) return sizeCache.clear();
-  for (const k of sizeCache.keys()) if (k.startsWith(prefix)) sizeCache.delete(k);
+/** McpManager.start: a server's list changed (the prefix is kept for callers; every size is counted again). */
+export function clearSizes(_prefix?: string): void {
+  sizeCache = new WeakMap();
 }
 export const tokensOf = (tools: { spec: ToolSpec }[]): number => tools.reduce((n, t) => n + specTokens(t), 0);
 
@@ -290,13 +290,13 @@ export const CHECKUP_REF = /#\s?\d{1,2}\b|\bs\d{1,2}\b|\b(?:number|suggestion|nu
 // ---------------------------------------------------------------------------------------------
 
 export const FAMILY_WORDS: Readonly<Record<string, readonly string[]>> = {
-  github: ['github', 'issue', 'issues', 'pull request', 'pull requests', 'repo', 'repository', 'repositorio', 'depot', 'depot git', 'demande de tirage', 'ticket', 'probleme github', 'incidencia', 'solicitud de extraccion', 'problema', 'repositorium', 'repository', 'pr'],
+  github: ['github', 'issue', 'issues', 'pull request', 'pull requests', 'repo', 'repository', 'repositorio', 'depot', 'depot git', 'demande de tirage', 'ticket', 'probleme github', 'incidencia', 'solicitud de extraccion', 'problema', 'repositorium', 'repository', 'pr', ...ACCOUNT_FAMILY_WORDS.github!],
   browser: ['browser', 'click', 'screenshot', 'web page', 'navegador', 'clic', 'captura', 'navigateur', 'cliquer', 'capture d ecran', 'klicken', 'bildschirmfoto', 'navegador', 'clicar', 'captura de tela', 'clicca', 'schermata', 'pagina web', 'webseite'],
   notebook: ['notebook', 'notebooks', 'ipynb', 'jupyter'],
   ssh: ['ssh', 'server', 'servers', 'servidor', 'servidores', 'serveur', 'serveurs', 'servidor', 'server remoto'],
   board: ['board', 'card', 'cards', 'kanban', 'tablero', 'tarjeta', 'tableau', 'carte', 'tafel', 'karte', 'quadro', 'cartao', 'bacheca', 'scheda'],
-  google: ['email', 'emails', 'gmail', 'calendar', 'inbox', 'correo', 'calendario', 'courriel', 'calendrier', 'agenda google', 'outlook', 'hotmail', 'yahoo', 'icloud', 'e mail', 'kalender', 'posteingang', 'caixa de entrada', 'posta'],
-  home: ['home assistant', 'lights', 'light', 'thermostat', 'luces', 'lumiere', 'lumieres', 'licht', 'lichter', 'luzes', 'luci', 'termostato', 'unlock', 'lock the', 'front door', 'garage door', 'cerradura', 'serrure', 'turschloss', 'fechadura', 'serratura'],
+  google: ['email', 'emails', 'gmail', 'calendar', 'inbox', 'correo', 'calendario', 'courriel', 'calendrier', 'agenda google', 'outlook', 'hotmail', 'yahoo', 'icloud', 'e mail', 'kalender', 'posteingang', 'caixa de entrada', 'posta', ...ACCOUNT_FAMILY_WORDS.google!],
+  home: ['home assistant', 'lights', 'light', 'thermostat', 'luces', 'lumiere', 'lumieres', 'licht', 'lichter', 'luzes', 'luci', 'termostato', 'unlock', 'lock the', 'front door', 'garage door', 'cerradura', 'serrure', 'turschloss', 'fechadura', 'serratura', ...ACCOUNT_FAMILY_WORDS.home!],
   // "look at my browser tabs" means the owner's own computer (computer use), not her testing browser on the server.
   computer: ['web form', 'this form', 'form on this page', 'form in my browser', 'sign up form', 'signup form', 'check in my browser', 'in my browser', 'my details', 'my computer', 'my pc', 'desktop', 'mi ordenador', 'mi computadora', 'mon ordinateur', 'mein computer', 'meu computador', 'il mio computer', 'computer use', 'my laptop', 'my mac', 'my screen', 'my browser', 'my tabs', 'browser tabs', 'open tabs', 'my windows', 'mi navegador', 'mis pestanas', 'mi pantalla', 'mon navigateur', 'mes onglets', 'mon ecran', 'mein browser', 'meine tabs', 'mein bildschirm', 'meu navegador', 'minhas abas', 'minha tela', 'il mio browser', 'le mie schede', 'il mio schermo',
     // 3.4.x: the owner's own open things and files on that computer (pc_my_tabs, pc_files).
@@ -643,12 +643,14 @@ const STATUS_NAME = /stat|health|status|system/;
 /** A family's tools in the order to offer them: what his words name, read-only before ask, installers last. */
 export function rankFamily(members: Tool[], text: string, permission?: (name: string) => string): string[] {
   const hit = new Map(searchTools(members, text).map((h) => [h.tool.spec.name, h.score]));
+  const folded = fold(text).replace(/[^\p{L}\p{N}@]+/gu, ' ');
   const status = STATUS_INTENT.test(fold(text));
   const score = (t: Tool): number => {
     const short = t.spec.name.replace(/^mcp_[^_]+_/, '');
     let s = hit.get(t.spec.name) ?? 0;
     if ((permission?.(t.spec.name) ?? t.defaultPermission) === 'auto') s += 4;
     if (RISKY_TOOL.test(short)) s -= 4;
+    s += accountIntentBoost(short, folded);
     if (status && STATUS_NAME.test(short)) s += 8;
     else if (status && STATUS_NAME.test(fold((t.spec.description ?? '').slice(0, 200)))) s += 2;
     return s;
@@ -856,10 +858,17 @@ export function leanFor(set: LeanSettings['tools'], eligible: Tool[], input: Lea
     }
   }
   for (const [fam, list] of Object.entries(FAMILY_WORDS)) if (list.some((p) => hasPhrase(plain, p))) famAsked.add(fam);
+  // T165: everyday asks as shapes ("has the school sent anything", "reply to Maria's note"), src/lean-accounts.ts.
+  for (const [fam, shapes] of Object.entries(ACCOUNT_FAMILY_SHAPES)) if (shapes.some((re) => re.test(plain))) famAsked.add(fam);
   if (DO_WORDS.test(plain) && (PC_THINGS.test(plain) || CHECKUP_REF.test(fold(input.text)))) famAsked.add('computer');
   tt.add(asked, 'asked');
+  // T157: a day or a time brings the connected calendar's two tools (src/lean-accounts.ts).
+  if (CALENDAR_TIME.test(plain) || CALENDAR_WHEN.test(plain)) tt.add(CALENDAR_ON_TIME.filter((n) => names.has(n)), 'asked');
   for (const fam of famAsked) {
-    const members = eligible.filter((t) => familyOf(t).id === fam || (fam === 'github' && familyOf(t).id === 'mcp:github') || (fam === 'browser' && familyOf(t).id === 'mcp:playwright'));
+    const all = eligible.filter((t) => familyOf(t).id === fam || (fam === 'github' && familyOf(t).id === 'mcp:github') || (fam === 'browser' && familyOf(t).id === 'mcp:playwright'));
+    // T165: two mailboxes: one copy (gmail_* or mail_*) of each mail tool takes a place, not both.
+    const twin = mailCopyToDrop(all.map((t) => t.spec.name), plain);
+    const members = twin.size ? all.filter((t) => !twin.has(t.spec.name)) : all;
     if (!members.length) continue;
     if (members.length <= 12) tt.add(members.map((t) => t.spec.name), 'asked');
     else tt.add(rankFamily(members, input.text, input.permission).slice(0, 12), 'asked');

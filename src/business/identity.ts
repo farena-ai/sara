@@ -10,6 +10,7 @@ import { FirstClaim } from '../claim.ts';
 import type { BusinessProfile } from './profile.ts';
 import { BUSINESS_UUID, type BusinessIdentity, type BusinessPrincipal } from './types.ts';
 import { newChallenge, verifyAssertion, verifyRegistration } from '../webauthn.ts';
+import { BRAND } from '../identity.ts';
 
 export interface IdentityDirectory {
   get(id: string): BusinessIdentity | undefined;
@@ -230,7 +231,7 @@ export class BusinessAuth {
     const keys = identity ? this.#auth(identity)?.passkeys() ?? [] : [];
     const rpId = new URL(origin).hostname;
     return kind === 'register'
-      ? { challenge, rp: { id: rpId, name: 'Sara Business' }, user: { id: Buffer.from(identity!.id).toString('base64url'), name: identity!.name, displayName: identity!.name }, pubKeyCredParams: [-7, -257, -8].map(alg => ({ type: 'public-key', alg })), authenticatorSelection: { userVerification: 'required', residentKey: 'required' }, attestation: 'none', timeout: 120_000, excludeCredentials: keys.map(k => ({ id: k.id, type: 'public-key' })) }
+      ? { challenge, rp: { id: rpId, name: `${BRAND} Business` }, user: { id: Buffer.from(identity!.id).toString('base64url'), name: identity!.name, displayName: identity!.name }, pubKeyCredParams: [-7, -257, -8].map(alg => ({ type: 'public-key', alg })), authenticatorSelection: { userVerification: 'required', residentKey: 'required' }, attestation: 'none', timeout: 120_000, excludeCredentials: keys.map(k => ({ id: k.id, type: 'public-key' })) }
       : { challenge, rpId, userVerification: 'required', timeout: 120_000, allowCredentials: keys.map(k => ({ id: k.id, type: 'public-key' })) };
   }
   finish(kind: 'register' | 'login', challenge: string, response: unknown, origin: string, principal?: BusinessPrincipal): BusinessSession | undefined {

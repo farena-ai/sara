@@ -26,7 +26,8 @@ import { dayStartUtc, parseWhen, zonedParts, zonedToUtc } from './planner.ts';
 import type { ChatMessage } from './providers/types.ts';
 import { checkClaims } from './receipts.ts';
 import { sharedWithApps } from './recall.ts';
-import { CRISIS_RESOURCES, detectMinorSexualContent, disclosureDue, disclosureText, isWorkChannel } from './safety.ts';
+import { detectMinorSexualContent, disclosureDue, disclosureText, isWorkChannel } from './safety.ts';
+import { crisisLines } from './crisis-lines.ts';
 import type { Conversation, StoredMessage } from './store.ts';
 import type { Tool } from './tools/types.ts';
 import { ToolError } from './tools/types.ts';
@@ -1337,8 +1338,8 @@ export class Agenda {
     const msg = app.store.addMessage(conv.id, 'assistant', app.redactor.redact(text), meta);
     if (crisisAt) {
       this.store.setState('crisis-checkin', crisisAt);
-      const c = app.store.addMessage(conv.id, 'notice', `crisis:${CRISIS_RESOURCES}`);
-      app.events?.publish({ type: 'message', conversationId: conv.id, message: { ...c, content: CRISIS_RESOURCES, meta: { kind: 'crisis' } }, reason: 'proactive' });
+      const c = app.store.addMessage(conv.id, 'notice', `crisis:${crisisLines(s)}`);
+      app.events?.publish({ type: 'message', conversationId: conv.id, message: { ...c, content: crisisLines(s), meta: { kind: 'crisis' } }, reason: 'proactive' });
     }
     if (item) this.store.patchItem(item.id, { status: 'sent', messageId: msg.id, sentConversation: conv.id,
       sentDialogueEpoch: item.kind === 'follow-up' ? app.store.getConversation(conv.id)?.dialogueEpoch ?? null : null,

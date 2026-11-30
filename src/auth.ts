@@ -10,6 +10,7 @@ import { StartupError } from './settings.ts';
 import { newTotpSecret, otpauthUrl, verifyTotp } from './totp.ts';
 import type { StoredPasskey } from './webauthn.ts';
 import type { RecoveryData } from './recovery.ts';
+import { BRAND } from './identity.ts';
 
 const FILE = 'owner.json';
 /** The last owner file that was saved whole: used if owner.json is ever found damaged. */
@@ -129,7 +130,7 @@ export const HANDS_TOKEN_PREFIX = 'sara_hands.';
 /** "Chrome on Windows", "Safari on iPhone"… from a User-Agent header. */
 export function deviceLabel(ua = ''): string {
   const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
-  const browser = /\bSaraPhone\/\d/.test(ua) ? 'Sara app' : /\bSaraDesktop\/\d/.test(ua) ? 'Sara app' : /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /curl|node|python/i.test(ua) ? 'Script' : 'Browser';
+  const browser = /\bSaraPhone\/\d/.test(ua) ? `${BRAND} app` : /\bSaraDesktop\/\d/.test(ua) ? `${BRAND} app` : /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /curl|node|python/i.test(ua) ? 'Script' : 'Browser';
   return os ? `${browser} on ${os}` : browser;
 }
 

@@ -815,7 +815,7 @@ function openItem(x) {
   const box = el('div', `cal-detail k-${x.kind}`);
   const kind = el('p', 'cal-dkind');
   kind.append(el('i', 'cal-swatch'), el('span', '', kindOne(x.kind)));
-  if (x.recurring) kind.append(el('span', 'cal-pill', t('Repeats')));
+  if (x.recurring && !(x.repeat && x.repeat !== 'none')) kind.append(el('span', 'cal-pill', t('Repeats')));
   if (x.repeat && x.repeat !== 'none') kind.append(el('span', 'cal-pill', { daily: t('Every day'), weekdays: t('Every weekday'), weekly: t('Every week'), monthly: t('Every month'), yearly: t('Every year'), once: t('Once') }[x.repeat] ?? x.repeat));
   if (x.done) kind.append(el('span', 'cal-pill', x.kind === 'bill' ? t('Paid') : t('Done')));
   if (x.overdue) kind.append(el('span', 'cal-pill is-late', t('Overdue')));
@@ -845,7 +845,8 @@ function openItem(x) {
   if (x.series) box.append(el('p', 'muted small cal-ro', t('This is a later time of something that repeats. Change the first one to change them all.')));
   const acts = el('p', 'actions-left cal-dacts');
   const can = x.can ?? {};
-  if (can.done) acts.append(btn('small', t('Mark done'), () => act(() => ctx.api(`/tasks/${x.ref}`, { method: 'PATCH', body: { status: 'done' } }), t('Done: {what}', { what: x.title }))));
+  // T159: on a repeating to-do, Mark done ticks off this time only.
+  if (can.done) acts.append(btn('small', t('Mark done'), () => act(() => ctx.api(`/tasks/${x.ref}`, { method: 'PATCH', body: { status: 'done', ...(x.recurring ? { occ: x.occ, scope: 'one' } : {}) } }), t('Done: {what}', { what: x.title }))));
   if (x.kind === 'task' && x.done && !x.series) acts.append(btn('ghost small', t('Not done yet'), () => act(() => ctx.api(`/tasks/${x.ref}`, { method: 'PATCH', body: { status: 'open' } }), t('Back on your list: {what}', { what: x.title }))));
   if (can.paid) acts.append(btn('small', t('Paid'), () => act(() => ctx.api(`/money/bills/${x.ref}/paid`, { method: 'POST', body: {} }), t('Marked paid: {what}', { what: x.title }))));
   if (can.edit) acts.append(btn('ghost small', t('Edit'), () => openAdd({ item: x })));
@@ -858,12 +859,12 @@ function openItem(x) {
   openSheet(x.title, box);
 }
 
-// ---------- one time of a repeating event (T150) ----------
+// ---------- one time of a repeating event (T150), to-do or reminder (T159) ----------
 
-/** "Only this one / This and later ones / All of them" for an event that repeats; value() gives the scope. */
-function scopeField() {
+/** "Only this one / This and later ones / All of them" for something that repeats; value() gives the scope. */
+function scopeField(kind = 'event') {
   const box = el('fieldset', 'cal-scope');
-  box.append(el('legend', '', t('This event repeats. Change:')));
+  box.append(el('legend', '', kind === 'event' ? t('This event repeats. Change:') : t('This repeats. Change:')));
   const name = `cal-scope-${++st.seq}`;
   for (const [v, w] of [['one', t('Only this one')], ['following', t('This and later ones')], ['all', t('All of them')]]) {
     const l = el('label', 'row cal-check');
@@ -880,7 +881,7 @@ function scopeField() {
 /** After a drag or Move on a repeating event: which times move (Cancel leaves it). */
 function askScope(x, run) {
   const box = el('div', 'cal-confirm');
-  box.append(el('p', '', t('This event repeats. Which times should move?')));
+  box.append(el('p', '', x.kind === 'event' ? t('This event repeats. Which times should move?') : t('This repeats. Which times should move?')));
   const acts = el('p', 'actions-left cal-dacts');
   acts.append(
     btn('', t('Only this one'), () => (closeSheet(), run('one'))),
@@ -1004,7 +1005,7 @@ function openAdd({ day, minutes, allDay = false, item } = {}) {
     amount: field(t('Amount'), amount),
     repeat: field(t('Repeats'), repeat),
   };
-  const scope = item?.recurring ? scopeField() : null;
+  const scope = item?.recurring ? scopeField(item.kind) : null;
   if (scope) rows.scope = scope.node;
   const hint = el('p', 'muted small cal-form-hint');
   const show = () => {
@@ -1087,11 +1088,12 @@ async function saveForm(f) {
     if (f.item) await ctx.api('/calendar/events', { method: 'PATCH', body: { ...body, id: f.item.ref, ...(f.item.recurring && f.scope !== 'one' ? { scope: f.scope } : {}) } });
     else await ctx.api('/calendar/events', { method: 'POST', body });
   } else if (f.kind === 'task') {
-    const body = { title: f.name, due: wallStart, notes: f.notes };
+    // T159: one time of a repeating to-do (or this and later ones, or all of them).
+    const body = { title: f.name, due: wallStart, notes: f.notes, ...(f.item?.recurring ? { occ: f.item.occ, scope: f.scope } : {}) };
     if (f.item) await ctx.api(`/tasks/${f.item.ref}`, { method: 'PATCH', body });
     else await ctx.api('/tasks', { method: 'POST', body });
   } else if (f.kind === 'reminder') {
-    const body = { text: f.name, when: wallStart, repeat: f.repeat };
+    const body = { text: f.name, when: wallStart, repeat: f.repeat, ...(f.item?.recurring ? { occ: f.item.occ, scope: f.scope } : {}) };
     if (f.item) await ctx.api(`/reminders/${f.item.ref}`, { method: 'PATCH', body });
     else await ctx.api('/reminders', { method: 'POST', body });
   } else if (f.kind === 'bill') {
@@ -1121,7 +1123,7 @@ function removeItem(x) {
   const p = el('p', '', gone);
   if (x.kind === 'event') p.dataset.raw = '';
   box.append(p);
-  const scope = x.kind === 'event' && x.recurring ? scopeField() : null;
+  const scope = x.recurring ? scopeField(x.kind) : null;
   if (scope) box.append(scope.node);
   const acts = el('p', 'actions-left cal-dacts');
   acts.append(btn('danger', t('Delete'), () => act(() => removeCall(x, scope?.value() ?? 'one'), t('Deleted: {what}', { what: x.title }))), btn('ghost', t('Cancel'), () => openItem(x)));
@@ -1130,8 +1132,10 @@ function removeItem(x) {
 }
 function removeCall(x, scope = 'one') {
   if (x.kind === 'event') return ctx.api('/calendar/events', { method: 'DELETE', body: { account: x.account, id: x.ref, ...(x.recurring && scope !== 'one' ? { scope } : {}) } });
-  if (x.kind === 'task') return ctx.api(`/tasks/${x.ref}`, { method: 'DELETE' });
-  if (x.kind === 'reminder') return ctx.api(`/reminders/${x.ref}`, { method: 'DELETE' });
+  // T159: one time of a repeating to-do or reminder goes in the address (a DELETE here has no body).
+  const one = x.recurring && x.occ ? `?occ=${encodeURIComponent(x.occ)}&scope=${scope}` : '';
+  if (x.kind === 'task') return ctx.api(`/tasks/${x.ref}${one}`, { method: 'DELETE' });
+  if (x.kind === 'reminder') return ctx.api(`/reminders/${x.ref}${one}`, { method: 'DELETE' });
   if (x.kind === 'bill') return ctx.api(`/money/bills/${x.ref}`, { method: 'DELETE' });
   if (x.kind === 'plan') return ctx.api(`/agenda/items/${x.ref}`, { method: 'PUT', body: { cancel: true } });
   return Promise.reject(new Error(t('This can’t be changed here.')));
@@ -1144,11 +1148,13 @@ function removeCall(x, scope = 'one') {
 async function move(x, day, minutes, scope) {
   const m = L.moveTo(x, day, tz(), minutes);
   if (L.sameMove(x, m, tz()) && (x.allDay || !x.end || m.end === L.wall(x.end, tz()))) return;
-  if (x.kind === 'event' && x.recurring && !scope) return askScope(x, (sc) => void move(x, day, minutes, sc));
-  if (scope && scope !== 'one') {
+  if (x.recurring && !scope) return askScope(x, (sc) => void move(x, day, minutes, sc));
+  // T159: a time of a repeating to-do or reminder moved on its own becomes its own one-off, so no Undo either.
+  if (scope && (scope !== 'one' || x.kind !== 'event')) {
     try {
       await moveCall(x, m, scope);
-      toast(scope === 'all' ? t('Moved every time of “{what}”', { what: x.title }) : t('Moved “{what}” from {day} on', { what: x.title, day: dayWords(day, { weekday: 'short', month: 'short', day: 'numeric' }) }));
+      const when = dayWords(day, { weekday: 'short', month: 'short', day: 'numeric' });
+      toast(scope === 'all' ? t('Moved every time of “{what}”', { what: x.title }) : scope === 'one' ? t('Moved “{what}” to {day}', { what: x.title, day: when }) : t('Moved “{what}” from {day} on', { what: x.title, day: when }));
       await load({ fresh: true });
     } catch (err) {
       toast(err.message);
@@ -1167,8 +1173,9 @@ async function move(x, day, minutes, scope) {
 }
 function moveCall(x, m, scope = 'one') {
   if (x.kind === 'event') return ctx.api('/calendar/events', { method: 'PATCH', body: { account: x.account, id: x.ref, start: m.start, ...(m.end ? { end: m.end } : {}), ...(scope !== 'one' ? { scope } : {}) } });
-  if (x.kind === 'task') return ctx.api(`/tasks/${x.ref}`, { method: 'PATCH', body: { due: m.start } });
-  if (x.kind === 'reminder') return ctx.api(`/reminders/${x.ref}`, { method: 'PATCH', body: { when: m.start } });
+  const one = x.recurring && x.occ ? { occ: x.occ, scope } : {};
+  if (x.kind === 'task') return ctx.api(`/tasks/${x.ref}`, { method: 'PATCH', body: { due: m.start, ...one } });
+  if (x.kind === 'reminder') return ctx.api(`/reminders/${x.ref}`, { method: 'PATCH', body: { when: m.start, ...one } });
   if (x.kind === 'bill') return ctx.api(`/money/bills/${x.ref}`, { method: 'PATCH', body: { due: m.start.slice(0, 10) } });
   if (x.kind === 'plan') return ctx.api(`/agenda/items/${x.ref}`, { method: 'PUT', body: { dueAt: L.fromWall(m.start, tz()) } });
   return Promise.reject(new Error(t('This can’t be changed here.')));
@@ -1271,8 +1278,8 @@ function openExport() {
   acts.append(btn('', t('Download .ics'), async () => {
     try {
       const d = await ctx.api(`/calendar?from=${a.value}&to=${b.value < a.value ? a.value : b.value}`);
-      const items = withHolidays(d.items, d.from, d.to).filter((x) => !st.hidden.has(x.kind) && !x.series);
-      const text = L.toIcs(items, { name: t('Sara calendar'), kindOf: kindOne });
+      const items = withHolidays(d.items, d.from, d.to).filter((x) => !st.hidden.has(x.kind) && (!x.series || x.seriesId));
+      const text = L.toIcs(items, { name: t('{brand} calendar'), kindOf: kindOne, tz: tz() });
       const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
       const link = el('a');
       link.href = url;

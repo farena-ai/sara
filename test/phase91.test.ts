@@ -258,7 +258,7 @@ test('detection: only --version runs; each manager is off until turned on; unloc
     assert.deepEqual(pm.views().map((v) => [v.id, v.installed, v.state]), [['bitwarden', true, 'off'], ['1password', true, 'off'], ['keepassxc', true, 'off']]);
     // Off: nothing is looked up, and it can't be unlocked.
     assert.deepEqual(await pm.lookup(`http://${HOST}:7000/login`), { locked: [] });
-    await assert.rejects(pm.unlock('bitwarden', 'http://x'), /off for Sara/);
+    await assert.rejects(pm.unlock('bitwarden', 'http://x'), /is off for/);
     await pm.setOn('bitwarden', true);
     assert.deepEqual((await pm.lookup(`http://${HOST}:7000/login`)).locked, ['bitwarden']);
     // A wrong master password, then a closed window: still locked.

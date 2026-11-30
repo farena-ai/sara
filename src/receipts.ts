@@ -193,6 +193,22 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
       "(?:(?:l'|li |le |lo |ti |gli |vi )?ho|abbiamo) (?:appena |già |anche |finalmente )?(?:creat|scritt|salvat|aggiunt|aggiornat|modificat|cambiat|corrett|sistemat|cancellat|eliminat|rimoss|rinominat|implementat|spostat)[oaie]|" +
         '(?:è|sono) (?:stat[oaie] )?(?:salvat|creat|aggiornat|cancellat|eliminat|scritt|modificat|corrett|rinominat)[oaie]',
     ),
+    // T165: the state a change left ("the folder is gone", "ist geschrieben und abgelegt"). "Gone" only
+    // with a thing one deletes in front (a file, a folder, a branch…), so "the pain is gone" is not a claim;
+    // "written" only with "and saved/filed" after it, so "it is written in French" is not one either.
+    new RegExp(
+      String.raw`(?:folders?|files?|director(?:y|ies)|branch(?:es)?|backups?|screenshots?|logs?|duplicates?|entr(?:y|ies)|carpetas?|archivos?|ficheros?|ramas?|copias?|dossiers?|fichiers?|répertoires?|branches?|sauvegardes?|captures?|doublons?|pastas?|arquivos?|cópias?|cartell[ae]|rami|duplicat[oi])\b[^.!?]{0,40}?\b(?:is|are) (?:now |all )?(?:gone|no longer there)\b|` +
+        String.raw`(?:ordner|datei(?:en)?|verzeichnis(?:se)?|branch(?:es)?|backups?|screenshots?|duplikate?)[^.!?]{0,40}?\s(?:ist|sind) (?:jetzt |nun |endlich )?(?:weg|verschwunden)(?![\p{L}])|` +
+        String.raw`(?:carpetas?|archivos?|ficheros?|ramas?|copias?)\b[^.!?]{0,40}?\b(?:ya no (?:está|están|existe|existen)|desapareci(?:ó|eron))|` +
+        String.raw`(?:dossiers?|fichiers?|répertoires?|branches?|sauvegardes?|captures?)\b[^.!?]{0,40}?\b(?:a|ont) disparu|(?:dossiers?|fichiers?|répertoires?|branches?|sauvegardes?)\b[^.!?]{0,40}?\bn.(?:est|sont) plus là|` +
+        String.raw`(?:pastas?|arquivos?|ramos?|cópias?)\b[^.!?]{0,40}?\b(?:já )?(?:sumi(?:u|ram)|desaparece(?:u|ram))|` +
+        String.raw`(?:cartell[ae]|file|rami|backup|copi[ae])\b[^.!?]{0,40}?\bnon (?:c.è|ci sono) più|` +
+        String.raw`\b(?:is|are) (?:now )?written and (?:saved|stored|filed|committed)\b|` +
+        String.raw`(?:est|sont) (?:bien )?écrite?s? et (?:enregistrée?s?|sauvegardée?s?|rangée?s?)|` +
+        String.raw`(?:ist|sind|wurde|wurden) (?:jetzt |nun )?geschrieben und(?: [^ !?]+){0,5}? (?:abgelegt|gespeichert|abgespeichert|eingecheckt)|(?:ist|sind|wurde|wurden)(?: [^ !?]+){0,6}? (?:jetzt |nun )?abgelegt(?![\p{L}])|` +
+        String.raw`(?:está|están|quedó|quedaron) (?:ya )?escrit[oa]s? y (?:guardad|archivad)[oa]s?|(?:está|estão|ficou|ficaram) (?:já )?escrit[oa]s? e (?:salv|gravad|arquivad)[oa]s?|(?:è|sono) (?:stat[oaie] )?scritt[oaie] e (?:salvat|archiviat)[oaie]`,
+      'iu',
+    ),
   ],
   run: [
     w(
@@ -297,7 +313,7 @@ const SCHEDULE_ALONE = w('he agendado|agendé|agendei');
 const BROWSER_I18N = w(
   '(?:probé|he probado|lo probé|testé|abrí|revisé|lo he probado).{0,80}?(?:navegador|vista previa|ancho de móvil|en el móvil)|(?:hice|he hecho|tomé) (?:una |unas )?capturas?|' +
     "(?:j'ai|je l'ai) (?:testé|essayé|ouvert|vérifié|regardé).{0,80}?(?:navigateur|aperçu|largeur (?:de )?téléphone|sur mobile)|(?:j'ai|je l'ai) (?:fait|pris) (?:une |des )?captures?|" +
-    `${DE_HAVE}.{0,90}?(?:im browser|in der vorschau|handybreite|auf dem handy|mobil).{0,40}?(?:getestet|angesehen|ausprobiert|geöffnet|geprüft)|${DE_HAVE}.{0,40}?screenshots? (?:gemacht|erstellt)|` +
+    `${DE_HAVE}.{0,90}?(?:im browser|in der vorschau|handybreite|auf dem handy|mobil).{0,40}?(?:getestet|angesehen|ausprobiert|geöffnet|geprüft)|${DE_HAVE}.{0,40}?screenshots?(?: [^.!?]{0,60}?)? (?:gemacht|erstellt)|` +
     '(?:testei|abri|verifiquei|olhei).{0,80}?(?:navegador|pré-visualização|largura de celular|no celular)|(?:tirei|fiz) (?:um |uns )?(?:print|captura)s?|' +
     "(?:(?:l'|lo |la )?ho) (?:provat|testat|apert|controllat)[oaie].{0,80}?(?:browser|anteprima|larghezza (?:del )?telefono|sul telefono)|ho fatto (?:uno |degli )?screenshot",
 );

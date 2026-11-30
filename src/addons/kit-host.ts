@@ -32,6 +32,7 @@ import { ApprovalBroker, ToolRegistry } from '../tools/registry.ts';
 import type { ToolContext } from '../tools/types.ts';
 import { UploadStore } from '../uploads.ts';
 import { Vault } from '../vault.ts';
+import { BRAND } from '../identity.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 export const SARA_VERSION: string = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
@@ -197,7 +198,7 @@ export async function bootAddonHost(o: KitHostOptions): Promise<KitHost> {
     await until(() => names.every((n) => app.tools.get(n)?.isAvailable?.() !== false && Boolean(app.tools.get(n))), 15_000, `${manifest.name} didn't get ready in the throwaway Sara`);
     const info = names.map((n) => `${n} (${app.tools.permission(n, {}) === 'ask' ? 'asks first' : app.tools.permission(n, {})})`);
     const host: KitHost = {
-      label: `Sara ${SARA_VERSION} (throwaway, in this process): installed ${id} ${manifest.version} through the review card, switched on for main; Node permission flags, no OS sandbox here`,
+      label: `${BRAND} ${SARA_VERSION} (throwaway, in this process): installed ${id} ${manifest.version} through the review card, switched on for main; Node permission flags, no OS sandbox here`,
       info: [`tools: ${info.join(', ') || '(none)'}`],
       manifest,
       async callTool(name, args) {

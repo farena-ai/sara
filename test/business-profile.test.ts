@@ -143,7 +143,7 @@ test('business version stays read-only and unrecognized profiles fail before own
   const dir = scratch();
   try {
     const version = spawnSync(process.execPath, ['src/main.ts', '--version'], { cwd: resolve(import.meta.dirname, '..'), env: { ...process.env, SARA_PROFILE: 'business', SARA_DATA: dir }, encoding: 'utf8' });
-    assert.equal(version.status, 0, version.stderr); assert.match(version.stdout, /Sara \d+\./);
+    assert.equal(version.status, 0, version.stderr); assert.match(version.stdout, /\w+ \d+\./);
     assert.deepEqual(readdirSync(dir), []);
     const invalid = spawnSync(process.execPath, ['src/main.ts'], { cwd: resolve(import.meta.dirname, '..'), env: { ...process.env, SARA_PROFILE: 'busines', SARA_DATA: dir }, encoding: 'utf8' });
     assert.notEqual(invalid.status, 0); assert.match(invalid.stderr, /SARA_PROFILE/);

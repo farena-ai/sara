@@ -4,6 +4,7 @@
 // or a `sara` range this server doesn't satisfy. Everything here is pure (no files, no network), so
 // the review card, the update diff and the tests share one reader.
 import { isIP } from 'node:net';
+import { en, enf } from '../i18n.ts';
 
 export const MANIFEST_FILE = 'sara-plugin.json';
 
@@ -140,14 +141,14 @@ function parseRun(v: unknown): RunPermission | null {
   if (v === undefined || v === null) return null;
   if (typeof v !== 'object' || Array.isArray(v)) throw new ManifestError('permissions.run must be { programs, sources, network }.');
   const r = v as Record<string, unknown>;
-  for (const k of Object.keys(r)) if (!['programs', 'sources', 'network'].includes(k)) throw new ManifestError(`Unknown permission "run.${k}".`);
+  for (const k of Object.keys(r)) if (!['programs', 'sources', 'network'].includes(k)) throw new ManifestError(enf('Unknown permission "run.{k}".', { k }));
   const programs = [...new Set(list(r.programs, 'run.programs', JOB_PROGRAMS.length).map(String))];
-  for (const p of programs) if (!(JOB_PROGRAMS as readonly string[]).includes(p)) throw new ManifestError(`run.programs may be ${JOB_PROGRAMS.join(' or ')} (not "${p.slice(0, 30)}").`);
-  if (!programs.length) throw new ManifestError('permissions.run needs at least one program.');
+  for (const p of programs) if (!(JOB_PROGRAMS as readonly string[]).includes(p)) throw new ManifestError(enf('run.programs may be {JOB_PROGRAMS} (not "{p}").', { JOB_PROGRAMS: JOB_PROGRAMS.join(' or '), p: p.slice(0, 30) }));
+  if (!programs.length) throw new ManifestError(en('permissions.run needs at least one program.'));
   const sources = [...new Set(list(r.sources ?? ['data'], 'run.sources', JOB_SOURCES.length).map(String))];
-  for (const s of sources) if (!(JOB_SOURCES as readonly string[]).includes(s)) throw new ManifestError(`run.sources may be data or workspace (not "${s.slice(0, 30)}").`);
-  if (!sources.length) throw new ManifestError('permissions.run needs at least one source.');
-  if (r.network !== undefined && typeof r.network !== 'boolean') throw new ManifestError('run.network must be true or false.');
+  for (const s of sources) if (!(JOB_SOURCES as readonly string[]).includes(s)) throw new ManifestError(enf('run.sources may be data or workspace (not "{s}").', { s: s.slice(0, 30) }));
+  if (!sources.length) throw new ManifestError(en('permissions.run needs at least one source.'));
+  if (r.network !== undefined && typeof r.network !== 'boolean') throw new ManifestError(en('run.network must be true or false.'));
   return { programs: programs.sort() as JobProgram[], sources: sources.sort() as JobSource[], network: r.network === true };
 }
 export const ID_RE = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
@@ -160,16 +161,16 @@ const HOST_LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
 const PRIVATE_NAMES = /(^|\.)(localhost|local|localdomain|internal|intranet|lan|home|corp|home\.arpa|in-addr\.arpa|ip6\.arpa|test|invalid|onion)$/i;
 
 const str = (v: unknown, what: string, max: number, min = 1): string => {
-  if (typeof v !== 'string') throw new ManifestError(`${what} must be text.`);
+  if (typeof v !== 'string') throw new ManifestError(enf('{what} must be text.', { what }));
   const s = v.trim();
-  if (s.length < min) throw new ManifestError(`${what} is missing.`);
-  if (s.length > max) throw new ManifestError(`${what} is longer than ${max} characters.`);
+  if (s.length < min) throw new ManifestError(enf('{what} is missing.', { what }));
+  if (s.length > max) throw new ManifestError(enf('{what} is longer than {max} characters.', { what, max }));
   return s;
 };
 const list = (v: unknown, what: string, max: number): unknown[] => {
   if (v === undefined) return [];
-  if (!Array.isArray(v)) throw new ManifestError(`${what} must be a list.`);
-  if (v.length > max) throw new ManifestError(`${what} has more than ${max} entries.`);
+  if (!Array.isArray(v)) throw new ManifestError(enf('{what} must be a list.', { what }));
+  if (v.length > max) throw new ManifestError(enf('{what} has more than {max} entries.', { what, max }));
   return v;
 };
 
@@ -185,7 +186,7 @@ export function parseSemver(v: string): [number, number, number, string] | undef
 export function compareSemver(a: string, b: string): number {
   const x = parseSemver(a);
   const y = parseSemver(b);
-  if (!x || !y) throw new ManifestError(`Not a version: ${!x ? a : b}`);
+  if (!x || !y) throw new ManifestError(enf('Not a version: {value}', { value: !x ? a : b }));
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return (x[i] as number) - (y[i] as number);
   // A pre-release sorts before its release.
   if (x[3] === y[3]) return 0;
@@ -198,13 +199,13 @@ export function compareSemver(a: string, b: string): number {
 export function satisfies(version: string, range: string): boolean {
   const r = String(range ?? '').trim();
   if (!r || r === '*') return true;
-  if (r.length > 100) throw new ManifestError('The sara range is too long.');
+  if (r.length > 100) throw new ManifestError(en('The sara range is too long.'));
   return r.split('||').some((alt) => {
     const parts = alt.trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) throw new ManifestError(`The sara range "${r}" can't be read.`);
+    if (!parts.length) throw new ManifestError(enf('The sara range "{r}" can\'t be read.', { r }));
     return parts.every((p) => {
       const m = /^(>=|<=|>|<|=|\^|~)?v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(-[0-9A-Za-z.-]+)?$/.exec(p);
-      if (!m) throw new ManifestError(`The sara range "${r}" can't be read.`);
+      if (!m) throw new ManifestError(enf('The sara range "{r}" can\'t be read.', { r }));
       const [, op = '=', maj, min, pat, pre = ''] = m;
       const base = `${maj}.${min ?? 0}.${pat ?? 0}${pre}`;
       const c = compareSemver(version, base);
@@ -240,15 +241,15 @@ export function saraSatisfies(version: string, range: string): boolean {
 /** A network entry: an exact public host name, or "*.example.com" (one level). Returns it lower-cased. */
 export function checkHost(raw: unknown): string {
   const h = str(raw, 'A network entry', 253).toLowerCase().replace(/\.$/, '');
-  if (h === '*' || h.includes('**')) throw new ManifestError('A network entry can\'t be "*": list each host.');
-  if (/[:/@?#\s]/.test(h)) throw new ManifestError(`The network entry "${h}" must be a host name only (no scheme, port or path).`);
+  if (h === '*' || h.includes('**')) throw new ManifestError(en('A network entry can\'t be "*": list each host.'));
+  if (/[:/@?#\s]/.test(h)) throw new ManifestError(enf('The network entry "{h}" must be a host name only (no scheme, port or path).', { h }));
   const bare = h.startsWith('*.') ? h.slice(2) : h;
-  if (bare.includes('*')) throw new ManifestError(`The network entry "${h}" may only start with "*." (one level).`);
-  if (isIP(bare) || /^\d+(\.\d+){0,3}$/.test(bare) || /^0x[0-9a-f]+$/i.test(bare) || bare.startsWith('[')) throw new ManifestError(`The network entry "${h}" is an IP address; plugins may only name public hosts.`);
+  if (bare.includes('*')) throw new ManifestError(enf('The network entry "{h}" may only start with "*." (one level).', { h }));
+  if (isIP(bare) || /^\d+(\.\d+){0,3}$/.test(bare) || /^0x[0-9a-f]+$/i.test(bare) || bare.startsWith('[')) throw new ManifestError(enf('The network entry "{h}" is an IP address; plugins may only name public hosts.', { h }));
   const labels = bare.split('.');
-  if (labels.length < 2 || !labels.every((l) => HOST_LABEL.test(l)) || /^\d+$/.test(labels.at(-1)!)) throw new ManifestError(`"${h}" isn't a host name.`);
-  if (PRIVATE_NAMES.test(bare)) throw new ManifestError(`The network entry "${h}" is a private or local name.`);
-  if (h.startsWith('*.') && labels.length < 2) throw new ManifestError(`"${h}" is too wide.`);
+  if (labels.length < 2 || !labels.every((l) => HOST_LABEL.test(l)) || /^\d+$/.test(labels.at(-1)!)) throw new ManifestError(enf('"{h}" isn\'t a host name.', { h }));
+  if (PRIVATE_NAMES.test(bare)) throw new ManifestError(enf('The network entry "{h}" is a private or local name.', { h }));
+  if (h.startsWith('*.') && labels.length < 2) throw new ManifestError(enf('"{h}" is too wide.', { h }));
   return h;
 }
 
@@ -272,19 +273,19 @@ export function everyMinutes(every: string): number {
 
 function parsePermissions(v: unknown): PluginPermissions {
   if (v === undefined) v = {};
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ManifestError('permissions must be an object.');
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ManifestError(en('permissions must be an object.'));
   const p = v as Record<string, unknown>;
-  for (const k of Object.keys(p)) if (!PERMISSION_KEYS.has(k)) throw new ManifestError(`Unknown permission "${k}".`);
+  for (const k of Object.keys(p)) if (!PERMISSION_KEYS.has(k)) throw new ManifestError(enf('Unknown permission "{k}".', { k }));
   const hooks = [...new Set(list(p.hooks, 'permissions.hooks', HOOKS.length).map((h) => {
-    if (!(HOOKS as readonly string[]).includes(String(h))) throw new ManifestError(`Unknown hook "${String(h)}". Hooks: ${HOOKS.join(', ')}.`);
+    if (!(HOOKS as readonly string[]).includes(String(h))) throw new ManifestError(enf('Unknown hook "{h}". Hooks: {HOOKS}.', { h: String(h), HOOKS: HOOKS.join(', ') }));
     return h as HookName;
   }))];
   const tools = [...new Set(list(p.tools, 'permissions.tools', 20).map((t) => {
-    if (typeof t !== 'string' || !TOOL_RE.test(t)) throw new ManifestError(`The tool name "${String(t)}" must be lower-case letters, digits and _ (up to 40).`);
+    if (typeof t !== 'string' || !TOOL_RE.test(t)) throw new ManifestError(enf('The tool name "{t}" must be lower-case letters, digits and _ (up to 40).', { t: String(t) }));
     return t;
   }))];
   const callTools = [...new Set(list(p.callTools, 'permissions.callTools', 20).map((t) => {
-    if (typeof t !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(t)) throw new ManifestError(`"${String(t)}" in callTools isn't a tool name.`);
+    if (typeof t !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(t)) throw new ManifestError(enf('"{t}" in callTools isn\'t a tool name.', { t: String(t) }));
     return t;
   }))];
   const network = [...new Set(list(p.network, 'permissions.network', 20).map(checkHost))];
@@ -294,41 +295,41 @@ function parsePermissions(v: unknown): PluginPermissions {
     else if (!p.files || typeof p.files !== 'object' || Array.isArray(p.files)) throw new ManifestError('permissions.files must be { read, write }.');
     else {
       const f = p.files as Record<string, unknown>;
-      for (const k of Object.keys(f)) if (k !== 'read' && k !== 'write') throw new ManifestError(`Unknown permission "files.${k}".`);
+      for (const k of Object.keys(f)) if (k !== 'read' && k !== 'write') throw new ManifestError(enf('Unknown permission "files.{k}".', { k }));
       const read = list(f.read, 'files.read', 2).map(String).filter((x) => x !== 'none');
       const write = list(f.write, 'files.write', 1).map(String).filter((x) => x !== 'none');
-      for (const r of read) if (r !== 'plugin-data' && r !== 'workspace') throw new ManifestError(`files.read may be plugin-data, workspace or none (not "${r}").`);
-      for (const w of write) if (w !== 'plugin-data') throw new ManifestError(`files.write may only be plugin-data or none (not "${w}"); the workspace is read only.`);
+      for (const r of read) if (r !== 'plugin-data' && r !== 'workspace') throw new ManifestError(enf('files.read may be plugin-data, workspace or none (not "{r}").', { r }));
+      for (const w of write) if (w !== 'plugin-data') throw new ManifestError(enf('files.write may only be plugin-data or none (not "{w}"); the workspace is read only.', { w }));
       files = { read: [...new Set(read)] as PluginPermissions['files']['read'], write: [...new Set(write)] as PluginPermissions['files']['write'] };
     }
   }
   const bool = (k: string) => {
     if (p[k] === undefined) return false;
-    if (typeof p[k] !== 'boolean') throw new ManifestError(`permissions.${k} must be true or false.`);
+    if (typeof p[k] !== 'boolean') throw new ManifestError(enf('permissions.{k} must be true or false.', { k }));
     return p[k] as boolean;
   };
   const bridges = [...new Set(list(p.bridges, 'permissions.bridges', 4).map((b) => {
-    if (typeof b !== 'string' || !BRIDGE_RE.test(b)) throw new ManifestError(`The bridge name "${String(b)}" must be lower-case letters, digits and hyphens.`);
+    if (typeof b !== 'string' || !BRIDGE_RE.test(b)) throw new ManifestError(enf('The bridge name "{b}" must be lower-case letters, digits and hyphens.', { b: String(b) }));
     return b;
   }))];
   let model = { callsPerDay: 0, tokensPerDay: 0 };
   if (p.model !== undefined) {
     if (!p.model || typeof p.model !== 'object') throw new ManifestError('permissions.model must be { callsPerDay, tokensPerDay }.');
     const m = p.model as Record<string, unknown>;
-    for (const k of Object.keys(m)) if (k !== 'callsPerDay' && k !== 'tokensPerDay') throw new ManifestError(`Unknown permission "model.${k}".`);
+    for (const k of Object.keys(m)) if (k !== 'callsPerDay' && k !== 'tokensPerDay') throw new ManifestError(enf('Unknown permission "model.{k}".', { k }));
     const n = (x: unknown, max: number, what: string) => {
       const v2 = Number(x ?? 0);
-      if (!Number.isInteger(v2) || v2 < 0 || v2 > max) throw new ManifestError(`model.${what} must be a whole number from 0 to ${max}.`);
+      if (!Number.isInteger(v2) || v2 < 0 || v2 > max) throw new ManifestError(enf('model.{what} must be a whole number from 0 to {max}.', { what, max }));
       return v2;
     };
     model = { callsPerDay: n(m.callsPerDay, 1000, 'callsPerDay'), tokensPerDay: n(m.tokensPerDay, 2_000_000, 'tokensPerDay') };
   }
   const memory = p.memory === undefined ? 'none' : p.memory;
-  if (memory !== 'none' && memory !== 'shared-notes') throw new ManifestError('permissions.memory may be none or shared-notes.');
+  if (memory !== 'none' && memory !== 'shared-notes') throw new ManifestError(en('permissions.memory may be none or shared-notes.'));
   const bridgeFiles = bool('bridgeFiles');
-  if (bridgeFiles && !bridges.length) throw new ManifestError('permissions.bridgeFiles needs a bridge in permissions.bridges.');
+  if (bridgeFiles && !bridges.length) throw new ManifestError(en('permissions.bridgeFiles needs a bridge in permissions.bridges.'));
   const bridgeApprovals = bool('bridgeApprovals');
-  if (bridgeApprovals && !bridges.length) throw new ManifestError('permissions.bridgeApprovals needs a bridge in permissions.bridges.');
+  if (bridgeApprovals && !bridges.length) throw new ManifestError(en('permissions.bridgeApprovals needs a bridge in permissions.bridges.'));
   const connect = parseConnect(p.connect);
   // Phase 122 part 3 (B1): `{"bridge": ["url"], "doorbell": true}` names the kinds; an unsigned `url`
   // hook needs `doorbell` (the plugin is woken with ids only and fetches each message itself).
@@ -339,51 +340,51 @@ function parsePermissions(v: unknown): PluginPermissions {
   if (webhooks && typeof webhooks === 'object' && !Array.isArray(webhooks)) {
     const w = webhooks as { bridge?: unknown; doorbell?: unknown };
     const kinds = Array.isArray(w.bridge) ? w.bridge : [];
-    if (!kinds.length || kinds.some((k) => !KIND(k)) || Object.keys(w).some((k) => k !== 'bridge' && k !== 'doorbell')) throw new ManifestError('permissions.webhooks.bridge must list "meta", "url", "botframework" or "google".');
+    if (!kinds.length || kinds.some((k) => !KIND(k)) || Object.keys(w).some((k) => k !== 'bridge' && k !== 'doorbell')) throw new ManifestError(en('permissions.webhooks.bridge must list "meta", "url", "botframework" or "google".'));
     webhookKinds = [...new Set(kinds as ('meta' | 'url' | 'botframework' | 'google')[])];
     doorbell = w.doorbell === true;
-    if (webhookKinds.includes('url') && !doorbell) throw new ManifestError('permissions.webhooks: an unsigned "url" bridge hook needs "doorbell": true.');
+    if (webhookKinds.includes('url') && !doorbell) throw new ManifestError(en('permissions.webhooks: an unsigned "url" bridge hook needs "doorbell": true.'));
     webhooks = 'bridge';
   } else if (webhooks === 'bridge') {
     // The parsed form read back (`webhooks: "bridge"` with its `webhookKinds` and `doorbell`) means the same.
     const back = Array.isArray(p.webhookKinds) ? (p.webhookKinds as unknown[]) : [];
     webhookKinds = back.length && back.every(KIND) ? [...new Set(back as ('meta' | 'url' | 'botframework' | 'google')[])] : ['meta'];
     doorbell = p.doorbell === true;
-    if (webhookKinds.includes('url') && !doorbell) throw new ManifestError('permissions.webhooks: an unsigned "url" bridge hook needs "doorbell": true.');
+    if (webhookKinds.includes('url') && !doorbell) throw new ManifestError(en('permissions.webhooks: an unsigned "url" bridge hook needs "doorbell": true.'));
   }
-  if (webhooks !== 'none' && webhooks !== 'bridge') throw new ManifestError('permissions.webhooks may be none or bridge.');
-  if (webhooks === 'bridge' && !bridges.length) throw new ManifestError('permissions.webhooks "bridge" needs a bridge in permissions.bridges.');
+  if (webhooks !== 'none' && webhooks !== 'bridge') throw new ManifestError(en('permissions.webhooks may be none or bridge.'));
+  if (webhooks === 'bridge' && !bridges.length) throw new ManifestError(en('permissions.webhooks "bridge" needs a bridge in permissions.bridges.'));
   return { hooks, tools, callTools, network, files, settings: bool('settings'), cards: bool('cards'), bridges, bridgeFiles, bridgeApprovals, model, memory, connect, webhooks: webhooks as 'none' | 'bridge', webhookKinds, doorbell, run: parseRun(p.run) };
 }
 
 function parseConnect(v: unknown): ConnectEndpoint[] {
   const out: ConnectEndpoint[] = [];
   for (const raw of list(v, 'permissions.connect', 4)) {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new ManifestError('Each connect entry must be an object.');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new ManifestError(en('Each connect entry must be an object.'));
     const e = raw as Record<string, unknown>;
-    for (const k of Object.keys(e)) if (!['id', 'host', 'ports', 'where', 'tls'].includes(k)) throw new ManifestError(`Unknown field "connect.${k}".`);
+    for (const k of Object.keys(e)) if (!['id', 'host', 'ports', 'where', 'tls'].includes(k)) throw new ManifestError(enf('Unknown field "connect.{k}".', { k }));
     const id = String(e.id ?? '');
-    if (!/^[a-z][a-z0-9-]{0,23}$/.test(id)) throw new ManifestError(`The connect id "${id.slice(0, 30)}" must be lower-case letters, digits and hyphens.`);
-    if (out.some((x) => x.id === id)) throw new ManifestError(`The connect id "${id}" is listed twice.`);
+    if (!/^[a-z][a-z0-9-]{0,23}$/.test(id)) throw new ManifestError(enf('The connect id "{id}" must be lower-case letters, digits and hyphens.', { id: id.slice(0, 30) }));
+    if (out.some((x) => x.id === id)) throw new ManifestError(enf('The connect id "{id}" is listed twice.', { id }));
     const host = String(e.host ?? '');
     // EC1 (B5): `domain:<name>` = that public domain and its subdomains (the plugin names one at open).
     const domain = /^domain:((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})$/.test(host);
-    if (!domain && !/^setting:[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(host)) throw new ManifestError(`connect "${id}": host must be "setting:<key>" (the owner types the address in its settings; a plugin can't name one itself) or "domain:<name>" (one public domain and its subdomains).`);
+    if (!domain && !/^setting:[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(host)) throw new ManifestError(enf('connect "{id}": host must be "setting:<key>" (the owner types the address in its settings; a plugin can\'t name one itself) or "domain:<name>" (one public domain and its subdomains).', { id }));
     const where = e.where;
-    if (where !== 'local' && where !== 'public') throw new ManifestError(`connect "${id}": where must be "local" or "public".`);
-    if (domain && where !== 'public') throw new ManifestError(`connect "${id}": a domain endpoint is always public (where: "public").`);
+    if (where !== 'local' && where !== 'public') throw new ManifestError(enf('connect "{id}": where must be "local" or "public".', { id }));
+    if (domain && where !== 'public') throw new ManifestError(enf('connect "{id}": a domain endpoint is always public (where: "public").', { id }));
     const tls = e.tls;
-    if (tls !== 'none' && tls !== 'required' && tls !== 'optional') throw new ManifestError(`connect "${id}": tls must be "none", "required" or "optional".`);
-    if ((tls === 'none' || tls === 'optional') && where !== 'local') throw new ManifestError(`connect "${id}": an unencrypted connection is only allowed to a program on this computer (where: "local").`);
+    if (tls !== 'none' && tls !== 'required' && tls !== 'optional') throw new ManifestError(enf('connect "{id}": tls must be "none", "required" or "optional".', { id }));
+    if ((tls === 'none' || tls === 'optional') && where !== 'local') throw new ManifestError(enf('connect "{id}": an unencrypted connection is only allowed to a program on this computer (where: "local").', { id }));
     let ports: number[] | 'setting';
     if (e.ports === 'setting') {
-      if (where !== 'local') throw new ManifestError(`connect "${id}": public endpoints must list their ports.`);
+      if (where !== 'local') throw new ManifestError(enf('connect "{id}": public endpoints must list their ports.', { id }));
       ports = 'setting';
     } else {
       const ps = list(e.ports, `connect "${id}" ports`, 6);
-      if (!ps.length) throw new ManifestError(`connect "${id}" lists no ports.`);
+      if (!ps.length) throw new ManifestError(enf('connect "{id}" lists no ports.', { id }));
       ports = [...new Set(ps.map((x) => {
-        if (!Number.isInteger(x) || (x as number) < 1 || (x as number) > 65535) throw new ManifestError(`connect "${id}": ${String(x)} isn't a port.`);
+        if (!Number.isInteger(x) || (x as number) < 1 || (x as number) > 65535) throw new ManifestError(enf('connect "{id}": {x} isn\'t a port.', { id, x: String(x) }));
         return x as number;
       }))];
     }
@@ -396,43 +397,43 @@ function parseSettings(v: unknown, allowed: boolean): PluginSetting[] {
   const out: PluginSetting[] = [];
   const seen = new Set<string>();
   for (const raw of list(v, 'settings', 20)) {
-    if (!raw || typeof raw !== 'object') throw new ManifestError('Each setting must be an object.');
+    if (!raw || typeof raw !== 'object') throw new ManifestError(en('Each setting must be an object.'));
     const s = raw as Record<string, unknown>;
     const key = String(s.key ?? '');
-    if (!SETTING_KEY_RE.test(key)) throw new ManifestError(`The setting key "${key}" must be letters and digits (up to 32).`);
-    if (seen.has(key)) throw new ManifestError(`The setting "${key}" is listed twice.`);
+    if (!SETTING_KEY_RE.test(key)) throw new ManifestError(enf('The setting key "{key}" must be letters and digits (up to 32).', { key }));
+    if (seen.has(key)) throw new ManifestError(enf('The setting "{key}" is listed twice.', { key }));
     seen.add(key);
-    if (!(SETTING_TYPES as readonly string[]).includes(String(s.type))) throw new ManifestError(`The setting "${key}" has an unknown type "${String(s.type)}" (${SETTING_TYPES.join(', ')}).`);
+    if (!(SETTING_TYPES as readonly string[]).includes(String(s.type))) throw new ManifestError(enf('The setting "{key}" has an unknown type "{type}" ({SETTING_TYPES}).', { key, type: String(s.type), SETTING_TYPES: SETTING_TYPES.join(', ') }));
     const type = s.type as SettingType;
     const label = str(s.label, `The label of setting "${key}"`, 60);
-    if (typeof s.tip !== 'string' || s.tip.trim().length < 10) throw new ManifestError(`The setting "${key}" has no tip: every setting needs a ? tip that says what it does.`);
+    if (typeof s.tip !== 'string' || s.tip.trim().length < 10) throw new ManifestError(enf('The setting "{key}" has no tip: every setting needs a ? tip that says what it does.', { key }));
     const tip = str(s.tip, `The tip of setting "${key}"`, 260);
     const one: PluginSetting = { key, type, label, tip };
     if (s.advanced !== undefined) {
-      if (typeof s.advanced !== 'boolean') throw new ManifestError(`The setting "${key}" has advanced that isn't true or false.`);
+      if (typeof s.advanced !== 'boolean') throw new ManifestError(enf('The setting "{key}" has advanced that isn\'t true or false.', { key }));
       if (s.advanced) one.advanced = true;
     }
     if (type === 'choice') {
       const choices = list(s.choices, `The choices of "${key}"`, 20).map((c) => str(c, `A choice of "${key}"`, 60));
-      if (!choices.length) throw new ManifestError(`The choice setting "${key}" lists no choices.`);
+      if (!choices.length) throw new ManifestError(enf('The choice setting "{key}" lists no choices.', { key }));
       one.choices = choices;
     }
     if (type === 'number') {
       if (s.min !== undefined) one.min = Number(s.min);
       if (s.max !== undefined) one.max = Number(s.max);
-      if ((one.min !== undefined && !Number.isFinite(one.min)) || (one.max !== undefined && !Number.isFinite(one.max))) throw new ManifestError(`The number setting "${key}" has a bad min or max.`);
+      if ((one.min !== undefined && !Number.isFinite(one.min)) || (one.max !== undefined && !Number.isFinite(one.max))) throw new ManifestError(enf('The number setting "{key}" has a bad min or max.', { key }));
     }
     if (s.default !== undefined) {
-      if (type === 'secret') throw new ManifestError(`The secret setting "${key}" can't have a default.`);
+      if (type === 'secret') throw new ManifestError(enf('The secret setting "{key}" can\'t have a default.', { key }));
       const d = s.default;
-      if (type === 'switch' ? typeof d !== 'boolean' : type === 'number' ? typeof d !== 'number' : typeof d !== 'string') throw new ManifestError(`The default of "${key}" doesn't fit its type.`);
-      if (type === 'choice' && !one.choices!.includes(d as string)) throw new ManifestError(`The default of "${key}" isn't one of its choices.`);
-      if (typeof d === 'string' && d.length > 500) throw new ManifestError(`The default of "${key}" is too long.`);
+      if (type === 'switch' ? typeof d !== 'boolean' : type === 'number' ? typeof d !== 'number' : typeof d !== 'string') throw new ManifestError(enf('The default of "{key}" doesn\'t fit its type.', { key }));
+      if (type === 'choice' && !one.choices!.includes(d as string)) throw new ManifestError(enf('The default of "{key}" isn\'t one of its choices.', { key }));
+      if (typeof d === 'string' && d.length > 500) throw new ManifestError(enf('The default of "{key}" is too long.', { key }));
       one.default = d as string | number | boolean;
     }
     out.push(one);
   }
-  if (out.length && !allowed) throw new ManifestError('It declares settings, so permissions.settings must be true.');
+  if (out.length && !allowed) throw new ManifestError(en('It declares settings, so permissions.settings must be true.'));
   return out;
 }
 
@@ -441,30 +442,30 @@ function parseSchedules(v: unknown, hooks: readonly string[]): PluginSchedule[] 
   for (const raw of list(v, 'schedules', 5)) {
     const s = (raw ?? {}) as Record<string, unknown>;
     const id = String(s.id ?? '');
-    if (!/^[a-z0-9][a-z0-9-]{0,23}$/.test(id)) throw new ManifestError(`The schedule id "${id}" must be lower-case letters, digits and hyphens.`);
+    if (!/^[a-z0-9][a-z0-9-]{0,23}$/.test(id)) throw new ManifestError(enf('The schedule id "{id}" must be lower-case letters, digits and hyphens.', { id }));
     const every = String(s.every ?? '');
     const mins = everyMinutes(every);
-    if (!mins) throw new ManifestError(`The schedule "${id}" needs every: like "15m", "6h" or "1d".`);
-    if (mins < 15) throw new ManifestError(`The schedule "${id}" runs more often than every 15 minutes.`);
+    if (!mins) throw new ManifestError(enf('The schedule "{id}" needs every: like "15m", "6h" or "1d".', { id }));
+    if (mins < 15) throw new ManifestError(enf('The schedule "{id}" runs more often than every 15 minutes.', { id }));
     const at = s.at === undefined ? undefined : String(s.at);
-    if (at !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) throw new ManifestError(`The schedule "${id}" has a bad time "${at}" (HH:MM).`);
-    if (out.some((x) => x.id === id)) throw new ManifestError(`The schedule "${id}" is listed twice.`);
+    if (at !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) throw new ManifestError(enf('The schedule "{id}" has a bad time "{at}" (HH:MM).', { id, at }));
+    if (out.some((x) => x.id === id)) throw new ManifestError(enf('The schedule "{id}" is listed twice.', { id }));
     out.push({ id, every, ...(at ? { at } : {}) });
   }
-  if (out.length && !hooks.includes('schedule')) throw new ManifestError('It has schedules, so permissions.hooks must include "schedule".');
+  if (out.length && !hooks.includes('schedule')) throw new ManifestError(en('It has schedules, so permissions.hooks must include "schedule".'));
   return out;
 }
 
 function parseI18n(v: unknown): Record<string, Record<string, string>> {
   if (v === undefined) return {};
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ManifestError('i18n must be an object of languages.');
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ManifestError(en('i18n must be an object of languages.'));
   const out: Record<string, Record<string, string>> = {};
   for (const [lang, map] of Object.entries(v as Record<string, unknown>)) {
-    if (!(PLUGIN_LANGS as readonly string[]).includes(lang)) throw new ManifestError(`i18n: unknown language "${lang}" (${PLUGIN_LANGS.join(', ')}).`);
-    if (!map || typeof map !== 'object') throw new ManifestError(`i18n.${lang} must be an object.`);
+    if (!(PLUGIN_LANGS as readonly string[]).includes(lang)) throw new ManifestError(enf('i18n: unknown language "{lang}" ({PLUGIN_LANGS}).', { lang, PLUGIN_LANGS: PLUGIN_LANGS.join(', ') }));
+    if (!map || typeof map !== 'object') throw new ManifestError(enf('i18n.{lang} must be an object.', { lang }));
     const m: Record<string, string> = {};
     for (const [k, t] of Object.entries(map as Record<string, unknown>).slice(0, 200)) {
-      if (typeof t !== 'string' || k.length > 300 || t.length > 300) throw new ManifestError(`i18n.${lang} has an entry that is too long or not text.`);
+      if (typeof t !== 'string' || k.length > 300 || t.length > 300) throw new ManifestError(enf('i18n.{lang} has an entry that is too long or not text.', { lang }));
       m[k] = t;
     }
     out[lang] = m;
@@ -482,29 +483,29 @@ export function parseManifest(raw: unknown, opts: { saraVersion: string; files?:
     try {
       v = JSON.parse(String(raw));
     } catch (err) {
-      throw new ManifestError(`${MANIFEST_FILE} isn't valid JSON (${(err as Error).message.slice(0, 120)}).`);
+      throw new ManifestError(enf("{MANIFEST_FILE} isn't valid JSON ({value}).", { MANIFEST_FILE, value: (err as Error).message.slice(0, 120) }));
     }
   }
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ManifestError(`${MANIFEST_FILE} must be a JSON object.`);
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ManifestError(enf('{MANIFEST_FILE} must be a JSON object.', { MANIFEST_FILE }));
   const m = v as Record<string, unknown>;
-  for (const k of Object.keys(m)) if (!TOP_KEYS.has(k)) throw new ManifestError(`Unknown field "${k}" in ${MANIFEST_FILE}.`);
-  if (m.manifest !== MANIFEST_VERSION) throw new ManifestError(`"manifest" must be ${MANIFEST_VERSION}.`);
+  for (const k of Object.keys(m)) if (!TOP_KEYS.has(k)) throw new ManifestError(enf('Unknown field "{k}" in {MANIFEST_FILE}.', { k, MANIFEST_FILE }));
+  if (m.manifest !== MANIFEST_VERSION) throw new ManifestError(enf('"manifest" must be {MANIFEST_VERSION}.', { MANIFEST_VERSION }));
   const id = String(m.id ?? '');
-  if (!ID_RE.test(id)) throw new ManifestError(`The id "${id.slice(0, 60)}" must be lower-case letters, digits and hyphens (up to 48).`);
+  if (!ID_RE.test(id)) throw new ManifestError(enf('The id "{id}" must be lower-case letters, digits and hyphens (up to 48).', { id: id.slice(0, 60) }));
   const name = str(m.name, 'The name', 60);
   const version = String(m.version ?? '');
-  if (!parseSemver(version)) throw new ManifestError(`The version "${version.slice(0, 40)}" isn't a semantic version like 1.2.0.`);
+  if (!parseSemver(version)) throw new ManifestError(enf('The version "{version}" isn\'t a semantic version like 1.2.0.', { version: version.slice(0, 40) }));
   const description = str(m.description, 'The description', 300);
   const opt = (k: string, max: number) => (m[k] === undefined ? undefined : str(m[k], k, max));
   const author = opt('author', 100);
   const license = opt('license', 60);
   const homepage = opt('homepage', 300);
-  if (homepage && !/^https:\/\/[^\s]+$/.test(homepage)) throw new ManifestError('The homepage must be an https:// address.');
+  if (homepage && !/^https:\/\/[^\s]+$/.test(homepage)) throw new ManifestError(en('The homepage must be an https:// address.'));
   const sara = opt('sara', 100);
-  if (sara && !saraSatisfies(opts.saraVersion, sara)) throw new ManifestError(`It needs Sara ${sara}; this server runs ${opts.saraVersion}.`);
+  if (sara && !saraSatisfies(opts.saraVersion, sara)) throw new ManifestError(enf('It needs {brand} {sara}; this server runs {saraVersion}.', { sara, saraVersion: opts.saraVersion }));
   const main = str(m.main, 'main', 120).replace(/\\/g, '/');
-  if (!/\.(mjs|js)$/.test(main) || main.startsWith('/') || main.split('/').some((s) => s === '..' || s === '') || /^[A-Za-z]:/.test(main)) throw new ManifestError('main must be a .mjs or .js file inside the plugin folder.');
-  if (opts.files && !opts.files.includes(main)) throw new ManifestError(`main says ${main}, but there is no such file in the plugin.`);
+  if (!/\.(mjs|js)$/.test(main) || main.startsWith('/') || main.split('/').some((s) => s === '..' || s === '') || /^[A-Za-z]:/.test(main)) throw new ManifestError(en('main must be a .mjs or .js file inside the plugin folder.'));
+  if (opts.files && !opts.files.includes(main)) throw new ManifestError(enf('main says {main}, but there is no such file in the plugin.', { main }));
   const permissions = parsePermissions(m.permissions);
   const settings = parseSettings(m.settings, permissions.settings);
   const schedules = parseSchedules(m.schedules, permissions.hooks);
@@ -512,10 +513,10 @@ export function parseManifest(raw: unknown, opts: { saraVersion: string; files?:
     if (c.host.startsWith('domain:')) continue;
     const key = c.host.slice('setting:'.length);
     const s = settings.find((x) => x.key === key);
-    if (!s || s.type !== 'text') throw new ManifestError(`connect "${c.id}": its host setting "${key}" must be one of its text settings.`);
+    if (!s || s.type !== 'text') throw new ManifestError(enf('connect "{id}": its host setting "{key}" must be one of its text settings.', { id: c.id, key }));
     if (c.where === 'local') {
       const other = settings.find((x) => x.key === OTHER_MACHINE_SETTING);
-      if (other && (other.type !== 'switch' || other.default === true)) throw new ManifestError(`The setting "${OTHER_MACHINE_SETTING}" must be a switch that starts off.`);
+      if (other && (other.type !== 'switch' || other.default === true)) throw new ManifestError(enf('The setting "{OTHER_MACHINE_SETTING}" must be a switch that starts off.', { OTHER_MACHINE_SETTING }));
     }
   }
   const i18n = parseI18n(m.i18n);
@@ -526,11 +527,11 @@ export function parseManifest(raw: unknown, opts: { saraVersion: string; files?:
 /** C8: `costs` maps its own tools (permissions.tools) to dollars per call, or null for "costs money, unknown". */
 function parseCosts(v: unknown, tools: string[]): Record<string, number | null> | undefined {
   if (v === undefined) return undefined;
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ManifestError('costs must map tool names to dollars per call (or null when unknown).');
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ManifestError(en('costs must map tool names to dollars per call (or null when unknown).'));
   const out: Record<string, number | null> = {};
   for (const [k, c] of Object.entries(v as Record<string, unknown>)) {
-    if (!tools.includes(k)) throw new ManifestError(`costs names "${k.slice(0, 40)}", which isn't one of its tools.`);
-    if (c !== null && (typeof c !== 'number' || !Number.isFinite(c) || c < 0 || c > 1000)) throw new ManifestError(`costs.${k} must be dollars per call (0 to 1000) or null.`);
+    if (!tools.includes(k)) throw new ManifestError(enf('costs names "{k}", which isn\'t one of its tools.', { k: k.slice(0, 40) }));
+    if (c !== null && (typeof c !== 'number' || !Number.isFinite(c) || c < 0 || c > 1000)) throw new ManifestError(enf('costs.{k} must be dollars per call (0 to 1000) or null.', { k }));
     out[k] = c as number | null;
   }
   return Object.keys(out).length ? out : undefined;

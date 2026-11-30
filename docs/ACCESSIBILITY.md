@@ -36,7 +36,7 @@ of Appearance, and "Use on all my devices" carries it to a new device.
   lines in the chat and no slanted text. It can help with dyslexia. Nothing is downloaded.
 - **Line focus**: a reading band follows your pointer, a tap or the keyboard focus and fades the rest
   of the screen, so you keep your place. It is not part of the switch; turn it on here.
-- **Motion → Reduced**: no animations or transitions anywhere in Sara (her orb and portrait stand
+- **Motion → Reduced**: no animations or transitions anywhere in Noetrel (her orb and portrait stand
   still too), not only the background light. *Follow the system* does the same when the system asks
   for less motion.
 - **Large layout**: bigger text and controls on every page (chat, sidebar, Today, Settings and the

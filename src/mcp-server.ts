@@ -26,7 +26,7 @@ import { sharedWithApps } from './recall.ts';
 import { detectExplicit } from './safety.ts';
 import { adultModeOn } from './settings.ts';
 import { buildToday } from './today.ts';
-import { DEFAULT_IDENTITY } from './identity.ts';
+import { BRAND, DEFAULT_IDENTITY } from './identity.ts';
 
 /** Revisions with the `initialize` handshake, newest first. */
 export const LEGACY_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'] as const;
@@ -136,9 +136,9 @@ function memoryLines(app: AppContext, opts: { q?: string; kind?: 'fact'; limit: 
 
 /** Said by every write tool: changes need the owner's switch and follow her approval rules. */
 const ASKS = (setting: string) =>
-  `Only listed when the owner turns on "Let other apps change things" in Sara. Follows the owner's approval setting for her ${setting} tool (allowed, ask first, or off): when it asks first, it returns "Waiting for approval in Sara" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.`;
+  `Only listed when the owner turns on "Let other apps change things" in ${BRAND}. Follows the owner's approval setting for her ${setting} tool (allowed, ask first, or off): when it asks first, it returns "Waiting for approval in ${BRAND}" and nothing changes until the owner presses Allow there; when it is off, it returns that it's turned off.`;
 const ASKS_ALWAYS = (setting: string) =>
-  `Only listed when the owner turns on "Let other apps change things" in Sara. Deleting always waits for the owner: it returns "Waiting for approval in Sara" and nothing changes until the owner presses Allow there (even when her ${setting} tool is set to allowed); when that tool is off, it returns that it's turned off.`;
+  `Only listed when the owner turns on "Let other apps change things" in ${BRAND}. Deleting always waits for the owner: it returns "Waiting for approval in ${BRAND}" and nothing changes until the owner presses Allow there (even when her ${setting} tool is set to allowed); when that tool is off, it returns that it's turned off.`;
 const ID_HINT = (what: string, from: string) => `The ${what} id: the number after # in ${from}'s results (e.g. 12 for #12). An unknown id is refused with an error and nothing changes.`;
 const PROJECT = { type: 'string', maxLength: 80, description: 'Planner project name to file it under, e.g. "Garden" or "Sara". Created if it doesn\'t exist. Up to 80 characters.', examples: ['Garden'] };
 
@@ -332,7 +332,7 @@ const TOOLS: ToolDef[] = [
       }
       if (r.busy) return `${app.persona.name} is still answering an earlier message here. Try again in a moment.`;
       const title = app.store.getConversation(convId)?.title ?? 'MCP';
-      if (r.waiting) return [...r.notices, r.text.trim(), `(Waiting for approval in Sara: open the conversation “${title}” to allow or decline “${r.waiting}”. Her answer appears there.)`].filter(Boolean).join('\n\n');
+      if (r.waiting) return [...r.notices, r.text.trim(), `(Waiting for approval in ${BRAND}: open the conversation “${title}” to allow or decline “${r.waiting}”. Her answer appears there.)`].filter(Boolean).join('\n\n');
       // UX 14: the AI notice stays with the error.
       if (r.error && !r.text.trim()) return [...r.notices, `She couldn't answer: ${r.error}`].join('\n\n');
       return [...r.notices, r.text].filter((x) => x.trim()).join('\n\n');
@@ -638,7 +638,7 @@ const TOOLS: ToolDef[] = [
     name: 'remember_fact',
     title: 'Remember a fact',
     description:
-      'Ask Sara to remember one fact about the owner in her long-term memory, marked as told by this app. Use it to store something on purpose (ask_sara is for conversation, and she may or may not keep what is said there); use add_note for longer text. Returns "Remembered (#id): fact" once the owner allows it. Only listed when the owner turns on "Let other apps change things" in Sara, and it always asks first: it returns "Waiting for approval in Sara" and nothing is stored until the owner presses Allow there.',
+      `Ask Sara to remember one fact about the owner in her long-term memory, marked as told by this app. Use it to store something on purpose (ask_sara is for conversation, and she may or may not keep what is said there); use add_note for longer text. Returns "Remembered (#id): fact" once the owner allows it. Only listed when the owner turns on "Let other apps change things" in ${BRAND}, and it always asks first: it returns "Waiting for approval in ${BRAND}" and nothing is stored until the owner presses Allow there.`,
     inputSchema: {
       type: 'object',
       properties: { fact: { type: 'string', minLength: 1, maxLength: 400, description: 'One short fact about the owner, as a sentence. Up to 400 characters.', examples: ['Prefers tabs over spaces', 'Works from home on Fridays'] } },
@@ -712,7 +712,7 @@ async function gated(cx: CallContext, tool: string | null, name: string, summary
     return (err as Error).message;
   }
   const title = cx.app.store.getConversation(convId)?.title ?? 'MCP';
-  return `Waiting for approval in Sara: the owner can allow or decline it in the conversation “${title}”. Nothing is changed until then.`;
+  return `Waiting for approval in ${BRAND}: the owner can allow or decline it in the conversation “${title}”. Nothing is changed until then.`;
 }
 
 function toolsFor(app: AppContext, caller?: Caller): ToolDef[] {
@@ -760,8 +760,8 @@ async function dispatch(msg: RpcRequest, version: string, modern: boolean, cx: C
       const tool = toolsFor(app, cx.caller).find((t) => t.name === name);
       if (!tool) {
         const hidden = TOOLS.find((t) => t.name === name);
-        if (hidden && !scopeAllows(cx.caller.scopes, name)) throw new RpcError(-32602, `${name} is not allowed for this key: the owner can make a key with more scopes in Sara (Settings → Connections → Apps and services → Other apps).`);
-        if (hidden?.write) return done({ content: [{ type: 'text', text: `${name} is off: the owner can turn on “Let other apps change things” in Sara (Settings → Connections → Apps and services → Other apps).` }], isError: true });
+        if (hidden && !scopeAllows(cx.caller.scopes, name)) throw new RpcError(-32602, `${name} is not allowed for this key: the owner can make a key with more scopes in ${BRAND} (Settings → Connections → Apps and services → Other apps).`);
+        if (hidden?.write) return done({ content: [{ type: 'text', text: `${name} is off: the owner can turn on “Let other apps change things” in ${BRAND} (Settings → Connections → Apps and services → Other apps).` }], isError: true });
         throw new RpcError(-32602, `Unknown tool: ${name.slice(0, 60)}`);
       }
       const args = (params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments) ? params.arguments : {}) as Json;
@@ -810,7 +810,7 @@ export async function handleMcp(req: IncomingMessage, res: ServerResponse, deps:
   const caller = callerOf(req, deps.auth);
   if (!caller) {
     res.setHeader('www-authenticate', 'Bearer realm="sara"');
-    return writeJson(res, 401, { jsonrpc: '2.0', error: { code: -32001, message: 'Missing or wrong API key. Make one in Sara: Settings → Connections → Apps and services → Other apps → Create an API key.' } });
+    return writeJson(res, 401, { jsonrpc: '2.0', error: { code: -32001, message: `Missing or wrong API key. Make one in ${BRAND}: Settings → Connections → Apps and services → Other apps → Create an API key.` } });
   }
   const wait = deps.limiter.take(`mcp:${caller.id}`);
   if (wait) {

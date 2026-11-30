@@ -144,7 +144,7 @@ old personality back and returns the settings it changed (providers it added are
 setting you changed again since stays as you set it). Notes you edited since are kept unless you untick that. Each move-in is its
 own batch, so undoing one leaves the others.
 
-The bundle is deleted from Sara 48 hours after the move-in, or at Undo, or with **Delete the
+The bundle is deleted from Noetrel 48 hours after the move-in, or at Undo, or with **Delete the
 bundle now**. It is as private as a diary, so delete your own copy too.
 
 ## If something goes wrong

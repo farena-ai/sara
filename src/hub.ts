@@ -21,6 +21,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { isLoopbackHost, netFetch, outboundAllowed, privateLocalOn } from './net-guard.ts';
 import { hideHealth } from './health-terms.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { BRAND } from './identity.ts';
 
 /** The hub's address (SARA_HUB_URL overrides it: tests and self-hosted hubs). */
 export const HUB_DEFAULT = 'https://backstagecoding.com/sara/hub';
@@ -679,7 +680,7 @@ export interface HubSpace {
 export function buildDiagnostics(h: HubSpace, o: { error?: string; settings: Record<string, unknown>; steps?: DiagStep[] }): Diagnostics {
   const f = h.facts();
   const d: Diagnostics = {
-    system: `Sara ${f.version} · ${f.os} ${f.arch} · ${f.channel} · Node ${process.versions.node} · ${f.lang}`,
+    system: `${BRAND} ${f.version} · ${f.os} ${f.arch} · ${f.channel} · Node ${process.versions.node} · ${f.lang}`,
     settingsShape: settingsShape(o.settings),
   };
   const log = h.member ? '' : (h.logLines?.(200) ?? '');

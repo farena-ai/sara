@@ -126,7 +126,6 @@ import { STORY_RANGE_KEY, storyRange } from './story-range.js';
 import { initLane, loadLane } from './memory-lane.js';
 import { addToMomentsButton, initMoments, loadMoments, openMoments, renderTodayMoments, renderTodayPhotos } from './moments.js';
 import { closeToday, drawSkeleton, initToday, reloadParts, renderToday, showToday, todayData, todayOpen, todayPartChanged } from './today.js';
-import { calendarChanged, closeCalendar, initCalendar, openCalendar } from './calendar.js';
 import { editing as todayEditing, initTodayLayout, layoutPrefs, openSheet as openTodayCustomise, saveCollapsed as saveTodayCollapsed, savePrefs, setPrefs as setTodayPrefs, tileMenu, tileTitle } from './today-layout.js';
 import { initBottomBar } from './bottom-bar.js';
 import { startsOnToday } from './start-view.js';
@@ -264,6 +263,9 @@ import { enterSend, enterSendsOn, setEnterSends } from './enter-send.js';
 import { PAUSE, partBreaks, startPause, TYPING_KEY, typingOn } from './human-typing.js';
 import { Drafts, busy, extraShortcut, menuKeys, msgWhen } from './paper-cuts.js';
 import { viewMap } from './features.js';
+// T166: the Calendar's module once it has loaded (see loadCalendar).
+let calendarMod = null;
+let calendarLoad = null;
 /** Phase 113: web/hub.js is wired (after the first sign-in). */
 let getStartedReady = false;
 let hubReady = false;
@@ -8741,6 +8743,7 @@ function renderTasks(tasks) {
       mid.append(el('div', `title${tk.priority === 'high' ? ' high' : ''}`, tk.title));
       const sub = [];
       if (tk.dueAt) sub.push([t('due {date}', { date: fmtDue(tk.dueAt) }), tk.status === 'open' && Date.parse(tk.dueAt) < Date.now() ? 'overdue' : '']);
+      if (tk.repeat && tk.repeat !== 'none' && tk.status === 'open') sub.push([t(REPEAT_LABEL[tk.repeat]), '']);
       if (tk.priority !== 'normal') sub.push([tk.priority === 'high' ? t('high priority') : t('low priority'), '']);
       if (tk.notes) sub.push([tk.notes, '']);
       if (sub.length) {
@@ -8751,7 +8754,10 @@ function renderTasks(tasks) {
         });
         mid.append(s);
       }
-      row.append(box, mid, btn(t('Delete'), () => confirm(`${t('Delete')} "${tk.title}"?`) && plannerCall(() => api(`/tasks/${tk.id}`, { method: 'DELETE' }))));
+      row.append(box, mid);
+      // T159: a repeating to-do can leave out its next time (the rest stay); the Calendar changes any one time.
+      if (tk.repeat && tk.repeat !== 'none' && tk.status === 'open' && tk.dueAt) row.append(skipButton('tasks', tk.id, tk.dueAt));
+      row.append(btn(t('Delete'), () => confirm(`${t('Delete')} "${tk.title}"?`) && plannerCall(() => api(`/tasks/${tk.id}`, { method: 'DELETE' }))));
       out.push(row);
     }
   }
@@ -8778,6 +8784,12 @@ $('#task-title').addEventListener('keydown', (e) => {
 });
 
 const REPEAT_LABEL = { none: '', daily: 'every day', weekdays: 'weekdays', weekly: 'every week', monthly: 'every month' };
+/** T159: "Skip this time" on a repeating to-do or reminder: only its next time leaves; the series goes on. */
+function skipButton(kind, id, dueAt) {
+  const b = btn(t('Skip this time'), () => plannerCall(() => api(`/${kind}/${id}?occ=${encodeURIComponent(dueAt)}&scope=one`, { method: 'DELETE' })));
+  b.title = t('Only this time is left out; it comes back next time. To change a later time, open it in the Calendar.');
+  return b;
+}
 function renderReminders(pending, recent) {
   $('#rem-list').replaceChildren(
     ...(pending.length
@@ -8786,7 +8798,9 @@ function renderReminders(pending, recent) {
           const mid = el('div', 'grow');
           const at = r.placeId ? `📍 ${t(r.placeEvent === 'leave' ? 'when you leave' : 'when you get to')} ${placesById.get(r.placeId)?.name ?? t('a deleted place')}` : fmtDue(r.dueAt);
           mid.append(el('div', 'title', `${r.call ? '📞 ' : ''}${r.text}`), el('div', 'sub', `${at}${r.repeat !== 'none' ? ` · ${t(REPEAT_LABEL[r.repeat])}` : ''}${r.call ? ` · ${t('she calls')}` : ''}`));
-          row.append(mid, btn(t('Cancel'), () => plannerCall(() => api(`/reminders/${r.id}`, { method: 'DELETE' }))));
+          row.append(mid);
+          if (r.repeat !== 'none' && !r.placeId) row.append(skipButton('reminders', r.id, r.dueAt));
+          row.append(btn(t('Cancel'), () => plannerCall(() => api(`/reminders/${r.id}`, { method: 'DELETE' }))));
           return row;
         })
       : [emptyState('reminder', t('No upcoming reminders. Ask Sara ("remind me tomorrow at 9 to…") or add one above.'))]),
@@ -13647,7 +13661,29 @@ $('#open-health').addEventListener('click', () => {
   void openHealth();
 });
 // T95: the Calendar, a view over the chat like Today (web/calendar.js).
-initCalendar({ api, ask: askInChat, closeToday: () => closeToday({ focus: false }), closeSidebar: () => closeSidebar(), openHerPlans: (id) => void openHerPlans(id), openPerson: (id) => void showPerson(id) });
+// T166: its code (and the holiday tables) loads the first time it opens, not with the page
+// (calendarMod / calendarLoad are declared near the imports, so a close before this line is safe).
+function loadCalendar() {
+  calendarLoad ??= import('./calendar.js').then((m) => {
+    m.initCalendar({ api, ask: askInChat, closeToday: () => closeToday({ focus: false }), closeSidebar: () => closeSidebar(), openHerPlans: (id) => void openHerPlans(id), openPerson: (id) => void showPerson(id) });
+    calendarMod = m;
+    return m;
+  }, (err) => {
+    calendarLoad = null;
+    throw err;
+  });
+  return calendarLoad;
+}
+async function openCalendar(opts) {
+  return (await loadCalendar()).openCalendar(opts);
+}
+/** Not loaded yet means not open: nothing to close or refresh. */
+function closeCalendar(opts) {
+  calendarMod?.closeCalendar(opts);
+}
+function calendarChanged() {
+  calendarMod?.calendarChanged();
+}
 $('#open-calendar').addEventListener('click', () => {
   closeSidebar();
   void openCalendar();
@@ -14941,7 +14977,7 @@ function renderHistStatus(st) {
 }
 function showHistPreview(data) {
   hist.preview = data;
-  $('#hist-summary').textContent = `${data.name}: ${data.conversations} ${t('conversations')}, ${data.messages} ${t('messages')} (${data.yourMessages} ${t('from you')}), ${fmtDay(data.from)} – ${fmtDay(data.to)}.${data.already ? ` ${data.already} ${t('are already here and will be skipped.')}` : ''}`;
+  $('#hist-summary').textContent = `${data.name}: ${data.conversations} ${t('conversations')}, ${data.messages} ${t('messages')} (${data.yourMessages} ${t('from you')}), ${fmtDay(data.from)} – ${fmtDay(data.to)}.${data.already ? ` ${data.already} ${t('are already here and will be skipped.')}` : ''}${data.grown ? ` ${t('{n} already here have new messages, which will be added.', { n: data.grown })}` : ''}`;
   $('#hist-titles').replaceChildren(...data.sampleTitles.map((x) => el('li', '', x)));
   const k = data.skipped;
   const left = [k.system && `${k.system} ${t('system prompts or custom instructions')}`, k.tool && `${k.tool} ${t('tool, browsing or code-runner steps')}`, k.hidden && `${k.hidden} ${t('hidden or empty messages')}`, k.images && `${k.images} ${t('pictures (noted, not imported)')}`, k.attachments && `${k.attachments} ${t('attached files (noted, not imported)')}`, k.emptyConversations && `${k.emptyConversations} ${t('conversations with nothing from you')}`].filter(Boolean);
@@ -15182,7 +15218,7 @@ async function loadDevices() {
       const where = el('span', 'muted small', ` · ${r.from} · ${t('from {ip}', { ip: r.ip || '?' })} · ${t('asked at')} ${new Date(r.createdAt).toLocaleTimeString()}`);
       where.dataset.raw = '';
       li.append(el('strong', '', r.name), el('span', 'muted small', ` · ${t('code')} `), code, where, ' ');
-      if (r.scope === 'hands') li.append(el('p', 'muted small', t('This pairs computer control on that Linux computer. Approve only if you started Sara hands there, the code matches, and the address is yours.')));
+      if (r.scope === 'hands') li.append(el('p', 'muted small', t('This pairs computer control on that Linux computer. Approve only if you started {brand} hands there, the code matches, and the address is yours.')));
       for (const [label, path, cls] of [[t('Approve'), 'approve', 'small'], [t('Deny'), 'deny', 'ghost small']]) {
         const b = el('button', cls, label);
         b.type = 'button';

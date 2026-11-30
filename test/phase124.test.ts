@@ -411,7 +411,7 @@ test('9 · GET /api/store is the owner\'s, the demo refuses it, and items this S
   const by = (id: string) => view.items.find((i: Any) => i.id === id);
   assert.equal(by('weather-alerts').canRun, true);
   assert.equal(by('weather-alerts').version, '2.0.0', 'the yanked 1.2.0 is not offered');
-  assert.deepEqual(by('needs-new').why, { code: 'sara', text: 'Needs Sara {version}', params: { version: '9.1.0' } });
+  assert.deepEqual(by('needs-new').why, { code: 'sara', text: 'Needs {brand} {version}', params: { version: '9.1.0' } });
   assert.equal(by('other-os').why.code, 'platform');
   assert.equal(view.freshness, 'fresh');
   assert.equal(view.installAllowed, true);

@@ -24,6 +24,7 @@ import { browserSetup, isPlaywrightMcp } from '../browser-setup.ts';
 import { programFor, type ProgramId } from '../prereqs/catalog.ts';
 import type { Detection } from '../prereqs/detect.ts';
 import { PrereqService, prereqOverrides } from '../prereqs/service.ts';
+import { BRAND } from '../identity.ts';
 
 export const MCP_REVIEW_MS = 3600_000;
 export const TEST_MS = 30_000;
@@ -180,7 +181,7 @@ export class StoreInstaller {
   /** The verified version to install, or a plain refusal (held, blocked, yanked, expired, can't run here). */
   #pick(id: string, version?: string, o: { community?: boolean; understand?: boolean } = {}): { item: StoreItem; v: StoreVersion } {
     const c = this.d.client;
-    if (c.blocked()) throw new InstallError(409, 'off', 'The Sara Store is off here, so nothing can be installed.');
+    if (c.blocked()) throw new InstallError(409, 'off', `The ${BRAND} Store is off here, so nothing can be installed.`);
     const cur = c.current();
     if (!cur) throw new InstallError(409, 'none', "Sara couldn't reach the store. Check your internet, then Check now.");
     if (!c.installAllowed()) throw new InstallError(409, 'expired', 'The list expired: installs wait until Sara can check again.');

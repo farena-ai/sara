@@ -13,6 +13,7 @@
 //   anything that isn't http(s), credentials in the address               → block
 // The device refuses on its own as well (the server's own origin, chrome://, file://…), whatever
 // the server decides here.
+import { BRAND } from './identity.ts';
 
 export type Verdict = { act: 'allow'; why: string } | { act: 'ask'; site: string; why: string } | { act: 'block'; why: string };
 
@@ -61,7 +62,7 @@ export function navigationVerdict(raw: string, facts: NavFacts): Verdict {
   } catch {
     return { act: 'block', why: 'That is not a web address. Give a full address like https://example.com/ or http://localhost:5173/.' };
   }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { act: 'block', why: 'The Sara browser only opens web addresses (http or https).' };
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { act: 'block', why: `The ${BRAND} browser only opens web addresses (http or https).` };
   if (u.username || u.password) return { act: 'block', why: 'Addresses with a user name or password in them are not opened.' };
   const site = siteOf(u);
   const loop = isLoopback(u.hostname);
@@ -186,7 +187,7 @@ export function actRisk(f: Pick<ActFacts, 'kind' | 'target' | 'page'>): ActRisk 
 
 export function actionVerdict(f: ActFacts): ActVerdict {
   const risk = actRisk(f);
-  if (f.kind === 'type' && f.target.secret) return { act: 'block', risk, why: 'That is a password field: Sara never types passwords. Hand it to the owner (pc_browser_your_turn) so they type it themselves in the Sara browser, then go on.' };
+  if (f.kind === 'type' && f.target.secret) return { act: 'block', risk, why: `That is a password field: Sara never types passwords. Hand it to the owner (pc_browser_your_turn) so they type it themselves in the ${BRAND} browser, then go on.` };
   if (f.text && looksSecret(f.text)) return { act: 'block', risk, why: 'That text looks like a key or a sign-in token: Sara never types those (and never Sara\u2019s own sign-in).' };
   // W0.7: the person turned on Always allow everything: payments, account pages and sends run too.
   if (f.allowAll) return { act: 'allow', risk, why: 'always allow everything is on' };

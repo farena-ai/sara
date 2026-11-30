@@ -12,6 +12,7 @@ import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute } from 'node:path';
 import { maskDesktopText } from './hands-desktop.ts';
+import { BRAND } from './identity.ts';
 
 export const RUN_OPS = ['c.run', 'c.open'] as const;
 export const RUN_OPS_SET: ReadonlySet<string> = new Set(RUN_OPS);
@@ -311,7 +312,7 @@ export class RunDevice {
   }
 
   #ready(): void {
-    if (!this.opts.on) throw new RunRuleError('denied_local', '"Let her run commands on this computer" is off here: only the person here can switch it on, in the Sara app (Settings, Computer use).');
+    if (!this.opts.on) throw new RunRuleError('denied_local', `"Let her run commands on this computer" is off here: only the person here can switch it on, in the ${BRAND} app (Settings, Computer use).`);
     if (this.opts.paused?.()) throw new RunRuleError('takeover', 'Paused on this computer (the person took over or it is locked): nothing new runs until they press Resume.');
   }
 
@@ -319,7 +320,7 @@ export class RunDevice {
   async run(args: Record<string, unknown>, ctx: { signal: AbortSignal; computer: string; send: (ev: Record<string, unknown>) => void; log: (what: string, target: string) => void }): Promise<RunResult> {
     this.#ready();
     const plan = runPlan(args);
-    if (this.opts.elevated?.()) throw new RunRuleError('denied_local', 'The Sara app is running as administrator here, so commands are refused (they never run elevated). Start the app normally.');
+    if (this.opts.elevated?.()) throw new RunRuleError('denied_local', `The ${BRAND} app is running as administrator here, so commands are refused (they never run elevated). Start the app normally.`);
     const where = plan.cwd || '~ (home)';
     try {
       await this.#approve('run', `${shellLabel(plan.shell)} in ${where}${plan.destructive ? ' (this may change or delete things)' : ''}:\n${plan.command}`, args, { readOnly: plan.readOnly, destructive: plan.destructive, computer: ctx.computer, send: ctx.send });

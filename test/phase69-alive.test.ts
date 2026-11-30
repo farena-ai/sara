@@ -345,6 +345,7 @@ test('alive call: the camera path is untouched (no import of src/video.ts, no ca
   const view = readFileSync(join(ROOT, 'web/video-call.js'), 'utf8');
   assert.match(view, /fitWithin\(v\.videoWidth, v\.videoHeight, 512\)/);
   assert.match(view, /c\.toBlob\(r, 'image\/jpeg', 0\.72\)/);
-  assert.equal((view.match(/\/frame\$\{ask \? '\?ask=1' : ''\}/g) ?? []).length, 1);
+  // T155: the query also carries the on-device change signature for described (Grok) pictures.
+  assert.equal((view.match(/\/frame\$\{q \? `\?\$\{q\}` : ''\}/g) ?? []).length, 1);
   assert.equal(view.includes('this.stage.') && /this\.stage\.[a-z]+\([^)]*(stream|blob|camera)/i.test(view), false, 'nothing from the camera reaches her picture');
 });

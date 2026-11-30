@@ -6,7 +6,7 @@ skill**. You make the skill once in Amazon's free developer console and leave it
 household, if you share it) can use it. Nothing is published and Amazon doesn't review it.
 
 Sara answers it herself, with her own memory and character. There is no Amazon or third-party
-software in Sara for this: her server checks every request's signature by Amazon's published rules
+software in Noetrel for this: her server checks every request's signature by Amazon's published rules
 before it reads a word.
 
 > Needs: a Noetrel server reachable from the internet over **HTTPS with a certificate from a trusted
@@ -136,5 +136,5 @@ Italian or Portuguese (Brazil): add that locale, paste the model and translate t
   private local mode.
 - **Alexa says the skill isn't available / no answer at all:** the endpoint must be the public
   `https://…/alexa` address with a trusted certificate. Test it from the console's **Test** tab.
-- **"This Alexa isn't linked":** make a code in Sara and say "link code …" within 10 minutes.
+- **"This Alexa isn't linked":** make a code in Noetrel and say "link code …" within 10 minutes.
 - **She takes too long:** see Time above.

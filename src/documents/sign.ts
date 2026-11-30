@@ -9,6 +9,7 @@ import { readPdfForm } from './pdf-form.ts';
 import { detectPlaceholders } from './placeholders.ts';
 import { DocError, type DocSpec } from './spec.ts';
 import { hasRevisions, listRevisions, openDocx } from './tracked.ts';
+import { en } from '../i18n.ts';
 
 const esc = (s: string) => s.replace(/([\\`*_{}[\]#|>])/g, '\\$1');
 
@@ -102,7 +103,7 @@ export function signersOf(v: unknown, text: string): Signer[] {
  */
 export function makeSignPdf(o: { docx: Buffer; title: string; signers: Signer[]; draft?: boolean }): { data?: Buffer; ready: boolean; checks: SignCheck[]; pages: number } {
   const md = docxToMarkdown(o.docx);
-  if (!md.trim()) throw new DocError('That Word file has no text to make a PDF from.');
+  if (!md.trim()) throw new DocError(en('That Word file has no text to make a PDF from.'));
   const plain = docxPlainText(o.docx);
   const left = detectPlaceholders(plain).filter((p) => p.kind !== 'signature');
   const tracked = hasRevisions(o.docx);

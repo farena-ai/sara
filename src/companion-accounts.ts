@@ -139,7 +139,7 @@ export function unionMail(own: MailAccounts, shared: MailAccounts | undefined): 
   const calendarLinks = links
     ? view(links, {
         list: () => [...links.list(), ...(sharedLinks?.list() ?? []).map((l) => ({ ...l, id: shareId(l.id) }))],
-        sources: (): CalSource[] => [...links.sources(), ...(sharedLinks?.sources() ?? []).map((s) => ({ ...s, id: shareId(s.id) }))],
+        sources: (tz?: string): CalSource[] => [...links.sources(tz), ...(sharedLinks?.sources(tz) ?? []).map((s) => ({ ...s, id: shareId(s.id) }))],
       })
     : undefined;
   const v = view(own, {

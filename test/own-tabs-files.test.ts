@@ -22,6 +22,7 @@ import { createComputerTools, SERVER_VERSION } from '../src/tools/computer.ts';
 import type { ToolContext } from '../src/tools/types.ts';
 import { connectWebSocket } from '../src/ws.ts';
 import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
+import { BRAND } from '../src/identity.ts';
 
 const NOW = new Date();
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -207,7 +208,7 @@ test('consent and old apps: the exact switch to turn on, the fallback to window 
   const e = await env();
   await device(e, { name: 'Off PC', desktop: false });
   const off = await run(e, 'pc_my_tabs', { computer: 'Off PC' });
-  assert.match(off, /"The whole screen" is off on Off PC, so the owner's own browser tabs are not visible to you\. Tell the owner: to let you see them, open the Sara app on Off PC \u2192 Settings \u2192 Computer use \u2192 switch on "The whole screen"/);
+  assert.match(off, new RegExp(String.raw`"The whole screen" is off on Off PC, so the owner's own browser tabs are not visible to you\. Tell the owner: to let you see them, open the ${BRAND} app on Off PC \u2192 Settings \u2192 Computer use \u2192 switch on "The whole screen"`));
   assert.doesNotMatch(off, /open .* in (your|Fred\u2019s) browser/i);
   await device(e, { name: 'Old PC', noTabs: true });
   const old = await run(e, 'pc_my_tabs', { computer: 'Old PC' });
@@ -221,11 +222,11 @@ test('consent and old apps: the exact switch to turn on, the fallback to window 
   const said = await run(e, 'pc_devices');
   const line = said.split('\n').find((l) => l.includes('SheltonLaptop'))!;
   assert.match(line, /Fred\u2019s browser \(a separate Microsoft Edge window with its own profile, opened by you, not the owner's own browser\)/);
-  assert.match(line, new RegExp(`this Sara app is older \\(Sara for Windows 3\\.1\\.1\\): to let you see every open tab of their own browsers and read their files, the owner needs to update the Sara app on SheltonLaptop to Sara ${SERVER_VERSION().replace(/\./g, '\\.')} or later \\(download it from https://github\\.com/farena-ai/sara/releases/latest`));
+  assert.match(line, new RegExp(`this ${BRAND} app is older \\(Sara for Windows 3\\.1\\.1\\): to let you see every open tab of their own browsers and read their files, the owner needs to update the ${BRAND} app on SheltonLaptop to ${BRAND} ${SERVER_VERSION().replace(/\./g, '\\.')} or later \\(download it from https://github\\.com/farena-ai/sara/releases/latest`));
   assert.match(said, /"Look at my tabs \/ my browser \/ what I have open \/ my screen \/ this app" means theirs: LOOK first \(pc_look, pc_windows or pc_my_tabs\)/);
   assert.doesNotMatch(said, NO_SARA_BROWSER);
   const files = await run(e, 'pc_files', { folder: 'desktop', computer: 'SheltonLaptop' });
-  assert.match(files, /The Sara app on SheltonLaptop can't read the owner's files yet\. Tell the owner to update the Sara app on SheltonLaptop to Sara/);
+  assert.match(files, new RegExp(String.raw`The ${BRAND} app on SheltonLaptop can't read the owner's files yet\. Tell the owner to update the ${BRAND} app on SheltonLaptop to ${BRAND}`));
 });
 
 test('"what files are on my Desktop" with Fred: list and read through the app, "Files" switch named when off', async () => {
@@ -248,7 +249,7 @@ test('"what files are on my Desktop" with Fred: list and read through the app, "
   const e2 = await env();
   await device(e2, { name: 'Closed PC', files: false, roots });
   const off = await run(e2, 'pc_files', { folder: 'desktop' });
-  assert.match(off, /"Files" is off on Closed PC, so the owner's own files are not visible to you\. Tell the owner: to let you see them, open the Sara app on Closed PC \u2192 Settings \u2192 Computer use \u2192 switch on "Files"/);
+  assert.match(off, new RegExp(String.raw`"Files" is off on Closed PC, so the owner's own files are not visible to you\. Tell the owner: to let you see them, open the ${BRAND} app on Closed PC \u2192 Settings \u2192 Computer use \u2192 switch on "Files"`));
   // The server refuses too, whatever a device says.
   const dev = e2.hub.devices().find((d) => d.computer === 'Closed PC')!;
   await assert.rejects(e2.hub.request(dev.id, 'f.list', { folder: 'desktop' }), /"Files" is off on that computer/);

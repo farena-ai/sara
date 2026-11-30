@@ -11,6 +11,7 @@ import { constants, deflateSync, inflateSync } from 'node:zlib';
 import type { DocPart, PageImage, ReadResult } from './read.ts';
 import { BufferSource, type ByteSource, FileSource } from './source.ts';
 import { ReadError } from './read.ts';
+import { en } from '../i18n.ts';
 
 // ---------------------------------------------------------------- objects
 
@@ -79,7 +80,7 @@ class Lexer {
 
   /** The next value or operator; undefined at the end. */
   next(depth = 0): PVal | Op | undefined {
-    if (depth > 64) throw new ReadError('This PDF is nested too deeply to read.');
+    if (depth > 64) throw new ReadError(en('This PDF is nested too deeply to read.'));
     this.skipWs();
     const b = this.b;
     if (this.pos >= b.length) return undefined;
@@ -262,7 +263,7 @@ class Bytes {
     this.len += n;
   }
   #grow(need: number): void {
-    if (this.len + need > MAX_STREAM) throw new ReadError('This PDF has a part too large to read.');
+    if (this.len + need > MAX_STREAM) throw new ReadError(en('This PDF has a part too large to read.'));
     const next = Buffer.alloc(Math.min(MAX_STREAM, Math.max(this.buf.length * 2, this.len + need)));
     this.buf.copy(next, 0, 0, this.len);
     this.buf = next;
@@ -464,14 +465,14 @@ function bytesOf(v: PVal | undefined): Buffer {
 
 function setupCrypt(enc: Dict, ids: PVal | undefined): Crypt {
   const filter = (enc.get('Filter') as Name | undefined)?.name;
-  if (filter && filter !== 'Standard') throw new ReadError('This PDF is protected with a certificate or a special lock, so she can\'t open it.');
+  if (filter && filter !== 'Standard') throw new ReadError(en("This PDF is protected with a certificate or a special lock, so she can't open it."));
   const v = Number(enc.get('V') ?? 0);
   const r = Number(enc.get('R') ?? 2);
   const o = bytesOf(enc.get('O'));
   const u = bytesOf(enc.get('U'));
   const p = Number(enc.get('P') ?? 0);
   const id0 = Array.isArray(ids) && ids[0] instanceof PStr ? ids[0].bytes : Buffer.alloc(0);
-  const locked = () => new ReadError('This PDF is locked with a password, so she can\'t read it. Open it, save or print a copy without the password, and add that.');
+  const locked = () => new ReadError(en("This PDF is locked with a password, so she can't read it. Open it, save or print a copy without the password, and add that."));
   // Which method strings and streams use (V4/V5 name their crypt filters).
   let method: 'rc4' | 'aes128' | 'aes256' | 'none' = 'rc4';
   if (v >= 4) {
@@ -741,7 +742,7 @@ class Doc {
         const num = Number(m[1]);
         // A later definition (incremental update) replaces an earlier one.
         this.objs.set(num, { off: abs, gen: Number(m[2]) });
-        if (this.objs.size > 2_000_000) throw new ReadError('This PDF is too large to read.');
+        if (this.objs.size > 2_000_000) throw new ReadError(en('This PDF is too large to read.'));
         if (/\/Type\s*\/(ObjStm|XRef)\b/.test(s.slice(m.index, m.index + 400))) cands.push(num);
       }
       // Trailers (the last one wins).
@@ -945,10 +946,10 @@ class Doc {
       else if (f === 'LZWDecode' || f === 'LZW') data = unpredict(lzw(data, this.num(p?.get('EarlyChange'), 1)), p);
       else if (f === 'RunLengthDecode' || f === 'RL') data = runLength(data);
       else if (IMAGE_FILTERS.has(f)) return data; // pictures stay encoded (JPEG goes to the picture model as it is)
-      if (data.length > MAX_STREAM) throw new ReadError('This PDF has a part too large to read.');
+      if (data.length > MAX_STREAM) throw new ReadError(en('This PDF has a part too large to read.'));
     }
     this.decoded += data.length;
-    if (this.decoded > this.maxDecoded) throw new ReadError('This PDF unpacks to far more than its size, so she stopped reading it.');
+    if (this.decoded > this.maxDecoded) throw new ReadError(en('This PDF unpacks to far more than its size, so she stopped reading it.'));
     return data;
   }
 
@@ -1263,7 +1264,7 @@ function runContent(doc: Doc, data: Buffer, res: Dict | undefined, out: PageOut,
     if (txt) out.runs.push({ text: txt, x: start[4], y: start[5], endX: end[4], size: Math.abs(fs * scale) || 1 });
   };
   for (;;) {
-    if (++budget.ops > (budget.max ?? 25_000_000)) throw new ReadError('This PDF takes too long to read.');
+    if (++budget.ops > (budget.max ?? 25_000_000)) throw new ReadError(en('This PDF takes too long to read.'));
     let t: PVal | Op | undefined;
     try {
       t = lx.next();
@@ -1553,7 +1554,7 @@ export class PdfBook {
         }
       }
     }
-    if (!root) throw new ReadError('This PDF is damaged (she couldn\'t find its pages).');
+    if (!root) throw new ReadError(en("This PDF is damaged (she couldn't find its pages)."));
     this.#root = root;
     // Pages in order, with inherited resources.
     const seen = new Set<Dict>();
@@ -1567,7 +1568,7 @@ export class PdfBook {
     };
     const pagesRef = root.get('Pages');
     walk(doc.dict(pagesRef), undefined, 0, pagesRef instanceof Ref ? pagesRef.num : undefined);
-    if (!this.pages.length) throw new ReadError('This PDF has no pages she can find.');
+    if (!this.pages.length) throw new ReadError(en('This PDF has no pages she can find.'));
     if (this.pages.length >= MAX_PAGES) this.warnings.push(`Only the first ${MAX_PAGES.toLocaleString('en-US')} pages were read.`);
     const info = doc.dict(doc.trailer.get('Info'));
     const titleBytes = info ? doc.str(info.get('Title'), doc.refOf(doc.trailer.get('Info'))) : undefined;
@@ -1748,7 +1749,7 @@ export async function readPdf(bytes: Buffer, opts: { signal?: AbortSignal; maxCh
   const damaged: boolean[] = [];
   let chars = 0;
   for (let i = 0; i < book.pageCount; i++) {
-    if (opts.signal?.aborted) throw new ReadError('Reading was stopped before it finished.');
+    if (opts.signal?.aborted) throw new ReadError(en('Reading was stopped before it finished.'));
     if (i % 20 === 19) await new Promise((r) => setImmediate(r));
     const r = book.run(i);
     outs.push(r.out);

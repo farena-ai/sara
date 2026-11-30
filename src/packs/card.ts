@@ -15,6 +15,8 @@ import { idFrom, PACK_FILE, PACK_FORMAT, STORE_COMPANION_LIMITS, type PackManife
 import { stripMeta } from './pictures.ts';
 import { scrubPersona } from './scrub.ts';
 import { shareableVoice } from './voices.ts';
+import { en, enf } from '../i18n.ts';
+import { BRAND } from '../identity.ts';
 
 export const MAX_LORE_LINES = 10;
 export interface CardPack {
@@ -98,7 +100,7 @@ export function cardDataToPack(card: CardData, picture: Buffer | undefined, sour
   const text = [card.description, card.personality, card.scenario, card.first_mes, ...card.alternate_greetings, card.mes_example].join('\n');
   const m = manifestFor(sheet, { creator: card.creator, version: card.character_version, tags: card.tags.filter((t) => !/^(nsfw|sfw|explicit|smut|lewd|18\+)$/i.test(t)), nsfw: imp.check.nsfw || detectExplicit(text), romance: /\b(romance|romantic|girlfriend|boyfriend|lover|flirt\w*|kiss\w*|dating|in love)\b/i.test(text), greeting: Boolean(first), picture: Boolean(pic) });
   files.push({ path: PACK_FILE, data: json(m) });
-  notes.push('A pack made from a character card can be added from the file; to send it to the Sara Store, its author first says where the picture came from and picks a licence.');
+  notes.push(`A pack made from a character card can be added from the file; to send it to the ${BRAND} Store, its author first says where the picture came from and picks a licence.`);
   return { files, notes: [...new Set(notes)], source, creator: card.creator, lore: { total, kept: loreLines.length } };
 }
 
@@ -116,20 +118,20 @@ function characterFileToPack(raw: unknown): CardPack {
       look = full ? 'full' : 'portrait';
       for (const p of keep) files.push({ path: `look/${p}`, data: stripMeta(c.look[p] ?? c.look['sara-portrait.jpg']) });
       files.push({ path: 'look.json', data: json(persona.appearance ? { appearance: persona.appearance } : {}) });
-      files.push({ path: 'rights.json', data: json([{ files: ['look/*'], made: 'unknown', from: 'a Sara character file', by: 'unknown' }]) });
+      files.push({ path: 'rights.json', data: json([{ files: ['look/*'], made: 'unknown', from: `a ${BRAND} character file`, by: 'unknown' }]) });
     }
   }
   if (c.voice) files.push({ path: 'voice.json', data: json(shareableVoice(c.voice).voice) });
   const m = manifestFor(persona, { creator: '', version: '1.0.0', tags: [], nsfw: Boolean(persona.intimacy?.level && ['explicit', 'full'].includes(persona.intimacy.level)), romance: Boolean(persona.intimacy?.level && persona.intimacy.level !== 'none'), greeting: false, picture: false });
   m.includes.look = look;
   m.includes.voice = Boolean(c.voice);
-  m.made = { with: 'a Sara character file' };
+  m.made = { with: `a ${BRAND} character file` };
   if (look === 'none' && persona.appearance) {
     files.push({ path: 'look.json', data: json({ appearance: persona.appearance }) });
     m.needs.pictures = true;
   }
   files.push({ path: PACK_FILE, data: json(m) });
-  return { files, notes: ['Made from a Sara character file.'], source: 'a Sara character file', creator: '', lore: { total: 0, kept: 0 } };
+  return { files, notes: [`Made from a ${BRAND} character file.`], source: `a ${BRAND} character file`, creator: '', lore: { total: 0, kept: 0 } };
 }
 
 /**
@@ -141,7 +143,7 @@ export function fileToPack(buf: Buffer): CardPack & { pack: boolean } {
     const files = stripTop(fromZip(buf, STORE_COMPANION_LIMITS)).files;
     if (files.some((f) => f.path === PACK_FILE)) return { files, notes: [], source: 'pack', creator: '', lore: { total: 0, kept: 0 }, pack: true };
     const cj = files.find((f) => f.path === 'card.json');
-    if (!cj) throw new CardError("This zip isn't a companion pack or a character card (CHARX).");
+    if (!cj) throw new CardError(en("This zip isn't a companion pack or a character card (CHARX)."));
     const card = readCard(safeJson(cj.data.toString('utf8')));
     // CHARX: the main icon asset (embedded, never a remote URI) is her picture.
     const icon = files.find((f) => /^assets\/(?:icon|main)\/[^/]+\.png$/i.test(f.path) && isPng(f.data)) ?? files.find((f) => /^assets\/.*\.png$/i.test(f.path) && isPng(f.data));
@@ -157,7 +159,7 @@ export function fileToPack(buf: Buffer): CardPack & { pack: boolean } {
   try {
     raw = safeJson(buf.toString('utf8').replace(/^\uFEFF/, ''));
   } catch {
-    throw new CardError("This file isn't a companion pack, a character card or a Sara character file.");
+    throw new CardError(enf("This file isn't a companion pack, a character card or a {brand} character file.", {}));
   }
   if (raw && typeof raw === 'object' && (raw as { format?: unknown }).format === CHARACTER_FORMAT) {
     try {
@@ -166,7 +168,7 @@ export function fileToPack(buf: Buffer): CardPack & { pack: boolean } {
       throw new CardError((err as Error).message);
     }
   }
-  if (raw && typeof raw === 'object' && (raw as { format?: unknown }).format === PACK_FORMAT) throw new CardError(`That's only the pack's ${PACK_FILE}: choose the whole .sara-companion.zip.`);
+  if (raw && typeof raw === 'object' && (raw as { format?: unknown }).format === PACK_FORMAT) throw new CardError(enf("That's only the pack's {PACK_FILE}: choose the whole .sara-companion.zip.", { PACK_FILE }));
   const { card } = parseCardFile(buf);
   return { ...cardDataToPack(card, undefined), pack: false };
 }

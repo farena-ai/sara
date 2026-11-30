@@ -36,7 +36,7 @@ import {
   type GoalCheck,
   type TurnOutcome,
 } from './persist.ts';
-import { CRISIS_RESOURCES } from './safety.ts';
+import { crisisLines } from './crisis-lines.ts';
 import { billingOf } from './usage.ts';
 import { workspaceRef, type WorkspaceRef } from './runs.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
@@ -412,7 +412,7 @@ export class Goals {
       return { status: 400, error: en('I can’t work on that.') };
     }
     if (pf.crisis) {
-      app.store.addMessage(g.conversationId, 'notice', `crisis:${pf.resources}`);
+      app.store.addMessage(g.conversationId, 'notice', `crisis:${crisisLines(app.settings.get())}`);
       this.#set(id, { state: 'stopped', reason: 'crisis', ended_at: app.now().toISOString() });
       return { status: 400, error: en('Your wellbeing comes first. The goal wasn’t started.') };
     }
@@ -961,9 +961,9 @@ export class Goals {
 }
 
 /** The goal text, checked once at Start like a message (§5.14 Both). */
-function safetyOf(text: string): { minor: boolean; crisis: boolean; resources: string } {
+function safetyOf(text: string): { minor: boolean; crisis: boolean } {
   const pf = preflight(text, { owner: true });
-  return { minor: Boolean(pf.minor), crisis: pf.crisis, resources: CRISIS_RESOURCES };
+  return { minor: Boolean(pf.minor), crisis: pf.crisis };
 }
 
 /** This companion's goals (made on first use). */

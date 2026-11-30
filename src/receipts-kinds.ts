@@ -40,6 +40,11 @@ const DONE: RegExp[] = [
   new RegExp(String.raw`^(?:(?:done|ok|okay|all set|there)[!.,:—–-]*\s+)?(?:just\s+|also\s+)?(?:${EN_ACT})\b(?!\s+(?:by|with)\b)`, 'i'),
   new RegExp(String.raw`\b(?:has|have) been (?:${EN_ACT})\b|\bwent out\b`, 'i'),
   new RegExp(String.raw`\b(?:is|are|'s|'re)\s+(?:now\s+|all\s+|already\s+|safely\s+)*(?:in|on|up on|into)\s+(?:(?:your|the|my)\s+)?(?:[\w-]+\s+)?(?:${PLACE})(?![\p{L}])`, 'iu'),
+  // T157: a reminder or alarm that is set ("Reminder's set for Friday", "Erinnerung steht: Freitag 12 Uhr", "Listo el recordatorio").
+  w(
+    "(?:reminders?|alarms?|erinnerung(?:en)?|wecker|recordatorios?|alarmas?|rappels?|lembretes?|promemoria|sveglia)(?:'s| is| are| ist| sind| está| están| est| sont| è| sono)? (?:now |jetzt |ya |já |ora |bien )?(?:all set|set|gesetzt|eingerichtet|gestellt|puest[oa]|programad[oa]|programmée?|réglée?|mise?|configurad[oa]|definid[oa]|impostat[oa])|" +
+      '(?:erinnerung|wecker) steht|(?:listo|lista) (?:el |la |tu )?(?:recordatorio|alarma)',
+  ),
   // Spanish: preterite 1st person (-é / -í; a few common irregulars), "he + participle", "acabo de".
   // (French and Italian words end in -é too: "réglé", "finché"; so only with a Spanish word in the sentence,
   // and never a future "-aré / -eré / -iré".)
@@ -63,7 +68,7 @@ const DONE: RegExp[] = [
   ),
   // German: "(ich) habe / hab ich … participle" (verb-last and separable too: "eingetragen", "hochgeladen").
   new RegExp(
-    String.raw`(?<![\p{L}])(?:ich (?:habe|hab)|(?:habe|hab) ich|^(?:habe|hab)|^(?:gerade|eben|grad|schon|jetzt) (?:habe|hab)|wir haben|haben wir)(?![\p{L}]).{0,90}?(?<![\p{L}])(?:(?:ab|an|auf|aus|bei|ein|fest|her|hin|hoch|los|mit|nach|vor|weg|zu|zurück|um|durch|rein|raus|runter|rüber)?ge\p{L}{2,}(?:t|en)|\p{L}{2,}iert|(?:be|ver|er|ent|zer)\p{L}{3,}(?:t|en))(?![\p{L}])`,
+    String.raw`(?<![\p{L}])(?:ich (?:habe|hab)|(?:habe|hab) ich|^(?:habe|hab)|^(?:gerade|eben|grad|schon|jetzt) (?:habe|hab)|wir haben|haben wir)(?![\p{L}]).{0,90}?(?<![\p{L}])(?:(?:ab|an|auf|aus|bei|ein|fest|her|hin|hoch|los|mit|nach|vor|weg|zu|zurück|um|durch|rein|raus|runter|rüber|weiter|wieder|zusammen|fort|dazu|hinzu|heraus|herunter|hinein|hinaus|vorbei|bereit|fertig|frei|kaputt)?ge\p{L}{2,}(?:t|en)|\p{L}{2,}iert|(?:be|ver|er|ent|zer|hinter|über|unter|wider|miss)\p{L}{3,}(?:t|en))(?![\p{L}])`,
     'iu',
   ),
   // Italian: "ho / l'ho / ti ho + participle" (regular and the common irregular ones).
@@ -90,6 +95,8 @@ const NOT_ACTION = w(
     'miré|revisé|vi|leí|encontré|noté|pensé|quise|pude|quería|necesité|esperé|pregunté|expliqué|dije|mencioné|comprobé|busqué|' +
     'vérifié|regardé|lu|vu|trouvé|remarqué|pensé|voulu|pu|dû|demandé|expliqué|dit|cru|espéré|cherché|' +
     'gesehen|gelesen|gefunden|geprüft|nachgesehen|nachgeschaut|angesehen|angeschaut|gedacht|gewollt|gekonnt|gefragt|erklärt|gesagt|bemerkt|überlegt|gehofft|gesucht|' +
+    // T157: the same with a separable prefix ("durchgelesen", "reingeschaut", "rausgesucht") and checking words with über-.
+    '\\p{L}{2,8}(?:gelesen|gesehen|geschaut|geguckt|geprüft|gesucht|gehört)|überprüft|überflogen|übersehen|' +
     'olhei|vi|li|achei|encontrei|verifiquei|conferi|pensei|quis|pude|perguntei|expliquei|disse|notei|esperei|precisei|pesquisei|procurei|' +
     'visto|letto|trovato|guardato|controllato|verificato|pensato|voluto|potuto|dovuto|chiesto|spiegato|detto|notato|sperato|cercato',
 );
@@ -98,19 +105,31 @@ export function saysDone(s: string): boolean {
   if (FORGOT.test(s)) return false;
   // A verb that changes nothing is taken out first; another verb in the sentence may still say it was done.
   const acts = s.replace(new RegExp(NOT_ACTION.source, 'giu'), '~');
-  return DONE.some((r) => r.test(acts));
+  // T157: an English sentence that names a sentence of another language ("a sentence like ich habe die
+  // Nachricht weitergeleitet is matched by …") talks about it; only the English forms count there.
+  return (englishFrame(s) ? DONE.slice(0, EN_DONE) : DONE).some((r) => r.test(acts));
 }
+
+/** The first entries of DONE are the English ones (and the reminder line, which names its noun in each language). */
+const EN_DONE = 5;
+const EN_WORDS = /(?<![\p{L}])(?:the|is|are|was|which|by|like|this|that|with|for|of|it|its)(?![\p{L}])/giu;
+/** Two or more English words in a sentence: it is English (the other languages' forms are someone else's words in it). */
+const englishFrame = (s: string): boolean => (s.match(EN_WORDS)?.length ?? 0) >= 2;
 
 // ---------- kind: which kind of step the thing she names belongs to ----------
 
 /** In order: the first kind whose words the sentence has wins (a pull request is sent, not pushed). */
 const KINDS: [ClaimKind, RegExp][] = [
   ['send', w('pull requests?|PRs?|e-?mails?|mails?|correos?|courriels?|mensajes?|mensagens?|messaggi[oa]?|nachrichten?|whatsapp|sms|einladung(?:en)?|invitaci(?:ón|ones)|invitations?|convites?|inviti?')],
+  // T157: the sending verb names it too ("an deinen Steuerberater gemailt", "texted Sam", "weitergeleitet").
+  ['send', w('e-?mailed|texted|messaged|forwarded|ge-?mailt|gesimst|weitergeleitet|weitergeschickt|reenvié|transférée?s?|encaminhei|inoltrat[oaie]')],
   // A comment is sent only where people read it (an issue, a pull request, a post), not a comment in the code.
   ['send', /(?=.*(?<![\p{L}])(?:comentarios?|commentaires?|kommentare?|comentários?|comment[oi]|comments?)(?![\p{L}]))(?=.*(?<![\p{L}])(?:github|gitlab|issues?|pull requests?|PRs?|posts?|threads?|tickets?)(?![\p{L}]))/iu],
   ['commit', w('origin|upstream|remote|repo(?:sitory|sitorio|sitório)?|dépôt|branch(?:es)?|branche|rama|zweig|commits?|commit\\p{L}+|gepusht|pushat[oaie]|pushad[oa]s?|pushé\\p{L}*|pushe[éó]|hotfix(?:es)?|tag v?\\d[\\w.]*|rebase\\p{L}*|revert\\p{L}*|reverti|ripushat[oa]')],
   ['remind', w('reminders?|recordatorios?|rappels?|erinnerung(?:en)?|lembretes?|promemoria|alarm(?:s|e|es|a)?|wecker|sveglia')],
   ['schedule', w('calendars?|calendario|calendrier|kalender\\p{L}*|calendário|agenda|appointments?|meetings?|citas?|reuni(?:ón|ones|ão|ões)|rendez-vous|réunions?|termin(?:e)?|besprechung(?:en)?|consultas?|compromissos?|appuntament[oi]|riunion[ei]|arzttermin\\p{L}*|zahnarzttermin\\p{L}*')],
+  // T157: a booking is a calendar step even when no calendar word follows ("Booked! You're seeing Dr. Patel", "Gebucht!").
+  ['schedule', w('booked|gebucht|reserviert|reservad[oa]s?|réservée?s?|prenotat[oa]|agendad[oa]s?')],
   ['planner', w('to-?dos?|tasks?|tareas?|tâches?|aufgaben\\p{L}*|\\p{L}*liste|tarefas?|attività|shopping list|lista de (?:compras|la compra|tareas)|lista (?:della spesa|delle cose)|liste de courses')],
   ['tests_pass', /(?=.*(?<![\p{L}])(?:tests?|pruebas?|testes?|specs?)(?![\p{L}]))(?=.*(?<![\p{L}])(?:pass\p{L}*|pasa\p{L}*|passent|passé|passaram|passam|passano|passati|bestanden|bestehen|grün|verdes?|verts?|green)(?![\p{L}]))/iu],
   ['run', w('npm|pnpm|yarn|pip|cargo|docker|kubectl|servers?|servidor(?:es)?|serveurs?|ports?|porta|puerto|terminal|commands?|comandos?|commandes?|befehle?|comandi|builds?|deploy\\p{L}*|install\\p{L}*|instal\\p{L}+|migrations?|migraci(?:ón|ones)|migrações|migrazion[ei]|cron|restart\\p{L}*|reinici\\p{L}+|redémarr\\p{L}+|neu gestartet|riavviat[oa]')],
@@ -121,10 +140,19 @@ const KINDS: [ClaimKind, RegExp][] = [
 /** Looking something up on the web is a step of its own: "Dei uma olhada na internet", "ho controllato online". */
 const LOOKED_ONLINE = w('checked|looked(?: it)? up|looked|searched|googled|busqué|miré|revisé|consulté|cherché|regardé|vérifié|nachgesehen|nachgeschaut|gesucht|gegoogelt|olhei|pesquisei|procurei|dei uma olhada|controllato|cercato|guardato|verificato');
 
+/** Failures named next to the passes: the sentence reports a mixed result, which is not a claim that they pass. */
+const TESTS_FAILED = /(?<![\p{L}])(?:\d+\s+(?:failed|failing|failures?)|failed|failing|fehlgeschlagen|\d+\s+(?:fallaron|fallidas?|échoué|échecs?|fehler|falharam|falhas?|falliti|fallit[oaie]))(?![\p{L}])/iu;
+/** T157: tests that passed, in a past form (a present "pass" or a condition is not a report). */
+const TESTS_PASSED = w('passed|pasaron|han pasado|réussis|sont passés|ont passé|bestanden|durchgelaufen|passaram|passati|sono passati|sono andati a buon fine');
+
 /** The kind of step a sentence that says it was done is about, or undefined when it names none. */
 export function doneKind(s: string): ClaimKind | undefined {
   const kind = KINDS.find(([, re]) => re.test(s))?.[0];
   if (!kind) return undefined;
   if (kind === 'web' && LOOKED_ONLINE.test(s) && !FORGOT.test(s)) return 'web';
+  // T157: "the tests passed" says it was done by itself ("alle 118 Tests sind durchgelaufen", "Pasaron las pruebas").
+  // A count that also reports failures ("12 passed and 1 failed") is a result, not "the tests pass".
+  if (kind === 'tests_pass' && TESTS_FAILED.test(s)) return undefined;
+  if (kind === 'tests_pass' && TESTS_PASSED.test(s)) return 'tests_pass';
   return saysDone(s) ? kind : undefined;
 }

@@ -17,7 +17,7 @@ Sara speaks ACP **protocol version 1** (schema release `schema-v1.29.1`, Novembe
 - On the computer that runs the Noetrel server (installed from source or the desktop app), `sara acp`
   does the same thing.
 
-Sign in once (it shows a short code; approve it in Sara, Settings → Devices and sign-in):
+Sign in once (it shows a short code; approve it in Noetrel, Settings → Devices and sign-in):
 
 ```sh
 sara-chat acp login https://your-sara-address
@@ -73,7 +73,7 @@ Other ACP editors (Neovim plugins, Emacs, Obsidian and others): start `sara-chat
 
 ## What happens in the editor
 
-- **Each thread is a coding chat in Sara**, titled after the editor and the folder (`Zed: my-app`).
+- **Each thread is a coding chat in Noetrel**, titled after the editor and the folder (`Zed: my-app`).
   It also shows in the web app, and the editor can reopen it later.
 - **Files:** she reads files through the editor, so she sees unsaved changes too. Her edits are
   written by the editor and shown as a diff. Listing and searching look at the folder on disk.
@@ -81,7 +81,7 @@ Other ACP editors (Neovim plugins, Emacs, Obsidian and others): start `sara-chat
   edits in this folder for this session* / *Always allow this exact command for this session*, or
   *Reject*). The "always" choices last until the editor closes the agent. Anything her own rules say
   to ask about (for example commands, set in Settings → Skills & tools) shows as the same question in the
-  editor, and answering it there is the answer in Sara.
+  editor, and answering it there is the answer in Noetrel.
 - **Commands** run in the editor's terminal, in the folder you have open.
 - **Never touched:** files outside the open folder, `.env` files, keys, certificates and credential
   files (she can't read, list or write them).

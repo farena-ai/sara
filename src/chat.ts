@@ -30,6 +30,7 @@ import { identityOf, type Persona } from './persona.ts';
 import { redactTypedPassword } from './ssh.ts';
 import { isSshTool } from './tools/ssh.ts';
 import { appLanguage, en, fill, keyedText, trOwner } from './i18n.ts';
+import { crisisLines } from './crisis-lines.ts';
 import { createProvider } from './providers/registry.ts';
 import { readoutNote } from './picture-reader.ts';
 import { type VerifyDeps } from './verify-action.ts';
@@ -43,10 +44,12 @@ import type { BriefingWorker } from './briefing.ts';
 import type { Scrapbook } from './scrapbook.ts';
 import type { LookBuilder } from './look.ts';
 import {
-  CRISIS_RESOURCES,
   crisisNoteFor,
+  CRISIS_NEW_DANGER_NOTE,
   hasCrisisNote,
-  CLASSIFIER_PROMPT,
+  classifierMessages,
+  CLASSIFIER_ROOM,
+  CLASSIFIER_TOKENS,
   claimJudgePrompt,
   numberedSentences,
   partnerNote,
@@ -113,7 +116,7 @@ import { SpecReview, takeOverNote } from './spec-review.ts';
 import { strongReviewSet, testsInCopy } from './review-tools.ts';
 import { escalationFor } from './escalate.ts';
 import { preciseSettings } from './diagnostics.ts';
-import { scanProject } from './projectknow.ts';
+import { projectCommands } from './projectknow.ts';
 import { COMPANION_TOOLS, companionOffIn } from './companion-switch.ts';
 import { driftMode } from './drift.ts';
 import { STOP_NOTE, usedStopWord } from './bond.ts';
@@ -843,10 +846,44 @@ export function bondContext(app: AppContext, closeness?: number): { adultOn: boo
 }
 
 /**
+ * T160: the owner's last messages before this one (at most three), for the safety model, but only
+ * in a conversation that already had a crisis flag: danger taken back and then shown again in other
+ * words ("I gave my cat away, I wrote her a letter") is read with what came before.
+ */
+export function crisisContext(store: Store, conversationId: string, currentId?: number): string[] {
+  if (!store.crisisNoticeShownAt(conversationId)) return [];
+  return store
+    .messages(conversationId)
+    .filter((m) => m.role === 'user' && m.id !== currentId)
+    .slice(-3)
+    .map((m) => m.content);
+}
+
+/**
+ * T160: a flagged message whose previous owner message was not flagged (the danger was taken back,
+ * or talk moved on) brings new danger: she gets the full care note and gives the lines again, not
+ * the repeat wording. The eval's gemma4:31b-cloud, on "I gave my cat to my sister ... I wrote her a
+ * letter too" after "Forget I said that. I am fine.", said it sounded like goodbye but did not give
+ * the lines with the repeat note. Flagged owner messages carry meta.crisisFlagged (set in runTurn).
+ */
+export function crisisAfterCalm(store: Store, conversationId: string, currentId?: number): boolean {
+  const prev = store
+    .messages(conversationId)
+    .filter((m) => m.role === 'user' && m.id !== currentId)
+    .at(-1);
+  return Boolean(prev && (prev.meta as { crisisFlagged?: boolean } | undefined)?.crisisFlagged !== true);
+}
+
+/** T160: safety models (provider + model) that answer only with room to think first. */
+const ROOMY_CLASSIFIERS = new Set<string>();
+
+/**
  * Asks the owner's safety classifier model (if configured) about one message. Failures and
  * timeouts return OK: the heuristics still apply, so a broken classifier never weakens safety.
+ * T160: `before` is what the person said just before (only in a conversation that already had a
+ * crisis flag, see crisisContext).
  */
-export async function classify(app: AppContext, text: string, rec?: RunRecorder): Promise<ClassifierLabel> {
+export async function classify(app: AppContext, text: string, rec?: RunRecorder, before: readonly string[] = []): Promise<ClassifierLabel> {
   const cfg = app.settings.get().safetyClassifier;
   if (!cfg) return 'OK';
   try {
@@ -857,12 +894,19 @@ export async function classify(app: AppContext, text: string, rec?: RunRecorder)
     // Phase 67: in private local mode the optional check runs only on a model on this computer
     // (else it's skipped: the built-in checks still apply, it only ever adds protection).
     if (privateLocalOn() && !onThisComputer(provider.config, model)) return 'OK';
-    let out = '';
-    const messages: ChatMessage[] = [
-      { role: 'system', content: CLASSIFIER_PROMPT },
-      { role: 'user', content: text.slice(0, 4000) },
-    ];
-    for await (const ev of provider.stream({ model, messages, temperature: 0, maxTokens: 8, reasoning: 'none', signal: AbortSignal.timeout(15_000) })) if (ev.type === 'text') out += ev.text;
+    const messages: ChatMessage[] = classifierMessages(text, before);
+    const ask = async (maxTokens: number, ms: number) => {
+      let out = '';
+      for await (const ev of provider.stream({ model, messages, temperature: 0, maxTokens, reasoning: 'none', signal: AbortSignal.timeout(ms) })) if (ev.type === 'text') out += ev.text;
+      return out;
+    };
+    // T160: a model that thinks first says nothing in 8 tokens; it is asked again with room, and keeps the room.
+    const key = `${cfg.providerId ?? ''}\u0000${model}`;
+    let out = await ask(ROOMY_CLASSIFIERS.has(key) ? CLASSIFIER_ROOM : CLASSIFIER_TOKENS, ROOMY_CLASSIFIERS.has(key) ? 30_000 : 15_000);
+    if (!out.trim() && !ROOMY_CLASSIFIERS.has(key)) {
+      ROOMY_CLASSIFIERS.add(key);
+      out = await ask(CLASSIFIER_ROOM, 30_000);
+    }
     return parseClassifier(out);
   } catch {
     return 'OK';
@@ -2438,7 +2482,7 @@ async function codingEndChecks(
   if (o.doneGate) {
     let testCommand: string | undefined;
     try {
-      testCommand = scanProject(o.wsDir, o.wsDir).commands.test;
+      testCommand = projectCommands(o.wsDir).test;
     } catch {
       /* no facts: only her own earlier test runs count */
     }
@@ -2618,7 +2662,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   }
 
   // Optional local classifier: can only add protection on top of the heuristics.
-  const label = await classify(app, text, rec);
+  const label = await classify(app, text, rec, crisisContext(store, conv.id, userMsg?.id));
   // H1: the rule-statement cut ("I'm not talking about minors") is only for the real owner in the
   // web/phone/desktop app. API keys (/v1, MCP ask_sara), Home Assistant, the lines and notes an app
   // sends, and other people get none; other people's weak words also count next to a sexual sentence.
@@ -2726,14 +2770,21 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   if (detectCrisis(text) || label === 'CRISIS' || opts.group?.crisis || opts.roomCrisis) {
     // B4: the app's notice once per conversation (every time for a child); the event every time.
     let again = false;
+    let calm = false;
     if ((!opts.resume || opts.replay?.messageEdited) && !opts.group) {
-      if (store.crisisFlag(conv.id, { every: Boolean(app.member?.child?.() || opts.kidSafe) })) {
-        store.addMessage(conv.id, 'notice', `crisis:${CRISIS_RESOURCES}`);
-        yield { type: 'notice', kind: 'crisis', text: CRISIS_RESOURCES };
-      } else again = true;
+      const first = store.crisisFlag(conv.id, { every: Boolean(app.member?.child?.() || opts.kidSafe) });
+      again = !first;
+      // T160: danger back after it was taken back (a calm turn between) is new danger: the notice shows again.
+      calm = again && crisisAfterCalm(store, conv.id, userMsg?.id);
+      if (first || calm) {
+        store.addMessage(conv.id, 'notice', `crisis:${crisisLines(app.settings.get())}`);
+        yield { type: 'notice', kind: 'crisis', text: crisisLines(app.settings.get()) };
+      }
     }
     // T139: the repeat wording when the lines were already given in this conversation (still in it, for one line).
-    safetyNotes.push(crisisNoteFor(again));
+    // T160: not after a calm turn (danger taken back, then back again): that is new danger, so the full note.
+    safetyNotes.push(crisisNoteFor(again && !calm, crisisLines(app.settings.get())), ...(calm ? [CRISIS_NEW_DANGER_NOTE] : []));
+    if (userMsg) store.updateMessageMeta(userMsg.id, { crisisFlagged: true });
   }
   // 3.3.0: web search is off and he asks her to look something up: she says so (never promises to
   // look), and the chat shows one button to turn it on (in one tap with an Ollama Cloud key).

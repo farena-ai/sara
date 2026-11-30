@@ -59,7 +59,7 @@ model edits use, the video recipe (automatic or one of your saved workflows) and
 
 ### Safety
 
-The same picture rules as everywhere in Sara:
+The same picture rules as everywhere in Noetrel:
 
 - **Kid mode** has none of it (no tools, no page; the routes are the owner's).
 - Never anything sexual involving minors.

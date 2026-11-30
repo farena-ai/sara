@@ -24,7 +24,7 @@ import { getNativeCandidate, PUBLIC_NATIVE_CANDIDATES } from '../addons/discover
 import type { AppContext, ChatEvent } from '../chat.ts';
 import type { EventHub, HubEvent } from '../events.ts';
 import { cleanCard, type HookPlugin, type PluginCard, type PluginHookPoint, type PluginHost } from '../hooks.ts';
-import { en } from '../i18n.ts';
+import { en, enf } from '../i18n.ts';
 import { localDate } from '../memory-worker.ts';
 import { privateLocalOn } from '../net-guard.ts';
 import { fromFolder, fromGit, hashFiles, PackageError, type PackageFile, type PackageFinding, type PackageLimits, scanPackage, stripTop, writePackage } from '../packages.ts';
@@ -534,7 +534,7 @@ export class PluginManager {
     return next;
   }
   #idle(id: string): void {
-    if (this.#mutating.has(id)) throw new ManifestError('That plugin is changing. Try again when it finishes.');
+    if (this.#mutating.has(id)) throw new ManifestError(en('That plugin is changing. Try again when it finishes.'));
   }
   #begin(id: string): number {
     this.#idle(id); this.#mutating.add(id);
@@ -543,10 +543,10 @@ export class PluginManager {
   #baseline(id: string): string { return JSON.stringify(this.store.get(id) ?? null); }
   #checkBaseline(s: Staged): void {
     const id = s.review.manifest.id;
-    if (s.epoch !== this.#epoch(id) || s.baseline !== this.#baseline(id)) throw new ManifestError('That plugin changed after you reviewed it. Add it again for a fresh review.');
+    if (s.epoch !== this.#epoch(id) || s.baseline !== this.#baseline(id)) throw new ManifestError(en('That plugin changed after you reviewed it. Add it again for a fresh review.'));
   }
   #checkMutation(id: string, token: number, baseline: string): void {
-    if (token !== this.#epoch(id) || baseline !== this.#baseline(id)) throw new ManifestError('That plugin changed while it was stopping. Add it again for a fresh review.');
+    if (token !== this.#epoch(id) || baseline !== this.#baseline(id)) throw new ManifestError(en('That plugin changed while it was stopping. Add it again for a fresh review.'));
   }
   #commitRow(row: PluginRow, onCommitted?: (row: PluginRow) => void): void {
     // Trusted synchronous association writes share the plugin's canonical SQLite savepoint.
@@ -555,7 +555,7 @@ export class PluginManager {
     try {
       this.store.upsert(row);
       const result: unknown = onCommitted?.(row);
-      if (result && typeof (result as { then?: unknown }).then === 'function') throw new ManifestError('The plugin commit callback must be synchronous.');
+      if (result && typeof (result as { then?: unknown }).then === 'function') throw new ManifestError(en('The plugin commit callback must be synchronous.'));
       this.opts.db.exec(`RELEASE ${savepoint}`);
     } catch (err) {
       this.opts.db.exec(`ROLLBACK TO ${savepoint}; RELEASE ${savepoint}`);
@@ -564,7 +564,7 @@ export class PluginManager {
   }
   #candidateTransition(row: PluginRow | undefined, origin: Origin): void {
     if (!row) return;
-    if (this.isCandidate(row.id) !== (origin.kind === 'candidate')) throw new ManifestError('A local candidate cannot change installation source. Remove it first, then review the new source.');
+    if (this.isCandidate(row.id) !== (origin.kind === 'candidate')) throw new ManifestError(en('A local candidate cannot change installation source. Remove it first, then review the new source.'));
   }
 
   /** The actual installed source, independent of a signed-content association. */
@@ -575,20 +575,20 @@ export class PluginManager {
   assertStoreAuthority(id: string, expectedHash?: string): void {
     const row = this.store.get(id);
     if (!row && expectedHash === undefined) return;
-    if (!row || this.isCandidate(id) || (expectedHash !== undefined && row.approved_sha !== expectedHash)) throw new ManifestError('This installation source does not allow a Sara Store update. Review it from its own card.');
+    if (!row || this.isCandidate(id) || (expectedHash !== undefined && row.approved_sha !== expectedHash)) throw new ManifestError(enf('This installation source does not allow a {brand} Store update. Review it from its own card.', {}));
   }
   /** Existing explicit Store override, with the same mutation/review invalidation boundary. */
   overrideStoreBlock(id: string): void {
     this.#begin(id);
     try {
-      if (!this.store.get(id)) throw new ManifestError('No such plugin.');
+      if (!this.store.get(id)) throw new ManifestError(en('No such plugin.'));
       this.store.setStatus(id, 'installed', null);
     } finally { this.#mutating.delete(id); }
   }
 
   #candidateFiles(id: unknown): PackageFile[] {
     const candidate = getNativeCandidate(id);
-    if (!candidate) throw new ManifestError('Unknown local workflow candidate.');
+    if (!candidate) throw new ManifestError(en('Unknown local workflow candidate.'));
     try {
       const root = resolve(this.opts.candidateDir ?? CANDIDATE_DIR);
       const folder = join(root, candidate.id);
@@ -604,12 +604,12 @@ export class PluginManager {
       if (!manifest || manifest.id !== candidate.id || manifest.version !== candidate.version || hashFiles(files) !== candidate.contentSha) throw new Error('changed source');
       return files;
     } catch {
-      throw new ManifestError('This local workflow candidate is missing or changed. Restore the supplied package before reviewing it.');
+      throw new ManifestError(en('This local workflow candidate is missing or changed. Restore the supplied package before reviewing it.'));
     }
   }
   stageCandidate(id: unknown): Review {
     const candidate = getNativeCandidate(id);
-    if (!candidate) throw new ManifestError('Unknown local workflow candidate.');
+    if (!candidate) throw new ManifestError(en('Unknown local workflow candidate.'));
     return this.stage(this.#candidateFiles(id), { kind: 'candidate', where: candidate.id });
   }
   /**
@@ -682,7 +682,7 @@ export class PluginManager {
     if (this.#staged.size > 20) this.#staged.delete(this.#staged.keys().next().value!);
     const { files: inner } = stripTop(files);
     const mf = inner.find((f) => f.path === MANIFEST_FILE);
-    if (!mf) throw new ManifestError(`There is no ${MANIFEST_FILE} at the top of it, so it isn't a Sara plugin.`);
+    if (!mf) throw new ManifestError(enf("There is no {MANIFEST_FILE} at the top of it, so it isn't a {brand} plugin.", { MANIFEST_FILE }));
     const manifest = parseManifest(mf.data.toString('utf8'), { saraVersion: this.version, files: inner.map((f) => f.path) });
     const sha = hashFiles(inner);
     this.#idle(manifest.id);
@@ -690,14 +690,14 @@ export class PluginManager {
     this.#candidateTransition(existing, origin);
     if (origin.kind === 'candidate') {
       const candidate = getNativeCandidate(origin.where);
-      if (!candidate || candidate.id !== manifest.id || candidate.version !== manifest.version || candidate.contentSha !== sha) throw new ManifestError('This local workflow candidate is missing or changed. Restore the supplied package before reviewing it.');
+      if (!candidate || candidate.id !== manifest.id || candidate.version !== manifest.version || candidate.contentSha !== sha) throw new ManifestError(en('This local workflow candidate is missing or changed. Restore the supplied package before reviewing it.'));
     }
     let added: string[] = [];
     if (existing) {
       const c = compareSemver(manifest.version, existing.version);
-      if (c === 0 && existing.approved_sha === sha) throw new ManifestError(`${manifest.name} ${manifest.version} is already installed, and nothing changed.`);
-      if (c === 0) throw new ManifestError(`${manifest.name} ${manifest.version} is installed with different files. A changed plugin needs a new version number.`);
-      if (c < 0) throw new ManifestError(`${manifest.name} ${existing.version} is installed; this is the older ${manifest.version}. Use Roll back instead.`);
+      if (c === 0 && existing.approved_sha === sha) throw new ManifestError(enf('{name} {version} is already installed, and nothing changed.', { name: manifest.name, version: manifest.version }));
+      if (c === 0) throw new ManifestError(enf('{name} {version} is installed with different files. A changed plugin needs a new version number.', { name: manifest.name, version: manifest.version }));
+      if (c < 0) throw new ManifestError(enf('{name} {version} is installed; this is the older {version2}. Use Roll back instead.', { name: manifest.name, version: existing.version, version2: manifest.version }));
       added = addedPermissions(JSON.parse(existing.approved_permissions) as string[], manifest);
     }
     const known = (name: string) => [...this.#attached.values()].some((a) => Boolean(a.app.tools.get(name)));
@@ -746,7 +746,7 @@ export class PluginManager {
    * sha256 over every path and byte). Runs for every install and update, first-party or not.
    */
   checkFingerprint(files: PackageFile[], sha: string): void {
-    if (hashFiles(files) !== sha) throw new ManifestError("The plugin's files changed after you looked at them. Add it again.");
+    if (hashFiles(files) !== sha) throw new ManifestError(en("The plugin's files changed after you looked at them. Add it again."));
   }
 
   review(id: string): Review | undefined {
@@ -760,11 +760,11 @@ export class PluginManager {
   /** The owner pressed Install (or Update) on the review card. */
   async approve(reviewId: string, o: { trust?: boolean; consent?: boolean; onCommitted?: (row: PluginRow) => void } = {}): Promise<PluginRow> {
     const s = this.#staged.get(reviewId);
-    if (!s || s.expires < Date.now()) throw new ManifestError('That review has expired. Add the plugin again.');
+    if (!s || s.expires < Date.now()) throw new ManifestError(en('That review has expired. Add the plugin again.'));
     const { review, files } = s;
     // PL2a (N2): the short consent step counts as the trust tick only for Sara's own plugins.
     const trusted = o.trust === true || (o.consent === true && review.firstParty === true);
-    if (review.needsTrust && !trusted) throw new ManifestError("This computer can't fence the plugin in. Tick \"I trust this plugin's author\" to add it.");
+    if (review.needsTrust && !trusted) throw new ManifestError(en('This computer can\'t fence the plugin in. Tick "I trust this plugin\'s author" to add it.'));
     this.checkFingerprint(files, review.sha);
     const m = review.manifest;
     this.#idle(m.id);
@@ -773,16 +773,16 @@ export class PluginManager {
     this.#candidateTransition(existing, review.origin);
     if (review.origin.kind === 'candidate') this.checkFingerprint(this.#candidateFiles(review.origin.where), review.sha);
     const dest = join(this.pluginsDir, `${m.id}@${m.version}`);
-    if (existing && resolve(existing.dir) === resolve(dest)) throw new ManifestError('That version is already installed.');
+    if (existing && resolve(existing.dir) === resolve(dest)) throw new ManifestError(en('That version is already installed.'));
     const kept = existing?.prev_version ? JSON.parse(existing.prev_version) as { dir?: string; approved_sha?: string } : undefined;
     const reuse = Boolean(kept?.dir && resolve(kept.dir) === resolve(dest));
-    if (reuse && (kept!.approved_sha !== review.sha || hashFiles(fromFolder(dest, PLUGIN_LIMITS)) !== review.sha)) throw new ManifestError('The kept version has different files. Review a new version number instead.');
+    if (reuse && (kept!.approved_sha !== review.sha || hashFiles(fromFolder(dest, PLUGIN_LIMITS)) !== review.sha)) throw new ManifestError(en('The kept version has different files. Review a new version number instead.'));
     const baseline = this.#baseline(m.id); const token = this.#begin(m.id);
     let wrote = false; let committed = false;
     try {
       if (existing) await this.#stopEverywhere(m.id);
       this.#checkMutation(m.id, token, baseline);
-      if (this.#staged.get(reviewId) !== s || s.expires < Date.now()) throw new ManifestError('That review expired or was cancelled. Add the plugin again.');
+      if (this.#staged.get(reviewId) !== s || s.expires < Date.now()) throw new ManifestError(en('That review expired or was cancelled. Add the plugin again.'));
       // All awaited stops precede filesystem replacement and the synchronous commit boundary.
       if (review.origin.kind === 'candidate') this.checkFingerprint(this.#candidateFiles(review.origin.where), review.sha);
       this.checkFingerprint(files, review.sha);
@@ -818,10 +818,10 @@ export class PluginManager {
   async rollback(id: string, o: { onCommitted?: (row: PluginRow) => void } = {}): Promise<PluginRow> {
     this.#idle(id);
     const row = this.store.get(id);
-    if (!row) throw new ManifestError('No such plugin.');
-    if (!row.prev_version) throw new ManifestError('There is no earlier version to go back to.');
+    if (!row) throw new ManifestError(en('No such plugin.'));
+    if (!row.prev_version) throw new ManifestError(en('There is no earlier version to go back to.'));
     const prev = JSON.parse(row.prev_version) as { version: string; dir: string; manifest: string; sha: string; origin?: string | null; approved_sha: string; approved_permissions: string; approved_at: string };
-    if (!existsSync(prev.dir)) throw new ManifestError('The earlier version is no longer on this server.');
+    if (!existsSync(prev.dir)) throw new ManifestError(en('The earlier version is no longer on this server.'));
     if (prev.origin !== undefined) this.#candidateTransition(row, JSON.parse(prev.origin ?? '{}') as Origin);
     const baseline = this.#baseline(id); const token = this.#begin(id);
     let committed = false;
@@ -846,15 +846,15 @@ export class PluginManager {
   async updateCheck(id: string): Promise<{ upToDate: true; version: string } | Review> {
     this.#idle(id);
     const row = this.store.get(id);
-    if (!row) throw new ManifestError('No such plugin.');
+    if (!row) throw new ManifestError(en('No such plugin.'));
     const origin = JSON.parse(row.origin ?? '{}') as Origin;
     let files: PackageFile[];
     if (origin.kind === 'git') files = await fromGit(origin.where, join(this.opts.dataDir, 'cache', 'plugin-imports'), PLUGIN_LIMITS);
     else if (origin.kind === 'folder') files = fromFolder(origin.where, PLUGIN_LIMITS);
     else if (origin.kind === 'builtin') files = fromFolder(this.#builtinFolder(origin.where), PLUGIN_LIMITS);
     else if (origin.kind === 'candidate') files = this.#candidateFiles(origin.where);
-    else if (origin.kind === 'store') throw new ManifestError('It came from the Sara Store: its updates show in Get more → My add-ons.');
-    else throw new ManifestError('It was added from a .zip: add the new .zip with Add a plugin to update it.');
+    else if (origin.kind === 'store') throw new ManifestError(enf('It came from the {brand} Store: its updates show in Get more → My add-ons.', {}));
+    else throw new ManifestError(en('It was added from a .zip: add the new .zip with Add a plugin to update it.'));
     const { files: inner } = stripTop(files);
     if (hashFiles(inner) === row.approved_sha) return { upToDate: true, version: row.version };
     return this.stage(files, origin);
@@ -863,7 +863,7 @@ export class PluginManager {
   async remove(id: string): Promise<void> {
     this.#idle(id);
     const row = this.store.get(id);
-    if (!row) throw new ManifestError('No such plugin.');
+    if (!row) throw new ManifestError(en('No such plugin.'));
     const baseline = this.#baseline(id); const token = this.#begin(id);
     try {
       await this.#stopEverywhere(id);
@@ -985,10 +985,10 @@ export class PluginManager {
   async setEnabled(id: string, companionId: string, on: boolean): Promise<void> {
     if (on) this.#idle(id);
     const row = this.store.get(id);
-    if (!row) throw new ManifestError('No such plugin.');
+    if (!row) throw new ManifestError(en('No such plugin.'));
     const a = this.#attached.get(companionId);
-    if (!a) throw new ManifestError('No such companion.');
-    if (on && row.status === 'disabled' && row.status_note === 'changed') throw new ManifestError('Its files changed on disk since you approved them. Add it again to review the change.');
+    if (!a) throw new ManifestError(en('No such companion.'));
+    if (on && row.status === 'disabled' && row.status_note === 'changed') throw new ManifestError(en('Its files changed on disk since you approved them. Add it again to review the change.'));
     // Phase 117 (§7.4): a bridge plugin that opens sockets (one signal-cli account, one mailbox) runs
     // for one companion at a time, or both would answer and fight over the position.
     // T87: each companion may run it with an account of her own; the same account (the same secrets and
@@ -996,7 +996,7 @@ export class PluginManager {
     if (on && this.manifestOf(row).permissions.connect.length) {
       const mine = this.#accountPrint(id, companionId, this.manifestOf(row));
       const other = [...this.#attached.values()].find((x) => x.id !== companionId && this.enabledFor(id, x.id) && this.#accountPrint(id, x.id, this.manifestOf(row)) === mine);
-      if (other) throw new ManifestError(`${this.manifestOf(row).name} is already on for ${other.app.persona.name} with the same account. Give this companion an account of her own in its settings, or switch it off there first.`);
+      if (other) throw new ManifestError(enf('{row} is already on for {name} with the same account. Give this companion an account of her own in its settings, or switch it off there first.', { row: this.manifestOf(row).name, name: other.app.persona.name }));
     }
     // Off revokes synchronously even while a package mutation is awaiting process exit.
     const owns = !this.#mutating.has(id); if (owns) this.#mutating.add(id);
@@ -1024,7 +1024,7 @@ export class PluginManager {
   /** The settings page of one plugin for one companion (secrets: only whether one is set). */
   settingsView(id: string, companionId: string): { settings: (PluginSetting & { value?: string | number | boolean; set?: boolean })[]; bridge?: { ownerChats: string[]; others: boolean; ownerIds?: string[]; allow?: string[]; workInGroups?: boolean; nameCalls?: boolean; link?: boolean; places?: boolean; groups?: { key: string; title: string; on: boolean }[]; threads?: boolean; authserv?: string | null } } {
     const row = this.store.get(id);
-    if (!row) throw new ManifestError('No such plugin.');
+    if (!row) throw new ManifestError(en('No such plugin.'));
     const m = this.manifestOf(row);
     const vals = this.companionSettings(companionId)[id]?.settings ?? {};
     const out = m.settings.map((s) => (s.type === 'secret' ? { ...s, set: Boolean(this.opts.vault.get(pluginSecretKey(id, s.key, companionId))) } : { ...s, value: vals[s.key] ?? s.default }));
@@ -1038,9 +1038,9 @@ export class PluginManager {
   async putSettings(id: string, companionId: string, values: Record<string, unknown>, bridge?: { ownerChats?: unknown; others?: unknown; allow?: unknown; workInGroups?: unknown; nameCalls?: unknown }): Promise<void> {
     this.#idle(id);
     const row = this.store.get(id);
-    if (!row) throw new ManifestError('No such plugin.');
+    if (!row) throw new ManifestError(en('No such plugin.'));
     const a = this.#attached.get(companionId);
-    if (!a) throw new ManifestError('No such companion.');
+    if (!a) throw new ManifestError(en('No such companion.'));
     this.#begin(id);
     try {
       const m = this.manifestOf(row);
@@ -1052,7 +1052,7 @@ export class PluginManager {
         if (s.type === 'secret') {
           // Write-only: a value sets it, "" removes it; it is never sent back.
           const t = String(v ?? '');
-          if (t.length > 4000) throw new ManifestError(`${s.label} is too long.`);
+          if (t.length > 4000) throw new ManifestError(enf('{label} is too long.', { label: s.label }));
           // T87: her own secret (the main companion keeps the old vault name).
           if (t) this.opts.vault.set(pluginSecretKey(id, s.key, companionId), t);
           else this.opts.vault.delete(pluginSecretKey(id, s.key, companionId));
@@ -1061,15 +1061,15 @@ export class PluginManager {
         if (s.type === 'switch') next[s.key] = v === true;
         else if (s.type === 'number') {
           const n = Number(v);
-          if (!Number.isFinite(n) || (s.min !== undefined && n < s.min) || (s.max !== undefined && n > s.max)) throw new ManifestError(`${s.label}: a number${s.min !== undefined ? ` from ${s.min}` : ''}${s.max !== undefined ? ` up to ${s.max}` : ''}.`);
+          if (!Number.isFinite(n) || (s.min !== undefined && n < s.min) || (s.max !== undefined && n > s.max)) throw new ManifestError(enf('{label}: a number{value}{value2}.', { label: s.label, value: s.min !== undefined ? ` from ${s.min}` : '', value2: s.max !== undefined ? ` up to ${s.max}` : '' }));
           next[s.key] = n;
         } else if (s.type === 'choice') {
-          if (!s.choices!.includes(String(v))) throw new ManifestError(`${s.label}: pick one of the choices.`);
+          if (!s.choices!.includes(String(v))) throw new ManifestError(enf('{label}: pick one of the choices.', { label: s.label }));
           next[s.key] = String(v);
         } else {
           const t = String(v ?? '').slice(0, 500);
           // §7.1: settings never hold a credential (only secret settings go to the vault).
-          if (KEY_SHAPED.some((re) => re.test(t))) throw new ManifestError(`${s.label}: that looks like a password or key. Put it in a password setting instead.`);
+          if (KEY_SHAPED.some((re) => re.test(t))) throw new ManifestError(enf('{label}: that looks like a password or key. Put it in a password setting instead.', { label: s.label }));
           next[s.key] = t;
         }
       }
@@ -1389,11 +1389,11 @@ export class PluginManager {
   /** A card button: the owner's own click runs that plugin tool (no card: the click is the OK). */
   async cardAction(id: string, companionId: string, tool: string, args: Record<string, unknown>): Promise<{ content: string; card?: PluginCard }> {
     const run = this.#attached.get(companionId)?.procs.get(id);
-    if (!run || run.proc.state !== 'ready') throw new ManifestError("That plugin isn't running.");
+    if (!run || run.proc.state !== 'ready') throw new ManifestError(en("That plugin isn't running."));
     const name = run.tools.find((t) => t === tool) ? tool.slice(tool.indexOf('__') + 2) : '';
-    if (!name) throw new ManifestError('That button calls a tool the plugin does not have.');
+    if (!name) throw new ManifestError(en('That button calls a tool the plugin does not have.'));
     const res = await run.proc.request('tool', { name, args, button: true }, this.opts.toolMs ?? TOOL_MS);
-    if (!res || res.type === 'error') throw new ManifestError(`The plugin ${run.manifest.name} didn't answer.`);
+    if (!res || res.type === 'error') throw new ManifestError(enf("The plugin {name} didn't answer.", { name: run.manifest.name }));
     const card = res.card !== undefined ? cleanCard(res.card, { id, name: run.manifest.name, tools: run.tools }) : undefined;
     return { content: cut(String(res.content ?? ''), 4000), ...(card ? { card } : {}) };
   }
@@ -2454,7 +2454,7 @@ export class PluginManager {
    */
   checkSender(id: string, companionId: string, ms = CHECK_SENDER_MS): Promise<{ from: string; headers: AuthReading[] } | null> {
     const run = this.#attached.get(companionId)?.procs.get(id);
-    if (!run?.bridge?.threads) throw new ManifestError('Only an email plugin can check your sender.');
+    if (!run?.bridge?.threads) throw new ManifestError(en('Only an email plugin can check your sender.'));
     const key = `${id}/${companionId}`;
     this.#senderWait.get(key)?.(null);
     return new Promise((resolveCheck) => {
@@ -2474,9 +2474,9 @@ export class PluginManager {
   /** *Use this*: the provider id his last checked mail carried becomes the one that counts. */
   useAuthserv(id: string, companionId: string, authserv: string): void {
     const a = this.#attached.get(companionId);
-    if (!a || !this.store.get(id)) throw new ManifestError('No such plugin.');
+    if (!a || !this.store.get(id)) throw new ManifestError(en('No such plugin.'));
     const want = authserv.trim().toLowerCase();
-    if (!(this.#senderSeen.get(`${id}/${companionId}`) ?? []).includes(want)) throw new ManifestError('Check your sender first: that provider id was not on your last email.');
+    if (!(this.#senderSeen.get(`${id}/${companionId}`) ?? []).includes(want)) throw new ManifestError(en('Check your sender first: that provider id was not on your last email.'));
     const cur = this.companionSettings(companionId);
     a.app.settings.update({ plugins: { ...cur, [id]: { ...(cur[id] ?? {}), bridge: { ...(cur[id]?.bridge ?? {}), authserv: want } } } } as never);
     this.store.log(id, companionId, 'log', `the owner's mail provider id is now ${want}`);
@@ -2704,7 +2704,7 @@ export class PluginManager {
   /** *Answer here* for one group (a room card switch). */
   setGroup(id: string, companionId: string, chat: string, on: boolean): void {
     const a = this.#attached.get(companionId);
-    if (!a || !this.store.get(id)) throw new ManifestError('No such plugin.');
+    if (!a || !this.store.get(id)) throw new ManifestError(en('No such plugin.'));
     const cur = this.companionSettings(companionId);
     const b = { ...(cur[id]?.bridge ?? {}) };
     b.groupsOn = (b.groupsOn ?? []).filter((x) => x !== chat);
@@ -2725,8 +2725,8 @@ export class PluginManager {
   /** Phase 117 (P4): *Link my …*: a 6-digit code for 10 minutes (5 wrong tries and it's gone). */
   linkCode(id: string, companionId: string): { code: string; expires: string } {
     const row = this.store.get(id);
-    if (!row || !this.manifestOf(row).permissions.bridges.length) throw new ManifestError('No such chat app plugin.');
-    if (!this.#attached.has(companionId)) throw new ManifestError('No such companion.');
+    if (!row || !this.manifestOf(row).permissions.bridges.length) throw new ManifestError(en('No such chat app plugin.'));
+    if (!this.#attached.has(companionId)) throw new ManifestError(en('No such companion.'));
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const expires = Date.now() + LINK_MS;
     this.#links.set(`${id}/${companionId}`, { code, expires, tries: 0 });
@@ -2770,7 +2770,7 @@ export class PluginManager {
   unlink(id: string, companionId: string, chat: string): void {
     const a = this.#attached.get(companionId);
     const row = this.store.get(id);
-    if (!a || !row) throw new ManifestError('No such plugin.');
+    if (!a || !row) throw new ManifestError(en('No such plugin.'));
     const c = chat.toLowerCase();
     const cur = this.companionSettings(companionId);
     const b = { ...(cur[id]?.bridge ?? {}) };
@@ -2786,7 +2786,7 @@ export class PluginManager {
   identityAction(id: string, companionId: string, chat: string, action: 'confirm' | 'unlink'): boolean {
     const a = this.#attached.get(companionId);
     const row = this.store.get(id);
-    if (!a || !row) throw new ManifestError('No such plugin.');
+    if (!a || !row) throw new ManifestError(en('No such plugin.'));
     if (action === 'unlink') {
       this.unlink(id, companionId, chat);
       return true;
@@ -2822,7 +2822,7 @@ export class PluginManager {
   bridgeView(id: string, companionId: string): Record<string, unknown> {
     const a = this.#attached.get(companionId);
     const row = this.store.get(id);
-    if (!a || !row) throw new ManifestError('No such plugin.');
+    if (!a || !row) throw new ManifestError(en('No such plugin.'));
     const run = a.procs.get(id);
     const bridges = this.manifestOf(row).permissions.bridges;
     const day = localDate(this.#now().toISOString(), a.app.settings.get().timeZone);
@@ -2851,9 +2851,9 @@ export class PluginManager {
   // ------------------------------------------------------------------------------------------
 
   #builtinFolder(name: string): string {
-    if (!/^[a-z0-9][a-z0-9-]{0,46}$/.test(name)) throw new ManifestError('No such plugin comes with Sara.');
+    if (!/^[a-z0-9][a-z0-9-]{0,46}$/.test(name)) throw new ManifestError(enf('No such plugin comes with {brand}.', {}));
     const dir = join(this.opts.builtinDir ?? BUILTIN_DIR, name);
-    if (!existsSync(join(dir, MANIFEST_FILE))) throw new ManifestError('No such plugin comes with Sara.');
+    if (!existsSync(join(dir, MANIFEST_FILE))) throw new ManifestError(enf('No such plugin comes with {brand}.', {}));
     return dir;
   }
 

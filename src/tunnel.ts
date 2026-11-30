@@ -36,6 +36,8 @@ import { checkOutbound } from './net-guard.ts';
 import { portsInOutput, type PreviewJobs } from './preview.ts';
 import { treeListensOn } from './ports.ts';
 import { acceptWebSocket } from './ws.ts';
+import { en, enf } from './i18n.ts';
+import { BRAND } from './identity.ts';
 
 export const TUNNEL_LIMITS = {
   /** Tunnels open at once per computer. */
@@ -223,10 +225,10 @@ export class Tunnels {
   }
 
   #checkDevice(deviceId: string): void {
-    if (!this.#link.connected(deviceId)) throw new TunnelError('offline', 'That computer is not connected right now.');
+    if (!this.#link.connected(deviceId)) throw new TunnelError('offline', en('That computer is not connected right now.'));
     const ops = this.#link.ops(deviceId) ?? [];
-    if (!ops.includes('c.tunnel')) throw new TunnelError('unsupported', "The Sara app on that computer can't open a dev tunnel yet: it needs updating (Sara 2.22 or later).");
-    if (this.list({ deviceId }).length >= TUNNEL_LIMITS.perDevice) throw new TunnelError('limit', `Already ${TUNNEL_LIMITS.perDevice} dev tunnels open on that computer: close one first (or stop its job).`);
+    if (!ops.includes('c.tunnel')) throw new TunnelError('unsupported', enf("The {brand} app on that computer can't open a dev tunnel yet: it needs updating ({brand} 2.22 or later).", {}));
+    if (this.list({ deviceId }).length >= TUNNEL_LIMITS.perDevice) throw new TunnelError('limit', enf('Already {perDevice} dev tunnels open on that computer: close one first (or stop its job).', { perDevice: TUNNEL_LIMITS.perDevice }));
   }
 
   /**
@@ -234,20 +236,20 @@ export class Tunnels {
    * `workspace` listens on. Without a port, the newest port her jobs' output mentions is tried.
    */
   async open(spec: { deviceId: string; conversationId: string; workspace: string; port?: number; jobs: PreviewJobs | undefined; signal?: AbortSignal }): Promise<TunnelView> {
-    if (!spec.jobs) throw new TunnelError('no_job', 'Background jobs are not available here.');
+    if (!spec.jobs) throw new TunnelError('no_job', en('Background jobs are not available here.'));
     const running = spec.jobs.running().filter((j) => j.workspace === spec.workspace);
-    if (!running.length) throw new TunnelError('no_job', 'Nothing is running in this workspace. Start the dev server first with start_job (for example "npm run dev" or "npx vite --port 5173 --strictPort"), then open it.');
+    if (!running.length) throw new TunnelError('no_job', en('Nothing is running in this workspace. Start the dev server first with start_job (for example "npm run dev" or "npx vite --port 5173 --strictPort"), then open it.'));
     let ports: number[];
     if (spec.port !== undefined) {
-      if (!Number.isInteger(spec.port) || spec.port < 1024 || spec.port > 65535) throw new TunnelError('bad_port', 'Pick a port between 1024 and 65535.');
+      if (!Number.isInteger(spec.port) || spec.port < 1024 || spec.port > 65535) throw new TunnelError('bad_port', en('Pick a port between 1024 and 65535.'));
       ports = [spec.port];
     } else {
       ports = [...new Set(running.flatMap((j) => portsInOutput(j.tail)))];
-      if (!ports.length) throw new TunnelError('no_port', "I couldn't find a port in your jobs' output yet. Wait for the dev server to say where it listens, or say the port.");
+      if (!ports.length) throw new TunnelError('no_port', en("I couldn't find a port in your jobs' output yet. Wait for the dev server to say where it listens, or say the port."));
     }
     for (const port of ports) {
       if (this.#ownPorts().includes(port)) {
-        if (spec.port !== undefined) throw new TunnelError('own_port', "That's Sara's own port: the dev tunnel is only for apps your jobs run.");
+        if (spec.port !== undefined) throw new TunnelError('own_port', enf("That's {brand}'s own port: the dev tunnel is only for apps your jobs run.", {}));
         continue;
       }
       const job = await this.#ownerJob(port, spec.workspace, spec.jobs);
@@ -305,7 +307,7 @@ export class Tunnels {
     const localPort = Number(r.result.localPort);
     if (!Number.isInteger(localPort) || localPort < 1024 || localPort > 65535) {
       void this.#untunnel(s.deviceId, id);
-      throw new TunnelError('error', "The computer didn't open a usable local port for the tunnel.");
+      throw new TunnelError('error', en("The computer didn't open a usable local port for the tunnel."));
     }
     const now = this.#now();
     const e: Entry = { id, deviceId: s.deviceId, conversationId: s.conversationId, workspace: s.workspace, port: s.port, localPort, kind: s.kind, jobId: s.jobId, jobLabel: s.jobLabel, ...(s.jobs ? { jobs: s.jobs } : {}), createdAt: now, lastUsed: now, checkedAt: now, expiresAt: now + (s.kind === 'test' ? TUNNEL_LIMITS.testMs : TUNNEL_LIMITS.ttlMs), streams: new Map(), bytesIn: 0, bytesOut: 0, ...(s.test ? { test: s.test } : {}) };
@@ -477,7 +479,7 @@ export class Tunnels {
     }
     if (!e.streams.has(s.sid)) return;
     if (this.#ownPorts().includes(e.port)) {
-      this.close(e.id, "that is Sara's own port");
+      this.close(e.id, `that is ${BRAND}'s own port`);
       return;
     }
     try {

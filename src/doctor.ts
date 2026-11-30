@@ -98,7 +98,7 @@ export async function runDoctor(d: DoctorDeps): Promise<DoctorCheck[]> {
   const s = d.settings.get();
 
   const major = Number(process.versions.node.split('.')[0]);
-  add('Node.js', major >= 24 ? 'ok' : 'fail', `${process.version}${major >= 24 ? '' : ' (${BRAND} needs 24 or newer)'}`);
+  add('Node.js', major >= 24 ? 'ok' : 'fail', `${process.version}${major >= 24 ? '' : ` (${BRAND} needs 24 or newer)`}`);
 
   const browser = d.browser?.() ?? findBrowser(d.platform);
   // T143: with its version (read from the install, the browser isn't started).

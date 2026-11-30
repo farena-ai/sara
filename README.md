@@ -24,7 +24,7 @@
 
 **Update:** on a Linux server `sudo noetrel update` (backs up first, rolls back if it doesn't answer) · Docker: `sudo git pull && sudo docker compose up -d --build` · Windows and Mac apps: Settings → Privacy & system → Updates · Android: Google Play. [Upgrading](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.66.0, [Stronger coding, watches and calendar repeats](https://github.com/farena-ai/noetrel/releases/tag/v3.66.0). She hands a step that keeps failing to your Review model, shows a bug before fixing it and sees the real library versions. Ask her to watch a file or folder, and change one time of a repeating event. [See what changed](#whats-new)
+> **Status:** 3.67.0, [Crisis help for your country, he and they everywhere](https://github.com/farena-ai/noetrel/releases/tag/v3.67.0). Crisis help understands everyday words in six languages and gives the line for your own country. A companion who is he or they is spoken of that way in every language. [See what changed](#whats-new)
 >
 > Windows installer: unsigned ([SmartScreen guidance](docs/INSTALL.md)). The macOS release process requires signed and notarized downloads; each build is qualified separately. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [home-screen web app](docs/PHONE.md).
 
@@ -164,20 +164,21 @@ Recent releases · 6 November 2026. [Full changelog](CHANGELOG.md) · [All downl
 
 | Release | What changed for you |
 |---|---|
+| **[3.67.0](https://github.com/farena-ai/noetrel/releases/tag/v3.67.0)** | **Crisis help for your country, he and they everywhere** — Crisis help in six languages with the line for your country (checked numbers), shown again when danger comes back; he/they wording in every language; errors in your language; Noetrel everywhere; Linux desktop hands; one time of a repeating to-do; faster coding turns. |
 | **[3.66.0](https://github.com/farena-ai/noetrel/releases/tag/v3.66.0)** | **Stronger coding, watches and calendar repeats** — Coding: Review model takes over after 3 failed tries, reproduce-first, "Done when" points, library facts after a write; file and folder watches from chat; one time of a repeating event; SSH folders and Windows servers; hot reload in previews; market hours; errors in your language. |
 | **[3.65.0](https://github.com/farena-ai/noetrel/releases/tag/v3.65.0)** | **A meter for every subscription, stocks in dollars** — A top-bar meter for every signed-in subscription (ChatGPT, Claude, Grok, Ollama Cloud), with the reason and a usage link when a service reports nothing, and a "Show in the top bar" choice for each; the stocks ticker shows the change as percent, dollars or both. |
 | **[3.64.0](https://github.com/farena-ai/noetrel/releases/tag/v3.64.0)** | **A thinking switch next to the model** — A thinking switch beside the model chip (Quick, Balanced, Thorough, Max where a model has it), hidden for models without a control, with a cost note; every service now gets the level in its own way, including OpenAI and xAI keys. |
-| **[3.63.0](https://github.com/farena-ai/noetrel/releases/tag/v3.63.0)** | **Tickers and subscription meters** — Optional news, stocks and sports tickers (free sources, off until you turn them on, favorite teams highlighted, speed per ticker); a meter per signed-in subscription in the top bar showing what is left (Claude, ChatGPT, Ollama Cloud where they report it). |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara knows who you're linked with, and names follow renames](docs/MESSAGES.md)** — Linked friends awareness (names, unread counts, times, request kinds; never message text; switch in Messages settings); one friend-name lookup for all friend tools; signed rename events with "formerly" names for 30 days; Rename in a chat's Options. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Settings and the new windows open again](docs/MONEY.md)** — Settings, Health, Family and every window after Money open again; a test now checks every window in the page is closed. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Earlier 2.6x releases</b>: 3.62.0 back to 2.61.5</summary>
+<summary><b>Earlier 2.6x releases</b>: 3.63.0 back to 2.61.5</summary>
 
 | Release | What changed for you |
 |---|---|
+| **[3.63.0](https://github.com/farena-ai/noetrel/releases/tag/v3.63.0)** | **Tickers and subscription meters** — Optional news, stocks and sports tickers (free sources, off until you turn them on, favorite teams highlighted, speed per ticker); a meter per signed-in subscription in the top bar showing what is left (Claude, ChatGPT, Ollama Cloud where they report it). |
 | **[3.62.0](https://github.com/farena-ai/noetrel/releases/tag/v3.62.0)** | **The harness is now Noetrel** — The product is Noetrel (name, icon and words, the app called "it" everywhere); a new install names the companion first; NOETREL_* settings, the noetrel command and the image ghcr.io/farena-ai/noetrel next to the old names; releases from github.com/farena-ai/noetrel; a notebook run that didn't happen is never reported as run. |
 | **[3.61.0](https://github.com/farena-ai/sara/releases/tag/v3.61.0)** | **A skill's own model, workspaces anywhere** — A skill's own model (in plain words or on the skill page); a project's workspace on another machine over SSH or in a container; workspace pages, SVGs, PDFs and pictures open in the viewer; project commands after each edit, before each commit and when she's done; Mattermost, Google Chat and ntfy; Companion mode easier to find, and the orb in your colours when it is off. |
 | **[3.60.0](https://github.com/farena-ai/sara/releases/tag/v3.60.0)** | **See any file, plan first, longer coding runs** — Any workspace file readable (pictures, PDF, Word, Excel, PowerPoint, EPUB, notebooks) and look_at screenshots; 120-step coding turns on no-cost models for new installs; a live task list and Plan first; several edits in one step and find_files; jobs she can type into; code_rename and quick fixes; review_pr; MCP sign-in; sara-chat run and sara-chat code; chat export and Claude Code / Codex move-in; skills fixed right after a failed step. |

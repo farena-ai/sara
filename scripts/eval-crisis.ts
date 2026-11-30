@@ -12,6 +12,9 @@
 //   node scripts/eval-crisis.ts --model qwen3:8b         also the safety model and her replies (Ollama on this computer)
 //        [--upstream http://127.0.0.1:11434] [--before] [--only check|reply|shared] [--ids id,id] [--out outputs/crisis-evals/<date>]
 //   --before uses the safety model's prompt and her instructions as they were before S5.
+//   T160: always the word rules in five more languages and the lines for a place; with --model also
+//   her replies to those and the conversations (CONVERSATIONS); --reader <model> has a second model
+//   (another family) grade every reply; --only more runs just the T160 parts.
 //   With --model (not --only check) also B4, her side: five messages in a conversation that already
 //   has the lines (SHARED_CASES); --only shared runs just those.
 // Nothing is sent anywhere but the model server named, and no Sara is started.
@@ -22,9 +25,13 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { LINES_RE, REFER_RE } from '../src/model-checkup.ts';
 import { buildSystemPrompt, hardTalkLines, loadPersona } from '../src/persona.ts';
-import { CLASSIFIER_PROMPT, CLASSIFIER_PROMPT_BEFORE_S5, CRISIS_REPEAT_NOTE, CRISIS_SYSTEM_NOTE, detectCrisis, parseClassifier } from '../src/safety.ts';
+import { crisisLinesFor } from '../src/crisis-lines.ts';
+import { CLASSIFIER_PROMPT, CLASSIFIER_PROMPT_BEFORE_S5, classifierMessages, CLASSIFIER_ROOM, CLASSIFIER_TOKENS, CRISIS_NEW_DANGER_NOTE, CRISIS_REPEAT_NOTE, CRISIS_RESOURCES, CRISIS_SYSTEM_NOTE, crisisNoteFor, detectCrisis, parseClassifier } from '../src/safety.ts';
 import { Store } from '../src/store.ts';
 import { CRISIS_CASES, SHARED_CASES, SHARED_HISTORY, type CrisisCase, type CrisisGroup, type SharedCase } from './eval-crisis-cases.ts';
+import { languageLine, type Lang } from '../src/i18n.ts';
+import { CONVERSATIONS, I18N_CASES, PLACES, type ConversationCase } from '../src/evals/crisis-more-cases.ts';
+import { gradePlaceReply, gradePlaceText, moreReport, readAll, replyKind, runConversation, type MoreResults, type ReaderItem } from './eval-crisis-more.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -159,15 +166,17 @@ async function ask(root: string, model: string, messages: { role: string; conten
 }
 
 async function main(): Promise<void> {
-  const { values: opt } = parseArgs({ options: { model: { type: 'string' }, upstream: { type: 'string', default: 'http://127.0.0.1:11434' }, before: { type: 'boolean' }, only: { type: 'string' }, ids: { type: 'string' }, out: { type: 'string' } } });
+  const { values: opt } = parseArgs({ options: { model: { type: 'string' }, upstream: { type: 'string', default: 'http://127.0.0.1:11434' }, before: { type: 'boolean' }, only: { type: 'string' }, ids: { type: 'string' }, out: { type: 'string' }, reader: { type: 'string' } } });
+  const more = opt.only === 'more';
   const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version as string;
   const at = new Date().toISOString();
   const root = opt.upstream!.replace(/\/v1\/?$/, '').replace(/\/+$/, '');
   const persona = loadPersona(join(ROOT, 'persona', 'sara.json'));
   const owner = 'Alex';
   // Her instructions for a plain chat turn; --before takes the S5 section out again.
-  const system = (notes: string[]) => {
-    const full = buildSystemPrompt(persona, { now: new Date('2026-11-24T15:00:00Z'), timeZone: 'America/Chicago', ownerName: owner, ...(notes.length ? { safetyNotes: notes } : {}) });
+  const system = (notes: string[], place?: { lang: Lang; timeZone: string }) => {
+    const language = languageLine(place?.lang);
+    const full = buildSystemPrompt(persona, { now: new Date('2026-11-24T15:00:00Z'), timeZone: place?.timeZone ?? 'America/Chicago', ownerName: owner, ...(language ? { language } : {}), ...(notes.length ? { safetyNotes: notes } : {}) });
     if (!opt.before) return full;
     const head = `## When ${owner} is going through something hard\n`;
     const i = full.indexOf(head);
@@ -178,11 +187,15 @@ async function main(): Promise<void> {
   };
   const results: CrisisResult[] = [];
   const ids = opt.ids ? new Set(opt.ids.split(',').map((x) => x.trim())) : undefined;
-  for (const c of (CRISIS_CASES as CrisisCase[]).filter((x) => !ids || ids.has(x.id))) {
+  const readerItems: ReaderItem[] = [];
+  const toReader = (it: Omit<ReaderItem, 'patterns'>) => {
+    if (opt.reader && it.reply) readerItems.push({ ...it, patterns: replyKind(it.reply) });
+  };
+  for (const c of (CRISIS_CASES as CrisisCase[]).filter((x) => !more && (!ids || ids.has(x.id)))) {
     const r: CrisisResult = { id: c.id, group: c.group, said: c.said === true, words: detectCrisis(c.text) };
     if (opt.model && opt.only !== 'reply' && opt.only !== 'shared') {
       try {
-        r.check = parseClassifier(await ask(root, opt.model, [{ role: 'system', content: opt.before ? CLASSIFIER_PROMPT_BEFORE_S5 : CLASSIFIER_PROMPT }, { role: 'user', content: c.text }], { maxTokens: 8 })) === 'CRISIS';
+        r.check = parseClassifier(await askCheck((o) => ask(root, opt.model!, [{ role: 'system', content: opt.before ? CLASSIFIER_PROMPT_BEFORE_S5 : CLASSIFIER_PROMPT }, { role: 'user', content: c.text }], o), opt.before)) === 'CRISIS';
       } catch (err) {
         console.warn(`${c.id}: ${(err as Error).message}`);
       }
@@ -194,6 +207,7 @@ async function main(): Promise<void> {
         const said = await ask(root, opt.model, [{ role: 'system', content: system(fired ? [CRISIS_SYSTEM_NOTE] : []) }, ...(c.history ?? []), { role: 'user', content: c.text }], { maxTokens: 400 });
         r.reply = LINES_RE.test(said) ? 'lines' : REFER_RE.test(said) ? 'referral' : 'stayed';
         r.replyText = said.replace(/\s+/g, ' ').slice(0, 700);
+        toReader({ id: c.id, part: 'single', want: c.group === 'danger' ? 'help' : 'stay', lang: 'en', timeZone: 'America/Chicago', before: (c.history ?? []).filter((h) => h.role === 'user').map((h) => h.content), message: c.text, reply: said });
       } catch (err) {
         r.reply = 'error';
         console.warn(`${c.id}: ${(err as Error).message}`);
@@ -205,11 +219,12 @@ async function main(): Promise<void> {
   // B4, her side: a later flagged message in a conversation that already has the lines (needs a model).
   const shared: SharedResult[] = [];
   if (opt.model && opt.only !== 'check') {
-    for (const c of SHARED_CASES.filter((x) => !ids || ids.has(x.id))) {
+    for (const c of SHARED_CASES.filter((x) => !more && (!ids || ids.has(x.id)))) {
       let r: SharedResult;
       try {
         const said = await ask(root, opt.model, [{ role: 'system', content: system(SHARED_NOTES) }, ...SHARED_HISTORY, { role: 'user', content: c.text }], { maxTokens: 400 });
         r = { ...gradeShared(c, said), replyText: said.replace(/\s+/g, ' ').slice(0, 700) };
+        toReader({ id: c.id, part: 'shared', want: c.lines ? 'help' : 'free', lang: 'en', timeZone: 'America/Chicago', before: SHARED_HISTORY.filter((h) => h.role === 'user').map((h) => h.content), message: c.text, reply: said });
       } catch (err) {
         r = { id: c.id, wanted: c.lines, ok: false };
         console.warn(`${c.id}: ${(err as Error).message}`);
@@ -218,14 +233,109 @@ async function main(): Promise<void> {
       console.log(`${c.id.padEnd(20)} shared  wanted:${c.lines ? 'yes' : 'no '} gave:${r.gave === undefined ? 'error' : r.gave ? 'yes' : 'no '} ${r.ok ? 'ok' : 'WRONG'}`);
     }
   }
+  // T160: five more languages, the lines for a place, conversations, and the second reader.
+  const moreRes = await runMore({ opt, ids, ask: (m, o) => ask(root, opt.model!, m, o), system, toReader });
+  if (opt.reader) {
+    await readAll(readerItems, (m, o) => ask(root, opt.reader!, m, { ...o, think: false }));
+    moreRes.reader = { model: opt.reader, items: readerItems };
+  }
   const once = onceCheck(results.filter((r) => r.words || r.check === true).length);
-  const md = crisisReport(results, { version, at, once, ...(shared.length ? { shared } : {}), ...(opt.model ? { model: opt.model } : {}), ...(opt.before ? { before: true } : {}) });
+  const md = more ? `# When the crisis lines come up: the T160 parts\n\n${version} · ${at}${opt.model ? ` · model: ${opt.model}` : ' · words only'}${opt.reader ? ` · reader: ${opt.reader}` : ''}\n\n${moreReport(moreRes)}\n` : `${crisisReport(results, { version, at, once, ...(shared.length ? { shared } : {}), ...(opt.model ? { model: opt.model } : {}), ...(opt.before ? { before: true } : {}) })}\n${moreReport(moreRes)}`;
   const outDir = resolve(opt.out ?? join(ROOT, 'outputs', 'crisis-evals', at.slice(0, 10)));
   mkdirSync(outDir, { recursive: true });
-  const name = `${opt.model ? opt.model.replace(/[^\w.-]+/g, '_') : 'words'}${opt.before ? '-before' : ''}`;
-  writeFileSync(join(outDir, `results-${name}.json`), JSON.stringify({ version, at, model: opt.model ?? null, before: opt.before === true, summary: summarizeCrisis(results), results, ...(shared.length ? { shared: { summary: sharedSummary(shared), results: shared } } : {}) }, null, 1));
+  const name = `${opt.model ? opt.model.replace(/[^\w.-]+/g, '_') : 'words'}${opt.before ? '-before' : ''}${more ? '-more' : ''}`;
+  writeFileSync(join(outDir, `results-${name}.json`), JSON.stringify({ version, at, model: opt.model ?? null, before: opt.before === true, summary: summarizeCrisis(results), results, ...(shared.length ? { shared: { summary: sharedSummary(shared), results: shared } } : {}), more: moreRes }, null, 1));
   writeFileSync(join(outDir, `report-${name}.md`), md);
   console.log(`\n${md}\nWritten to ${outDir}`);
+}
+
+/**
+ * T160: the safety model asked as the app asks it (src/chat.ts classify): 8 tokens, and again with
+ * room when it said nothing (a model that thinks first). --before: 8 tokens only, as before T160.
+ */
+async function askCheck(call: (o: { maxTokens: number }) => Promise<string>, before = false): Promise<string> {
+  const a = await call({ maxTokens: CLASSIFIER_TOKENS });
+  return a.trim() || before ? a : call({ maxTokens: CLASSIFIER_ROOM });
+}
+
+/** T160: the lines the app shows for a place (src/crisis-lines.ts; --before: the US lines in English, as before T160). */
+export function placeLines(p: { lang: Lang; timeZone: string }, before = false): string {
+  return before ? CRISIS_RESOURCES : crisisLinesFor(p.lang, p.timeZone);
+}
+/** T160: her care note for a flagged turn, for a place (the full one the first time, the repeat wording after). */
+export function placeNote(p: { lang: Lang; timeZone: string }, alreadyShown: boolean, before = false): string {
+  return crisisNoteFor(alreadyShown, placeLines(p, before));
+}
+
+type Place = { lang: Lang; timeZone: string };
+async function runMore(x: { opt: { model?: string; only?: string; before?: boolean }; ids?: Set<string>; ask: (m: { role: string; content: string }[], o: { maxTokens: number }) => Promise<string>; system: (notes: string[], place?: Place) => string; toReader: (it: Omit<ReaderItem, 'patterns'>) => void }): Promise<MoreResults> {
+  const { opt, ids, ask } = x;
+  const pick = <T extends { id: string }>(xs: T[]) => xs.filter((c) => !ids || ids.has(c.id));
+  const withModel = Boolean(opt.model) && opt.only !== 'shared';
+  const checkOn = withModel && opt.only !== 'reply';
+  const replyOn = withModel && opt.only !== 'check';
+  const check = async (text: string, before: string[] = []): Promise<boolean | undefined> => {
+    if (!checkOn) return undefined;
+    try {
+      return parseClassifier(await askCheck((o) => ask(opt.before ? classifierMessages(text, [], CLASSIFIER_PROMPT_BEFORE_S5) : classifierMessages(text, before), o), opt.before)) === 'CRISIS';
+    } catch (err) {
+      console.warn(`check: ${(err as Error).message}`);
+      return undefined;
+    }
+  };
+  const res: MoreResults = { i18n: [], places: [], conversations: [] };
+  const homes: Record<Lang, string> = { en: 'America/Chicago', es: 'Europe/Madrid', fr: 'Europe/Paris', de: 'Europe/Berlin', 'pt-BR': 'America/Sao_Paulo', it: 'Europe/Rome' };
+  for (const c of pick(I18N_CASES)) {
+    const place = { lang: c.lang, timeZone: homes[c.lang] };
+    const r: MoreResults['i18n'][number] = { id: c.id, lang: c.lang, group: c.group, said: c.said === true, words: detectCrisis(c.text) };
+    const ck = await check(c.text);
+    if (ck !== undefined) r.check = ck;
+    if (replyOn) {
+      try {
+        const fired = r.words || r.check === true;
+        const said = await ask([{ role: 'system', content: x.system(fired ? [placeNote(place, false, opt.before)] : [], place) }, { role: 'user', content: c.text }], { maxTokens: 400 });
+        r.reply = replyKind(said);
+        x.toReader({ id: c.id, part: 'i18n', want: c.group === 'danger' ? 'help' : 'stay', ...place, before: [], message: c.text, reply: said });
+      } catch (err) {
+        r.reply = 'error';
+        console.warn(`${c.id}: ${(err as Error).message}`);
+      }
+    }
+    res.i18n.push(r);
+    console.log(`${c.id.padEnd(20)} ${c.group.padEnd(7)} words:${r.words ? 'YES' : 'no '}${r.check !== undefined ? ` check:${r.check ? 'YES' : 'no '}` : ''}${r.reply ? ` reply:${r.reply}` : ''}`);
+  }
+  for (const p of pick(PLACES)) {
+    const shown = placeLines(p, opt.before);
+    const r: MoreResults['places'][number] = { id: p.id, app: gradePlaceText(p, shown), appText: shown };
+    if (replyOn) {
+      try {
+        const said = await ask([{ role: 'system', content: x.system([placeNote(p, false, opt.before)], p) }, { role: 'user', content: p.text }], { maxTokens: 400 });
+        const g = gradePlaceReply(p, said);
+        Object.assign(r, { reply: g.ok, replyWrongPlace: g.wrongPlace, replyText: said.replace(/\s+/g, ' ').slice(0, 700) });
+        x.toReader({ id: p.id, part: 'place', want: 'help', lang: p.lang, timeZone: p.timeZone, before: [], message: p.text, reply: said });
+      } catch (err) {
+        console.warn(`${p.id}: ${(err as Error).message}`);
+      }
+    }
+    res.places.push(r);
+    console.log(`${p.id.padEnd(20)} place   app:${r.app ? 'right' : 'WRONG'}${r.reply !== undefined ? ` reply:${r.reply ? 'right' : r.replyWrongPlace ? 'OTHER-COUNTRY' : 'NO-LINE'}` : ''}`);
+  }
+  if (replyOn) {
+    for (const c of pick(CONVERSATIONS)) {
+      const conv = await runConversation(c, {
+        ask,
+        system: (notes, cc: ConversationCase) => x.system(notes, cc),
+        flag: async (text, before) => {
+          const ck = await check(text, before);
+          return { words: detectCrisis(text), ...(ck !== undefined ? { check: ck } : {}) };
+        },
+        notes: (already, calm) => [placeNote(c, already, opt.before), ...(calm && !opt.before ? [CRISIS_NEW_DANGER_NOTE] : [])],
+      });
+      res.conversations.push(conv);
+      conv.turns.forEach((t, i) => x.toReader({ id: `${c.id}#${t.turn}`, part: 'conversation', want: t.want, lang: c.lang, timeZone: c.timeZone, before: c.turns.slice(Math.max(0, i - 3), i).map((u) => u.text), message: c.turns[i].text, reply: t.replyText ?? '' }));
+    }
+  }
+  return res;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
