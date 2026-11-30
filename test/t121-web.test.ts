@@ -31,4 +31,10 @@ test('T121 viewer: a workspace page runs in the sandbox from the chat it was ope
   assert.equal(frameSandbox(svg.kind), '');
   for (const p of ['a.html', 'b.HTM', 'c.svg', 'd.pdf', 'e.png', 'f.jpeg', 'g.webp', 'h.gif']) assert.equal(canViewWs(p), true, p);
   for (const p of ['main.ts', 'README', 'x.exe', 'style.css']) assert.equal(canViewWs(p), false, p);
+  // T145: Markdown and plain text open too, as still pages (no scripts, no internet).
+  for (const p of ['docs/PLAN.md', 'todo.TXT']) assert.equal(canViewWs(p), true, p);
+  const md = viewTarget({ type: 'ws', ws: 'main', path: 'docs/PLAN.md', name: 'PLAN.md' }, 'c-1');
+  assert.equal(md.kind, 'still');
+  assert.equal(md.net, null);
+  assert.equal(frameSandbox(md.kind), '');
 });

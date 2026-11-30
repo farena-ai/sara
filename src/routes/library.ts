@@ -6,6 +6,7 @@ import { MAX_FILE_BYTES, MAX_ZIP_BYTES, PICKABLE_SOURCES } from '../companion-im
 import { embedTarget } from '../embeddings.ts';
 import { exportAll, importAll } from '../export.ts';
 import { HistoryImporter, MAX_HISTORY_BYTES, saveUpload } from '../history-import/index.ts';
+import { isFoundKind } from '../history-import/find-sessions.ts';
 import { isHistorySource, SOURCE_NAME } from '../history-import/types.ts';
 import { as400, HttpError, MAX_IMPORT, readJson, SECURITY_HEADERS, send } from '../http.ts';
 import { en } from '../i18n.ts';
@@ -83,6 +84,26 @@ export function createLibraryRoutes(ctx: RouteCtx): RouteHandler {
         } catch (err) {
           throw as400(err);
         }
+      }
+      // T145: coding sessions on this computer (Claude Code, Codex, Cursor): the owner's switch, what
+      // was found, and a preview of one tool's sessions. The page names a tool, never a path.
+      if (b === 'found') {
+        if (opts.member || opts.demo) throw new HttpError(403, 'Only the owner of this server can use this.', { ownerOnly: true });
+        if (!c && method === 'GET') return send(res, 200, hi.found());
+        if (!c && method === 'PUT') {
+          const body = await readJson(req);
+          return send(res, 200, hi.setFindOn(body.on === true));
+        }
+        if (c && parts[3] === 'preview' && method === 'POST') {
+          if (!isFoundKind(c)) throw new HttpError(404, 'Not found');
+          if (!hi.findOn()) throw new HttpError(403, 'Turn on "Look for Claude Code, Codex and Cursor sessions on this computer" first.');
+          try {
+            return send(res, 200, hi.previewFound(c));
+          } catch (err) {
+            throw as400(err);
+          }
+        }
+        throw new HttpError(404, 'Not found');
       }
       if (b === 'pause' && method === 'POST') return send(res, 200, hi.pause());
       if (b === 'resume' && method === 'POST') return send(res, 200, hi.resume());

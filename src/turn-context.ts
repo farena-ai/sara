@@ -42,6 +42,7 @@ import { type TurnTools } from './lean.ts';
 import { activityNote } from './together.ts';
 import { buildSystemPrompt } from './persona.ts';
 import { companionOffIn } from './companion-switch.ts';
+import { addendumLines } from './persona-addendum.ts';
 import { describeInner } from './inner.ts';
 import { isWorkChannel } from './safety.ts';
 import { languageLine, talkLanguage } from './i18n.ts';
@@ -99,6 +100,8 @@ export interface StepContextEnv {
   guardNotes: string[];
   saverOn: boolean;
   checkNote: string | undefined;
+  /** T137: the turn's own note on every step (reproduce a bug first, src/repro-criteria.ts). */
+  codingNote?: string | undefined;
   pluginNotes: string[];
 }
 
@@ -166,6 +169,7 @@ export class StepContext {
     if (opts.persist?.note && e.step === 0) messages.push({ role: 'user', content: opts.persist.note });
     // G3: Plan first (read and plan only) on every step; Go once, at the start.
     messages.push(...workPlanNotes(planMode(conv, opts), e.step, e.s.ownerName));
+    if (e.codingNote) messages.push({ role: 'system', content: e.codingNote });
     if (opts.resume && !opts.persist && !opts.replay && !opts.budgetMore && e.step === 0 && hist.messages.at(-1)?.role === 'assistant') {
       messages.push({ role: 'user', content: '[Note from the app: your last reply was cut off (stopped, an error, or a restart). Continue from exactly where it stopped. Do not repeat what you already wrote and do not apologize; just carry on.]' });
     }
@@ -415,6 +419,8 @@ export interface StepSystemInput {
   text: string;
   /** A branch keeps the recorded system prompt (with the safety notes it lacks added). */
   replaySystem: string;
+  /** T153 (C10): the model this step runs on (for her per-model lines). */
+  model?: string;
 }
 
 /** C1: her instructions for one step (a replay keeps the recorded ones). Moved unchanged out of runTurnInner. */
@@ -464,5 +470,7 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
     mentions: mentionText,
     // Phase 53: her reply language (the owner's pick, or the language they write in). Not for other people's chats.
     language: conv.partner ? undefined : languageLine(talkLanguage(s, text)),
+    // T153 (C10): a line or two for the model she runs on (src/persona-addendum.ts).
+    modelLines: addendumLines(x.model, s.modelNotes, { plain: companionOffIn(app) }),
   });
 }

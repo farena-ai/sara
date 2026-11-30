@@ -25,6 +25,7 @@ import { cleanChild, FamilyError, KID_OFF_REPLY, kidOffLimits, kidsOf, localDay,
 import { planOf } from './family-plan.ts';
 import { HttpError, readJson, readRaw, send } from './http.ts';
 import { en, trOwner } from './i18n.ts';
+import { screenDimFor } from './my-day.ts';
 import { zonedParts, zonedToUtc } from './planner.ts';
 import { detectCrisis } from './safety.ts';
 import { Store } from './store.ts';
@@ -47,6 +48,10 @@ export interface ScreenPrefs {
   talk: boolean;
   /** The owner's own reminders due today on this screen (off unless he turns it on). */
   myReminders: boolean;
+  /** T151: the owner picked the dim hours (otherwise 21:00 to 06:30 follows his day, src/my-day.ts). */
+  dimSet?: boolean;
+  /** T151 (view only): the hours shown come from Your day. */
+  dimFollowsDay?: boolean;
 }
 export interface Screen {
   id: string;
@@ -75,9 +80,12 @@ export class FamilyScreens {
   readonly #now: () => Date;
   readonly #codes = new Map<string, { name: string; expires: number }>();
   readonly #wrong = new Map<string, { n: number; until: number }>();
-  constructor(file: string, now: () => Date = () => new Date()) {
+  readonly #day: () => { from: string; to: string } | null;
+  /** `day`: dim hours from the owner's day for screens left at the default (T151). */
+  constructor(file: string, now: () => Date = () => new Date(), day: () => { from: string; to: string } | null = () => null) {
     this.#file = file;
     this.#now = now;
+    this.#day = day;
   }
   #load(): Saved[] {
     if (!existsSync(this.#file)) return [];
@@ -95,7 +103,15 @@ export class FamilyScreens {
     renameSync(tmp, this.#file);
   }
   #view(s: Saved): Screen {
-    return { id: s.id, name: s.name, createdAt: s.createdAt, lastSeen: s.lastSeen, prefs: { ...DEFAULT_PREFS, ...s.prefs } };
+    return { id: s.id, name: s.name, createdAt: s.createdAt, lastSeen: s.lastSeen, prefs: this.#prefs(s) };
+  }
+  /** The prefs in force: saved, with default dim hours moved to the owner's day (never written back). */
+  #prefs(s: Saved): ScreenPrefs {
+    const p: ScreenPrefs = { ...DEFAULT_PREFS, ...s.prefs };
+    delete p.dimFollowsDay;
+    if (p.dimSet || p.dimFrom !== DEFAULT_PREFS.dimFrom || p.dimTo !== DEFAULT_PREFS.dimTo) return p;
+    const d = this.#day();
+    return d && (d.from !== p.dimFrom || d.to !== p.dimTo) ? { ...p, dimFrom: d.from, dimTo: d.to, dimFollowsDay: true } : p;
   }
   #sweep(): void {
     const t = this.#now().getTime();
@@ -159,11 +175,17 @@ export class FamilyScreens {
     const s = list.find((x) => x.id === id);
     if (!s) return undefined;
     const p = { ...DEFAULT_PREFS, ...s.prefs };
-    for (const k of ['dimFrom', 'dimTo'] as const) {
-      if (patch[k] === undefined) continue;
-      const v = String(patch[k] ?? '');
-      if (v && !HHMM.test(v)) throw new FamilyError(400, en('Use a time like 21:00.'));
-      p[k] = v;
+    delete p.dimFollowsDay;
+    // T151: the shown hours come back with every save; only different ones are the owner's pick.
+    const shown = this.#prefs(s);
+    const keys = ['dimFrom', 'dimTo'] as const;
+    if (keys.some((k) => patch[k] !== undefined && String(patch[k] ?? '') !== shown[k])) {
+      for (const k of keys) {
+        const v = patch[k] === undefined ? shown[k] : String(patch[k] ?? '');
+        if (v && !HHMM.test(v)) throw new FamilyError(400, en('Use a time like 21:00.'));
+        p[k] = v;
+      }
+      p.dimSet = true;
     }
     if (patch.talk !== undefined) p.talk = patch.talk === true;
     if (patch.myReminders !== undefined) p.myReminders = patch.myReminders === true;
@@ -197,7 +219,7 @@ export function screensOf(app: AppContext): FamilyScreens | undefined {
   if (app.member || app.demo || !app.family || app.family.person !== 'owner') return undefined;
   const key = app.settings as object;
   let s = screensBy.get(key);
-  if (!s) screensBy.set(key, (s = new FamilyScreens(join(app.rootDir ?? app.dataDir, 'family-screens.json'), () => app.now())));
+  if (!s) screensBy.set(key, (s = new FamilyScreens(join(app.rootDir ?? app.dataDir, 'family-screens.json'), () => app.now(), () => screenDimFor(app.settings.get()))));
   return s;
 }
 

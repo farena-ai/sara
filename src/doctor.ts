@@ -18,7 +18,7 @@ import { localVoiceMissing, localVoiceSupported } from './platform.ts';
 import { type SandboxInfo } from './tools/sandbox.ts';
 import { commandSafety } from './tools/command-guard.ts';
 import type { ToolRegistry } from './tools/registry.ts';
-import { findBrowser, type BrowserInfo } from './browser.ts';
+import { browserVersion, findBrowser, type BrowserInfo } from './browser.ts';
 import { en } from './i18n.ts';
 import type { FitnessView } from './model-fitness.ts';
 import { DATA_KINDS, type DataSources } from './data-sources.ts';
@@ -49,6 +49,8 @@ export interface DoctorDeps {
   platform?: NodeJS.Platform;
   /** Finds the optional browser used to test web previews. */
   browser?: () => BrowserInfo;
+  /** T143: tells the testing browser's version (default: read from its install). */
+  browserVersion?: (b: BrowserInfo) => string | undefined;
   /** E7: the talking model against this computer (src/model-fitness.ts). */
   fitness?: () => Promise<FitnessView | undefined>;
   /** E7: the live data sources (stock prices, sports, odds): which one, has a key, does it answer. */
@@ -99,7 +101,9 @@ export async function runDoctor(d: DoctorDeps): Promise<DoctorCheck[]> {
   add('Node.js', major >= 24 ? 'ok' : 'fail', `${process.version}${major >= 24 ? '' : ' (${BRAND} needs 24 or newer)'}`);
 
   const browser = d.browser?.() ?? findBrowser(d.platform);
-  add('Testing browser', browser.found ? 'ok' : 'warn', browser.found ? `${browser.name ?? 'Browser'} found at ${browser.path ?? 'configured path'}` : `not found. ${browser.how}`);
+  // T143: with its version (read from the install, the browser isn't started).
+  const browserVer = browser.found ? (d.browserVersion ?? ((b: BrowserInfo) => browserVersion(b, d.platform)))(browser) : undefined;
+  add('Testing browser', browser.found ? 'ok' : 'warn', browser.found ? `${browser.name ?? 'Browser'}${browserVer ? ` ${browserVer}` : ''} found at ${browser.path ?? 'configured path'}` : `not found. ${browser.how}`);
   // G10: which language servers she can use for exact renames, fixes and code questions (all optional, so never a warning).
   const servers = (d.lspServers ?? serversFound)();
   const found = servers.filter((x) => x.found);

@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Stronger coding, watches and calendar repeats, in 3.66
+
+When a check keeps failing she hands the step to your Review model, shows a bug with a failing test before fixing it,
+and sees the real library versions she codes against. Ask her to watch a file or folder, change one time of a
+repeating event, copy folders to Windows servers over SSH, and see hot reload in app previews.
+
 ## Meters for every subscription, in 3.65
 
 Every subscription you signed in to now has its meter in the top bar, with a plain reason when a service does not

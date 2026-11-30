@@ -15,7 +15,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { bondContext, historyFrom, type AppContext } from './chat.ts';
 import { appLanguage, en, languageLine, talkLanguage } from './i18n.ts';
 import { describeInner } from './inner.ts';
-import { dayNote, dayShiftMin, sleepQuietHours } from './my-day.ts';
+import { dayNote, dayShiftMin, dayWordTimes, followUpMinute, sleepQuietHours } from './my-day.ts';
 import { awayLine, CONFLICT } from './bond.ts';
 import { complete, targetConversation, threadsNote } from './life.ts';
 import { selectMemories } from './memory.ts';
@@ -618,6 +618,14 @@ export class Agenda {
     const [y, mo, d] = day.split('-').map(Number);
     return zonedToUtc(y, mo, d, hour, 0, this.#app.settings.get().timeZone);
   }
+  /** T151: a follow-up's slot on that day: 10:00 / 19:00, or the same place in the person's own day (src/my-day.ts). */
+  #slot(day: string, kind: 'remind' | 'ask'): Date {
+    const [y, mo, d] = day.split('-').map(Number);
+    const m = followUpMinute(this.#app.settings.get(), new Date(Date.UTC(y, mo - 1, d)).getUTCDay(), kind);
+    if (m === null) return this.#at(day, kind === 'remind' ? 10 : 19);
+    const t = new Date(Date.UTC(y, mo - 1, d + Math.floor(m / 1440)));
+    return zonedToUtc(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(), Math.floor((m % 1440) / 60), m % 60, this.#app.settings.get().timeZone);
+  }
 
   /**
    * Checks the §11.4.6 limits for an item she makes herself. Returns the reason it can't be made, or
@@ -698,7 +706,7 @@ export class Agenda {
       for (const f of futureMentions(ownerSource.content, now, tz).filter((f) => attributedQuoteMatches(ownerSource.content, f.quote))) {
         if (this.#sensitiveWhy(f.quote)) continue;
         const remind = f.kind === 'remind';
-        const due = this.#at(f.day, remind ? 10 : 19);
+        const due = this.#slot(f.day, remind ? 'remind' : 'ask');
         if (this.herLimit(due)) continue;
         const what = remind ? `Remind you: ${f.event} ${f.verb ?? 'opens'}` : `Ask how ${f.event} went`;
         // One plan per thing: the same words (or the same message) aren't planned twice.
@@ -875,7 +883,7 @@ export class Agenda {
       if (!source || !attributedQuoteMatches(source.content, p.quote)) return 'No plan without a current eligible owner source.';
     }
     if (this.#sensitiveWhy(src.text)) return 'That would use a sensitive note about someone as a reason: not added.';
-    const due = parseWhen(p.when, this.#app.now(), this.#app.settings.get().timeZone, { dateOnlyHour: 18 });
+    const due = parseWhen(p.when, this.#app.now(), this.#app.settings.get().timeZone, { dateOnlyHour: 18, dayWords: dayWordTimes(this.#app.settings.get(), this.#app.now()) });
     if (!due) return 'Give `when` as a date and time, e.g. 2026-11-06 18:00 or friday 7pm.';
     const lim = this.herLimit(due);
     if (lim) return `Not added: ${lim}`;

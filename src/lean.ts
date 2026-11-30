@@ -178,7 +178,7 @@ const PREFIX_FAMILIES: [RegExp, string, string][] = [
   [/^(find_product|stores_near|product_watch_add|product_watch_list|product_watch_remove)$/, 'shopping', 'shopping'],
   [/^change_setting$/, 'settings', 'everyday settings'],
   [/^(market_quote|sports_scores|sports_schedule|sports_standings|odds_lines)$/, 'live-data', 'prices, scores and odds'],
-  [/^watch_(add|list|remove)$/, 'live-watch', 'tell me when'],
+  [/^(watch_(add|list|remove)|file_watch)$/, 'live-watch', 'tell me when'], // T144: file_watch too (logs, folders)
   // ALERTDEST: where alerts and results go (docs/ALERTS_DESTINATIONS.md).
   [/^alerts_route$/, 'alerts', 'where alerts go'],
   // N2: automations ("When ___, do ___").

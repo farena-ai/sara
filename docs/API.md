@@ -32,6 +32,7 @@ route on a throwaway server, so this list matches what Sara serves.
 | `GET /v1/models` | api-key | `v1.models` |
 | `POST /v1/chat/completions` | api-key | `v1.chat` |
 | `POST /v1/responses` | api-key | `v1.responses` |
+| `POST /v1/responses/compact` | api-key | `v1.responses.compact` |
 | `GET /v1/responses/:id` | api-key | `v1.responses.get` |
 | `DELETE /v1/responses/:id` | api-key | `v1.responses.delete` |
 
@@ -156,6 +157,15 @@ Open Responses (openresponses.org): one turn from `input` items (text, `input_im
 - Body: `{ model: string; input: string | Item[]; instructions?: string; previous_response_id?: string; store?: boolean; stream?: boolean }`
 - Returns: `Response | text/event-stream of response.* events`
 - SDK: `sara.v1.responses`
+
+## POST /v1/responses/compact
+
+Compacts a conversation (`input` items, or the stored chain of `previous_response_id`) into its newest user messages plus one sealed `compaction` item with a summary; send that output back as the next `input`. The same WebSocket transport as `/v1/responses` (GET with an upgrade, `{"type": "response.create", …}` messages) sends the same events.
+
+- Auth: API key (`Authorization: Bearer <key>`, Settings → Connections → Other apps)
+- Body: `{ model: string; input?: string | Item[]; previous_response_id?: string }`
+- Returns: `{ id; object: "response.compaction"; created_at; output: Item[]; usage }`
+- SDK: `sara.v1.responses.compact`
 
 ## GET /v1/responses/:id
 

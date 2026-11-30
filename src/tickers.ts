@@ -5,13 +5,15 @@
 // quotes, and the screens for most active, gainers and losers), sports from ESPN's public scoreboards
 // (DataSources.scores, teams). Nothing is fetched for a ticker that is off; "Nothing leaves this
 // computer" stops every fetch (the ticker says so). Each answer carries the time of its data and when
-// to ask again (news ~10 min; stocks 90 s while the US market is open, 20 min otherwise; sports 60 s
+// to ask again (news ~10 min; stocks 90 s while one of its markets is open, then once after the close,
+// then not until the next open (T140: each exchange's own hours and holidays, src/market-hours.ts); sports 60 s
 // while a game is on, slower otherwise); a source that fails backs off (1, 2, 4… up to 30 min) and the
 // last good items stay, marked stale with their own time, never shown as live.
 import type { AppContext } from './chat.ts';
 import { DataError, LEAGUES, MORE_LEAGUES, leagueDef, type Game, type Quote, type Screen } from './data-sources.ts';
 import { openFeed } from './feed-together.ts';
 import { en, enf } from './i18n.ts';
+import { marketStatus, refreshWait, usMarketOpen as usOpen } from './market-hours.ts';
 import { localDate } from './memory-worker.ts';
 import { privateLocalOn } from './net-guard.ts';
 
@@ -269,6 +271,8 @@ export interface StockItem {
   pct: number | null;
   currency?: string;
   link: string;
+  /** T140: its market now (worked out on every answer, no fetch): open until `at`, or closed until `at`. Missing when not known (crypto, an unknown exchange). */
+  market?: { open: boolean; at?: string; holiday?: boolean; early?: boolean };
 }
 export interface SportItem {
   id: string;
@@ -300,7 +304,7 @@ export interface TickerData {
   error?: string;
   /** Some sources didn't answer (the rest did). */
   missing?: string[];
-  /** Stocks: the US market is open now. Sports: a game is on now. */
+  /** Stocks: one of its markets is open now. Sports: a game is on now. */
   live?: boolean;
   /** Prices are delayed (stocks). */
   delayed?: boolean;
@@ -314,12 +318,20 @@ export interface TickerDeps {
 
 export const INTERVAL = { news: 10 * 60_000, stocksOpen: 90_000, stocksClosed: 20 * 60_000, sportsLive: 60_000, sportsSoon: 5 * 60_000, sportsQuiet: 15 * 60_000, retryFirst: 60_000, retryMax: 30 * 60_000 } as const;
 
-/** The US stock market's regular hours (Mon–Fri 9:30–16:00 New York time; holidays not counted). */
-export function usMarketOpen(t: number): boolean {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(t)).map((p) => [p.type, p.value]));
-  if (parts.weekday === 'Sat' || parts.weekday === 'Sun') return false;
-  const m = Number(parts.hour) * 60 + Number(parts.minute);
-  return m >= 9 * 60 + 30 && m < 16 * 60;
+/** The US stock market's regular hours (Mon–Fri 9:30–16:00 New York time; T140: its holidays and short days too). */
+export const usMarketOpen = (t: number): boolean => usOpen(t);
+
+/** T140: each stock item's market as of `now` (cheap: no fetch), and whether any is open. */
+export function withMarkets(d: TickerData, now: number): TickerData {
+  if (d.kind !== 'stocks' || !d.items.length) return d;
+  const items = (d.items as StockItem[]).map((it) => {
+    const s = marketStatus(it.symbol, now);
+    const { market: _old, ...rest } = it;
+    if (!s) return rest;
+    const at = s.open ? s.closesAt : s.opensAt;
+    return { ...rest, market: { open: s.open, ...(at ? { at } : {}), ...(s.why === 'holiday' ? { holiday: true } : {}), ...(s.open && s.early ? { early: true } : {}) } };
+  });
+  return { ...d, items, live: refreshWait(items.map((i) => i.symbol), now, 1, 1).open };
 }
 
 /** Retry wait after `fails` failures in a row: 1, 2, 4, 8, 16, 30 minutes. */
@@ -363,8 +375,8 @@ export async function tickerData(app: AppContext, kind: TickerKind, deps: Ticker
   if (!slot || slot.sig !== sig) bySet.set(kind, (slot = { sig, until: 0, fails: 0, retryAt: 0 }));
   const s = slot;
   const left = (t: number) => Math.max(15_000, t - now);
-  if (s.data && now < s.until) return { ...s.data, next: left(s.until) };
-  if (now < s.retryAt) return { ...(s.data ?? empty('ok')), state: 'ok', stale: true, error: s.data?.error ?? 'No answer yet.', next: left(s.retryAt) };
+  if (s.data && now < s.until) return withMarkets({ ...s.data, next: left(s.until) }, now);
+  if (now < s.retryAt) return withMarkets({ ...(s.data ?? empty('ok')), state: 'ok', stale: true, error: s.data?.error ?? 'No answer yet.', next: left(s.retryAt) }, now);
   if (s.inflight) return s.inflight;
   s.inflight = (async () => {
     try {
@@ -373,12 +385,12 @@ export async function tickerData(app: AppContext, kind: TickerKind, deps: Ticker
       s.retryAt = 0;
       s.until = now + built.wait;
       s.data = built.data;
-      return { ...built.data, next: left(s.until) };
+      return withMarkets({ ...built.data, next: left(s.until) }, now);
     } catch (err) {
       s.fails += 1;
       s.retryAt = now + backoff(s.fails);
       const last = s.data ?? empty('ok');
-      return { ...last, state: 'ok' as const, stale: true, error: errText(err), next: left(s.retryAt) };
+      return withMarkets({ ...last, state: 'ok' as const, stale: true, error: errText(err), next: left(s.retryAt) }, now);
     } finally {
       s.inflight = undefined;
     }
@@ -408,10 +420,18 @@ const PER_FEED = 8;
 const MAX_NEWS = 40;
 const NEWS_DAYS = 3;
 
-async function oneFeed(url: string, now: number, deps: TickerDeps) {
+/**
+ * One feed, cached 10 minutes. T140 fix: a feed that fails keeps its last good headlines (with their own
+ * time, flagged `old`) while it backs off, instead of its source dropping out of a ticker whose other
+ * feeds answered.
+ */
+async function oneFeed(url: string, now: number, deps: TickerDeps): Promise<{ snap?: Awaited<ReturnType<NonNullable<TickerDeps['feed']>>>; at?: string; old?: boolean }> {
   const hit = feeds.get(url);
   if (hit?.snap && now < hit.until) return hit;
-  if (hit && now < hit.retryAt) throw new Error('waiting to try again');
+  if (hit && now < hit.retryAt) {
+    if (hit.snap) return { snap: hit.snap, at: hit.at, old: true };
+    throw new Error('waiting to try again');
+  }
   const load = deps.feed ?? ((u: string) => openFeed(u));
   try {
     const snap = await load(url);
@@ -421,7 +441,8 @@ async function oneFeed(url: string, now: number, deps: TickerDeps) {
     return e;
   } catch (err) {
     const fails = (hit?.fails ?? 0) + 1;
-    feeds.set(url, { until: 0, fails, retryAt: now + backoff(fails) });
+    feeds.set(url, { until: 0, fails, retryAt: now + backoff(fails), ...(hit?.snap ? { snap: hit.snap, at: hit.at } : {}) });
+    if (hit?.snap) return { snap: hit.snap, at: hit.at, old: true };
     throw err;
   }
 }
@@ -435,6 +456,8 @@ async function buildNews(set: NewsTicker, now: number, deps: TickerDeps): Promis
   const sources: string[] = [];
   const missing: string[] = [];
   let oldest = '';
+  // Only old headlines everywhere = this update failed (the ticker keeps its last answer, marked stale).
+  if (got.every((r) => r.status === 'rejected' || r.value.old || !r.value.snap)) throw new Error(`No feed answered (${[...new Set(list.map((f) => f.source))].join(', ')}).`);
   got.forEach((r, i) => {
     const f = list[i];
     if (r.status === 'rejected' || !r.value.snap) {
@@ -464,7 +487,6 @@ async function buildStocks(app: AppContext, set: StocksTicker, now: number): Pro
   const sources = new Set<string>();
   const missing: string[] = [];
   let latest = '';
-  let marketState = '';
   const push = (group: StockItem['group'], q: Quote, name?: string) => {
     sources.add(q.source);
     if (q.at > latest) latest = q.at;
@@ -481,12 +503,13 @@ async function buildStocks(app: AppContext, set: StocksTicker, now: number): Pro
   lists.forEach((r, i) => {
     if (r.status === 'rejected') return void missing.push(errText(r.reason));
     if (!r.value) return;
-    marketState ||= r.value.marketState;
     for (const q of r.value.quotes) push(screens[i], q);
   });
   if (!items.length) throw new Error(missing[0] ?? 'No prices came back.');
-  const open = marketState ? marketState === 'REGULAR' : usMarketOpen(now);
-  return { data: { kind: 'stocks', state: 'ok', items, sources: [...sources], at: latest || new Date(now).toISOString(), next: 0, live: open, delayed: true, ...(missing.length ? { missing } : {}) }, wait: open ? INTERVAL.stocksOpen : INTERVAL.stocksClosed };
+  // T140: each symbol's own exchange hours and holidays (the screens' lists are US stocks): 90 s while
+  // one is open; a closed market is fetched once its closing prices are in, then not until it opens.
+  const pace = refreshWait(items.map((i) => i.symbol), now, INTERVAL.stocksOpen, INTERVAL.stocksClosed);
+  return { data: { kind: 'stocks', state: 'ok', items, sources: [...sources], at: latest || new Date(now).toISOString(), next: 0, live: pace.open, delayed: true, ...(missing.length ? { missing } : {}) }, wait: pace.wait };
 }
 
 // ---------------------------------------------------------------- sports

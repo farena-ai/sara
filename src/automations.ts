@@ -1206,7 +1206,7 @@ export class Automations {
     }
     for (const w of app.watches?.list() ?? []) {
       if (w.state === 'stopped' || linked.has(`file:${w.id}`)) continue;
-      out.push({ key: `file:${w.id}`, source: 'file', name: w.file, when: T(en('When {file} gets a line with: {words}'), { file: w.file, words: w.patterns.join(', ') }), does: T(en('Tell you')), enabled: w.state === 'active', status: w.state === 'paused' && w.reason !== 'owner' ? (w.reason ?? '') : '', next: null, nextLocal: '', last: w.lastMatchAt ? { at: w.lastMatchAt, outcome: 'done', summary: '' } : null, canToggle: true, canEdit: false, canDelete: true, conversationId: w.conversationId });
+      out.push({ key: `file:${w.id}`, source: 'file', name: w.file, when: w.kind === 'folder' ? T(en('When a new file lands in {folder}'), { folder: w.file }) : T(en('When {file} gets a line with: {words}'), { file: w.file, words: w.patterns.join(', ') }), does: T(en('Tell you')), enabled: w.state === 'active', status: w.state === 'paused' && w.reason !== 'owner' ? (w.reason ?? '') : '', next: null, nextLocal: '', last: w.lastMatchAt ? { at: w.lastMatchAt, outcome: 'done', summary: '' } : null, canToggle: true, canEdit: false, canDelete: true, conversationId: w.conversationId });
     }
     for (const r of this.#routines()) out.push(r);
     return out;

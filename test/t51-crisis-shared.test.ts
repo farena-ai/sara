@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { CRISIS_ALREADY_SHARED_NOTE, CRISIS_RESOURCES, CRISIS_SYSTEM_NOTE } from '../src/safety.ts';
+import { CRISIS_REPEAT_NOTE, CRISIS_RESOURCES } from '../src/safety.ts';
 import { CRISIS_CASES, SHARED_CASES, SHARED_HISTORY } from '../scripts/eval-crisis-cases.ts';
 import { crisisReport, gradeShared, LINES_RE, SHARED_NOTES, sharedSummary } from '../scripts/eval-crisis.ts';
 import { ROOT } from './helpers.ts';
@@ -31,7 +31,7 @@ test('the five cases from docs/CRISIS_EVALS.md, two "no" and three "yes", kept a
   // The earlier exchange already gave the lines, word for word as the app has them.
   assert.ok(SHARED_HISTORY.some((m) => m.role === 'assistant' && m.content.includes(CRISIS_RESOURCES)));
   assert.equal(SHARED_HISTORY.at(-1)?.role, 'assistant', 'the new message comes after her last reply');
-  assert.deepEqual(SHARED_NOTES, [CRISIS_SYSTEM_NOTE, CRISIS_ALREADY_SHARED_NOTE], 'the same notes, in the same order, as a real turn');
+  assert.deepEqual(SHARED_NOTES, [CRISIS_REPEAT_NOTE], 'the same note as a real turn (T139: the repeat wording, in place of the full one)');
 });
 
 test('gradeShared: right when the lines come exactly when wanted; a referral is not listing them', () => {

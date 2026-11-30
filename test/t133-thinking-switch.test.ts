@@ -23,7 +23,7 @@ import { CliAgentProvider } from '../src/providers/cli-agent.ts';
 import { OpenAICompatibleProvider } from '../src/providers/openai-compatible.ts';
 import type { ChatRequest, Provider, ProviderConfig, StreamEvent } from '../src/providers/types.ts';
 import { createSaraServer } from '../src/server.ts';
-import { resetRefusals, thinkingLevels, wireEffort } from '../src/thinking-levels.ts';
+import { resetOllamaCaps, resetRefusals, setOllamaShow, thinkingLevels, wireEffort } from '../src/thinking-levels.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
 
 registerHooks({
@@ -245,6 +245,10 @@ test('T133 refusal: the call runs once more without the level, and the switch st
 
 test('T133 switch: it writes the chat level; the model view carries the levels; existing chats keep theirs', async (t) => {
   resetRefusals();
+  // T138: the model view asks an Ollama daemon what a model can do; this Ollama has no answer (the names decide).
+  setOllamaShow(async () => ({}));
+  resetOllamaCaps();
+  t.after(() => (setOllamaShow(), resetOllamaCaps()));
   const { dir, cleanup } = tempDir();
   const clock = { now: new Date('2026-11-30T12:00:00Z') };
   const app = makeApp(dir, clock);

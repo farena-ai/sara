@@ -336,6 +336,121 @@ export function dayNote(s: SettingsLike, now: Date, msgId?: number): string | un
   return out;
 }
 
+// ------------------------------------------------------------------ T151: defaults that follow their day
+//
+// Only defaults move. Each caller passes what is saved and its old default; a time the person picked
+// stays exactly as picked. With no day set, every function here returns null (the clock defaults stay).
+
+/** The awake stretches around weekday `wd`, in minutes from that day's midnight (sleep to sleep). */
+function awakeGaps(week: DayPlan[], wd: number): { start: number; end: number }[] {
+  const sleeps: { start: number; end: number }[] = [];
+  for (let k = -2; k <= 2; k++) {
+    const w = week[(((wd + k) % 7) + 7) % 7]?.sleep;
+    if (!w) continue;
+    const s = k * 1440 + mins(w.from);
+    sleeps.push({ start: s, end: s + ((mins(w.to) - mins(w.from) + 1440) % 1440 || 1440) });
+  }
+  sleeps.sort((a, b) => a.start - b.start);
+  const out: { start: number; end: number }[] = [];
+  for (let i = 0; i + 1 < sleeps.length; i++) {
+    const start = sleeps[i].end;
+    const end = Math.min(sleeps[i + 1].start, start + 20 * 60);
+    if (end > start) out.push({ start, end });
+  }
+  return out;
+}
+
+/**
+ * Their waking day that starts on weekday `wd`: when they get up and when they go to bed, in minutes
+ * from that day's midnight (bed may be past 1440: a night worker's bedtime is the next morning).
+ */
+export function wakingDayOn(s: SettingsLike, wd: number): { wake: number; bed: number } | null {
+  const d = myDayOf(s);
+  if (!d) return null;
+  const g = awakeGaps(d.week, wd)
+    .filter((x) => x.start >= 0 && x.start < 1440)
+    .sort((a, b) => b.end - b.start - (a.end - a.start))[0];
+  return g ? { wake: g.start, bed: g.end } : null;
+}
+
+/** The usual waking day on school and work days (Monday to Friday, the middle value of each). */
+function usualDay(s: SettingsLike): { wake: number; bed: number } | null {
+  const days = [1, 2, 3, 4, 5].map((wd) => wakingDayOn(s, wd)).filter((x): x is { wake: number; bed: number } => Boolean(x));
+  if (!days.length) return null;
+  const mid = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  return { wake: mid(days.map((x) => x.wake)), bed: mid(days.map((x) => x.bed)) };
+}
+
+/**
+ * "This morning", "this afternoon", "this evening" and "tonight" in their day: two hours after they got
+ * up, eight hours after, and three hours before bed, in the waking stretch they are in (the next one
+ * while they sleep). Up at 7 and in bed at 11, that is 9:00, 15:00 and 20:00, the clock's own words.
+ */
+export function dayWordTimes(s: SettingsLike, now: Date): { morning: Date; afternoon: Date; evening: Date } | null {
+  const d = myDayOf(s);
+  if (!d) return null;
+  const p = zonedParts(now, s.timeZone);
+  const t = p.h * 60 + p.mi;
+  const gaps = awakeGaps(d.week, p.wd);
+  const g = gaps.find((x) => x.start <= t && t < x.end) ?? gaps.filter((x) => x.start > t).sort((a, b) => a.start - b.start)[0];
+  if (!g) return null;
+  const base = Math.floor(now.getTime() / 60_000) * 60_000 - t * 60_000;
+  const at = (m: number) => new Date(base + m * 60_000);
+  return { morning: at(g.start + 120), afternoon: at(g.start + 480), evening: at(Math.max(g.start + 120, g.end - 180)) };
+}
+
+/**
+ * Her own follow-ups on the day of something he mentioned (src/agenda.ts): a reminder three hours after
+ * he gets up and "how did it go" four hours before bed (10:00 and 19:00 in an ordinary day). Minutes
+ * from that date's midnight (may run into the next date), or null without a day.
+ */
+export function followUpMinute(s: SettingsLike, wd: number, kind: 'remind' | 'ask'): number | null {
+  const w = wakingDayOn(s, wd);
+  if (!w) return null;
+  return kind === 'remind' ? w.wake + 180 : Math.max(w.wake + 180, w.bed - 240);
+}
+
+/**
+ * A weekly evening slot left at its default (the weekly review at 18:00, her week at 17:00): `beforeBed`
+ * minutes before their bedtime on that weekday when that is still the same date, else two hours after they
+ * get up (a night worker's "evening" is the next morning). `saved` stays when it isn't the default or
+ * `picked` says the person chose it.
+ */
+export function weeklyTimeFor(s: SettingsLike, saved: string, dflt: string, wd: number, beforeBed: number, picked?: boolean): string {
+  if (picked || saved !== dflt) return saved;
+  const w = wakingDayOn(s, wd);
+  if (!w) return saved;
+  const m = w.bed - beforeBed;
+  return hm(m < 1440 && m > w.wake ? m : w.wake + 120);
+}
+
+/**
+ * A child's band bedtime (src/family.ts) in a household that gets up earlier or later than 7: moved with
+ * the parent's usual wake time, at most an hour, in quarter hours. A parent on evenings or nights (up more
+ * than three hours off) moves nothing: the children keep school hours.
+ */
+export function kidBedtimeFor(s: SettingsLike, dflt: Span): Span {
+  const u = usualDay(s);
+  if (!u) return dflt;
+  const raw = (((u.wake - 7 * 60) % 1440) + 1440 + 720) % 1440 - 720;
+  if (Math.abs(raw) > 180) return dflt;
+  const shift = Math.round(Math.max(-60, Math.min(60, raw)) / 15) * 15;
+  return shift ? { from: hm(mins(dflt.from) + shift), to: hm(mins(dflt.to) + shift) } : dflt;
+}
+
+/**
+ * The family screen's night dimming (default 21:00 to 06:30): two hours before the parent's usual bedtime
+ * to half an hour before they get up, when they sleep at night (bed between 20:00 and 3:00). A parent who
+ * sleeps in the day keeps the default: the rest of the house is up then.
+ */
+export function screenDimFor(s: SettingsLike): Span | null {
+  const u = usualDay(s);
+  if (!u) return null;
+  const bed = u.bed % 1440;
+  if (!(bed >= 20 * 60 || bed < 3 * 60)) return null;
+  return { from: hm(u.bed - 120), to: hm(u.wake - 30) };
+}
+
 // ------------------------------------------------------------------ learning from what they say
 
 export interface DayHeard { preset?: Exclude<DayPreset, 'custom'>; work?: Span; sleep?: Partial<Span>; days?: number[]; what: string }

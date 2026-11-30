@@ -13,6 +13,7 @@ import { fillTemplate, GALLERY } from './automation-templates.ts';
 import { postAlert } from './destinations.ts';
 import { en, trOwner } from './i18n.ts';
 import { localDate } from './memory-worker.ts';
+import { weeklyTimeFor } from './my-day.ts';
 import { zonedParts } from './planner.ts';
 import { saverSettings } from './spend.ts';
 import { registerRevert, timelineOf, TimelineError, type TimelineRow } from './timeline.ts';
@@ -35,6 +36,8 @@ export interface HerWeekPrefs {
   time: string;
 }
 interface State extends HerWeekPrefs {
+  /** T151: the person picked the time (otherwise 17:00 follows their day, src/my-day.ts). */
+  timeSet?: boolean;
   /** Local date of the latest weekly slot she looked at (sent or not). */
   slot?: string;
   /** Tip id → when it was accepted or turned down. */
@@ -79,15 +82,24 @@ function save(app: AppContext, s: State): void {
   renameSync(tmp, file(app));
 }
 
-export function herWeekPrefs(app: AppContext): HerWeekPrefs & { slot?: string } {
-  const { on, day, time, slot } = load(app);
-  return { on, day, time, ...(slot ? { slot } : {}) };
+/** T151: the time it goes: as picked, or (left at 17:00) six hours before their bedtime that day. */
+const timeOf = (app: AppContext, s: State): string => weeklyTimeFor(app.settings.get(), s.time, HER_WEEK_DEFAULTS.time, s.day, 360, s.timeSet);
+
+export function herWeekPrefs(app: AppContext): HerWeekPrefs & { slot?: string; timeFollowsDay: boolean } {
+  const s = load(app);
+  const time = timeOf(app, s);
+  return { on: s.on, day: s.day, time, timeFollowsDay: time !== s.time, ...(s.slot ? { slot: s.slot } : {}) };
 }
 export function saveHerWeekPrefs(app: AppContext, p: Partial<HerWeekPrefs>): HerWeekPrefs {
   const s = load(app);
+  // T151: the shown time comes back with every save; only a different one is the person's pick.
+  const shown = timeOf(app, s);
   if (typeof p.on === 'boolean') s.on = p.on;
   if (Number.isInteger(p.day) && p.day! >= 0 && p.day! <= 6) s.day = p.day!;
-  if (typeof p.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time)) s.time = p.time;
+  if (typeof p.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) && p.time !== shown) {
+    s.time = p.time;
+    s.timeSet = true;
+  }
   save(app, s);
   return herWeekPrefs(app);
 }
@@ -356,7 +368,7 @@ export function herWeekTick(app: AppContext, now: Date = app.now()): string | un
   if (app.demo) return undefined;
   const s = load(app);
   if (!s.on) return undefined;
-  const { slot, lateMin } = slotOf(now, app.settings.get().timeZone, s.day, s.time);
+  const { slot, lateMin } = slotOf(now, app.settings.get().timeZone, s.day, timeOf(app, s));
   if (s.slot === slot) return undefined;
   const first = s.slot === undefined;
   s.slot = slot;

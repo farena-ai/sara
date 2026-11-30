@@ -186,7 +186,77 @@ export function fitRegions(p) {
   const ey = (a.y + b.y) / 2;
   if (d < 4 || m.y - ey < d * 0.4 || m.y - ey > d * 2.2) return null;
   const eye = (e) => ({ x: e.x, y: e.y, rx: d * 0.28, ry: d * 0.16 });
-  return { eyeL: eye(a), eyeR: eye(b), eyes: { x: (a.x + b.x) / 2, y: ey, rx: d * 0.85, ry: d * 0.3 }, mouth: { x: m.x, y: m.y, rx: d * 0.42, ry: d * 0.26 } };
+  // T152: the mouth box: from the face's proportions (eye distance), times the size set in the fit.
+  const k = mouthScale(p.ms);
+  return { eyeL: eye(a), eyeR: eye(b), eyes: { x: (a.x + b.x) / 2, y: ey, rx: d * 0.85, ry: d * 0.3 }, mouth: { x: m.x, y: m.y, rx: d * 0.42 * k, ry: d * 0.26 * k } };
+}
+
+/** T152: the fit's mouth size (1 = from the face's proportions), kept between 0.6 and 1.6. */
+export const mouthScale = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.max(0.6, Math.min(1.6, Number(v))) : 1);
+
+/** T152: the dots a new fit starts from (a portrait's usual proportions), before you drag them. */
+export const DEFAULT_FIT = Object.freeze({ le: { x: 40, y: 40 }, re: { x: 60, y: 40 }, mouth: { x: 50, y: 62 }, ms: 1 });
+
+/**
+ * T152: the browser's own face finder (FaceDetector, on the device; some browsers only) → fit dots in
+ * percent, or null. `faces` = its detect() result, `w`/`h` = the picture's size in pixels. Takes the
+ * biggest face; without eye and mouth landmarks, places them by a face's usual proportions in its box.
+ */
+export function fitFromFaces(faces, w, h) {
+  if (!Array.isArray(faces) || !faces.length || !(w > 0) || !(h > 0)) return null;
+  const box = (f) => f?.boundingBox ?? {};
+  const area = (f) => (Number(box(f).width) || 0) * (Number(box(f).height) || 0);
+  const face = [...faces].sort((a, b) => area(b) - area(a))[0];
+  const bb = box(face);
+  if (!(area(face) > 0)) return null;
+  const pct = (pt) => ({ x: Math.max(0, Math.min(100, (pt.x / w) * 100)), y: Math.max(0, Math.min(100, (pt.y / h) * 100)) });
+  const lm = Array.isArray(face.landmarks) ? face.landmarks : [];
+  const mid = (l) => {
+    const pts = Array.isArray(l?.locations) ? l.locations.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)) : [];
+    return pts.length ? { x: pts.reduce((s, p) => s + p.x, 0) / pts.length, y: pts.reduce((s, p) => s + p.y, 0) / pts.length } : null;
+  };
+  const eyes = lm.filter((l) => l?.type === 'eye').map(mid).filter(Boolean).sort((a, b) => a.x - b.x);
+  const mouth = mid(lm.find((l) => l?.type === 'mouth'));
+  const at = (fx, fy) => ({ x: bb.x + bb.width * fx, y: bb.y + bb.height * fy });
+  const fit = {
+    le: pct(eyes.length >= 2 ? eyes[0] : at(0.32, 0.4)),
+    re: pct(eyes.length >= 2 ? eyes[eyes.length - 1] : at(0.68, 0.4)),
+    mouth: pct(mouth ?? at(0.5, 0.78)),
+    ms: 1,
+  };
+  return fitRegions(fit) ? fit : null;
+}
+
+/** T152: how open and how wide each mouth shape draws on a photo (no frames: a small warp). */
+const PHOTO_SHAPES = {
+  rest: [0, 0],
+  mbp: [0, 0],
+  fv: [0.15, 0.1],
+  teeth: [0.2, 0.4],
+  half: [0.35, 0],
+  open: [0.7, 0],
+  wide: [1, 0.15],
+  round: [0.5, -0.8],
+  ee: [0.4, 0.8],
+};
+/**
+ * T152: the talking mouth on your own picture: mouth-shape weights (web/mouth.js) and the jaw (from her
+ * loudness, 0..1) → { open 0..1, widen -1..1 } for the photo warp (web/avatar-gl.js). The shape sets how
+ * far it opens; the loudness scales it, so quiet words stay small.
+ */
+export function photoMouth(weights, jaw) {
+  let open = 0;
+  let widen = 0;
+  let sum = 0;
+  for (const [s, [o, w]] of Object.entries(PHOTO_SHAPES)) {
+    const v = Math.max(0, Number(weights?.[s]) || 0);
+    open += v * o;
+    widen += v * w;
+    sum += v;
+  }
+  if (sum > 1) [open, widen] = [open / sum, widen / sum];
+  const loud = 0.45 + 0.55 * Math.max(0, Math.min(1, (Number(jaw) || 0) / 0.5));
+  return { open: Math.max(0, Math.min(1, open * loud)), widen: Math.max(-1, Math.min(1, widen)) };
 }
 
 // ---------- VRM ----------

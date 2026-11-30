@@ -8,7 +8,7 @@
 //  - Transcript view: only while a parent turned it on in the kid's profile; the kid's bar says so
 //    and shows when a parent last looked (V5.4 consent pattern: built per request, off hides at once).
 // Same household store (family.db); nothing here calls a model.
-import { BAND_DEFAULTS, bandOf, EXTRA_MINUTES, FamilyError, familyRuntime, inBedtime, KID_TOOLS, kidLeft, kidOffLimits, kidToolsFor, type ChildProfile, type FamilyAccess, type FamilyStore } from './family.ts';
+import { bandDefaults, bandOf, EXTRA_MINUTES, FamilyError, familyRuntime, inBedtime, KID_TOOLS, kidLeft, kidOffLimits, kidToolsFor, type ChildProfile, type FamilyAccess, type FamilyStore } from './family.ts';
 import { en, tr } from './i18n.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
@@ -153,7 +153,7 @@ export function kidDashboard(f: FamilyAccess, kid: string) {
     kid: { id: kid, name: k.name },
     band,
     profile: p,
-    defaults: BAND_DEFAULTS[band],
+    defaults: bandDefaults()[band],
     today: { used: f.store.minutesToday(kid, at, tz), limit: p.minutesPerDay, extra: f.store.extraToday(kid, at, tz), left: kidLeft(kid, p, at) ?? null, inBedtime: inBedtime(p, at, tz) },
     days: f.store.activity(f.person, kid, at, tz).days.map((d) => ({ ...d, limit: p.minutesPerDay })),
     flags: [...totals].map(([kind, n]) => ({ kind, n })),

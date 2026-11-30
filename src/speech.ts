@@ -119,7 +119,7 @@ export class Speech {
   }
 
   /** Her voice with the chosen engine. */
-  async speak(text: string, voiceId?: string, opts: { expressive?: Expressive; tone?: VoiceTone; phone?: boolean; lang?: string } = {}): Promise<Audio> {
+  async speak(text: string, voiceId?: string, opts: { expressive?: Expressive; tone?: VoiceTone; phone?: boolean; lang?: string; marks?: boolean } = {}): Promise<Audio> {
     const v = this.settings();
     // V4.2 interpreter: words in another language: Grok voice gets the language, a local voice that
     // names it is picked (else her own), no mood tags; OpenAI and ElevenLabs read any language.
@@ -142,7 +142,7 @@ export class Speech {
     // R5: phone calls need PCM (WAV or raw), never MP3.
     if (v.tts === 'openai') return openaiSpeak(v.openai, this.#app.vault.get(VOICE_VAULT.openai), plain, speed, toneInstructions(mood, tone, level), opts.phone ? 'wav' : 'mp3');
     // R2d: an engine gets only the tags its provider documents (expressive.ts engineTags), else plain words.
-    if (v.tts === 'elevenlabs') return elevenlabsSpeak(v.elevenlabs, this.#app.vault.get(VOICE_VAULT.elevenlabs), engineTags('elevenlabs', v.elevenlabs.model) ? forEngine(tagged(text, level, mood, tone), 'elevenlabs', v.elevenlabs.model).slice(0, 1400) : plain, opts.phone ? 'pcm' : 'mp3');
+    if (v.tts === 'elevenlabs') return elevenlabsSpeak(v.elevenlabs, this.#app.vault.get(VOICE_VAULT.elevenlabs), engineTags('elevenlabs', v.elevenlabs.model) ? forEngine(tagged(text, level, mood, tone), 'elevenlabs', v.elevenlabs.model).slice(0, 1400) : plain, opts.phone ? 'pcm' : 'mp3', { timestamps: opts.marks === true && !opts.phone });
     if (v.tts === 'xai' && opts.phone) throw new VoiceError(en('Grok voice makes MP3 only, which a phone line can’t play here.'));
     if (v.tts === 'xai') return xaiSpeak(v.xai, await this.xaiKey().catch((e: Error) => { throw new VoiceError(e.message); }), forEngine(tagged(text, level, mood, tone), 'xai').slice(0, 1400), speed);
     if (!this.#app.voice) throw new VoiceError(localVoiceSupported() ? en('The voice on this server is not installed (deploy/install-voice.sh).') : `${localVoiceMissing()}.`);

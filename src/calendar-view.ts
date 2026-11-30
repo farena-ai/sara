@@ -50,6 +50,8 @@ export interface CalItem {
   repeat?: string;
   /** A later time of something that repeats (the first one is the one that moves). */
   series?: boolean;
+  /** T150: an event that is one time of a repeating one (a change asks: this one, this and later ones, or all). */
+  recurring?: boolean;
   amountCents?: number | null;
   autopay?: boolean;
   person?: string;
@@ -157,7 +159,6 @@ function eventRights(app: AppContext, s: CalSource, calendarId: string | undefin
   const update = toolOn(app, 'calendar_update');
   if ((s.kind as string) === 'link') return { can: {}, readOnly: en('A calendar added by link is read only. Change it in the app it comes from.') };
   if (s.kind === 'google' && calendarId) return { can: {}, readOnly: en('Only events on the main calendar of a Google account can be changed here.') };
-  if (s.kind === 'imap') return { can: { remove }, readOnly: remove ? en('This calendar can add and remove events here; to change one, remove it and add it again.') : en('Changing calendars is turned off in your tool settings.') };
   if (!add && !remove && !update) return { can: {}, readOnly: en('Changing calendars is turned off in your tool settings.') };
   return { can: { edit: update, move: update, remove } };
 }
@@ -208,7 +209,7 @@ async function calendarItems(app: AppContext, from: Date, to: Date, fresh: boole
       let end = e.end ? (allDay ? e.end.slice(0, 10) : new Date(e.end).toISOString()) : undefined;
       if (allDay && (!end || end <= start)) end = addDays(start, 1);
       const rights = eventRights(app, s, e.calendarId);
-      items.push({ id: `event:${s.id}:${e.calendarId ? `${e.calendarId}:` : ''}${e.id}`, kind: 'event', title: e.title || en('(no title)'), start, ...(end ? { end } : {}), allDay, source: s.address, account: s.id, ref: e.id, ...rights, ...(e.location ? { location: e.location } : {}) });
+      items.push({ id: `event:${s.id}:${e.calendarId ? `${e.calendarId}:` : ''}${e.id}`, kind: 'event', title: e.title || en('(no title)'), start, ...(end ? { end } : {}), allDay, source: s.address, account: s.id, ref: e.id, ...rights, ...(e.location ? { location: e.location } : {}), ...(e.recurring ? { recurring: true } : {}) });
     }
   });
   // Many entries (month after month) only hold the last few.

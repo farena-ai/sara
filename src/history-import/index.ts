@@ -14,6 +14,7 @@ import { ReadError } from '../library/read.ts';
 import { historyParts, memorySettings, summarizeConversation } from '../memory-worker.ts';
 import { looksLikeChatGPT, parseChatGPT } from './chatgpt.ts';
 import { looksLikeClaude, parseClaude } from './claude.ts';
+import { type FindOpts, findSessions, type FoundKind, type FoundSessions, readFound } from './find-sessions.ts';
 import { exportNotes, type ExportNote } from './notes.ts';
 import { looksLikeClaudeCode, looksLikeCodex, parseClaudeCode, parseCodex, type SessionFile } from './sessions.ts';
 import { type HistorySource, noSkips, type ParsedExport, type SkipCounts, SOURCE_CHANNEL, SOURCE_NAME } from './types.ts';
@@ -147,6 +148,14 @@ export interface HistoryPreview {
   skipped: SkipCounts;
   /** V1.1: notes this export brings (saved memories, custom instructions, project knowledge). */
   notes: { memories: number; instructions: number; projects: number; already: number; samples: string[] };
+  /** T145: sessions found on this computer: older files left out to keep one read under 500 MB. */
+  filesLeft?: number;
+}
+
+/** T145: "Look for coding sessions on this computer" (off until the owner turns it on). */
+export interface FoundStatus {
+  on: boolean;
+  found: FoundSessions[];
 }
 
 export interface HistoryStatus {
@@ -215,9 +224,45 @@ export class HistoryImporter {
   /** V1.1: what the latest run brought and skipped (the first-evening checklist reads it). */
   #last: LastRun | undefined;
 
-  constructor(app: () => AppContext, opts: { learnGapMs?: number } = {}) {
+  /** T145: where to look for coding sessions (tests point it at fixture folders). */
+  readonly #find: FindOpts;
+
+  constructor(app: () => AppContext, opts: { learnGapMs?: number; find?: FindOpts } = {}) {
     this.#app = app;
     this.#gapMs = opts.learnGapMs ?? LEARN_GAP_MS;
+    this.#find = opts.find ?? {};
+  }
+
+  /** T145: whether the owner turned on looking for coding sessions on this computer. */
+  findOn(): boolean {
+    return this.#app().settings.get().historyFind?.sessions === true;
+  }
+
+  /** T145: turns looking for sessions on or off (nothing is read while it is off). */
+  setFindOn(on: boolean): FoundStatus {
+    this.#app().settings.update({ historyFind: { ...this.#app().settings.get().historyFind, sessions: on } });
+    return this.found();
+  }
+
+  /** T145: the coding sessions on this computer, by tool (none looked for while the switch is off). */
+  found(): FoundStatus {
+    const on = this.findOn();
+    return { on, found: on ? findSessions(this.#find) : [] };
+  }
+
+  /** T145: reads one tool's sessions from its standard folders into a preview, like an uploaded file. */
+  previewFound(kind: FoundKind): HistoryPreview {
+    if (!this.findOn()) throw new Error('Turn on "Look for Claude Code, Codex and Cursor sessions on this computer" first.');
+    if (this.#uploading) throw new Error('Another history file is being read. Wait for it to finish, then try again.');
+    this.#uploading = true;
+    try {
+      const { parsed, filesLeft } = readFound(kind, this.#app().now(), this.#find);
+      const pv = this.#previewOf(parsed);
+      if (filesLeft) pv.filesLeft = filesLeft;
+      return pv;
+    } finally {
+      this.#uploading = false;
+    }
   }
 
   get dir(): string {
@@ -259,14 +304,18 @@ export class HistoryImporter {
 
   /** Reads an uploaded export and keeps it for `run` (the preview the owner sees first). */
   preview(path: string): HistoryPreview {
-    const app = this.#app();
     let parsed: ParsedExport;
     try {
-      parsed = readExport(readFileSync(path), app.now());
+      parsed = readExport(readFileSync(path), this.#app().now());
     } finally {
       // Read once: the parsed result is kept for run, so the file isn't needed any more.
       rmSync(path, { force: true });
     }
+    return this.#previewOf(parsed);
+  }
+
+  #previewOf(parsed: ParsedExport): HistoryPreview {
+    const app = this.#app();
     const channel = SOURCE_CHANNEL[parsed.source];
     const convs = parsed.conversations;
     const times = convs.flatMap((c) => [c.createdAt, c.messages.at(-1)!.createdAt]).sort();

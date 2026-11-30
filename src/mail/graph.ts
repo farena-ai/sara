@@ -14,6 +14,7 @@ import type { Vault } from '../vault.ts';
 import { toGraph, type SearchTerms } from './search.ts';
 import type { ApplyResult, Before, CalendarEventIn, CalendarEventOut, Draft, Folder, MailAction, MailMessage, MailProvider } from './types.ts';
 import { en, enf } from '../i18n.ts';
+import { graphScoped, type RepeatScope } from '../calendar-repeat.ts';
 
 export const MS_CLIENT_VAULT = 'mail:ms:client';
 export const msTokenVault = (id: string): string => `mail:ms:${id}:token`;
@@ -227,7 +228,7 @@ export class MicrosoftAuth {
 /** The sign-in was revoked or expired: the owner signs in again. */
 export class SignedOut extends Error {
   constructor(why: string) {
-    super(`Microsoft signed Sara out${why ? ` (${why})` : ''}. Sign in again in Settings → Email and calendar.`);
+    super(why ? enf('Microsoft signed Sara out ({why}). Sign in again in Settings → Email and calendar.', { why }) : en('Microsoft signed Sara out. Sign in again in Settings → Email and calendar.'));
     this.name = 'SignedOut';
   }
 }
@@ -305,7 +306,7 @@ export class GraphMail implements MailProvider {
         await this.#sleep(Math.min(60, Number.isFinite(after) && after > 0 ? after : 2 ** i) * 1000);
         continue;
       }
-      if (r.status === 403 && /scope|denied|insufficient/i.test(`${j.error?.code} ${j.error?.message}`)) throw new GraphError("The Microsoft sign-in didn't allow this. Sign in again and accept every permission.", 403);
+      if (r.status === 403 && /scope|denied|insufficient/i.test(`${j.error?.code} ${j.error?.message}`)) throw new GraphError(en("The Microsoft sign-in didn't allow this. Sign in again and accept every permission."), 403);
       throw new GraphError(`Microsoft: ${j.error?.message ?? r.status}`, r.status);
     }
   }
@@ -320,7 +321,7 @@ export class GraphMail implements MailProvider {
   async #folderByName(name: string, signal?: AbortSignal): Promise<string> {
     const all = await this.folders(signal);
     const f = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
-    if (!f) throw new GraphError(`There is no folder called "${name}". Folders: ${all.map((x) => x.name).join(', ')}`, 404);
+    if (!f) throw new GraphError(enf('There is no folder called "{folder}". Folders: {list}', { folder: name, list: all.map((x) => x.name).join(', ') }), 404);
     return f.id;
   }
 
@@ -468,12 +469,12 @@ export class GraphMail implements MailProvider {
   async #upload(id: string, a: { name: string; mime: string; data: Buffer }, signal?: AbortSignal): Promise<void> {
     const s = (await this.call(`/me/messages/${encodeURIComponent(id)}/attachments/createUploadSession`, { method: 'POST', body: { AttachmentItem: { attachmentType: 'file', name: a.name, size: a.data.length, contentType: a.mime } }, ...(signal ? { signal } : {}) })) as { uploadUrl?: string };
     const url = String(s.uploadUrl ?? '');
-    if (!/^https?:\/\//.test(url)) throw new GraphError(`Outlook gave no upload address for ${a.name}.`, 502);
+    if (!/^https?:\/\//.test(url)) throw new GraphError(enf('Outlook gave no upload address for {file}.', { file: a.name }), 502);
     const total = a.data.length;
     const fail = async (why: string): Promise<never> => {
       // Cancel the half-done session so no partial file stays on the draft.
       await this.#fetch(url, { method: 'DELETE', signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
-      throw new GraphError(`Outlook didn't take ${a.name} (${why}). Try again in a few minutes.`, 502);
+      throw new GraphError(enf("Outlook didn't take {file} ({why}). Try again in a few minutes.", { file: a.name, why }), 502);
     };
     let at = 0;
     let tries = 0;
@@ -561,7 +562,7 @@ export class GraphMail implements MailProvider {
   async discardDraft(id: string, signal?: AbortSignal): Promise<void> {
     const sig = signal ? { signal } : {};
     const m = (await this.call(`/me/messages/${encodeURIComponent(id)}?$select=isDraft`, sig)) as { isDraft?: boolean };
-    if (m.isDraft !== true) throw new GraphError('That message is not a draft, so it was left alone.', 409);
+    if (m.isDraft !== true) throw new GraphError(en('That message is not a draft, so it was left alone.'), 409);
     await this.call(`/me/messages/${encodeURIComponent(id)}`, { method: 'DELETE', ...sig });
   }
 
@@ -600,7 +601,7 @@ export class GraphMail implements MailProvider {
     // N4 made mail with files as a draft first; T47 does it for every send, so the message has an
     // id to look up afterwards (/sendMail and /reply give none).
     const { id, messageId } = await this.#make(d, signal);
-    if (!id) throw new Error('Outlook gave no id for the message, so it was not sent.');
+    if (!id) throw new Error(en('Outlook gave no id for the message, so it was not sent.'));
     try {
       await this.call(`/me/messages/${encodeURIComponent(id)}/send`, { method: 'POST', ...sig });
     } catch (err) {
@@ -686,7 +687,7 @@ export class GraphMail implements MailProvider {
       case 'label':
       case 'unlabel': {
         const name = await this.#category(opts.target ?? '', action === 'label' && Boolean(opts.createLabel), signal);
-        if (!name) throw new GraphError(`There is no category called "${opts.target}". Pick one from mail_labels, or set createLabel to make it.`, 404);
+        if (!name) throw new GraphError(enf('There is no category called "{name}". Pick one from mail_labels, or set createLabel to make it.', { name: String(opts.target ?? '') }), 404);
         const low = name.toLowerCase();
         const r = await this.#each(ids, async (id) => (await this.#cats(id, (c) => (action === 'label' ? [...c.filter((x) => x.toLowerCase() !== low), name] : c.filter((x) => x.toLowerCase() !== low))), one({ id })), signal, progress);
         return { ...r, target: name };
@@ -739,22 +740,29 @@ export class GraphMail implements MailProvider {
 
   calendar = {
     events: async (from: Date, to: Date, query: string | undefined, signal?: AbortSignal): Promise<CalendarEventOut[]> => {
-      const q = new URLSearchParams({ startDateTime: from.toISOString(), endDateTime: to.toISOString(), $orderby: 'start/dateTime', $top: '50', $select: 'id,subject,start,end,isAllDay,location,attendees,isCancelled' });
-      const r = (await this.call(`/me/calendarView?${q}`, { ...(signal ? { signal } : {}), headers: { prefer: 'outlook.timezone="UTC"' } })) as { value?: { id: string; subject?: string; isAllDay?: boolean; isCancelled?: boolean; start?: { dateTime?: string }; end?: { dateTime?: string }; location?: { displayName?: string }; attendees?: { emailAddress?: { address?: string } }[] }[] };
+      const q = new URLSearchParams({ startDateTime: from.toISOString(), endDateTime: to.toISOString(), $orderby: 'start/dateTime', $top: '50', $select: 'id,subject,start,end,isAllDay,location,attendees,isCancelled,type' });
+      const r = (await this.call(`/me/calendarView?${q}`, { ...(signal ? { signal } : {}), headers: { prefer: 'outlook.timezone="UTC"' } })) as { value?: { id: string; subject?: string; isAllDay?: boolean; isCancelled?: boolean; type?: string; start?: { dateTime?: string }; end?: { dateTime?: string }; location?: { displayName?: string }; attendees?: { emailAddress?: { address?: string } }[] }[] };
       const z = (s?: string) => (s ? (/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : `${s.replace(/\.\d+$/, '')}Z`) : '');
       return (r.value ?? [])
         .filter((e) => !e.isCancelled && (!query || `${e.subject ?? ''} ${e.location?.displayName ?? ''}`.toLowerCase().includes(query.toLowerCase())))
-        .map((e) => ({ id: e.id, title: e.subject ?? '(no title)', start: e.isAllDay ? z(e.start?.dateTime).slice(0, 10) : z(e.start?.dateTime), ...(e.end?.dateTime ? { end: e.isAllDay ? z(e.end.dateTime).slice(0, 10) : z(e.end.dateTime) } : {}), allDay: Boolean(e.isAllDay), ...(e.location?.displayName ? { location: e.location.displayName } : {}), ...(e.attendees?.length ? { attendees: e.attendees.map((a) => a.emailAddress?.address ?? '').filter(Boolean) } : {}) }));
+        .map((e) => ({ id: e.id, title: e.subject ?? '(no title)', start: e.isAllDay ? z(e.start?.dateTime).slice(0, 10) : z(e.start?.dateTime), ...(e.end?.dateTime ? { end: e.isAllDay ? z(e.end.dateTime).slice(0, 10) : z(e.end.dateTime) } : {}), allDay: Boolean(e.isAllDay), ...(e.location?.displayName ? { location: e.location.displayName } : {}), ...(e.attendees?.length ? { attendees: e.attendees.map((a) => a.emailAddress?.address ?? '').filter(Boolean) } : {}), ...(e.type === 'occurrence' || e.type === 'exception' ? { recurring: true } : {}) }));
     },
     add: async (e: CalendarEventIn, signal?: AbortSignal): Promise<CalendarEventOut> => {
       const r = (await this.call('/me/events', { method: 'POST', body: eventBody(e), ...(signal ? { signal } : {}) })) as { id: string; subject?: string };
       return { id: r.id, title: r.subject ?? e.title, start: e.start, ...(e.end ? { end: e.end } : {}), allDay: e.allDay, ...(e.location ? { location: e.location } : {}), ...(e.guests.length ? { attendees: e.guests } : {}) };
     },
-    update: async (id: string, e: Partial<CalendarEventIn>, signal?: AbortSignal): Promise<CalendarEventOut> => {
+    update: async (id: string, e: Partial<CalendarEventIn>, signal?: AbortSignal, scope: RepeatScope = 'one'): Promise<CalendarEventOut> => {
+      // T150: this and later times, or all of them (src/calendar-repeat.ts); one time is its occurrence (Graph keeps the exception).
+      if (scope !== 'one') {
+        const change = { ...(e.title ? { title: e.title } : {}), ...(e.start ? { start: e.start } : {}), ...(e.end ? { end: e.end } : {}), ...(e.location !== undefined ? { location: e.location } : {}), ...(e.notes !== undefined ? { notes: e.notes } : {}) };
+        const done = await graphScoped((path, init) => this.call(path, init ?? {}), id, scope, change, e.timeZone ?? 'UTC', signal);
+        if (done && done !== 'removed') return { id: done.id ?? id, title: done.subject ?? e.title ?? '', start: e.start ?? '', allDay: Boolean(done.isAllDay ?? e.allDay) };
+      }
       const r = (await this.call(`/me/events/${encodeURIComponent(id)}`, { method: 'PATCH', body: eventBody(e), ...(signal ? { signal } : {}) })) as { id: string; subject?: string; start?: { dateTime?: string }; isAllDay?: boolean };
       return { id: r.id ?? id, title: r.subject ?? e.title ?? '', start: r.start?.dateTime ?? e.start ?? '', allDay: Boolean(r.isAllDay ?? e.allDay) };
     },
-    remove: async (id: string, signal?: AbortSignal): Promise<void> => {
+    remove: async (id: string, signal?: AbortSignal, scope: RepeatScope = 'one', timeZone = 'UTC'): Promise<void> => {
+      if (scope !== 'one' && (await graphScoped((path, init) => this.call(path, init ?? {}), id, scope, null, timeZone, signal))) return;
       await this.call(`/me/events/${encodeURIComponent(id)}`, { method: 'DELETE', ...(signal ? { signal } : {}) });
     },
   };
@@ -768,7 +776,8 @@ export class GraphMail implements MailProvider {
 function eventBody(e: Partial<CalendarEventIn>): Record<string, unknown> {
   const at = (v: string) => (e.allDay ? { dateTime: `${v.slice(0, 10)}T00:00:00`, timeZone: e.timeZone ?? 'UTC' } : { dateTime: v.length === 16 ? `${v}:00` : v.slice(0, 19), timeZone: e.timeZone ?? 'UTC' });
   return {
-    ...(e.title !== undefined ? { subject: e.title } : {}),
+    // T150: an update without a title (a move) keeps the title (an empty subject used to blank it).
+    ...(e.title ? { subject: e.title } : {}),
     ...(e.start ? { start: at(e.start) } : {}),
     ...(e.end ? { end: at(e.end) } : {}),
     ...(e.allDay !== undefined && e.start ? { isAllDay: e.allDay } : {}),

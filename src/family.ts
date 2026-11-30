@@ -18,7 +18,7 @@ import type { AppContext } from './chat.ts';
 import type { SharedBoardStore } from './shared-boards.ts';
 import type { Tool } from './tools/types.ts';
 import type { ActItem } from './phone-actions.ts';
-import { awakeNow } from './my-day.ts';
+import { awakeNow, kidBedtimeFor } from './my-day.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ------------------------------------------------------------------------------------------------
@@ -96,7 +96,7 @@ export function cleanChild(v: unknown, now: Date, base?: ChildProfile): ChildPro
   const studyBuddy = r.studyBuddy === undefined ? (fresh ? d.studyBuddy : (base?.studyBuddy ?? d.studyBuddy)) : r.studyBuddy === true;
   const transcripts = r.transcripts === undefined ? (base?.transcripts ?? null) : r.transcripts === true ? { on: true as const, since: base?.transcripts?.since ?? now.toISOString() } : null;
   const v2 = { tone, strictness, ...(tools ? { tools } : {}), studyBuddy, transcripts };
-  let bedtime: ChildProfile['bedtime'] = base && !fresh ? base.bedtime : d.bedtime;
+  let bedtime: ChildProfile['bedtime'] = base && !fresh ? base.bedtime : bandDefaults()[band].bedtime;
   if (r.bedtime === null || r.bedtime === false) bedtime = null;
   else if (r.bedtime !== undefined) {
     const b = r.bedtime as Record<string, unknown>;
@@ -118,6 +118,18 @@ export const BAND_DEFAULTS: Record<KidBand, { tone: KidTone; strictness: KidStri
   '8-12': { tone: 'friendly', strictness: 'strict', minutesPerDay: 60, bedtime: { from: '20:30', to: '07:00' }, studyBuddy: true, tools: MIDDLE_TOOLS },
   '13-17': { tone: 'respectful', strictness: 'standard', minutesPerDay: 120, bedtime: { from: '22:30', to: '06:30' }, studyBuddy: false, tools: [...MIDDLE_TOOLS, 'humanize_text'] },
 };
+
+/**
+ * T151: the band defaults with bedtimes moved to the parent's day (src/my-day.ts kidBedtimeFor): a
+ * household up at 6 starts bedtime an hour earlier. Only defaults: a saved bedtime is never changed.
+ */
+export function bandDefaults(): typeof BAND_DEFAULTS {
+  const s = runtime.day?.();
+  if (!s) return BAND_DEFAULTS;
+  const out = {} as Record<KidBand, (typeof BAND_DEFAULTS)[KidBand]>;
+  for (const k of Object.keys(BAND_DEFAULTS) as KidBand[]) out[k] = { ...BAND_DEFAULTS[k], bedtime: kidBedtimeFor(s, BAND_DEFAULTS[k].bedtime) };
+  return out;
+}
 
 /** W5.4: the tools a child's companion may offer: the parent's list (always with asking a parent), or every kid tool for an R8 profile. */
 export function kidToolsFor(p: ChildProfile): ReadonlySet<string> {
@@ -149,6 +161,8 @@ export interface FamilyRuntime {
   store?: FamilyStore;
   tz: () => string | undefined;
   now: () => Date;
+  /** T151: the owner's settings, for defaults that follow Your day (src/my-day.ts). */
+  day?: () => Parameters<typeof kidBedtimeFor>[0];
 }
 let runtime: FamilyRuntime = { tz: () => undefined, now: () => new Date() };
 export function setFamilyRuntime(r: Partial<FamilyRuntime>): void {

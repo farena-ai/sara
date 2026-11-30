@@ -373,6 +373,7 @@ more fields in `ready.bridge`:
 | `threads: true` | Reserved for email threads (part B). |
 | `editLimit`, `editEveryMs` | The progress message's budget: at most `editLimit − 2` live edits (the last says *… and more steps*), one spare, then the final line; edits at least `editEveryMs` apart (≥ 3 s). Signal says 9 and 15000. |
 | `textMax` | The longest message the platform takes (the plugin splits). |
+| `commands: true` | (T154, not yet released) After every `ready`, Noetrel sends `{type:'bridge.commands', bridge, lists: [{for: 'owner' \| 'others' \| 'groups', lang, commands: [{command, description}]}]}` for the app's command menu: the owner's full list (first in his app language), other people's private chats new/reset/stop/status/help when *Let other people talk to her* is on (else help), groups (with `places`) help and status; each list again in en es fr de pt-BR it. Empty `lists` when native menus are off in Settings → Chat apps (remove the menu). A display only: typed commands are checked as always. The SDK helper (`sara-plugin.mjs`) does not pass `commands` yet; a plugin adds it to its ready line itself. |
 
 `bridge.inbound` grows: `messageId` (≤ 120), `fromId` (a stable sender id: Signal's ACI, a
 lower-cased address), `chat`, `addressed`, `replyToHer`, `replyTo`, `lang` (the sender's language),

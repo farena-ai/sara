@@ -135,7 +135,7 @@ function calendar(c) {
 
 /**
  * T121: how a workspace file opens beside the chat ({ can(path), open(path) }, set by web/app.js
- * where the viewer exists): a web page, SVG, PDF or picture she wrote gets Open on its row.
+ * where the viewer exists): a web page, SVG, PDF, picture, Markdown or text file she wrote gets Open on its row.
  */
 let wsOpener = null;
 export function setWorkspaceOpener(o) {

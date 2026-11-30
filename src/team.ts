@@ -9,7 +9,7 @@ import { captureToolScope, assertCurrentScope, assertToolAdmission, ToolAdmissio
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { noteAction } from './timeline.ts';
-import { type AppContext, preflight, fallbackAfterMs, fitHistory, historyBudgetFor, promptChars, OFFSERVER_TOOL, resolveChain, SlowModelError, streamIdleTiming, streamWithin, stripThinkTags } from './chat.ts';
+import { type AppContext, preflight, fallbackAfterMs, fitHistory, historyBudgetFor, promptChars, OFFSERVER_TOOL, resolveChain, SlowModelError, streamIdleTiming, streamWithin, stripThinkTags, toolCallFromText } from './chat.ts';
 import { cardOf, checkPlan, contradictSettings, gateAct, type Contradiction } from './contradict.ts';
 import { applySandbox, changesLine, discardSandbox, gateVerdict, sandboxCard, sandboxOutput, sandboxRecord, type ApplyResult, type CommandRisk, type SandboxDecision, type SandboxResult } from './sandbox-run.ts';
 import { complete } from './life.ts';
@@ -272,26 +272,9 @@ type Row = Record<string, string | number | null>;
 
 /** Y8: said to a helper whose reply was empty (once per step). */
 export const EMPTY_HELPER_NOTE = '[Note from the app: your last reply was empty. Use a tool to continue your part, or write your report now: what you did, what you found, and anything left open.]';
-/** Y8: tool results older than the newest KEEP_FULL are shortened to this many characters. */
-export const HELPER_HISTORY = { keepFull: 6, clipTo: 1500 };
-/**
- * Y8: a helper's own history grew without limit over its (up to 25) moves, each result up to 12,000
- * characters. The newest results stay whole; older ones keep their start and say they were shortened,
- * as her own turns do. Changes the list in place.
- */
-export function trimHelperHistory(messages: ChatMessage[], o: { keepFull?: number; clipTo?: number } = {}): number {
-  const keep = o.keepFull ?? HELPER_HISTORY.keepFull;
-  const to = o.clipTo ?? HELPER_HISTORY.clipTo;
-  const tools = messages.map((m, i) => (m.role === 'tool' ? i : -1)).filter((i) => i >= 0);
-  let cut = 0;
-  for (const i of tools.slice(0, Math.max(0, tools.length - keep))) {
-    const m = messages[i]!;
-    if (m.content.length <= to + 80) continue;
-    messages[i] = { ...m, content: `${m.content.slice(0, to)}\n[... shortened: ${m.content.length - to} more characters were here]` };
-    cut++;
-  }
-  return cut;
-}
+// T146: Y8's own rule for a helper's history (the newest six tool results whole, older ones cut to
+// 1,500 characters whatever the budget) is gone: fitHelperHistory below is the one rule, the rule of
+// her own turns (src/chat.ts fitHistory).
 
 /** T46: said to a helper in place of its oldest moves when they no longer fit the model. */
 export const LEFT_OUT_NOTE = '[Note from the app: your oldest moves are left out here to fit the model.';
@@ -1070,11 +1053,13 @@ export class TeamManager {
         const was = { tokens: scope?.tokens ?? 0, reported: scope?.reported ?? 0 };
         try {
           // Y8: helpers get what her own turns have: a busy server is tried again (when no other model
-          // waits to take over), a reply that goes silent is given up, and old tool results are shortened.
-          trimHelperHistory(messages);
-          // T46: and the whole history is kept to what this model can hold, by the rule of her own turns.
-          fitHelperHistory(messages, historyBudgetFor(app, conv, { provider, model }).chars, receipts.slice(ranBefore).map((r) => r.name));
-          for await (const ev of streamWithin((sig) => retryingStream(() => provider.stream({ model, messages, tools: tools.map((t) => t.spec), signal: sig, temperature: 0.3 }), sig, ci < chain.length - 1 ? { tries: 0 } : {}), ctl.signal, fallbackAfterMs(app, { provider, promptChars: promptChars(messages) }), streamIdleTiming.anyMs)) {
+          // waits to take over) and a reply that goes silent is given up.
+          // T46/T146: the history is kept to what this model can hold by the one rule of her own turns
+          // (old tool results shortened only when it is too big), and Ollama on your own computer
+          // loads the model with the context that budget was sized for (num_ctx), as her turns do.
+          const budget = historyBudgetFor(app, conv, { provider, model });
+          fitHelperHistory(messages, budget.chars, receipts.slice(ranBefore).map((r) => r.name));
+          for await (const ev of streamWithin((sig) => retryingStream(() => provider.stream({ model, messages, tools: tools.map((t) => t.spec), signal: sig, temperature: 0.3, ...(budget.numCtx ? { numCtx: budget.numCtx } : {}) }), sig, ci < chain.length - 1 ? { tries: 0 } : {}), ctl.signal, fallbackAfterMs(app, { provider, promptChars: promptChars(messages) }), streamIdleTiming.anyMs)) {
             if (ev.type === 'text') reply += ev.text;
             else if (ev.type === 'tool_call') calls.push(ev.call);
           }
@@ -1091,6 +1076,15 @@ export class TeamManager {
         this.#addTokens(task, step, scope && (scope.reported ?? 0) > was.reported ? (scope.tokens ?? 0) - was.tokens : est(messages) + est(reply) + est(calls));
         // T46: private reasoning written as think tags is not a report.
         reply = stripThinkTags(reply);
+        // T146: a tool call written as text (JSON or tags naming a tool this helper has) runs as the
+        // real call it meant to be, through the same permissions and approvals (#tool below).
+        if (!calls.length && reply.trim()) {
+          const asCall = toolCallFromText(reply, tools.map((t) => t.spec));
+          if (asCall) {
+            calls.push(asCall);
+            reply = '';
+          }
+        }
         if (!calls.length && !reply.trim()) {
           if (!emptyAsked) {
             // Y8: nothing came back (small models do this): ask once more before taking it as the report.

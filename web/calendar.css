@@ -267,9 +267,14 @@ dialog.cal-sheet { width: min(520px, calc(100vw - 24px)); }
 .cal-field input, .cal-field select, .cal-field textarea { width: 100%; font-size: 15px; color: var(--text-1); }
 .cal-form-hint { margin: 0; }
 .cal-form-hint:empty { display: none; }
+/* T150: which times of a repeating event change (the Edit form and Delete). */
+.cal-scope { display: grid; gap: 2px; margin: 0; padding: 6px 12px 8px; border: 1px solid var(--hairline-strong); border-radius: var(--r-control); font-size: 14px; color: var(--text-1); }
+.cal-scope legend { padding: 0 4px; font-size: 13px; color: var(--text-2); }
+.cal-scope[hidden] { display: none; }
+.cal-scope .cal-check { gap: 8px; min-height: 32px; }
 @media (min-width: 520px) {
   .cal-form { grid-template-columns: 1fr 1fr; }
-  .cal-form > .cal-kinds, .cal-form > .cal-field:has(> input[type="text"]), .cal-form > .cal-field:has(> textarea), .cal-form > .cal-field:has(> select), .cal-form > .cal-form-hint, .cal-form > .cal-dacts, .cal-form > .cal-check, .cal-form > p { grid-column: 1 / -1; }
+  .cal-form > .cal-kinds, .cal-form > .cal-field:has(> input[type="text"]), .cal-form > .cal-field:has(> textarea), .cal-form > .cal-field:has(> select), .cal-form > .cal-form-hint, .cal-form > .cal-dacts, .cal-form > .cal-check, .cal-form > .cal-scope, .cal-form > p { grid-column: 1 / -1; }
 }
 
 /* ---------- Tablets and phones ---------- */

@@ -1,4 +1,4 @@
-import { isPrivateLocalError, netFetch } from '../net-guard.ts';
+import { isPrivateLocalError, netFetch, pinnedFetch, resolvePublicTarget } from '../net-guard.ts';
 import { enf } from '../i18n.ts';
 export type Role = 'system' | 'user' | 'assistant' | 'tool';
 
@@ -216,15 +216,36 @@ export function errorDetail(body: string): string {
   return text.replace(/\s+/g, ' ').slice(0, 300);
 }
 
-/** A plain sentence for a failed provider request, with what to do, then the provider's words. */
+/**
+ * A plain sentence for a failed provider request, with what to do, then the provider's words.
+ * T147: each sentence is an enf() template (with and without the provider's words), so the app and
+ * the bridges show it in the owner's language; the model and the log still read English.
+ */
 export function friendlyHttpError(label: string, status: number, detail: string, model?: string): string {
-  const said = detail ? ` (${label} said: ${detail})` : '';
-  if (status === 401 || status === 403) return `${label} didn't accept the key or sign-in. Check it in Settings → Models & usage → ${label}.${said}`;
-  if (status === 404 && /model/i.test(detail)) return `${label} doesn't have the model${model ? ` "${model}"` : ''}. Pick another one in Settings → Models & usage${/ollama/i.test(label) ? `, or download it with: ollama pull ${model ?? '<model>'}` : ''}.${said}`;
-  if (status === 429) return `${label} says it's busy or the usage limit is reached. Try again in a minute, or set a backup model in Settings → Models & usage.${said}`;
-  if (status === 402 || /insufficient|quota|credit|billing/i.test(detail)) return `${label} needs credit or a paid plan for this.${said}`;
-  if (status >= 500) return `${label} had a problem on its side (HTTP ${status}). Try again in a minute.${said}`;
-  return `${label} returned HTTP ${status}${detail ? `: ${detail}` : ''}`;
+  const p = { label, detail, status, model: model ?? '' };
+  const said = Boolean(detail);
+  if (status === 401 || status === 403)
+    return said ? enf("{label} didn't accept the key or sign-in. Check it in Settings → Models & usage → {label}. ({label} said: {detail})", p) : enf("{label} didn't accept the key or sign-in. Check it in Settings → Models & usage → {label}.", p);
+  if (status === 404 && /model/i.test(detail)) return missingModel(label, model, detail, /ollama/i.test(label));
+  if (status === 429)
+    return said ? enf("{label} says it's busy or the usage limit is reached. Try again in a minute, or set a backup model in Settings → Models & usage. ({label} said: {detail})", p) : enf("{label} says it's busy or the usage limit is reached. Try again in a minute, or set a backup model in Settings → Models & usage.", p);
+  if (status === 402 || /insufficient|quota|credit|billing/i.test(detail))
+    return said ? enf('{label} needs credit or a paid plan for this. ({label} said: {detail})', p) : enf('{label} needs credit or a paid plan for this.', p);
+  if (status >= 500)
+    return said ? enf('{label} had a problem on its side (HTTP {status}). Try again in a minute. ({label} said: {detail})', p) : enf('{label} had a problem on its side (HTTP {status}). Try again in a minute.', p);
+  return said ? enf('{label} returned HTTP {status}: {detail}', p) : enf('{label} returned HTTP {status}', p);
+}
+
+/** T147: "the provider doesn't have that model", with the Ollama download line when `pull`, then the provider's words. */
+export function missingModel(label: string, model: string | undefined, detail: string, pull: boolean): string {
+  const p = { label, detail, model: model ?? '' };
+  if (model && pull)
+    return detail ? enf('{label} doesn\'t have the model "{model}". Pick another one in Settings → Models & usage, or download it with: ollama pull {model}. ({label} said: {detail})', p) : enf('{label} doesn\'t have the model "{model}". Pick another one in Settings → Models & usage, or download it with: ollama pull {model}.', p);
+  if (model)
+    return detail ? enf('{label} doesn\'t have the model "{model}". Pick another one in Settings → Models & usage. ({label} said: {detail})', p) : enf('{label} doesn\'t have the model "{model}". Pick another one in Settings → Models & usage.', p);
+  if (pull)
+    return detail ? enf("{label} doesn't have the model. Pick another one in Settings → Models & usage, or download it with: ollama pull <model>. ({label} said: {detail})", p) : enf("{label} doesn't have the model. Pick another one in Settings → Models & usage, or download it with: ollama pull <model>.", p);
+  return detail ? enf("{label} doesn't have the model. Pick another one in Settings → Models & usage. ({label} said: {detail})", p) : enf("{label} doesn't have the model. Pick another one in Settings → Models & usage.", p);
 }
 
 export async function failFromResponse(res: Response, label: string, model?: string): Promise<never> {
@@ -237,13 +258,45 @@ export async function failFromResponse(res: Response, label: string, model?: str
   throw new ProviderError(friendlyHttpError(label, res.status, detail, model), res.status);
 }
 
+/**
+ * T154: marks the providers of a {brand} hosted for a friend (src/hosted.ts sets it on every provider
+ * its settings hand out). A symbol, so it is never saved or sent. Their model address was checked
+ * once when saved (src/routes/models.ts); with this mark every call checks it again and connects
+ * only to the address that passed (pinnedFetch, as T138 did for webhooks), so a name that answers
+ * differently later (DNS rebinding) can't reach this server or its network.
+ */
+export const PUBLIC_ONLY = Symbol('publicOnly');
+export interface PublicOnly {
+  /** SARA_HOSTED_LOCAL_MODELS=1 (tests with a fake model on 127.0.0.1). */
+  allowLoopback: boolean;
+  /** Tests only: the name lookup (the real DNS otherwise). */
+  lookup?: (host: string) => Promise<string[]>;
+}
+type Marked = { [PUBLIC_ONLY]?: PublicOnly };
+export const publicOnlyOf = (config: ProviderConfig): PublicOnly | undefined => (config as ProviderConfig & Marked)[PUBLIC_ONLY];
+export const markPublicOnly = (config: ProviderConfig, p: PublicOnly): ProviderConfig => Object.assign({ ...config }, { [PUBLIC_ONLY]: p });
+
+/** fetch() for a provider's own address: netFetch, or for a hosted friend's provider the check and the pinned connect (T154). */
+export async function providerFetch(config: ProviderConfig, url: string, init: RequestInit): Promise<Response> {
+  const p = publicOnlyOf(config);
+  if (!p) return netFetch(url, init);
+  let target: { url: URL; address: string };
+  try {
+    target = await resolvePublicTarget(url, { allowHttp: true, allowLoopback: p.allowLoopback, ...(p.lookup ? { lookup: p.lookup } : {}) });
+  } catch (err) {
+    if (isPrivateLocalError(err)) throw err;
+    throw new ProviderError(enf('Use a model service on the internet: a {brand} hosted for you cannot reach addresses on this server or its network.', {}));
+  }
+  return pinnedFetch(target.url, target.address, init);
+}
+
 /** fetch() that turns "can't connect" into a plain sentence naming the provider and address. */
 export async function reach(config: ProviderConfig, url: string, init: RequestInit): Promise<Response> {
   try {
-    return await netFetch(url, init);
+    return await providerFetch(config, url, init);
   } catch (err) {
     // Phase 67: "blocked by private local mode" is the real reason: say that, not "couldn't reach".
-    if (init.signal?.aborted || (err as Error).name === 'AbortError' || isPrivateLocalError(err)) throw err;
+    if (init.signal?.aborted || (err as Error).name === 'AbortError' || isPrivateLocalError(err) || err instanceof ProviderError) throw err;
     let host = url;
     try {
       host = new URL(url).host;

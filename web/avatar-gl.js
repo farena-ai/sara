@@ -2,8 +2,10 @@
 // her portrait through a small analytic warp field (breathing, head sway/tilt/nod about the neck, gaze
 // inside each eye, brow lift, eye openness) and blends the look's real frames (eyes closed, four mouth
 // shapes) inside soft masks at the warped position, so a blink or an "oo" is a drawn picture, never a
-// stretched one. A picture without frames (your own, fitted) gets a soft blink (lids narrowing) and no
-// mouth: a warped jaw or a full warp blink looked smeared on real photos (docs/ops/A1_AVATAR_DESIGN.md).
+// stretched one. A picture without frames (your own, fitted) gets a soft blink (lids narrowing); a full
+// warp blink looked smeared on real photos (docs/ops/A1_AVATAR_DESIGN.md). T152: its mouth moves only
+// when you turn its talking mouth on, and then only a little: the lower lip and chin drop inside the
+// fitted mouth box, the lips widen or gather, kept small enough that the warp never folds or smears.
 // Mood changes cross-fade. The canvas is at most 2 device pixels per CSS pixel and MAX_PX long;
 // destroy() releases the context (loseContext) so leaving a page frees the GPU.
 import { EYES_BOX, fitRegions, plausibleFace } from './avatar-rig.js';
@@ -27,6 +29,7 @@ uniform float uAspect;   // picture width / height
 uniform float uStill;    // 1: no warp at all (breathe-only pictures use uHead.w as a zoom)
 uniform vec4 uMixBase, uMixHalf, uMixOo, uMixEe, uMixTalk;   // weight, sx, sy, oy
 uniform vec4 uGrow;      // grow for half, oo, ee, talk (base uses 1.25)
+uniform vec4 uTalk;      // T152, pictures without frames: open 0..1, widen -1..1
 vec2 M(vec2 v){ return vec2(v.x * uAspect, v.y); }
 float ell(vec2 p, vec4 e, float g){ vec2 d = (M(p) - M(e.xy)) / (M(e.zw) * g); return dot(d, d); }
 float soft(vec2 p, vec4 e, float g){ vec2 d = (M(p) - M(e.xy)) / (M(e.zw) * vec2(g, g * 1.15)); return 1. - smoothstep(.6, 1., length(d)); }
@@ -45,6 +48,18 @@ vec2 eyeWarp(vec2 q, vec4 e){
   vec2 b = (q - vec2(e.x, e.y - e.w * 2.3)) / (e.zw * vec2(1.7, 1.9));
   float fb = max(0., 1. - dot(b, b));
   q.y += uLook.x * e.w * .42 * fb * fb;                // brow lift
+  return q;
+}
+vec2 photoMouth(vec2 q){
+  vec4 m = uMouth;
+  vec2 d = (q - m.xy) / max(m.zw, vec2(.002));
+  float fx = 1. - smoothstep(.7, 1.6, abs(d.x));
+  // Below the lip line the lower lip and chin drop, fading out toward the chin (gentle slopes: no fold).
+  float below = smoothstep(-.5, .7, d.y) * (1. - smoothstep(1.6, 3.4, d.y));
+  q.y -= uTalk.x * m.w * .5 * fx * below;
+  vec2 e = d / vec2(1.5, 1.7);
+  float fm = max(0., 1. - dot(e, e));
+  q.x = m.x + (q.x - m.x) / (1. + uTalk.y * .07 * fm);
   return q;
 }
 vec4 mouthLayer(sampler2D t, vec2 q, vec4 mix4, float grow){
@@ -78,6 +93,7 @@ void main(){
     q = mix(q, rot - vec2(uHead.z, uHead.y) * unit, wH);
     q = eyeWarp(q, uEyeL);
     q = eyeWarp(q, uEyeR);
+    if (uTalk.x > 0. || uTalk.y != 0.) q = photoMouth(q);
   }
   vec3 col = texture2D(tBase, q).rgb;
   if (uFlags.x > .5) {
@@ -307,7 +323,7 @@ export class LivingFace {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     this.u = {};
-    for (const n of ['uCrop', 'uEyeL', 'uEyeR', 'uEyes', 'uMouth', 'uHead', 'uGaze', 'uLook', 'uFlags', 'uAspect', 'uStill', 'uMixBase', 'uMixHalf', 'uMixOo', 'uMixEe', 'uMixTalk', 'uGrow']) this.u[n] = gl.getUniformLocation(this.prog, n);
+    for (const n of ['uCrop', 'uEyeL', 'uEyeR', 'uEyes', 'uMouth', 'uHead', 'uGaze', 'uLook', 'uFlags', 'uAspect', 'uStill', 'uMixBase', 'uMixHalf', 'uMixOo', 'uMixEe', 'uMixTalk', 'uGrow', 'uTalk']) this.u[n] = gl.getUniformLocation(this.prog, n);
     const units = ['tBase', 'tBlink', 'tHalf', 'tOo', 'tEe', 'tTalk', 'tPrev'];
     units.forEach((n, i) => gl.uniform1i(gl.getUniformLocation(this.prog, n), i));
     for (let i = 0; i < units.length; i++) this.#bind(i, this.#texture(null));
@@ -388,7 +404,8 @@ export class LivingFace {
   /**
    * Draws one frame. `p`: { crop {x,y,w,h}, tilt (deg), headX, headY (face units), breath (-1..1),
    * gazeX, gazeY, brow, eyes, squint, blink 0..1, mix (avatar-rig frameMix), jaw 0..1, warp (no frames:
-   * warp blink), still (breathe only), dt }.
+   * warp blink), talk ({ open, widen } or null: T152, the talking mouth on a picture without frames),
+   * still (breathe only), dt }.
    */
   draw(p) {
     if (!this.ok || !this.ready) return false;
@@ -418,6 +435,8 @@ export class LivingFace {
     set(u.uMixEe, mix.ee);
     set(u.uMixTalk, mix.talk);
     gl.uniform4f(u.uGrow, mix.half.grow, mix.oo.grow, mix.ee.grow, mix.talk.grow);
+    const talk = !this.hasFrames && p.talk ? p.talk : null;
+    gl.uniform4f(u.uTalk, talk ? Math.max(0, Math.min(1, talk.open || 0)) : 0, talk ? Math.max(-1, Math.min(1, talk.widen || 0)) : 0, 0, 0);
     FRAMES.forEach((f, i) => this.#bind(i, this.textures[f]));
     this.#bind(6, this.textures.prev ?? this.textures.base);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

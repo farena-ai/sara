@@ -24,16 +24,17 @@
 import { BRAND } from './identity.ts';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { writeFileAtomic } from './fs-util.ts';
-import { isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
+import { cleanRemotePath, parseShellProbe, parseStat, remoteBase, scpProtocolOf, scpRemoteArg, SHELL_PROBE, statCommand, type RemoteShell, type RemoteStat, type ScpProtocol } from './ssh-remote-shell.ts';
 import { isLoopbackHost, isPrivateAddress, privateLocalOn } from './net-guard.ts';
 import {
   CPANEL_TOKEN, cpanelCall, cpanelPort, defaultLookup, defaultName, deniedMethods, diagnoseRun, diagnosis, diagText, MAX_PORT_TRIES, parseAddress, passwordsAllowed, peekCpanel, PORT_LIST, readGreeting, scrubbed,
   type CpanelHttp, type Diagnosis, type GreetFn, type LookupFn,
 } from './ssh-easy.ts';
-import { en } from './i18n.ts';
+import { en, enf } from './i18n.ts';
 import type { Vault } from './vault.ts';
 
 export interface RunResult {
@@ -158,6 +159,8 @@ export interface SshServer {
   lastCheck?: { at: string; code: string; ok: boolean; shell?: string; extraLines?: number };
   /** 2.52.1: what she did with her key there, newest last (receipt lines; never a key or token). */
   history?: { at: string; text: string }[];
+  /** T142: which shell runs commands there (asked once; asked again if the address changes). */
+  remoteShell?: { kind: RemoteShell; host: string; port: number; at: string };
 }
 
 /** What "Connect" found, kept on the server record (design §2.2, §7). */
@@ -239,40 +242,133 @@ export const SAVE_PASSWORD_WARNING = en(
 
 export function cleanHost(input: unknown): string {
   const h = String(input ?? '').trim();
-  if (!h || h.startsWith('-') || !HOST.test(h)) throw new SshError('Give the server’s name or IP address, like server.example.com or 192.168.1.20.', 'BAD_HOST');
+  if (!h || h.startsWith('-') || !HOST.test(h)) throw new SshError(en('Give the server’s name or IP address, like server.example.com or 192.168.1.20.'), 'BAD_HOST');
   return h.replace(/^\[|\]$/g, '');
 }
 export function cleanUser(input: unknown): string {
   const u = String(input ?? '').trim();
-  if (!USER.test(u)) throw new SshError('Give the user name to sign in as (letters, digits, . _ -), like deploy or root.', 'BAD_USER');
+  if (!USER.test(u)) throw new SshError(en('Give the user name to sign in as (letters, digits, . _ -), like deploy or root.'), 'BAD_USER');
   return u;
 }
 export function cleanPort(input: unknown): number {
   const p = input === undefined || input === null || input === '' ? 22 : Number(input);
-  if (!Number.isInteger(p) || p < 1 || p > 65535) throw new SshError('The port is a number from 1 to 65535 (usually 22).', 'BAD_PORT');
+  if (!Number.isInteger(p) || p < 1 || p > 65535) throw new SshError(en('The port is a number from 1 to 65535 (usually 22).'), 'BAD_PORT');
   return p;
 }
 
-/** T46 (C29): the largest file ssh_upload / ssh_download copy (the same 20 MB the file tools read). */
-export const MAX_COPY_BYTES = 20_000_000;
 /**
- * A path on the server for a copy. Old scp hands the path to the server's shell, so only plain
- * characters pass: letters, digits and . _ - / @ + , = and a leading ~/ (no spaces, quotes, $ ; & | *).
+ * T46 (C29), T142: the most ssh_upload / ssh_download copy in one call (a file, or a folder with
+ * everything in it). scp streams to and from disk, so this guards the disk, not memory.
  */
-export function cleanRemotePath(input: unknown): string {
-  const p = String(input ?? '').trim();
-  if (!p || p.length > 1000 || !/^(~\/)?[A-Za-z0-9._/@+,=][A-Za-z0-9._/@+,=-]*$/.test(p)) {
-    throw new SshError('Give the path on the server with plain characters only (letters, digits, . _ - / and a leading ~/), no spaces. For other names use ssh_run.', 'BAD_PATH');
+export const MAX_COPY_BYTES = 2_000_000_000;
+/** T142: the most files in one folder copy. */
+export const MAX_COPY_FILES = 100_000;
+export { cleanRemotePath } from './ssh-remote-shell.ts';
+
+/** T142: what is at a local path for a copy up: a file or a folder (links followed, like scp does). */
+export interface LocalTree {
+  kind: 'file' | 'dir';
+  bytes: number;
+  files: number;
+  /** Every link met on the way (full paths), for the caller to check where they lead. */
+  links: string[];
+}
+
+/** Walks a local file or folder the way `scp -r` will read it (links followed, each folder once). */
+export function walkLocal(path: string, maxFiles = MAX_COPY_FILES): LocalTree {
+  let top;
+  try {
+    top = statSync(path);
+  } catch {
+    throw new SshError(en('There is no such file or folder here to copy up.'), 'BAD_PATH');
   }
-  if (p.endsWith('/') || /(^|\/)\.\.?$/.test(p)) throw new SshError('Give the full path of the file on the server, with its name (not a folder).', 'BAD_PATH');
-  return p;
+  if (top.isFile()) return { kind: 'file', bytes: top.size, files: 1, links: lstatSync(path).isSymbolicLink() ? [path] : [] };
+  if (!top.isDirectory()) throw new SshError(en('Only files and folders can be copied.'), 'BAD_PATH');
+  const out: LocalTree = { kind: 'dir', bytes: 0, files: 0, links: [] };
+  const seen = new Set<string>();
+  const walk = (dir: string) => {
+    const real = realpathSync(dir);
+    if (seen.has(real)) return;
+    seen.add(real);
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      let st;
+      try {
+        if (lstatSync(p).isSymbolicLink()) out.links.push(p);
+        st = statSync(p);
+      } catch {
+        continue; // a link that points nowhere: scp skips it with a warning
+      }
+      if (st.isDirectory()) walk(p);
+      else if (st.isFile()) {
+        out.files++;
+        out.bytes += st.size;
+        if (out.files > maxFiles) throw new SshError(enf('That folder has more than {max} files: pack it with tar or zip first.', { max: maxFiles }), 'TOO_BIG');
+      }
+    }
+  };
+  walk(path);
+  return out;
+}
+
+/** Size of everything under a local path (no links followed), 0 when it is not there yet. */
+function localBytes(path: string): number {
+  let st;
+  try {
+    st = lstatSync(path);
+  } catch {
+    return 0;
+  }
+  if (st.isFile()) return st.size;
+  if (!st.isDirectory()) return 0;
+  let n = 0;
+  try {
+    for (const name of readdirSync(path)) n += localBytes(join(path, name));
+  } catch {
+    /* changing under us */
+  }
+  return n;
+}
+
+/** The files under a downloaded folder (relative paths); links are removed, not followed. */
+function settleTree(root: string): { files: string[]; skipped: number } {
+  const files: string[] = [];
+  let skipped = 0;
+  const walk = (dir: string, rel: string) => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      const r = rel ? join(rel, name) : name;
+      const st = lstatSync(p);
+      if (st.isDirectory()) walk(p, r);
+      else if (st.isFile()) files.push(r);
+      else {
+        rmSync(p, { force: true });
+        skipped++;
+      }
+    }
+  };
+  walk(root, '');
+  return { files, skipped };
+}
+
+/** T142: what one copy did. */
+export interface CopyResult {
+  bytes: number;
+  /** Where it ended up on the server (for a file put into a folder there: the folder plus its name). */
+  remotePath: string;
+  /** Where it ended up here (for a file put into a folder here: the folder plus its name). */
+  localPath: string;
+  folder: boolean;
+  files: number;
+  /** Links in a downloaded folder that were left out. */
+  skipped?: number;
 }
 
 /** The known_hosts key type → the host key algorithms ssh may accept for it (only that key). */
 export function hostKeyAlgorithms(keyType: string): string {
   if (keyType === 'ssh-rsa') return 'rsa-sha2-512,rsa-sha2-256';
   if (/^(ssh-ed25519|ecdsa-sha2-nistp(256|384|521))$/.test(keyType)) return keyType;
-  throw new SshError(`Unsupported host key type ${keyType}.`, 'BAD_HOSTKEY');
+  throw new SshError(enf('Unsupported host key type {type}.', { type: keyType }), 'BAD_HOSTKEY');
 }
 
 /** The comment on her keys: sara@<instance>-<date>. */
@@ -283,7 +379,7 @@ export function keyComment(instance: string, now: Date): string {
 
 /** Single-quoted for a POSIX shell (only used for public key lines that PUBLIC_LINE allows). */
 function q(line: string): string {
-  if (!PUBLIC_LINE.test(line)) throw new SshError('That public key line has unexpected characters.', 'BAD_KEY');
+  if (!PUBLIC_LINE.test(line)) throw new SshError(en('That public key line has unexpected characters.'), 'BAD_KEY');
   return `'${line}'`;
 }
 
@@ -451,7 +547,7 @@ export class SshManager {
   }
   get(id: string): SshServer {
     const s = this.#servers.find((x) => x.id === id);
-    if (!s) throw new SshError('There is no such server.', 'NOT_FOUND');
+    if (!s) throw new SshError(en('There is no such server.'), 'NOT_FOUND');
     return s;
   }
   #update(id: string, patch: Partial<SshServer>): SshServer {
@@ -465,7 +561,7 @@ export class SshManager {
   /** Private local mode lets her reach only this computer. */
   #checkReach(host: string): void {
     if (this.#privateLocal() && !isLoopbackHost(host)) {
-      throw new SshError(`Blocked by private local mode: ${host} is not on this computer. While "Nothing leaves this computer" is on, Sara only connects to this computer.`, 'PRIVATE_LOCAL');
+      throw new SshError(enf('Blocked by private local mode: {host} is not on this computer. While "Nothing leaves this computer" is on, {brand} only connects to this computer.', { host }), 'PRIVATE_LOCAL');
     }
   }
 
@@ -479,7 +575,7 @@ export class SshManager {
 
   /** The options every ssh call gets (see the top of this file). */
   sshOptions(s: SshServer, mode: 'key' | 'password', keyPath?: string, logLevel: 'ERROR' | 'VERBOSE' = 'ERROR'): string[] {
-    if (!s.fingerprint || !s.keyType) throw new SshError('Approve this server’s host key first.', 'NO_HOSTKEY');
+    if (!s.fingerprint || !s.keyType) throw new SshError(en('Approve this server’s host key first.'), 'NO_HOSTKEY');
     const o = (k: string, v: string) => ['-o', `${k}=${v}`];
     return [
       '-F', 'none',
@@ -521,7 +617,7 @@ export class SshManager {
     const portAuto = input.scan === false && (input.port === undefined || input.port === null || input.port === '');
     const port = cleanPort(input.port);
     let name = String(input.name ?? '').trim() || (input.scan === false ? defaultName(host) : host);
-    if (!NAME.test(name)) throw new SshError('Give the server a short name (up to 60 characters).', 'BAD_NAME');
+    if (!NAME.test(name)) throw new SshError(en('Give the server a short name (up to 60 characters).'), 'BAD_NAME');
     this.#checkReach(host);
     const same = this.#servers.find((s) => s.host.toLowerCase() === host.toLowerCase() && s.user === user && (s.port === port || portAuto));
     if (same) {
@@ -536,8 +632,8 @@ export class SshManager {
       const base = name;
       for (let i = 2; this.#servers.some((s) => s.name.toLowerCase() === name.toLowerCase()) && i < 60; i++) name = `${base} ${i}`;
     }
-    if (this.#servers.some((s) => s.name.toLowerCase() === name.toLowerCase())) throw new SshError(`There is already a server called "${name}". Pick another name.`, 'DUPLICATE');
-    if (this.#servers.length >= 50) throw new SshError('That is a lot of servers: remove one first (up to 50).', 'TOO_MANY');
+    if (this.#servers.some((s) => s.name.toLowerCase() === name.toLowerCase())) throw new SshError(enf('There is already a server called "{name}". Pick another name.', { name }), 'DUPLICATE');
+    if (this.#servers.length >= 50) throw new SshError(en('That is a lot of servers: remove one first (up to 50).'), 'TOO_MANY');
     const s: SshServer = {
       id: randomBytes(8).toString('hex').replace(/[^a-z0-9]/g, '').slice(0, 10).padEnd(10, '0'),
       name,
@@ -567,7 +663,7 @@ export class SshManager {
     this.#checkReach(s.host);
     const r = await this.#run(this.#bins.keyscan, ['-T', '10', '-p', String(s.port), '-t', 'ed25519,ecdsa,rsa', '--', s.host], { env: this.#baseEnv(), timeoutMs: 20_000 });
     const picked = pickHostKey(r.stdout);
-    if (!picked) throw new SshError(`Couldn’t read the host key of ${s.host}:${s.port}. Is the server on, and is SSH running on that port?${r.stderr.trim() ? ` (${r.stderr.trim().split(/\r?\n/).at(-1)?.slice(0, 200)})` : ''}`, 'SCAN_FAILED');
+    if (!picked) throw new SshError(r.stderr.trim() ? enf('Couldn’t read the host key of {host}:{port}. Is the server on, and is SSH running on that port? ({why})', { host: s.host, port: s.port, why: r.stderr.trim().split(/\r?\n/).at(-1)?.slice(0, 200) ?? '' }) : enf('Couldn’t read the host key of {host}:{port}. Is the server on, and is SSH running on that port?', { host: s.host, port: s.port }), 'SCAN_FAILED');
     const fp = await this.fingerprintOf(`sara-${s.id} ${picked.keyType} ${picked.key}`);
     if (s.fingerprint && s.fingerprint === fp && s.keyType === picked.keyType) {
       return this.#update(id, { pending: undefined, lastError: undefined });
@@ -582,7 +678,7 @@ export class SshManager {
       writeFileSync(f, `${knownHostsLine}\n`, { mode: 0o600 });
       const r = await this.#run(this.#bins.keygen, ['-l', '-E', 'sha256', '-f', f], { env: this.#baseEnv(), timeoutMs: 15_000 });
       const fp = parseFingerprint(r.stdout);
-      if (!fp) throw new SshError('Couldn’t work out the host key’s fingerprint (is ssh-keygen installed?).', 'NO_KEYGEN');
+      if (!fp) throw new SshError(en('Couldn’t work out the host key’s fingerprint (is ssh-keygen installed?).'), 'NO_KEYGEN');
       return fp;
     } finally {
       rmSync(tmp, { recursive: true, force: true });
@@ -592,8 +688,8 @@ export class SshManager {
   /** The owner approved the fingerprint he saw: remember exactly that key. */
   trust(id: string, fingerprint: string): SshServer {
     const s = this.get(id);
-    if (!s.pending) throw new SshError('There is no new host key waiting for approval. Check it again first.', 'NO_PENDING');
-    if (String(fingerprint ?? '').trim() !== s.pending.fingerprint) throw new SshError('That fingerprint doesn’t match the one waiting for approval. Check the host key again.', 'FP_MISMATCH');
+    if (!s.pending) throw new SshError(en('There is no new host key waiting for approval. Check it again first.'), 'NO_PENDING');
+    if (String(fingerprint ?? '').trim() !== s.pending.fingerprint) throw new SshError(en('That fingerprint doesn’t match the one waiting for approval. Check the host key again.'), 'FP_MISMATCH');
     this.#mk('known_hosts');
     writeFileSync(this.knownHostsFile(id), `${s.pending.line}\n`, { mode: 0o600 });
     return this.#update(id, { fingerprint: s.pending.fingerprint, keyType: s.pending.keyType, trustedAt: this.#now().toISOString(), pending: undefined, lastError: undefined });
@@ -649,11 +745,11 @@ export class SshManager {
   #explain(s: SshServer, r: RunResult, scrub: string[] = [], mode: 'password' | 'key' | 'test' = 'key'): string {
     let text = `${r.stderr}`.trim();
     for (const x of scrub) if (x) text = text.split(x).join('[REDACTED]');
-    if (HOSTKEY_FAIL.test(text)) return `The host key of ${s.name} (${s.host}) is not the one you approved. I stopped and didn’t sign in. Check it in Settings → Skills & tools → Servers over SSH before trusting a new one.`;
+    if (HOSTKEY_FAIL.test(text)) return enf('The host key of {name} ({host}) is not the one you approved. I stopped and didn’t sign in. Check it in Settings → Skills & tools → Servers over SSH before trusting a new one.', { name: s.name, host: s.host });
     const d = this.diagnose(s, r, { mode, secrets: scrub });
     if (d && d.code !== 'UNKNOWN') return diagText(d);
-    if (AUTH_FAIL.test(text)) return `${s.name} refused the sign-in for ${s.user}.`;
-    if (r.timedOut) return `${s.name} didn’t answer in time.`;
+    if (AUTH_FAIL.test(text)) return enf('{name} refused the sign-in for {user}.', { name: s.name, user: s.user });
+    if (r.timedOut) return enf('{name} didn’t answer in time.', { name: s.name });
     return text.split(/\r?\n/).filter(Boolean).slice(-3).join(' ').slice(0, 400) || `ssh ended with exit code ${r.code ?? 'none'}.`;
   }
 
@@ -684,8 +780,8 @@ export class SshManager {
     this.#checkReach(s.host);
     const pwBuf = Buffer.isBuffer(password) ? Buffer.from(password) : Buffer.from(String(password ?? ''), 'utf8');
     try {
-      if (!pwBuf.length || pwBuf.length > 1024 || pwBuf.includes(0x0a) || pwBuf.includes(0x0d) || pwBuf.includes(0)) throw new SshError('Type the password (one line).', 'BAD_PASSWORD');
-      if (opts.savePassword && !opts.confirmRisk) throw new SshError('To keep the password, confirm that you understand the risk.', 'CONFIRM_RISK');
+      if (!pwBuf.length || pwBuf.length > 1024 || pwBuf.includes(0x0a) || pwBuf.includes(0x0d) || pwBuf.includes(0)) throw new SshError(en('Type the password (one line).'), 'BAD_PASSWORD');
+      if (opts.savePassword && !opts.confirmRisk) throw new SshError(en('To keep the password, confirm that you understand the risk.'), 'CONFIRM_RISK');
       this.sshOptions(s, 'password'); // the host key must be approved before anything else
       // Her own key for this server: made once (at Connect, or now) and kept until the owner replaces it.
       const { path, publicLine } = await this.ensureKey(id);
@@ -701,7 +797,7 @@ export class SshManager {
         if (HOSTKEY_FAIL.test(r.stderr)) await this.#hostKeyChanged(s);
         // A failed try keeps her key (design §2.2 step 6): the next try installs the same line.
         if (/sara-key-failed/.test(r.stdout)) {
-          const why = `I signed in but couldn’t write ~/.ssh/authorized_keys on ${s.name}.`;
+          const why = enf('I signed in but couldn’t write ~/.ssh/authorized_keys on {name}.', { name: s.name });
           this.#update(id, { lastError: why });
           throw new SshError(why, 'LOGIN_FAILED');
         }
@@ -736,10 +832,10 @@ export class SshManager {
     this.#mk('keys');
     this.#dropKeyFiles(path);
     const r = await this.#run(this.#bins.keygen, ['-q', '-t', 'ed25519', '-N', '', '-C', keyComment(this.#instance, this.#now()), '-f', path], { env: this.#baseEnv(), timeoutMs: 30_000 });
-    if (r.code !== 0 || !existsSync(path) || !existsSync(`${path}.pub`)) throw new SshError(`Couldn’t make a key (is ssh-keygen installed?). ${r.stderr.trim().slice(0, 200)}`, 'KEYGEN_FAILED');
+    if (r.code !== 0 || !existsSync(path) || !existsSync(`${path}.pub`)) throw new SshError(r.stderr.trim() ? enf('Couldn’t make a key (is ssh-keygen installed?). {why}', { why: r.stderr.trim().slice(0, 200) }) : en('Couldn’t make a key (is ssh-keygen installed?).'), 'KEYGEN_FAILED');
     await this.#lockDown(path);
     const publicLine = readFileSync(`${path}.pub`, 'utf8').trim();
-    if (!PUBLIC_LINE.test(publicLine)) throw new SshError('The new public key looks wrong.', 'KEYGEN_FAILED');
+    if (!PUBLIC_LINE.test(publicLine)) throw new SshError(en('The new public key looks wrong.'), 'KEYGEN_FAILED');
     return { path, publicLine };
   }
 
@@ -755,17 +851,17 @@ export class SshManager {
     if (input.privateKey?.trim()) text = input.privateKey.replace(/\r\n/g, '\n').trim() + '\n';
     else if (input.keyPath?.trim()) {
       const p = input.keyPath.trim();
-      if (!isAbsolute(p)) throw new SshError(`Give the full path of the key file on the ${BRAND} server, like /home/alex/.ssh/id_ed25519.`, 'BAD_PATH');
+      if (!isAbsolute(p)) throw new SshError(enf('Give the full path of the key file on the {brand} server, like /home/alex/.ssh/id_ed25519.', {}), 'BAD_PATH');
       let st;
       try {
         st = statSync(p);
       } catch {
-        throw new SshError(`There is no file at that path on the ${BRAND} server.`, 'BAD_PATH');
+        throw new SshError(enf('There is no file at that path on the {brand} server.', {}), 'BAD_PATH');
       }
-      if (!st.isFile() || st.size > 20_000) throw new SshError('That isn’t a private key file.', 'BAD_KEY');
+      if (!st.isFile() || st.size > 20_000) throw new SshError(en('That isn’t a private key file.'), 'BAD_KEY');
       text = readFileSync(p, 'utf8').replace(/\r\n/g, '\n').trim() + '\n';
-    } else throw new SshError(`Paste the private key, or give the path of the key file on the ${BRAND} server.`, 'BAD_KEY');
-    if (!PEM_KEY.test(text) || text.length > 20_000) throw new SshError('That doesn’t look like an SSH private key (it starts with -----BEGIN OPENSSH and a few more words).', 'BAD_KEY');
+    } else throw new SshError(enf('Paste the private key, or give the path of the key file on the {brand} server.', {}), 'BAD_KEY');
+    if (!PEM_KEY.test(text) || text.length > 20_000) throw new SshError(en('That doesn’t look like an SSH private key (it starts with -----BEGIN OPENSSH and a few more words).'), 'BAD_KEY');
     this.#mk('keys');
     const path = this.keyFile(id, 'imported');
     this.#dropKeyFiles(path);
@@ -776,13 +872,13 @@ export class SshManager {
     const publicLine = pub.stdout.trim().split(/\r?\n/)[0] ?? '';
     if (pub.code !== 0 || !PUBLIC_LINE.test(publicLine)) {
       this.#dropKeyFiles(path);
-      throw new SshError('I can’t use that key: it is protected by a passphrase, or it isn’t a key ssh understands. Use a key without a passphrase, or sign in with the password once so I make my own.', 'BAD_KEY');
+      throw new SshError(en('I can’t use that key: it is protected by a passphrase, or it isn’t a key ssh understands. Use a key without a passphrase, or sign in with the password once so I make my own.'), 'BAD_KEY');
     }
     writeFileSync(`${path}.pub`, `${publicLine}\n`, { mode: 0o600 });
     const now = this.#now().toISOString();
     this.#update(id, { key: { path, publicLine, source: 'imported', createdAt: now }, lastError: undefined });
     const t = await this.test(id);
-    if (!t.ok) throw new SshError(`I saved the key, but ${s.name} didn’t accept it: ${t.message}`, 'AUTH');
+    if (!t.ok) throw new SshError(enf('I saved the key, but {name} didn’t accept it: {why}', { name: s.name, why: t.message }), 'AUTH');
     return this.get(id);
   }
 
@@ -866,9 +962,9 @@ export class SshManager {
   workspaceArgv(id: string, cmdline: string): { file: string; args: string[]; env: Record<string, string> } {
     const s = this.get(id);
     this.#checkReach(s.host);
-    if (s.pending?.changed) throw new SshError(`The host key of ${s.name} changed since you approved it (now ${s.pending.fingerprint}). I won’t sign in until you check it: Settings → Skills & tools → Servers over SSH.`, 'HOSTKEY_CHANGED');
-    if (!s.fingerprint) throw new SshError(`Approve the host key of ${s.name} first (Settings → Skills & tools → Servers over SSH).`, 'NO_HOSTKEY');
-    if (!s.key || !existsSync(s.key.path)) throw new SshError(`I have no key for ${s.name} yet. A workspace there needs my own key: sign in once in Settings → Skills & tools → Servers over SSH.`, 'NO_KEY');
+    if (s.pending?.changed) throw new SshError(enf('The host key of {name} changed since you approved it (now {fingerprint}). I won’t sign in until you check it: Settings → Skills & tools → Servers over SSH.', { name: s.name, fingerprint: s.pending.fingerprint }), 'HOSTKEY_CHANGED');
+    if (!s.fingerprint) throw new SshError(enf('Approve the host key of {name} first (Settings → Skills & tools → Servers over SSH).', { name: s.name }), 'NO_HOSTKEY');
+    if (!s.key || !existsSync(s.key.path)) throw new SshError(enf('I have no key for {name} yet. A workspace there needs my own key: sign in once in Settings → Skills & tools → Servers over SSH.', { name: s.name }), 'NO_KEY');
     return { file: this.#bins.ssh, args: [...this.sshOptions(s, 'key', s.key.path), cmdline], env: this.#baseEnv() };
   }
 
@@ -876,16 +972,16 @@ export class SshManager {
   async exec(id: string, command: string, opts: { timeoutMs?: number; signal?: AbortSignal; maxBytes?: number; verbose?: boolean } = {}): Promise<RunResult> {
     const s = this.get(id);
     this.#checkReach(s.host);
-    if (s.pending?.changed) throw new SshError(`The host key of ${s.name} changed since you approved it (now ${s.pending.fingerprint}). I won’t sign in until you check it: Settings → Skills & tools → Servers over SSH.`, 'HOSTKEY_CHANGED');
-    if (!s.fingerprint) throw new SshError(`Approve the host key of ${s.name} first (Settings → Skills & tools → Servers over SSH).`, 'NO_HOSTKEY');
-    if (!command.trim() || command.length > 20_000) throw new SshError('Give the command to run (up to 20,000 characters).', 'BAD_COMMAND');
+    if (s.pending?.changed) throw new SshError(enf('The host key of {name} changed since you approved it (now {fingerprint}). I won’t sign in until you check it: Settings → Skills & tools → Servers over SSH.', { name: s.name, fingerprint: s.pending.fingerprint }), 'HOSTKEY_CHANGED');
+    if (!s.fingerprint) throw new SshError(enf('Approve the host key of {name} first (Settings → Skills & tools → Servers over SSH).', { name: s.name }), 'NO_HOSTKEY');
+    if (!command.trim() || command.length > 20_000) throw new SshError(en('Give the command to run (up to 20,000 characters).'), 'BAD_COMMAND');
     const timeoutMs = opts.timeoutMs ?? 120_000;
     let r: RunResult;
     if (s.key && existsSync(s.key.path)) {
       r = await this.#run(this.#bins.ssh, [...this.sshOptions(s, 'key', s.key.path, opts.verbose ? 'VERBOSE' : 'ERROR'), command], { env: this.#baseEnv(), timeoutMs, ...(opts.signal ? { signal: opts.signal } : {}), ...(opts.maxBytes ? { maxBytes: opts.maxBytes } : {}) });
     } else {
       const pw = this.#vault.get(vaultKeyOf(id));
-      if (!pw) throw new SshError(`I have no key for ${s.name} yet. Sign in once with the password in Settings → Skills & tools → Servers over SSH (I’ll make my own key), or give me a key there.`, 'NO_KEY');
+      if (!pw) throw new SshError(enf('I have no key for {name} yet. Sign in once with the password in Settings → Skills & tools → Servers over SSH (I’ll make my own key), or give me a key there.', { name: s.name }), 'NO_KEY');
       const buf = Buffer.from(pw, 'utf8');
       const ask = this.#askpass(buf);
       try {
@@ -911,93 +1007,222 @@ export class SshManager {
   }
 
   /**
-   * T46 (C29): copies ONE file up to a server or down from it with the system `scp`, under the same
-   * rules as exec (approved host key, her key or the saved password, private local mode). The local
-   * path is a full path the caller already checked (the tool keeps it inside the workspace).
-   * A download lands in a private temp folder first and moves into place only when its size is fine.
+   * T142: which shell runs her commands on this server (sh, cmd.exe or PowerShell). Asked once with
+   * one harmless echo and kept on the server record; asked again only if the address changes.
    */
-  async copy(id: string, direction: 'up' | 'down', localPath: string, remotePath: string, opts: { timeoutMs?: number; signal?: AbortSignal; maxBytes?: number } = {}): Promise<{ bytes: number; remotePath: string }> {
+  async remoteShell(id: string, opts: { signal?: AbortSignal } = {}): Promise<RemoteShell> {
+    const s = this.get(id);
+    const kept = s.remoteShell;
+    if (kept && kept.host === s.host && kept.port === s.port) return kept.kind;
+    const r = await this.exec(id, SHELL_PROBE, { timeoutMs: 30_000, ...(opts.signal ? { signal: opts.signal } : {}) });
+    if (r.code === 255) throw new SshError(enf('Couldn’t reach {name}: {why}', { name: s.name, why: this.#explain(s, r) }), 'COPY_FAILED');
+    const kind = parseShellProbe(r.stdout);
+    if (!kind) return 'posix'; // no answer to read (csh, a menu): try the usual way, keep nothing
+    this.#update(id, { remoteShell: { kind, host: s.host, port: s.port, at: this.#now().toISOString() } });
+    return kind;
+  }
+
+  #scpProto?: Promise<{ protocol: ScpProtocol; flag?: string; legacyFlag?: string } | undefined>;
+  /** T142: the protocol the local scp speaks (from `ssh -V`, asked once per run of the app). */
+  #scpProtocol(): Promise<{ protocol: ScpProtocol; flag?: string; legacyFlag?: string } | undefined> {
+    this.#scpProto ??= this.#run(this.#bins.ssh, ['-V'], { env: this.#baseEnv(), timeoutMs: 15_000 })
+      .then((r) => {
+        const text = `${r.stderr}\n${r.stdout}`;
+        const p = scpProtocolOf(text);
+        const m = /OpenSSH_(?:for_Windows_)?(\d+)\./.exec(text);
+        return p && m && Number(m[1]) >= 9 ? { ...p, legacyFlag: '-O' } : p;
+      })
+      .catch(() => undefined);
+    return this.#scpProto;
+  }
+
+  /** T142: what is at a path on the server, in its own shell's words (making the parent folder first when asked). */
+  async #stat(s: SshServer, shell: RemoteShell, remote: string, mkParent: boolean, signal?: AbortSignal): Promise<RemoteStat> {
+    const r = await this.exec(s.id, statCommand(shell, remote, mkParent), { timeoutMs: 60_000, ...(signal ? { signal } : {}) });
+    if (r.code === 255) throw new SshError(enf('Couldn’t reach {name}: {why}', { name: s.name, why: this.#explain(s, r) }), 'COPY_FAILED');
+    const st = parseStat(shell, r.stdout);
+    if (!st) throw new SshError(enf('Couldn’t read {file} on {name}: {why}', { file: remote, name: s.name, why: scrubbed(r.stderr).trim().split(/\r?\n/).at(-1)?.slice(0, 200) || en('the server gave no answer I understand') }), 'COPY_FAILED');
+    return st;
+  }
+
+  /**
+   * T46 (C29), T142: copies a file or a whole folder up to a server or down from it with the system
+   * `scp`, under the same rules as exec (approved host key, her key or the saved password, private
+   * local mode). Works with sh, cmd.exe and PowerShell servers (remoteShell), names with spaces and
+   * any letters, and big files: scp streams to and from disk. The local path is a full path the
+   * caller already checked (the tool keeps it inside the workspace). A download lands in a private
+   * temp folder first, is watched while it comes (stopped once it passes the limit), and moves into
+   * place only when its size is fine and `checkLocal` accepts every file's final path.
+   */
+  async copy(
+    id: string,
+    direction: 'up' | 'down',
+    localPath: string,
+    remotePath: string,
+    opts: { timeoutMs?: number; signal?: AbortSignal; maxBytes?: number; checkLocal?: (file: string) => void; pollMs?: number } = {},
+  ): Promise<CopyResult> {
     const s = this.get(id);
     this.#checkReach(s.host);
-    if (s.pending?.changed) throw new SshError(`The host key of ${s.name} changed since you approved it (now ${s.pending.fingerprint}). I won’t sign in until you check it: Settings → Skills & tools → Servers over SSH.`, 'HOSTKEY_CHANGED');
-    if (!s.fingerprint) throw new SshError(`Approve the host key of ${s.name} first (Settings → Skills & tools → Servers over SSH).`, 'NO_HOSTKEY');
-    const remote = cleanRemotePath(remotePath);
-    if (!isAbsolute(localPath)) throw new SshError('The local path must be a full path.', 'BAD_PATH');
+    if (s.pending?.changed) throw new SshError(enf('The host key of {name} changed since you approved it (now {fingerprint}). I won’t sign in until you check it: Settings → Skills & tools → Servers over SSH.', { name: s.name, fingerprint: s.pending.fingerprint }), 'HOSTKEY_CHANGED');
+    if (!s.fingerprint) throw new SshError(enf('Approve the host key of {name} first (Settings → Skills & tools → Servers over SSH).', { name: s.name }), 'NO_HOSTKEY');
+    let remote = cleanRemotePath(remotePath);
+    if (!isAbsolute(localPath)) throw new SshError(en('The local path must be a full path.'), 'BAD_PATH');
     const max = opts.maxBytes ?? MAX_COPY_BYTES;
-    const tooBig = (n: number) => new SshError(`That file is too large to copy (${n} bytes; the limit is ${max}). Use ssh_run with rsync or split it.`, 'TOO_BIG');
-    const timeoutMs = opts.timeoutMs ?? 300_000;
-    const target = `${s.user}@${s.host.includes(':') ? `[${s.host}]` : s.host}:${remote}`;
+    const tooBig = (n: number) => new SshError(enf('That is too large to copy ({n} bytes; the limit is {max}). Pack or split it first.', { n, max }), 'TOO_BIG');
+    const signal = opts.signal;
+    // Up: what is here first, so nothing reaches the server when it is too big.
+    const tree = direction === 'up' ? walkLocal(localPath) : undefined;
+    if (tree && tree.bytes > max) throw tooBig(tree.bytes);
+    if (!s.key || !existsSync(s.key.path)) {
+      if (!this.#vault.get(vaultKeyOf(id))) throw new SshError(enf('I have no key for {name} yet. Sign in once with the password in Settings → Skills & tools → Servers over SSH (I’ll make my own key), or give me a key there.', { name: s.name }), 'NO_KEY');
+    }
+    const shell = await this.remoteShell(id, { ...(signal ? { signal } : {}) });
+    const proto = await this.#scpProtocol();
+    // Checked before anything moves: a name this shell or this scp can't carry is refused here.
+    scpRemoteArg(shell, proto?.protocol, remote, direction === 'down');
+    const there = await this.#stat(this.get(id), shell, remote, direction === 'up', signal);
+    const host = `${s.user}@${s.host.includes(':') ? `[${s.host}]` : s.host}`;
+    const timeoutOf = (bytes: number) => opts.timeoutMs ?? Math.min(6 * 3_600_000, Math.max(300_000, 60_000 + Math.ceil(bytes / 1000))); // at least 1 MB/s
     let tmp: string | undefined;
+    let poll: NodeJS.Timeout | undefined;
     try {
-      let from: string;
-      let to: string;
+      const scp = async (sources: string[], target: string, o: { recursive: boolean; remoteIs: 'source' | 'target'; signal?: AbortSignal; timeoutMs: number }): Promise<RunResult> => {
+        const once = async (p: typeof proto, legacy: boolean): Promise<RunResult> => {
+          const arg = (x: string) => `${host}:${scpRemoteArg(shell, legacy ? 'scp' : p?.protocol, x, o.remoteIs === 'source')}`;
+          const from = o.remoteIs === 'source' ? sources.map(arg) : sources;
+          const to = o.remoteIs === 'target' ? arg(target) : target;
+          const flags = [...(legacy ? [p!.legacyFlag!] : p?.flag ? [p.flag] : []), ...(o.recursive ? ['-r'] : [])];
+          const run = (mode: 'key' | 'password', env: Record<string, string>, keyPath?: string) =>
+            this.#run(this.#bins.scp, [...this.scpOptions(s, mode, keyPath), ...flags, '--', ...from, to], { env: this.#baseEnv(env), timeoutMs: o.timeoutMs, ...(o.signal ? { signal: o.signal } : {}) });
+          if (s.key && existsSync(s.key.path)) return run('key', {}, s.key.path);
+          const pw = this.#vault.get(vaultKeyOf(id));
+          if (!pw) throw new SshError(enf('I have no key for {name} yet. Sign in once with the password in Settings → Skills & tools → Servers over SSH (I’ll make my own key), or give me a key there.', { name: s.name }), 'NO_KEY');
+          const buf = Buffer.from(pw, 'utf8');
+          const ask = this.#askpass(buf);
+          try {
+            const r = await run('password', ask.env);
+            return { ...r, stderr: r.stderr.split(pw).join('[REDACTED]') };
+          } finally {
+            ask.cleanup();
+            buf.fill(0);
+          }
+        };
+        let r = await once(proto, false);
+        // A server without the SFTP subsystem (some small or locked-down ones): the old scp protocol, once.
+        if (r.code !== 0 && proto?.protocol === 'sftp' && proto.legacyFlag && /subsystem request failed|sftp-server.*(not found|No such file)/i.test(r.stderr)) r = await once(proto, true);
+        if (r.code !== 0 && HOSTKEY_FAIL.test(r.stderr)) {
+          await this.#hostKeyChanged(s);
+          throw new SshError(this.#explain(s, r), 'HOSTKEY_CHANGED');
+        }
+        if (r.code !== 0) {
+          const why = r.timedOut ? enf('{name} didn’t finish in time.', { name: s.name }) : this.#explain(s, r);
+          this.#update(id, { lastUsedAt: this.#now().toISOString(), ...(r.code === 255 ? { lastError: why } : {}) });
+          throw new SshError(enf('The copy failed: {why}', { why }), 'COPY_FAILED');
+        }
+        return r;
+      };
+
+      let result: CopyResult;
       if (direction === 'up') {
-        let st;
-        try {
-          st = statSync(localPath);
-        } catch {
-          throw new SshError('There is no such file here to copy up.', 'BAD_PATH');
+        const t = tree!;
+        if (t.kind === 'file') {
+          if (there.kind === 'other') throw new SshError(enf('{file} on {name} is not a plain file or folder.', { file: remote, name: s.name }), 'BAD_PATH');
+          // Onto an existing folder: the file goes inside it, under its own name (like cp and scp).
+          if (there.kind === 'dir') remote = `${remote}/${basename(localPath)}`;
+          await scp([localPath], remote, { recursive: false, remoteIs: 'target', timeoutMs: timeoutOf(t.bytes), ...(signal ? { signal } : {}) });
+        } else {
+          if (there.kind === 'file' || there.kind === 'other') throw new SshError(enf('{file} on {name} is a file, not a folder: give a folder path for a folder.', { file: remote, name: s.name }), 'BAD_PATH');
+          if (there.kind === 'none') await scp([localPath], remote, { recursive: true, remoteIs: 'target', timeoutMs: timeoutOf(t.bytes), ...(signal ? { signal } : {}) });
+          else {
+            // The folder is there already: what is inside goes into it (same names replaced, the rest kept).
+            const entries = readdirSync(localPath).map((n) => join(localPath, n));
+            for (let i = 0; i < entries.length; ) {
+              const batch: string[] = [];
+              let len = 0;
+              while (i < entries.length && (batch.length === 0 || len + entries[i].length < 16_000)) {
+                len += entries[i].length + 3;
+                batch.push(entries[i++]);
+              }
+              await scp(batch, `${remote}/`, { recursive: true, remoteIs: 'target', timeoutMs: timeoutOf(t.bytes), ...(signal ? { signal } : {}) });
+            }
+          }
         }
-        if (!st.isFile()) throw new SshError('Only single files can be copied (not folders).', 'BAD_PATH');
-        if (st.size > max) throw tooBig(st.size);
-        from = localPath;
-        to = target;
+        result = { bytes: t.bytes, remotePath: remote, localPath, folder: t.kind === 'dir', files: t.files };
       } else {
-        // The size first, so a huge file is refused before any of it comes down.
-        const size = await this.exec(id, `wc -c < ${remote}`, { timeoutMs: 30_000, ...(opts.signal ? { signal: opts.signal } : {}) });
-        const n = /^\s*(\d+)\s*$/.exec(size.stdout)?.[1];
-        if (size.code !== 0 || n === undefined) throw new SshError(`Couldn’t read ${remote} on ${s.name}: ${size.code === 255 ? this.#explain(s, size) : scrubbed(size.stderr).trim().split(/\r?\n/).at(-1)?.slice(0, 200) || 'no such file, or it is not a plain file'}`, 'COPY_FAILED');
-        if (Number(n) > max) throw tooBig(Number(n));
+        if (there.kind === 'none') throw new SshError(enf('Couldn’t read {file} on {name}: {why}', { file: remote, name: s.name, why: en('there is no such file or folder.') }), 'COPY_FAILED');
+        if (there.kind === 'other') throw new SshError(enf('{file} on {name} is not a plain file or folder.', { file: remote, name: s.name }), 'BAD_PATH');
+        if (there.bytes > max) throw tooBig(there.bytes);
+        const folder = there.kind === 'dir';
         tmp = this.#tempDir();
-        from = target;
-        to = join(tmp, 'f');
-      }
-      const run = (mode: 'key' | 'password', env: Record<string, string>, keyPath?: string) =>
-        this.#run(this.#bins.scp, [...this.scpOptions(s, mode, keyPath), '--', from, to], { env: this.#baseEnv(env), timeoutMs, ...(opts.signal ? { signal: opts.signal } : {}) });
-      let r: RunResult;
-      if (s.key && existsSync(s.key.path)) r = await run('key', {}, s.key.path);
-      else {
-        const pw = this.#vault.get(vaultKeyOf(id));
-        if (!pw) throw new SshError(`I have no key for ${s.name} yet. Sign in once with the password in Settings → Skills & tools → Servers over SSH (I’ll make my own key), or give me a key there.`, 'NO_KEY');
-        const buf = Buffer.from(pw, 'utf8');
-        const ask = this.#askpass(buf);
+        const to = join(tmp, 'f');
+        // Watched while it comes: a server that said less than it sends is stopped at the limit.
+        const stop = new AbortController();
+        let over = 0;
+        poll = setInterval(() => {
+          const n = localBytes(to);
+          if (n > max) {
+            over = n;
+            stop.abort();
+          }
+        }, opts.pollMs ?? 1000);
+        poll.unref?.();
+        const both = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
         try {
-          r = await run('password', ask.env);
+          await scp([remote], to, { recursive: folder, remoteIs: 'source', signal: both, timeoutMs: timeoutOf(there.bytes) });
+        } catch (err) {
+          if (over) throw tooBig(over);
+          throw err;
         } finally {
-          ask.cleanup();
-          buf.fill(0);
+          clearInterval(poll);
+          poll = undefined;
         }
-        r = { ...r, stderr: r.stderr.split(pw).join('[REDACTED]') };
-      }
-      if (r.code !== 0 && HOSTKEY_FAIL.test(r.stderr)) {
-        await this.#hostKeyChanged(s);
-        throw new SshError(this.#explain(s, r), 'HOSTKEY_CHANGED');
-      }
-      if (r.code !== 0) {
-        const why = r.timedOut ? `${s.name} didn’t finish in time.` : this.#explain(s, r);
-        this.#update(id, { lastUsedAt: this.#now().toISOString(), ...(r.code === 255 ? { lastError: why } : {}) });
-        throw new SshError(`The copy failed: ${why}`, 'COPY_FAILED');
-      }
-      let bytes: number;
-      if (direction === 'down') {
+        if (over) throw tooBig(over);
         let st;
         try {
-          st = statSync(to);
+          st = lstatSync(to);
         } catch {
-          throw new SshError('The copy ended without a file.', 'COPY_FAILED');
+          throw new SshError(en('The copy ended without a file.'), 'COPY_FAILED');
         }
-        if (!st.isFile()) throw new SshError('Only single files can be copied (not folders).', 'BAD_PATH');
-        if (st.size > max) throw tooBig(st.size);
+        if (folder !== st.isDirectory() || (!folder && !st.isFile())) throw new SshError(en('What came down is not what the server said was there.'), 'COPY_FAILED');
+        const got = localBytes(to);
+        if (got > max) throw tooBig(got);
+        // Where it goes: a file onto an existing folder here goes inside it, under its own name.
+        let dest = localPath;
+        let destSt;
         try {
-          renameSync(to, localPath);
+          destSt = statSync(dest);
         } catch {
-          copyFileSync(to, localPath); // another disk: copy, the temp folder is removed below
+          /* new */
         }
-        bytes = st.size;
-      } else bytes = statSync(localPath).size;
+        if (!folder && destSt?.isDirectory()) {
+          dest = join(dest, remoteBase(remote));
+          destSt = undefined;
+          try {
+            destSt = statSync(dest);
+          } catch {
+            /* new */
+          }
+          if (destSt?.isDirectory()) throw new SshError(en('There is a folder here with that file’s name.'), 'BAD_PATH');
+        }
+        if (folder && destSt && !destSt.isDirectory()) throw new SshError(en('There is a file here with that folder’s name: give another path.'), 'BAD_PATH');
+        const { files, skipped } = folder ? settleTree(to) : { files: [''], skipped: 0 };
+        for (const f of files) opts.checkLocal?.(f ? join(dest, f) : dest);
+        if (folder && destSt) cpSync(to, dest, { recursive: true, force: true });
+        else {
+          mkdirSync(dirname(dest), { recursive: true });
+          try {
+            renameSync(to, dest);
+          } catch {
+            if (folder) cpSync(to, dest, { recursive: true });
+            else copyFileSync(to, dest); // another disk: copy, the temp folder is removed below
+          }
+        }
+        result = { bytes: got, remotePath: remote, localPath: dest, folder, files: files.length, ...(skipped ? { skipped } : {}) };
+      }
       this.#update(id, { lastUsedAt: this.#now().toISOString(), lastError: undefined });
-      return { bytes, remotePath: remote };
+      return result;
     } finally {
+      if (poll) clearInterval(poll);
       if (tmp) rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
     }
   }
@@ -1179,13 +1404,13 @@ export class SshManager {
       this.#checkReach(s.host);
       if (isRootUser(s)) throw diagError(diagnosis('ROOT_CPANEL', { host: s.host, user: s.user }));
       if (!CPANEL_TOKEN.test(tok.toString('utf8'))) throw diagError(diagnosis('BAD_TOKEN', { host: s.host }));
-      if (!s.fingerprint || s.pending) throw new SshError('Say yes to the server’s ID card (its host key) first.', 'NO_HOSTKEY');
+      if (!s.fingerprint || s.pending) throw new SshError(en('Say yes to the server’s ID card (its host key) first.'), 'NO_HOSTKEY');
       // The API host: the SSH address, or a name the certificate showed and the owner accepted.
       let apiHost = s.cpanelHost ?? s.host;
       if (opts.apiHost && opts.apiHost.trim().toLowerCase() !== apiHost.toLowerCase()) {
         const want = cleanHost(opts.apiHost).toLowerCase();
         const offered = (s.probe?.cpanel?.certNames ?? []).map((n) => n.toLowerCase());
-        if (!offered.includes(want) && want !== s.host.toLowerCase()) throw new SshError('Use a name the cPanel certificate showed.', 'BAD_HOST');
+        if (!offered.includes(want) && want !== s.host.toLowerCase()) throw new SshError(en('Use a name the cPanel certificate showed.'), 'BAD_HOST');
         apiHost = want;
       }
       this.#checkReach(apiHost);
@@ -1241,8 +1466,8 @@ export class SshManager {
     const out: Partial<SshServer> = {};
     if (patch.name !== undefined && String(patch.name).trim() !== s.name) {
       const name = String(patch.name).trim();
-      if (!NAME.test(name)) throw new SshError('Give the server a short name (up to 60 characters).', 'BAD_NAME');
-      if (this.#servers.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) throw new SshError(`There is already a server called "${name}". Pick another name.`, 'DUPLICATE');
+      if (!NAME.test(name)) throw new SshError(en('Give the server a short name (up to 60 characters).'), 'BAD_NAME');
+      if (this.#servers.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) throw new SshError(enf('There is already a server called "{name}". Pick another name.', { name }), 'DUPLICATE');
       out.name = name;
     }
     if (patch.user !== undefined && String(patch.user).trim() !== s.user) {
@@ -1369,14 +1594,14 @@ export class SshManager {
    */
   async revokeKey(id: string, opts: { localOnly?: boolean } = {}): Promise<{ server: SshServer; removedFromServer: boolean; message: string }> {
     const s = this.get(id);
-    if (!s.key) throw new SshError(`I have no key for ${s.name}.`, 'NO_KEY');
+    if (!s.key) throw new SshError(enf('I have no key for {name}.', { name: s.name }), 'NO_KEY');
     const key = s.key;
     let removed = false;
     let message = '';
     if (key.source === 'made' && !opts.localOnly && key.installedAt) {
       // cPanel's import left ~/.ssh/sara-<id>.pub (its key list): removed too, by exact name.
       const r = await this.exec(id, `${revokeScript(key.publicLine)}${s.connectedVia === 'cpanel' ? `; rm -f "$HOME/.ssh/sara-${id}.pub"` : ''}`, { timeoutMs: 60_000 });
-      if (r.code !== 0 || !/sara-key-(removed|gone)/.test(r.stdout)) throw new SshError(`I couldn’t remove my key from ${s.name}: ${this.#explain(s, r)} Nothing was deleted here. Try again, or choose to delete it here only.`, 'REVOKE_FAILED');
+      if (r.code !== 0 || !/sara-key-(removed|gone)/.test(r.stdout)) throw new SshError(enf('I couldn’t remove my key from {name}: {why} Nothing was deleted here. Try again, or choose to delete it here only.', { name: s.name, why: this.#explain(s, r) }), 'REVOKE_FAILED');
       removed = true;
       message = /sara-key-removed/.test(r.stdout) ? `Removed my key from ~/.ssh/authorized_keys on ${s.name} and deleted it here.` : `My key wasn’t in ~/.ssh/authorized_keys on ${s.name} any more; deleted it here.`;
     } else if (key.source === 'made' && !key.installedAt) {

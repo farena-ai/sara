@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { en } from './i18n.ts';
 import { attr, kid, kids, parseXml, textOf, type XmlElement } from './library/xml.ts';
 import { blockText, htmlToText } from './library/html.ts';
-import { checkOutbound, checkPublicTarget, isPrivateLocalError, netFetch, privateLocalOn, type TargetRefusal } from './net-guard.ts';
+import { checkOutbound, isPrivateLocalError, pinnedFetch, privateLocalOn, resolvePublicTarget, type TargetRefusal } from './net-guard.ts';
 import { RT, textHash } from './read-together.ts';
 
 export const FEED = { maxRedirects: 3, timeoutMs: 10_000, maxBytes: 2 * 1024 * 1024, maxItems: 50, maxTitle: 300 } as const;
@@ -41,9 +41,9 @@ const fail = (status: number, reason: string, message: string): never => {
   throw new FeedError(status, reason, message);
 };
 
-async function guard(url: string, lookup: OpenFeedOptions['lookup'], what: 'feed' | 'page', words: FetchWords): Promise<URL> {
+async function guard(url: string, lookup: OpenFeedOptions['lookup'], what: 'feed' | 'page', words: FetchWords): Promise<{ url: URL; address: string }> {
   try {
-    return await checkPublicTarget(url, { what, ...(lookup ? { lookup } : {}) });
+    return await resolvePublicTarget(url, { what, ...(lookup ? { lookup } : {}) });
   } catch (err) {
     if (isPrivateLocalError(err)) throw err;
     const code = (err as { code?: TargetRefusal }).code;
@@ -163,12 +163,14 @@ const FEED_WORDS: FetchWords = {
 export async function fetchPublic(url: string, o: { what: 'feed' | 'page'; accept: string; words: FetchWords } & OpenFeedOptions & FetchExtra): Promise<{ first: URL; target: URL; bytes: Uint8Array; contentType: string }> {
   if (privateLocalOn()) checkOutbound(url, o.what);
   const signal = AbortSignal.timeout(o.timeoutMs ?? FEED.timeoutMs);
-  const first = await guard(url, o.lookup, o.what, o.words);
+  // T138: every hop connects to the address its check passed (no second lookup to rebind).
+  let at = await guard(url, o.lookup, o.what, o.words);
+  const first = at.url;
   let target = first;
   for (let hop = 0; ; hop++) {
     let res: Response;
     try {
-      res = await netFetch(target.href, { redirect: 'manual', signal, headers: { 'user-agent': o.what === 'feed' ? 'Sara-Feeds/1' : 'Sara-Reader/1', accept: o.accept } });
+      res = await pinnedFetch(target, at.address, { redirect: 'manual', signal, headers: { 'user-agent': o.what === 'feed' ? 'Sara-Feeds/1' : 'Sara-Reader/1', accept: o.accept } });
     } catch (err) {
       if (isPrivateLocalError(err)) throw err;
       if (signal.aborted) return fail(504, 'timeout', o.words.timeout);
@@ -184,7 +186,8 @@ export async function fetchPublic(url: string, o: { what: 'feed' | 'page'; accep
       } catch {
         return fail(400, 'address', o.words.address.invalid);
       }
-      target = await guard(next, o.lookup, o.what, o.words);
+      at = await guard(next, o.lookup, o.what, o.words);
+      target = at.url;
       continue;
     }
     if (!res.ok) {

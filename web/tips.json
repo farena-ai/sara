@@ -629,6 +629,10 @@
       "Orb: her presence orb. Animated portrait: she breathes, blinks and moves her lips as she speaks. Still: no motion. Your picture: the one on her page. 3D model: a .vrm file you bring.",
       "start"
     ],
+    "ap-talk": [
+      "Off by default. On: the mouth in your picture moves a little while she speaks (timed by ElevenLabs where it can, else by her sound). Needs Fit the face. Reduced motion keeps it still.",
+      "start"
+    ],
     "ap-vrm-file": [
       "A .vrm model (up to 50 MB), e.g. from VRoid Studio. It stays in this browser and is never uploaded; she blinks, looks around and moves her lips with it. Use one you're allowed to use: its license shows here.",
       "start"
@@ -1461,6 +1465,22 @@
       "Also send this one reply, the reason and your note to the app's developer, to help fix it. Nothing else is sent.",
       "safety"
     ],
+    "rs-at-once": [
+      "How many research runs read and write at the same time; the others wait their turn, in order. 2 suits most. Fewer is gentler on a small server and on a free search plan.",
+      "library"
+    ],
+    "checkup-line-on": [
+      "Some kinds of models have one habit that makes her sound less like herself, like stepping out of character. The built-in line corrects it, a few words each turn. Turn it off if she sounds better without it.",
+      "jobs"
+    ],
+    "checkup-line-text": [
+      "One short line added to her instructions only when she runs on this model. Use it to correct a habit you notice there, for example: Keep replies to a few sentences unless I ask for more.",
+      "jobs"
+    ],
+    "jobs-embed-cpu": [
+      "For an Ollama on this computer. Automatic: if the embedding model keeps answering late next to her chat model, she asks for it on the processor instead. The processor: always. Small embedding models run fine there.",
+      "jobs"
+    ],
     "lib-max-mb": [
       "The biggest file she takes into her library. PDFs are read page by page from disk, so even 1 GB books work without much memory. Other kinds of file stay at 100 MB.",
       "library"
@@ -1567,6 +1587,10 @@
     ],
     "hist-oldest": [
       "Learn from the oldest conversations first, so newer facts replace older ones (a move, a new job). Untick to start with the most recent.",
+      "history"
+    ],
+    "hist-find-on": [
+      "Off by default. When on, {brand} looks in the folders where Claude Code, Codex and Cursor keep their sessions on this computer, only reads them, and shows what it found. Nothing comes in until you press Bring in, then Import.",
       "history"
     ],
     "team-budget-tok": [
@@ -1836,6 +1860,14 @@
     "bud-on-limit": [
       "Wrap up: at the limit she writes a short summary of what's done and what's left, with a Continue with more button. Ask me: you get a card first; Keep going gives the same budget again.",
       "budgets"
+    ],
+    "pc-repro": [
+      "In a coding chat, when you ask her to fix a bug and the project has tests, she first shows the bug with a failing test, then fixes it and runs that test again. A quiet line says when it passes. No tests: she fixes it as usual.",
+      "coding"
+    ],
+    "pc-criteria": [
+      "For a job with several steps she writes a few short Done when points on the task list first, and checks each one before she calls the job done. They show under the steps as a small checklist.",
+      "coding"
     ],
     "bud-long-on": [
       "On models with no per-use cost (on your computer, Ollama cloud models, a ChatGPT, Claude or Grok sign-in) a coding reply may run longer, and near the end it doesn't switch to the quick model. Paid per-use models keep the limits above.",

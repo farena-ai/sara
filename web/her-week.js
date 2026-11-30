@@ -123,12 +123,27 @@ export async function loadHerWeek(apiFn) {
   $('#hw-on').checked = p.on;
   $('#hw-day').value = String(p.day);
   $('#hw-time').value = p.time;
+  dayTimeHint($('#hw-time'), p.timeFollowsDay);
+}
+/** T151: under a weekly time left at its default, a short line that Your day sets it. */
+export function dayTimeHint(input, on) {
+  const grid = input?.closest('.row-grid');
+  if (!grid) return;
+  let n = grid.nextElementSibling;
+  if (!n?.classList.contains('day-hint')) {
+    n = document.createElement('p');
+    n.className = 'muted small day-hint';
+    n.textContent = t('Set by Your day until you pick a time.');
+    grid.after(n);
+  }
+  n.hidden = !on;
 }
 async function saveHerWeek() {
   $('#hw-status').textContent = '';
   try {
     await api('/automations/her-week', { method: 'PUT', body: { on: $('#hw-on').checked, day: Number($('#hw-day').value), time: $('#hw-time').value || '17:00' } });
     $('#hw-status').textContent = t('Saved.');
+    await loadHerWeek();
   } catch (err) {
     $('#hw-status').textContent = err.message;
   }

@@ -1002,6 +1002,15 @@
       <div id="checkup-plan" class="ck-plan small" aria-live="polite" hidden></div>
       <div class="add-row"><button id="checkup-start" type="button" disabled>Start the check-up</button> <button id="checkup-stop" type="button" class="ghost" hidden>Stop</button> <span id="checkup-status" class="muted small" role="status"></span></div>
       <div id="checkup-report" class="ck-report" aria-live="polite"></div>
+      <!-- T153 (C10): her line for the picked model (web/model-checkup.js, src/persona-addendum.ts). -->
+      <div id="checkup-line" class="ck-line" hidden>
+        <h3>Her line for this model</h3>
+        <p id="checkup-line-builtin" class="muted small"></p>
+        <label id="checkup-line-on-row" class="row small"><input id="checkup-line-on" type="checkbox" data-noauto> Use the built-in line</label>
+        <label class="small" for="checkup-line-text">Your own line for this model</label>
+        <textarea id="checkup-line-text" rows="2" maxlength="300" data-noauto placeholder="e.g. Keep replies to a few sentences unless I ask for more."></textarea>
+        <div class="add-row"><button id="checkup-line-save" type="button" class="ghost">Save the line</button> <span id="checkup-line-status" class="muted small" role="status"></span></div>
+      </div>
       <details id="checkup-earlier" class="ck-earlier" hidden>
         <summary class="muted">Other models checked</summary>
         <ul id="checkup-list" class="ck-list"></ul>
@@ -2433,6 +2442,8 @@
       <section id="lib-research" hidden>
         <p><button id="lib-r-back" type="button" class="ghost small">← All documents</button></p>
         <h2>Research a question <button type="button" class="tip" data-tip="A plan you approve or edit, then she searches and reads. Write the report now stops reading early; Stop still gives a report of what was found and what is missing.">?</button></h2>
+        <!-- T139: how many runs work at once (1 to 4); the rest wait their turn. -->
+        <p id="rs-at-once-row" class="muted small rs-at-once" data-owner-only><label for="rs-at-once">Runs at once</label> <select id="rs-at-once" data-nodirty><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></p>
         <div id="lib-r-body" class="rs-body" data-nodirty></div>
       </section>
       <!-- U4.23 (docs/LEARNING.md): study sets, quizzes and spaced repetition (web/study.js). -->
@@ -3114,6 +3125,12 @@
         <div id="settings-results" class="settings-results" aria-live="polite" hidden></div>
         <div id="settings-elsewhere" class="settings-elsewhere" aria-live="polite" hidden></div>
         <section class="settings-page" data-page="her-character" data-group="Sara" data-title="Name and personality" hidden>
+      <div class="hc-tabs tabs" role="tablist" aria-label="Name and personality">
+        <button type="button" class="tab active" role="tab" data-hc-tab="who" aria-selected="true">Who she is</button>
+        <button type="button" class="tab" role="tab" data-hc-tab="personality" aria-selected="false">Personality</button>
+        <button type="button" class="tab" role="tab" data-hc-tab="life" aria-selected="false">Her life</button>
+      </div>
+      <div data-hc="who">
       <div class="yours-head">
         <img id="my-face" class="my-face" src="/sara-portrait.jpg" alt="">
         <div class="yours-who">
@@ -3125,7 +3142,9 @@
           <p class="muted small">Changes save by themselves. <em>Try it</em> shows how she'd answer now; <em>Undo changes</em> brings back how she was when you opened this page.</p>
         </div>
       </div>
+      </div>
       <div id="studio" class="studio">
+        <div data-hc="who">
         <div class="studio-start">
           <button id="st-wizard" type="button">✨ Create your companion</button>
           <span class="muted small">A guided setup with cards, about 5 minutes. Every step can be skipped.</span>
@@ -3153,6 +3172,9 @@
           </div>
           <p id="card-status" class="muted small" role="status"></p>
         </div>
+        </div>
+        <div data-hc="personality">
+          <p id="hc-you-two" class="small hc-you-two" hidden>You two: <span id="hc-rel" data-raw></span> · <button type="button" class="linkish" data-open-page="her-relationship">Change</button></p>
         <h3>Starting point <button type="button" class="tip" data-tip="A ready-made personality to start from: it sets her dials, humour and way of talking. Her name, age, look and life details stay. Then make her your own with the dials below, or press Make her one of a kind.">?</button></h3>
         <div id="st-archetypes" class="pick-cards" role="radiogroup" aria-label="Starting point"></div>
         <p class="actions-left"><button id="st-unique" type="button" class="ghost">🎲 Make her one of a kind</button> <button id="st-surprise" type="button" class="ghost">🎁 Surprise me</button> <button type="button" class="tip" data-tip="One of a kind: fills in her life with specific details and nudges a few dials, so two companions from the same starting point never match. Surprise me: a whole new character at random (name, age, starting point, life). Nothing is saved until you press Save.">?</button></p>
@@ -3165,9 +3187,13 @@
         <h3>Personality dials <button type="button" class="tip" data-tip="Slide each dial toward the words that fit her. The line under each dial shows how she'd sound there; the shaded middle is her usual self and adds nothing. Try it asks her for real, with every dial at once.">?</button> <a class="small" href="/help#shaping" target="_blank" rel="noopener">Guide</a></h3>
         <p class="dial-sofar"><span class="dial-sofar-title">Your Sara so far</span> <span id="st-sofar" class="dial-sofar-words"></span></p>
         <div id="st-dials" class="dials"></div>
+        </div>
+        <div data-hc="life">
         <h3>Her life <button type="button" class="tip" data-tip="The details of her life: she keeps them consistent and brings them up naturally. Fill in what you like and leave the rest empty, or press Fill in the rest for me.">?</button></h3>
         <div id="st-life" class="life-grid"></div>
         <p class="actions-left"><button id="st-fill" type="button" class="ghost">✍️ Fill in the rest for me</button> <span class="muted small">Uses your background model; ready-made details if it's not available.</span></p>
+        </div>
+        <div data-hc="personality">
         <h3>While you code <button type="button" class="tip" data-tip="How she is while you code together: chatter, celebrating passing tests, teasing about bugs. These only apply in coding conversations; her chat personality above stays as it is. The middle adds nothing.">?</button></h3>
         <p class="muted small">Coding conversations only. Her chat personality above isn't changed by these.</p>
         <div id="st-work-dials" class="dials"></div>
@@ -3175,16 +3201,20 @@
         <p id="work-quiet-say" class="dial-say small" hidden></p>
         <p class="actions-left"><button id="st-work-try" type="button" class="ghost">Try it at work</button> <span class="muted small">She answers a passing test, a silly bug and a short command.</span></p>
         <div id="st-work-samples" class="samples" hidden></div>
+        </div>
         <div class="studio-bar">
           <span id="st-changed" class="muted small">No changes yet</span>
           <span class="studio-bar-buttons"><button id="st-undo" type="button" class="ghost" disabled>Undo changes</button> <button id="st-try" type="button">Try it</button> <button type="button" class="tip" data-tip="Try it: she answers a few everyday moments (saying hi, a bad day, a disagreement) with your changes next to how she answers now. Changes save by themselves; Undo changes goes back.">?</button></span>
         </div>
         <div id="st-samples" class="samples" hidden></div>
         <p id="st-status" class="muted small" role="status"></p>
+        <div data-hc="personality">
         <h3>Staying in character <button type="button" class="tip" data-tip="Optional. Your background model rates some of her replies against this page. If one sounds unlike her (a stiff assistant voice, say), her next reply gets a gentle nudge back. Scores show here and on the Health page. One small extra call per checked reply.">?</button></h3>
         <label>Check her replies <select id="st-check" data-nodirty><option value="off">Off</option><option value="some">Some replies (every third)</option><option value="every">Every reply</option></select></label>
         <p id="st-drift" class="muted small"></p>
+        </div>
       </div>
+      <div data-hc="personality">
       <p class="muted small">Want to change every detail by hand? <button id="my-advanced" type="button" class="ghost small">Open the full character</button></p>
       <h3>How Sara comes across <button type="button" class="tip" data-tip="One personality for every place she speaks: chat, her voice, email drafts she writes for you and your website receptionist. Change it here and every place follows.">?</button></h3>
       <div id="hca-box" class="hca-box" data-nodirty data-noauto>
@@ -3203,6 +3233,8 @@
         <p class="muted small"><span id="hca-voice-where"></span> <button id="hca-open-voice" type="button" class="ghost small">Change her voice</button></p>
         <p id="hca-status" class="muted small" role="status"></p>
       </div>
+      </div>
+      <div data-hc="who">
       <h3>Character file</h3>
       <p class="muted small">Keep her whole character in one file (name, personality, look and voice choice), to back it up or move it to another {brand} server. No keys, memories or conversations are in it.</p>
       <p class="actions-left"><a id="char-export" class="button ghost" href="/api/character/export" download>Save character file</a> <button id="char-import" type="button" class="ghost">Load a character file…</button></p>
@@ -3215,6 +3247,7 @@
         <p class="actions-left"><button id="char-import-go" type="button">Load this character</button> <button id="char-import-cancel" type="button" class="ghost">Never mind</button></p>
       </div>
       <p id="char-status" class="muted small" role="status"></p>
+      </div>
         </section>
         <section class="settings-page" data-page="her-relationship" data-group="Sara" data-title="Relationship" hidden>
       <div id="bond" class="studio" data-noauto>
@@ -4021,6 +4054,8 @@
         <summary>More jobs (meaning search, private, adult, safety check)</summary>
         <div id="jobs-advanced"></div>
         <div id="routes"></div>
+        <!-- T139 (C8): an Ollama on this computer may run the embedding model on the processor. -->
+        <label class="inline">Meaning search runs on <select id="jobs-embed-cpu"><option value="auto">Automatic</option><option value="on">The processor</option><option value="off">Wherever Ollama puts it</option></select></label>
       </details>
       <details class="jobs-more">
         <summary>If the default model fails or is slow</summary>
@@ -4254,7 +4289,7 @@
         <p id="ap-herpic-more" class="small muted ap-herpic-more">New looks and outfits for her are made on the Look page. <button type="button" class="linkish" data-open-page="her-look">Open Look</button></p>
         <!-- A1 (docs/ops/A1_AVATAR_DESIGN.md): her animated picture's extras (web/avatar-settings.js). -->
         <div id="ap-vrm-row" class="ap-avatar-row small" data-nodirty data-noauto hidden><button type="button" class="ghost small" data-pick="ap-vrm-file">Choose a .vrm file</button><input id="ap-vrm-file" type="file" accept=".vrm" hidden> <button id="ap-vrm-remove" type="button" class="linkish small" hidden>Remove the model</button> <span id="ap-vrm-note" class="muted" role="status"></span></div>
-        <div id="ap-fit-row" class="ap-avatar-row small" data-nodirty data-noauto hidden><button id="ap-fit-open" type="button" class="ghost small">Fit the face</button> <span class="muted">Three dots on your picture (eyes, mouth), so she can blink and glance in it.</span></div>
+        <div id="ap-fit-row" class="ap-avatar-row small" data-nodirty data-noauto hidden><button id="ap-fit-open" type="button" class="ghost small">Fit the face</button> <span class="muted">Three dots on your picture (eyes, mouth), so she can blink and glance in it.</span> <label class="ap-talk-label"><input id="ap-talk" type="checkbox"> Talking mouth</label></div>
         <label>Show run details
           <select id="ap-runs"><option value="folded">Folded (default)</option><option value="open">Open</option></select>
         </label>
@@ -5012,6 +5047,13 @@
       <!-- T93: the receipt check's line under her reply (src/receipts-level.ts). -->
       <label>Show unmatched claims <button type="button" class="tip" data-tip="When she says she did something (saved, sent, ran) and no step in this chat matches it, a small line under her reply says so. Only clear misses: just the sure ones. Every possible one: also recaps and steps with another name.">?</button> <select id="pc-claims"><option value="clear">Only clear misses</option><option value="all">Every possible one</option><option value="off">Off</option></select></label>
       <label class="row"><input id="pc-strong" type="checkbox"> Stronger review of coding work <button type="button" class="tip" data-tip="When a Review model is set (Which model does what → Reviewing) and differs from the coding model, it reads the project and her change before a coding reply ends, and takes over to fix real gaps. A few extra calls to that model.">?</button></label>
+      <!-- T136: a check that failed 3 times in a row goes to the Review model (src/escalate.ts). -->
+      <label class="row"><input id="pc-escalate" type="checkbox"> Hand a failing step to the Review model <button type="button" class="tip" data-tip="When the same test, build or syntax check fails 3 times in a row during a coding reply, the Review model you set (Which model does what → Reviewing) takes the next try. Nothing extra while nothing fails.">?</button></label>
+      <!-- T137: reproduce a bug first, done-when points (src/repro-criteria.ts); tips in web/tips.json. -->
+      <label class="row"><input id="pc-repro" type="checkbox"> Reproduce a bug first</label>
+      <label class="row"><input id="pc-criteria" type="checkbox"> Done-when points for longer jobs</label>
+      <!-- T141: installed versions and real signatures after a write that uses a package (src/docs-first.ts). -->
+      <label class="row"><input id="pc-docs" type="checkbox"> Library facts while she codes <button type="button" class="tip" data-tip="When she writes code that uses a package from the project (npm, Python, Go, Rust), she gets its installed version and the real signatures of what she used, read from the project's own files. A few lines, no extra model calls.">?</button></label>
       <h3>Projects <button type="button" class="tip" data-tip="Some checkers run code from your project (an ESLint config, mypy plugins, Rust build scripts). That's why each project asks once. Off any time here.">?</button></h3>
       <div class="add-row"><label>Workspace <button type="button" class="tip" data-tip="The workspace whose projects are listed below, with the checkers found in each, their exact commands and the last result.">?</button> <select id="pc-ws"></select></label></div>
       <div id="pc-projects" class="pc-projects"></div>
@@ -6398,6 +6440,8 @@
       <p class="muted small">Ask ChatGPT (Settings → Data controls → Export data) or Claude (Settings → Privacy → Export data) for your data, then choose the .zip they email you. You see what's in it before anything is imported. Up to 500 MB.</p>
       <p class="muted small">Also: a Claude Code or Codex session file (.jsonl) comes in as a coding chat in its project, and a chat you exported here as JSON comes back whole.</p>
       <p class="actions-left"><button type="button" class="ghost file-button" data-pick="hist-file">Choose an export (.zip)</button><input id="hist-file" type="file" accept=".zip,application/zip,.json,application/json,.jsonl" hidden data-noauto></p>
+      <label class="row"><input id="hist-find-on" type="checkbox" data-noauto> Look for Claude Code, Codex and Cursor sessions on this computer</label>
+      <ul id="hist-found" class="hist-found small" hidden></ul>
       <div id="hist-preview" class="hist-card" hidden>
         <p id="hist-summary"></p>
         <ul id="hist-titles" class="hist-titles small"></ul>

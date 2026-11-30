@@ -5,19 +5,36 @@ has a word you picked. She only reads. She never restarts, edits, deletes or fix
 herself. If you want her to do something about an alert, ask her in the chat like any other
 request, with your normal approvals.
 
+You can also just ask her in a chat: *"tell me when the build log says ERROR"*, *"tell me when a
+new file lands in Downloads/invoices"*, *"what am I watching?"*, *"stop watching the build log"*.
+She makes, lists, stops and removes the same watches you see here (her `file_watch` tool), inside
+the same limits below, and the alert cards go to the chat you asked in.
+
 ## Turning one on
 
-1. **Where:** one of your workspaces, or *Sara's own log* (offered only when `SARA_LOG_FILE` is set).
-2. **File:** the path inside that workspace, for example `logs/app.log`.
-3. **Words to look for:** up to 5, each 2 to 80 characters, for example `ERROR` or `disk full`.
-   They are plain text, not patterns (`a.b*` matches exactly `a.b*`). *Ignore upper and lower
-   case* is optional.
-4. **How often:** every 5 minutes to once a day (15 minutes by default). *Check now* checks
+1. **What to watch:** *New lines in a file* (a log), or *New files in a folder* (only the names of
+   files that land there after you turn it on; files still being downloaded, like `.crdownload` or
+   `.part`, count once they are complete).
+2. **Where:** one of your workspaces, *Sara's own log* (offered only when `SARA_LOG_FILE` is set),
+   or, for new files, a folder the app on your computer lets her list (*Files* on there:
+   Desktop, Documents, Downloads and any folder you added under *Which folders*).
+3. **File or folder:** the path inside it, for example `logs/app.log` or `invoices`.
+4. **Words to look for:** up to 5, each 2 to 80 characters, for example `ERROR` or `disk full`.
+   For a folder they are optional and match file names. They are plain text (`a.b*` matches
+   exactly `a.b*`) unless *The words are patterns* is on: then they are simple regular expressions
+   like `ERROR|FATAL` or `invoice-[0-9]+`. A pattern that nests repeats, like `(a+)+`, is refused,
+   and one that still takes longer than a tenth of a second on a check pauses the watch with one
+   notice. *Ignore upper and lower case* is optional.
+5. **How often:** every 5 minutes to once a day (15 minutes by default). A file or folder on this
+   server is also checked a moment after it changes (at most once every 10 seconds per watch, so a
+   busy log never turns into a storm of reads); the regular check is the fallback where change
+   events don't arrive, like some network drives. A folder on your computer is listed over its
+   connection, every 15 minutes at the least (30 by default), only while that computer is on. *Check now* checks
    straight away (at most once every 10 seconds) and shows any earlier matching lines in the last
    256 KB as a preview.
-5. **Alert cards go to:** which of your own chats gets the card. By default it is your most
+6. **Alert cards go to:** which of your own chats gets the card. By default it is your most
    recent chat. Only your own chats are offered (never a guest's chat or a group room).
-6. **Also send to Telegram / Discord** (off by default): shown only for a bridge that is linked
+7. **Also send to Telegram / Discord** (off by default): shown only for a bridge that is linked
    to you. On, each alert also goes to your own Telegram chat with her or your Discord direct
    messages, never a group, a server channel or anyone else.
 
@@ -51,16 +68,18 @@ alerts.
 
 ## What can't be watched
 
-Anything outside your workspaces (other than Sara's own log), links and files inside linked
-folders, folders, devices, and files that hold keys or Sara's own data (`.env*`, `id_*`, `*.pem`,
-`.secrets/`, `.ssh/`, `store.db`, the vault). Each check makes sure of this again, so a file that
-is swapped for a link is refused. Remote files, system journals, regex and whole folders are not
-supported.
+Anything outside your workspaces (other than Sara's own log and the folders the app on your
+computer already lets her list), links and files inside linked folders, devices, and files that
+hold keys or Sara's own data (`.env*`, `id_*`, `*.pem`, `.secrets/`, `.ssh/`, `store.db`, the
+vault). Each check makes sure of this again, so a file that is swapped for a link is refused. A
+folder watch sees only plain files directly in that folder (not subfolders, hidden or key-like
+names), at most 2,000 of them (200 on your computer). On your computer only folders can be
+watched, by name; the lines of a file there are not read. System journals are not supported.
 
 ## Who and privacy
 
 Only you, the owner. Household members, the demo, guests and other apps (the `/v1` and MCP keys)
-can't see or change watches. She has no tool to make one: she can suggest one, but you turn it
-on. Checking uses no model and costs nothing. Matched lines stay on your server: the chat card is
+can't see or change watches. She makes one only when you ask in your own chat, inside the limits
+above. Checking uses no model and costs nothing. Matched lines stay on your server: the chat card is
 an app note that the model never reads. A line reaches a model only when you ask about it, and
 only that line. With *Nothing leaves this computer* on, only local models see it.

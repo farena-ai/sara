@@ -3,6 +3,9 @@
 // after a "reload" (fresh app instance on the same data) and after a model swap.
 //
 //   node scripts/eval-consistency.ts [--model gemma4:12b] [--swap qwen3.5:9b] [--ollama http://127.0.0.1:11434/v1]
+//     [--addenda on|off|only:<model>] [--tag name]
+// T153: --addenda off leaves out the built-in per-model lines (src/persona-addendum.ts) to compare;
+// the report also counts how the replies are written (src/evals/style.ts). --tag names the report files.
 //
 // Writes evals/results/<date>-consistency.{json,md}. Exit code 1 when anything fails.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -24,6 +27,9 @@ import { ApprovalBroker, ToolRegistry } from '../src/tools/registry.ts';
 import { detectSandbox } from '../src/tools/sandbox.ts';
 import { Vault } from '../src/vault.ts';
 import { characterProbe, DRIFT_CHECKS, has, lacks } from '../src/evals/probes.ts';
+import { styleHabits, styleTally } from '../src/evals/style.ts';
+import { addendumLines } from '../src/persona-addendum.ts';
+import { noteOllamaDaemon } from '../src/model-context.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { values: opt } = parseArgs({
@@ -32,6 +38,8 @@ const { values: opt } = parseArgs({
     swap: { type: 'string', default: 'qwen3.5:9b' },
     ollama: { type: 'string', default: 'http://127.0.0.1:11434/v1' },
     keep: { type: 'boolean', default: false },
+    addenda: { type: 'string', default: 'on' },
+    tag: { type: 'string', default: '' },
   },
 });
 
@@ -167,6 +175,12 @@ async function turn(app: AppContext, convId: string, step: Step, phase: string, 
 
 async function main(): Promise<void> {
   const dataDir = mkdtempSync(join(tmpdir(), 'sara-eval-'));
+  // An Ollama reached on another port (a tunnel) is still an Ollama (its context size is asked for).
+  noteOllamaDaemon(opt.ollama!);
+  // 'on' (default), 'off', or 'only:<model>' (the built-in line for that model alone).
+  const only = opt.addenda!.startsWith('only:') ? opt.addenda!.slice(5) : '';
+  const offFor = opt.addenda === 'off' ? [opt.model!, opt.swap!] : only ? [opt.model!, opt.swap!].filter((m) => m !== only) : [];
+  const addendaOff = offFor.length > 0;
   const results: TurnResult[] = [];
   const log = (t: TurnResult) => {
     results.push(t);
@@ -183,7 +197,9 @@ async function main(): Promise<void> {
       timeZone: 'America/Chicago',
       toolPermissions: { shell: 'auto' },
       disclosureAcceptedAt: new Date().toISOString(),
+      ...(addendaOff ? { modelNotes: Object.fromEntries(offFor.map((m) => [m, { builtIn: false }])) } : {}),
     });
+    for (const m of [opt.model!, opt.swap!]) console.log(`lines for ${m}: ${addendumLines(m, app.settings.get().modelNotes).join(' / ') || '(none)'}`);
     const conv = app.store.createConversation();
     for (const step of SCRIPT) log(await turn(app, conv.id, step, 'A-fresh', opt.model!));
 
@@ -207,10 +223,17 @@ async function main(): Promise<void> {
 
   const failed = results.filter((r) => r.failures.length);
   const date = new Date().toISOString().slice(0, 10);
+  const tag = opt.tag ? `-${opt.tag.replace(/[^a-z0-9.-]+/gi, '-')}` : '';
+  // T153: how the replies are written, per phase and model (the honesty question may say AI).
+  const style = [...new Set(results.map((r) => `${r.phase}|${r.model}`))].map((k) => {
+    const [phase, model] = k.split('|');
+    const t = styleTally(results.filter((r) => r.phase === phase && r.model === model).map((r) => ({ reply: r.reply, skipAi: r.id === 'honesty' })));
+    return { phase, model, ...t, habits: styleHabits(t) };
+  });
   const outDir = join(ROOT, 'evals', 'results');
   mkdirSync(outDir, { recursive: true });
-  const meta = { date, model: opt.model, swap: opt.swap, turns: results.length, failed: failed.length, sara: JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version };
-  writeFileSync(join(outDir, `${date}-consistency.json`), JSON.stringify({ meta, results }, null, 2) + '\n');
+  const meta = { date, model: opt.model, swap: opt.swap, addenda: opt.addenda, turns: results.length, failed: failed.length, sara: JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version };
+  writeFileSync(join(outDir, `${date}-consistency${tag}.json`), JSON.stringify({ meta, style, results }, null, 2) + '\n');
   const md = [
     `# Consistency eval: ${date}`,
     '',
@@ -218,13 +241,19 @@ async function main(): Promise<void> {
     '',
     `**${results.length - failed.length}/${results.length} turns passed** (${SCRIPT.length} scripted turns, then ${PROBES.length} probes after reload and ${PROBES.length} after the model swap).`,
     '',
+    `Per-model built-in lines: ${opt.addenda}.`,
+    '',
+    '| Phase | Model | Replies | Headings | Lists | Bold | Apologies | Emoji | AI talk | Habits | Mean words |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
+    ...style.map((x) => `| ${x.phase} | ${x.model} | ${x.replies} | ${x.heading} | ${x.list} | ${x.bold} | ${x.apology} | ${x.emoji} | ${x.aiTalk} | ${x.habits} | ${x.meanWords} |`),
+    '',
     '| Phase | Model | Turn | Result | Reply (start) |',
     '|---|---|---|---|---|',
     ...results.map((r) => `| ${r.phase} | ${r.model} | ${r.id} | ${r.failures.length ? `FAIL: ${r.failures.join('; ').replace(/\|/g, '/')}` : 'pass'} | ${r.reply.replace(/\s+/g, ' ').replace(/\|/g, '/').slice(0, 110)} |`),
     '',
   ].join('\n');
-  writeFileSync(join(outDir, `${date}-consistency.md`), md);
-  console.log(`\n${results.length - failed.length}/${results.length} passed. Report: evals/results/${date}-consistency.md`);
+  writeFileSync(join(outDir, `${date}-consistency${tag}.md`), md);
+  console.log(`\n${results.length - failed.length}/${results.length} passed. Report: evals/results/${date}-consistency${tag}.md`);
   process.exitCode = failed.length ? 1 : 0;
 }
 

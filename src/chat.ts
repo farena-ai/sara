@@ -36,6 +36,7 @@ import { type VerifyDeps } from './verify-action.ts';
 import { madeDocs } from './documents/make.ts';
 import { autoChain, autoTiming, autoOn, modelStats } from './auto-route.ts';
 import { resolveRoute, routeIsLocal, routePlan, turnJob, type Job as RouteJob, type RouteFrom } from './route-resolve.ts';
+import { xmlToolCallFromText } from './text-tool-call.ts';
 import { withKeptThinking, type ChatMessage, type ChatRequest, type KeptThinking, type ImageData, type Provider, type ProviderConfig, type ToolCall, type ToolSpec } from './providers/types.ts';
 import type { UploadStore } from './uploads.ts';
 import type { BriefingWorker } from './briefing.ts';
@@ -43,8 +44,8 @@ import type { Scrapbook } from './scrapbook.ts';
 import type { LookBuilder } from './look.ts';
 import {
   CRISIS_RESOURCES,
-  CRISIS_ALREADY_SHARED_NOTE,
-  CRISIS_SYSTEM_NOTE,
+  crisisNoteFor,
+  hasCrisisNote,
   CLASSIFIER_PROMPT,
   claimJudgePrompt,
   numberedSentences,
@@ -104,10 +105,13 @@ import { debugLine } from './log.ts';
 import { webSearchOff } from './web-search-auto.ts';
 import { sharedOwnerFacts } from './recall.ts';
 import { lookFirst, lookFirstMode } from './look-first.ts';
+import { DocsFirstTurn } from './docs-first.ts';
 import { selfSearchAllowed, sourcesLine, type SelfSearchHit } from './grok-search.ts';
-import { DoneGate } from './done-gate.ts';
+import { DoneGate, turnReproNote } from './done-gate.ts';
+import { isBugFix } from './repro-criteria.ts';
 import { SpecReview, takeOverNote } from './spec-review.ts';
 import { strongReviewSet, testsInCopy } from './review-tools.ts';
+import { escalationFor } from './escalate.ts';
 import { preciseSettings } from './diagnostics.ts';
 import { scanProject } from './projectknow.ts';
 import { COMPANION_TOOLS, companionOffIn } from './companion-switch.ts';
@@ -150,7 +154,7 @@ import { readTogetherOutside, readTogetherTools } from './read-together.ts';
 import { LADDER, turnBudgetSettings, type Budget, type BudgetState, type ModelCallPlan } from './budget.ts';
 import { billingOf, findPrice, priceTable, type Billing } from './usage.ts';
 import { codingStepStop, turnBudgetWith } from './long-runs.ts';
-import { planFirstTools, planMode } from './work-plan.ts';
+import { planFirstTools, planMode, workCriteriaOf } from './work-plan.ts';
 import type { SecurityPass } from './security/pass.ts';
 import { type AdvisoryCard } from './security/advisories.ts';
 import { type FindingStore } from './security/findings.ts';
@@ -1898,11 +1902,17 @@ export function stripThinkTags(text: string): string {
 /**
  * Fred fix B: some models (beam:cloud through Ollama, small local ones) write a tool call as text.
  * When the WHOLE answer is one JSON call naming a tool offered this step ({"name", "arguments" |
- * "parameters"}, optionally in a ```json fence or <tool_call> tags), it becomes that call. Anything
- * else (prose, a tool she wasn't offered) stays her words.
+ * "parameters"}, optionally in a ```json fence or <tool_call> tags), it becomes that call. T146: so
+ * does one call in a tag form (src/text-tool-call.ts). Anything else (prose, a tool she wasn't
+ * offered) stays her words. Team helpers use it too (src/team.ts). Either way the call then goes
+ * through the same permissions and approvals as a real one.
  */
-export function toolCallFromText(text: string, offered: readonly string[]): ToolCall | undefined {
-  if (!offered.length) return undefined;
+export function toolCallFromText(text: string, offeredTools: readonly (string | ToolSpec)[]): ToolCall | undefined {
+  if (!offeredTools.length) return undefined;
+  const offered = offeredTools.map((o) => (typeof o === 'string' ? o : o.name));
+  // T146: the tag forms (<function=…>, <invoke name=…>), read with the tools' schemas.
+  const xml = xmlToolCallFromText(text, offeredTools.map((o) => (typeof o === 'string' ? { name: o, description: '', parameters: {} } : o)));
+  if (xml) return { id: `call_${randomUUID()}`, ...xml };
   let t = text.trim();
   const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(t);
   if (fenced) t = fenced[1].trim();
@@ -2422,7 +2432,9 @@ async function codingEndChecks(
   app: AppContext,
   conv: Conversation,
   o: { doneGate?: DoneGate; specReview?: SpecReview; receipts: Receipt[]; reply: string; text: string; ownerWord: string; wsDir: string; canStep: boolean; goalOrLoop: boolean; hasShell: boolean; current: { providerId: string; model: string }; sandbox: SandboxInfo; signal: AbortSignal },
-): Promise<{ note: string; notice?: ChatEvent; takeOver?: ModelChoice } | undefined> {
+): Promise<{ note?: string; notice?: ChatEvent; takeOver?: ModelChoice } | undefined> {
+  /** T137: when the turn really ends here, the done gate's quiet line (a bug reproduced first that passes now). */
+  let quiet: () => { notice: ChatEvent } | undefined = () => undefined;
   if (o.doneGate) {
     let testCommand: string | undefined;
     try {
@@ -2430,10 +2442,17 @@ async function codingEndChecks(
     } catch {
       /* no facts: only her own earlier test runs count */
     }
-    const gate = o.doneGate.note({ receipts: o.receipts, reply: o.reply, ...(testCommand ? { testCommand } : {}), ownerText: o.text, ownerName: o.ownerWord, canStep: o.canStep, goalOrLoop: o.goalOrLoop, hasShell: o.hasShell });
+    const pc = preciseSettings(app).checks;
+    const t137 = { bugFix: pc.reproFirst && isBugFix(o.text), ...(pc.criteria ? { criteria: workCriteriaOf(conv.id) } : {}) };
+    const gate = o.doneGate.note({ receipts: o.receipts, reply: o.reply, ...(testCommand ? { testCommand } : {}), ownerText: o.text, ownerName: o.ownerWord, canStep: o.canStep, goalOrLoop: o.goalOrLoop, hasShell: o.hasShell, ...t137 });
     if (gate) return { note: gate };
+    const gateNow = o.doneGate;
+    quiet = () => {
+      const n = gateNow.closing({ receipts: o.receipts, ...(testCommand ? { testCommand } : {}), bugFix: t137.bugFix });
+      return n ? { notice: n } : undefined;
+    };
   }
-  if (!o.specReview || o.specReview.done) return undefined;
+  if (!o.specReview || o.specReview.done) return quiet();
   let route: ModelChoice[] = [];
   try {
     route = resolveChain(app, { ...conv, providerId: null, model: null }, 'review');
@@ -2450,11 +2469,11 @@ async function codingEndChecks(
   // T60: the strong review (on by default): a Review model other than the coder reads with tools, then takes over.
   const checks = preciseSettings(app).checks;
   const strongMode = !checks.review && strongReviewSet(app);
-  if (strongMode && route[0] && route[0].provider.config.id === o.current.providerId && route[0].model === o.current.model) return undefined;
+  if (strongMode && route[0] && route[0].provider.config.id === o.current.providerId && route[0].model === o.current.model) return quiet();
   // T59: with the review's tools on, it reads the workspace itself and may run her tests again in a copy.
   const tools = checks.reviewTools || strongMode ? { workspaceDir: o.wsDir, sandbox: o.sandbox, signal: o.signal, ...(o.hasShell ? { runTests: testsInCopy(app.sandboxGate, o.sandbox, o.wsDir) } : {}) } : undefined;
   const found = await o.specReview.run(app, conv, { request: o.text, receipts: o.receipts, ownerName: o.ownerWord, route, readNow, canStep: o.canStep, goalOrLoop: o.goalOrLoop, ...(tools ? { tools } : {}) });
-  if (!found) return undefined;
+  if (!found) return quiet();
   // T57: with "the reviewer finishes" on, the Review model itself takes the rest of the turn (when it is
   // another model than the one that wrote the change, and allowed in this conversation).
   const usable = conv.private ? route.filter((c) => isLocalChoice(c)) : route;
@@ -2713,8 +2732,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
         yield { type: 'notice', kind: 'crisis', text: CRISIS_RESOURCES };
       } else again = true;
     }
-    safetyNotes.push(CRISIS_SYSTEM_NOTE);
-    if (again) safetyNotes.push(CRISIS_ALREADY_SHARED_NOTE);
+    // T139: the repeat wording when the lines were already given in this conversation (still in it, for one line).
+    safetyNotes.push(crisisNoteFor(again));
   }
   // 3.3.0: web search is off and he asks her to look something up: she says so (never promises to
   // look), and the chat shows one button to turn it on (in one tap with an Ollama Cloud key).
@@ -2771,8 +2790,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   if (!app.tools.get(RUN_CODE)) app.tools.add(runCodeTool(() => leanSettings(app).tools.codeMode && policy().codeModeOn));
   const checkpointExternal = external || Boolean(opts.externalApp || opts.outside || opts.clientHistory || opts.clientNote || opts.roomNote || opts.roomNow || opts.roomId !== undefined || opts.recorder);
   // R1B2: scene_canon only with a host-bound capability for an eligible owner seat; never on a crisis turn.
-  const sceneCanon = sceneDatabase && !safetyNotes.includes(CRISIS_SYSTEM_NOTE) ? sceneCanonForTurn(app, conv.id, opts, adultOn) : undefined;
-  const sceneCanonCurrent = () => Boolean(sceneCanon && sceneDatabase && store.db === sceneDatabase && app.store.db === sceneDatabase && !safetyNotes.includes(CRISIS_SYSTEM_NOTE) && sceneCanon.current());
+  const sceneCanon = sceneDatabase && !hasCrisisNote(safetyNotes) ? sceneCanonForTurn(app, conv.id, opts, adultOn) : undefined;
+  const sceneCanonCurrent = () => Boolean(sceneCanon && sceneDatabase && store.db === sceneDatabase && app.store.db === sceneDatabase && !hasCrisisNote(safetyNotes) && sceneCanon.current());
   // Phase 98 (ST3, STAPLES §6.4): plugins see only the owner's own turns (never private, partner,
   // group, imported, adult-channel, other apps', replayed or eval turns), and their tools are only
   // offered there.
@@ -2955,12 +2974,18 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   const checks = checksAllowed(app, conv, { replay: Boolean(opts.replay), external: external || Boolean(opts.externalApp) || Boolean(opts.outside), group: Boolean(opts.group), tools: tools.length }) && !opts.noTools ? new TurnChecks(app, conv, wsDir, sandbox) : undefined;
   // G18: the project's own commands (after edits, before commits, when she's done); undefined for most chats.
   const projectHooks = opts.noTools ? undefined : projectHooksFor(app, conv, { replay: Boolean(opts.replay), external: external || Boolean(opts.externalApp) || Boolean(opts.outside), group: Boolean(opts.group), tools: tools.length });
+  // T141: library facts (installed versions, real signatures) after a write that uses a package (src/docs-first.ts).
+  const docsFirst = !opts.noTools && !opts.replay && tools.length && preciseSettings(app).checks.docsFirst ? new DocsFirstTurn(wsDir) : undefined;
   /** Phase 120 (§4.7): the nudge's note for the next step (never stored). */
   let checkNote: string | undefined;
   // T55: in a coding conversation the turn does not end on files changed after the last test run.
   const doneGate = conv.mode === 'coding' && !opts.replay && !opts.group && !conv.partner && preciseSettings(app).checks.doneGate ? new DoneGate() : undefined;
+  // T137: a bug fix in a project with tests: reproduce it first (a short note on each step, src/repro-criteria.ts).
+  const reproStep = doneGate && preciseSettings(app).checks.reproFirst && planMode(conv, opts) !== 'first' ? turnReproNote(text, wsDir, ownerWord) : undefined;
   // T56: once a turn, the Review model reads her change against what was asked (src/spec-review.ts).
   const specReview = app.codeReview && conv.mode === 'coding' && !opts.replay && !opts.group && !conv.partner && (preciseSettings(app).checks.review || strongReviewSet(app)) ? new SpecReview() : undefined;
+  // T136: the same check failed 3 times in a row: the Review model takes the next try (src/escalate.ts).
+  const escalation = escalationFor(app, conv, opts, guard.blockedList().length);
   /** Fred fix B: an answer with no words (reasoning only, think tags only) gets one more go, without thinking. */
   const empty: EmptyState = { retried: false, rescued: false, thinkOffNext: false };
   /** Z5: what a model thought before a step's tool calls, handed back to that model with the results (this turn only, never stored). */
@@ -2997,7 +3022,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   for (let step = 0; step < maxSteps; step++) {
     // EC21: the tools a run_code script may call in this step (the ones offered to the model now).
     let codeNames: string[] = [];
-    let offeredNames: string[] = [];
+    let offeredSpecs: ToolSpec[] = [];
     try { currentScope(); } catch (err) {
       if (!(err instanceof ToolAdmissionError)) throw err;
       yield { type: 'error', message: signal.aborted ? 'Stopped.' : err.message };
@@ -3020,7 +3045,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     const bySkill = yield* skillModelStep(app, conv, skillTurn, turnSkills, { provider, model, chain, ci });
     if (bySkill) ({ provider, model, chain, ci } = bySkill);
     // C1: her instructions for this step (stepSystem in src/turn-context.ts).
-    const system = stepSystem(app, conv, opts, { s, now, safetyNotes, tools, turnTools, workNow, projectText, recipesText, skillsCatalog, injection: cx.injection, peopleText, memCfg, lastTime, recalled, libraryText, innerState, gapHours, peopleGate, appSafe, nudge, adultOn, pickupNote, mentionText, text, replaySystem });
+    const system = stepSystem(app, conv, opts, { s, now, safetyNotes, tools, turnTools, workNow, projectText, recipesText, skillsCatalog, injection: cx.injection, peopleText, memCfg, lastTime, recalled, libraryText, innerState, gapHours, peopleGate, appSafe, nudge, adultOn, pickupNote, mentionText, text, replaySystem, model });
     // 3.4.3: the talking model can't see this turn's photos: a model the owner set up that can reads
     // them into text first (the owner is told which); with none, she is told plainly they didn't reach her.
     const turnPhotoIds = Array.isArray(userMsg?.meta?.images) ? (userMsg.meta.images as string[]) : [];
@@ -3037,7 +3062,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     // 3.4.1: a fallback model that holds less than the turn's model gets a shorter history.
     const stepBudget = ci === 0 ? budget : Math.min(budget, Math.round(budgetOf({ provider, model }).chars * (saver.on ? SAVER.historyShare : 1)));
     // C1: the step's context after the history (src/turn-context.ts); `ctx.fresh()` builds the history again before the call.
-    const made = yield* stepContext(cx, { app, store, conv, opts, userMsg, s, step, system, provider, model, stepBudget, budget, canSee: () => sees(provider, model), refsText, clock: turnClock, wsDir, checkpointExternal, lookNote, tools, turnPhotoIds, privateVisionOff, correction, contradictNotes, steerNotes, guardNotes, saverOn: saver.on, checkNote, pluginNotes });
+    const made = yield* stepContext(cx, { app, store, conv, opts, userMsg, s, step, system, provider, model, stepBudget, budget, canSee: () => sees(provider, model), refsText, clock: turnClock, wsDir, checkpointExternal, lookNote, tools, turnPhotoIds, privateVisionOff, correction, contradictNotes, steerNotes, guardNotes, saverOn: saver.on, checkNote, pluginNotes, codingNote: reproStep });
     const { ctx } = made;
     const { messages } = ctx;
     tools = made.tools;
@@ -3109,7 +3134,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     narrowSessionTools();
     // R1B1: fresh shared-scene canon after the gate; left out on crisis turns (she steps out of the story).
     sceneTag = undefined;
-    if (sceneDatabase && store.db === sceneDatabase && !safetyNotes.includes(CRISIS_SYSTEM_NOTE)) {
+    if (sceneDatabase && store.db === sceneDatabase && !hasCrisisNote(safetyNotes)) {
       const block = sceneContextForTurn(app, conv.id, opts, adultOn);
       const bound = block ? sceneSeatFor(app, store.getConversation(conv.id) ?? conv, opts) : undefined;
       if (block && bound) {
@@ -3165,7 +3190,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       codeNames = baseSpecs.map((sp) => sp.name).filter((n) => n !== FIND_TOOLS);
       const codeOffered = tools.some((t) => t.spec.name === RUN_CODE) && codeModeOffer({ on: true, mode: conv.mode === 'coding' || isWorkChannel(conv.channel) ? 'coding' : 'chat', callsThisTurn, partner: Boolean(conv.partner), group: Boolean(opts.group) });
       const offered = codeOffered ? [...baseSpecs, runCodeSpec(baseSpecs.filter((sp) => sp.name !== FIND_TOOLS))] : baseSpecs;
-      offeredNames = offered.map((sp) => sp.name);
+      offeredSpecs = offered;
       debugLine(app.log, () => `turn ${conv.id.slice(0, 8)}: step ${step + 1}, ${p.config.label} (${m}): ${offered.length} tools offered of ${tools.length} eligible (lean ${turnTools.lean ? 'on' : 'off'}${codeOffered ? ', run_code' : ''}), ${messages.length} messages`);
       providerStarted = true;
       const outMax = saver.on ? Math.min(callMax ?? SAVER.replyTokens, SAVER.replyTokens) : callMax;
@@ -3209,7 +3234,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       shownChanged = true;
     }
     if (!calls.length && reply) {
-      const asCall = toolCallFromText(reply, offeredNames);
+      const asCall = toolCallFromText(reply, offeredSpecs);
       if (asCall) {
         calls.push(asCall);
         reply = '';
@@ -3298,8 +3323,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
         }
         // T55/T56: untested changes, then the review of her change (codingEndChecks below): one more step each.
         const end = await codingEndChecks(app, conv, { doneGate, specReview, receipts, reply, text, ownerWord, wsDir, canStep: step < maxSteps - 1 && !meter?.final && stage !== 'summarize-stop' && stage !== 'reached', goalOrLoop: Boolean(opts.persist), hasShell: tools.some((t) => t.spec.name === 'shell'), current: { providerId: provider.config.id, model }, sandbox, signal });
-        if (end) {
-          if (end.notice) yield end.notice;
+        if (end?.notice) yield end.notice;
+        if (end?.note) {
           checkNote = end.note;
           if (end.takeOver) ({ provider, model, chain, ci } = takeOverChain(chain, ci, end.takeOver));
           continue;
@@ -3386,6 +3411,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       get turnContradictions() { return turnContradictions; },
       get checks() { return checks; },
       get projectHooks() { return projectHooks; },
+      get docsFirst() { return docsFirst; },
       get projectRefDue() { return cx.projectRefDue; }, set projectRefDue(v) { cx.projectRefDue = v; },
       get describeImage() { return describeImage; },
       get screenModel() { return screenModel; },
@@ -3439,6 +3465,12 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     const doneNote = projectHooks?.doneStep(receipts, ownerWord);
     if (doneNote === '') break;
     if (doneNote) checkNote = doneNote;
+    const handoff = escalation?.after(app, conv, { receipts, blocked: guard.blockedList(), current: { providerId: provider.config.id, model }, ownerName: ownerWord });
+    if (handoff) {
+      yield handoff.notice;
+      checkNote = checkNote ? `${checkNote}\n${handoff.note}` : handoff.note;
+      ({ provider, model, chain, ci } = takeOverChain(chain, ci, handoff.to));
+    }
     if (asked) {
       const shown = choiceText(asked, (s) => trOwner(s, app.settings.get()));
       lastAssistantId = addAssistantMessage(shown, { model, provider: provider.config.label, choice: asked }).id;

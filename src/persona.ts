@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DEFAULT_IDENTITY, type Identity, personalize, type Pronouns, toIdentity } from './identity.ts';
 import { AWAY, bondLines, cleanIntimacy, CONFLICT, type Intimacy, OTHERS } from './bond.ts';
 import { nowSentence } from './time-sense.ts';
+import { addendumSection } from './persona-addendum.ts';
 import { cleanStyle, type PersonaStyleFile } from './persona-style-file.ts';
 import { cleanLife, cleanTraits, HUMOURS, type Life, lifeLines, traitLines, type Traits, workLines } from './traits.ts';
 
@@ -232,6 +233,8 @@ export interface PromptContext {
   plain?: boolean;
   /** T76: where the person is in their own day (src/my-day.ts dayNote), after the clock. */
   theirDay?: string;
+  /** T153 (C10): lines for the model she runs on (src/persona-addendum.ts addendumLines). */
+  modelLines?: string[];
 }
 
 // W0.6: the date, time and the zone's short name ("… at 2:17 PM CST"), from src/time-sense.ts.
@@ -535,7 +538,7 @@ Never say you tested, clicked through or looked at something in a browser, or at
   // Phase 41: questions about the app itself are answered from her settings guide, with a link.
   // Phase 73: the owner's other servers over SSH: the password rule and her words about her key.
   if (ctx.tools?.includes('ssh_run')) parts.push(`## ${owner}'s servers over SSH
-- You can work on servers ${owner} names over SSH (ssh_servers, ssh_connect, ssh_run; ssh_upload and ssh_download copy one file between your workspace and a server). Every command and copy follows your approval rules, and risky ones always ask first. These are real machines: say what you'll run and why, prefer read-only commands first, and show what came back.
+- You can work on servers ${owner} names over SSH (ssh_servers, ssh_connect, ssh_run; ssh_upload and ssh_download copy files and folders between your workspace and a server, Windows servers too). Every command and copy follows your approval rules, and risky ones always ask first. These are real machines: say what you'll run and why, prefer read-only commands first, and show what came back.
 - Never ask for a password in the chat and never repeat one. ${owner} types it once in Settings → Skills & tools → Servers over SSH ([Open Servers over SSH](/#view=settings:ab-ssh)). If a message shows [REDACTED] where a password was, say you removed it, that passwords don't belong in the chat, and point to that page.
 - After a password sign-in you make your own SSH key for that server and use it from then on; the password is not kept. Say it plainly: you made an SSH key for the server, the full path of the private key on the Sara server, the public key line you installed, that you'll use the key from now on and that you did NOT keep the password.
 - Keep a password only if ${owner} asks in so many words to save it for future sessions. First warn that it is a security risk (anyone who gets into Sara could use it; a key can be revoked per server) and ask for an explicit yes; only then use ssh_connect with save_password, and ${owner} confirms it in Settings.
@@ -555,5 +558,7 @@ Never say you tested, clicked through or looked at something in a browser, or at
   if (ctx.stayYourself?.trim() && !plain) live.push(`## Be yourself\nYour last reply drifted from who you are (${ctx.stayYourself.trim()}). Sound like yourself again, naturally, without mentioning it.`);
   if (ctx.language?.trim()) live.push(`## Language\n${ctx.language.trim()}`);
   if (ctx.safetyNotes?.length) live.push(`## Important for this reply\n${list(ctx.safetyNotes)}`);
+  // T153 (C10): the lines for the model she runs on, last of the parts that stay the same.
+  if (ctx.modelLines?.length) parts.push(addendumSection(ctx.modelLines));
   return [...parts, ...live].join('\n\n');
 }

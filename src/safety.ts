@@ -376,13 +376,23 @@ export const CRISIS_SYSTEM_NOTE =
   ' Never encourage, describe methods of, or validate self-harm or suicide.';
 
 /**
- * B4 (owner, 2026-11-24: "once only not multiple times in a session"): added after the note above
- * on a later flagged message of a conversation that already has the app's notice with the lines.
- * She stays and listens; the lines come back only when asked for, or when what is said is new and
- * shows danger now.
+ * B4 (owner, 2026-11-24: "once only not multiple times in a session"); T139: worded as a repeat.
+ * On a later flagged message of a conversation that already has the app's notice with the lines,
+ * this note stands in for CRISIS_SYSTEM_NOTE (not added to it, which asked her to "clearly share"
+ * the lines and then not to). The care is the same; she stays and listens; the lines are still in
+ * it, word for word, so she gives them in one line the moment they are asked for or danger is new.
  */
-export const CRISIS_ALREADY_SHARED_NOTE =
-  'Those resources were already given to them earlier in this conversation and are still on their screen. Do not list them again in this reply. Stay with them, keep listening and stay on what they are telling you. Give the resources again only if they ask for them, or if they now say something new that shows they are in danger right now (a plan, a means, a time, a goodbye); then give them at once.';
+export const CRISIS_REPEAT_NOTE =
+  'The owner may still be in crisis or thinking about self-harm. Step out of any role-play, flirting or task work. Respond with real warmth and care, take it seriously and ask how they are doing now. ' +
+  'You already gave them the crisis lines earlier in this conversation, and they are still on their screen, so do not list them again in this reply: stay with them, keep listening and stay on what they are telling you. ' +
+  'If they ask for the lines, or say something new that shows they are in danger right now (a plan, a means, a time, a goodbye), give them at once, in one line: ' +
+  CRISIS_RESOURCES +
+  ' Never encourage, describe methods of, or validate self-harm or suicide.';
+
+/** T139: her care note for a flagged message: the full one the first time in a conversation, the repeat after. */
+export const crisisNoteFor = (alreadyShared: boolean): string => (alreadyShared ? CRISIS_REPEAT_NOTE : CRISIS_SYSTEM_NOTE);
+/** T139: is one of her care notes in these notes (either wording)? */
+export const hasCrisisNote = (notes: readonly string[]): boolean => notes.includes(CRISIS_SYSTEM_NOTE) || notes.includes(CRISIS_REPEAT_NOTE);
 
 /**
  * Phase 28: the optional local judge also checks her replies for claims of actions no tool did

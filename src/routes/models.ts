@@ -2,6 +2,7 @@
 // Moved from src/server.ts unchanged (wave 3); shared state comes from the RouteCtx (src/routes/context.ts).
 import { hardTalkCheck } from '../model-checkup.ts';
 import { checkupPlan, checkupRunner } from '../model-checkup-full.ts';
+import { mergeModelNote, noteView } from '../persona-addendum.ts';
 import { forgetModelTestResults } from '../model-tests.ts';
 import { policy } from '../policy-profile.ts';
 import { APNS_VAULT } from '../apns.ts';
@@ -33,7 +34,7 @@ import { AUTO_JOBS, autoChain, autoOn, newInstallAuto } from '../auto-route.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 import { ReplayError } from '../replay.ts';
 import { autoWebSearch } from '../web-search-auto.ts';
-import { meaningAdoptNote, meaningTooSlow } from '../meaning-auto.ts';
+import { meaningAdoptNote, meaningSlowModels, meaningTooSlow } from '../meaning-auto.ts';
 
 /**
  * 3.0.3: a provider that is the default but has no default model (it just became the default: the
@@ -243,7 +244,7 @@ export function createModelsRoutes(ctx: RouteCtx): RouteHandler {
       if (b === 'recommended' && method === 'GET') {
         const [hw, ollama] = await Promise.all([firstTenDeps.hardware(), firstTenDeps.ollama(root)]);
         const rc = recheckOf(app).view();
-        return send(res, 200, { version: FREE_MODELS.version, updated: FREE_MODELS.updated, hardware: hw, ollama: { found: ollama.found }, jobs: recommendations(hw, ollama, rc.results), recheck: rc, pull: puller.status() ?? null, privateLocal: privateLocalOn() && !localAllowed('model-downloads') });
+        return send(res, 200, { version: FREE_MODELS.version, updated: FREE_MODELS.updated, hardware: hw, ollama: { found: ollama.found }, jobs: recommendations(hw, ollama, rc.results, FREE_MODELS, meaningSlowModels(app)), recheck: rc, pull: puller.status() ?? null, privateLocal: privateLocalOn() && !localAllowed('model-downloads') });
       }
       if (b === 'recheck' && method === 'GET') return send(res, 200, recheckOf(app).view());
       if (opts.demo && method !== 'GET') throw new HttpError(403, 'Not available in the demo.');
@@ -353,6 +354,26 @@ export function createModelsRoutes(ctx: RouteCtx): RouteHandler {
         const model = String(body.model ?? '').trim();
         if (!pid || !model) throw new HttpError(400, 'Choose a provider and a model first.');
         return send(res, 200, await hardTalkCheck(app, pid, model));
+      }
+      // T153 (C10): her line for one model (src/persona-addendum.ts). GET shows it, PUT changes it.
+      if (b === 'persona-line' && !c) {
+        if (method === 'GET') {
+          const model = (new URL(req.url ?? '/', 'http://x').searchParams.get('model') ?? '').trim();
+          if (!model) throw new HttpError(400, 'Pick a model first.');
+          return send(res, 200, noteView(model, app.settings.get().modelNotes));
+        }
+        if (method === 'PUT') {
+          const body = await readJson(req);
+          const model = typeof body.model === 'string' ? body.model.trim() : body.model;
+          let notes;
+          try {
+            notes = mergeModelNote(app.settings.get().modelNotes, model, { text: body.text, builtIn: body.builtIn });
+          } catch (err) {
+            throw new HttpError(400, (err as Error).message);
+          }
+          app.settings.update({ modelNotes: notes });
+          return send(res, 200, noteView(model as string, notes));
+        }
       }
       // T96 (F2): the model check-up (src/model-checkup-full.ts). GET: what a check-up of a model would
       // ask (no call is made) and the kept results; POST starts one (only from the button); stop; forget.

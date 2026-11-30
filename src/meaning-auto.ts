@@ -15,7 +15,7 @@
 // answers in time is taken; if none does, none is, and why is kept for Settings.
 import type { AppContext } from './chat.ts';
 import { vaultKeyFor } from './chat.ts';
-import { embedPace, embedTarget, type EmbedTarget, embedTexts } from './embeddings.ts';
+import { cpuCapable, embedOnCpuMode, embedPace, embedTarget, type EmbedTarget, embedTexts, PACE, restEmbedPace } from './embeddings.ts';
 import { isCloudModelName } from './model-names.ts';
 import type { ProviderConfig } from './providers/types.ts';
 
@@ -91,14 +91,66 @@ const notes = new WeakMap<object, AdoptNote>();
 /** Timing now (it can take minutes on a slow computer): a second ask waits for the next round. */
 const timing = new WeakSet<object>();
 
-/** The Meaning search model is too slow for this computer: its index rests, or the last index call said so. */
+/**
+ * The Meaning search model is too slow for this computer: its index rests, or the last index call said so.
+ * T139: or it was found too slow before a restart and has not managed a call since (`meaningSlow.rest`).
+ */
 export function meaningTooSlow(app: AppContext): boolean {
   const t = embedTarget(app);
-  return Boolean(t && (embedPace(t).resting || /too slow on this computer/.test(app.vectors?.lastError ?? '')));
+  if (!t) return false;
+  return embedPace(t).resting || /too slow on this computer/.test(app.vectors?.lastError ?? '') || app.settings.get().meaningSlow?.rest?.model === t.model;
 }
 
+/** Why nothing was adopted the last time; T139: kept in settings, so a restart neither forgets it nor times again at once. */
 export function meaningAdoptNote(app: Pick<AppContext, 'settings'>): AdoptNote | undefined {
-  return notes.get(app.settings);
+  let n = notes.get(app.settings);
+  const kept = n ? undefined : app.settings.get().meaningSlow?.tried;
+  if (kept && Array.isArray(kept.tooSlow) && typeof kept.key === 'string' && Number.isFinite(kept.at)) notes.set(app.settings, (n = kept));
+  return n;
+}
+
+function keepTried(app: Pick<AppContext, 'settings'>, tried: AdoptNote | undefined): void {
+  const ms = app.settings.get().meaningSlow;
+  if (!tried && !ms?.tried) return;
+  const { tried: _old, ...rest } = ms ?? {};
+  const next = { ...rest, ...(tried ? { tried } : {}) };
+  app.settings.update({ meaningSlow: Object.keys(next).length ? next : undefined });
+}
+
+/**
+ * T139: after each background index round. The model of the Meaning search job started resting
+ * (too slow even for one note): that is written down, so after a restart Settings says so at once
+ * and the index waits out the rest instead of loading the model again. A round that made vectors
+ * clears it. Writes only when it changes.
+ */
+export function keepMeaningPace(app: AppContext, indexed: number, now: () => number = Date.now): void {
+  const t = embedTarget(app);
+  const ms = app.settings.get().meaningSlow;
+  const mark = ms?.rest;
+  let rest = mark;
+  if (!t) rest = undefined;
+  else if (embedPace(t).resting) rest = mark?.model === t.model ? mark : { model: t.model, at: now() };
+  else if (indexed > 0 || (mark && mark.model !== t.model)) rest = undefined;
+  if (rest === mark) return;
+  const { rest: _old, ...others } = ms ?? {};
+  const next = { ...others, ...(rest ? { rest } : {}) };
+  app.settings.update({ meaningSlow: Object.keys(next).length ? next : undefined });
+}
+
+/** T139: embedding models found too slow on this computer (timed before adopting, or resting since): not offered again for download. */
+export function meaningSlowModels(app: Pick<AppContext, 'settings'>): string[] {
+  const rest = app.settings.get().meaningSlow?.rest?.model;
+  return [...new Set([...(meaningAdoptNote(app)?.tooSlow ?? []), ...(rest ? [rest] : [])])];
+}
+
+/** T139: at start-up, a rest that was still running before the restart goes on (the model is not loaded again until it ends). */
+export function restoreMeaningPace(app: AppContext, now: () => number = Date.now): void {
+  const t = embedTarget(app);
+  const mark = app.settings.get().meaningSlow?.rest;
+  if (!t || !mark || mark.model !== t.model) return;
+  const until = mark.at + PACE.restMs;
+  // Wall-clock time, like the pace itself (src/embeddings.ts).
+  if (until > now()) restEmbedPace(t, until);
 }
 
 /** One warm-up call, then one timed call: its time in ms, or null when it failed or ran out of time. */
@@ -130,7 +182,7 @@ export async function adoptMeaningSearchTimed(
   const lists = providers.map((p) => ({ p, models: embedCandidates(modelsOf(p.id)) })).filter((x) => x.models.length);
   if (!lists.length) return undefined;
   const key = lists.map((x) => `${x.p.id}:${x.models.join(',')}`).join('|');
-  const last = notes.get(app.settings);
+  const last = meaningAdoptNote(app);
   if ((last && last.key === key && now() - last.at < ADOPT_PACE.retryMs) || timing.has(app.settings)) return undefined;
   timing.add(app.settings);
   try {
@@ -138,15 +190,20 @@ export async function adoptMeaningSearchTimed(
     for (const { p, models } of lists) {
       for (const model of models) {
         const target: EmbedTarget = { config: p, key: app.vault.get(vaultKeyFor(p.id)) ?? undefined, model };
+        // T139 (C8): timed where it will run: on the processor when the owner chose that.
+        if (embedOnCpuMode(app.settings.get()) === 'on' && cpuCapable(target)) target.cpu = true;
         if ((await timeEmbed(target, opts.embed, now)) !== null) {
           notes.delete(app.settings);
+          keepTried(app, undefined);
           // The owner may have set it by hand while this was timing.
           return adoptable(app) ? adopt(app, { providerId: p.id, model }) : undefined;
         }
         tooSlow.push(model);
       }
     }
-    notes.set(app.settings, { at: now(), tooSlow, key });
+    const note = { at: now(), tooSlow, key };
+    notes.set(app.settings, note);
+    keepTried(app, note);
     return undefined;
   } finally {
     timing.delete(app.settings);

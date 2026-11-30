@@ -469,6 +469,121 @@ export class MomentsStore {
     return Number(this.db.prepare('DELETE FROM moment_album_items WHERE album_id = ? AND moment_id = ?').run(a, momentId).changes) > 0;
   }
 
+  /**
+   * T154: brings the album back from a JSON export (src/export.ts). A photo comes back only with its
+   * message (imported in the same file, ids remapped) and only when that message still shows the
+   * photo; an item from a chat that was already here is matched to the one already in the album
+   * (for album membership), never added twice. Removed items stay removed, captions are kept
+   * (nothing is captioned again), adults-only stays adults-only, and a caption the minors block
+   * stops is dropped. Pinned words come back without their scrapbook link (the scrapbook is not
+   * in the file). Her own albums join one with the same name. Returns how many items were added.
+   */
+  importRows(
+    data: { items?: unknown; albums?: unknown; albumItems?: unknown },
+    map: { message: (oldId: number) => number | null; imported: (convId: string) => boolean; here: (convId: string) => { channel: string } | undefined },
+  ): number {
+    const rows = (x: unknown): Row[] => (Array.isArray(x) ? x.filter((r): r is Row => Boolean(r) && typeof r === 'object' && !Array.isArray(r)) : []);
+    const flag = (x: unknown) => (Number(x ?? 0) ? 1 : 0);
+    const when = (x: unknown) => (typeof x === 'string' && !Number.isNaN(Date.parse(x)) ? x : null);
+    const now = this.#now().toISOString();
+    const idMap = new Map<number, number>();
+    const hidden = new Set<number>();
+    let added = 0;
+    const insert = this.db.prepare(
+      `INSERT INTO moments (kind, image, conversation_id, message_id, scrap_id, source, pinned, hand, hidden, caption, caption_state, text, place, outfit, us, adult, backfill, taken_at, added_at)
+       VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?) ON CONFLICT DO NOTHING`,
+    );
+    for (const it of rows(data.items)) {
+      const oldId = Number(it.id);
+      const kind = it.kind === 'moment' ? 'moment' : 'photo';
+      const image = typeof it.image === 'string' && IMG_RE.test(it.image) ? it.image : null;
+      if (kind === 'photo' && !image) continue;
+      const text = String(it.text ?? '').slice(0, 1000);
+      const takenAt = when(it.taken_at);
+      if (!takenAt) continue;
+      const conv = it.conversation_id === null || it.conversation_id === undefined || it.conversation_id === '' ? null : String(it.conversation_id);
+      const find = (convId: string | null, messageId: number | null) =>
+        (image
+          ? messageId !== null
+            ? this.db.prepare('SELECT id FROM moments WHERE message_id = ? AND image = ?').get(messageId, image)
+            : this.db.prepare('SELECT id FROM moments WHERE conversation_id IS ? AND image = ? ORDER BY id LIMIT 1').get(convId, image)
+          :this.db.prepare("SELECT id FROM moments WHERE kind = 'moment' AND image IS NULL AND conversation_id IS ? AND text = ? AND taken_at = ? ORDER BY id LIMIT 1").get(convId, text, takenAt)) as Row | undefined;
+      if (conv && !map.imported(conv)) {
+        // Its chat was already here (skipped by the import): the album has it already, or it was never eligible.
+        const same = map.here(conv) ? find(conv, null) : undefined;
+        if (same) idMap.set(oldId, Number(same.id));
+        continue;
+      }
+      const msgId = it.message_id === null || it.message_id === undefined ? null : map.message(Number(it.message_id));
+      if (kind === 'photo') {
+        if (msgId === null) continue;
+        const m = this.db.prepare('SELECT meta FROM messages WHERE id = ?').get(msgId) as Row | undefined;
+        if (!m || !imagesOf(m.meta).includes(image!)) continue;
+      }
+      const channel = conv ? (map.here(conv)?.channel ?? '') : '';
+      let caption = String(it.caption ?? '').slice(0, MAX_CAPTION);
+      let state = String(it.caption_state ?? 'none');
+      if (!['pending', 'done', 'edited', 'failed', 'blocked', 'none'].includes(state)) state = caption ? 'done' : 'none';
+      // The minors block applies to every caption, imported ones too.
+      if (caption && detectMinorSexualContent(caption)) {
+        caption = '';
+        state = 'blocked';
+      }
+      const adult = flag(it.adult) || /-nsfw$/.test(channel) || detectExplicit(text) || (caption ? detectExplicit(caption) : false) ? 1 : 0;
+      const isHidden = flag(it.hidden);
+      const r = insert.run(
+        kind,
+        image,
+        conv,
+        msgId,
+        it.source === 'sara' ? 'sara' : 'owner',
+        flag(it.pinned),
+        flag(it.hand),
+        isHidden,
+        caption,
+        state,
+        text,
+        String(it.place ?? '').slice(0, 80),
+        String(it.outfit ?? '').slice(0, 120),
+        flag(it.us),
+        adult,
+        takenAt,
+        when(it.added_at) ?? now,
+      );
+      const newId = Number(r.changes) ? Number(r.lastInsertRowid) : Number(find(conv, msgId)?.id ?? 0);
+      if (Number(r.changes)) added++;
+      if (newId) idMap.set(oldId, newId);
+      if (newId && isHidden) hidden.add(newId);
+    }
+    // Her own albums (the automatic ones are worked out, not stored): one with the same name is used.
+    const albumMap = new Map<number, number>();
+    const covers: [number, unknown][] = [];
+    for (const a of rows(data.albums)) {
+      const name = cleanName(String(a.name ?? ''));
+      if (!name) continue;
+      const same = this.db.prepare('SELECT id FROM moment_albums WHERE name = ? ORDER BY id LIMIT 1').get(name) as Row | undefined;
+      if (same) {
+        albumMap.set(Number(a.id), Number(same.id));
+        continue;
+      }
+      if (Number((this.db.prepare('SELECT COUNT(*) AS n FROM moment_albums').get() as Row).n) >= 100) continue;
+      const id = Number(this.db.prepare('INSERT INTO moment_albums (name, created_at) VALUES (?, ?)').run(name, when(a.created_at) ?? now).lastInsertRowid);
+      albumMap.set(Number(a.id), id);
+      covers.push([id, a.cover]);
+    }
+    for (const ai of rows(data.albumItems)) {
+      const album = albumMap.get(Number(ai.album_id));
+      const moment = idMap.get(Number(ai.moment_id));
+      if (!album || !moment || hidden.has(moment)) continue;
+      this.db.prepare('INSERT INTO moment_album_items (album_id, moment_id, added_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').run(album, moment, when(ai.added_at) ?? now);
+    }
+    for (const [id, cover] of covers) {
+      const c = cover === null || cover === undefined ? undefined : idMap.get(Number(cover));
+      if (c) this.db.prepare('UPDATE moment_albums SET cover = ? WHERE id = ?').run(c, id);
+    }
+    return added;
+  }
+
   /** Albums of the owner's that hold an item. */
   albumsOf(momentId: number): string[] {
     return (this.db.prepare('SELECT album_id FROM moment_album_items WHERE moment_id = ?').all(momentId) as Row[]).map((r) => String(r.album_id));

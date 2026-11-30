@@ -10,6 +10,7 @@ import { OwnerAuth } from '../src/auth.ts';
 import { JobManager } from '../src/jobs.ts';
 import { ownsPort, parseLsof, parseNetstat, parseProcNet, treeListensOn } from '../src/ports.ts';
 import { cleanStartPath, portsInOutput, PreviewError, PreviewManager, previewUrl, rewriteCss, rewriteHtml, rewriteLocation, safeTarget, type PreviewJobs } from '../src/preview.ts';
+import { socketShim } from '../src/preview-ws.ts';
 import { createSaraServer } from '../src/server.ts';
 import { workspaceDir } from '../src/tools/workspace.ts';
 import { listen, makeApp, readBody, ROOT, tempDir } from './helpers.ts';
@@ -168,15 +169,18 @@ test('HTML gets a <base href> and root-relative links under the preview; CSS too
   assert.match(html, new RegExp(`url\\(${b}bg.png\\)`));
   assert.match(html, /href="next.html"/, 'relative links stay relative');
   assert.match(html, /href="\/\/cdn.example\/x.js"/, 'protocol-relative addresses are not prefixed');
-  assert.doesNotMatch(html, /<script/i, 'nothing is injected but the base');
+  // T143: nothing is injected but the base and the hot-reload socket shim.
+  assert.equal(html.match(/<script/gi)?.length, 1);
+  assert.ok(html.includes(`<head><base href="${b}">${socketShim(b)}`));
   const css = (await raw(`${b}style.css`)).body;
   assert.match(css, new RegExp(`url\\("${b}img.png"\\)`));
   assert.match(css, new RegExp(`@import "${b}more.css"`));
   assert.match(css, /url\(\/\/cdn.example/);
   // Unit level: pages without <head>, with their own <base>.
-  assert.equal(rewriteHtml('<p>x</p>', '/preview/t/'), '<base href="/preview/t/"><p>x</p>');
-  assert.equal(rewriteHtml('<html><body></body></html>', '/b/'), '<html><head><base href="/b/"></head><body></body></html>');
-  assert.equal(rewriteHtml('<head><base href="/"></head>', '/b/'), '<head><base href="/b/"></head>');
+  const noShim = (html: string, b: string) => html.replace(socketShim(b), '');
+  assert.equal(noShim(rewriteHtml('<p>x</p>', '/preview/t/'), '/preview/t/'), '<base href="/preview/t/"><p>x</p>');
+  assert.equal(noShim(rewriteHtml('<html><body></body></html>', '/b/'), '/b/'), '<html><head><base href="/b/"></head><body></body></html>');
+  assert.equal(noShim(rewriteHtml('<head><base href="/"></head>', '/b/'), '/b/'), '<head><base href="/b/"></head>');
   assert.equal(rewriteCss('a{b:url(/x)}', '/b/'), 'a{b:url(/b/x)}');
 });
 
@@ -269,7 +273,7 @@ test('no path traversal, backslashes or absolute addresses; the app only ever ge
   assert.equal(cleanStartPath('about.html'), '/about.html');
 });
 
-test('requests are rebuilt: exact length for chunked bodies, body cap, CORS preflight answered here, no WebSocket', async () => {
+test('requests are rebuilt: exact length for chunked bodies, body cap, CORS preflight answered here', async () => {
   const t = await open();
   // A chunked upload arrives at the app with a Content-Length and no Transfer-Encoding.
   const u = new URL(base);
@@ -295,15 +299,7 @@ test('requests are rebuilt: exact length for chunked bodies, body cap, CORS pref
   const pre = await raw(`/preview/${t}/api`, { method: 'OPTIONS', headers: { origin: 'null', 'access-control-request-method': 'POST' } });
   assert.equal(pre.status, 204);
   assert.equal(pre.headers['access-control-allow-origin'], '*');
-  // WebSocket (hot reload) upgrades are refused.
-  const s = connect(Number(u.port), '127.0.0.1');
-  const reply = await new Promise<string>((resolve) => {
-    let got = '';
-    s.on('data', (d) => (got += d.toString()));
-    s.on('close', () => resolve(got));
-    s.write(`GET /preview/${t}/ HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n`);
-  });
-  assert.match(reply, /^HTTP\/1.1 404/);
+  // WebSocket upgrades (hot reload): test/t143-preview-ws.test.ts.
 });
 
 test('owner-only preview API: list, open for a job port, close', async () => {

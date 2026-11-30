@@ -1,12 +1,16 @@
 // A1 (docs/ops/A1_AVATAR_DESIGN.md): Settings → Appearance → Her picture, the two extra rows. "A 3D
 // model (.vrm)": choose a file (checked, kept in this browser), see its name, author and licence,
 // remove it. "Your picture": Fit the face, three dots (eyes, mouth) dragged onto the picture so it can
-// blink and glance (sara.faceFit, this device; a new upload clears it).
-import { fitRegions, VRM_MAX_BYTES } from './avatar-rig.js';
+// blink and glance (sara.faceFit, this device; a new upload clears it). T152: the fit also sets the
+// mouth box (its size from the face's proportions, adjustable; the browser's own face finder places the
+// dots first where it exists), and "Talking mouth" (sara.photoMouth, off by default) lets the mouth move
+// a little while she speaks. All on this device: the picture is never sent anywhere for this.
+import { DEFAULT_FIT, fitFromFaces, fitRegions, mouthScale, VRM_MAX_BYTES } from './avatar-rig.js';
 import './companion-keys.js';
 
 const $ = (s) => document.querySelector(s);
 const FIT_KEY = 'sara.faceFit';
+const TALK_KEY = 'sara.photoMouth';
 // T62: the fit and the 3D model's flag are kept per companion (web/companion-keys.js).
 const look = globalThis.saraKeys;
 
@@ -26,6 +30,7 @@ export function initAvatarSettings({ t, refresh, reloadVrm, ownPicture }) {
   const vrmRow = $('#ap-vrm-row');
   const fitRow = $('#ap-fit-row');
   const note = $('#ap-vrm-note');
+  const talk = $('#ap-talk');
   const reasons = {
     big: () => t('This model is too big (limit {n} MB).', { n: Math.round(VRM_MAX_BYTES / 1048576) }),
     type: () => t('This is not a VRM model (.vrm).'),
@@ -50,6 +55,7 @@ export function initAvatarSettings({ t, refresh, reloadVrm, ownPicture }) {
   function syncRows() {
     if (vrmRow) vrmRow.hidden = sel?.value !== 'vrm';
     if (fitRow) fitRow.hidden = sel?.value !== 'own' || !ownPicture();
+    if (talk) talk.checked = look.get(TALK_KEY) === '1' && Boolean(readFaceFit());
     if (sel?.value === 'vrm') void showStored();
   }
   $('#ap-vrm-file')?.addEventListener('change', async (e) => {
@@ -80,12 +86,30 @@ export function initAvatarSettings({ t, refresh, reloadVrm, ownPicture }) {
   document.addEventListener('sara-vrm', (e) => {
     if (note && e.detail && !e.detail.ok) note.textContent = t('The model could not be shown: {error}', { error: e.detail.error ?? '' });
   });
-  $('#ap-fit-open')?.addEventListener('click', () => openFit({ t, src: ownPicture(), done: refresh }));
+  const fitDone = () => {
+    if (talk) talk.checked = look.get(TALK_KEY) === '1' && Boolean(readFaceFit());
+    refresh();
+  };
+  $('#ap-fit-open')?.addEventListener('click', () => openFit({ t, src: ownPicture(), done: fitDone }));
+  // T152: the talking mouth needs the mouth's place: without a fit yet, the fit opens first and saving it
+  // turns the mouth on (cancelling leaves it off).
+  talk?.addEventListener('change', () => {
+    if (!talk.checked) {
+      look.del(TALK_KEY);
+      return void refresh();
+    }
+    if (readFaceFit()) {
+      look.set(TALK_KEY, '1');
+      return void refresh();
+    }
+    talk.checked = false;
+    openFit({ t, src: ownPicture(), done: fitDone, saved: () => look.set(TALK_KEY, '1') });
+  });
   return { syncRows };
 }
 
 /** The fit dialog: her picture with three dots to drag (keyboard: arrow keys move the focused dot). */
-function openFit({ t, src, done }) {
+function openFit({ t, src, done, saved = null }) {
   if (!src) return;
   let dlg = $('#ap-fit');
   if (!dlg) {
@@ -103,7 +127,10 @@ function openFit({ t, src, done }) {
     stage.className = 'ap-fit-stage';
     const img = document.createElement('img');
     img.alt = '';
-    stage.append(img);
+    // T152: the mouth box (what moves when her talking mouth is on).
+    const box = document.createElement('span');
+    box.className = 'ap-fit-box';
+    stage.append(img, box);
     for (const [k, label] of [['le', t('Left eye')], ['re', t('Right eye')], ['mouth', t('Mouth')]]) {
       const d = document.createElement('button');
       d.type = 'button';
@@ -112,6 +139,15 @@ function openFit({ t, src, done }) {
       d.setAttribute('aria-label', label);
       stage.append(d);
     }
+    const size = document.createElement('label');
+    size.className = 'small ap-fit-size';
+    const range = document.createElement('input');
+    range.type = 'range';
+    range.id = 'ap-fit-ms';
+    range.min = '60';
+    range.max = '160';
+    range.step = '5';
+    size.append(t('Mouth size'), ' ', range);
     const msg = document.createElement('p');
     msg.className = 'small ap-fit-msg';
     msg.setAttribute('role', 'status');
@@ -126,7 +162,7 @@ function openFit({ t, src, done }) {
       return b;
     };
     acts.append(mk('ap-fit-save', t('Save')), ' ', mk('ap-fit-cancel', t('Cancel'), 'ghost'), ' ', mk('ap-fit-clear', t('Remove the fit'), 'linkish small'));
-    dlg.append(h, p, stage, msg, acts);
+    dlg.append(h, p, stage, size, msg, acts);
     document.body.append(dlg);
   }
   const stage = dlg.querySelector('.ap-fit-stage');
@@ -134,21 +170,52 @@ function openFit({ t, src, done }) {
   // The stage takes the picture's own shape, so the dots are in the picture's coordinates.
   img.onload = () => (stage.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`);
   img.src = src;
-  const pts = readFaceFit() ?? { le: { x: 40, y: 40 }, re: { x: 60, y: 40 }, mouth: { x: 50, y: 62 } };
+  const had = readFaceFit();
+  const pts = structuredClone(had ?? DEFAULT_FIT);
+  pts.ms = mouthScale(pts.ms);
+  const range = dlg.querySelector('#ap-fit-ms');
+  range.value = String(Math.round(pts.ms * 100));
+  range.oninput = () => {
+    pts.ms = mouthScale(Number(range.value) / 100);
+    place();
+  };
+  let hint = '';
   const place = () => {
     for (const d of stage.querySelectorAll('.ap-fit-dot')) {
       d.style.left = `${pts[d.dataset.dot].x}%`;
       d.style.top = `${pts[d.dataset.dot].y}%`;
     }
-    dlg.querySelector('.ap-fit-msg').textContent = fitRegions(pts) ? '' : t('The eyes go side by side, the mouth below them.');
-    dlg.querySelector('#ap-fit-save').disabled = !fitRegions(pts);
+    const r = fitRegions(pts);
+    const box = stage.querySelector('.ap-fit-box');
+    box.hidden = !r;
+    if (r) Object.assign(box.style, { left: `${r.mouth.x}%`, top: `${r.mouth.y}%`, width: `${r.mouth.rx * 2}%`, height: `${r.mouth.ry * 2}%` });
+    dlg.querySelector('.ap-fit-msg').textContent = r ? hint : t('The eyes go side by side, the mouth below them.');
+    dlg.querySelector('#ap-fit-save').disabled = !r;
   };
   place();
+  // T152: a first fit: the browser's own face finder (on this device, where it exists) places the dots.
+  if (!had && 'FaceDetector' in globalThis) {
+    const find = async () => {
+      try {
+        const faces = await new globalThis.FaceDetector({ fastMode: true, maxDetectedFaces: 3 }).detect(img);
+        const found = fitFromFaces(faces, img.naturalWidth, img.naturalHeight);
+        if (!found || drag || !dlg.open) return;
+        Object.assign(pts, found, { ms: pts.ms });
+        hint = t('Placed by your browser. Move the dots if they are off.');
+        place();
+      } catch {
+        // No face finder after all (or it refused this picture): the usual starting dots stay.
+      }
+    };
+    if (img.complete && img.naturalWidth) void find();
+    else img.addEventListener('load', () => void find(), { once: true });
+  }
   let drag = null;
   stage.onpointerdown = (e) => {
     const d = e.target.closest('.ap-fit-dot');
     if (!d) return;
     drag = d.dataset.dot;
+    hint = '';
     d.setPointerCapture(e.pointerId);
     e.preventDefault();
   };
@@ -171,12 +238,14 @@ function openFit({ t, src, done }) {
   dlg.querySelector('#ap-fit-save').onclick = () => {
     if (!fitRegions(pts)) return;
     look.set(FIT_KEY, JSON.stringify(pts));
+    saved?.();
     dlg.close();
     done();
   };
   dlg.querySelector('#ap-fit-cancel').onclick = () => dlg.close();
   dlg.querySelector('#ap-fit-clear').onclick = () => {
     clearFaceFit();
+    look.del(TALK_KEY);
     dlg.close();
     done();
   };

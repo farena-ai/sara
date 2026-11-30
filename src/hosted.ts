@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { OWNER_SETTINGS, type MemberRecord, type memberUsage } from './household.ts';
 import { SettingsStore, type Settings } from './settings.ts';
 import { Vault } from './vault.ts';
+import { markPublicOnly } from './providers/types.ts';
 
 /**
  * W5.1: a hosted friend's model address must be public (src/routes/models.ts). SARA_HOSTED_LOCAL_MODELS=1
@@ -32,7 +33,9 @@ export class HostedSettings extends SettingsStore {
   override get(): Settings {
     const own = super.get() as unknown as Record<string, unknown>;
     for (const k of BLOCKED) delete own[k];
-    return { ...own, providers: (own.providers as Settings['providers']) ?? [], toolPermissions: {}, otherApps: { ...((own.otherApps as Settings['otherApps']) ?? {}), tools: false, changes: false } } as Settings;
+    // T154: every call to their model address checks it again and connects only where the check passed.
+    const providers = ((own.providers as Settings['providers']) ?? []).map((p) => markPublicOnly(p, { allowLoopback: hostedProviderGuard.allowLoopback }));
+    return { ...own, providers, toolPermissions: {}, otherApps: { ...((own.otherApps as Settings['otherApps']) ?? {}), tools: false, changes: false } } as Settings;
   }
 
   override update(patch: Partial<Settings>): Settings {

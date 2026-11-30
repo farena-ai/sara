@@ -116,6 +116,7 @@ const ALLOWED: Record<string, string> = {
   'src/plugins/signal-setup.ts': "PL2a Signal setup: one version call to signal-cli on loopback (or the home network with the switch), after outboundAllowed()",
   'src/mcp-bridge.ts': "the stdio bridge that runs on the owner's other computer (handed out as sara-mcp.ts); not part of the server",
   'src/preview.ts': "the preview proxy: connects only to 127.0.0.1, to ports her own jobs listen on",
+  'src/preview-ws.ts': "T143 preview WebSockets (hot reload): connects only to 127.0.0.1, to the port of a live preview her own job listens on",
   'src/browser-guard.ts': "the testing browser's proxy: checks outboundAllowed() before connecting",
   'src/ws.ts': 'the DevTools WebSocket client: calls checkOutbound() before connecting',
   'src/tools/builtin.ts': 'web_fetch: calls checkOutbound() before every hop',
@@ -166,7 +167,7 @@ test('source scan: no module in src/ calls fetch, WebSocket or a raw socket exce
   for (const [rel, why] of Object.entries(ALLOWED)) {
     const src = readFileSync(join(ROOT, rel), 'utf8');
     if (rel === 'src/net-guard.ts' || rel === 'src/mcp-bridge.ts') continue;
-    if (rel === 'src/preview.ts') assert.match(src, /host: '127\.0\.0\.1'/, why);
+    if (rel === 'src/preview.ts' || rel === 'src/preview-ws.ts') assert.match(src, /host: '127\.0\.0\.1'/, why);
     else if (rel === 'src/update-apply.ts' || rel === 'src/self-code.ts' || rel === 'src/self-code-runner.ts') assert.ok(!/fetch\((?!`http:\/\/127\.0\.0\.1:)/.test(src), why);
     else assert.match(src, /checkOutbound\(|outboundAllowed\(/, `${rel}: ${why}`);
   }

@@ -143,10 +143,18 @@ export class ToolMeaning {
   #counted: string | undefined;
   #restUntil = 0;
   lastError: string | undefined;
+  /**
+   * T139 (C8): set once the embedding model kept answering late on an Ollama daemon whose owner left
+   * the choice on Automatic: from then on (until a restart) it is asked for on the processor, next
+   * to the chat model on the graphics card, instead of resting. Late again there: it rests as before.
+   */
+  cpuAuto = false;
+  readonly #cpuFallback: (t: EmbedTarget) => boolean;
 
-  constructor(target: () => EmbedTarget | undefined, embed: typeof embedTexts = embedTexts) {
+  constructor(target: () => EmbedTarget | undefined, embed: typeof embedTexts = embedTexts, opts: { cpuFallback?: (t: EmbedTarget) => boolean } = {}) {
     this.#target = target;
     this.#embed = embed;
+    this.#cpuFallback = opts.cpuFallback ?? (() => false);
   }
 
   /** Vectors for every tool and family that has none yet (in the background; calls share one run). */
@@ -224,6 +232,12 @@ export class ToolMeaning {
       this.#counted = key;
       if (++this.#lateStreak >= MEANT.lateLimit) {
         this.#lateStreak = 0;
+        if (!t.cpu && !this.cpuAuto && this.#cpuFallback(t)) {
+          this.cpuAuto = true;
+          this.lastError = undefined;
+          console.log(`meaning search: ${t.model} answered late ${MEANT.lateLimit} times next to the chat model; asking for it on the processor from now on`);
+          return got;
+        }
         this.#restUntil = Date.now() + MEANT.restMs;
         this.lastError = `The embedding model answered too slowly ${MEANT.lateLimit} times in a row, so picking by meaning rests for ${Math.round(MEANT.restMs / 60_000)} minutes. If it shares a graphics card with the chat model, let Ollama keep two models loaded.`;
       }

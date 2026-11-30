@@ -439,6 +439,12 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 .ck-lines .ck-note .ck-mark { background: var(--surface-2); color: var(--text-2); }
 .ck-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-left: 3px solid var(--acc-line); background: var(--surface-2); border-radius: 0 var(--r-control, 10px) var(--r-control, 10px) 0; }
 .ck-suggest > span { flex: 1 1 260px; }
+/* T153 (C10): her line for the picked model. */
+.ck-line { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); min-width: 0; }
+.ck-line[hidden] { display: none; }
+.ck-line h3 { margin: 0; font-size: 1rem; }
+.ck-line p { margin: 0; overflow-wrap: anywhere; }
+.ck-line textarea { width: 100%; min-height: 3.2em; resize: vertical; }
 .ck-list { margin: 6px 0 0; padding-left: 18px; }
 .ck-list li { margin: 4px 0; }
 .ck-list button { overflow-wrap: anywhere; text-align: left; }
@@ -459,6 +465,7 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 .wp-doing .wp-mark { border-color: var(--acc-line); background: var(--accent-soft); }
 .wp-doing .wp-text { color: var(--text-1); }
 .wp-count { margin-inline-start: 6px; white-space: nowrap; }
+.wp-crit-head { margin-top: var(--s-2); margin-bottom: 4px; }
 .wp-go { align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 6px 0 10px; }
 .bud-long-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; }
 .bud-long-offer > span { flex: 1 1 240px; min-width: 0; }
@@ -521,3 +528,7 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
   html.v4-has-quota:where(:not([data-palette="classic"])) #main:not([hidden]) { padding-top: calc(var(--safe-t) + var(--titlebar, 0px) + var(--v4-strip-h)); }
 }
 :root[data-motion="off"] .qm-arc { transition: none; }
+/* T145: Claude Code, Codex and Cursor sessions found on this computer (Settings → Move in and export). */
+.hist-found { list-style: none; padding: 0; margin: var(--s-1) 0 var(--s-15); }
+.hist-found li { margin: var(--s-1) 0; }
+.hist-found code { overflow-wrap: anywhere; }

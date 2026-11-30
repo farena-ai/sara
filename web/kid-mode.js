@@ -52,8 +52,10 @@ export function kidProfileForm(p, prof, opts, h) {
   const bed = h.input('', { type: 'checkbox', checked: prof ? Boolean(prof.bedtime) : true });
   const bedL = h.el('label', 'fam-check');
   bedL.append(bed, h.el('span', '', t('Bedtime')));
-  const from = h.input('', { type: 'time', value: prof?.bedtime?.from ?? '20:30' });
-  const to = h.input('', { type: 'time', value: prof?.bedtime?.to ?? '07:00' });
+  // T151: a new profile starts from its band's bedtime (moved to the parent's day on the server).
+  const bandBed = opts.bandDefaults?.[prof?.band ?? '8-12']?.bedtime;
+  const from = h.input('', { type: 'time', value: prof?.bedtime?.from ?? bandBed?.from ?? '20:30' });
+  const to = h.input('', { type: 'time', value: prof?.bedtime?.to ?? bandBed?.to ?? '07:00' });
   const minutes = h.select(opts.minutes.map((m) => [String(m), m ? t('{n} minutes', { n: m }) : t('No limit')]), String(prof?.minutesPerDay ?? 60), t('Time a day'));
   const safe = h.input('', { type: 'checkbox', checked: Boolean(prof?.safeSearch) });
   const safeL = h.el('label', 'fam-check');

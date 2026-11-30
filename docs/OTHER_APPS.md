@@ -142,8 +142,20 @@ Responses API, with the same API key, rate limit and rules as above.
 - **Her own tools** (only with *Let other apps use her tools*) appear as `sara:tool_call` output
   items (`name`, `summary`, `status`, `result`). When an action needs your OK, the stream sends a
   `sara:approval` event (`approval_id`, `summary`); answer it in Noetrel and the reply goes on.
+- **Compaction** (`POST /v1/responses/compact`, same key): send the conversation as `input` (or a
+  `previous_response_id`) and get back a shorter window: the newest user messages word for word
+  and one `compaction` item holding a summary, written by the model you chose for tidying chats
+  (Settings: the same model and daily limit as /compact; without a model, a plain list made by the
+  app). Send that output back as the start of the next `input`. The item's content is encrypted
+  and only opens on this server, for the same key; she reads the summary as a note.
+- **WebSocket**: open `ws://…/v1/responses` (or `wss://`) with the same `Authorization: Bearer`
+  key, send `{"type": "response.create", …}` with the usual body (no `stream`), and the same events
+  come back as JSON messages, ending in `response.completed` or `response.failed`; a request that
+  can't start gets `{"type": "error", "status": …, "error": {…}}`. One response at a time per
+  connection. A response made with `store: false` can be continued (`previous_response_id`) on the
+  same connection only; a connection closes after an hour.
 - **Not offered:** function tools defined by the app (ignored, as on chat completions, so
-  `tools` comes back empty), `/v1/responses/compact`, the WebSocket transport and background mode.
+  `tools` comes back empty) and background mode.
 
 ```js
 import OpenAI from 'openai';

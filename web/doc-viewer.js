@@ -26,8 +26,8 @@ export function canView(name) {
   return ext === 'html' || ext === 'htm' || ext === 'pdf' || TEXTISH.has(ext);
 }
 
-/** T121: a workspace file the viewer can show from its chip: a web page, an SVG, a PDF or a picture. */
-const WS_VIEW = new Set(['html', 'htm', 'svg', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp']);
+/** T121: a workspace file the viewer can show from its chip: a web page, an SVG, a PDF or a picture (T145: and Markdown or plain text). */
+const WS_VIEW = new Set(['html', 'htm', 'svg', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'md', 'txt']);
 export const canViewWs = (path) => WS_VIEW.has(EXT(path));
 
 /**

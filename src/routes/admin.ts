@@ -1,6 +1,7 @@
 import { companionOff } from '../companion-switch.ts';
 import { featureSettingsPatch, featureSettingsView } from '../features/index.ts';
 import { nextAskSettings, validNextAsk } from '../next-ask.ts';
+import { embedOnCpuMode } from '../embeddings.ts';
 import { randomUUID } from 'node:crypto';
 import { PUBLIC_MCP_INVESTIGATIONS } from '../addons/discovery.ts';
 import { PUBLIC_DEVELOPER_CONNECTIONS } from '../addons/developer-connections.ts';
@@ -71,6 +72,23 @@ function cleanModelList(v: unknown, localOnly: boolean): { providerId: string; m
 }
 
 /** 3.4.1: the Long conversations line: what she keeps in mind with the default model, in plain numbers. */
+
+/**
+ * T139: /remember typed in a chat or a bridge saves a note in her memory under this permission
+ * (Allowed by default, Ask me first, Off). It is not one of her tools, so Settings → Tools and
+ * approvals lists it as a row of its own.
+ */
+const REMEMBER_CMD = 'remember_fact';
+const rememberRow = (perms: Record<string, Permission> | undefined) => ({
+  name: REMEMBER_CMD,
+  description: 'Save a note in her memory when you type /remember in a chat.',
+  defaultPermission: 'auto' as Permission,
+  permission: perms?.[REMEMBER_CMD] ?? ('auto' as Permission),
+  source: 'built-in',
+  available: true,
+  changes: true,
+});
+
 export function budgetView(app: RouteCtx['app'], preview?: { mode: HistoryMode; fixedChars?: number }): Record<string, unknown> {
   const b = historyBudgetFor(app, undefined, undefined, preview);
   return {
@@ -130,6 +148,8 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
           safetyClassifier: s.safetyClassifier ?? null,
           claimJudge: s.claimJudge ?? null,
           fallbackAfterSec: s.fallbackAfterSec ?? 60,
+          // T139 (C8): where an Ollama on this computer runs the embedding model (Automatic when unset).
+          embedOnCpu: embedOnCpuMode(s),
           defaultFallbacks: s.defaultFallbacks ?? [],
           autoJobs: s.autoJobs ?? [],
           // Model tests: test new models on your own hardware when they appear (off by default).
@@ -264,6 +284,11 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
           if (typeof autoNew !== 'boolean') throw new HttpError(400, 'modelTests.autoNew must be true or false.');
           patch.modelTests = { ...app.settings.get().modelTests, autoNew };
         }
+        if (body.embedOnCpu !== undefined) {
+          if (body.embedOnCpu !== 'auto' && body.embedOnCpu !== 'on' && body.embedOnCpu !== 'off') throw new HttpError(400, 'Meaning search runs on: Automatic, the processor or the graphics card.');
+          // Automatic is what an unset setting means: only a real choice is written.
+          if (body.embedOnCpu !== embedOnCpuMode(app.settings.get())) patch.embedOnCpu = body.embedOnCpu;
+        }
         if (body.fallbackAfterSec !== undefined) {
           const n = Math.round(Number(body.fallbackAfterSec));
           if (!Number.isFinite(n) || n < 10 || n > 300) throw new HttpError(400, 'Switch after: between 10 and 300 seconds.');
@@ -344,7 +369,7 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
             available: t.isAvailable?.() ?? true,
             // fixreceipts: changes something (true) or only reads (false); null = undecided (src/tools/effects.ts).
             changes: ((e) => (e ? e === 'changes' : null))(toolEffect(t)),
-          })),
+          })).concat(app.tools.get(REMEMBER_CMD) ? [] : [rememberRow(s.toolPermissions)]),
           // C30: "How safe are commands here" in plain words (the level really active).
           sandbox: { mode: app.sandbox.mode, detail: app.sandbox.detail, safety: commandSafety(app.sandbox), ...(app.sandbox.mode === 'none' ? { note: noSandboxNote() } : {}) },
           shellNetwork: s.shellNetwork ?? true,
@@ -365,8 +390,14 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
           const saved = app.settings.get().toolPermissions;
           const perms: Record<string, Permission> = { ...saved };
           for (const [name, value] of Object.entries(body.permissions as Record<string, unknown>)) {
-            if (!app.tools.get(name)) throw new HttpError(400, 'Unknown tool {name}', { params: { name } });
+            if (!app.tools.get(name) && name !== REMEMBER_CMD) throw new HttpError(400, 'Unknown tool {name}', { params: { name } });
             if (!PERMISSIONS.includes(value as Permission)) throw new HttpError(400, 'Invalid permission for {name}', { params: { name } });
+            // T139: /remember in a chat (src/bridges/commands.ts) has no tool of its own; its row is kept like one.
+            if (name === REMEMBER_CMD && !app.tools.get(name)) {
+              if (!Object.hasOwn(saved ?? {}, name) && value === 'auto') continue;
+              perms[name] = value as Permission;
+              continue;
+            }
             // 3.0.3: the page sends every tool; only a real choice is kept (a value the owner set
             // before, or one that differs from what the tool has now), so defaults can still improve.
             if (!Object.hasOwn(saved ?? {}, name) && value === app.tools.permission(name, saved)) continue;

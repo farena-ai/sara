@@ -9,6 +9,7 @@ import type { AppContext } from './chat.ts';
 import { appLanguage, languageLine, talkLanguage } from './i18n.ts';
 import { complete, targetConversation } from './life.ts';
 import { localDate } from './memory-worker.ts';
+import { weeklyTimeFor } from './my-day.ts';
 import { buildSystemPrompt } from './persona.ts';
 import type { Task } from './planner.ts';
 import { zonedParts } from './planner.ts';
@@ -26,6 +27,8 @@ export interface ReviewSettings {
   lastDay?: string;
   /** V2.4: also send the weekly life review (people, health log, money, moments; src/life-review.ts). */
   life?: boolean;
+  /** T151: the person picked the time (otherwise 18:00 follows their day, src/my-day.ts). */
+  timeSet?: boolean;
 }
 export const DEFAULT_REVIEW: ReviewSettings = { enabled: false, day: 0, time: '18:00' };
 const DAY_MS = 86_400_000;
@@ -34,6 +37,10 @@ const LATE_LIMIT_MIN = 6 * 60;
 
 export function reviewSettings(app: AppContext): ReviewSettings {
   return { ...DEFAULT_REVIEW, ...app.settings.get().weeklyReview };
+}
+/** T151: the time it goes: as picked, or (left at 18:00) five hours before their bedtime that day. */
+export function reviewTime(app: AppContext, cfg: ReviewSettings = reviewSettings(app)): string {
+  return weeklyTimeFor(app.settings.get(), cfg.time, DEFAULT_REVIEW.time, cfg.day, 300, cfg.timeSet);
 }
 
 export interface ReviewFacts {
@@ -145,7 +152,7 @@ export class ReviewWorker {
     const today = localDate(now.toISOString(), tz);
     const p = zonedParts(now, tz);
     if (cfg.lastDay === today || p.wd !== cfg.day) return undefined;
-    const [hh, mm] = cfg.time.split(':').map(Number);
+    const [hh, mm] = reviewTime(app, cfg).split(':').map(Number);
     const late = p.h * 60 + p.mi - (hh * 60 + mm);
     if (late < 0) return undefined;
     if (late > LATE_LIMIT_MIN) {

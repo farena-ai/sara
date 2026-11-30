@@ -31,6 +31,12 @@ export interface FreeModel {
   why: string;
   /** Our own published eval for this model, when we have one. */
   quality?: { file: string; label: string; score?: string };
+  /**
+   * T139: heavy for a processor (bge-m3 took 30 to 60 s a sentence on a server without a graphics
+   * card). Without a graphics card it is not offered for download: a model can only be timed once it
+   * is on the computer (src/meaning-auto.ts), so it shows there only when already installed.
+   */
+  timeFirst?: boolean;
 }
 
 export interface FreeModelList {
@@ -127,7 +133,18 @@ export interface JobRow {
   action: RowAction;
 }
 
-export function recommendations(hw: Hardware, ollama: OllamaStatus, results: Record<string, RecheckResult>, list: FreeModelList = FREE_MODELS): JobRow[] {
+/**
+ * T139: the list without what must not be offered here: a model already found too slow on this
+ * computer (`slow`: names as timed, e.g. "bge-m3:latest"), and a `timeFirst` model on a computer
+ * without a graphics card unless it is already installed (then it gets timed before it is used).
+ */
+export function offerable(list: FreeModelList, hw: Pick<Hardware, 'basis'>, ollama: Pick<OllamaStatus, 'models'>, slow: readonly string[] = []): FreeModelList {
+  const tooSlow = (m: FreeModel) => m.how === 'ollama' && Boolean(m.pull) && slow.some((x) => x === m.pull || x.startsWith(`${m.pull}:`));
+  return { ...list, models: list.models.filter((m) => !tooSlow(m) && !(m.timeFirst && hw.basis === 'cpu' && !installedAs(m, ollama))) };
+}
+
+export function recommendations(hw: Hardware, ollama: OllamaStatus, results: Record<string, RecheckResult>, list: FreeModelList = FREE_MODELS, slow: readonly string[] = []): JobRow[] {
+  list = offerable(list, hw, ollama, slow);
   return FREE_JOBS.map((job): JobRow => {
     const r = recommendFor(job, hw, list);
     const q = (m: FreeModel) => ({ ...m, tested: qualityOf(m, results) });

@@ -17,6 +17,7 @@ const st = { view: 'month', anchor: '', data: null, results: null, q: '', hidden
 const HIDDEN_KEY = 'sara.calHidden';
 const VIEW_KEY = 'sara.calView';
 const HOL_KEY = 'sara.calHolidays';
+const REG_KEY = 'sara.calHolRegion';
 const HOUR_PX = 44;
 
 const $ = (s) => document.querySelector(s);
@@ -97,10 +98,23 @@ const shown = () => withHolidays(st.data?.items ?? [], st.data?.from, st.data?.t
 
 /** The browser's languages, for "Automatic" when the time zone says nothing. */
 const browserLocales = () => [...(navigator.languages ?? []), navigator.language].filter(Boolean);
-/** The place this device shows holidays for ('' for none). */
-const holidayPlace = () => Hol.holidayPlace(Hol.holidayChoice(store.get(HOL_KEY)), tz(), browserLocales());
-/** A place's name in the app's language ("United States", "United Kingdom (Scotland)"). */
+/** The country this device shows holidays for ('' for none). */
+const holidayCountry = () => Hol.holidayPlace(Hol.holidayChoice(store.get(HOL_KEY)), tz(), browserLocales());
+/** T150: the place, with the region picked for that country ("DE-BY"), else the country. */
+const holidayPlace = () => {
+  const c = holidayCountry();
+  return c ? Hol.regionChoice(store.get(REG_KEY), c) || c : '';
+};
+/** A region's name: its own language's when the app speaks it ("Bayern"), else English. */
+function regionName(code) {
+  const country = Hol.regionCountry(code);
+  const r = Hol.regionsOf(country).find((x) => x.code === code);
+  if (!r) return '';
+  return r.local && Hol.HOLIDAY_PLACES.find((p) => p.code === country)?.lang === currentLang() ? r.local : r.en;
+}
+/** A place's name in the app's language ("United States", "United Kingdom (Scotland)", "Germany (Bavaria)"). */
 function placeName(code) {
+  if (Hol.regionCountry(code)) return `${placeName(Hol.regionCountry(code))} (${regionName(code)})`;
   const p = Hol.HOLIDAY_PLACES.find((x) => x.code === code);
   if (!p) return '';
   let name = p.region;
@@ -199,7 +213,7 @@ function renderLegend() {
   const place = holidayPlace();
   for (const k of L.KINDS) {
     if (k === 'holiday' && !place) {
-      box.append(holidayPicker(''));
+      box.append(...holidayPicker(''));
       continue;
     }
     const on = !st.hidden.has(k);
@@ -214,11 +228,11 @@ function renderLegend() {
     b.append(el('i', 'cal-swatch'), el('span', '', words[k]));
     b.title = on ? t('Hide {kind}', { kind: words[k] }) : t('Show {kind}', { kind: words[k] });
     box.append(b);
-    if (k === 'holiday') box.append(holidayPicker(place));
+    if (k === 'holiday') box.append(...holidayPicker(place));
   }
 }
 
-/** Which country's public holidays show (this device): Automatic, None or a country. */
+/** Which country's public holidays show (this device): Automatic, None or a country; then its region (T150). */
 function holidayPicker(place) {
   const choice = Hol.holidayChoice(store.get(HOL_KEY));
   const wrap = el('label', `cal-hol${place ? '' : ' is-none'}`);
@@ -242,7 +256,24 @@ function holidayPicker(place) {
   });
   if (!place) wrap.append(el('i', 'cal-swatch k-holiday'), el('span', 'cal-hol-l', t('Holidays')));
   wrap.append(sel);
-  return wrap;
+  const country = holidayCountry();
+  const regions = Hol.regionsOf(country);
+  if (!regions.length) return [wrap];
+  // The country's states, provinces or Länder: their own days are added to the country's.
+  const rwrap = el('label', 'cal-hol');
+  const rsel = el('select', 'cal-hol-pick cal-hol-region');
+  rsel.append(opt('', t('Whole country')));
+  for (const r of [...regions].sort((a, b) => regionName(a.code).localeCompare(regionName(b.code), locale()))) rsel.append(opt(r.code, regionName(r.code)));
+  rsel.value = Hol.regionChoice(store.get(REG_KEY), country);
+  rsel.title = t('Your state, province or region adds its own public holidays to the country’s.');
+  rsel.setAttribute('aria-label', t('Region for holidays'));
+  rsel.addEventListener('change', () => {
+    store.set(REG_KEY, rsel.value);
+    render();
+    $('#cal-legend .cal-hol-region')?.focus();
+  });
+  rwrap.append(rsel);
+  return [wrap, rwrap];
 }
 
 function renderTrouble() {
@@ -784,6 +815,7 @@ function openItem(x) {
   const box = el('div', `cal-detail k-${x.kind}`);
   const kind = el('p', 'cal-dkind');
   kind.append(el('i', 'cal-swatch'), el('span', '', kindOne(x.kind)));
+  if (x.recurring) kind.append(el('span', 'cal-pill', t('Repeats')));
   if (x.repeat && x.repeat !== 'none') kind.append(el('span', 'cal-pill', { daily: t('Every day'), weekdays: t('Every weekday'), weekly: t('Every week'), monthly: t('Every month'), yearly: t('Every year'), once: t('Once') }[x.repeat] ?? x.repeat));
   if (x.done) kind.append(el('span', 'cal-pill', x.kind === 'bill' ? t('Paid') : t('Done')));
   if (x.overdue) kind.append(el('span', 'cal-pill is-late', t('Overdue')));
@@ -824,6 +856,40 @@ function openItem(x) {
   acts.append(btn('ghost small', t('Ask her about this'), () => askAbout([x], whenText(x))));
   box.append(acts);
   openSheet(x.title, box);
+}
+
+// ---------- one time of a repeating event (T150) ----------
+
+/** "Only this one / This and later ones / All of them" for an event that repeats; value() gives the scope. */
+function scopeField() {
+  const box = el('fieldset', 'cal-scope');
+  box.append(el('legend', '', t('This event repeats. Change:')));
+  const name = `cal-scope-${++st.seq}`;
+  for (const [v, w] of [['one', t('Only this one')], ['following', t('This and later ones')], ['all', t('All of them')]]) {
+    const l = el('label', 'row cal-check');
+    const r = el('input');
+    r.type = 'radio';
+    r.name = name;
+    r.value = v;
+    r.checked = v === 'one';
+    l.append(r, el('span', '', w));
+    box.append(l);
+  }
+  return { node: box, value: () => box.querySelector('input:checked')?.value ?? 'one' };
+}
+/** After a drag or Move on a repeating event: which times move (Cancel leaves it). */
+function askScope(x, run) {
+  const box = el('div', 'cal-confirm');
+  box.append(el('p', '', t('This event repeats. Which times should move?')));
+  const acts = el('p', 'actions-left cal-dacts');
+  acts.append(
+    btn('', t('Only this one'), () => (closeSheet(), run('one'))),
+    btn('ghost', t('This and later ones'), () => (closeSheet(), run('following'))),
+    btn('ghost', t('All of them'), () => (closeSheet(), run('all'))),
+    btn('ghost', t('Cancel'), closeSheet),
+  );
+  box.append(acts);
+  openSheet(t('Move “{what}”', { what: x.title }), box);
 }
 
 /** Moving without dragging (keyboard, phones): a day field and Move. */
@@ -938,6 +1004,8 @@ function openAdd({ day, minutes, allDay = false, item } = {}) {
     amount: field(t('Amount'), amount),
     repeat: field(t('Repeats'), repeat),
   };
+  const scope = item?.recurring ? scopeField() : null;
+  if (scope) rows.scope = scope.node;
   const hint = el('p', 'muted small cal-form-hint');
   const show = () => {
     const ev = kind === 'event';
@@ -953,6 +1021,7 @@ function openAdd({ day, minutes, allDay = false, item } = {}) {
       notes: ev || kind === 'task',
       amount: kind === 'bill',
       repeat: kind === 'reminder',
+      scope: Boolean(scope),
     };
     for (const [k, n] of Object.entries(rows)) n.hidden = !on[k];
     rows.title.firstChild.textContent = kind === 'plan' ? t('What she plans') : t('Title');
@@ -980,7 +1049,7 @@ function openAdd({ day, minutes, allDay = false, item } = {}) {
     if (!name) return fail(new Error(t('Give it a title.')));
     save.disabled = true;
     try {
-      await saveForm({ kind, item, name, day: date.value || first, endDay: endDate.value || date.value || first, time: time.value || startT, end: end.value, allDay: all.checked, account: cal.value, location: where.value.trim(), notes: notes.value.trim(), amount: amount.value.trim(), repeat: repeat.value });
+      await saveForm({ kind, item, name, day: date.value || first, endDay: endDate.value || date.value || first, time: time.value || startT, end: end.value, allDay: all.checked, account: cal.value, location: where.value.trim(), notes: notes.value.trim(), amount: amount.value.trim(), repeat: repeat.value, scope: scope?.value() ?? 'one' });
       closeSheet();
     } catch (err) {
       fail(err);
@@ -1010,9 +1079,12 @@ async function saveForm(f) {
     let end;
     if (f.allDay) end = L.addDays(f.endDay < f.day ? f.day : f.endDay, 1);
     else if (f.end) end = f.end > f.time ? `${f.day}T${f.end}` : `${L.addDays(f.day, 1)}T${f.end}`;
-    const body = { account: f.item?.account ?? f.account, title: f.name, start, ...(end ? { end } : {}), location: f.location, notes: f.notes };
+    // T150: an edit sends the place and notes only when they changed (an event's notes aren't in the view, so an
+    // empty field used to wipe them), and the scope for a repeating event.
+    const was = (k, v) => f.item && (f.item[k] ?? '') === v;
+    const body = { account: f.item?.account ?? f.account, title: f.name, start, ...(end ? { end } : {}), ...(was('location', f.location) ? {} : { location: f.location }), ...(was('notes', f.notes) ? {} : { notes: f.notes }) };
     if (!body.account) throw new Error(t('No calendar can take new events. Connect one in Settings → Email and calendar.'));
-    if (f.item) await ctx.api('/calendar/events', { method: 'PATCH', body: { ...body, id: f.item.ref } });
+    if (f.item) await ctx.api('/calendar/events', { method: 'PATCH', body: { ...body, id: f.item.ref, ...(f.item.recurring && f.scope !== 'one' ? { scope: f.scope } : {}) } });
     else await ctx.api('/calendar/events', { method: 'POST', body });
   } else if (f.kind === 'task') {
     const body = { title: f.name, due: wallStart, notes: f.notes };
@@ -1049,13 +1121,15 @@ function removeItem(x) {
   const p = el('p', '', gone);
   if (x.kind === 'event') p.dataset.raw = '';
   box.append(p);
+  const scope = x.kind === 'event' && x.recurring ? scopeField() : null;
+  if (scope) box.append(scope.node);
   const acts = el('p', 'actions-left cal-dacts');
-  acts.append(btn('danger', t('Delete'), () => act(() => removeCall(x), t('Deleted: {what}', { what: x.title }))), btn('ghost', t('Cancel'), () => openItem(x)));
+  acts.append(btn('danger', t('Delete'), () => act(() => removeCall(x, scope?.value() ?? 'one'), t('Deleted: {what}', { what: x.title }))), btn('ghost', t('Cancel'), () => openItem(x)));
   box.append(acts);
   openSheet(t('Delete “{what}”?', { what: x.title }), box);
 }
-function removeCall(x) {
-  if (x.kind === 'event') return ctx.api('/calendar/events', { method: 'DELETE', body: { account: x.account, id: x.ref } });
+function removeCall(x, scope = 'one') {
+  if (x.kind === 'event') return ctx.api('/calendar/events', { method: 'DELETE', body: { account: x.account, id: x.ref, ...(x.recurring && scope !== 'one' ? { scope } : {}) } });
   if (x.kind === 'task') return ctx.api(`/tasks/${x.ref}`, { method: 'DELETE' });
   if (x.kind === 'reminder') return ctx.api(`/reminders/${x.ref}`, { method: 'DELETE' });
   if (x.kind === 'bill') return ctx.api(`/money/bills/${x.ref}`, { method: 'DELETE' });
@@ -1063,10 +1137,24 @@ function removeCall(x) {
   return Promise.reject(new Error(t('This can’t be changed here.')));
 }
 
-/** Moves an item to a day (and a time, in the grids); Undo puts it back. */
-async function move(x, day, minutes) {
+/**
+ * Moves an item to a day (and a time, in the grids); Undo puts it back. A repeating event asks first which
+ * times move (T150); Undo is there for "only this one" (the others make or change a series).
+ */
+async function move(x, day, minutes, scope) {
   const m = L.moveTo(x, day, tz(), minutes);
   if (L.sameMove(x, m, tz()) && (x.allDay || !x.end || m.end === L.wall(x.end, tz()))) return;
+  if (x.kind === 'event' && x.recurring && !scope) return askScope(x, (sc) => void move(x, day, minutes, sc));
+  if (scope && scope !== 'one') {
+    try {
+      await moveCall(x, m, scope);
+      toast(scope === 'all' ? t('Moved every time of “{what}”', { what: x.title }) : t('Moved “{what}” from {day} on', { what: x.title, day: dayWords(day, { weekday: 'short', month: 'short', day: 'numeric' }) }));
+      await load({ fresh: true });
+    } catch (err) {
+      toast(err.message);
+    }
+    return;
+  }
   const back = x.allDay ? { start: x.start.slice(0, 10), end: (x.end ?? L.addDays(x.start.slice(0, 10), 1)).slice(0, 10), allDay: true } : { start: L.wall(x.start, tz()), ...(x.end ? { end: L.wall(x.end, tz()) } : {}), allDay: false };
   try {
     await moveCall(x, m);
@@ -1077,8 +1165,8 @@ async function move(x, day, minutes) {
     toast(err.message);
   }
 }
-function moveCall(x, m) {
-  if (x.kind === 'event') return ctx.api('/calendar/events', { method: 'PATCH', body: { account: x.account, id: x.ref, start: m.start, ...(m.end ? { end: m.end } : {}) } });
+function moveCall(x, m, scope = 'one') {
+  if (x.kind === 'event') return ctx.api('/calendar/events', { method: 'PATCH', body: { account: x.account, id: x.ref, start: m.start, ...(m.end ? { end: m.end } : {}), ...(scope !== 'one' ? { scope } : {}) } });
   if (x.kind === 'task') return ctx.api(`/tasks/${x.ref}`, { method: 'PATCH', body: { due: m.start } });
   if (x.kind === 'reminder') return ctx.api(`/reminders/${x.ref}`, { method: 'PATCH', body: { when: m.start } });
   if (x.kind === 'bill') return ctx.api(`/money/bills/${x.ref}`, { method: 'PATCH', body: { due: m.start.slice(0, 10) } });

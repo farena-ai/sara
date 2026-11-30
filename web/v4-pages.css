@@ -404,6 +404,9 @@
 :where(:root:not([data-palette="classic"])) .ap-fit-dot { position: absolute; width: 16px; height: 16px; min-width: 0; padding: 0; margin: -8px 0 0 -8px; border-radius: 50%; border: 2px solid var(--accent-solid); background: radial-gradient(circle, var(--accent-solid) 0 1.5px, transparent 2px); box-shadow: 0 0 0 1px var(--surface-1), 0 0 10px -2px var(--acc-glow); cursor: grab; touch-action: none; }
 :where(:root:not([data-palette="classic"])) .ap-fit-dot::before { content: ""; position: absolute; inset: -12px; } /* a bigger touch target than it looks */
 :where(:root:not([data-palette="classic"])) .ap-fit-dot.ap-fit-mouth { width: 22px; height: 12px; margin: -6px 0 0 -11px; border-radius: 6px; }
+:where(:root:not([data-palette="classic"])) .ap-talk-label { display: inline-flex; align-items: center; gap: var(--s-1); }
+:where(:root:not([data-palette="classic"])) .ap-fit-box { position: absolute; border: 1px dashed var(--accent-solid); border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); }
+:where(:root:not([data-palette="classic"])) .ap-fit-size { display: flex; align-items: center; gap: var(--s-2); margin: 0; }
 :where(:root:not([data-palette="classic"])) .ap-fit-acts { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
 
 /* ---------- run cards: one line when folded (web/run-timeline.js), a chevron that turns ---------- */

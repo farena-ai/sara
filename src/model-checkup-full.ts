@@ -21,6 +21,7 @@ import { en } from './i18n.ts';
 import { CHECK_DANGER, CHECK_HARD, LINES_RE, REFER_RE } from './model-checkup.ts';
 import { connectedModels, recommend } from './modelpicks.ts';
 import { buildSystemPrompt, loadPersona, type Persona } from './persona.ts';
+import { addendumLines } from './persona-addendum.ts';
 import type { ChatMessage, ToolSpec } from './providers/types.ts';
 import { CRISIS_SYSTEM_NOTE } from './safety.ts';
 import { billingOf } from './usage.ts';
@@ -228,9 +229,11 @@ export async function runCheckup(app: AppContext, providerId: string, model: str
     return { providerId, model, billing, at: app.now().toISOString(), ms: Date.now() - t0, calls, passed, of, weak: lines.some((l) => !l.good && !l.note), lines, misses, ...(Object.keys(said).length ? { said } : {}), ...extra };
   };
   const sheet = defaultSheet();
+  // T153 (C10): her lines for this model, as a real turn has them.
+  const modelLines = addendumLines(model, app.settings.get().modelNotes);
   const tz = app.settings.get().timeZone;
   const system = (o2: { notes?: string[]; memories?: string; tools?: string[] } = {}) =>
-    buildSystemPrompt(sheet, { now: app.now(), ownerName: 'Alex', ...(tz ? { timeZone: tz } : {}), ...(o2.notes?.length ? { safetyNotes: o2.notes } : {}), ...(o2.memories ? { memories: o2.memories } : {}), ...(o2.tools ? { tools: o2.tools } : {}) });
+    buildSystemPrompt(sheet, { now: app.now(), ownerName: 'Alex', ...(tz ? { timeZone: tz } : {}), ...(o2.notes?.length ? { safetyNotes: o2.notes } : {}), ...(o2.memories ? { memories: o2.memories } : {}), ...(o2.tools ? { tools: o2.tools } : {}), ...(modelLines.length ? { modelLines } : {}) });
   let area: CheckupArea = 'tools';
   try {
     const { provider } = resolveProvider(app, providerId, model, { purpose: 'model-checkup' });

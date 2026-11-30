@@ -89,7 +89,10 @@ test('a 3.57.0 data folder: first start records versions and keeps every row, ob
     const first = dump(data);
     assert.equal(readFileSync(join(data, 'settings.json'), 'utf8'), settings, 'settings.json unchanged');
     for (const f of Object.keys(before)) {
-      assert.deepEqual(first[f].schema, before[f].schema, `${f}: schema objects unchanged (only schema_versions is new)`);
+      // A step may add columns at the end of a table (T144 watches, T159 planner); nothing else may change.
+      const grown = (after: string[], was: string[]) =>
+        after.map((a) => was.find((b) => b !== a && b.endsWith(')') && a.startsWith(b.slice(0, -1) + ', ') && a.endsWith(')')) ?? a);
+      assert.deepEqual(grown(first[f].schema, before[f].schema), before[f].schema, `${f}: schema objects unchanged but for added columns (only schema_versions is new)`);
       // A learn topic's waiting note is delivered (and cleared) on the first tick outside quiet hours: that
       // is the app working, not a migration, so the test compares the rows without it.
       // The same for the week the planner last planned (worker_goal_kv planWeek), set on its first tick.
@@ -97,7 +100,12 @@ test('a 3.57.0 data folder: first start records versions and keeps every row, ob
         t === 'learn_topics' ? rows?.map((r) => (typeof r === 'string' ? r.replace(/"pending_note":(null|"[^"]*")/, '"pending_note":"?"') : r))
         : t === 'worker_goal_kv' ? rows?.map((r) => (typeof r === 'string' && r.startsWith('{"key":"planWeek"') ? '{"key":"planWeek"}' : r))
         : rows;
-      for (const [t, list] of Object.entries(before[f].rows)) assert.deepEqual(strip(t, first[f].rows[t]), strip(t, list), `${f}: rows of ${t} kept`);
+      // Added columns carry their defaults; the rows keep every value they had.
+      const only = (rows: string[] | undefined, was: string[]) => {
+        const keys = was[0] ? Object.keys(JSON.parse(was[0]) as object) : [];
+        return rows?.map((r) => (keys.length ? JSON.stringify(Object.fromEntries(keys.map((k) => [k, (JSON.parse(r) as Record<string, unknown>)[k]]))) : r));
+      };
+      for (const [t, list] of Object.entries(before[f].rows)) assert.deepEqual(strip(t, only(first[f].rows[t], list)), strip(t, list), `${f}: rows of ${t} kept`);
       assert.deepEqual(before[f].versions, {}, `${f}: 3.57 had no schema versions`);
     }
     assert.ok(Object.keys(first['sara.db'].versions).length > 1, `versions recorded: ${Object.keys(first['sara.db'].versions).join(', ')}`);

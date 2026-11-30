@@ -2295,6 +2295,7 @@
    "steps": [
     "Drag it to another day (in Week and Day, to another time too).",
     "Or click it, then use Move, Edit or Delete.",
+    "A repeating event asks first: only this one, this and later ones, or all of them.",
     "Changed your mind about a move? Press Undo in the note at the bottom."
    ]
   },
@@ -2303,6 +2304,7 @@
    "q": "How do I show only some kinds?",
    "steps": [
     "Click a colour in the legend at the bottom to hide or show that kind.",
+    "Next to Holidays, pick your country, and your state or region for its own days.",
     "Your choice is kept on this device."
    ],
    "show": "#cal-legend"

@@ -16,6 +16,7 @@ import { FOR_APP, spokenText } from './spoken.ts';
 import { WarmWorker, type WarmState } from './voice-warm.ts';
 import { placeWorker } from './voice-install.ts';
 import { en, enf } from './i18n.ts';
+import { marksFromAlignment, type VoiceMark } from './voice-marks.ts';
 
 export type SttEngine = 'off' | 'local' | 'openai';
 export type TtsEngine = 'off' | 'local' | 'openai' | 'elevenlabs' | 'xai';
@@ -154,6 +155,8 @@ export interface VoiceModel {
 export interface Audio {
   data: Buffer;
   type: string;
+  /** T152: mouth shapes timed from the provider (ElevenLabs with timestamps), when asked for and given. */
+  marks?: VoiceMark[];
 }
 
 export class VoiceError extends Error {}
@@ -540,10 +543,34 @@ export async function openaiSpeak(cfg: VoiceSettings['openai'], key: string | un
   return { data: Buffer.from(await res.arrayBuffer()), type: format === 'wav' ? 'audio/wav' : 'audio/mpeg' };
 }
 
-export async function elevenlabsSpeak(cfg: VoiceSettings['elevenlabs'], key: string | undefined, text: string, format: 'mp3' | 'pcm' = 'mp3'): Promise<Audio> {
+/**
+ * T152: `timestamps` (MP3 only) asks ElevenLabs for the audio with each character's timing (the same
+ * speech, the same price), turned into mouth marks for her portrait. If that answer is unusable, the
+ * plain audio is fetched as before.
+ */
+export async function elevenlabsSpeak(cfg: VoiceSettings['elevenlabs'], key: string | undefined, text: string, format: 'mp3' | 'pcm' = 'mp3', opts: { timestamps?: boolean; fetchImpl?: typeof fetch } = {}): Promise<Audio> {
   if (!key) throw new VoiceError(en('Add the ElevenLabs key in Settings → Voice.'));
   if (!cfg.voiceId) throw new VoiceError(en('Choose an ElevenLabs voice id in Settings → Voice.'));
-  const res = await netFetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(cfg.voiceId)}?output_format=${format === 'pcm' ? 'pcm_16000' : 'mp3_44100_128'}`, {
+  const fetchImpl = opts.fetchImpl ?? netFetch;
+  if (opts.timestamps && format === 'mp3') {
+    const timed = await fetchImpl(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(cfg.voiceId)}/with-timestamps?output_format=mp3_44100_128`, {
+      method: 'POST',
+      headers: { 'xi-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({ text, model_id: cfg.model }),
+      signal: AbortSignal.timeout(60_000),
+    }).catch(() => null);
+    if (timed?.ok) {
+      const j = (await timed.json().catch(() => null)) as { audio_base64?: unknown; alignment?: unknown; normalized_alignment?: unknown } | null;
+      const data = typeof j?.audio_base64 === 'string' ? Buffer.from(j.audio_base64, 'base64') : null;
+      if (data?.length) {
+        const marks = marksFromAlignment((j?.normalized_alignment ?? j?.alignment) as never);
+        return { data, type: 'audio/mpeg', ...(marks.length ? { marks } : {}) };
+      }
+    } else if (timed && (timed.status === 401 || timed.status === 429)) {
+      throw new VoiceError(enf('ElevenLabs error {status}: {detail}', { status: timed.status, detail: (await timed.text()).slice(0, 200) }));
+    }
+  }
+  const res = await fetchImpl(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(cfg.voiceId)}?output_format=${format === 'pcm' ? 'pcm_16000' : 'mp3_44100_128'}`, {
     method: 'POST',
     headers: { 'xi-api-key': key, 'content-type': 'application/json' },
     body: JSON.stringify({ text, model_id: cfg.model }),

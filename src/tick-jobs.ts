@@ -4,6 +4,16 @@
 // The reminder tick calls tickJob() for each job in order. D2: workers with a period of their own
 // use everyJob() below, which keeps the same record and owns the timer.
 
+import { debugLine, type Log } from './log.ts';
+
+/** D8 (T138): the log whose Debug level these jobs write to (src/main.ts sets it; none in tests unless set). */
+let debugLog: Pick<Log, 'wants'> | undefined;
+export function setTickJobLog(log?: Pick<Log, 'wants'>): void {
+  debugLog = log;
+}
+/** A tick job is worth a debug line when it took this long (most take a millisecond, every 15 s). */
+const SLOW_TICK_MS = 1_000;
+
 export interface TickJobStatus {
   name: string;
   runs: number;
@@ -39,6 +49,7 @@ export function tickJob(name: string, fn: () => unknown, clock: () => number = D
   st.runs++;
   st.lastRunAt = new Date(t0).toISOString();
   const ok = () => {
+    if (st.failing) debugLine(debugLog, () => `tick job ${name}: ok again after ${st.failing} failure${st.failing === 1 ? '' : 's'} in a row`);
     st.failing = 0;
     st.lastOkAt = new Date(clock()).toISOString();
   };
@@ -51,6 +62,7 @@ export function tickJob(name: string, fn: () => unknown, clock: () => number = D
   } finally {
     st.lastMs = clock() - t0;
     if (st.lastMs > st.maxMs) st.maxMs = st.lastMs;
+    if (st.lastMs >= SLOW_TICK_MS) debugLine(debugLog, () => `tick job ${name}: took ${st.lastMs} ms`);
   }
 }
 
@@ -85,11 +97,14 @@ export function everyJob(name: string, everyMs: number, fn: () => unknown, clock
       st.failing = 0;
       st.lastOkAt = new Date(clock()).toISOString();
     }
+    // Quiet rounds say nothing (the workers write their own lines when they find work).
+    if (failedRun || st.lastMs >= SLOW_TICK_MS) debugLine(debugLog, () => `job ${name}: round ${st.runs} ${failedRun ? 'failed' : 'finished'} in ${st.lastMs} ms`);
   };
   const round = () => {
     if (stopped) return;
     if (busy) {
       st.skipped = (st.skipped ?? 0) + 1;
+      debugLine(debugLog, () => `job ${name}: round skipped, the last one is still running (${st.skipped} skipped so far)`);
       return;
     }
     busy = true;

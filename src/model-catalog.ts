@@ -20,7 +20,7 @@ import { everyJob, type EveryJob } from './tick-jobs.ts';
 import { dirname, join } from 'node:path';
 import { isOllama } from './providers/openai-compatible.ts';
 import { instanceName } from './updates.ts';
-import { ProviderError, SUBSCRIPTION_KINDS, type Provider, type ProviderConfig } from './providers/types.ts';
+import { ProviderError, providerFetch, SUBSCRIPTION_KINDS, type Provider, type ProviderConfig } from './providers/types.ts';
 import { JOBS, recommend, type Candidate } from './modelpicks.ts';
 import type { ModelRoute, RoutePurpose, SettingsStore } from './settings.ts';
 import { isCloudModelName } from './model-names.ts';
@@ -440,6 +440,8 @@ export class ModelCatalog {
 
   #now = () => (this.#o.now ? this.#o.now() : new Date());
   #fetch: typeof fetch = (...a) => (this.#o.fetch ?? netFetch)(...a);
+  /** T154: a provider's own address (a hosted friend's is checked again and pinned on every call). */
+  #at = (config: ProviderConfig, url: string, init: RequestInit): Promise<Response> => (this.#o.fetch ? this.#o.fetch(url, init) : providerFetch(config, url, init));
   #save() {
     atomicWrite(this.#file, `${JSON.stringify(this.#data, null, 1)}\n`);
   }
@@ -470,7 +472,7 @@ export class ModelCatalog {
     if (last?.baseUrl === config.baseUrl && (last.ok || this.#now().getTime() - Date.parse(last.at) < 3600_000)) return { daemon: before?.daemon === true, probe: last };
     const at = this.#now().toISOString();
     try {
-      const r = await this.#fetch(`${daemonRoot(config)}/api/version`, { signal: AbortSignal.timeout(5000) });
+      const r = await this.#at(config, `${daemonRoot(config)}/api/version`, { signal: AbortSignal.timeout(5000) });
       const j = r.ok ? ((await r.json().catch(() => ({}))) as { version?: unknown }) : {};
       return { daemon: r.ok && typeof j.version === 'string' && /^\d/.test(j.version), probe: { baseUrl: config.baseUrl, at, ok: true } };
     } catch {
@@ -657,7 +659,7 @@ export class ModelCatalog {
   /** The daemon's cloud models (remote_host set in /api/tags); undefined when it can't tell. */
   async #daemonRemote(config: ProviderConfig): Promise<string[] | undefined> {
     try {
-      const r = await this.#fetch(`${daemonRoot(config)}/api/tags`, { signal: AbortSignal.timeout(10_000) });
+      const r = await this.#at(config, `${daemonRoot(config)}/api/tags`, { signal: AbortSignal.timeout(10_000) });
       if (!r.ok) return undefined;
       const j = (await r.json()) as { models?: { name?: string; model?: string; remote_host?: string }[] };
       return (j.models ?? []).filter((m) => m.remote_host).map((m) => String(m.name ?? m.model));
@@ -686,7 +688,7 @@ export class ModelCatalog {
       // Hardening L1: only when the daemon's own /api/tags says it runs on Ollama's servers.
       if (!isCloudModelName(name) || !present.includes(name) || !remote?.includes(name)) continue;
       try {
-        const r = await this.#fetch(`${daemonRoot(config)}/api/delete`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: name }), signal: AbortSignal.timeout(20_000) });
+        const r = await this.#at(config, `${daemonRoot(config)}/api/delete`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: name }), signal: AbortSignal.timeout(20_000) });
         if (r.ok) {
           const p = this.#data.providers[config.id];
           if (p?.present) p.present = p.present.filter((m) => m !== name);
@@ -723,7 +725,7 @@ export class ModelCatalog {
   async #pull(config: ProviderConfig, model: string, signal?: AbortSignal): Promise<void> {
     let r: Response;
     try {
-      r = await this.#fetch(`${daemonRoot(config)}/api/pull`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, stream: false }), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(180_000)]) : AbortSignal.timeout(180_000) });
+      r = await this.#at(config, `${daemonRoot(config)}/api/pull`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, stream: false }), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(180_000)]) : AbortSignal.timeout(180_000) });
     } catch (err) {
       if ((err as Error).name === 'AbortError') throw err;
       throw new ProviderError(enf("Couldn't reach {label} to add the cloud model {model}. Is that computer on and Ollama running?", { label: config.label, model }));

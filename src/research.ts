@@ -80,9 +80,16 @@ export const RESEARCH = {
   linksPerPage: 3,
   /** A model this size (billions) or smaller gets short steps (or a stronger configured model). */
   smallB: 14,
-  /** C23: this many runs read or write at once; the others wait their turn, in order. */
+  /** C23: this many runs read or write at once; the others wait their turn, in order. T139: the default of a setting (1 to 4). */
   atOnce: 2,
+  atOnceChoices: [1, 2, 3, 4],
 } as const;
+
+/** T139: how many research runs work at once (Settings: `research.atOnce`, 1 to 4; 2 when unset). */
+export function researchAtOnce(s: { research?: { atOnce?: number } }): number {
+  const n = Number(s.research?.atOnce);
+  return (RESEARCH.atOnceChoices as readonly number[]).includes(n) ? n : RESEARCH.atOnce;
+}
 
 export type ResearchStatus = 'planning' | 'plan' | 'queued' | 'running' | 'paused' | 'writing' | 'done' | 'stopped' | 'failed';
 export type FailReason = 'http' | 'blocked' | 'private-local' | 'timeout' | 'not-text' | 'too-short' | 'unreachable' | 'not-found' | 'bot-wall' | 'rate-limited';
@@ -741,7 +748,7 @@ export class Research {
 
   /** C23: a run goes to work when one of the RESEARCH.atOnce places is free; else it waits its turn at the end of the line. */
   #begin(id: number): void {
-    if (this.#working() >= RESEARCH.atOnce) {
+    if (this.#working() >= this.atOnce()) {
       const last = Number((this.#db.prepare('SELECT COALESCE(MAX(queue_pos), 0) AS n FROM research_runs').get() as Row).n);
       this.#set(id, { status: 'queued', queue_pos: last + 1 });
       return;
@@ -752,7 +759,7 @@ export class Research {
 
   /** C23: a place came free: the runs that waited longest go to work. One that can't work now is paused, not lost. */
   #next(): void {
-    while (!this.#closed && this.#working() < RESEARCH.atOnce) {
+    while (!this.#closed && this.#working() < this.atOnce()) {
       const row = this.#db.prepare(`SELECT id FROM research_runs WHERE status = 'queued' ORDER BY queue_pos, id LIMIT 1`).get() as Row | undefined;
       if (!row) return;
       const id = Number(row.id);
@@ -764,6 +771,30 @@ export class Research {
       this.#set(id, { status: 'running', queue_pos: null });
       this.#launch(id);
     }
+  }
+
+  /** T139: the owner's number of runs at once (Settings), 2 when unset. */
+  atOnce(): number {
+    return researchAtOnce(this.#app.settings.get());
+  }
+
+  /** T139: the setting changed: a place that came free goes to the run that waited longest. Runs already working go on. */
+  refill(): void {
+    this.#next();
+  }
+
+  /** T139: a waiting run moves one place up the line (swaps with the one before it). */
+  moveUp(id: number): ResearchRun {
+    this.#must(id, 'queued');
+    const line = this.#db.prepare(`SELECT id, queue_pos FROM research_runs WHERE status = 'queued' ORDER BY queue_pos, id`).all() as Row[];
+    const i = line.findIndex((r) => Number(r.id) === id);
+    if (i > 0) {
+      // Fresh numbers for the whole line (equal or missing places from older versions sort by id), then the swap.
+      const order = line.map((r) => Number(r.id));
+      [order[i - 1], order[i]] = [order[i]!, order[i - 1]!];
+      order.forEach((rid, n) => this.#set(rid, { queue_pos: n + 1 }));
+    }
+    return this.get(id)!;
   }
 
   /** His approval of the plan: starts reading, or waits its turn when RESEARCH.atOnce runs are working. */

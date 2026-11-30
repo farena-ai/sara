@@ -2,11 +2,13 @@
 // the same app password as the mail: iCloud, Fastmail and Yahoo. Gmail app passwords can't open
 // Google Calendar (Google wants its own sign-in for that). Small and read-mostly: discovery
 // (principal → calendar home → calendars), events in a time range (the server expands repeats),
-// add (one VEVENT, PUT) and remove (DELETE). All HTTP through netFetch (public hosts only).
+// add (one VEVENT, PUT), change and remove (T150: the stored .ics is read and written back, so one
+// time of a repeating event becomes an override or an EXDATE: src/calendar-repeat.ts). All HTTP through netFetch (public hosts only).
 import { randomUUID } from 'node:crypto';
 import { BRAND } from '../identity.ts';
 import { netFetch } from '../net-guard.ts';
 import { zonedToUtc } from '../planner.ts';
+import { icsScoped, type RepeatScope } from '../calendar-repeat.ts';
 import type { CalendarEventIn, CalendarEventOut } from './types.ts';
 
 /** Where each provider's CalDAV starts (the same app password signs in). */
@@ -88,7 +90,7 @@ const unescapeText = (s: string) => s.replace(/\\n/gi, '\n').replace(/\\([,;\\])
 const escapeText = (s: string) => s.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
 
 /** DTSTART/DTEND → ISO time, or YYYY-MM-DD for a date. */
-function icsTime(p: { params: Record<string, string>; value: string } | undefined): { at: string; allDay: boolean } | undefined {
+export function icsTime(p: { params: Record<string, string>; value: string } | undefined): { at: string; allDay: boolean } | undefined {
   if (!p) return undefined;
   const v = p.value.trim();
   const d = /^(\d{4})(\d{2})(\d{2})$/.exec(v);
@@ -113,6 +115,7 @@ export function eventsFromIcs(text: string, href: string): CalendarEventOut[] {
     const attendees = ev.props.filter((x) => x.name === 'ATTENDEE').map((x) => x.value.replace(/^mailto:/i, '')).filter(Boolean);
     out.push({
       id: rid ? `${href}#${rid}` : href,
+      ...(rid ? { recurring: true } : {}),
       title: unescapeText(get('SUMMARY')?.value ?? '') || '(no title)',
       start: start.at,
       ...(end ? { end: end.at } : {}),
@@ -153,7 +156,7 @@ export class CalDav {
     this.#chosen = opts.chosen ?? (() => undefined);
   }
 
-  async #req(method: string, url: string, body?: string, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<{ status: number; text: string; url: string }> {
+  async #req(method: string, url: string, body?: string, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<{ status: number; text: string; url: string; etag?: string }> {
     const pass = this.#password();
     if (!pass) throw new Error('The app password for this mailbox is missing. Add the account again in Settings → Email and calendar.');
     let target = url;
@@ -166,8 +169,10 @@ export class CalDav {
       }
       const text = await r.text().catch(() => '');
       if (r.status === 401 || r.status === 403) throw new Error('The calendar server did not accept the app password.');
+      if (r.status === 412) throw new Error('The event changed in the calendar meanwhile. Load the calendar again and try once more.');
       if (r.status >= 400) throw new Error(`The calendar server answered ${r.status}.`);
-      return { status: r.status, text, url: target };
+      const etag = r.headers.get('etag') ?? undefined;
+      return { status: r.status, text, url: target, ...(etag ? { etag } : {}) };
     }
     throw new Error('The calendar server sent Sara around in circles.');
   }
@@ -227,13 +232,39 @@ export class CalDav {
     await this.#req('PUT', href, icsFor(e, uid), { 'if-none-match': '*' }, signal);
     return { id: href, title: e.title, start: e.start, ...(e.end ? { end: e.end } : {}), allDay: e.allDay, ...(e.location ? { location: e.location } : {}) };
   }
-  async update(): Promise<CalendarEventOut> {
-    throw new Error('Changing an event works for Outlook calendars. For this calendar, remove it and add it again.');
-  }
-  async remove(id: string, signal?: AbortSignal): Promise<void> {
-    const href = id.split('#')[0];
+  /** The stored event an id points at (an expanded time is `href#RECURRENCE-ID`). */
+  #where(id: string): { href: string; rid?: string } {
+    const [href, rid] = id.split('#');
     const known = this.calendars().some((c) => href.startsWith(c.id.endsWith('/') ? c.id : `${c.id}/`));
-    if (!known) throw new Error('That event is not on one of this account\'s calendars.');
+    if (!known) throw new Error("That event is not on one of this account's calendars.");
+    return { href, ...(rid ? { rid } : {}) };
+  }
+  /** T150: changes an event; for a time of a repeating one, that time only, this and later ones, or all. */
+  async update(id: string, e: Partial<CalendarEventIn>, signal?: AbortSignal, scope: RepeatScope = 'one'): Promise<CalendarEventOut> {
+    const { href, rid } = this.#where(id);
+    const got = await this.#req('GET', href, undefined, {}, signal);
+    const change = { ...(e.title ? { title: e.title } : {}), ...(e.start ? { start: e.start } : {}), ...(e.end ? { end: e.end } : {}), ...(e.location !== undefined ? { location: e.location } : {}), ...(e.notes !== undefined ? { notes: e.notes } : {}) };
+    const out = icsScoped(got.text, rid, scope, change, e.timeZone ?? 'UTC');
+    let newId = id;
+    if (out.added) {
+      const nhref = new URL(`${encodeURIComponent(out.added.uid)}.ics`, href).toString();
+      await this.#req('PUT', nhref, out.added.ics, { 'if-none-match': '*' }, signal);
+      newId = nhref;
+    }
+    await this.#req('PUT', href, out.ics!, got.etag ? { 'if-match': got.etag } : {}, signal);
+    return { id: newId, title: e.title ?? '', start: e.start ?? '', ...(e.end ? { end: e.end } : {}), allDay: Boolean(e.allDay) };
+  }
+  /** Removes an event; a time of a repeating one: that time only (an EXDATE), this and later ones, or all. */
+  async remove(id: string, signal?: AbortSignal, scope: RepeatScope = 'one', timeZone = 'UTC'): Promise<void> {
+    const { href, rid } = this.#where(id);
+    if (rid) {
+      const got = await this.#req('GET', href, undefined, {}, signal);
+      const out = icsScoped(got.text, rid, scope, null, timeZone);
+      if (out.ics !== null) {
+        await this.#req('PUT', href, out.ics, got.etag ? { 'if-match': got.etag } : {}, signal);
+        return;
+      }
+    }
     await this.#req('DELETE', href, undefined, {}, signal);
   }
 }

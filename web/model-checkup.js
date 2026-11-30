@@ -51,9 +51,19 @@ export function resultHead(r) {
   return r.weak ? `${base} · ${t('has weak spots')}` : base;
 }
 
+/**
+ * T153 (C10): the words above her line for a model: the built-in line for its family (and whether it
+ * is used), or that there is none. `view` is the server's /model-jobs/persona-line answer.
+ */
+export function lineWords(view) {
+  if (!view) return { builtIn: '', showToggle: false };
+  if (!view.builtIn) return { builtIn: t('No built-in line for this model. Add your own below if she sounds different on it.'), showToggle: false };
+  return { builtIn: t('Built in for this kind of model: "{line}"', { line: view.builtIn.line }), showToggle: true };
+}
+
 // ---------- the dialog ----------
 
-const ck = { ctx: null, pick: null, plan: null, results: [], running: null, poll: 0, planSeq: 0, shown: null };
+const ck = { ctx: null, pick: null, plan: null, results: [], running: null, poll: 0, planSeq: 0, shown: null, line: null, lineFor: '' };
 
 /**
  * ctx: { api, modelPick(blank, cur), useModel(job, providerId, model) → Promise<boolean>, labelOf(providerId) → string,
@@ -64,6 +74,8 @@ export function initModelCheckup(ctx) {
   $('#checkup-open')?.addEventListener('click', () => openCheckup());
   $('#checkup-start')?.addEventListener('click', () => void start());
   $('#checkup-stop')?.addEventListener('click', () => void stop());
+  $('#checkup-line-save')?.addEventListener('click', () => void saveLine());
+  $('#checkup-line-on')?.addEventListener('change', () => void saveLine());
   $('#checkup-dialog')?.addEventListener('close', () => {
     clearTimeout(ck.poll);
     ck.poll = 0;
@@ -105,6 +117,16 @@ async function refresh() {
     ck.plan = res.plan ?? null;
     ck.results = res.results ?? [];
     ck.running = res.running ?? null;
+    // T153: her line for this model (only fetched again when the model changed).
+    if (v?.model && ck.lineFor !== v.model) {
+      ck.line = await ck.ctx.api(`/model-jobs/persona-line?model=${encodeURIComponent(v.model)}`).catch(() => null);
+      if (seq !== ck.planSeq) return;
+      ck.lineFor = ck.line ? v.model : '';
+      $('#checkup-line-status').textContent = '';
+    } else if (!v?.model) {
+      ck.line = null;
+      ck.lineFor = '';
+    }
   } catch (err) {
     if (seq !== ck.planSeq) return;
     ck.plan = null;
@@ -133,6 +155,7 @@ function paint() {
   // The report: the picked model's last check-up.
   const r = v ? ck.results.find((x) => sameModel(x, v)) : null;
   $('#checkup-report').replaceChildren(...(r ? report(r) : []));
+  paintLine();
   // Earlier check-ups of other models.
   const others = ck.results.filter((x) => !sameModel(x, v));
   const list = $('#checkup-list');
@@ -179,6 +202,33 @@ function report(r) {
   }
   if (!r.error) out.push(el('p', 'muted small', t('Made-up messages, checked by code the same way as the evals. One run is a short sample, not a verdict.')));
   return out;
+}
+
+function paintLine() {
+  const box = $('#checkup-line');
+  if (!box) return;
+  const view = ck.line;
+  box.hidden = !view;
+  if (!view) return;
+  const w = lineWords(view);
+  $('#checkup-line-builtin').textContent = w.builtIn;
+  $('#checkup-line-on-row').hidden = !w.showToggle;
+  $('#checkup-line-on').checked = view.builtInOn !== false;
+  const text = $('#checkup-line-text');
+  if (document.activeElement !== text) text.value = view.text ?? '';
+}
+
+async function saveLine() {
+  const view = ck.line;
+  if (!view) return;
+  const status = $('#checkup-line-status');
+  try {
+    ck.line = await ck.ctx.api('/model-jobs/persona-line', { method: 'PUT', body: { model: view.model, text: $('#checkup-line-text').value, builtIn: $('#checkup-line-on').checked } });
+    status.textContent = t('Saved. She uses it from her next reply on this model.');
+  } catch (err) {
+    status.textContent = err.message;
+  }
+  paintLine();
 }
 
 async function start() {

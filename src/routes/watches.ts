@@ -1,8 +1,12 @@
 // E4 (docs/ops/E4_DESIGN.md): file/log watches, the owner's only. Household members, the demo and
 // anyone else get 403 (guests and other apps' keys never get past sign-in). Nothing here calls a
-// model or runs a command; there is no model tool for this (she can only suggest a watch).
+// model or runs a command. T144: the model's one way in is file_watch (src/tools/file-watch.ts), for
+// the owner's own "tell me when" from his own chat, inside the same bounds.
 //   GET    /api/watches                       {watches, roots (incl. linked bridges), chats, limits}
-//   POST   /api/watches                       {root, workspace, path, patterns, caseIns, everyMin, conversationId, alsoTo} → {watch}
+//   POST   /api/watches                       {root, workspace, path, kind, patterns, regex, caseIns, everyMin, conversationId, alsoTo} → {watch}
+//          T144: kind 'folder' = new files in a folder (patterns optional, matched on names); regex = simple
+//          regular expressions with a time limit; root 'computer' {computer, folder, path}: a folder the
+//          app on his computer lets her list (names only, every 15 minutes or more).
 //   PATCH  /api/watches/:id                   {patterns, caseIns, everyMin, conversationId, alsoTo} → {watch}
 //          alsoTo: names only ('telegram', 'discord'), each linked to the owner's own chat; the card's
 //          chat must be one of his own (no guests, rooms or groups).
@@ -33,9 +37,19 @@ export function createWatchRoutes(ctx: RouteCtx): RouteHandler {
     }
     const w = app.watches;
     if (!b) {
-      if (method === 'GET') return send(res, 200, { watches: w.list(), roots: w.roots(), chats: w.chats(), limits: WATCH });
+      if (method === 'GET') return send(res, 200, { watches: w.list(), roots: w.roots(), chats: w.chats(), devices: w.devicesWithFiles(), limits: WATCH });
       if (method === 'POST') {
-        const body = await readJson(req);
+        const body = (await readJson(req)) as Record<string, unknown>;
+        // T144: a folder on his computer (root 'computer') is listed there once to start (async).
+        if (body.root === 'computer') {
+          try {
+            return send(res, 200, { watch: await w.createOnDevice(body) });
+          } catch (err) {
+            return wrap(() => {
+              throw err;
+            });
+          }
+        }
         return send(res, 200, { watch: wrap(() => w.create(body)) });
       }
       throw new HttpError(405, 'Method not allowed');

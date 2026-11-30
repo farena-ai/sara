@@ -5,6 +5,67 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.66.0 (2026-11-30): Stronger coding, watches and calendar repeats
+- New: in a coding reply, when the same test, build or syntax check fails 3 times in a row, the Review model you set (Which model does what → Reviewing) takes the next try, and the chat says which model took over and after how many tries. On for new installs, off on existing ones until you turn it on in Settings → Skills & tools → Check her edits. Nothing extra while nothing fails.
+- New: in a coding chat, a bug fix in a project with tests starts by showing the bug with a failing test, then fixes it; when that test passes afterwards the reply says so in one quiet line.
+- New: ask her in a chat to watch a file or a folder: "tell me when the build log says ERROR" or "tell me when a new file lands in Downloads/invoices". She can also list your watches and stop or remove one. Only your workspaces, her own log and the folders the app on your computer already lets her list; she only reads.
+- New: in the Calendar, moving, changing or deleting a repeating event asks: only this one, this and later ones, or all of them (Google, Outlook, iCloud and other CalDAV calendars). She can do the same in chat.
+- New: copies over SSH take whole folders too, names with spaces or any letters, and files up to 2 GB.
+- New: hot reload works in app previews: the dev server's live connection (Vite, Next.js, webpack) passes through the preview, only from the preview itself and only to the app's own port, so changes show without reloading.
+- New: apps using the Open Responses API can compact a long conversation (POST /v1/responses/compact) into a short summary item and send it back as the start of the next request; the summary uses the same model and daily limit as /compact.
+- New: the Open Responses API also works over a WebSocket at /v1/responses, with the same key and the same events as streaming.
+- New: Settings → Name and personality is three tabs: Who she is (name, picture, characters, import and share, the character file), Personality and Her life. The relationship is picked on the Relationship page; Personality shows "You two: …" with a link there.
+- New: the Planner's due date is a "No date" chip that opens the date picker (and shows the date once picked, with × to clear it) instead of the browser's mm/dd/yyyy box.
+- New: with Your day set, "tonight" and "this morning" in a reminder or to-do mean your own evening and morning (a night worker's "tonight" is before bed at 8 am, not 8 pm), and her follow-ups ("how did it go?") come at your evening.
+- New: with Your day set, the weekly review and her weekly check-in, left at their default times, come in your own evening; a time you picked stays as picked. Settings says when Your day sets the time.
+- New: with Your day set, a new kid profile's bedtime starts from the age's bedtime moved with the hour you get up (at most an hour; parents on nights or evenings keep school hours), and a family screen left at its default dims from two hours before your bedtime to half an hour before you get up. Saved bedtimes and hours you picked never change.
+- Fixed: "this afternoon" in a reminder meant noon; it means 3 pm again.
+- New: a talking mouth for your own picture of her (Settings → Appearance, next to Fit the face; off by default): the mouth moves a little while she speaks, timed by ElevenLabs where it can, else by her sound. Fit the face now shows the mouth box and a mouth size; reduced motion keeps it still.
+- New: Settings → Which model does what → Model check-up → "Her line for this model": a short line of your own that she follows only on that model, and a switch for the built-in line some models get.
+- New: on DeepSeek models she stays herself after saying honestly that she is an AI, instead of talking about herself as a character she plays (a built-in line, measured with the consistency eval).
+- Fixed: copying files to and from Windows servers (OpenSSH with cmd.exe or PowerShell) works; she checks once which shell the server uses.
+- New: Watch a file can now watch a folder for new files, and the words to look for can be simple patterns (like ERROR|FATAL); a pattern that takes too long pauses the watch with one notice.
+- New: a watched file or folder on the server is checked a moment after it changes (at most once every 10 seconds), with the regular check kept as the fallback; file watch alerts follow Settings → Where alerts go (File watches).
+- New: Settings → Move in and export → "Look for Claude Code, Codex and Cursor sessions on this computer" (off until you turn it on): it finds those tools' sessions in their usual folders, only reads them, and Bring in shows them before they come in as coding chats in their projects. Nothing is uploaded.
+- New: Cursor chats can come in too (read from Cursor's own files on this computer), as coding chats in their projects.
+- New: a Markdown (.md) or text (.txt) file she wrote gets Open in "Files changed" and shows beside the chat.
+- New: on Ollama, her memory notes can be asked in a fixed answer shape (available but off; turn it on with SARA_NOTES_SCHEMA=1); if that answer can't be used, or the server refuses the shape, she asks again the old way.
+- Fixed: team helpers on an Ollama on your own computer now load the model with the same context window her own replies use, instead of Ollama's smaller default.
+- Fixed: a team helper (or she herself) that writes a tool call as text, in JSON or in tags like <function=…>, now has it run as the real call, with the same permissions and approvals; a tool it was not given stays plain text.
+- Fixed: team helpers keep their tool results whole while they fit the model, by the same rule as her own replies, instead of always shortening all but the newest six.
+- New: for a job with several steps she writes a few short "Done when" points on the task list first and checks each before calling the job done; they show under the steps as a small checklist.
+- New: Settings → Skills & tools → Check her edits has "Reproduce a bug first" and "Done-when points for longer jobs"; new installs start with both on, existing ones keep their settings and can turn them on there.
+- New: the doctor's Testing browser line shows the browser's version.
+- Fixed: outgoing webhook copies, feeds, Read together pages and calendar links now connect to the exact address that was checked as public, so a name that changes its answer between the check and the request can no longer reach a private address.
+- New: at the Debug log level, the memory worker, the library (reading, learning, indexing) and slow or recovering background jobs now write short lines with counts and times; nothing changes at the default level.
+- Fixed: on Ollama, the thinking switch now follows what Ollama itself says a model can do (asked once per model), so thinking models with unfamiliar names get the switch and models that cannot think no longer show it.
+- New: Settings → Which model does what → More jobs → "Meaning search runs on": an Ollama on this computer can run the embedding model on the processor, next to the chat model on the graphics card. On Automatic (the default) this happens only after meaning search kept answering late.
+- New: Library → Research a question → "Runs at once" (1 to 4) and "Move up" on a run that waits its turn.
+- New: Settings → Tools and approvals has a row for /remember in a chat (Allowed, Ask me first or Off).
+- Fixed: errors from model services (wrong key, busy, needs credit, missing model), mail folders and Outlook, servers over SSH, and "this chat can't be shared" now show in your app language instead of English.
+- Fixed: in Spanish, French, German, Portuguese and Italian, setup, chat and settings words now match a companion who is he or they ("Mit ihm", "Está listo", "Avec lui", "com ele", "da solo"), not only she.
+- Fixed: an embedding model found too slow for this computer is still marked so after a restart, and is not loaded and timed again at once.
+- Fixed: on a computer without a graphics card, bge-m3 is no longer offered for download before it can be timed; a model found too slow here is not offered again.
+- New: "Export all data" now carries Our moments: the album's photos and pinned moments with their captions, the ones you removed, and your own albums; Import brings them back without captioning them again or adding any twice.
+- Fixed: a model address saved by a friend you host is now checked on every call and the call goes to the exact address that was checked, so a name that changes its answer later can't reach this server or its network.
+- New: in Telegram, Discord and other chat apps, the progress message on a long job shows its "Done when" points under the task list: how many are checked, and for you the points themselves on one line.
+- New: chat-app plugins can show her commands in their app's menu: a plugin that asks gets the same lists as Telegram's menu, in each language.
+- Fixed: /status counts today's usage from midnight in your time zone, not the last 24 hours.
+- Fixed: restoring an export keeps the separate sessions of a Telegram or Discord chat apart.
+- Fixed: logging progress on a goal ("I ran 8 miles today, log it") goes to the goal, not to a planner note, more often.
+- Fixed: when a hard conversation comes back to danger, her note to herself is worded as a repeat (the lines were already given, still on screen, given again at once if asked), instead of asking her to list them again.
+- New: the stocks ticker knows each market's own hours and holidays (New York, Toronto, London, Frankfurt, Euronext, Tokyo, Hong Kong, Sydney). Tapping a price shows "Open · closes 4:00 PM" or "Closed · opens Mon 9:30 AM", and a closed market is not fetched again until it opens.
+- New: "tell me when" price alerts and the Today stock tile follow the same hours, so nothing is checked over a weekend or a market holiday once the closing price is in.
+- Fixed: a news feed that fails for a moment no longer drops its headlines from the news ticker while the other feeds update.
+- Fixed: the sports ticker's "Upcoming games" showed only a time for games on later days; it now shows the day too.
+- New: when she writes code that uses a package from the project (npm, Python, Go, Rust), she sees its installed version and the real signatures of what she used, read from the project's own files, right after the write. No extra model calls. On for new installs; Settings → Skills & tools → Check her edits → Library facts while she codes.
+- New: iCloud, Fastmail and Yahoo calendar events can be edited and moved in the Calendar, not only added and removed.
+- New: holidays for your state, province or region: pick it next to the country under the Calendar (US states, Canadian provinces, Australian states, German states, Alsace-Moselle).
+- Fixed: deleting one time of a repeating iCloud, Fastmail or Yahoo event removed the whole series.
+- Fixed: moving an Outlook event (in the Calendar or by asking her) blanked its title.
+- Fixed: editing a Google event in the Calendar no longer wipes its notes.
+- Fixed: a calendar added by link showed a moved or skipped time of a repeating event twice when its file gave the time in a local time zone.
+
 ## 3.65.0 (2026-11-30): A meter for every subscription, stocks in dollars
 
 - New: the stocks ticker can show each price's change as a percent (as before), in dollars or both, like +1.23 (+0.85%). Settings → You → Tickers → Show the change as. Other currencies use their own sign (€, ¥, p) and indexes show points.

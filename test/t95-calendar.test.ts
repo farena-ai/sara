@@ -396,7 +396,7 @@ test('T95.9 events change through her calendar tools (the person\'s click is the
   assert.equal(g.status, 200);
   const items = g.body.items as { title: string; can: Record<string, boolean>; readOnly?: string }[];
   assert.deepEqual(items.find((x) => x.title === 'Dentist')!.can, { edit: true, move: true, remove: true }, 'with the tools there, the main Google calendar can change');
-  assert.deepEqual(items.find((x) => x.title === 'Yoga')!.can, { remove: true }, 'CalDAV: remove only');
+  assert.deepEqual(items.find((x) => x.title === 'Yoga')!.can, { edit: true, move: true, remove: true }, 'CalDAV changes in place too (T150)');
   assert.deepEqual((g.body.canAdd as string[])[0], 'event');
   const add = await req('POST', '/calendar/events', { account: 'ms_1', title: 'Lunch', start: '2026-12-03T12:00', end: '2026-12-03T13:00', location: 'Café' });
   assert.equal(add.status, 201, JSON.stringify(add.body));

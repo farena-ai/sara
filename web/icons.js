@@ -168,7 +168,7 @@ export function paintIcons(root = document) {
 
 /** The icon name for one of her tools (approval cards, the Tools list, old tool rows). */
 export const TOOL_ICONS = {
-  remind: 'reminder', todo: 'todo', note: 'note', recall: 'recall', web_search: 'search', web_fetch: 'globe',
+  remind: 'reminder', todo: 'todo', note: 'note', recall: 'recall', remember_fact: 'recall', web_search: 'search', web_fetch: 'globe',
   calendar: 'calendar', calendar_add: 'calendar', calendar_events: 'calendar', email: 'mail', gmail_search: 'mail',
   gmail_thread: 'mail', gmail_needs_answer: 'mail', gmail_organize: 'archive', gmail_undo: 'undo', gmail_labels: 'mail', gmail_senders: 'mail', gmail_unsubscribe_info: 'mail', home_control: 'home', home_status: 'home', spotify_search: 'music', spotify_now_playing: 'music', spotify_my_playlists: 'music', spotify_top: 'music', spotify_devices: 'speaker', spotify_playlist_create: 'music', spotify_playlist_add: 'music', spotify_playback: 'play', ssh_servers: 'server',
   ssh_connect: 'server', ssh_run: 'server', ssh_upload: 'server', ssh_download: 'server', ssh_forget_password: 'server', ssh_revoke_key: 'server', ssh_remove_server: 'server',

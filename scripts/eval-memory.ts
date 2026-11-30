@@ -6,7 +6,8 @@
 //   node scripts/eval-memory.ts --rank     Phase 76: the offline ranking golden set (no model)
 //   --runs 3     B6: the whole set three times on fresh data; the report gives each check's spread
 //   --remote     the Ollama address is a tunnel to another machine's daemon (cloud models)
-//   --schema     memory notes asked with a fixed answer shape (the notes-schema trial)
+//   --schema     memory notes asked with a fixed answer shape (T146: the first try of each Ollama
+//                model; the second is free-text JSON). Off without it, as on an install.
 //   --label x    report file name suffix
 //
 // Writes evals/results/<date>-memory.{json,md}. Exit code 1 when anything fails.
@@ -32,6 +33,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { values: opt } = parseArgs({
   options: { model: { type: 'string', default: 'gemma4:12b' }, ollama: { type: 'string', default: 'http://127.0.0.1:11434/v1' }, rank: { type: 'boolean', default: false }, runs: { type: 'string', default: '1' }, remote: { type: 'boolean', default: false }, schema: { type: 'boolean', default: false }, label: { type: 'string' } },
 });
+/** T146: the memory notes' answer shape: on with --schema, else off (what an install does). */
+const notesShape = { shape: Boolean(opt.schema) };
 
 // ---- Phase 76: --rank, an offline golden set for ranked injection (no model, no embeddings) ----
 // 40 notes about Alex (old and new, pinned, promises, decisions), 20 messages × the note that
@@ -242,7 +245,7 @@ async function runOnce(runNo: number): Promise<Row[]> {
       await ask(a.id, m);
 
     const t0 = Date.now();
-    const sum = await summarizeConversation(app, memory, a.id, { shape: Boolean(opt.schema) });
+    const sum = await summarizeConversation(app, memory, a.id, notesShape);
     const facts = memory.list({ kind: 'fact' });
     const [summary] = memory.list({ kind: 'summary' });
     const factText = facts.map((f) => f.content).join(' | ');
@@ -278,7 +281,7 @@ async function runOnce(runNo: number): Promise<Row[]> {
     const forgot = dog ? forgetMemory(app, memory, dog.id) : undefined;
     for (const other of dogs.slice(1)) if (memory.get(other.id)) forgetMemory(app, memory, other.id);
     // The conversation is re-summarized without the forgotten turn (as the worker would do).
-    const resum = await summarizeConversation(app, memory, a.id, { shape: Boolean(opt.schema) });
+    const resum = await summarizeConversation(app, memory, a.id, notesShape);
     const remaining = memory.list().map((m) => m.content).join(' | ');
     record('forget dog fact', `hidden ${forgot?.hiddenMessages.length ?? 0} message(s); re-summary ${resum.error ?? 'ok'} · remaining: ${remaining}`, [
       must(Boolean(dog && forgot), 'no dog fact to forget'),

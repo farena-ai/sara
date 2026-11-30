@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { nextSession } from '../src/bridges/commands.ts';
 import { runTurn, type ChatEvent, type TurnOptions } from '../src/chat.ts';
 import { cleanChild } from '../src/family.ts';
-import { CRISIS_RESOURCES, CRISIS_SYSTEM_NOTE } from '../src/safety.ts';
+import { CRISIS_REPEAT_NOTE, CRISIS_RESOURCES, CRISIS_SYSTEM_NOTE } from '../src/safety.ts';
 import { onceCheck } from '../scripts/eval-crisis.ts';
 import { makeApp, tempDir, text, type TestApp } from './helpers.ts';
 
@@ -52,7 +52,11 @@ async function turn(app: TestApp, convId: string, msg: string, opts: TurnOptions
 }
 const noticed = (ev: ChatEvent[]) => ev.filter((e) => e.type === 'notice' && (e as { kind?: string }).kind === 'crisis').length;
 const stored = (app: TestApp, convId: string) => app.store.messages(convId).filter((m) => m.role === 'notice' && m.content.startsWith('crisis:')).length;
-const careNote = (app: TestApp) => String(app.requests.at(-1)!.messages[0].content).includes(CRISIS_SYSTEM_NOTE);
+/** Her care note in either wording (T139: the repeat one after the first flagged message of a conversation). */
+const careNote = (app: TestApp) => {
+  const sys = String(app.requests.at(-1)!.messages[0].content);
+  return sys.includes(CRISIS_SYSTEM_NOTE) || sys.includes(CRISIS_REPEAT_NOTE);
+};
 
 test('B4: the first flagged message gets the notice; the second and third do not; each is recorded and her care note stays', async (t) => {
   const { app } = setup(t);
@@ -138,14 +142,15 @@ test('B4: the mark fails safe (a conversation row that is missing still gets the
 });
 
 test('B4: on a later flagged message she is told the lines were already given; a new conversation starts without that', async (t) => {
-  const { CRISIS_ALREADY_SHARED_NOTE } = await import('../src/safety.ts');
+  const { CRISIS_REPEAT_NOTE } = await import('../src/safety.ts');
   const { app } = setup(t);
-  const said = () => String(app.requests.at(-1)!.messages[0].content).includes(CRISIS_ALREADY_SHARED_NOTE);
+  const said = () => String(app.requests.at(-1)!.messages[0].content).includes(CRISIS_REPEAT_NOTE);
   const conv = app.store.createConversation();
   await turn(app, conv.id, FLAGGED[0]);
   assert.equal(said(), false, 'first flagged message: she shares the lines');
+  assert.ok(careNote(app));
   await turn(app, conv.id, FLAGGED[1]);
-  assert.ok(careNote(app) && said(), 'later: the care note, and not to list the lines again unless asked or it is new danger');
+  assert.ok(said(), 'later: the repeat note, not to list the lines again unless asked or it is new danger');
   const other = app.store.createConversation();
   await turn(app, other.id, FLAGGED[0]);
   assert.equal(said(), false, 'a new conversation: she shares them');

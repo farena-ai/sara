@@ -67,13 +67,22 @@ export function createResearchRoutes(ctx: RouteCtx): RouteHandler {
       if (method === 'GET') {
         const why = r.refusal();
         const library = r.libraryReady();
-        return send(res, 200, { runs: r.list().map((x) => ({ ...view(r, x), report: null })), ready: !why || library, why, web: { ready: !why, why }, library: { ready: library }, privateLocal: privateLocalOn(), limits: { pageChoices: RESEARCH.pageChoices, defaultPages: RESEARCH.defaultPages, maxSteps: RESEARCH.maxSteps, maxSearches: RESEARCH.maxSearches, budgetPages: RESEARCH.budgetPages, budgetMinutes: RESEARCH.budgetMinutes, budgetTokens: RESEARCH.budgetTokens, atOnce: RESEARCH.atOnce }, model: r.modelChoice() });
+        return send(res, 200, { runs: r.list().map((x) => ({ ...view(r, x), report: null })), ready: !why || library, why, web: { ready: !why, why }, library: { ready: library }, privateLocal: privateLocalOn(), limits: { pageChoices: RESEARCH.pageChoices, defaultPages: RESEARCH.defaultPages, maxSteps: RESEARCH.maxSteps, maxSearches: RESEARCH.maxSearches, budgetPages: RESEARCH.budgetPages, budgetMinutes: RESEARCH.budgetMinutes, budgetTokens: RESEARCH.budgetTokens, atOnce: r.atOnce(), atOnceChoices: RESEARCH.atOnceChoices }, model: r.modelChoice() });
       }
       if (method === 'POST') {
         const body = await readJson(req);
         return send(res, 200, { run: view(r, wrap(() => r.create(body as { question?: unknown; web?: unknown; library?: unknown; localOnly?: unknown }))) });
       }
       throw new HttpError(405, 'Method not allowed');
+    }
+    // T139: how many runs work at once (1 to 4). Raising it starts the runs that waited longest.
+    if (b === 'settings' && !c && method === 'PUT') {
+      const body = (await readJson(req)) as { atOnce?: unknown };
+      const n = Number(body?.atOnce);
+      if (!(RESEARCH.atOnceChoices as readonly number[]).includes(n)) throw new HttpError(400, 'Runs at once: 1 to 4.');
+      app.settings.update({ research: { ...app.settings.get().research, atOnce: n } });
+      r.refill();
+      return send(res, 200, { atOnce: r.atOnce() });
     }
     const id = Number(b);
     if (!Number.isInteger(id) || id <= 0 || !r.get(id)) {
@@ -89,9 +98,9 @@ export function createResearchRoutes(ctx: RouteCtx): RouteHandler {
       const body = await readJson(req);
       return send(res, 200, { run: view(r, wrap(() => r.editPlan(id, body))) });
     }
-    if ((c === 'start' || c === 'write-now' || c === 'stop' || c === 'pause' || c === 'resume') && method === 'POST') {
+    if ((c === 'start' || c === 'write-now' || c === 'stop' || c === 'pause' || c === 'resume' || c === 'up') && method === 'POST') {
       await readJson(req).catch(() => ({}));
-      const run = wrap(() => (c === 'start' ? r.start(id) : c === 'write-now' ? r.writeNow(id) : c === 'pause' ? r.pause(id) : c === 'resume' ? r.resume(id) : r.stop(id)));
+      const run = wrap(() => (c === 'start' ? r.start(id) : c === 'write-now' ? r.writeNow(id) : c === 'pause' ? r.pause(id) : c === 'resume' ? r.resume(id) : c === 'up' ? r.moveUp(id) : r.stop(id)));
       return send(res, 200, { run: view(r, run) });
     }
     if (c === 'budget' && method === 'PUT') {

@@ -203,7 +203,7 @@ test('T130 stocks: Yahoo screener samples → gainers up, losers down, market st
   assert.equal(g.marketState, 'PRE');
 });
 
-test('T130 stocks: indexes, my symbols and the three lists, in groups; closed market → slow refresh; a keyed provider is never spent', async (t) => {
+test('T130 stocks: indexes, my symbols and the three lists, in groups; closed market → no refresh until it opens; a keyed provider is never spent', async (t) => {
   const { app, clock } = setup(t);
   app.settings.update({ tickers: { stocks: { on: true, symbols: ['AAPL'], count: 4 } } });
   const spark = JSON.parse(fx('yahoo-spark-indices.json'));
@@ -223,9 +223,11 @@ test('T130 stocks: indexes, my symbols and the three lists, in groups; closed ma
   assert.ok((aapl.pct ?? 0) > 0);
   assert.ok(items.filter((i) => i.group === 'losers').every((i) => (i.pct ?? 0) < 0));
   assert.match(aapl.link, /^https:\/\/finance\.yahoo\.com\/quote\/AAPL$/);
-  assert.equal(d.live, false, 'pre-market in the sample');
+  assert.equal(d.live, false, 'Monday 7:00 in New York: before the open');
   assert.equal(d.delayed, true);
-  assert.equal(d.next, INTERVAL.stocksClosed);
+  // T140: closed since Friday's close, so not asked again until a minute after Monday's 9:30 open.
+  assert.equal(d.next, Date.parse('2026-11-30T14:31:00Z') - clock.t);
+  assert.ok(d.next > INTERVAL.stocksClosed);
   // Market hours: Monday 10:00 in New York is open; Saturday is not.
   assert.equal(usMarketOpen(Date.parse('2026-11-30T15:00:00Z')), true);
   assert.equal(usMarketOpen(Date.parse('2026-11-28T15:00:00Z')), false);

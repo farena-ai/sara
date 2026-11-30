@@ -9,10 +9,10 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { en } from './i18n.ts';
-import { eventsFromIcs, parseIcs } from './mail/caldav.ts';
+import { eventsFromIcs, icsTime, parseIcs } from './mail/caldav.ts';
 import type { CalSource } from './mail/calendars.ts';
 import type { CalendarEventOut } from './mail/types.ts';
-import { netFetch, publicGet } from './net-guard.ts';
+import { publicGet } from './net-guard.ts';
 
 export const CAL_LINK = { max: 10, refreshMs: 15 * 60_000, maxBytes: 5_000_000, maxEvents: 5000 } as const;
 export const CAL_LINK_LINES = [en('Give the calendar a name.'), en('That is not a calendar link. Copy the address that ends in .ics (or starts with webcal://).'), en('You have the most calendar links this keeps.'), en('That calendar link didn’t answer like a calendar.'), en('Calendar link not found.')];
@@ -130,14 +130,23 @@ export function linkEvents(ics: string, id: string, from: Date, to: Date, max = 
   const parsed = parseIcs(ics);
   const base = eventsFromIcs(ics, id);
   const out: CalendarEventOut[] = [];
-  // RECURRENCE-ID overrides (a moved or changed occurrence) replace the rule's one at that time.
-  const overridden = new Set<string>();
-  parsed.forEach((ev, i) => {
+  // RECURRENCE-ID overrides (a moved, changed or cancelled occurrence) replace the rule's one at that time.
+  // T150: read with their TZID like DTSTART (a local-time RECURRENCE-ID used to miss, so the time showed
+  // twice), and matched within an hour (the rule is expanded in whole days, so a time after a clock change
+  // is an hour off; no rule here repeats more often than daily).
+  const overridden = new Map<string, number[]>();
+  const instant = (p: { params: Record<string, string>; value: string }): number | undefined => {
+    const t = icsTime(p);
+    return t ? Date.parse(t.allDay ? `${t.at}T00:00:00.000Z` : t.at) : undefined;
+  };
+  for (const ev of parsed) {
     const uid = ev.props.find((p) => p.name === 'UID')?.value ?? '';
     const rid = ev.props.find((p) => p.name === 'RECURRENCE-ID');
-    if (rid && base[i]) overridden.add(`${uid}|${icsDate(rid.value)?.getTime() ?? rid.value}`);
-  });
-  // eventsFromIcs skips cancelled ones, so the two lists are matched by position only when nothing was skipped.
+    const at = rid ? instant(rid) : undefined;
+    if (at !== undefined) overridden.set(uid, [...(overridden.get(uid) ?? []), at]);
+  }
+  const near = (list: number[] | undefined, at: Date) => Boolean(list?.some((x) => Math.abs(x - at.getTime()) <= 3_600_000));
+  // eventsFromIcs skips cancelled ones and ones without a start: the same filter keeps the lists in step.
   const usable = parsed.filter((ev) => !/^CANCELLED$/i.test(ev.props.find((p) => p.name === 'STATUS')?.value ?? '') && ev.props.some((p) => p.name === 'DTSTART'));
   usable.forEach((ev, i) => {
     const e = base[i];
@@ -157,16 +166,14 @@ export function linkEvents(ics: string, id: string, from: Date, to: Date, max = 
       if (endAt > from.getTime() && start < to) emit(start);
       return;
     }
-    const ex = new Set<number>();
+    // EXDATEs read with their TZID too (T150), matched like the overrides.
+    const ex: number[] = [];
     for (const p of ev.props.filter((x) => x.name === 'EXDATE')) for (const v of p.value.split(',')) {
-      const d = icsDate(v);
-      if (d) ex.add(d.getTime());
+      const at = instant({ params: p.params, value: v.trim() });
+      if (at !== undefined) ex.push(at);
     }
-    // An EXDATE in local time (TZID) matches by day: keep it simple and compare dates only for those.
-    const exDays = new Set([...ex].map((t) => new Date(t).toISOString().slice(0, 10)));
     for (const at of expandRule(start, rule, new Date(from.getTime() - Math.max(len, 0)), to)) {
-      if (overridden.has(`${uid}|${at.getTime()}`)) continue;
-      if (ex.has(at.getTime()) || (ev.props.some((x) => x.name === 'EXDATE' && x.params.TZID) && exDays.has(at.toISOString().slice(0, 10)))) continue;
+      if (near(overridden.get(uid), at) || near(ex, at)) continue;
       emit(at);
     }
   });
@@ -179,7 +186,8 @@ export class CalendarLinks {
   readonly #cache = new Map<string, { at: number; text: string }>();
   readonly #inflight = new Map<string, Promise<string>>();
   now = (): number => Date.now();
-  fetch: (url: string, init: RequestInit) => Promise<Response> = (u, i) => netFetch(u, i);
+  /** Tests only: replaces the request (the app connects to the checked address itself, T138). */
+  fetch: ((url: string, init: RequestInit) => Promise<Response>) | undefined = undefined;
   /** U5.33: how a host name is resolved before the public-address check (tests replace it). */
   lookup: ((host: string) => Promise<string[]>) | undefined = undefined;
 
@@ -242,7 +250,7 @@ export class CalendarLinks {
     // U5.33: public addresses only (every redirect hop checked), at most CAL_LINK.maxBytes read.
     let text: string;
     try {
-      text = (await publicGet(url, { accept: 'text/calendar, text/plain;q=0.5', allowHttp: true, maxBytes: CAL_LINK.maxBytes, cut: true, fetch: (u, i) => this.fetch(u, i), ...(this.lookup ? { lookup: this.lookup } : {}), ...(signal ? { signal } : {}) })).text;
+      text = (await publicGet(url, { accept: 'text/calendar, text/plain;q=0.5', allowHttp: true, maxBytes: CAL_LINK.maxBytes, cut: true, ...(this.fetch ? { fetch: this.fetch } : {}), ...(this.lookup ? { lookup: this.lookup } : {}), ...(signal ? { signal } : {}) })).text;
     } catch (err) {
       const code = (err as { code?: string }).code;
       if (code === 'private' || code === 'private-name' || code === 'https' || code === 'userinfo' || code === 'invalid') throw new CalLinkError(400, 'Sara only reads calendar links at public addresses (not this computer, the home network or Tailscale).');

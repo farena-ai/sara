@@ -75,12 +75,14 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Drag it to another day (in Week and Day, to another time too).
 2. Or click it, then use Move, Edit or Delete.
-3. Changed your mind about a move? Press Undo in the note at the bottom.
+3. A repeating event asks first: only this one, this and later ones, or all of them.
+4. Changed your mind about a move? Press Undo in the note at the bottom.
 
 **How do I show only some kinds?**
 
 1. Click a colour in the legend at the bottom to hide or show that kind.
-2. Your choice is kept on this device.
+2. Next to Holidays, pick your country, and your state or region for its own days.
+3. Your choice is kept on this device.
 
 **Why don't I see my Google or Outlook calendar?**
 

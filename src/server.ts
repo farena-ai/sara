@@ -1,7 +1,7 @@
 // HTTP API + static web UI. No framework; node:http only.
 import { mcpOAuthCallback } from './routes/mcp-signin.ts';
 import { isHomeChat } from './home-chat.ts';
-import { nextModelView } from './conv-model.ts';
+import { nextModelViewChecked } from './conv-model.ts';
 import { compressedFile, compressible, encodedEtag, etagMatches, pickEncoding } from './static-compress.ts';
 import { cacheFor, staticModules, VERSIONED_PATH, versionPage, webBuildId } from './static-version.ts';
 import { assertNotHeld, isLegalHold, LegalHoldError } from './legal-hold.ts';
@@ -32,6 +32,7 @@ import { cleanLimits as cleanMemberLimits, COST_LIMITS, HouseholdError, INVITE_H
 import type { FirstClaim } from './claim.ts';
 import { cleanScope, DeviceFlow } from './device-flow.ts';
 import { handleOpenAI } from './openai-api.ts';
+import { responsesUpgrade } from './open-responses-ws.ts';
 import { handleMcp } from './mcp-server.ts';
 import { cleanScopes, type McpScope } from './mcp-scopes.ts';
 import { AlexaService } from './alexa.ts';
@@ -200,6 +201,7 @@ import { createModelTestsRoutes } from './routes/model-tests.ts';
 import { createHerRoutes } from './routes/her.ts';
 import { createVoiceRoutes } from './routes/voice.ts';
 import { createLiveUpgrade } from './routes/live.ts';
+import { refuseUpgrade } from './ws.ts';
 import { createHandsRoutes, createHandsUpgrade } from './routes/hands.ts';
 import { PROXY_BLOCKED_MESSAGE } from './hands.ts';
 import { createMoveInPublic, createMoveInRoutes, serveCollector, serveMoveInFile } from './routes/movein.ts';
@@ -2654,7 +2656,7 @@ export function createSaraServer(opts: ServerOptions): Server {
           return send(res, 200, toolsView(cx, conv));
         }
         // T63: the model this chat's next message uses (the model chip in the message box).
-        if (c === 'model' && !parts[3] && method === 'GET') return send(res, 200, nextModelView(cx, conv));
+        if (c === 'model' && !parts[3] && method === 'GET') return send(res, 200, await nextModelViewChecked(cx, conv));
         // Phase 107: every session of this chat ("Earlier sessions of this chat").
         if (c === 'sessions' && !parts[3] && method === 'GET') return send(res, 200, { sessions: offRecord ? [] : cx.store.sessionsOf(conv).map((x) => ({ id: x.id, title: x.title, createdAt: x.createdAt, endedAt: x.endedAt ?? null, current: x.id === b })) });
         // Phase 109 (CH3): "Name it now": she names it from what it covered (budget-checked; his own titles stay).
@@ -3168,6 +3170,16 @@ export function createSaraServer(opts: ServerOptions): Server {
     if (!gate.hostOk(req)) return void socket.destroy();
     socket.once('close', gate.track(req, () => socket.destroy()));
     const path = (req.url ?? '').split('?')[0];
+    // T143: hot-reload sockets of a preview, authorised like its pages (src/preview.ts).
+    if (path.startsWith('/preview/')) {
+      if (!app.previews || opts.demo) return refuseUpgrade(socket, 404, 'Not Found');
+      return void app.previews.handleUpgrade(req, socket, head, req.url ?? '/').catch(() => socket.destroy());
+    }
+    // T149: the Open Responses WebSocket transport (the /v1 rules: a paused member or a kid gets none).
+    if (path === '/v1/responses') {
+      if (opts.member && (opts.member.record()?.status !== 'active' || opts.member.record()?.child)) return refuseUpgrade(socket, 403, 'Forbidden');
+      return responsesUpgrade(req, socket, head, { app, auth, ...(opts.companions ? { companions: opts.companions } : {}), demo: Boolean(opts.demo), limiter: appLimiter });
+    }
     // R5: the phone provider's media stream (only while phone calls are set up and on).
     if (path === '/tel/twilio/stream') return phoneUpgrade(app, req, socket, head, Boolean(opts.member || opts.demo));
     (path === '/api/hands' ? handsUpgrade : liveUpgrade)(req, socket, head);

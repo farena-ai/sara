@@ -19,7 +19,7 @@ import type { Conversation } from './store.ts';
 import { ToolError, type Tool } from './tools/types.ts';
 import { askNudge, type Urgency } from './nudges.ts';
 
-export type Feed = 'stocks' | 'sports' | 'mail' | 'products' | 'automations' | 'research' | 'goals' | 'travel' | 'inbox' | 'money' | 'reminders' | 'briefing' | 'workforce' | 'legacy' | 'nudges' | 'herweek' | 'healthcoach';
+export type Feed = 'stocks' | 'sports' | 'mail' | 'products' | 'automations' | 'research' | 'goals' | 'travel' | 'inbox' | 'money' | 'reminders' | 'briefing' | 'workforce' | 'legacy' | 'nudges' | 'herweek' | 'healthcoach' | 'files';
 export type Where = 'origin' | 'chat' | 'project' | 'dedicated' | 'apps';
 export const WHERES: readonly Where[] = ['origin', 'chat', 'project', 'dedicated', 'apps'];
 export type AppKind = 'telegram' | 'discord';
@@ -64,6 +64,8 @@ export const FEEDS: readonly { id: Feed; title: string; words: RegExp; items: bo
   // W1.5: her weekly "how am I doing" check-in (src/her-week.ts).
   { id: 'herweek', title: en('Weekly check-in'), words: /\b(weekly check-?in|how (am i|she is|you are) doing)\b/i, items: false, origin: en('Her own chat') },
   { id: 'healthcoach', title: en('Health coach'), words: /\b(health coach|weekly health|health check-?ins?)\b/i, items: false, origin: en('Her own chat') },
+  // T144: file, log and folder watches (src/watch.ts); "as now" is the chat picked on the watch.
+  { id: 'files', title: en('File watches'), words: /\b(file|folder|log) watch(es)?\b|\bwatched (files?|folders?|logs?)\b/i, items: true },
 ];
 const FEED_IDS = new Set<string>(FEEDS.map((f) => f.id));
 export const isFeed = (x: unknown): x is Feed => FEED_IDS.has(String(x));
@@ -256,6 +258,7 @@ export function describeDest(app: AppContext, feed: Feed, item?: string, origin?
 export function feedItems(app: AppContext, feed: Feed): { key: string; label: string; origin?: string | null }[] {
   if (feed === 'stocks' || feed === 'sports' || feed === 'mail') return (app.liveWatches?.list() ?? []).filter((w) => w.state !== 'done' && w.when !== 'track' && liveFeed(w.kind) === feed).map((w) => ({ key: `live:${w.id}`, label: w.label, origin: w.conversationId }));
   if (feed === 'products') return (app.productWatches?.list() ?? []).map((w) => ({ key: `product:${w.id}`, label: w.label, origin: w.conversationId }));
+  if (feed === 'files') return (app.watches?.list() ?? []).filter((w) => w.state !== 'stopped').map((w) => ({ key: `file:${w.id}`, label: w.file, origin: w.conversationId }));
   if (feed === 'automations') return (app.automations?.list() ?? []).map((a) => ({ key: `auto:${a.id}`, label: a.name }));
   if (feed === 'goals') return (app.longGoals?.list({ open: true }) ?? []).map((g) => ({ key: `goal:${g.id}`, label: g.title }));
   return [];
@@ -267,6 +270,7 @@ export function feedOfItem(app: AppContext, key: string): Feed | undefined {
     const w = app.liveWatches?.get(Number(id));
     return w ? liveFeed(w.kind) : undefined;
   }
+  if (kind === 'file') return app.watches?.get(Number(id)) ? 'files' : undefined;
   return kind === 'product' ? 'products' : kind === 'auto' ? 'automations' : kind === 'goal' ? 'goals' : undefined;
 }
 

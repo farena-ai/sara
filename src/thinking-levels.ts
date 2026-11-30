@@ -16,6 +16,7 @@ import type { ChatRequest, ProviderConfig } from './providers/types.ts';
 import { claudeModel, claudeTraits } from './providers/claude-traits.ts';
 import { billingOf } from './usage.ts';
 import { isOllamaDaemon } from './model-context.ts';
+import { netFetch } from './net-guard.ts';
 
 /** The app's own levels (a chat's `thinking`, Settings → thinking). */
 export type ThinkLevel = 'quick' | 'balanced' | 'thorough' | 'max';
@@ -144,6 +145,80 @@ export function ollamaKnown(model: string): Known | undefined {
   return undefined;
 }
 
+// ---------- Ollama's own answer (T138) ----------
+
+/**
+ * T138: what an Ollama daemon says a model can do (POST /api/show "capabilities", which lists
+ * "thinking" for a thinking model), asked once per daemon and model and kept for the session. Its
+ * answer beats the name rules above; a model it has not answered for (not asked yet, an older
+ * Ollama without the list, Ollama's cloud API) falls back to them. A failed ask is tried again after
+ * a while, never on every message.
+ */
+const showCaps = new Map<string, { thinking: boolean | undefined; at: number; failed?: boolean }>();
+const showInflight = new Map<string, Promise<void>>();
+const SHOW_RETRY_MS = 10 * 60_000;
+const daemonRoot = (baseUrl: string) => baseUrl.replace(/\/+$/, '').replace(/\/v1$/i, '');
+const capKey = (baseUrl: string, model: string) => `${daemonRoot(baseUrl)} ${model}`;
+async function askShow(root: string, model: string): Promise<unknown> {
+  const r = await netFetch(`${root}/api/show`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model }), signal: AbortSignal.timeout(5000) });
+  if (!r.ok) {
+    await r.body?.cancel().catch(() => undefined);
+    throw new Error(`answered ${r.status}`);
+  }
+  return r.json();
+}
+let showModel: (root: string, model: string) => Promise<unknown> = askShow;
+/** Tests: how /api/show is asked (default: POST through the network guard). */
+export function setOllamaShow(fn?: (root: string, model: string) => Promise<unknown>): void {
+  showModel = fn ?? askShow;
+}
+/** Tests. */
+export function resetOllamaCaps(): void {
+  showCaps.clear();
+  showInflight.clear();
+}
+/** /api/show's capabilities: does the list name "thinking" (undefined when the answer has no list). */
+export function thinkingFromShow(body: unknown): boolean | undefined {
+  const c = (body as { capabilities?: unknown } | undefined)?.capabilities;
+  return Array.isArray(c) ? c.includes('thinking') : undefined;
+}
+/** What the daemon said about this model's thinking (undefined: not known). */
+export function ollamaThinkingCap(config: Pick<ProviderConfig, 'kind' | 'baseUrl'>, model: string): boolean | undefined {
+  if (!isOllamaDaemon(config)) return undefined;
+  return showCaps.get(capKey(config.baseUrl, model))?.thinking;
+}
+/**
+ * Asks the daemon once for this model (at most `waitMs` waited; the answer is kept when it comes
+ * later). Does nothing for anything but an Ollama daemon, for a model already answered, or for one
+ * whose ask failed a short while ago. Never throws.
+ */
+export async function learnOllamaThinking(config: Pick<ProviderConfig, 'kind' | 'baseUrl'>, model: string, waitMs = 1500, now: () => number = Date.now): Promise<void> {
+  if (!model || !isOllamaDaemon(config)) return;
+  const k = capKey(config.baseUrl, model);
+  const had = showCaps.get(k);
+  if (had && (!had.failed || now() - had.at < SHOW_RETRY_MS)) return;
+  let p = showInflight.get(k);
+  if (!p) {
+    p = showModel(daemonRoot(config.baseUrl), model)
+      .then((body) => void showCaps.set(k, { thinking: thinkingFromShow(body), at: now() }))
+      .catch(() => void showCaps.set(k, { thinking: undefined, at: now(), failed: true }))
+      .finally(() => showInflight.delete(k));
+    showInflight.set(k, p);
+  }
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([p, new Promise<void>((r) => (timer = setTimeout(r, waitMs)).unref?.())]);
+  clearTimeout(timer);
+}
+
+/** An Ollama model's efforts: the daemon's answer first (no thinking: no control), else the name rules. */
+function ollamaModel(config: Pick<ProviderConfig, 'kind' | 'baseUrl'>, model: string): Known | null | undefined {
+  const cap = ollamaThinkingCap(config, model);
+  if (cap === false) return null;
+  const byName = ollamaKnown(model);
+  if (cap === true) return byName ?? E(['none', 'high'], 'high');
+  return byName;
+}
+
 // ---------- refusals (this session) ----------
 
 const refused = new Map<string, Set<Effort>>();
@@ -211,7 +286,7 @@ function known(config: Pick<ProviderConfig, 'kind' | 'baseUrl'>, model: string):
       // The CLI takes --reasoning-effort for the Grok 4.x menu levels (T132).
       return { k: orElse(grokKnown(model), E(['low', 'medium', 'high'], 'high')), wire: 'grok-cli' };
     case 'openai-compatible': {
-      if (isOllamaUrl(config.baseUrl) || isOllamaDaemon(config)) return { k: ollamaKnown(model), wire: 'ollama' };
+      if (isOllamaUrl(config.baseUrl) || isOllamaDaemon(config)) return { k: ollamaModel(config, model), wire: 'ollama' };
       const h = host(config.baseUrl);
       if (h.endsWith('openrouter.ai')) {
         const c = claudeKnown(model);

@@ -86,6 +86,9 @@ html.today-open #chat > #ticker-dock, html.cal-open #chat > #ticker-dock, html.t
 .tk-pop-score { margin-left: auto; font-variant-numeric: tabular-nums; }
 .tk-pop-meta { color: var(--text-3); font-size: 12px; }
 .tk-pop-fav { color: var(--accent-text); font-size: 12px; font-weight: 600; }
+/* T140: the market's hours in the popover: a small dot, green while open. */
+.tk-mkt::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); margin-right: var(--s-1); vertical-align: middle; }
+.tk-mkt-open::before { background: var(--success); }
 .tk-pop-link { display: inline-block; margin-top: var(--s-1); color: var(--accent-text); }
 
 /* ---------- Phones: one bar at a time; its label switches to the next ---------- */

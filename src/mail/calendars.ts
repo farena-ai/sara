@@ -18,7 +18,7 @@ export type LabeledEvent = CalendarEventOut & { account?: string; accountId?: st
 
 type Accts = NonNullable<AppContext['mailAccounts']>;
 const GCAL = 'https://www.googleapis.com/calendar/v3/calendars';
-type GItem = { id: string; summary?: string; status?: string; location?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; attendees?: { email: string }[] };
+type GItem = { id: string; summary?: string; status?: string; recurringEventId?: string; location?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; attendees?: { email: string }[] };
 
 /** One Google account's chosen calendars (default: its main one). */
 export function googleSource(g: GoogleAccount, chosen: string[] | undefined): CalSource | undefined {
@@ -37,7 +37,7 @@ export function googleSource(g: GoogleAccount, chosen: string[] | undefined): Ca
         const r = (await g.api(`${GCAL}/${cal === 'primary' ? 'primary' : encodeURIComponent(cal)}/events?${q}`, { signal })) as { items?: GItem[] };
         for (const e of r.items ?? []) {
           if (e.status === 'cancelled') continue;
-          all.push({ id: e.id, title: e.summary ?? '(no title)', start: e.start?.dateTime ?? e.start?.date ?? '', ...(e.end?.dateTime || e.end?.date ? { end: e.end.dateTime ?? e.end.date } : {}), allDay: !e.start?.dateTime, ...(e.location ? { location: e.location } : {}), ...(e.attendees?.length ? { attendees: e.attendees.map((x) => x.email) } : {}), ...(cal !== 'primary' ? { calendarId: cal } : {}) });
+          all.push({ id: e.id, title: e.summary ?? '(no title)', start: e.start?.dateTime ?? e.start?.date ?? '', ...(e.end?.dateTime || e.end?.date ? { end: e.end.dateTime ?? e.end.date } : {}), allDay: !e.start?.dateTime, ...(e.location ? { location: e.location } : {}), ...(e.attendees?.length ? { attendees: e.attendees.map((x) => x.email) } : {}), ...(cal !== 'primary' ? { calendarId: cal } : {}), ...(e.recurringEventId ? { recurring: true } : {}) });
         }
       }
       return all;

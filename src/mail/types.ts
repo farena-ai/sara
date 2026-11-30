@@ -2,6 +2,7 @@
 // code (src/google.ts, src/gmail-organize.ts); Microsoft Graph (src/mail/graph.ts) and IMAP + SMTP
 // (src/mail/imap.ts) implement MailProvider, and the mail_* tools talk only to this shape.
 import type { SearchTerms } from './search.ts';
+import type { RepeatScope } from '../calendar-repeat.ts';
 
 export type ProviderKind = 'google' | 'microsoft' | 'imap';
 
@@ -116,6 +117,8 @@ export interface CalendarEventOut {
   attendees?: string[];
   /** T95: a Google event from a calendar other than the account's main one (the calendar tools change only the main one). */
   calendarId?: string;
+  /** T150: one time of a repeating event (changes can be for this time, this and later ones, or all). */
+  recurring?: boolean;
 }
 
 export interface MailProvider {
@@ -149,8 +152,9 @@ export interface MailProvider {
   calendar?: {
     events(from: Date, to: Date, query: string | undefined, signal?: AbortSignal): Promise<CalendarEventOut[]>;
     add(e: CalendarEventIn, signal?: AbortSignal): Promise<CalendarEventOut>;
-    update(id: string, e: Partial<CalendarEventIn>, signal?: AbortSignal): Promise<CalendarEventOut>;
-    remove(id: string, signal?: AbortSignal): Promise<void>;
+    /** T150: `scope` for a time of a repeating event (default: that time only). */
+    update(id: string, e: Partial<CalendarEventIn>, signal?: AbortSignal, scope?: RepeatScope): Promise<CalendarEventOut>;
+    remove(id: string, signal?: AbortSignal, scope?: RepeatScope, timeZone?: string): Promise<void>;
   };
   /** N3: one message with its HTML body too (providers whose `get` returns only text). */
   withHtml?(id: string, signal?: AbortSignal): Promise<MailMessage>;

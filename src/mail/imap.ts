@@ -14,7 +14,7 @@ import { rawEmail } from '../google.ts';
 import { imapDate, imapString, keyword, toImap, type SearchTerms } from './search.ts';
 import { openMailSocket, type OpenOpts, type WireSocket } from './socket.ts';
 import type { ApplyResult, Before, Draft, Folder, MailAction, MailMessage, MailProvider } from './types.ts';
-import { en } from '../i18n.ts';
+import { en, enf } from '../i18n.ts';
 
 // ---------- the email bridge's modules (plain .mjs), typed here ----------
 
@@ -61,6 +61,13 @@ interface Lib {
   rfcDate(d: Date): string;
 }
 const BRIDGE = resolve(import.meta.dirname, '..', '..', 'plugins', 'email');
+/** T147: "no such folder" for a special folder, one whole sentence each so it translates. */
+const noFolder = (role: string): string =>
+  role === 'archive' ? en('This mailbox has no archive folder.')
+  : role === 'trash' ? en('This mailbox has no trash folder.')
+  : role === 'sent' ? en('This mailbox has no sent folder.')
+  : role === 'drafts' ? en('This mailbox has no drafts folder.')
+  : en('This mailbox has no spam folder.');
 let libP: Promise<Lib> | undefined;
 export function mailLib(): Promise<Lib> {
   const load = (f: string) => import(pathToFileURL(join(BRIDGE, f)).href) as Promise<Record<string, unknown>>;
@@ -137,7 +144,7 @@ class Session {
     return this.validity;
   }
   async search(criteria: string, utf8: boolean): Promise<number[]> {
-    if (utf8 && !this.imap.caps.has('LITERAL+') && !this.imap.caps.has('LITERAL-')) throw new Error("This mail server can't search for letters outside English in one go. Search with plain letters (or the sender's address).");
+    if (utf8 && !this.imap.caps.has('LITERAL+') && !this.imap.caps.has('LITERAL-')) throw new Error(en("This mail server can't search for letters outside English in one go. Search with plain letters (or the sender's address)."));
     const r = await this.imap.command(`UID SEARCH ${utf8 ? 'CHARSET UTF-8 ' : ''}${criteria}`, { ms: 120_000 });
     const out: number[] = [];
     for (const u of r.untagged) {
@@ -269,10 +276,10 @@ export class ImapMail implements MailProvider {
     const role = f === 'spam' ? 'junk' : f;
     const hit = roles.get(role);
     if (hit) return hit;
-    if (['archive', 'trash', 'junk', 'sent', 'drafts'].includes(role)) throw new Error(`This mailbox has no ${role === 'junk' ? 'spam' : role} folder.`);
+    if (['archive', 'trash', 'junk', 'sent', 'drafts'].includes(role)) throw new Error(noFolder(role));
     const names = JSON.parse(roles.get('*names') ?? '[]') as string[];
     const named = names.find((n) => n.toLowerCase() === f.toLowerCase());
-    if (!named) throw new Error(`There is no folder called "${f}". Folders: ${names.join(', ')}`);
+    if (!named) throw new Error(enf('There is no folder called "{folder}". Folders: {list}', { folder: f, list: names.join(', ') }));
     return named;
   }
 
@@ -345,11 +352,11 @@ export class ImapMail implements MailProvider {
 
   async #full(s: Session, id: string): Promise<MailMessage> {
     const p = parseImapId(id);
-    if (!p) throw new Error('That is not an email id from this mailbox.');
+    if (!p) throw new Error(en('That is not an email id from this mailbox.'));
     const v = await s.select(p.folder, false);
-    if (v !== p.validity) throw new Error('That mailbox folder changed since; search again for the email.');
+    if (v !== p.validity) throw new Error(en('That mailbox folder changed since; search again for the email.'));
     const got = (await s.fetchUids([p.uid], 'UID FLAGS INTERNALDATE BODY.PEEK[]')).get(p.uid);
-    if (!got) throw new Error('That email is not there any more (moved or deleted).');
+    if (!got) throw new Error(en('That email is not there any more (moved or deleted).'));
     const raw = Buffer.isBuffer(got.BODY) ? got.BODY : Buffer.from(String(got.BODY ?? ''), 'latin1');
     const node = s.lib.parseMime(raw);
     const head = raw.subarray(0, Math.max(0, raw.indexOf('\r\n\r\n')) || raw.length);
@@ -499,7 +506,7 @@ export class ImapMail implements MailProvider {
   send(d: Draft): Promise<string> {
     return this.#with(async (s) => {
       const { raw, to, messageId } = await this.#compose(d, s);
-      if (!to.length) throw new Error('Who is it to? (an email address)');
+      if (!to.length) throw new Error(en('Who is it to? (an email address)'));
       const lib = await mailLib();
       const o = await openMailSocket(this.#cfg.smtp.host, this.#cfg.smtp.port, { ...(this.#cfg.loopback ? { loopback: true } : {}), ...(this.#o.ca ? { ca: this.#o.ca } : {}), ...(this.#o.lookup ? { lookup: this.#o.lookup } : {}), ...(this.#o.testLoopback ? { testLoopback: true } : {}) });
       const smtp = new lib.Smtp(o.sock);
@@ -568,7 +575,7 @@ export class ImapMail implements MailProvider {
       await s.imap.command(`UID MOVE ${set} ${s.q(to)}`, { ms: 300_000 });
       return;
     }
-    if (!s.imap.caps.has('UIDPLUS')) throw new Error("This mail server can't move mail safely (no MOVE or UIDPLUS), so nothing was changed.");
+    if (!s.imap.caps.has('UIDPLUS')) throw new Error(en("This mail server can't move mail safely (no MOVE or UIDPLUS), so nothing was changed."));
     await s.imap.command(`UID COPY ${set} ${s.q(to)}`, { ms: 300_000 });
     await s.imap.command(`UID STORE ${set} +FLAGS.SILENT (\\Deleted)`);
     await s.imap.command(`UID EXPUNGE ${set}`);
@@ -580,7 +587,7 @@ export class ImapMail implements MailProvider {
       let failed = 0;
       let error: string | undefined;
       const flag: Partial<Record<MailAction, string>> = { read: '+FLAGS.SILENT (\\Seen)', unread: '-FLAGS.SILENT (\\Seen)', star: '+FLAGS.SILENT (\\Flagged)', unstar: '-FLAGS.SILENT (\\Flagged)' };
-      if (action === 'important' || action === 'not_important') throw new Error('IMAP mailboxes have no "important" mark. Use star (flag) instead.');
+      if (action === 'important' || action === 'not_important') throw new Error(en('IMAP mailboxes have no "important" mark. Use star (flag) instead.'));
       const kw = action === 'label' || action === 'unlabel' ? keyword(opts.target ?? '') : '';
       const dest = ['archive', 'trash', 'spam', 'move'].includes(action) ? await this.#folderFor(s, action === 'move' ? (opts.target ?? '') : action) : action === 'untrash' || action === 'not_spam' ? 'INBOX' : '';
       for (const [folder, uids] of this.#group(ids)) {

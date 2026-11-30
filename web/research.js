@@ -96,6 +96,7 @@ async function render() {
     if (runId == null) {
       const r = await api('/research');
       limits = r.limits ?? limits;
+      showAtOnce();
       avail = { web: r.web ?? avail.web, library: r.library ?? avail.library, privateLocal: Boolean(r.privateLocal) };
       // C23: every run that is not over has its own row (status, counts, buttons); the rest are below.
       const active = activeRuns(r.runs);
@@ -371,3 +372,20 @@ function sourceLists(run) {
 }
 
 $('#library')?.addEventListener('close', stopPolling);
+
+/** T139: Runs at once (1 to 4), above the list; saved at once, and a place that came free starts the next run. */
+function showAtOnce() {
+  const sel = $('#rs-at-once');
+  if (sel && limits.atOnce) sel.value = String(limits.atOnce);
+}
+$('#rs-at-once')?.addEventListener('change', async (e) => {
+  const sel = e.target;
+  try {
+    const r = await api('/research/settings', { method: 'PUT', body: { atOnce: Number(sel.value) } });
+    limits = { ...limits, atOnce: r.atOnce };
+  } catch (err) {
+    alert(err.message);
+    showAtOnce();
+  }
+  void render();
+});

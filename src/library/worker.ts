@@ -3,7 +3,7 @@
 // pages, split it into passages; then, for documents kept in her library, have the memory model
 // write the key facts into her memory, each with the exact words it came from (a fact whose words
 // aren't in the document is dropped, like any other note); and make meaning-search vectors.
-import { guard } from '../log.ts';
+import { debugLine, guard } from '../log.ts';
 import { everyJob, type EveryJob } from '../tick-jobs.ts';
 import type { AppContext } from '../chat.ts';
 import { resolveFor } from '../chat.ts';
@@ -314,8 +314,14 @@ export class LibraryWorker {
       const waiting = lib.waiting(20).sort((a, b) => Number(a.keep) - Number(b.keep));
       for (const d of waiting.slice(0, 3)) {
         // Phase 74: PDFs become a job (read below, a slice at a time); the rest are read at once.
-        if (lib.filePath(d) && isPdfDoc(lib, d)) lib.startJob(d.id);
-        else await readOne(this.#app, lib, d, signal);
+        if (lib.filePath(d) && isPdfDoc(lib, d)) {
+          lib.startJob(d.id);
+          debugLine(this.#app.log, () => `library: document ${d.id} queued as a long job`);
+        } else {
+          const t0 = Date.now();
+          const r = await readOne(this.#app, lib, d, signal);
+          debugLine(this.#app.log, () => `library: document ${d.id} read in ${Date.now() - t0} ms, now ${r?.status ?? 'gone'}`);
+        }
         this.#app.events?.publish({ type: 'library', id: d.id });
       }
       if (waiting.length > 3) return this.#again();
@@ -326,17 +332,23 @@ export class LibraryWorker {
         .sort((a, b) => Number(lib.get(a.docId)?.keep) - Number(lib.get(b.docId)?.keep));
       if (jobs.length) {
         const speed = libraryLimits(this.#app.settings.get()).speed;
+        const t0 = Date.now();
         const r = await runJob(this.#app, lib, jobs[0].docId, { signal, sliceMs: speed === 1 ? 1500 : speed === 2 ? 4000 : 10_000 });
+        debugLine(this.#app.log, () => `library: job for document ${jobs[0].docId} ran a slice (${r}) in ${Date.now() - t0} ms, ${jobs.length} job${jobs.length === 1 ? '' : 's'} active`);
         this.#app.events?.publish({ type: 'library', id: jobs[0].docId });
         if (r === 'more' || jobs.length > 1 || r === 'done') return this.#again(speed === 1 ? 400 : speed === 2 ? 100 : 20);
       }
       const learn = lib.toLearn(1);
       for (const d of learn) {
-        await learnOne(this.#app, lib, d, signal).catch((err: Error) => lib.setLearn(d.id, 'failed', { error: err.message.slice(0, 300) }));
+        const t0 = Date.now();
+        const kept = await learnOne(this.#app, lib, d, signal).catch((err: Error) => (lib.setLearn(d.id, 'failed', { error: err.message.slice(0, 300) }), -1));
+        debugLine(this.#app.log, () => `library: document ${d.id} ${kept < 0 ? 'learning failed' : `learned, ${kept} key points`} in ${Date.now() - t0} ms`);
         this.#app.events?.publish({ type: 'library', id: d.id });
         this.#app.events?.publish({ type: 'memory', conversationId: '' });
       }
+      const v0 = Date.now();
       const n = await lib.indexVectors(embedTarget(this.#app)).catch(() => 0);
+      if (n) debugLine(this.#app.log, () => `library: ${n} passages indexed for search in ${Date.now() - v0} ms`);
       if (learn.length || n) return this.#again();
       return false;
     } finally {

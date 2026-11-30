@@ -51,6 +51,7 @@ import { declinedInstallOutput, type AdvisoryCard } from './security/advisories.
 import { interruptible } from './pending.ts';
 import { blockedOutput, LOOP_NOTE, LoopGuard, toolsPausedNote, type GuardHit } from './loop-guard.ts';
 import { EDITOR_TOOLS, editorCalls } from './editor-link.ts';
+import type { DocsFirstTurn } from './docs-first.ts';
 import { BOT_WALL_TOOLS, cutOffCall, cutOffLine, NOT_IN_TIME, OFFSERVER_TOOL, PEER_ANSWER_TOOLS, prepareCall, READ_AFTER_PEER, TOOL_RESULT_LIMIT, UI_OUTPUT_LIMIT, verifyDeps, type AfterTool, type AppContext, type BeforeModelCall, type BeforeTool, type BeforeToolResult, type CallEnd, type ChatEvent, type CodeInner, type TurnHooks, type TurnOptions } from './chat.ts';
 
 /**
@@ -122,6 +123,8 @@ export interface ToolCallEnv {
   readonly checks: TurnChecks | undefined;
   /** G18: the project's own commands after edits, before commits and when she's done (src/project-hooks.ts). */
   readonly projectHooks: ProjectHookTurn | undefined;
+  /** T141: library facts after a write that uses a package (src/docs-first.ts); undefined when off. */
+  readonly docsFirst: DocsFirstTurn | undefined;
   projectRefDue: boolean;
   // Pictures and screens
   readonly describeImage: ((img: ImageData) => Promise<string | undefined>) | undefined;
@@ -648,6 +651,11 @@ export async function* runToolCall(env: ToolCallEnv, call: ToolCall, callIdx: nu
       yield ev;
     }
     if (checkBlock) output = `${output}\n\n${checkBlock}`;
+  }
+  // T141: the installed version and real signatures of the packages this write uses (no model call; capped).
+  if (env.docsFirst && ranTool && status === 'ok' && scopeValid && !env.signal.aborted) {
+    const facts = env.docsFirst.after(call.name, call.arguments, status);
+    if (facts) output = `${output}\n\n${facts}`;
   }
   // Phase 123: a call to an eligible tool that wasn't offered: loaded from the next step on; a
   // failed one shows her the fields it takes.

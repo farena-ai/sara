@@ -9,6 +9,9 @@ import { asyncAutoBackupTick, beginBackupShutdown } from './backup-async.ts';
 import { ModelContextStore } from './model-context.ts';
 import { initialDeviceApproval } from './device-approval.ts';
 import { migrateLongRuns } from './long-runs.ts';
+import { migrateEscalate } from './escalate.ts';
+import { migrateReproCriteria } from './repro-criteria.ts';
+import { migrateDocsFirst } from './docs-first.ts';
 import { workPlanTool } from './work-plan.ts';
 import { netFetch } from './net-guard.ts';
 import { randomBytes } from 'node:crypto';
@@ -70,7 +73,7 @@ import { bookingFor } from './workapps/booking.ts';
 import { FamilyStore, gateKidTools, kidToolsFor, setFamilyRuntime, type FamilyAccess } from './family.ts';
 import { createFamilyTools, createKidSearchTool } from './tools/family.ts';
 import { inQuiet } from './family-plan.ts';
-import { dayStartHour, sleepQuietHours } from './my-day.ts';
+import { dayStartHour, dayWordTimes, sleepQuietHours } from './my-day.ts';
 import { zonedParts } from './planner.ts';
 import { SAFE_SEARCH_PROVIDERS } from './tools/search.ts';
 import { createMyDetailsTool } from './tools/my-details.ts';
@@ -105,8 +108,8 @@ import { createPeopleTiesTools, PeopleTies } from './people-ties.ts';
 import { createGiftTools } from './gifts.ts';
 import { localDate, memorySettings, MemoryWorker } from './memory-worker.ts';
 import { HistoryImporter } from './history-import/index.ts';
-import { embedTarget, MemoryVectors } from './embeddings.ts';
-import { adoptMeaningSearchTimed, meaningAdoptNote } from './meaning-auto.ts';
+import { cpuCapable, embedOnCpuMode, embedTarget, MemoryVectors } from './embeddings.ts';
+import { adoptMeaningSearchTimed, keepMeaningPace, meaningAdoptNote, restoreMeaningPace } from './meaning-auto.ts';
 import { ToolMeaning } from './tool-meaning.ts';
 import { createTeamTools, TeamManager } from './team.ts';
 import { createTeamRunTools, TeamRuns } from './team-runs.ts';
@@ -132,6 +135,7 @@ import { fileChannelChats } from './bridges/rooms.ts';
 import { Goals } from './goals.ts';
 import { Loops } from './loops.ts';
 import { Watches } from './watch.ts';
+import { createFileWatchTools } from './tools/file-watch.ts';
 import { DataSources } from './data-sources.ts';
 import { createDataTools } from './tools/data.ts';
 import { LiveWatches, createLiveWatchTools } from './live-watch.ts';
@@ -228,7 +232,7 @@ import { budgetAlerter, UsageBudgets, type ReportSource } from './usage-report.t
 import { Store } from './store.ts';
 import { Vault } from './vault.ts';
 import { guard, Log, logOptions } from './log.ts';
-import { everyJob, type EveryJob } from './tick-jobs.ts';
+import { everyJob, type EveryJob, setTickJobLog } from './tick-jobs.ts';
 import { PrivateLocalStore } from './private-local.ts';
 import { ledgerHints, PrivacyLedger, privacyLedger, setPrivacyLedger } from './privacy-ledger.ts';
 import { detectHardware, ModelPuller } from './local-models.ts';
@@ -539,6 +543,12 @@ const settings = new SettingsStore(dataDir);
 if (settings.get().deviceApproval === undefined) settings.update({ deviceApproval: initialDeviceApproval(existingInstall) });
 // G2: longer coding turns on models with no per-use cost: on for a first start; an existing install keeps its limits and gets one offer line.
 migrateLongRuns(settings, existingInstall || hadSettings);
+// T136: a failing check goes to the Review model: on for a first start; an existing install keeps what it had.
+migrateEscalate(settings, existingInstall || hadSettings);
+// T137: reproduce a bug first, acceptance criteria: on for a first start; an existing install keeps what it had.
+migrateReproCriteria(settings, existingInstall || hadSettings);
+// T141: library facts after a write that uses a package: on for a first start; an existing install is left as it is.
+migrateDocsFirst(settings, existingInstall || hadSettings);
 // T126: a brand-new install asks for her name first (src/name-first.ts); an existing one is never asked.
 migrateNameFirst(settings, existingInstall || hadSettings);
 {
@@ -662,6 +672,8 @@ const log = new Log(dataDir, (s) => redactor.redact(s), undefined, logOptions())
 // Settings → Data & health may save a level; SARA_LOG_LEVEL, when set, wins.
 log.useSaved(settings.get().logLevel);
 log.captureConsole();
+// D8 (T138): the reminder tick's jobs and the period workers write Debug lines to this log.
+setTickJobLog(log);
 const isDemo = process.env.SARA_DEMO === '1';
 // C13: one language-server engine for the process (servers start on first use, stop when idle).
 const lspEngine = new LspEngine();
@@ -1005,7 +1017,7 @@ function sharedAccess(space: Space): SharedBoardsAccess | undefined {
 }
 // R8 (docs/FAMILY.md): Family, one household store next to the shared boards (never on the demo).
 const familyStore = isDemo ? undefined : new FamilyStore(join(dataDir, 'shared', 'family.db'));
-setFamilyRuntime({ ...(familyStore ? { store: familyStore } : {}), tz: () => settings.get().timeZone || undefined });
+setFamilyRuntime({ ...(familyStore ? { store: familyStore } : {}), tz: () => settings.get().timeZone || undefined, day: () => settings.get() });
 familyStore?.listeners.add((ev) => {
   for (const p of ev.people) spaceOf(p)?.events.publish({ type: 'today', part: 'family' });
 });
@@ -1293,7 +1305,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   // The planner: each companion's own (T62, the default), or the first companion's when the owner chose shared.
   const sharedPlanner = !main && space.settings.get().companionPlanner === 'shared';
   const planner = sharedPlanner ? space.companions.main.app.planner! : new PlannerStore(store.db);
-  for (const t of createPlannerTools({ planner, now: () => new Date(), timeZone: () => settingsC.get().timeZone, dayStartHour: () => dayStartHour(settingsC.get(), new Date()), callsOn: () => settingsC.get().calls?.enabled === true, mentions: () => mentionToolDeps(app) })) tools.add(t);
+  for (const t of createPlannerTools({ planner, now: () => new Date(), timeZone: () => settingsC.get().timeZone, dayStartHour: () => dayStartHour(settingsC.get(), new Date()), dayWords: () => dayWordTimes(settingsC.get(), new Date()), callsOn: () => settingsC.get().calls?.enabled === true, mentions: () => mentionToolDeps(app) })) tools.add(t);
   const uploads = new UploadStore(dir);
   const xaiProviderKeyOf = () => {
     const p = settingsC.get().providers.find((x) => /api\.x\.ai/.test(x.baseUrl));
@@ -1510,6 +1522,9 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     app.loops = new Loops(app, store.db);
     // E4: file/log watches (the owner's only); they come back paused after a restart.
     app.watches = new Watches(app, store.db);
+    // T144: "tell me when the build log says ERROR" from his own chat; local watches wake on file events.
+    for (const t of createFileWatchTools(() => app)) tools.add(t);
+    app.watches.startLive();
     // EC6: research runs; one that was working before the restart becomes a stopped report.
     app.research = new Research(app, store.db);
     // 3.1.2: deep web work from a chat goes to a research run (research_start), not a fetch loop.
@@ -1754,7 +1769,10 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   // Phase 38: meaning search (vectors made a few at a time while the embeddings job is set).
   app.vectors = new MemoryVectors(store.db, memory, () => embedTarget(app));
   // Z7: the same embedding model also finds tools by what a message means (src/tool-meaning.ts).
-  app.toolMeaning = new ToolMeaning(() => embedTarget(app));
+  // T139 (C8): late again and again next to the chat model on an Ollama daemon: the processor, not a rest (Automatic).
+  app.toolMeaning = new ToolMeaning(() => embedTarget(app), undefined, { cpuFallback: (t) => embedOnCpuMode(app.settings.get()) === 'auto' && cpuCapable(t) });
+  // T139: a "too slow" rest from before a restart goes on, so the model is not loaded again at once.
+  restoreMeaningPace(app);
   let vectorTimer: EveryJob | undefined;
   // Q-ADDONS: her delayed start-up work is cancelled by stop(), so a companion retired right after
   // she was added never runs it on a closed database (that stopped the whole server).
@@ -1774,7 +1792,13 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   };
   const indexVectors = () => guard('embeddings', async () => {
     await adoptMeaning();
-    return app.vectors!.index();
+    // T139: a model found too slow is written down (and cleared once it makes vectors again).
+    const n = await app.vectors!.index().catch((err: unknown) => {
+      keepMeaningPace(app, 0);
+      throw err;
+    });
+    keepMeaningPace(app, n);
+    return n;
   });
   const memoryWorker = new MemoryWorker(app, memory);
   app.memoryNudge = () => memoryWorker.nudge();

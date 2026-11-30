@@ -15,11 +15,16 @@
 //   checked (no "..", no backslashes, no absolute addresses). Responses lose Set-Cookie and the
 //   app's own framing/CORS headers.
 // - Apps live under a sub-path, so HTML gets a <base href> and root-relative links rewritten;
-//   redirects to the app itself are rewritten. WebSocket upgrades (hot reload) are refused.
+//   redirects to the app itself are rewritten.
+// - T143: WebSocket upgrades (hot reload) pass to the same port under the same rules, only from
+//   the sandboxed app itself (src/preview-ws.ts); pages get a small script that keeps a dev
+//   server's hot-reload socket inside the preview.
 import { randomBytes } from 'node:crypto';
 import { request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { Duplex } from 'node:stream';
 import type { Job } from './jobs.ts';
 import { treeListensOn } from './ports.ts';
+import { joinUpgrade, MAX_PREVIEW_SOCKETS, previewSocketAllowed, refusePreviewUpgrade, socketShim, upgradeRequest } from './preview-ws.ts';
 
 export const PREVIEW_TTL_MS = 12 * 60 * 60_000;
 export const MAX_PREVIEW_BODY = 10 * 1024 * 1024;
@@ -104,6 +109,8 @@ export function portsInOutput(text: string): number[] {
 
 export class PreviewManager {
   readonly #entries = new Map<string, Entry>();
+  /** T143: open WebSockets per preview token (closed with the preview). */
+  readonly #sockets = new Map<string, Set<Duplex>>();
   readonly #now: () => number;
   readonly #ttl: number;
   readonly #owns: (pid: number, port: number) => Promise<boolean>;
@@ -152,7 +159,7 @@ export class PreviewManager {
         const pid = spec.jobs.pidOf(job.id);
         if (!pid || !(await this.#owns(pid, port))) continue;
         // One preview per workspace and port: a new one replaces the old link.
-        for (const [t, e] of this.#entries) if (e.workspace === spec.workspace && e.port === port) this.#entries.delete(t);
+        for (const [t, e] of this.#entries) if (e.workspace === spec.workspace && e.port === port) this.#drop(t);
         this.#sweep();
         if (this.#entries.size >= MAX_PREVIEWS) throw new PreviewError(`Already ${MAX_PREVIEWS} previews open; stop one first (preview_stop).`);
         const now = this.#now();
@@ -177,7 +184,7 @@ export class PreviewManager {
     const e = this.#entries.get(token);
     if (!e) return undefined;
     if (this.#now() >= e.expiresAt || !e.jobs.pidOf(e.jobId)) {
-      this.#entries.delete(token);
+      this.#drop(token);
       return undefined;
     }
     // Every so often: is her job still the one listening there? (Checked in the background.)
@@ -187,7 +194,7 @@ export class PreviewManager {
       void (pid ? this.#owns(pid, e.port) : Promise.resolve(false)).then((ok) => {
         e.checking = false;
         e.checkedAt = this.#now();
-        if (!ok) this.#entries.delete(e.token);
+        if (!ok) this.#drop(e.token);
       });
     }
     return e;
@@ -199,7 +206,16 @@ export class PreviewManager {
   }
 
   stop(token: string): boolean {
-    return this.#entries.delete(token);
+    return this.#drop(token);
+  }
+
+  /** Forgets a preview and closes its open sockets. */
+  #drop(token: string): boolean {
+    const had = this.#entries.delete(token);
+    const open = this.#sockets.get(token);
+    this.#sockets.delete(token);
+    for (const s of open ?? []) s.destroy();
+    return had;
   }
 
   /** Closes previews in a workspace (one port, or all). Returns how many. */
@@ -207,7 +223,7 @@ export class PreviewManager {
     let n = 0;
     for (const [t, e] of this.#entries) {
       if (e.workspace === workspace && (port === undefined || e.port === port)) {
-        this.#entries.delete(t);
+        this.#drop(t);
         n++;
       }
     }
@@ -216,7 +232,45 @@ export class PreviewManager {
 
   /** A job ended: its previews close with it. */
   jobEnded(jobId: number, jobs?: PreviewJobs): void {
-    for (const [t, e] of this.#entries) if (e.jobId === jobId && (!jobs || e.jobs === jobs)) this.#entries.delete(t);
+    for (const [t, e] of this.#entries) if (e.jobId === jobId && (!jobs || e.jobs === jobs)) this.#drop(t);
+  }
+
+  /**
+   * T143: a WebSocket upgrade at /preview/<token>/… (hot reload). The same token, the same port,
+   * re-checked with the operating system; only from the sandboxed app (see src/preview-ws.ts).
+   */
+  async handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer, rawUrl = req.url ?? '/'): Promise<void> {
+    socket.on('error', () => socket.destroy());
+    const m = /^\/preview\/([^/?#]*)(\/[^#]*)$/.exec(rawUrl);
+    const entry = m ? this.#live(m[1]) : undefined;
+    if (!m || !entry) return refusePreviewUpgrade(socket, 404, 'Not Found');
+    if (!previewSocketAllowed(req.headers)) return refusePreviewUpgrade(socket, 403, 'Forbidden');
+    const target = safeTarget(m[2]);
+    const request = target ? upgradeRequest(req.headers, entry.port, target) : undefined;
+    if (!request) return refusePreviewUpgrade(socket, 400, 'Bad Request');
+    if (this.#ownPorts().includes(entry.port)) return refusePreviewUpgrade(socket, 403, 'Forbidden');
+    const open = this.#sockets.get(entry.token) ?? new Set<Duplex>();
+    if (open.size >= MAX_PREVIEW_SOCKETS) return refusePreviewUpgrade(socket, 429, 'Too Many Requests');
+    // A socket stays open for long: check now that her job still owns the port.
+    const pid = entry.jobs.pidOf(entry.jobId);
+    const owned = pid ? await this.#owns(pid, entry.port).catch(() => false) : false;
+    if (!owned) {
+      this.#drop(entry.token);
+      return refusePreviewUpgrade(socket, 404, 'Not Found');
+    }
+    if (this.#entries.get(entry.token) !== entry || socket.destroyed) return refusePreviewUpgrade(socket, 404, 'Not Found');
+    this.#sockets.set(entry.token, open);
+    open.add(socket);
+    const ends = setTimeout(() => socket.destroy(), Math.max(0, entry.expiresAt - this.#now()));
+    ends.unref();
+    socket.once('close', () => {
+      clearTimeout(ends);
+      open.delete(socket);
+    });
+    joinUpgrade(socket, head, entry.port, request, (app) => {
+      open.add(app);
+      app.once('close', () => open.delete(app));
+    });
   }
 
   #sweep(): void {
@@ -451,19 +505,19 @@ const ATTR = /(\s(?:src|href|action|formaction|poster|data|background)\s*=\s*)([
 /**
  * HTML from the app: root-relative links ("/assets/x.js") are put under the preview, and a
  * <base href> pointing at the app's root is added (unless the page has its own), so relative
- * links work from any page. Nothing else is added (no scripts).
+ * links work from any page. T143: plus one small script that keeps hot-reload sockets inside the
+ * preview (src/preview-ws.ts socketShim); nothing else.
  */
 export function rewriteHtml(html: string, base: string): string {
   let out = html.replace(ATTR, (_m, attr: string, q: string) => `${attr}${q}${base}`);
   // CSS inside the page (style blocks and attributes).
   out = out.replace(/url\(\s*(['"]?)\/(?!\/)/gi, (_m, q: string) => `url(${q}${base}`);
-  if (!/<base\s/i.test(out)) {
-    const tag = `<base href="${base}">`;
-    if (/<head(\s[^>]*)?>/i.test(out)) out = out.replace(/<head(\s[^>]*)?>/i, (h) => `${h}${tag}`);
-    else if (/<html(\s[^>]*)?>/i.test(out)) out = out.replace(/<html(\s[^>]*)?>/i, (h) => `${h}<head>${tag}</head>`);
-    else if (/^\s*<!doctype[^>]*>/i.test(out)) out = out.replace(/^\s*<!doctype[^>]*>/i, (d) => `${d}${tag}`);
-    else out = tag + out;
-  }
+  // T143: the hot-reload socket shim, plus a <base> unless the page has its own.
+  const tag = `${/<base\s/i.test(out) ? '' : `<base href="${base}">`}${socketShim(base)}`;
+  if (/<head(\s[^>]*)?>/i.test(out)) out = out.replace(/<head(\s[^>]*)?>/i, (h) => `${h}${tag}`);
+  else if (/<html(\s[^>]*)?>/i.test(out)) out = out.replace(/<html(\s[^>]*)?>/i, (h) => `${h}<head>${tag}</head>`);
+  else if (/^\s*<!doctype[^>]*>/i.test(out)) out = out.replace(/^\s*<!doctype[^>]*>/i, (d) => `${d}${tag}`);
+  else out = tag + out;
   return out;
 }
 

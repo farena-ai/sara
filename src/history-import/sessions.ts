@@ -52,7 +52,7 @@ export function projectOf(cwd: unknown): string | null {
 }
 
 /** "Bash: npm test" for a step (the one argument that says what it did). */
-function stepLabel(name: string, args: unknown): string {
+export function stepLabel(name: string, args: unknown): string {
   const a = obj(args) ?? {};
   let what: unknown = a.command ?? a.cmd ?? a.file_path ?? a.path ?? a.pattern ?? a.url ?? a.query ?? a.description;
   if (Array.isArray(what)) {
@@ -77,7 +77,7 @@ function stepsLine(steps: string[]): string {
 }
 
 /** Collects a session's turns: her consecutive lines become one reply, with their steps under it. */
-class Turns {
+export class Turns {
   readonly messages: ImportedMessage[] = [];
   #texts: string[] = [];
   #steps: string[] = [];
@@ -119,7 +119,7 @@ const CC_COMMAND = /^\s*<(command-name|command-message|command-args|local-comman
 /** Context Codex puts in front of a session as user lines. */
 const CODEX_CONTEXT = /^\s*(<environment_context>|<user_instructions>|<user_shell_command>|# AGENTS\.md instructions)/;
 
-function finish(id: string, title: string | undefined, cwd: unknown, t: Turns, created: string, skipped: SkipCounts, out: ImportedConversation[]): void {
+export function finish(id: string, title: string | undefined, cwd: unknown, t: Turns, created: string, skipped: SkipCounts, out: ImportedConversation[]): void {
   t.flush();
   if (!t.messages.some((m) => m.role === 'user')) {
     skipped.emptyConversations++;

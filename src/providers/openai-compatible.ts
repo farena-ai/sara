@@ -7,6 +7,7 @@ import { isOllamaDaemon, parseGemini, refreshPs, parseOllamaShow, parseOllamaTag
 import {
   failFromResponse,
   foldSteers,
+  missingModel,
   reach,
   parseToolArguments,
   partialPath,
@@ -98,6 +99,8 @@ export function toOpenAIMessages(messages: ChatMessage[], opts: { strictToolOrde
 export const isOllama = (baseUrl: string) => /:11434\b|ollama\.com/i.test(baseUrl);
 /** An Ollama daemon (yours, not Ollama's cloud API): has /api/chat, /api/tags and /api/show. */
 const isDaemon = (baseUrl: string) => isOllamaDaemon({ kind: 'openai-compatible', baseUrl });
+/** T146: Ollama (a daemon or its cloud API) holds the answer to a JSON Schema (ChatRequest.json). */
+export const holdsJsonSchema = (config: Pick<ProviderConfig, 'kind' | 'baseUrl'>): boolean => config.kind === 'openai-compatible' && (isOllama(config.baseUrl) || isDaemon(config.baseUrl));
 const daemonRoot = (baseUrl: string) => baseUrl.replace(/\/+$/, '').replace(/\/v1$/i, '');
 
 /**
@@ -328,7 +331,7 @@ export class OpenAICompatibleProvider implements Provider {
         ...thinkField(sendEffort),
         // S2: an answer that must fit a JSON Schema (ChatRequest.json). Ollama holds the model to it;
         // other servers differ in what they accept, so they get the prompt alone, as before.
-        ...(req.json && (isOllama(this.config.baseUrl) || isDaemon(this.config.baseUrl)) ? { response_format: { type: 'json_schema', json_schema: { name: 'answer', schema: req.json.schema } } } : {}),
+        ...(req.json && holdsJsonSchema(this.config) ? { response_format: { type: 'json_schema', json_schema: { name: 'answer', schema: req.json.schema } } } : {}),
       }),
     });
     let res = await post();
@@ -549,7 +552,8 @@ export class OpenAICompatibleProvider implements Provider {
   }
 }
 
-const friendlyNotFound = (label: string, model: string, text: string): string => `${label} doesn't have the model "${model}". Pick another one in Settings → Models & usage, or download it with: ollama pull ${model}${text ? ` (${label} said: ${text.replace(/\s+/g, ' ').slice(0, 200)})` : ''}`;
+// T147: the same translated sentence as friendlyHttpError's (an OpenAI-style server here is usually Ollama).
+const friendlyNotFound = (label: string, model: string, text: string): string => missingModel(label, model, text.replace(/\s+/g, ' ').trim().slice(0, 200), true);
 
 /** Tests: forget the remembered num_ctx and the daemons without /api/chat. */
 export function resetOllamaContext(): void {

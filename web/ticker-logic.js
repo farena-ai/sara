@@ -75,3 +75,19 @@ export function changeText(it, mode, locale, points) {
   if (mode === 'dollars') return a || p;
   return a && p ? `${a} (${p})` : a || p;
 }
+
+// ---------------------------------------------------------------- T140: the item's market, in the popover
+
+/**
+ * Which quiet note a stock's popover shows about its market (the server works it out per exchange, with
+ * holidays): 'open' (closes at …), 'early' (a short day), 'holiday', 'closed' (opens at …), or null
+ * when the market isn't known (crypto, an unknown exchange) or has no time.
+ */
+export function marketNote(m) {
+  if (!m || typeof m.open !== 'boolean' || !m.at || Number.isNaN(Date.parse(m.at))) return null;
+  if (m.open) return m.early ? 'early' : 'open';
+  return m.holiday ? 'holiday' : 'closed';
+}
+
+/** The note's time: just the time when it is the same day here, else the weekday too. */
+export const sameLocalDay = (iso, now = Date.now()) => new Date(iso).toDateString() === new Date(now).toDateString();

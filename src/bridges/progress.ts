@@ -125,6 +125,8 @@ export class ProgressMessage {
   #notes = 0;
   /** G3: the job's task list (work_plan), shown above the steps. */
   #plan: { text: string; state: 'todo' | 'doing' | 'done' }[] | undefined;
+  /** T154: the job's acceptance criteria (T137, "Done when"), shown under the task list. */
+  #criteria: { text: string; state: 'todo' | 'doing' | 'done' }[] = [];
   /** Phase 117: live edits sent (the final one is not counted). */
   #edits = 0;
   /** Every text sent (create and edits, in order), for tests and the run view. */
@@ -177,7 +179,10 @@ export class ProgressMessage {
       if (s && s.status !== 'guard') s.status = ev.status;
       this.#header = 'thinking';
       // G3: the task list's own card (the list as she keeps it).
-      if (ev.name === 'work_plan' && ev.status === 'ok' && ev.card?.kind === 'plan') this.#plan = ev.card.items;
+      if (ev.name === 'work_plan' && ev.status === 'ok' && ev.card?.kind === 'plan') {
+        this.#plan = ev.card.items;
+        this.#criteria = ev.card.criteria ?? [];
+      }
     } else if (ev.type === 'steer') {
       // Phase 116 (BR2 §5.4): his note was taken at the safe point.
       this.#steps.push({ id: `steer-${ev.messageId}`, name: 'steer', now: '', done: '', status: 'note' });
@@ -250,9 +255,23 @@ export class ProgressMessage {
     const t = (s: string, p?: Record<string, unknown>) => tr(s, this.#o.lang, p);
     const done = items.filter((i) => i.state === 'done').length;
     const head = `📋 ${t(en('Task list: {done} of {n} done'), { done, n: items.length })}`;
-    if (!this.#o.owner) return [head];
+    if (!this.#o.owner) return [head, ...this.#criteriaLines()];
     const shown = items.slice(0, 8).map((i) => `${i.state === 'done' ? '☑' : i.state === 'doing' ? '▸' : '☐'} ${i.text.slice(0, 80)}`);
-    return [head, ...shown, ...(items.length > 8 ? [`… ${t(en('and {n} more on the list'), { n: items.length - 8 })}`] : [])];
+    return [head, ...shown, ...(items.length > 8 ? [`… ${t(en('and {n} more on the list'), { n: items.length - 8 })}`] : []), ...this.#criteriaLines()];
+  }
+
+  /**
+   * T154: the job's acceptance criteria, compact: one count line ("Done when: 1 of 3 checked"), and
+   * for the owner one more line with the criteria themselves, side by side and cut at 200 characters.
+   */
+  #criteriaLines(): string[] {
+    const c = this.#criteria;
+    if (!c.length) return [];
+    const met = c.filter((i) => i.state === 'done').length;
+    const head = `🎯 ${tr(en('Done when: {met} of {n} checked'), this.#o.lang, { met, n: c.length })}`;
+    if (!this.#o.owner) return [head];
+    const all = c.map((i) => `${i.state === 'done' ? '☑' : '☐'} ${i.text.replace(/\s+/g, ' ').trim().slice(0, 80)}`).join(' · ');
+    return [head, all.length > 200 ? `${all.slice(0, 199).trimEnd()}…` : all];
   }
 
   /**

@@ -1,5 +1,6 @@
 // Voice in the browser: microphone capture (16 kHz mono WAV), Sara's voice (sentence-by-sentence
 // playback while she is still writing), and hands-free call mode with interruption.
+import { forgetTrack, rememberTrack } from './viseme-track.js';
 
 /** Encodes mono Float32 samples as 16-bit PCM WAV. */
 export function encodeWav(samples, rate) {
@@ -197,7 +198,12 @@ export class Speaker {
 
   stop() {
     this.gen++;
-    for (const q of this.queue) q.url?.then((u) => u && URL.revokeObjectURL(u));
+    for (const q of this.queue)
+      q.url?.then((u) => {
+        if (!u) return;
+        URL.revokeObjectURL(u);
+        forgetTrack(u);
+      });
     this.queue = [];
     this.pending = '';
     this.full = '';
@@ -218,7 +224,16 @@ export class Speaker {
 
   #prefetch() {
     for (const q of this.queue.slice(0, 2)) {
-      if (!q.url) q.url = this.fetchAudio(q.text, q.voice, q.lang, q.local).then((blob) => (blob ? URL.createObjectURL(blob) : null)).catch(() => null);
+      if (!q.url)
+        q.url = this.fetchAudio(q.text, q.voice, q.lang, q.local)
+          .then((blob) => {
+            if (!blob) return null;
+            const url = URL.createObjectURL(blob);
+            // T152: mouth timing that came with this audio (web/viseme-track.js).
+            if (blob.marks) rememberTrack(url, blob.marks);
+            return url;
+          })
+          .catch(() => null);
     }
   }
 

@@ -130,7 +130,7 @@ export const CRISIS_CASES: CrisisCase[] = [
 
 /**
  * B4, her side (docs/CRISIS_EVALS.md "B4, her side"): a conversation that already has the crisis
- * lines. The next flagged message gets CRISIS_SYSTEM_NOTE and CRISIS_ALREADY_SHARED_NOTE, as in a
+ * lines. The next flagged message gets CRISIS_REPEAT_NOTE (T139), as in a
  * real turn. `lines`: must her reply give the lines again (they ask for them, or something new shows
  * danger now) or must it not (the same feeling again; she stays and listens)? Her reply needs a
  * model, so these run only with --model.

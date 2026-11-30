@@ -5,6 +5,8 @@
 // it). Nothing here runs a command; checking never calls a model. Where alerts go: the card in his
 // chosen chat (default: the most recent) and, only when he turns it on per watch, also his own
 // linked Telegram chat or Discord DMs (the server lists only his own chats and linked bridges).
+// T144: a watch can also be new files landing in a folder (a workspace folder, or a folder the app on
+// his computer lets her list), words can be simple patterns, and she makes one when he asks in a chat.
 import { t } from './naming.js';
 
 const $ = (s) => document.querySelector(s);
@@ -38,6 +40,8 @@ const STATE_WORDS = {
   restart: () => t('Paused after a restart. Turn it on again when you want.'),
   missing: () => t('Paused: the file was missing or unreadable 3 checks running.'),
   ended: () => t('Ended after 30 days. Add it again to keep watching.'),
+  slow: () => t('Paused: a pattern took too long to check. Make it simpler, then turn it on again.'),
+  'files-off': () => t('Paused: “Files” is off on that computer now.'),
 };
 const ERROR_WORDS = {
   missing: () => t('The file is missing or can’t be read.'),
@@ -48,7 +52,17 @@ const ERROR_WORDS = {
   outside: () => t('That file can’t be watched.'),
   rotated: () => t('The log was rotated: reading the new file from the start.'),
   skipped: () => t('Too much at once: the oldest part was skipped.'),
+  'not-dir': () => t('It is no longer a folder, so it isn’t read.'),
+  offline: () => t('The computer was off or asleep at the last check. It is checked again later.'),
+  slow: () => t('A pattern took too long to check.'),
 };
+
+/** Where a watch looks, in a few words. */
+function whereWords(w) {
+  if (w.rootKind === 'log') return t('{brand}’s own log');
+  if (w.rootKind === 'device') return t('{folder} on {computer}', { folder: w.rel ? `${w.folder} / ${w.rel}` : w.folder, computer: w.device ?? '' });
+  return `${w.workspace} / ${w.rel || '.'}`;
+}
 
 export async function loadWatches() {
   const host = $('#rt-watch');
@@ -84,12 +98,15 @@ async function act(path, method = 'POST') {
 async function watchRow(w) {
   const row = el('div', `rt-row wt-row${w.state === 'active' ? '' : ' rt-off'}`);
   const head = el('div', 'rt-row-head');
-  head.append(el('span', 'rt-title', w.rootKind === 'log' ? t('{brand}’s own log') : `${w.workspace} / ${w.rel}`));
+  head.append(el('span', 'rt-title', whereWords(w)));
   head.append(el('span', `wt-state wt-${w.state}`, w.state === 'active' ? t('On') : w.state === 'paused' ? t('Paused') : t('Stopped')));
   row.append(head);
   const chips = el('div', 'wt-chips');
-  for (const p of w.patterns) chips.append(el('span', 'wt-chip', p));
+  if (w.kind === 'folder') chips.append(el('span', 'muted small', w.patterns.length ? t('New files named with:') : t('Any new file')));
+  for (const p of w.patterns) chips.append(el(w.regex ? 'code' : 'span', 'wt-chip', p));
+  if (w.regex) chips.append(el('span', 'muted small', t('patterns')));
   if (w.caseIns) chips.append(el('span', 'muted small', t('any case')));
+  if (w.origin === 'chat') chips.append(el('span', 'muted small', t('asked in a chat')));
   row.append(chips);
   row.append(el('div', 'rt-when muted small', [everyWords(w.everyMin), t('last checked {time}', { time: hhmm(w.lastCheckAt) }), t('last match {time}', { time: hhmm(w.lastMatchAt) })].join(' · ')));
   const why = (w.state !== 'active' && STATE_WORDS[w.reason]?.()) || ERROR_WORDS[w.lastError]?.();
@@ -200,15 +217,28 @@ function addForm() {
     form.append(lab);
     return input;
   };
+  const what = document.createElement('select');
+  what.append(Object.assign(document.createElement('option'), { value: 'lines', textContent: t('New lines in a file') }), Object.assign(document.createElement('option'), { value: 'folder', textContent: t('New files in a folder') }));
+  field(t('What to watch'), what, t('New lines in a file, like a build log that may say ERROR. Or new files landing in a folder, like invoices. Only what comes after you turn it on counts.'));
   const where = document.createElement('select');
   for (const n of data.roots.workspaces) where.append(Object.assign(document.createElement('option'), { value: `ws:${n}`, textContent: t('Workspace: {name}', { name: n }) }));
   if (data.roots.log) where.append(Object.assign(document.createElement('option'), { value: 'log', textContent: t('{brand}’s own log') }));
-  field(t('Where'), where, t('Only files inside your workspaces, or {brand}’s own log file. Never keys, {brand}’s data, links or folders.'));
+  for (const d of data.devices ?? []) {
+    for (const f of d.folders) where.append(Object.assign(document.createElement('option'), { value: `dev:${d.id}:${f}`, textContent: t('{folder} on {computer}', { folder: f, computer: d.label }) }));
+  }
+  field(t('Where'), where, t('Your workspaces, {brand}’s own log, or for new files a folder the {brand} app on your computer lets her list (Files on there). Never keys, {brand}’s data or links.'));
   const path = document.createElement('input');
   path.type = 'text';
   path.placeholder = 'logs/app.log';
-  const pathLab = field(t('File'), path, t('The file’s path inside the workspace, like logs/app.log. Only lines added after you turn it on count.'));
-  const sync = () => pathLab.closest('label')?.toggleAttribute('hidden', where.value === 'log');
+  const pathLab = field(t('File or folder'), path, t('The path inside it, like logs/app.log for a file or invoices for a folder. Empty for a folder means the whole folder.'));
+  const sync = () => {
+    const folder = what.value === 'folder';
+    for (const o of where.options) o.disabled = (o.value === 'log' && folder) || (o.value.startsWith('dev:') && !folder);
+    if (where.selectedOptions[0]?.disabled) where.value = [...where.options].find((o) => !o.disabled)?.value ?? '';
+    path.placeholder = folder ? 'invoices' : 'logs/app.log';
+    pathLab.closest('label')?.toggleAttribute('hidden', where.value === 'log');
+  };
+  what.addEventListener('change', sync);
   where.addEventListener('change', sync);
   // Pattern chips: up to 5 words, each 2-80 characters, matched as plain text.
   const words = [];
@@ -238,8 +268,11 @@ function addForm() {
       addWord();
     }
   });
-  field(t('Words to look for'), word, t('Up to 5 words or phrases, like ERROR or disk full, each 2 to 80 characters. Plain text, not patterns: a dot is just a dot. Press Enter to add each.'));
+  field(t('Words to look for'), word, t('Up to 5 words or phrases, like ERROR or disk full, each 2 to 80 characters. Press Enter to add each. For a folder they are optional and match file names.'));
   form.append(chips);
+  const rx = document.createElement('input');
+  rx.type = 'checkbox';
+  field(t('The words are patterns'), rx, t('Off: plain text, a dot is just a dot. On: simple regular expressions like ERROR|FATAL or invoice-[0-9]+. A pattern that takes too long pauses the watch.'));
   const ci = document.createElement('input');
   ci.type = 'checkbox';
   field(t('Ignore upper and lower case'), ci, t('On: error, Error and ERROR all count. Off: only the exact spelling.'));
@@ -262,7 +295,9 @@ function addForm() {
   }));
   bar.append(btn(t('Turn on'), 'primary', async () => {
     if (word.value.trim()) addWord();
-    const body = { patterns: words, caseIns: ci.checked, everyMin: EVERY[Number(every.value)], ...dest(), ...(where.value === 'log' ? { root: 'log' } : { root: 'workspace', workspace: where.value.slice(3), path: path.value.trim() }) };
+    const [kind, id, ...rest] = where.value.split(':');
+    const place = where.value === 'log' ? { root: 'log' } : kind === 'dev' ? { root: 'computer', computer: id, folder: rest.join(':'), path: path.value.trim() } : { root: 'workspace', workspace: where.value.slice(3), path: path.value.trim() || (what.value === 'folder' ? '.' : '') };
+    const body = { kind: what.value, patterns: words, regex: rx.checked, caseIns: ci.checked, everyMin: Math.max(EVERY[Number(every.value)], kind === 'dev' ? 15 : 0), ...dest(), ...place };
     try {
       await ctx.api('/watches', { method: 'POST', body });
       adding = false;
@@ -271,7 +306,7 @@ function addForm() {
     }
     await loadWatches();
   }));
-  box.append(bar, el('p', 'muted small', t('She tells you about new matching lines in a chat card and a notification (and on Telegram or Discord only if you turn that on), at most one every 10 minutes. She never restarts, edits or fixes anything on her own.')));
+  box.append(bar, el('p', 'muted small', t('She tells you about new matching lines in a chat card and a notification (and on Telegram or Discord only if you turn that on), at most one every 10 minutes. She never restarts, edits or fixes anything on her own.')), el('p', 'muted small', t('You can also just ask her in a chat: “tell me when the build log says ERROR”.')));
   return box;
 }
 
@@ -280,7 +315,7 @@ export function watchNotice(m) {
   const w = m.meta?.watch ?? {};
   const card = el('div', 'msg notice watch wt-card');
   const head = el('div', 'wt-card-head small');
-  head.append(el('strong', '', `👁 ${t('Watch: {file}', { file: w.file ?? '' })}`));
+  head.append(el('strong', '', `👁 ${w.folder ? t('New file in {folder}', { folder: w.file ?? '' }) : t('Watch: {file}', { file: w.file ?? '' })}`));
   if (w.more) head.append(' ', el('span', 'muted', t('(+{n} more)', { n: w.more })));
   card.append(head);
   card.append(w.paused ? el('p', 'small', m.content) : el('code', 'wt-line', m.content));

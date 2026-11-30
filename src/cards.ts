@@ -12,7 +12,7 @@ import { planCardOf } from './work-plan.ts';
 export type WeatherDay = { date: string; max?: string; min?: string; icon?: string };
 export type Card =
   /** G3: the job's task list (work_plan), shown as a checklist in the run (web/work-plan.js). */
-  | { kind: 'plan'; items: { text: string; state: 'todo' | 'doing' | 'done' }[] }
+  | { kind: 'plan'; items: { text: string; state: 'todo' | 'doing' | 'done' }[]; criteria?: { text: string; state: 'todo' | 'doing' | 'done' }[] }
   | { kind: 'weather'; place: string; temp?: string; feels?: string; condition?: string; icon?: string; wind?: string; humidity?: string; days?: WeatherDay[] }
   | { kind: 'task'; action: 'added' | 'done' | 'reopened' | 'updated' | 'deleted'; id: number; title: string; due?: string; project?: string; priority?: string }
   | { kind: 'reminder'; action: 'set' | 'cancelled'; id: number; text: string; when?: string; repeat?: string; place?: string; call?: boolean }

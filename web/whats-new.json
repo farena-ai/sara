@@ -2,6 +2,49 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.66.0",
+   "date": "2026-11-30",
+   "title": "Stronger coding, watches and calendar repeats",
+   "items": [
+    {
+     "id": "3-66-0-in-a-coding-reply-when",
+     "kind": "new",
+     "text": "In a coding reply, when the same test, build or syntax check fails 3 times in a row, the Review model you set (Which model does what → Reviewing) takes the next try.",
+     "try": [
+      "escalate-review"
+     ]
+    },
+    {
+     "id": "3-66-0-in-a-coding-chat-a",
+     "kind": "new",
+     "text": "In a coding chat, a bug fix in a project with tests starts by showing the bug with a failing test, then fixes it."
+    },
+    {
+     "id": "3-66-0-ask-her-in-a-chat",
+     "kind": "new",
+     "text": "Ask her in a chat to watch a file or a folder: \"tell me when the build log says ERROR\" or \"tell me when a new file lands in Downloads/invoices\"."
+    },
+    {
+     "id": "3-66-0-in-the-calendar-moving-changing",
+     "kind": "new",
+     "text": "In the Calendar, moving, changing or deleting a repeating event asks: only this one, this and later ones, or all of them.",
+     "try": [
+      "calendar-one-time"
+     ]
+    },
+    {
+     "id": "3-66-0-copies-over-ssh-take-whole",
+     "kind": "new",
+     "text": "Copies over SSH take whole folders too, names with spaces or any letters, and files up to 2 GB."
+    },
+    {
+     "id": "3-66-0-hot-reload-works-in-app",
+     "kind": "new",
+     "text": "Hot reload works in app previews: the dev server's live connection (Vite, Next.js, webpack) passes through the preview."
+    }
+   ]
+  },
+  {
    "version": "3.65.0",
    "date": "2026-11-30",
    "title": "A meter for every subscription, stocks in dollars",
@@ -250,46 +293,6 @@
      "id": "3-59-0-the-computer-check-ups-suggestions-and",
      "kind": "fixed",
      "text": "The computer check-up's suggestions and the card on that computer name your companion, while app and extension names found on the computer stay exactly as they are."
-    }
-   ]
-  },
-  {
-   "version": "3.58.0",
-   "date": "2026-11-29",
-   "title": "Check your model, chats never stored, holidays",
-   "items": [
-    {
-     "id": "3-58-0-never-stored-chats-stricter-than",
-     "kind": "new",
-     "text": "Never stored chats, stricter than Off the record: nothing of the chat is written anywhere (no memory, title, log line, notification or search index)."
-    },
-    {
-     "id": "3-58-0-a-chat-with-its-own",
-     "kind": "new",
-     "text": "A chat with its own thinking level shows it quietly in the header when it differs from everywhere else."
-    },
-    {
-     "id": "3-58-0-the-calendar-shows-public-holidays",
-     "kind": "new",
-     "text": "The Calendar shows public holidays for your country (worked out on your device, nothing looked up), with the observed day when a holiday falls on a weekend."
-    },
-    {
-     "id": "3-58-0-on-a-phone-or-tablet",
-     "kind": "new",
-     "text": "On a phone or tablet, hold an item on the Calendar, then drag it to another day or time; the page still scrolls when you swipe, and Undo works as with the mouse."
-    },
-    {
-     "id": "3-58-0-planner-library-calendar-and-settings",
-     "kind": "new",
-     "text": "Planner, Library, Calendar and Settings share one page header: the same title size with her accent mark, the same quieter line under it and the same spacing."
-    },
-    {
-     "id": "3-58-0-model-check-up-in-settings-which",
-     "kind": "new",
-     "text": "Model check-up, in Settings → Which model does what (and Check-up… on the Talking row): pick a model, see how many calls it makes and whether it is paid by use.",
-     "try": [
-      "model-checkup"
-     ]
     }
    ]
   }

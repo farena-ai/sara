@@ -8,7 +8,8 @@
 // with import() only when chosen (web/avatar-vrm.js).
 import { LivingFace } from './avatar-gl.js';
 import { MouthShaper, soundFeatures } from './mouth.js';
-import { avatarMotion, easeRig, faceCrop, fitRegions, frameMix, jawOpen, lidAt, mountTier, nextBlinkMs, rigTargets, tierLimits } from './avatar-rig.js';
+import { avatarMotion, easeRig, faceCrop, fitRegions, frameMix, jawOpen, lidAt, mountTier, nextBlinkMs, photoMouth, rigTargets, tierLimits } from './avatar-rig.js';
+import { timedShape } from './viseme-track.js';
 import { currentTap } from './voice-tap.js';
 // 3.52 Alive look: her moving videos over the cards (her panel, Today, her page) and the call (web/her-face.js).
 import { faceBroker } from './her-face.js';
@@ -19,7 +20,8 @@ const reduceQuery = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
 // ---------- what to show ----------
 // motion: 'rig' | 'warp' | 'breathe' | 'vrm' | null (off: the still picture / the orb)
-let config = { motion: null, expression: 'default', custom: null, version: '', fit: null };
+// talk (T152): your picture's talking mouth (Settings → Appearance, next to Fit the face; off by default).
+let config = { motion: null, expression: 'default', custom: null, version: '', fit: null, talk: false };
 let faceJson; // the built-in look's landmarks (web/sara/face.json), null for a custom look
 const loadFaceJson = () =>
   (faceJson ??= fetch(`/sara/face.json${config.version}`)
@@ -109,7 +111,8 @@ function think(now, dt) {
   brain.level += (s.level - brain.level) * Math.min(1, (s.level > brain.level ? 20 : 7) * dt);
   const step = (jawOpen(brain.level) - brain.jaw) * Math.min(1, 14 * dt);
   brain.jaw += Math.max(-5 * dt, Math.min(5 * dt, step));
-  const w = brain.shaper.update(s, dt);
+  // T152: the voice provider's mouth timing, when her voice came with it; else the sound decides.
+  const w = brain.shaper.update(s, dt, override ? null : timedShape(currentTap()?.audio));
   const mix = frameMix(w, Math.min(1, brain.jaw / 0.3), Math.min(1, brain.level / 0.05));
   const talking = brain.level > 0.03;
   // Blinks: on her rhythm; while she talks, only in the pauses. Sometimes a double blink.
@@ -154,12 +157,13 @@ function think(now, dt) {
     blink,
     mix,
     jaw: brain.jaw,
+    talk: photoMouth(w, brain.jaw),
     dt,
   };
   return brain.out;
 }
 
-const STILL = { tilt: 0, headX: 0, headY: 0, breath: 0, gazeX: 0, gazeY: 0, brow: 0, eyes: 1, squint: 0, blink: 0, jaw: 0, dt: 1, mix: frameMix({}, 0, 0) };
+const STILL = { tilt: 0, headX: 0, headY: 0, breath: 0, gazeX: 0, gazeY: 0, brow: 0, eyes: 1, squint: 0, blink: 0, jaw: 0, talk: null, dt: 1, mix: frameMix({}, 0, 0) };
 
 // ---------- mounts ----------
 const mounts = new Set();
@@ -266,6 +270,8 @@ class Mount {
       brow: q.brow * lim.brow,
       mix: lim.mouth ? q.mix : STILL.mix,
       jaw: lim.mouth ? q.jaw : 0,
+      // T152: your picture's mouth moves only when its talking mouth is on (and the mount is big enough).
+      talk: motion === 'warp' && config.talk && lim.mouth ? q.talk : null,
       warp: motion === 'warp',
       still: motion === 'breathe' || motion === 'snapshot',
     });

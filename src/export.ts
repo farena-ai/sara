@@ -50,6 +50,8 @@ export interface ExportFile {
   turnBudgets?: import('./budget.ts').TurnBudgetSettings;
   /** Phase 101 (ST6): people cards, their facts and links (older files don't have them; import leaves them out). */
   people?: { people: Row[]; facts: Row[]; links: Row[] };
+  /** T154: "Our moments", the album: its items (removed ones too, so they stay removed), her own albums and what is in them (older files don't have it). */
+  moments?: { items: Row[]; albums: Row[]; albumItems: Row[] };
 }
 
 const has = (app: AppContext, table: string) => Boolean(app.store.db.prepare("SELECT 1 FROM sqlite_master WHERE type IN ('table') AND name = ?").get(table));
@@ -81,6 +83,7 @@ export function exportAll(app: AppContext, opts: { runs?: boolean } = {}): Expor
     library: app.library?.exportDocs() ?? [],
     recipes: all(app, 'SELECT * FROM recipes ORDER BY id'),
     ...(has(app, 'people') ? { people: { people: all(app, "SELECT * FROM people WHERE status IN ('proposed','active') ORDER BY id"), facts: all(app, "SELECT f.* FROM person_facts f JOIN people p ON p.id = f.person_id WHERE p.status IN ('proposed','active') ORDER BY f.id"), links: all(app, 'SELECT * FROM person_links') } } : {}),
+    ...(has(app, 'moments') ? { moments: { items: all(app, 'SELECT * FROM moments ORDER BY id'), albums: all(app, 'SELECT * FROM moment_albums ORDER BY id'), albumItems: all(app, 'SELECT * FROM moment_album_items ORDER BY album_id, moment_id') } } : {}),
     usage: app.usage?.exportRows() ?? [],
     ...(s.prices?.length ? { prices: s.prices } : {}),
     ...(s.jobBudget && (s.jobBudget.tokens || s.jobBudget.usd) ? { jobBudget: s.jobBudget } : {}),
@@ -106,6 +109,8 @@ export interface ImportResult {
   recipes?: number;
   usage?: number;
   prices?: number;
+  /** T154: items added to "Our moments". */
+  moments?: number;
 }
 
 const v = (x: unknown): string | number | null => (x === undefined || x === null ? null : typeof x === 'number' ? x : String(x));
@@ -174,6 +179,11 @@ export function importAll(app: AppContext, data: unknown): ImportResult {
         v(c.created_at) ?? now,
         v(c.updated_at) ?? now,
       );
+      // T139: the sessions of one chat (Phase 107: /new closes one and opens the next) stay apart:
+      // without these, every session of a channel chat came back open and merged into one.
+      const endedAt = ((x) => (x && !Number.isNaN(Date.parse(x)) ? x : null))(str(c.ended_at));
+      const sessionOf = ((x) => (x && x !== id && x.length <= 64 ? x : null))(str(c.session_of));
+      if (endedAt || sessionOf) db.prepare('UPDATE conversations SET ended_at = ?, session_of = ? WHERE id = ?').run(endedAt, sessionOf, id);
       // Phase 22: tags come along (cleaned; bad ones are dropped).
       if (c.tags) {
         try {
@@ -431,6 +441,10 @@ export function importAll(app: AppContext, data: unknown): ImportResult {
         db.prepare('INSERT INTO shared_items (list, title, note, added_by, added_at, done_at) VALUES (?, ?, ?, ?, ?, ?)').run(list, title, v(it.note), it.added_by === 'her' ? 'her' : 'owner', v(it.added_at) ?? now, v(it.done_at));
         r.sharedItems++;
       }
+    }
+    // T154: "Our moments" (after the messages: a photo comes back with its message).
+    if (app.moments && f.moments && typeof f.moments === 'object') {
+      r.moments = app.moments.importRows(f.moments, { message: (id) => msgMap.get(id) ?? null, imported: (id) => convImported.has(id), here: (id) => app.store.getConversation(id) });
     }
     // Phase 52: usage records (ones already here are skipped).
     if (app.usage && Array.isArray(f.usage)) r.usage = app.usage.importRows(f.usage, (id) => Boolean(app.store.getConversation(id)));

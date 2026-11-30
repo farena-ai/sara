@@ -10,8 +10,15 @@
 // the app gives her one more step with a plain note: run the tests now and report the real result.
 // At most DONE_GATE.nudges a turn; never when the owner said not to run the tests, in a goal or loop
 // round (those have their own check), or when she has no shell.
+//
+// T137: two more checks, one step each at most (src/repro-criteria.ts): in a bug-fix turn, the test that
+// failed before the fix must have been run again; and a task list's acceptance criteria are checked
+// before the turn ends. When the reproduction passes, the turn closes with one quiet line saying so.
 import type { Receipt } from './receipts.ts';
 import { lspWrites } from './lsp-writes.ts';
+import type { PlanItem } from './work-plan.ts';
+import { criteriaNote, isBugFix, reproAgainNote, reproNote, reproOf, reproPassedNotice } from './repro-criteria.ts';
+import { scanProject } from './projectknow.ts';
 
 export const DONE_GATE = { nudges: 2 };
 
@@ -36,6 +43,10 @@ export interface DoneGateInput {
   canStep: boolean;
   goalOrLoop: boolean;
   hasShell: boolean;
+  /** T137: the owner's message reads as a bug fix and "reproduce first" is on. */
+  bugFix?: boolean;
+  /** T137: the task list's acceptance criteria (when that check is on). */
+  criteria?: PlanItem[];
 }
 
 export type DoneGateWhy = 'not-run' | 'stale' | 'failed';
@@ -57,16 +68,61 @@ export function doneGateWhy(o: Pick<DoneGateInput, 'receipts' | 'reply' | 'testC
 
 export class DoneGate {
   nudges = 0;
+  #reproAsked = false;
+  #criteriaAsked = false;
+  #closed = false;
 
   /** The note for one more step, or undefined when the turn may end. */
   note(o: DoneGateInput): string | undefined {
-    if (this.nudges >= DONE_GATE.nudges || !o.canStep || o.goalOrLoop || !o.hasShell) return undefined;
-    const g = doneGateWhy(o);
-    if (!g) return undefined;
+    if (!o.canStep || o.goalOrLoop) return undefined;
+    const g = o.hasShell && this.nudges < DONE_GATE.nudges ? doneGateWhy(o) : undefined;
+    if (!g) return this.#more(o);
     this.nudges++;
     const head = `[Note from the app, not from ${o.ownerName}: `;
     if (g.why === 'failed') return `${head}your last test run failed, and your reply does not say so. Fix what fails and run the tests again, or say plainly which tests still fail and why. Do not call the work done while they fail.]`;
     const what = g.why === 'stale' ? 'you changed files after your last test run, so that run says nothing about the code as it is now' : 'you changed files and have not run the tests';
     return `${head}${what}. Run them now (${g.command}), read the result, and then answer: if they pass, say so with the real numbers; if something fails, fix it or say plainly what still fails.]`;
   }
+
+  /** T137: the reproduction run again, then the acceptance criteria (one step each, at most). */
+  #more(o: DoneGateInput): string | undefined {
+    if (SAYS_FAILING.test(o.reply)) return undefined;
+    if (o.bugFix && o.hasShell && !this.#reproAsked && !NO_TESTS.test(o.ownerText)) {
+      const r = reproOf(o.receipts, TEST_RUN, o.testCommand);
+      if (r && !r.passes && r.laterPass) {
+        this.#reproAsked = true;
+        return reproAgainNote(o.ownerName, r.command);
+      }
+    }
+    const changed = o.receipts.some((r) => (FILE_CHANGE.has(r.name) || lspWrites(r.name, r.args)) && r.status === 'ok');
+    if (changed && !this.#criteriaAsked && o.criteria?.some((c) => c.state !== 'done')) {
+      this.#criteriaAsked = true;
+      return criteriaNote(o.ownerName, o.criteria);
+    }
+    return undefined;
+  }
+
+  /** T137: once a turn, when it ends: the quiet line for a bug reproduced first that passes now. */
+  closing(o: Pick<DoneGateInput, 'receipts' | 'testCommand' | 'bugFix'>): ReturnType<typeof reproPassedNotice> | undefined {
+    if (this.#closed || !o.bugFix) return undefined;
+    const r = reproOf(o.receipts, TEST_RUN, o.testCommand);
+    if (!r?.passes) return undefined;
+    this.#closed = true;
+    return reproPassedNotice(r.command);
+  }
+}
+
+/**
+ * T137: the note each step of a bug-fix turn carries (reproduce first), or undefined: not a bug fix, the
+ * owner said not to run tests, or the project has no test command (then nothing changes).
+ */
+export function turnReproNote(ownerText: string, wsDir: string, ownerName: string): string | undefined {
+  if (!wsDir || !isBugFix(ownerText) || NO_TESTS.test(ownerText)) return undefined;
+  let testCommand: string | undefined;
+  try {
+    testCommand = scanProject(wsDir, wsDir).commands.test;
+  } catch {
+    /* no facts: no note */
+  }
+  return testCommand ? reproNote(ownerName, testCommand) : undefined;
 }

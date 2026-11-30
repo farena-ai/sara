@@ -10,7 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { APP_MENU, appMenu, appMenuTable, DESCRIPTIONS, isCommandName, MENU_COMMANDS } from '../src/bridges/commands.ts';
+import { APP_MENU, appMenu, appMenuTable, DESCRIPTIONS, isCommandName, MENU_COMMANDS, OWNER_MENU } from '../src/bridges/commands.ts';
 import { GROUP_ORDER, howtoSections, pageTitles, type HowtoData } from '../src/guide-howto.ts';
 import { withAppMenuTable } from '../src/guide-commands.ts';
 import { MEMBER_ROUTES } from '../src/household.ts';
@@ -238,7 +238,7 @@ test('128b.5 one command list: the / menu, the Telegram and Discord menus and th
   for (const c of APP_MENU) assert.ok(isCommandName(c.name), c.name);
   const names = APP_MENU.map((c) => c.name);
   // Every command in the owner's Telegram menu is in the app's (except /settings: \"where her settings are\" is the app).
-  const tg = /const full: CommandName\[\] = \[([^\]]+)\]/.exec(readFileSync(join(ROOT, 'src', 'bridges', 'telegram.ts'), 'utf8'))![1].match(/'(\w+)'/g)!.map((s) => s.slice(1, -1));
+  const tg: string[] = [...OWNER_MENU]; // T154: the owner's Telegram menu is OWNER_MENU, shared with plugin bridges.
   for (const n of tg.filter((x) => x !== 'settings')) assert.ok(names.includes(n as Any), `Telegram /${n} is in the / menu`);
   for (const n of MENU_COMMANDS) assert.ok(names.includes(n), `Discord /${n} is in the / menu`);
   // The menu's lines are the chat apps' lines (DESCRIPTIONS), and docs/CHATS.md's table is generated from them.

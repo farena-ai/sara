@@ -92,6 +92,8 @@ function row(s) {
     head,
     dim,
     el('p', 'muted small fsc-help', t('Leave both empty to never dim. Talk rests while it is dimmed.')),
+    // T151: hours left at 21:00 to 06:30 follow the owner's Your day (src/my-day.ts screenDimFor).
+    ...(s.prefs.dimFollowsDay ? [el('p', 'muted small fsc-help', t('Set by Your day until you pick other hours.'))] : []),
     ...check('talk', t('Kid-safe Talk button'), t('Kids talk in their own space with their own limits. Everyone else talks off the record. Never tools, shopping, money or computer use.')),
     ...check('myReminders', t('Show my reminders'), t('Your own reminders due today, on this screen for everyone to see. Off unless you turn it on.')),
     rm,

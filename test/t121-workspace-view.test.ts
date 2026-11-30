@@ -171,3 +171,28 @@ test('T121 routes: a PDF in the browser viewer; an SVG and a picture as still pa
     cleanup();
   }
 });
+
+test('T145 routes: a workspace Markdown or text file opens as a still page (no scripts); hidden files stay refused', async () => {
+  const { dir, cleanup } = tempDir();
+  const s = await serve(dir);
+  try {
+    const ws = workspaceDir(workspacesBase(s.app), 'main');
+    mkdirSync(join(ws, 'docs'), { recursive: true });
+    writeFileSync(join(ws, 'docs', 'PLAN.md'), '# The plan\n\n- step one <script>alert(1)</script>\n');
+    writeFileSync(join(ws, 'notes.txt'), 'plain notes here');
+    writeFileSync(join(ws, '.secret.txt'), 'hidden');
+    const md = await s.get('/api/workspaces/main/view?path=docs/PLAN.md');
+    assert.equal(md.status, 200);
+    assert.match(md.headers.get('content-security-policy') ?? '', /^sandbox;/, 'no scripts run');
+    const mdBody = await md.text();
+    assert.match(mdBody, /The plan/);
+    assert.doesNotMatch(mdBody, /<script>alert/, 'markup in the file is shown, not run');
+    const txt = await s.get('/api/workspaces/main/view?path=notes.txt');
+    assert.equal(txt.status, 200);
+    assert.match(await txt.text(), /plain notes here/);
+    assert.equal((await s.get('/api/workspaces/main/view?path=.secret.txt')).status, 404);
+  } finally {
+    await s.close();
+    cleanup();
+  }
+});

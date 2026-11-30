@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { cleanRemotePath, MAX_COPY_BYTES, SshManager, type CommandRunner, type RunOptions } from '../src/ssh.ts';
+import { SHELL_PROBE } from '../src/ssh-remote-shell.ts';
 import { toolEffect } from '../src/tools/effects.ts';
 import { createSshTools, isRiskyRemotePath, isSshTool } from '../src/tools/ssh.ts';
 import type { ToolContext } from '../src/tools/types.ts';
@@ -34,11 +35,14 @@ class FakeScp {
   run: CommandRunner = async (cmd: string, args: string[], opts: RunOptions) => {
     if (cmd === 'scp') return this.#scp(args, opts);
     const r = await this.fake.run(cmd, args, opts);
-    // The size check before a download (the fake shell echoes commands it does not know).
-    const m = /^ran: wc -c < (.+)\n$/.exec(r.stdout);
-    if (cmd === 'ssh' && m) {
-      const f = this.disk.get(m[1]);
-      return f ? { code: 0, stdout: `  ${this.sizeLie ?? f.length}\n`, stderr: '' } : { code: 1, stdout: '', stderr: `sh: ${m[1]}: No such file or directory` };
+    // T142: the shell question and the "what is there" check before a copy (the fake shell echoes
+    // commands it does not know): this pretend server runs sh.
+    const ran = /^ran: (.+)\n$/s.exec(r.stdout)?.[1];
+    if (cmd === 'ssh' && ran === SHELL_PROBE) return { code: 0, stdout: 'sara-probe %OS% .PSEdition\n', stderr: '' };
+    const p = ran === undefined ? undefined : /p='((?:[^']|'\\'')*)';/.exec(ran)?.[1]?.replace(/'\\''/g, "'");
+    if (cmd === 'ssh' && p !== undefined) {
+      const f = this.disk.get(p);
+      return { code: 0, stdout: f ? `sara-file:${this.sizeLie ?? f.length}\n` : 'sara-none\n', stderr: '' };
     }
     return r;
   };
@@ -124,7 +128,7 @@ test('ssh_download brings a server file into the workspace, bytes unchanged, and
   assert.ok(!a.at(-1)!.startsWith(o.ws), 'scp writes to a temp file first, not into the workspace');
   assert.deepEqual(readdirSync(join(o.m.dir, 'tmp')), [], 'the temp folder is gone');
   // A home path keeps its ~/ for the server to expand.
-  o.s.disk.set('~/notes.txt', Buffer.from('hi'));
+  o.s.disk.set('notes.txt', Buffer.from('hi')); // T142: ~/ is the home folder, where scp starts
   await o.down.run({ server: 'web box', remote_path: '~/notes.txt', path: 'notes.txt' }, o.ctx);
   assert.equal(readFileSync(join(o.ws, 'notes.txt'), 'utf8'), 'hi');
 });
@@ -137,30 +141,31 @@ test('the local side never leaves the workspace, and git settings cannot be writ
   await assert.rejects(o.down.run({ server: 'web box', remote_path: '/srv/a.txt', path: '../../evil.txt' }, o.ctx), /outside the workspace/);
   await assert.rejects(o.down.run({ server: 'web box', remote_path: '/srv/a.txt', path: '.git/hooks/pre-commit' }, o.ctx), /Git settings and hooks/);
   await assert.rejects(o.up.run({ server: 'web box', path: 'missing.txt', remote_path: '/srv/x.txt' }, o.ctx), /File not found/);
-  mkdirSync(join(o.ws, 'folder'));
-  await assert.rejects(o.up.run({ server: 'web box', path: 'folder', remote_path: '/srv/x.txt' }, o.ctx), /not folders/);
-  await assert.rejects(o.down.run({ server: 'web box', remote_path: '/srv/a.txt', path: 'folder' }, o.ctx), /is a folder/);
   assert.equal(o.s.scpCalls.length, 0, 'scp never ran');
   assert.equal(existsSync(join(o.dir, 'evil.txt')), false);
   assert.equal(o.s.disk.has('/srv/x.txt'), false);
 });
 
-test('a server path with spaces or shell characters is refused before anything runs', async () => {
+test('a server path that cannot be one exact name is refused before anything runs (T142: spaces and other letters are fine now)', async () => {
   const o = await signedIn();
   writeFileSync(join(o.ws, 'a.txt'), 'a');
   const before = o.s.fake.remoteCommands.length;
-  for (const bad of ['/srv/my file.txt', '/srv/$(reboot).txt', '/srv/a.txt; rm -rf /', '/srv/`id`', "/srv/it's", '/srv/*.txt', '-oProxyCommand=evil', '/srv/a|b', '/srv/~user', '/srv/dir/', '/srv/..', '', 'C:\\Users\\x']) {
-    await assert.rejects(o.up.run({ server: 'web box', path: 'a.txt', remote_path: bad }, o.ctx), /plain characters only|with its name|Missing required/, bad);
-    await assert.rejects(o.down.run({ server: 'web box', remote_path: bad, path: 'b.txt' }, o.ctx), /plain characters only|with its name|Missing required/, bad);
+  for (const bad of ['/srv/a\nb', '/srv/a\u0000b', '/srv/*.txt', '/srv/a?.txt', '-oProxyCommand=evil', '~user/x', '/srv/..', '', '/', '~', 'C:/', 'C:\\']) {
+    await assert.rejects(o.up.run({ server: 'web box', path: 'a.txt', remote_path: bad }, o.ctx), /server path|Give the|Missing required|exact path|home folder/, JSON.stringify(bad));
+    await assert.rejects(o.down.run({ server: 'web box', remote_path: bad, path: 'b.txt' }, o.ctx), /server path|Give the|Missing required|exact path|home folder/, JSON.stringify(bad));
   }
   assert.equal(o.s.scpCalls.length, 0);
   assert.equal(o.s.fake.remoteCommands.length, before, 'not even the size check reached the server');
-  for (const ok of ['/var/www/site/index.html', '~/notes.txt', 'relative/file-1.tar.gz', '/srv/a@b+c,d=e.txt']) assert.equal(cleanRemotePath(ok), ok);
+  for (const ok of ['/var/www/site/index.html', 'relative/file-1.tar.gz', '/srv/a@b+c,d=e.txt', '/srv/my file.txt', "/srv/it's $(x).txt", '/srv/~user']) assert.equal(cleanRemotePath(ok), ok);
+  assert.equal(cleanRemotePath('~/notes.txt'), 'notes.txt');
+  assert.equal(cleanRemotePath('/srv/dir/'), '/srv/dir');
+  assert.equal(cleanRemotePath('C:\\Users\\me\\x.txt'), 'C:/Users/me/x.txt');
+  assert.equal(cleanRemotePath('/C:/Users/me/x.txt'), 'C:/Users/me/x.txt');
 });
 
 test('size limits: a big file is refused both ways, and a server that lies about the size does not get its file in', async () => {
   const o = await signedIn();
-  assert.equal(MAX_COPY_BYTES, 20_000_000);
+  assert.equal(MAX_COPY_BYTES, 2_000_000_000, "T142: scp streams, so the limit guards the disk");
   writeFileSync(join(o.ws, 'big.bin'), Buffer.alloc(64));
   await assert.rejects(o.m.copy(o.id, 'up', join(o.ws, 'big.bin'), '/srv/big.bin', { maxBytes: 50 }), /too large to copy/);
   assert.equal(o.s.scpCalls.length, 0, 'nothing was sent');

@@ -499,7 +499,7 @@ export class Routines {
         break;
       }
       case 'review':
-        app.settings.update({ weeklyReview: { ...reviewSettings(app), enabled: true, day: Number(a.day), time: String(a.time) } });
+        app.settings.update({ weeklyReview: { ...reviewSettings(app), enabled: true, day: Number(a.day), time: String(a.time), ...(String(a.time) !== '18:00' ? { timeSet: true } : {}) } });
         target = { settingsKey: 'weeklyReview' };
         break;
       case 'reminder': {

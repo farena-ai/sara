@@ -372,10 +372,12 @@ export interface BridgeFeatures {
   window: number;
   /** Phase 122 (W5): reply buttons a message may carry (0 = none; WhatsApp 3). */
   buttons: number;
+  /** T154: the plugin shows her commands in its app's menu (it gets `bridge.commands` after ready). */
+  commands: boolean;
 }
 
 /** Phase 117: the v1.2 bridge features Sara offers in `init.bridgeFeatures`. */
-export const BRIDGE_FEATURES_V12 = ['files', 'edit', 'places', 'typing', 'react', 'log', 'threads', 'net', 'oneMessage', 'link', 'window', 'buttons'] as const;
+export const BRIDGE_FEATURES_V12 = ['files', 'edit', 'places', 'typing', 'react', 'log', 'threads', 'net', 'oneMessage', 'link', 'window', 'buttons', 'commands'] as const;
 
 /** Phase 115 (BR1 §4.9): chunk and file caps of the plugin bridge contract v1.1. */
 const PLUGIN_CHUNK_BYTES = 512 * 1024;
@@ -477,6 +479,7 @@ export function readyBridge(b: Record<string, unknown>, files: boolean): BridgeF
     ack: b.ack === 'react' || b.ack === 'none' ? b.ack : 'line',
     window: b.window && typeof b.window === 'object' ? int((b.window as { hours?: unknown }).hours, 0, 168, 0) : 0,
     buttons: int(b.buttons, 0, 3, 0),
+    commands: b.commands === true,
   };
 }
 
@@ -1224,6 +1227,7 @@ export class PluginManager {
       const files = b.files === true && run.manifest.permissions.bridgeFiles;
       if (b.files === true && !files) this.store.log(run.row.id, a.id, 'denied', 'it asked for files in its chats without the bridgeFiles permission');
       run.bridge = readyBridge(b, files);
+      if (run.bridge.commands) void this.#sendCommands(a, run);
     } else delete run.bridge;
     const declared = new Set(run.manifest.permissions.tools);
     const offered = Array.isArray(msg.tools) ? msg.tools.slice(0, 20) : [];
@@ -2493,6 +2497,18 @@ export class PluginManager {
       /* no email MCP server */
     }
     return [...out];
+  }
+
+  /**
+   * T154: her command lists for a bridge plugin that declared `commands` (src/bridges/commands.ts
+   * bridgeMenuLists), sent after every ready (a settings change restarts the plugin, so they follow it).
+   */
+  async #sendCommands(a: Attached, run: Running): Promise<void> {
+    const { bridgeMenuLists } = await import('../bridges/commands.ts');
+    if (!this.#current(a, run) || !run.bridge?.commands) return;
+    const others = this.companionSettings(a.id)[run.row.id]?.bridge?.others === true;
+    const lists = bridgeMenuLists(a.app, { others, groups: run.bridge.places });
+    for (const bridge of run.manifest.permissions.bridges) run.proc.send({ v: 1, type: 'bridge.commands', bridge, lists });
   }
 
   /** `bridge.log` (keep-up lines), `bridge.sent`, `bridge.status`, `bridge.skip` from a v1.2 plugin. */

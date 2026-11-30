@@ -10,6 +10,7 @@ import { herPictureNow, pictureMotion } from './v4-picture.js';
 import { adoptPresence, avatarConfig, configureAvatar, initAvatar, reloadVrm } from './avatar.js';
 import { currentTap, voiceTap } from './voice-tap.js';
 import { clearFaceFit, initAvatarSettings, readFaceFit } from './avatar-settings.js';
+import { decodeMarks } from './viseme-track.js';
 import { faceBroker, setIconTag } from './her-face.js';
 import { aliveCard } from './alive-card.js';
 import './companion-keys.js';
@@ -251,11 +252,13 @@ import { fillScreen, initScreen } from './screen-companion.js';
 import { adoptAccess, currentAccess, initA11y } from './a11y-mode.js';
 import { secondOpinionButton, secondOpinionOffer } from './second-opinion.js';
 import { nudgeLine } from './nudges.js';
-import { herWeekCard, initHerWeek, loadHerWeek } from './her-week.js';
+import { dayTimeHint, herWeekCard, initHerWeek, loadHerWeek } from './her-week.js';
 import { initChatModel } from './chat-model.js';
 import { initChatThink } from './chat-think.js';
 import { fitHeight, keepFitted } from './composer-size.js';
 import { keepFocusOnTap } from './tap-keep.js';
+import { dateChip } from './date-chip.js';
+import { initHerTabs, syncYouTwo } from './her-tabs.js';
 import { basePlaceholder, initNextAsk, setBasePlaceholder, touchFirst } from './next-ask.js';
 import { enterSend, enterSendsOn, setEnterSends } from './enter-send.js';
 import { PAUSE, partBreaks, startPause, TYPING_KEY, typingOn } from './human-typing.js';
@@ -3753,6 +3756,8 @@ $('#composer').addEventListener('submit', () => {
 
 // T100 (E4, web/tap-keep.js): on a phone a tap on + or Send no longer misses while the keyboard closes.
 keepFocusOnTap([$('#composer-plus'), $('#send')], $('#input'));
+// T151 (E2, P5/P6, web/her-tabs.js): Name and personality in three tabs.
+initHerTabs();
 
 // P1 (web/enter-send.js): Enter sends (Shift+Enter = new line; IME and phone keyboards safe). With
 // "Enter sends the message" off, Ctrl/Cmd+Enter sends; on, Ctrl/Cmd+Enter is Interrupt now (Phase 116).
@@ -4469,6 +4474,7 @@ const TOOL_WORDS = {
   remind: 'Reminders at a time or a place.',
   scrapbook: 'Your shared scrapbook of moments and inside jokes.',
   recall: 'Look back through your past conversations.',
+  remember_fact: 'Save a note in her memory when you type /remember in a chat or a linked app.',
   library: 'Read the documents you gave her.',
   tune_personality: 'Change one of her personality dials when you ask her to.',
   change_setting: 'Change your text size, Night or Day, the color, her voice or your name when you ask her to (with Undo).',
@@ -4585,7 +4591,7 @@ const TOOL_NAME = {
   web_search: 'Search the web', web_fetch: 'Open web pages',
   preview_start: 'Show you an app she runs', preview_stop: 'Close a preview', browser_open: 'Open a page in her test browser', browser_screenshot: 'Screenshot her test browser', browser_click: 'Click in her test browser', browser_type: 'Type in her test browser', browser_read: 'Read her test browser', browser_check: 'Check a page works',
   todo: 'To-dos', note: 'Notes', remind: 'Reminders', shared_list: 'Shared lists',
-  recall: 'Look back at past chats', library: 'Read your documents', recipe_save: 'Save a recipe', recipe_find: 'Find a recipe', recipe_use: 'Follow a recipe',
+  recall: 'Look back at past chats', remember_fact: 'Remember on command (/remember)', library: 'Read your documents', recipe_save: 'Save a recipe', recipe_find: 'Find a recipe', recipe_use: 'Follow a recipe',
   skill_use: 'Use a skill', skill_read: 'Read a skill\'s file', skill_find: 'Find a skill', skill_run: 'Run a skill\'s script', skill_save: 'Save a skill', skill_update: 'Change a skill',
   scrapbook: 'Scrapbook', moments: 'Our moments', share_photo: 'Send her pictures', take_photo: 'Make a new picture', change_outfit: 'Change her outfit',
   gmail_search: 'Search Gmail', gmail_read: 'Read an email', gmail_thread: 'Read an email conversation', gmail_needs_answer: 'Find emails to answer', gmail_draft: 'Draft an email', gmail_send: 'Send an email',
@@ -4606,7 +4612,7 @@ const TOOL_GROUP_OF = {
   todo: 'plan', note: 'plan', remind: 'plan', shared_list: 'plan',
   board_list: 'plan', card_add: 'plan', card_move: 'plan', card_comment: 'plan', card_ask: 'plan', card_assign: 'plan',
   agenda_add: 'plan', agenda_goal: 'plan', agenda_list: 'plan',
-  recall: 'memory', library: 'memory', recipe_save: 'memory', recipe_find: 'memory', recipe_use: 'memory',
+  recall: 'memory', remember_fact: 'memory', library: 'memory', recipe_save: 'memory', recipe_find: 'memory', recipe_use: 'memory',
   skill_use: 'memory', skill_read: 'memory', skill_find: 'memory', skill_run: 'run', skill_save: 'memory', skill_update: 'memory',
   scrapbook: 'pictures', moments: 'pictures', share_photo: 'pictures', take_photo: 'pictures', change_outfit: 'pictures',
   web_search: 'web', web_fetch: 'web',
@@ -5121,7 +5127,9 @@ function setFace(st) {
   // A1: how her picture moves (Classic keeps its own portrait behaviour, the orb has its own life).
   const fit = pic === 'own' ? readFaceFit() : null;
   const motion = look.get('sara.palette') === 'classic' ? null : pictureMotion(pic, { fitted: Boolean(fit), vrm: look.get('sara.vrm') === '1' });
-  configureAvatar({ motion, expression: state.expression, custom: pic === 'own' ? avatar : null, version: v, fit });
+  // T152: the talking mouth for your picture (off by default; needs the face fit).
+  const talk = pic === 'own' && Boolean(fit) && look.get('sara.photoMouth') === '1';
+  configureAvatar({ motion, expression: state.expression, custom: pic === 'own' ? avatar : null, version: v, fit, talk });
   for (const pr of [sdPresence, callPresence]) pr.setExpression(state.expression, state.customAvatar);
   if (videoView.open) videoView.backdrop();
   $('#avatar-reset').hidden = !own;
@@ -5524,6 +5532,9 @@ async function renderRoutes() {
     }),
   );
   $('#jobs-after').value = String([30, 60, 120].includes(s.fallbackAfterSec) ? s.fallbackAfterSec : 60);
+  // T139 (C8): an older server without the choice shows Automatic and sends nothing.
+  $('#jobs-embed-cpu').value = ['auto', 'on', 'off'].includes(s.embedOnCpu) ? s.embedOnCpu : 'auto';
+  $('#jobs-embed-cpu').dataset.had = s.embedOnCpu ?? '';
   $('#jobs-status').textContent = '';
   // T49: the model tests tick and each row's score (web/model-tests.js).
   modelTestsRoutes(s);
@@ -5551,6 +5562,7 @@ async function saveRoutes() {
     companionModel: jobsUi.companion?.pick.value() ?? null,
     defaultFallbacks: jobsUi.defaults.map((b) => b.value()).filter(Boolean),
     fallbackAfterSec: Number($('#jobs-after').value),
+    ...($('#jobs-embed-cpu').dataset.had ? { embedOnCpu: $('#jobs-embed-cpu').value } : {}),
     ...modelTestsSettings(),
   };
   await api('/settings', { method: 'PUT', body });
@@ -5653,8 +5665,14 @@ $('#cmpx-run').addEventListener('click', async () => {
 const voice = { cfg: null, mic: new Mic(), call: null };
 const speaker = new Speaker(async (text, who, lang, local) => {
   // Phase 66: a group chat line goes to its companion's own voice (her settings), by the companion header.
-  const res = await fetch('/api/voice/speak', { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-sara-companion': who } : {}) }, body: JSON.stringify({ text, ...(lang ? { lang } : {}), ...(local ? { local: true } : {}) }) });
-  return res.ok ? res.blob() : null;
+  // T152: her picture's talking mouth on: ask for the provider's mouth timing (web/viseme-track.js).
+  const marks = avatarConfig().talk === true;
+  const res = await fetch('/api/voice/speak', { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-sara-companion': who } : {}) }, body: JSON.stringify({ text, ...(lang ? { lang } : {}), ...(local ? { local: true } : {}), ...(marks ? { marks: true } : {}) }) });
+  if (!res.ok) return null;
+  const blob = await res.blob();
+  const timed = marks ? decodeMarks(res.headers.get('x-voice-marks')) : null;
+  if (timed) blob.marks = timed;
+  return blob;
 });
 const voiceOn = () => localStorage.getItem('sara.speak') === '1' || Boolean(voice.call?.active) || talkOn();
 
@@ -8740,6 +8758,8 @@ function renderTasks(tasks) {
   $('#task-list').replaceChildren(...out);
 }
 $('#task-show-done').addEventListener('change', loadPlanner);
+// T151 (E2, V7, web/date-chip.js): "No date" chip that opens the picker, not the browser's mm/dd/yyyy.
+const taskDueChip = dateChip($('#task-due'), t);
 $('#task-add').addEventListener('click', () => {
   const title = $('#task-title').value.trim();
   if (!title) return $('#task-title').focus();
@@ -8747,6 +8767,7 @@ $('#task-add').addEventListener('click', () => {
     await api('/tasks', { method: 'POST', body: { title, project: $('#task-project').value.trim() || null, due: $('#task-due').value || null, priority: $('#task-priority').value } });
     $('#task-title').value = '';
     $('#task-due').value = '';
+    taskDueChip?.sync();
   });
 });
 $('#task-title').addEventListener('keydown', (e) => {
@@ -11823,7 +11844,7 @@ initRoutines({ api, el, openConversation: (id) => { $('#planner').close(); void 
 // E5: Read together (web/read-together.js): the Library's Read together opens beside this chat.
 initReadTogether({ api, current: () => state.currentId });
 initDocViewer({ current: () => state.currentId });
-// T121: a web page, SVG, PDF or picture she wrote opens beside the chat from its row in "Files changed".
+// T121: a web page, SVG, PDF or picture she wrote (T145: and .md/.txt) opens beside the chat from its row in "Files changed".
 setWorkspaceOpener({ can: (path) => Boolean($('#dv-panel')) && !document.body.classList.contains('demo') && canViewWs(path), open: (path) => openViewer({ type: 'ws', ws: state.conv?.workspace || 'main', path, name: String(path).split('/').pop() }) });
 // E4: Watch a file (web/watches.js): Ask about this puts his own question in the message box of the watch's chat.
 // EC12: Team → Crews (web/crews.js); its chat card opens the Team dialog or the crew's chat.
@@ -12846,10 +12867,12 @@ async function loadReview() {
   $('#rv-enabled').checked = r.enabled;
   $('#rv-day').value = String(r.day);
   $('#rv-time').value = r.time;
+  dayTimeHint($('#rv-time'), r.timeFollowsDay);
 }
 initHerWeek(api);
 async function saveReview() {
   await api('/review', { method: 'PUT', body: { enabled: $('#rv-enabled').checked, day: Number($('#rv-day').value), time: $('#rv-time').value || '18:00' } });
+  await loadReview();
 }
 $('#review-now').addEventListener('click', async () => {
   $('#review-now').disabled = true;
@@ -13891,6 +13914,7 @@ function renderStudio() {
   const p = studio.draft;
   markCard($('#st-archetypes'), p.archetype);
   $('#st-rel').value = p.relationship ?? 'friend';
+  syncYouTwo($('#st-rel').closest('.settings-page')); // T151 (P6): "You two: …" under Personality
   $('#st-talk').value = p.talk ?? '';
   $('#st-humour').value = p.humour ?? 'own';
   refreshDials($('#st-dials'));
@@ -14915,9 +14939,63 @@ function renderHistStatus(st) {
   $('#hist-learn-rest').hidden = !on.conversations || busy;
   if (st.message && !busy) $('#hist-msg').textContent = st.message;
 }
+function showHistPreview(data) {
+  hist.preview = data;
+  $('#hist-summary').textContent = `${data.name}: ${data.conversations} ${t('conversations')}, ${data.messages} ${t('messages')} (${data.yourMessages} ${t('from you')}), ${fmtDay(data.from)} – ${fmtDay(data.to)}.${data.already ? ` ${data.already} ${t('are already here and will be skipped.')}` : ''}`;
+  $('#hist-titles').replaceChildren(...data.sampleTitles.map((x) => el('li', '', x)));
+  const k = data.skipped;
+  const left = [k.system && `${k.system} ${t('system prompts or custom instructions')}`, k.tool && `${k.tool} ${t('tool, browsing or code-runner steps')}`, k.hidden && `${k.hidden} ${t('hidden or empty messages')}`, k.images && `${k.images} ${t('pictures (noted, not imported)')}`, k.attachments && `${k.attachments} ${t('attached files (noted, not imported)')}`, k.emptyConversations && `${k.emptyConversations} ${t('conversations with nothing from you')}`].filter(Boolean);
+  // T145: sessions found on this computer: the oldest files are left out past 500 MB.
+  if (data.filesLeft) left.push(`${data.filesLeft} ${t('older session files (one read stays under 500 MB)')}`);
+  $('#hist-skipped').textContent = left.length ? `${t('Left out:')} ${left.join('; ')}.` : '';
+  $('#hist-go').textContent = data.conversations - data.already > 0 ? `${t('Import')} ${data.conversations - data.already} ${t('conversations')}` : t('Nothing new to import');
+  $('#hist-go').disabled = data.conversations - data.already <= 0;
+  $('#hist-preview').hidden = false;
+  $('#hist-msg').textContent = ['claudecode', 'codex', 'cursor'].includes(data.source) ? t('Nothing is imported until you press Import. The sessions come in as coding chats in their projects, with their dates.') : t("Nothing is imported until you press Import. The conversations come in archived, with their dates.");
+}
 async function loadHistory() {
   renderHistStatus(await api('/history-import').catch(() => null));
+  renderHistFound(await api('/history-import/found').catch(() => null));
 }
+// T145: Claude Code, Codex and Cursor sessions on this computer, looked for only while the switch is on.
+function renderHistFound(st) {
+  if (!st) return;
+  $('#hist-find-on').checked = st.on;
+  const ul = $('#hist-found');
+  ul.hidden = !st.on;
+  if (!st.on) return void ul.replaceChildren();
+  if (!st.found.length) return void ul.replaceChildren(el('li', 'muted', t('No Claude Code, Codex or Cursor sessions on this computer.')));
+  ul.replaceChildren(
+    ...st.found.map((f) => {
+      const li = el('li', 'hist-found-row');
+      const go = el('button', 'ghost small', t('Bring in'));
+      go.type = 'button';
+      go.addEventListener('click', async () => {
+        go.disabled = true;
+        $('#hist-preview').hidden = true;
+        $('#hist-msg').textContent = `${t('Reading')} ${f.name}…`;
+        try {
+          showHistPreview(await api(`/history-import/found/${f.kind}/preview`, { method: 'POST', body: {} }));
+        } catch (err) {
+          $('#hist-msg').textContent = err.message;
+        } finally {
+          go.disabled = false;
+        }
+      });
+      li.append(el('span', '', `${t('{name}: {n} sessions found', { name: f.name, n: f.sessions })} `), el('code', 'muted', f.where.join(', ')), document.createTextNode(' '), go);
+      return li;
+    }),
+  );
+}
+$('#hist-find-on').addEventListener('change', async () => {
+  const on = $('#hist-find-on').checked;
+  try {
+    renderHistFound(await api('/history-import/found', { method: 'PUT', body: { on } }));
+  } catch (err) {
+    $('#hist-find-on').checked = !on;
+    $('#hist-msg').textContent = err.message;
+  }
+});
 $('#hist-file').addEventListener('change', async () => {
   const f = $('#hist-file').files[0];
   $('#hist-file').value = '';
@@ -14928,16 +15006,7 @@ $('#hist-file').addEventListener('change', async () => {
     const res = await fetch('/api/history-import/preview', { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: f });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(serverText(data, `HTTP ${res.status}`));
-    hist.preview = data;
-    $('#hist-summary').textContent = `${data.name}: ${data.conversations} ${t('conversations')}, ${data.messages} ${t('messages')} (${data.yourMessages} ${t('from you')}), ${fmtDay(data.from)} – ${fmtDay(data.to)}.${data.already ? ` ${data.already} ${t('are already here and will be skipped.')}` : ''}`;
-    $('#hist-titles').replaceChildren(...data.sampleTitles.map((x) => el('li', '', x)));
-    const k = data.skipped;
-    const left = [k.system && `${k.system} ${t('system prompts or custom instructions')}`, k.tool && `${k.tool} ${t('tool, browsing or code-runner steps')}`, k.hidden && `${k.hidden} ${t('hidden or empty messages')}`, k.images && `${k.images} ${t('pictures (noted, not imported)')}`, k.attachments && `${k.attachments} ${t('attached files (noted, not imported)')}`, k.emptyConversations && `${k.emptyConversations} ${t('conversations with nothing from you')}`].filter(Boolean);
-    $('#hist-skipped').textContent = left.length ? `${t('Left out:')} ${left.join('; ')}.` : '';
-    $('#hist-go').textContent = data.conversations - data.already > 0 ? `${t('Import')} ${data.conversations - data.already} ${t('conversations')}` : t('Nothing new to import');
-    $('#hist-go').disabled = data.conversations - data.already <= 0;
-    $('#hist-preview').hidden = false;
-    $('#hist-msg').textContent = t("Nothing is imported until you press Import. The conversations come in archived, with their dates.");
+    showHistPreview(data);
   } catch (err) {
     $('#hist-msg').textContent = err.message;
   }

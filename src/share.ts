@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Redactor } from './redact.ts';
 import { importedName, type Conversation, type StoredMessage } from './store.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { en } from './i18n.ts';
 
 export const SHARE_EXPIRY = { '1h': 3_600_000, '1d': 86_400_000, '7d': 7 * 86_400_000, '30d': 30 * 86_400_000 } as const;
 export type ShareExpiry = keyof typeof SHARE_EXPIRY;
@@ -65,13 +66,13 @@ export function scrubForShare(text: string, redactor: Pick<Redactor, 'redact'>):
 
 /** Why this conversation can't be shared, in plain words (undefined = it can). */
 export function shareRefusal(c: Conversation, o: { offRecord?: boolean; privateLocal?: boolean; allowPrivate?: boolean }): string | undefined {
-  if (o.offRecord) return 'Off-the-record chats are never shared.';
-  if (c.partner) return 'Chats with someone else are never shared.';
-  if (c.channel.endsWith('-nsfw')) return 'Adult chats are never shared.';
-  if (c.channel.startsWith('group')) return 'Group chats are never shared.';
-  if (importedName(c.channel)) return 'Imported chats are never shared.';
-  if (c.private && !o.allowPrivate) return 'This chat is private. Allow sharing private chats first (Settings → Household → Shared links).';
-  if (o.privateLocal && !o.allowPrivate) return 'Private local mode is on: nothing leaves this computer. Allow sharing private chats first.';
+  if (o.offRecord) return en('Off-the-record chats are never shared.');
+  if (c.partner) return en('Chats with someone else are never shared.');
+  if (c.channel.endsWith('-nsfw')) return en('Adult chats are never shared.');
+  if (c.channel.startsWith('group')) return en('Group chats are never shared.');
+  if (importedName(c.channel)) return en('Imported chats are never shared.');
+  if (c.private && !o.allowPrivate) return en('This chat is private. Allow sharing private chats first (Settings → Household → Shared links).');
+  if (o.privateLocal && !o.allowPrivate) return en('Private local mode is on: nothing leaves this computer. Allow sharing private chats first.');
   return undefined;
 }
 
@@ -170,7 +171,7 @@ export class ShareStore {
 
   create(i: { space: string; companion: string; conversationId: string; expires: ShareExpiry; options: ShareOptions; snapshot: ShareSnapshot; pictures: SharePicture[] }): { id: string; token: string; expiresAt: string } {
     const ms = SHARE_EXPIRY[i.expires];
-    if (!ms) throw new Error('Pick an expiry: 1 hour, 1 day, 7 days or 30 days.');
+    if (!ms) throw new Error(en('Pick an expiry: 1 hour, 1 day, 7 days or 30 days.'));
     this.purge();
     const token = randomBytes(32).toString('base64url');
     const id = randomBytes(6).toString('hex');

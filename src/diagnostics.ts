@@ -26,7 +26,7 @@ import { defineSchema, ensureSchema } from './db-schema.ts';
 // ------------------------------------------------------------------ settings (§3.3)
 
 export interface PreciseSettings {
-  checks: { on: boolean; waitS: number; timeoutS: number; shown: number; warnings: boolean; nudges: number; doneGate: boolean; review: boolean; reviewFinish: boolean; reviewTools: boolean; strongReview: boolean; claims: ClaimDisplay };
+  checks: { on: boolean; waitS: number; timeoutS: number; shown: number; warnings: boolean; nudges: number; doneGate: boolean; reproFirst: boolean; criteria: boolean; review: boolean; reviewFinish: boolean; reviewTools: boolean; strongReview: boolean; escalate: boolean; docsFirst: boolean ; claims: ClaimDisplay };
   refs: { on: boolean; perRefChars: number; softPct: number; hardPct: number; folderEntries: number; urls: boolean; olderAs: 'stub' | 'full' };
 }
 const claimDisplay = (v: unknown, d: ClaimDisplay): ClaimDisplay => (CLAIM_DISPLAYS.includes(v as ClaimDisplay) ? (v as ClaimDisplay) : d);
@@ -38,7 +38,7 @@ export const PRECISE_CHOICES = {
   perRefChars: [20_000, 40_000, 80_000],
 } as const;
 export const DEFAULT_PRECISE: PreciseSettings = {
-  checks: { on: true, waitS: 20, timeoutS: 60, shown: 20, warnings: false, nudges: 2, doneGate: true, review: false, reviewFinish: false, reviewTools: false, strongReview: true, claims: 'clear' },
+  checks: { on: true, waitS: 20, timeoutS: 60, shown: 20, warnings: false, nudges: 2, doneGate: true, reproFirst: false, criteria: false, review: false, reviewFinish: false, reviewTools: false, strongReview: true, escalate: false, docsFirst: true , claims: 'clear' },
   refs: { on: true, perRefChars: 40_000, softPct: 25, hardPct: 50, folderEntries: 200, urls: true, olderAs: 'stub' },
 };
 const pick = (v: unknown, list: readonly number[], dflt: number, testAny = false): number => {
@@ -64,6 +64,11 @@ export function preciseSettings(app: AppContext): PreciseSettings {
       nudges: pick(c.nudges, PRECISE_CHOICES.nudges, D.checks.nudges),
       // T55: a coding turn does not end on files changed after the last test run (src/done-gate.ts).
       doneGate: (c as { doneGate?: unknown }).doneGate !== false,
+      // T137: with the done gate, a bug fix is reproduced first when the project has tests, and a task
+      // list's acceptance criteria are checked before the turn ends (src/repro-criteria.ts). Missing = off:
+      // a first start writes both on (migrateReproCriteria, src/main.ts); an existing install keeps what it had.
+      reproFirst: (c as { reproFirst?: unknown }).reproFirst === true,
+      criteria: (c as { criteria?: unknown }).criteria === true,
       // T56: the Review model reads her change against the request once a turn (src/spec-review.ts).
       // Off unless switched on: measured with the repository benchmark, it has not raised the pass rate yet.
       review: (c as { review?: unknown }).review === true,
@@ -74,8 +79,14 @@ export function preciseSettings(app: AppContext): PreciseSettings {
       // T60 (owner, 2026-11-27, after the benchmark: 14 of 24 against 6): on unless switched off. Acts only when
       // a Review model is set (Which model does what → Reviewing code) and is another model than the coder.
       strongReview: (c as { strongReview?: unknown }).strongReview !== false,
+      // T136: a check that failed 3 times in a row goes to the Review model (src/escalate.ts). Missing = off:
+      // a first start writes it on; an existing install keeps what it had.
+      escalate: (c as { escalate?: unknown }).escalate === true,
       // T93: "Show unmatched claims": Off, only clear misses (the default) or every possible one.
       claims: claimDisplay((c as { claims?: unknown }).claims, D.checks.claims),
+      // T141: library facts after a write that uses a package (src/docs-first.ts). Written on for a first
+      // start (migrateDocsFirst); missing (an install from before) reads as off, so an update changes nothing.
+      docsFirst: (c as { docsFirst?: unknown }).docsFirst === true,
     },
     refs: {
       on: r.on !== false,
@@ -104,11 +115,15 @@ export function mergePrecise(app: AppContext, body: Record<string, unknown>): Pr
       warnings: b(c.warnings, cur.checks.warnings),
       nudges: pick(c.nudges, PRECISE_CHOICES.nudges, cur.checks.nudges),
       doneGate: b(c.doneGate, cur.checks.doneGate),
+      reproFirst: b(c.reproFirst, cur.checks.reproFirst),
+      criteria: b(c.criteria, cur.checks.criteria),
       review: b(c.review, cur.checks.review),
       reviewFinish: b(c.reviewFinish, cur.checks.reviewFinish),
       reviewTools: b(c.reviewTools, cur.checks.reviewTools),
       strongReview: b(c.strongReview, cur.checks.strongReview),
+      escalate: b(c.escalate, cur.checks.escalate),
       claims: claimDisplay(c.claims, cur.checks.claims),
+      docsFirst: b(c.docsFirst, cur.checks.docsFirst),
     },
     refs: {
       ...cur.refs,

@@ -92,35 +92,57 @@ export function selectPronoun(text: string, pronouns: Pronouns = 'she'): string 
 // Only in those strings, so a feminine noun elsewhere ("la boîte… elle") is never touched. They:
 // the companion's name (Romance languages have no settled neutral pronoun). German "sie" is also
 // "they"/"it"/formal "you": no rule; its strings use {p, select, …} where it matters.
-const PREP_FR = "(?:avec|pour|à|de|chez|sans|par|sur|contre|comme|entre|envers|vers|sauf|selon|qu'à|d'|à part)";
+// T147: whole words in either case ("Avec elle" as a heading), never the end of another word ("monde elle").
+const words = (list: string): string => `(?<![\\p{L}'’])(?:${list.split('|').map((w) => `[${w[0].toUpperCase()}${w[0]}]${w.slice(1)}`).join('|')})`;
+const PREP_FR = words("avec|pour|à|de|chez|sans|par|sur|contre|comme|entre|envers|vers|sauf|selon|qu'à|d'|à part");
+// T147: Portuguese "ela" after a preposition or a verb that takes her as its object ("com ela", "Deixar ela").
+const OBJ_PT = words('com|para|por|sobre|sem|contra|até|entre|a|deixar|deixar que|usar|parar|pedir que|peça para|ajudar');
 // [pattern, replacement, subject]: "subject" rules (a bare subject pronoun) apply only when the English
 // has her as a subject ("she"); with only "her", a French/Portuguese "elle"/"ela" is usually a noun.
 type Rule = [RegExp, (name: string, cap: boolean) => string, boolean?];
 const ROMANCE: Record<string, Partial<Record<'he' | 'they', Rule[]>>> = {
   es: {
-    he: [[/\b([Ee])lla misma\b/g, (_n, c) => (c ? 'Él mismo' : 'él mismo')], [/\b([Ee])lla\b/g, (_n, c) => (c ? 'Él' : 'él')]],
-    they: [[/\b([Ee])lla misma\b/g, (n) => n], [/\b([Ee])lla\b/g, (n) => n]],
+    // T147: "por sí sola" (by herself): the masculine, also for they.
+    he: [[/\b([Ee])lla misma\b/g, (_n, c) => (c ? 'Él mismo' : 'él mismo')], [/\bpor sí sola\b/g, () => 'por sí solo'], [/\b([Ee])lla\b/g, (_n, c) => (c ? 'Él' : 'él')]],
+    they: [[/\b([Ee])lla misma\b/g, (n) => n], [/\bpor sí sola\b/g, () => 'por sí solo'], [/\b([Ee])lla\b/g, (n) => n]],
   },
   fr: {
     he: [
       [/\b([Dd])['’]elle-même\b/g, (_n, c) => (c ? 'De lui-même' : 'de lui-même')],
       [/\b([Ee])lle-même\b/g, (_n, c) => (c ? 'Lui-même' : 'lui-même')],
-      [new RegExp(`(?<=${PREP_FR} ?)elle\\b`, 'g'), () => 'lui'],
+      [new RegExp(`(?<=${PREP_FR} ?)elle\\b`, 'gu'), () => 'lui'],
+      // T147: "toute seule" (by herself).
+      [/\b([Tt])oute seule\b/g, (_n, c) => (c ? 'Tout seul' : 'tout seul')],
       [/\b([Ee])lle\b/g, (_n, c) => (c ? 'Il' : 'il'), true],
     ],
-    they: [[/\b([Ee])lle-même\b/g, (n) => n], [new RegExp(`(?<=${PREP_FR} ?)elle\\b`, 'g'), (n) => n], [/\b([Ee])lle\b/g, (n) => n, true]],
+    they: [
+      [/\b([Ee])lle-même\b/g, (n) => n],
+      [new RegExp(`(?<=${PREP_FR} ?)elle\\b`, 'gu'), (n) => n],
+      [/\b([Tt])oute seule\b/g, (_n, c) => (c ? 'Tout·e seul·e' : 'tout·e seul·e')],
+      [/\b([Ee])lle\b/g, (n) => n, true],
+    ],
   },
   it: {
-    he: [[/\b([Ll])ei stessa\b/g, (_n, c) => (c ? 'Lui stesso' : 'lui stesso')], [/\b([Ll])ei\b/g, (_n, c) => (c ? 'Lui' : 'lui')]],
-    they: [[/\b([Ll])ei stessa\b/g, (n) => n], [/\b([Ll])ei\b/g, (n) => n]],
+    // T147: "da sola" (by herself) takes the masculine, the grammatical default, for they too.
+    he: [[/\b([Ll])ei stessa\b/g, (_n, c) => (c ? 'Lui stesso' : 'lui stesso')], [/\b([Ll])ei\b/g, (_n, c) => (c ? 'Lui' : 'lui')], [/\b([Dd])a sola\b/g, (_n, c) => (c ? 'Da solo' : 'da solo')]],
+    they: [[/\b([Ll])ei stessa\b/g, (n) => n], [/\b([Ll])ei\b/g, (n) => n], [/\b([Dd])a sola\b/g, (_n, c) => (c ? 'Da solo' : 'da solo')]],
   },
   'pt-BR': {
     he: [
       [/\b([Ee])la mesma\b/g, (_n, c) => (c ? 'Ele mesmo' : 'ele mesmo')],
       [/\b([DdNn])ela\b/g, () => ''],
+      [new RegExp(`(?<=${OBJ_PT} )ela\\b`, 'gu'), () => 'ele'],
+      [/\b([Ss])ozinha\b/g, (_n, c) => (c ? 'Sozinho' : 'sozinho')],
       [/\b([Ee])la\b/g, (_n, c) => (c ? 'Ele' : 'ele'), true],
     ],
-    they: [[/\b([Ee])la mesma\b/g, (n) => n], [/\b([Dd])ela\b/g, (n, c) => `${c ? 'De' : 'de'} ${n}`], [/\b([Nn])ela\b/g, (n, c) => `${c ? 'Em' : 'em'} ${n}`], [/\b([Ee])la\b/g, (n) => n, true]],
+    they: [
+      [/\b([Ee])la mesma\b/g, (n) => n],
+      [/\b([Dd])ela\b/g, (n, c) => `${c ? 'De' : 'de'} ${n}`],
+      [/\b([Nn])ela\b/g, (n, c) => `${c ? 'Em' : 'em'} ${n}`],
+      [new RegExp(`(?<=${OBJ_PT} )ela\\b`, 'gu'), (n) => n],
+      [/\b([Ss])ozinha\b/g, (_n, c) => (c ? 'Sozinho' : 'sozinho')],
+      [/\b([Ee])la\b/g, (n) => n, true],
+    ],
   },
 };
 
@@ -137,7 +159,8 @@ const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * the others take the masculine, the grammatical default. Other adjectives use {p, select, …}.
  */
 function agree(out: string, lang: string, pronouns: 'he' | 'they', name: string): string {
-  const who = `(?:${esc(name)}|[Ee]lle|[Ll]ei|[Ee]la|[Ee]lla|[Ee]le|[Éé]l|[Ll]ui|[Ii]l)`;
+  // T147: a whole word only, so "dela"/"nela" (hers, in her) never count as her as the subject.
+  const who = `(?<!\\p{L})(?:${esc(name)}|[Ee]lle|[Ll]ei|[Ee]la|[Ee]lla|[Ee]le|[Éé]l|[Ll]ui|[Ii]l)`;
   if (lang === 'fr') {
     // "d'elle-même" (of her own accord) after her name: "de lui-même", or the neutral "de son propre chef".
     out = out.replace(new RegExp(`(${who} \\p{L}+(?: \\p{L}+)? )d['’]elle-même\\b`, 'gu'), (_m, pre: string) => `${pre}${pronouns === 'he' ? 'de lui-même' : 'de son propre chef'}`);

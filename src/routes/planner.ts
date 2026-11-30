@@ -15,7 +15,7 @@ import type { Conversation } from '../store.ts';
 import { ReminderScheduler } from '../reminders.ts';
 import { setMention } from '../mentions.ts';
 import { dropProjectHooks, projectHooks, setProjectHooks } from '../project-hooks.ts';
-import { reviewSettings } from '../review.ts';
+import { reviewSettings, reviewTime } from '../review.ts';
 import { adultModeOn } from '../settings.ts';
 import { gatherStory, lookbacks, STORY_FILTERS, type StoryFilter } from '../story.ts';
 import { buildToday, todayChanged } from '../today.ts';
@@ -548,8 +548,10 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
 
     if (a === 'review') {
       const view = () => {
-        const { lastDay, ...cfg } = reviewSettings(app);
-        return { ...cfg, lastDay: lastDay ?? null };
+        const { lastDay, timeSet: _t, ...cfg } = reviewSettings(app);
+        const time = reviewTime(app);
+        // T151: a time left at its default follows Your day; say so, so the field isn't a mystery.
+        return { ...cfg, time, timeFollowsDay: time !== cfg.time, lastDay: lastDay ?? null };
       };
       if (!b && method === 'GET') return send(res, 200, await view());
       if (!b && method === 'PUT') {
@@ -563,7 +565,11 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
         }
         if (body.time !== undefined) {
           if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.time))) throw new HttpError(400, 'Time must look like 18:00.');
-          next.time = String(body.time);
+          // T151: the shown time comes back with every save; only a different one is the person's pick.
+          if (String(body.time) !== reviewTime(app)) {
+            next.time = String(body.time);
+            next.timeSet = true;
+          }
         }
         if (body.life !== undefined) next.life = Boolean(body.life);
         app.settings.update({ weeklyReview: next });

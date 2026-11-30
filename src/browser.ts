@@ -9,7 +9,7 @@
 // all its traffic goes through a guard (src/browser-guard.ts) that lets it reach only previews,
 // plus public sites when web access is allowed. It closes after the turn or 5 idle minutes.
 import { BRAND } from './identity.ts';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { chownSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -70,6 +70,43 @@ export function findBrowser(platform: NodeJS.Platform = process.platform, env: N
   }
   if (managed && exists(managed.path)) return { found: true, path: managed.path, kind: 'shell', name: 'Chromium (headless shell)', how, managed: true, ...(managed.libDir ? { libDir: managed.libDir } : {}) };
   return { found: false, how };
+}
+
+export interface VersionDeps {
+  readdir?: (dir: string) => string[];
+  readFile?: (file: string) => string;
+  /** Runs `<browser> --version` (Linux only; prints and exits, no window, no profile). */
+  run?: (file: string) => string;
+}
+
+const verKey = (v: string) => v.split('.').map((n) => n.padStart(6, '0')).join('.');
+
+/**
+ * T143: the testing browser's version, read without starting it where the install says it:
+ * Windows keeps a folder named after the version beside the program, macOS has it in the app's
+ * Info.plist; on Linux the program prints it. Undefined when it can't be told.
+ */
+export function browserVersion(info: BrowserInfo, platform: NodeJS.Platform = process.platform, deps: VersionDeps = {}): string | undefined {
+  if (!info.found || !info.path) return undefined;
+  const readdir = deps.readdir ?? ((d: string) => readdirSync(d));
+  const readFile = deps.readFile ?? ((f: string) => readFileSync(f, 'utf8'));
+  try {
+    if (platform === 'win32') {
+      const dir = info.path.replace(/[\\/][^\\/]*$/, '');
+      const vers = readdir(dir).filter((n) => /^\d+\.\d+\.\d+\.\d+$/.test(n));
+      return vers.sort((a, b) => (verKey(a) < verKey(b) ? 1 : -1))[0];
+    }
+    if (platform === 'darwin') {
+      const m = /^(.*\.app)\/Contents\/MacOS\/[^/]+$/.exec(info.path);
+      if (!m) return undefined;
+      const plist = readFile(`${m[1]}/Contents/Info.plist`);
+      return /<key>CFBundleShortVersionString<\/key>\s*<string>([^<]{1,40})<\/string>/.exec(plist)?.[1];
+    }
+    const run = deps.run ?? ((f: string) => execFileSync(f, ['--version'], { timeout: 5_000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    return /(\d+\.\d+\.\d+(?:\.\d+)?)/.exec(run(info.path))?.[1];
+  } catch {
+    return undefined;
+  }
 }
 
 /** Command-line switches: headless, throwaway profile, nothing that phones home, all traffic through the guard. */
@@ -252,7 +289,7 @@ export class BrowserSession {
 
   static async start(info: BrowserInfo, sandbox: SandboxInfo, previews: PreviewManager, launcher: Launcher = launchBrowser): Promise<BrowserSession> {
     let session: BrowserSession | undefined;
-    const guard = new BrowserGuard({ preview: (req, res, raw) => previews.handle(req, res, raw), webAllowed: () => session?.webAllowed ?? false });
+    const guard = new BrowserGuard({ preview: (req, res, raw) => previews.handle(req, res, raw), previewUpgrade: (req, socket, head, raw) => previews.handleUpgrade(req, socket, head, raw), webAllowed: () => session?.webAllowed ?? false });
     const port = await guard.listen();
     let launched: LaunchedBrowser | undefined;
     try {

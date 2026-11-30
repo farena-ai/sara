@@ -1,6 +1,7 @@
 // E4 slice 1: watches are the owner's. Household members, the demo, guests (signed out) and other
-// apps' keys (the /v1 and MCP callers) are refused; the business portal, the MCP server and the
-// model's tools have no way to make or widen a watch (she can only suggest one).
+// apps' keys (the /v1 and MCP callers) are refused; the business portal and the MCP server have no
+// way to make or widen a watch. T144: the one model tool that can is file_watch, for the owner's own
+// "tell me when" inside the same bounds (test/t144-file-watch.test.ts).
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -74,7 +75,7 @@ test('watch owner: guests (signed out) and other apps’ keys (/v1, MCP) are ref
   assert.equal(app.watches!.list().length, 0);
 });
 
-test('watch owner: no model tool, MCP tool or business route can reach the watches', () => {
+test('watch owner: only file_watch among the model tools, and no MCP tool or business route, can reach the watches', () => {
   const files: string[] = [];
   const walk = (d: string) => {
     for (const n of readdirSync(d)) {
@@ -85,8 +86,8 @@ test('watch owner: no model tool, MCP tool or business route can reach the watch
   };
   walk(join(ROOT, 'src'));
   const users = files.filter((f) => /from '\.{1,2}\/(?:\.\.\/)*watch\.ts'|import\('\.{1,2}\/(?:\.\.\/)*watch\.ts'\)/.test(readFileSync(f, 'utf8'))).map((f) => relative(join(ROOT, 'src'), f).replace(/\\/g, '/')).sort();
-  assert.deepEqual(users, ['chat.ts', 'main.ts', 'routes/watches.ts']);
-  for (const f of files.filter((x) => /[\\/](tools|business)[\\/]|mcp-server\.ts$|mcp-bridge\.ts$/.test(x))) {
+  assert.deepEqual(users, ['chat.ts', 'main.ts', 'routes/watches.ts', 'tools/file-watch.ts']);
+  for (const f of files.filter((x) => /[\\/](tools|business)[\\/]|mcp-server\.ts$|mcp-bridge\.ts$/.test(x) && !/[\\/]tools[\\/]file-watch\.ts$/.test(x))) {
     assert.doesNotMatch(readFileSync(f, 'utf8'), /env_watches|\.watches\b/, f);
   }
 });

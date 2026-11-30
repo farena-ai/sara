@@ -20,6 +20,7 @@ import { cancelInstall, engineAfterInstall, INSTALL_MB, installJob, MULTI_MB, st
 import type { Conversation as VideoConv } from '../store.ts';
 import { cameraState, type CameraTarget, checkFrame, FRAME_MAX_BYTES, modelSees, parseVideoSettings, VideoError, videoSettings } from '../video.ts';
 import { DEFAULT_VOICE, hearLang, openaiSpeak, speechText, VOICE_VAULT, VoiceError, type VoiceSettings, xaiSpeak, xaiVoices } from '../voice.ts';
+import { encodeMarks } from '../voice-marks.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 
 export function createVoiceRoutes(ctx: RouteCtx): RouteHandler {
@@ -352,8 +353,10 @@ export function createVoiceRoutes(ctx: RouteCtx): RouteHandler {
         const level = ['off', 'subtle', 'lively'].includes(String(body.expressive)) ? (String(body.expressive) as Expressive) : undefined;
         const tone = ['natural', 'warm', 'bright', 'calm'].includes(String(body.tone)) ? (String(body.tone) as VoiceTone) : undefined;
         try {
-          const audio = await speech.speak(raw, body.voice ? String(body.voice) : undefined, { expressive: level, tone, lang: interpLang(body.lang) });
-          res.writeHead(200, { 'content-type': audio.type, 'content-length': audio.data.length, 'cache-control': 'no-store', ...SECURITY_HEADERS });
+          // T152: `marks: true` (her portrait's talking mouth is on) asks for mouth timing where the provider has it.
+          const audio = await speech.speak(raw, body.voice ? String(body.voice) : undefined, { expressive: level, tone, lang: interpLang(body.lang), marks: body.marks === true });
+          const marks = audio.marks?.length ? encodeMarks(audio.marks) : '';
+          res.writeHead(200, { 'content-type': audio.type, 'content-length': audio.data.length, 'cache-control': 'no-store', ...(marks ? { 'x-voice-marks': marks } : {}), ...SECURITY_HEADERS });
           return void res.end(audio.data);
         } catch (err) {
           if (err instanceof VoiceError) throw new HttpError(400, err.message);

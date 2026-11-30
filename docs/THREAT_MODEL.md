@@ -554,11 +554,16 @@ host keys, and, only if the owner asked, a server password in the vault.
   folders, dropping databases, force pushes, removing containers, `kill -9`) asks even when the
   owner set `ssh_run` to run on its own (`Tool.asksFirst`, checked in `chat.ts`). Adding a server,
   forgetting a password, revoking a key and removing a server always ask.
-- **File copies (T46).** `ssh_upload` and `ssh_download` copy one file with the system `scp` and
-  the same fixed options as `ssh` (approved host key only, its key, nothing forwarded). The local
-  side goes through `resolveInside` (no path or link out of the workspace; `assertWritable` on the
-  way down). The server path allows plain characters only, so an old scp that hands it to a shell
-  has nothing to expand. 20 MB each way; a download is sized first and lands in a temp folder. Both
+- **File copies (T46, T142).** `ssh_upload` and `ssh_download` copy a file or a folder with the
+  system `scp` and the same fixed options as `ssh` (approved host key only, its key, nothing
+  forwarded). The local side goes through `resolveInside` (no path or link out of the workspace; a
+  folder going up may not hold a link that leads out, since scp follows links, nor key or `.env`
+  files unless `include_secrets`, which always asks; on the way down `assertWritable` is checked
+  for every file of a folder before anything is placed, and links are dropped). The server path
+  may hold any characters but control characters, `*` and `?`; it is quoted for the server's own
+  shell (asked once: sh, cmd.exe or PowerShell; PowerShell gets it as Base64), and with SFTP-mode
+  scp (OpenSSH 8.7+) no shell reads it at all. Up to 2 GB each way; a download is sized first,
+  lands in a temp folder and is stopped while it comes once it passes the limit. Both
   ask by default, and `RISKY_REMOTE_PATH` (system folders, `.ssh`, keys, `.env`, start-up files)
   asks even when the owner set them to run on their own. A downloaded file is other people's words.
 - **Who can reach it.** Owner only: the manager exists only in the owner's space and never on the

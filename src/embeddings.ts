@@ -3,14 +3,16 @@
 // notes said in other words ("the lake cabin" ↔ "our Pine Lake trip"). Vectors live next to the
 // notes in her own database, made in the background a few at a time. Anything failing (no job set,
 // the model unreachable, slow) quietly falls back to word search, which always runs.
-import { netFetch } from './net-guard.ts';
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext } from './chat.ts';
 import { vaultKeyFor } from './chat.ts';
 import type { Memory, MemoryStore } from './memory.ts';
-import type { ProviderConfig } from './providers/types.ts';
+import { providerFetch, type ProviderConfig } from './providers/types.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { isOllamaDaemon } from './model-context.ts';
+import { isCloudModelName } from './model-names.ts';
+import type { Settings } from './settings.ts';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS memory_vectors (
@@ -36,6 +38,30 @@ export interface EmbedTarget {
   config: ProviderConfig;
   key?: string;
   model: string;
+  /** T139 (C8): ask the Ollama daemon to run it on the processor (`num_gpu: 0`), next to the chat model on the card. */
+  cpu?: boolean;
+}
+
+/** T139 (C8): an Ollama daemon (not Ollama's cloud) with a model on it: the only place `num_gpu: 0` means anything. */
+export const cpuCapable = (t: Pick<EmbedTarget, 'config' | 'model'>): boolean => isOllamaDaemon(t.config) && !isCloudModelName(t.model);
+
+/** T139 (C8): the owner's choice; unset is 'auto' (the processor only after the model kept answering late). */
+export const embedOnCpuMode = (s: Pick<Settings, 'embedOnCpu'>): 'auto' | 'on' | 'off' => (s.embedOnCpu === 'on' || s.embedOnCpu === 'off' ? s.embedOnCpu : 'auto');
+
+/** Ollama's own embed call with `num_gpu: 0` (its OpenAI-style /v1/embeddings takes no options). */
+async function embedOnCpu(t: EmbedTarget, texts: string[], signal?: AbortSignal): Promise<Float32Array[]> {
+  const root = t.config.baseUrl.replace(/\/+$/, '').replace(/\/v1$/i, '');
+  const res = await providerFetch(t.config, `${root}/api/embed`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(t.key ? { authorization: `Bearer ${t.key}` } : {}) },
+    body: JSON.stringify({ model: t.model, input: texts, options: { num_gpu: 0 } }),
+    signal: signal ?? AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) throw new Error(`Embeddings failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
+  const body = (await res.json()) as { embeddings?: number[][] };
+  const data = body.embeddings ?? [];
+  if (data.length !== texts.length || data.some((d) => !Array.isArray(d) || !d.length)) throw new Error(`${t.model} didn't return embeddings. Is it an embedding model?`);
+  return data.map((d) => normalize(Float32Array.from(d)));
 }
 
 /** Some embedding models want a task prefix (nomic: search_query / search_document). */
@@ -48,7 +74,8 @@ export function prefixed(model: string, kind: 'query' | 'doc', text: string): st
 /** Calls an OpenAI-compatible /embeddings endpoint (Ollama, LM Studio, OpenAI, …). */
 export async function embedTexts(t: EmbedTarget, texts: string[], signal?: AbortSignal): Promise<Float32Array[]> {
   if (t.config.kind !== 'openai-compatible' || !t.config.baseUrl) throw new Error(`${t.config.label} can't make embeddings; pick an OpenAI-compatible provider such as Ollama.`);
-  const res = await netFetch(`${t.config.baseUrl.replace(/\/+$/, '')}/embeddings`, {
+  if (t.cpu && cpuCapable(t)) return embedOnCpu(t, texts, signal);
+  const res = await providerFetch(t.config, `${t.config.baseUrl.replace(/\/+$/, '')}/embeddings`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(t.key ? { authorization: `Bearer ${t.key}` } : {}) },
     body: JSON.stringify({ model: t.model, input: texts }),
@@ -69,11 +96,16 @@ export async function embedTexts(t: EmbedTarget, texts: string[], signal?: Abort
  */
 export const PACE = { limitMs: 60_000, slowMs: 30_000, quickMs: 10_000, afterTimeout: 4, restMs: 10 * 60_000 };
 const paces = new Map<string, { size: number; restUntil: number }>();
-const paceKey = (t: EmbedTarget) => `${t.config.baseUrl ?? t.config.id}|${t.model}`;
+const paceKey = (t: EmbedTarget) => `${t.config.baseUrl ?? t.config.id}|${t.model}${t.cpu ? '|cpu' : ''}`;
 
 /** Forgets what was learned (tests; a changed model starts fresh by its key anyway). */
 export function resetEmbedPace(): void {
   paces.clear();
+}
+
+/** T139: a rest kept from before a restart (src/meaning-auto.ts): the index waits until then, one note a call after. */
+export function restEmbedPace(t: EmbedTarget, until: number): void {
+  paces.set(paceKey(t), { size: 1, restUntil: until });
 }
 
 export function embedPace(t: EmbedTarget): { size: number; resting: boolean } {
@@ -130,7 +162,11 @@ export function embedTarget(app: AppContext): EmbedTarget | undefined {
   const r = s.routes?.embeddings;
   const config = r && s.providers.find((p) => p.id === r.providerId);
   if (!r || !config) return undefined;
-  return { config, key: app.vault.get(vaultKeyFor(config.id)) ?? undefined, model: r.model };
+  const t: EmbedTarget = { config, key: app.vault.get(vaultKeyFor(config.id)) ?? undefined, model: r.model };
+  // T139 (C8): on the processor when the owner says so, or (Automatic) once meaning kept coming late next to the chat model.
+  const mode = embedOnCpuMode(s);
+  if (cpuCapable(t) && (mode === 'on' || (mode === 'auto' && app.toolMeaning?.cpuAuto === true))) t.cpu = true;
+  return t;
 }
 
 /**

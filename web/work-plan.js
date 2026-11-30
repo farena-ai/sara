@@ -5,6 +5,7 @@
 //   folded run still says where she is. Each call carries the whole list, so the newest one wins.
 // - `/plan <what to do>` (or + → Plan first…) sends the message as Plan first: she reads and searches
 //   only and writes the plan. Under that reply, one Go runs it with the usual approvals.
+// - T137: the job's acceptance criteria (card.criteria) follow as a second small checklist, "Done when".
 import { t } from './naming.js';
 
 const el = (tag, cls, text) => {
@@ -17,9 +18,9 @@ const el = (tag, cls, text) => {
 const STATE_WORDS = () => ({ done: t('Done'), doing: t('Doing now'), todo: t('Not started') });
 
 /** The checklist for a list of { text, state } (exported for tests and the demo). */
-export function planList(items) {
+export function planList(items, label) {
   const ol = el('ol', 'wp-list');
-  ol.setAttribute('aria-label', t('Task list'));
+  ol.setAttribute('aria-label', label ?? t('Task list'));
   const words = STATE_WORDS();
   for (const it of items ?? []) {
     const state = it.state === 'done' || it.state === 'doing' ? it.state : 'todo';
@@ -58,7 +59,13 @@ export function runPlan(box, card) {
     if (sum) sum.after(wrap);
     else box.prepend(wrap);
   }
-  wrap.replaceChildren(planList(items));
+  const criteria = Array.isArray(card.criteria) ? card.criteria : [];
+  if (criteria.length) {
+    const critHead = el('div', 'wp-crit-head muted small', t('Done when'));
+    const list = planList(criteria, t('Done when'));
+    list.classList.add('wp-crit');
+    wrap.replaceChildren(planList(items), critHead, list);
+  } else wrap.replaceChildren(planList(items));
   // The head says how far it is, also while the run is folded.
   const head = box.querySelector('.v4-run-head') ?? box.querySelector('.steps-sum');
   if (head) {

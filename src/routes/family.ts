@@ -19,7 +19,7 @@
 //   POST   /api/family/grocery/:id/items                {title, aisle?, store?}
 //   PATCH  /api/family/grocery/:id/items/:ref           {aisle?, store?, done?} · DELETE …/items/:ref
 //   POST   /api/family/grocery/:id/cheapest             {refs?}          (find_product; the owner's space)
-import { AGE_BANDS, AISLES, BAND_DEFAULTS, cheapestLine, CHORE_REPEATS, EXTRA_MINUTES, FamilyError, KID_MINUTES, KID_STRICTNESS, KID_TONES, KID_TOOLS, kidsOf, OTHER_AISLE, STAPLES } from '../family.ts';
+import { AGE_BANDS, AISLES, bandDefaults, cheapestLine, CHORE_REPEATS, EXTRA_MINUTES, FamilyError, KID_MINUTES, KID_STRICTNESS, KID_TONES, KID_TOOLS, kidsOf, OTHER_AISLE, STAPLES } from '../family.ts';
 import { HttpError, readJson, SECURITY_HEADERS, send } from '../http.ts';
 import { en, trOwner } from '../i18n.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
@@ -77,7 +77,7 @@ export function createFamilyRoutes(ctx: RouteCtx): RouteHandler {
         grocery: groceryLists(),
         groceryInvites: groceryInvites(),
         plan: { settings: planOf(f.store).settings(), pending: planOf(f.store).pending(me).length, rotas: parent ? planOf(f.store).rotas() : {} },
-        options: { repeats: CHORE_REPEATS, bands: AGE_BANDS, minutes: KID_MINUTES, tones: KID_TONES, strictness: KID_STRICTNESS, kidTools: [...KID_TOOLS].filter((x) => x !== 'kid_ask_parent'), bandDefaults: BAND_DEFAULTS, aisles: [...AISLES, OTHER_AISLE].map((x) => ({ id: x.id, name: x.name })) },
+        options: { repeats: CHORE_REPEATS, bands: AGE_BANDS, minutes: KID_MINUTES, tones: KID_TONES, strictness: KID_STRICTNESS, kidTools: [...KID_TOOLS].filter((x) => x !== 'kid_ask_parent'), bandDefaults: bandDefaults(), aisles: [...AISLES, OTHER_AISLE].map((x) => ({ id: x.id, name: x.name })) },
       });
     }
 

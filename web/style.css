@@ -3273,3 +3273,17 @@ dialog#mx-editor:not(#_) { width: min(1180px, 96vw); max-height: 94vh; overflow:
 .mcp-signin { display: grid; gap: var(--s-1); }
 .mcp-signin .row small { flex: 1; }
 .mcp-signin-own { display: grid; gap: var(--s-1); }
+
+/* T151 (E2, V7, web/date-chip.js): a date field as a chip ("No date" / "Fri, Dec 4") that opens the picker. */
+.date-chip { position: relative; display: inline-flex; align-items: center; gap: var(--s-05); flex: none; }
+.date-chip-btn { border: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent); background: transparent; color: var(--muted); border-radius: 999px; padding: var(--s-15) var(--s-3); font-size: 13px; cursor: pointer; white-space: nowrap; min-height: 36px; }
+.date-chip.set .date-chip-btn { border-style: solid; border-color: var(--accent); color: var(--text); }
+.date-chip-btn:hover { border-color: var(--accent); color: var(--text); }
+.date-chip-clear[hidden] { display: none; }
+.date-chip-clear { border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; padding: var(--s-1); cursor: pointer; border-radius: 999px; }
+.date-chip-clear:hover { color: var(--text); }
+.date-chip > input.date-chip-input { position: absolute; min-width: 0; max-width: 1px; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+/* T151 (E2, P5/P6, web/her-tabs.js): Name and personality in three tabs; the relationship as one line. */
+.hc-tabs { margin: 0 0 var(--s-3); }
+.hc-you-two { margin: var(--s-1) 0 var(--s-2); color: var(--muted); }
+.hc-you-two #hc-rel { color: var(--text); }

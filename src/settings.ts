@@ -141,6 +141,18 @@ export interface Settings {
   nextAsk?: { mode?: 'on' | 'projects' | 'off'; paid?: boolean };
   /** Model tests (src/model-tests.ts): `autoNew` tests new models on the owner's own hardware after a list refresh (off by default). */
   modelTests?: { autoNew?: boolean };
+  /** T139: research runs (src/research.ts): how many work at once (1 to 4; 2 when unset). */
+  research?: { atOnce?: number };
+  /**
+   * T139 (C8): ask an Ollama on this computer for the embedding model on the processor (`num_gpu: 0`).
+   * 'auto' (also when unset): only after the embedding model kept answering late next to the chat model;
+   * 'on': always; 'off': wherever Ollama puts it (before 3.66).
+   */
+  embedOnCpu?: 'auto' | 'on' | 'off';
+  /** T153 (C10): per model (by its name), her extra line and whether the built-in family line is used (src/persona-addendum.ts). */
+  modelNotes?: Record<string, import('./persona-addendum.ts').ModelNote>;
+  /** T139: the embedding model was too slow here (src/meaning-auto.ts), kept across restarts. */
+  meaningSlow?: { tried?: { at: number; tooSlow: string[]; key: string }; rest?: { model: string; at: number } };
   /** S1: Meaning search was set by itself once (src/meaning-auto.ts); after that it is the owner's to turn on or off. */
   meaningAuto?: 'done';
   /** Phase 40: GitHub repositories watched for new issues (off by default). */
@@ -218,6 +230,8 @@ export interface Settings {
   addonAutoUpdate?: Partial<import('./addon-autoupdate.ts').AutoUpdateSettings>;
   /** C6: Learn a topic (src/learn.ts): the monthly learning budget in estimated tokens. */
   learn?: { monthlyTokens?: number };
+  /** T145: Bring your history looks for Claude Code, Codex and Cursor sessions on this computer (read-only; off until turned on). */
+  historyFind?: { sessions?: boolean };
   /** G2: longer coding turns on models with no per-use cost (src/long-runs.ts); written once at start-up. */
   longRuns?: Partial<import('./long-runs.ts').LongRunsSettings>;
   turnBudgets?: Partial<Omit<import('./budget.ts').TurnBudgetSettings, 'coding' | 'chat'>> & { coding?: Partial<import('./budget.ts').TurnLimits>; chat?: Partial<import('./budget.ts').TurnLimits> };

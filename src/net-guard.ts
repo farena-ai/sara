@@ -11,13 +11,14 @@
 //
 // A loopback Ollama can still reach the internet on Sara's behalf (downloading a model, an
 // Ollama Cloud model, its web search), so those requests are blocked too (`ollamaEgress`).
+import { enf } from './i18n.ts';
 
 /** The error every blocked request fails with. `code` lets callers tell it apart. */
 export class PrivateLocalError extends Error {
   readonly code = 'PRIVATE_LOCAL';
   readonly target: string;
   constructor(target: string, why?: string) {
-    super(why ?? `Blocked by private local mode: ${target} is not on this computer. While "Nothing leaves this computer" is on, Sara only connects to this computer.`);
+    super(why ?? enf('Blocked by private local mode: {host} is not on this computer. While "Nothing leaves this computer" is on, {brand} only connects to this computer.', { host: target }));
     this.name = 'PrivateLocalError';
     this.target = target;
   }
@@ -27,7 +28,8 @@ export const isPrivateLocalError = (err: unknown): err is PrivateLocalError => e
 
 let privateOn = false;
 /** The real fetch, captured before anything can wrap the global one. Tests swap it with setNetTransport. */
-const realFetch: typeof fetch = globalThis.fetch.bind(globalThis);
+const nativeFetch: typeof fetch = globalThis.fetch;
+const realFetch: typeof fetch = nativeFetch.bind(globalThis);
 /** Sends through whatever the global fetch is now (tests may stub it), never through our own wrapper. */
 const viaGlobal: typeof fetch = (input, init) => (globalThis.fetch === (guardedGlobal as unknown) ? (savedGlobal ?? realFetch) : globalThis.fetch)(input, init);
 /** The global fetch that was there before the mode wrapped it (put back when the mode goes off). */
@@ -335,7 +337,19 @@ const refuseTarget = (code: TargetRefusal, message: string): never => {
  * every request. Returns the parsed URL or throws with the reason (`code`: a TargetRefusal).
  * E6: `what` names the request in the messages (default an outgoing webhook; 'feed' for Read together).
  */
-export async function checkPublicTarget(target: string, opts: { allowLoopback?: boolean; allowHttp?: boolean; lookup?: (host: string) => Promise<string[]>; what?: 'webhook' | 'feed' | 'page' } = {}): Promise<URL> {
+export async function checkPublicTarget(target: string, opts: PublicTargetOptions = {}): Promise<URL> {
+  return (await resolvePublicTarget(target, opts)).url;
+}
+
+export interface PublicTargetOptions { allowLoopback?: boolean; allowHttp?: boolean; lookup?: (host: string) => Promise<string[]>; what?: 'webhook' | 'feed' | 'page' }
+
+/**
+ * T138: checkPublicTarget plus the address that passed the check (the host itself when it is a
+ * literal address, else the first address its name resolved to). Connect to that `address` with
+ * pinnedFetch: a second DNS lookup between the check and the request could answer differently
+ * (DNS rebinding) and reach a private address.
+ */
+export async function resolvePublicTarget(target: string, opts: PublicTargetOptions = {}): Promise<{ url: URL; address: string }> {
   const feed = opts.what === 'feed';
   const label = feed ? 'feed' : opts.what === 'page' ? 'web page' : 'outgoing webhook';
   const only = feed ? 'Sara only opens feeds at public addresses' : opts.what === 'page' ? 'Sara only opens pages at public addresses' : 'Sara only sends webhooks to public addresses';
@@ -343,16 +357,18 @@ export async function checkPublicTarget(target: string, opts: { allowLoopback?: 
   if (!u) refuseTarget('invalid', 'That address is not valid.');
   const url = u!;
   if (url.username || url.password) refuseTarget('userinfo', 'The address may not contain a user name or password.');
+  let host = url.hostname;
+  if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
   const loop = isLoopbackHost(url.hostname);
   if (loop && opts.allowLoopback && (url.protocol === 'http:' || url.protocol === 'https:')) {
     checkOutbound(url, label);
-    return url;
+    // `localhost` is the one loopback name: pin it to the loopback address itself.
+    return { url, address: host.toLowerCase().replace(/\.$/, '') === 'localhost' ? '127.0.0.1' : host };
   }
   if (url.protocol !== 'https:' && !(opts.allowHttp && url.protocol === 'http:')) refuseTarget('https', 'Use an https:// address.');
-  let host = url.hostname;
-  if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
   if (isPrivateAddress(host) || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) refuseTarget('private', `${only} (not this computer, the home network or Tailscale).`);
   const literal = /^[\d.]+$/.test(host) || host.includes(':');
+  let address = host;
   if (!literal) {
     const lookup = opts.lookup ?? (async (h: string) => (await import('node:dns/promises')).lookup(h, { all: true, verbatim: true }).then((r) => r.map((x) => x.address)));
     let addrs: string[] = [];
@@ -362,9 +378,69 @@ export async function checkPublicTarget(target: string, opts: { allowLoopback?: 
       refuseTarget('dns', `Couldn't find ${host}.`);
     }
     if (!addrs.length || addrs.some(isPrivateAddress)) refuseTarget('private-name', `That name points to a private address; ${only}.`);
+    address = addrs[0];
   }
   checkOutbound(url, label);
-  return url;
+  return { url, address };
+}
+
+/** Tests only: where a pinned address really connects (a public test address → 127.0.0.1). */
+let pinConnect: ((address: string) => string) | undefined;
+export function setPinnedConnect(fn?: (address: string) => string): void {
+  pinConnect = fn;
+}
+
+/**
+ * T138: fetch() that connects only to `address` (an address resolvePublicTarget checked), never
+ * looking the name up again. The URL's host still names the request: the Host header, and for
+ * https the SNI name and the certificate check. No redirects are followed (the answer comes back as
+ * it is, like `redirect: 'manual'`). Private local mode and the privacy ledger apply as in netFetch.
+ * When a test has swapped the transport (setNetTransport) or the global fetch, the request goes
+ * there instead, so tests see it like any other.
+ */
+export async function pinnedFetch(url: URL, address: string, init: RequestInit = {}): Promise<Response> {
+  if (privateOn) checkOutbound(url);
+  record({ target: url.href, bytes: bodySize(init.body) });
+  const current = globalThis.fetch === (guardedGlobal as unknown) ? (savedGlobal ?? nativeFetch) : globalThis.fetch;
+  if (transport !== viaGlobal || (current !== nativeFetch && current !== realFetch)) return transport(url.href, init);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error(`Only http and https addresses (${url.protocol}).`);
+  const body = init.body;
+  if (body !== undefined && body !== null && typeof body !== 'string' && !ArrayBuffer.isView(body) && !(body instanceof ArrayBuffer)) throw new Error('pinnedFetch sends only a string or bytes.');
+  const to = pinConnect ? pinConnect(address) : address;
+  const family = to.includes(':') ? 6 : 4;
+  const lookupPinned = (_host: string, o: { all?: boolean } | number, cb: (...a: unknown[]) => void) => {
+    if (typeof o === 'object' && o?.all) cb(null, [{ address: to, family }]);
+    else cb(null, to, family);
+  };
+  const headers: Record<string, string> = {};
+  new Headers(init.headers).forEach((v, k) => (headers[k] = v));
+  const { request: httpRequest } = await import('node:http');
+  const { request: httpsRequest } = await import('node:https');
+  const { Readable } = await import('node:stream');
+  const zlib = await import('node:zlib');
+  const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
+  return new Promise<Response>((resolve, reject) => {
+    // `agent: false`: never the global agent, which a proxy setting could point elsewhere (a proxy
+    // would look the name up again and undo the pin).
+    const req = send(url, { method: init.method ?? 'GET', agent: false, lookup: lookupPinned as never, headers, ...(init.signal ? { signal: init.signal } : {}) }, (res) => {
+      const out = new Headers();
+      for (const [k, v] of Object.entries(res.headers)) if (v !== undefined) for (const x of Array.isArray(v) ? v : [v]) out.append(k, x);
+      const status = res.statusCode ?? 0;
+      const enc = String(res.headers['content-encoding'] ?? '').toLowerCase();
+      const plain = enc === 'gzip' || enc === 'x-gzip' ? res.pipe(zlib.createGunzip()) : enc === 'br' ? res.pipe(zlib.createBrotliDecompress()) : enc === 'deflate' ? res.pipe(zlib.createInflate()) : res;
+      if (plain !== res) res.on('error', (e) => plain.destroy(e));
+      const empty = status === 204 || status === 205 || status === 304 || init.method === 'HEAD';
+      if (empty) res.resume();
+      try {
+        resolve(new Response(empty ? null : (Readable.toWeb(plain) as ReadableStream<Uint8Array>), { status, statusText: res.statusMessage ?? '', headers: out }));
+      } catch (err) {
+        res.destroy();
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+    req.end(body === undefined || body === null ? undefined : typeof body === 'string' ? body : Buffer.from(body instanceof ArrayBuffer ? new Uint8Array(body) : new Uint8Array(body.buffer, body.byteOffset, body.byteLength)));
+  });
 }
 
 /**
@@ -379,16 +455,19 @@ export async function publicGet(
 ): Promise<{ text: string; url: string }> {
   const max = o.maxBytes ?? 3_000_000;
   const signal = o.signal ? AbortSignal.any([o.signal, AbortSignal.timeout(o.timeoutMs ?? 20_000)]) : AbortSignal.timeout(o.timeoutMs ?? 20_000);
-  const send = o.fetch ?? ((u: string, i: RequestInit) => netFetch(u, i));
-  const check = (u: string) => checkPublicTarget(u, { what: 'page', ...(o.allowHttp ? { allowHttp: true } : {}), ...(o.lookup ? { lookup: o.lookup } : {}) });
-  let url = await check(target);
+  const check = (u: string) => resolvePublicTarget(u, { what: 'page', ...(o.allowHttp ? { allowHttp: true } : {}), ...(o.lookup ? { lookup: o.lookup } : {}) });
+  // T138: connect to the address that passed the check (no second lookup to rebind); `o.fetch` is a test seam.
+  const send = (t: { url: URL; address: string }, i: RequestInit) => (o.fetch ? o.fetch(t.url.href, i) : pinnedFetch(t.url, t.address, i));
+  let at = await check(target);
+  let url = at.url;
   for (let hop = 0; ; hop++) {
-    const res = await send(url.href, { redirect: 'manual', signal, headers: { accept: o.accept ?? '*/*' } });
+    const res = await send(at, { redirect: 'manual', signal, headers: { accept: o.accept ?? '*/*' } });
     const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
     if (location) {
       await res.body?.cancel().catch(() => {});
       if (hop >= 5) throw Object.assign(new Error('Too many redirects.'), { code: 'redirects' });
-      url = await check(new URL(location, url).href);
+      at = await check(new URL(location, url).href);
+      url = at.url;
       continue;
     }
     if (!res.ok) {

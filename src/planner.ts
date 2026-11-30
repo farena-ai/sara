@@ -272,7 +272,7 @@ const UNIT_MS: Record<string, number> = { minute: 60_000, min: 60_000, hour: 3_6
  * "in 20 minutes", "in 2 hours", "2026-10-25 09:00", "2026-10-25T09:00", "2026-10-25" (9 am),
  * "tomorrow 9am", "today at 17:30", "tonight", "friday 3pm", "9:30pm", ISO with Z/offset.
  */
-export function parseWhen(input: string, now: Date, timeZone?: string, opts: { dateOnlyHour?: number } = {}): Date | null {
+export function parseWhen(input: string, now: Date, timeZone?: string, opts: { dateOnlyHour?: number; dayWords?: { morning: Date; afternoon: Date; evening: Date } | null } = {}): Date | null {
   const raw = input.trim().toLowerCase().replace(/\s+/g, ' ').replace(/\b(at|on)\b /g, '');
   if (!raw) return null;
   const rel = raw.match(/^in (an?|\d+(?:\.\d+)?) ?(minutes?|mins?|hours?|hrs?|days?|weeks?)$/);
@@ -292,6 +292,11 @@ export function parseWhen(input: string, now: Date, timeZone?: string, opts: { d
   }
   const m = raw.match(/^(today|tomorrow|tonight|this evening|this afternoon|this morning|next (?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|sunday|monday|tuesday|wednesday|thursday|friday|saturday)?\s*(?:(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?|noon|midnight)?$/);
   if (!m || (!m[1] && !m[2] && !/noon|midnight/.test(raw))) return null;
+  // T151: "tonight", "this morning" with no time, in the person's own day (src/my-day.ts dayWordTimes).
+  if (opts.dayWords && m[1] && !m[2] && !/(^|\s)(noon|midnight)$/.test(raw)) {
+    const w = m[1] === 'this morning' ? opts.dayWords.morning : m[1] === 'this afternoon' ? opts.dayWords.afternoon : m[1] === 'tonight' || m[1] === 'this evening' ? opts.dayWords.evening : undefined;
+    if (w) return new Date(w.getTime());
+  }
   const p = zonedParts(now, timeZone);
   let dayOffset = 0;
   let defaultHour = opts.dateOnlyHour ?? 9;
@@ -307,7 +312,8 @@ export function parseWhen(input: string, now: Date, timeZone?: string, opts: { d
   }
   let h = defaultHour;
   let mi = 0;
-  if (/noon/.test(raw)) h = 12;
+  // T151: "this afternoon" holds "noon" too; only the word itself means 12:00.
+  if (/(^|\s)noon$/.test(raw)) h = 12;
   else if (/midnight/.test(raw)) h = 0;
   else if (m[2]) {
     h = Number(m[2]);
@@ -955,6 +961,8 @@ export interface PlannerToolDeps {
   timeZone: () => string | undefined;
   /** T76: the hour a reminder with only a date gets (an hour after the person wakes, src/my-day.ts); 9 am without one. */
   dayStartHour?: () => number | undefined;
+  /** T151: "tonight" / "this morning" in the person's own day (src/my-day.ts dayWordTimes); the clock without one. */
+  dayWords?: () => { morning: Date; afternoon: Date; evening: Date } | null;
   /** Phase 26: are calls from her switched on? */
   callsOn?: () => boolean;
   /** Phase 119: "when it comes up" reminders (src/mentions.ts mentionToolDeps; needs People and the chats). */
@@ -969,7 +977,7 @@ const idArg = (args: Record<string, unknown>): number => {
 
 function dueArg(deps: PlannerToolDeps, v: unknown, dateOnlyHour?: number): string | null {
   if (v === undefined || v === null || v === '' || v === 'none') return null;
-  const d = parseWhen(String(v), deps.now(), deps.timeZone(), { dateOnlyHour: dateOnlyHour ?? deps.dayStartHour?.() });
+  const d = parseWhen(String(v), deps.now(), deps.timeZone(), { dateOnlyHour: dateOnlyHour ?? deps.dayStartHour?.(), dayWords: deps.dayWords?.() });
   if (!d) throw new ToolError(`Couldn't understand the time "${String(v)}". Use "YYYY-MM-DD HH:MM" (owner's local time), "tomorrow 9am", "friday 3pm" or "in 2 hours".`);
   return d.toISOString();
 }

@@ -115,9 +115,15 @@ export interface V1Completion {
   usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
 }
 
+/** A compaction item from `v1.responses.compact`, sent back as it came. */
+export interface V1CompactionItem {
+  type: 'compaction';
+  id?: string;
+  encrypted_content: string;
+}
 export interface V1ResponsesInput {
   model: string;
-  input: string | { type?: 'message'; role: 'system' | 'developer' | 'user' | 'assistant'; content: string | ({ type: 'input_text' | 'output_text'; text: string } | { type: 'input_image'; image_url: string })[] }[];
+  input: string | ({ type?: 'message'; role: 'system' | 'developer' | 'user' | 'assistant'; content: string | ({ type: 'input_text' | 'output_text'; text: string } | { type: 'input_image'; image_url: string })[] } | V1CompactionItem)[];
   instructions?: string;
   previous_response_id?: string;
   /** false: not kept, so it can't be continued or read back. */
@@ -133,6 +139,19 @@ export interface V1Response {
   error: { code: string; message: string } | null;
   usage: { input_tokens: number; output_tokens: number; total_tokens: number } | null;
   [k: string]: unknown;
+}
+export interface V1CompactInput {
+  model: string;
+  input?: V1ResponsesInput['input'];
+  previous_response_id?: string;
+}
+/** The compacted window: the newest user messages, then one compaction item; use it as the next `input`. */
+export interface V1Compaction {
+  id: string;
+  object: 'response.compaction';
+  created_at: number;
+  output: ({ type: 'message'; id: string; role: 'user'; content: { type: 'input_text'; text: string }[] } | (V1CompactionItem & { id: string }))[];
+  usage: { input_tokens: number; output_tokens: number; total_tokens: number };
 }
 export type V1ResponseEvent = { type: string; sequence_number: number; delta?: string; response?: V1Response; approval_id?: string; summary?: string; [k: string]: unknown };
 
@@ -319,6 +338,8 @@ export class Sara {
         if (!res.body) return;
         for await (const ev of sseData(res.body, signal)) yield ev as V1ResponseEvent;
       },
+      /** Compacts a conversation (its items, or a stored chain) into a shorter window to send as the next `input`. */
+      compact: (i: V1CompactInput): Promise<V1Compaction> => self.#json<V1Compaction>('v1.responses.compact', { json: i }),
       get: (id: string): Promise<V1Response> => self.#json<V1Response>('v1.responses.get', { params: { id } }),
       delete: (id: string): Promise<{ id: string; object: 'response.deleted'; deleted: true }> => self.#json('v1.responses.delete', { params: { id } }),
     },

@@ -5,11 +5,12 @@ import { dropFoldsCovering } from './compact.ts';
 import { forgetInOwnNotes } from './forget-files.ts';
 import { guestOf } from './group.ts';
 import { attachSaved } from './memory-saved.ts';
-import { guard } from './log.ts';
+import { debugLine, guard } from './log.ts';
 import { everyJob, type EveryJob } from './tick-jobs.ts';
 import type { MemoryKind } from './memory.ts';
 import { resolveChain, type AppContext } from './chat.ts';
 import type { Provider } from './providers/types.ts';
+import { holdsJsonSchema } from './providers/openai-compatible.ts';
 import { parseOnDate, type MemoryStore } from './memory.ts';
 import { type DecayPolicy, type FadePreset, PRESET_HALF_LIFE } from './memory-rank.ts';
 import { importedName, importedOther, type Conversation, type Store, type StoredMessage } from './store.ts';
@@ -344,8 +345,10 @@ const ITEM = (extra: Record<string, unknown> = {}, required: string[] = ['what',
 const ABOUT = { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, relation: { type: 'string' }, alias: { type: 'string' } }, required: ['name'] } };
 const FACT = { type: 'object', properties: { fact: { type: 'string' }, message_id: { type: 'integer' }, quote: { type: 'string' }, about: ABOUT, category: { type: ['string', 'null'] } }, required: ['fact', 'message_id', 'quote'] };
 /**
- * B6: the memory notes' answer shape (the prompt's JSON as a JSON Schema). Only sent when a caller
- * asks for it (opts.shape): the memory eval measures it before it becomes the default.
+ * B6: the memory notes' answer shape (the prompt's JSON as a JSON Schema). T146: opt-in, off by
+ * default (S7 measured no gain): with opts.shape true, or SARA_NOTES_SCHEMA=1 when the caller does
+ * not say, the first try of each Ollama model sends it (holdsJsonSchema); the second try of that
+ * model is the old free-text JSON, read by the same parseMemoryJson. opts.shape false: never.
  */
 export const MEMORY_SCHEMA: Record<string, unknown> = {
   type: 'object',
@@ -362,6 +365,12 @@ export const MEMORY_SCHEMA: Record<string, unknown> = {
   },
   required: ['summary', 'facts', 'sara', 'dates', 'decisions', 'promises', 'milestones', 'kept', 'outdated'],
 };
+
+/** T146: whether this try of the memory notes asks for MEMORY_SCHEMA (see there). Off by default. */
+export function notesShaped(provider: Pick<Provider, 'config'>, tryNo: number, shape?: boolean): boolean {
+  const on = shape ?? process.env.SARA_NOTES_SCHEMA === '1';
+  return on && tryNo === 0 && holdsJsonSchema(provider.config);
+}
 
 export async function summarizeConversation(app: AppContext, mem: MemoryStore, conversationId: string, opts: { signal?: AbortSignal; fromId?: number; throughId?: number; shape?: boolean } = {}): Promise<SummarizeResult> {
   const conv = app.store.getConversation(conversationId);
@@ -422,22 +431,25 @@ export async function summarizeConversation(app: AppContext, mem: MemoryStore, c
     // T46: each model gets two tries; a model that gives nothing usable (some decline a
     // conversation without saying so and answer with nothing) hands over to the next one. Before,
     // only the first model was asked, and such a conversation was tried again every hour for ever.
+    let badJson = false;
     for (let n = 0; n < choices.length * 2 && !parsed; n++) {
       const { provider, model } = choices[Math.floor(n / 2)]!;
       const tryNo = n % 2;
+      const shaped = notesShaped(provider, tryNo, opts.shape);
+      if (!tryNo) badJson = false;
       let out = '';
       // B6: a cloud model that thinks anyway (deepseek-v4.1-flash ignores "no thinking") spends the
       // first budget thinking and its notes are cut off or empty; the second try gets room for both.
       const room = tryNo ? SUMMARY_MAX_TOKENS * 8 : SUMMARY_MAX_TOKENS;
       const messages = [
         { role: 'system' as const, content: 'You write concise, factual memory notes. Output only valid JSON.' },
-        { role: 'user' as const, content: tryNo ? `${prompt}\n\nYour previous answer was not valid JSON. Return only the JSON object.` : prompt },
+        { role: 'user' as const, content: tryNo && badJson ? `${prompt}\n\nYour previous answer was not valid JSON. Return only the JSON object.` : prompt },
       ];
       // Bounded: a rambling model must never stall the memory worker.
       const timeout = AbortSignal.timeout(SUMMARY_TIMEOUT_MS);
       const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
       try {
-        for await (const ev of provider.stream({ model, messages, temperature: 0.2, maxTokens: room, reasoning: 'none', signal, ...(opts.shape ? { json: { schema: MEMORY_SCHEMA } } : {}) })) {
+        for await (const ev of provider.stream({ model, messages, temperature: 0.2, maxTokens: room, reasoning: 'none', signal, ...(shaped ? { json: { schema: MEMORY_SCHEMA } } : {}) })) {
           if (ev.type === 'text') out += ev.text;
           if (out.length > room * 6) break;
         }
@@ -445,11 +457,16 @@ export async function summarizeConversation(app: AppContext, mem: MemoryStore, c
         // The owner stopping it ends it; one model failing lets the next one try.
         if (opts.signal?.aborted || n >= choices.length * 2 - 1) throw err;
         lastErr = (err as Error).message;
-        n |= 1;
+        // T146: a server that refused the answer shape gets the old free-text try; a timeout or
+        // a model that failed without it hands over to the next model, as before.
+        if (!(shaped && !tryNo && !timeout.aborted)) n |= 1;
         continue;
       }
       parsed = parseMemoryJson(out);
-      if (!parsed) lastErr = `Model did not return valid JSON: ${out.slice(0, 200)}`;
+      if (!parsed) {
+        badJson = true;
+        lastErr = `Model did not return valid JSON: ${out.slice(0, 200)}`;
+      }
     }
   } catch (err) {
     lastErr = (err as Error).message;
@@ -720,20 +737,35 @@ export class MemoryWorker {
     if (!cfg.enabled) return 0;
     this.#running = true;
     let done = 0;
+    const t0 = Date.now();
+    let due: string[] = [];
+    let busy = 0;
+    let failed = 0;
+    let facts = 0;
     try {
       const now = this.#app.now().getTime();
       const quietMs = opts.eager ? EAGER_QUIET_MS : cfg.quietMinutes * 60_000;
       const retry = new Date(now - RETRY_AFTER_MS);
       // Quiet conversations, plus long ones summarized as they go (Phase 32).
-      const due = [...new Set([...this.#mem.dueConversations(new Date(now - quietMs), retry), ...this.#mem.rollingConversations(ROLLING_MESSAGES, retry)])];
+      due = [...new Set([...this.#mem.dueConversations(new Date(now - quietMs), retry), ...this.#mem.rollingConversations(ROLLING_MESSAGES, retry)])];
       for (const id of due) {
-        if (this.#isBusy(id) || this.#app.isBusy?.(id)) continue;
+        if (this.#isBusy(id) || this.#app.isBusy?.(id)) {
+          busy++;
+          continue;
+        }
         const r = await summarizeConversation(this.#app, this.#mem, id);
-        if (r.error) console.warn(`memory: summary for ${id} failed: ${r.error}`);
-        else done++;
+        if (r.error) {
+          failed++;
+          console.warn(`memory: summary for ${id} failed: ${r.error}`);
+        } else {
+          done++;
+          facts += r.factIds.length;
+        }
       }
     } finally {
       this.#running = false;
+      // D8 (T138): a round that found work says what it did (counts and time only); idle rounds say nothing.
+      if (due.length) debugLine(this.#app.log, () => `memory: ${opts.eager ? 'early ' : ''}round summarized ${done} of ${due.length} conversations (${facts} facts kept${busy ? `, ${busy} busy, left for later` : ''}${failed ? `, ${failed} failed` : ''}) in ${Date.now() - t0} ms`);
     }
     return done;
   }

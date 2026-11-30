@@ -75,12 +75,12 @@ export function createLongGoalTools(getApp: () => AppContext): Tool[] {
       defaultPermission: 'auto',
       spec: {
         name: 'goal_update',
-        description: 'Change a goal: add a note (what they told you), tick a milestone off when they say it is done, reopen or skip one, add a milestone, move a milestone’s date or the goal’s date, pause, resume or stop it. A proposed new plan is theirs to use on the Goals page: you can’t use it for them.',
+        description: 'Log progress they report on one of their goals (“I ran 8 miles today”, “saved $200”, “log it”): put it in `note` here, not in a planner note. Also change a goal: tick a milestone off when they say it is done, reopen or skip one, add a milestone, move a milestone’s date or the goal’s date, pause, resume or stop it. A proposed new plan is theirs to use on the Goals page: you can’t use it for them.',
         parameters: {
           type: 'object',
           properties: {
             id: { type: 'string' },
-            note: { type: 'string' },
+            note: { type: 'string', description: 'Progress or news they told you, in their words (a run, pages read, money saved).' },
             done: { type: 'integer', description: 'Milestone number (1 = first) to tick off.' },
             undone: { type: 'integer', description: 'Milestone number to reopen.' },
             skip: { type: 'integer', description: 'Milestone number to skip.' },

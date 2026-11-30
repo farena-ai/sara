@@ -144,6 +144,8 @@ export function runButtons(run, act, o = {}) {
   if (run.status === 'plan' && o.start !== false) acts.append(btn(t('Start'), '', () => void act(`/research/${id}/start`)), btn(t('Change the plan'), 'ghost small', () => void openInLibrary(id)), btn(t('Cancel'), 'ghost', () => void act(`/research/${id}/stop`)));
   if (run.status === 'running') acts.append(btn(t('Pause'), 'ghost', () => void act(`/research/${id}/pause`)), btn(t('Write the report now'), '', () => void act(`/research/${id}/write-now`)), btn(t('Stop'), 'ghost danger-text', () => void act(`/research/${id}/stop`)));
   if (run.status === 'paused') acts.append(btn(t('Resume'), '', () => void act(`/research/${id}/resume`)), btn(t('Write with what she has'), 'ghost', () => void act(`/research/${id}/write-now`)), btn(t('Stop'), 'ghost danger-text', () => void act(`/research/${id}/stop`)));
+  // T139: a waiting run can move up the line, one place at a time.
+  if (run.status === 'queued' && (run.queuePos ?? 1) > 1) acts.append(btn(t('Move up'), 'ghost', () => void act(`/research/${id}/up`)));
   if (run.status === 'writing' || run.status === 'planning' || run.status === 'queued') acts.append(btn(t('Stop'), 'ghost danger-text', () => void act(`/research/${id}/stop`)));
   if ((run.status === 'done' || run.status === 'stopped') && run.report) {
     if (o.open !== false) acts.append(btn(t('Open the report'), '', () => void openInLibrary(id)));

@@ -5,7 +5,7 @@
 // No client accounts and no payments: the page shows how to pay, as written in Business details.
 import type { AppContext } from '../chat.ts';
 import { madeDocs } from '../documents/make.ts';
-import { tr, type Lang } from '../i18n.ts';
+import { en, enf, tr, type Lang } from '../i18n.ts';
 import { MAX_SHARE_PICTURES, type ShareSnapshot, type SharePicture } from '../share.ts';
 import { foldName } from '../work/clients.ts';
 import { clientsOf } from '../tools/work.ts';
@@ -48,10 +48,10 @@ export function buildPortal(app: AppContext, client: string, o: { docs?: number[
   const name = known?.name ?? client.trim();
   const f = foldName(name);
   const email = (known?.email ?? '').toLowerCase();
-  if (!f) throw new Error('Say which client.');
+  if (!f) throw new Error(en('Say which client.'));
   const today = localDay(app.now(), app.settings.get().timeZone);
   const mine = b.invoices().filter((i) => (foldName(i.clientName) === f || (email && i.clientEmail.toLowerCase() === email)) && i.status !== 'draft' && i.status !== 'void');
-  if (!mine.length) throw new Error(`There are no invoices or quotes sent to ${name} yet (drafts and void ones are never shown).`);
+  if (!mine.length) throw new Error(enf('There are no invoices or quotes sent to {name} yet (drafts and void ones are never shown).', { name }));
   const pictures: SharePicture[] = [];
   const add = (fileName: string, data: Buffer | undefined): number | undefined => {
     const mime = mimeOf(fileName);
@@ -72,10 +72,10 @@ export function buildPortal(app: AppContext, client: string, o: { docs?: number[
   const docs: { name: string; file: number }[] = [];
   for (const id of (o.docs ?? []).slice(0, MAX_SHARE_PICTURES)) {
     const doc = app.library?.get(Number(id));
-    if (!doc) throw new Error(`There is no Library document #${id}.`);
-    if (!mimeOf(doc.name)) throw new Error(`“${doc.name}” can't go on the page: share PDFs or pictures.`);
+    if (!doc) throw new Error(enf('There is no Library document #{id}.', { id }));
+    if (!mimeOf(doc.name)) throw new Error(enf("“{name}” can't go on the page: share PDFs or pictures.", { name: doc.name }));
     const n = add(doc.name, app.library?.file(doc) ?? undefined);
-    if (n === undefined) throw new Error(`Too many files: at most ${MAX_SHARE_PICTURES} on one page.`);
+    if (n === undefined) throw new Error(enf('Too many files: at most {n} on one page.', { n: MAX_SHARE_PICTURES }));
     docs.push({ name: doc.name.slice(0, 160), file: n });
   }
   const biz = b.details();

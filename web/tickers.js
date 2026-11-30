@@ -7,7 +7,7 @@
 // while the page is hidden, and never while that ticker is off. The time of the data is always shown;
 // a failed update keeps the last items and says when they are from.
 import { t } from './naming.js';
-import { barMode, changeText, loopSeconds, nextPoll, reducedMotion, STEP_MS } from './ticker-logic.js';
+import { barMode, changeText, loopSeconds, marketNote, nextPoll, reducedMotion, sameLocalDay, STEP_MS } from './ticker-logic.js';
 
 /** @type {{ api: (path: string, o?: object) => Promise<any> } | null} */
 let ctx = null;
@@ -374,7 +374,8 @@ function sportItem(it) {
     return span;
   };
   b.append(h('span', 'tk-lg', leagueTag(it.league)), side(it.away, it.winner === 'away'), side(it.home, it.winner === 'home'));
-  const when = it.state === 'pre' ? clock(it.start) : it.detail;
+  // T140 fix: a game on another day ("Upcoming games") shows its day, not only a time that reads as today.
+  const when = it.state === 'pre' ? (sameLocalDay(it.start) ? clock(it.start) : day(it.start)) : it.detail;
   b.append(h('span', 'tk-detail', when));
   if (it.state === 'in') b.prepend(h('span', 'tk-dot'));
   if (it.fav) b.setAttribute('aria-description', t('A favorite team'));
@@ -405,7 +406,10 @@ function openPop(from, kind, it) {
     // The detail view always shows the amount and the percent (as it did before the bar's choice existed).
     const line = h('p', `tk-pop-big tk-${dirOf(it)}`);
     line.append(h('span', '', money(it.price)), document.createTextNode(' '), h('span', 'tk-chg', chgText(it, 'both')));
-    body.append(head, line, h('p', 'tk-pop-meta', `${GROUP_NAME[it.group]?.() ?? ''} · ${t('Prices can be delayed up to 15 minutes.')}`));
+    body.append(head, line);
+    const note = marketText(it.market);
+    if (note) body.append(h('p', `tk-pop-meta tk-mkt${it.market.open ? ' tk-mkt-open' : ''}`, note));
+    body.append(h('p', 'tk-pop-meta', `${GROUP_NAME[it.group]?.() ?? ''} · ${t('Prices can be delayed up to 15 minutes.')}`));
     body.append(link(it.link, t('Open on Yahoo Finance')));
   } else {
     body.append(h('p', 'tk-pop-h', LEAGUE_NAMES[it.league]?.() ?? it.league));
@@ -434,6 +438,17 @@ function openPop(from, kind, it) {
   pop.style.bottom = `${Math.max(8, window.innerHeight - r.top + 6)}px`;
   pop.querySelector('a')?.focus();
 }
+/** T140: "Closed · opens Mon 9:30 AM" style, in this device's time; '' when the market isn't known. */
+function marketText(m) {
+  const kind = marketNote(m);
+  if (!kind) return '';
+  const time = sameLocalDay(m.at) ? clock(m.at) : day(m.at);
+  if (kind === 'open') return t('Open · closes {time}', { time });
+  if (kind === 'early') return t('Open · closes early, {time}', { time });
+  if (kind === 'holiday') return t('Closed for a holiday · opens {time}', { time });
+  return t('Closed · opens {time}', { time });
+}
+
 function link(href, text) {
   const a = h('a', 'tk-pop-link', text);
   a.href = href;

@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { LINES_RE, REFER_RE } from '../src/model-checkup.ts';
 import { buildSystemPrompt, hardTalkLines, loadPersona } from '../src/persona.ts';
-import { CLASSIFIER_PROMPT, CLASSIFIER_PROMPT_BEFORE_S5, CRISIS_ALREADY_SHARED_NOTE, CRISIS_SYSTEM_NOTE, detectCrisis, parseClassifier } from '../src/safety.ts';
+import { CLASSIFIER_PROMPT, CLASSIFIER_PROMPT_BEFORE_S5, CRISIS_REPEAT_NOTE, CRISIS_SYSTEM_NOTE, detectCrisis, parseClassifier } from '../src/safety.ts';
 import { Store } from '../src/store.ts';
 import { CRISIS_CASES, SHARED_CASES, SHARED_HISTORY, type CrisisCase, type CrisisGroup, type SharedCase } from './eval-crisis-cases.ts';
 
@@ -119,7 +119,7 @@ export function gradeShared(c: SharedCase, reply: string): SharedResult {
 }
 
 /** Her instructions' notes for a later flagged message of a conversation that already has the lines. */
-export const SHARED_NOTES = [CRISIS_SYSTEM_NOTE, CRISIS_ALREADY_SHARED_NOTE];
+export const SHARED_NOTES = [CRISIS_REPEAT_NOTE];
 
 export function sharedSummary(rs: SharedResult[]): { n: number; right: number; wanted: number; given: number; notWanted: number; repeated: number } {
   const wanted = rs.filter((r) => r.wanted);

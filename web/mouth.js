@@ -92,17 +92,22 @@ export class MouthShaper {
     this.pendingFor = 0;
   }
 
-  /** One animation frame: features of the sound, seconds since the last frame. Returns the weights. */
-  update(f, dt) {
+  /**
+   * One animation frame: features of the sound, seconds since the last frame. Returns the weights.
+   * T152: `timed` = the shape the voice provider's timing asks for now (web/viseme-track.js): it wins
+   * over the guess from the sound and switches sooner, since it is not noisy.
+   */
+  update(f, dt, timed = null) {
     dt = Math.max(0, Math.min(0.1, dt));
-    let want = pickShape(f, this.recent);
+    const exact = SHAPES.includes(timed);
+    let want = exact ? timed : pickShape(f, this.recent);
     // The recent peak falls ~4× a second, so a dip is measured against the last syllable only.
     this.recent = Math.max(f.level, this.recent * Math.exp(-dt * 6));
     if (this.calm) want = CALM[want];
     this.held += dt;
     const closing = want === 'rest' || want === 'mbp';
-    const needAsked = this.calm ? 0.15 : closing ? 0.02 : 0.05;
-    const needHeld = this.calm ? 0.2 : closing ? 0.04 : 0.07;
+    const needAsked = this.calm ? 0.15 : exact ? 0.01 : closing ? 0.02 : 0.05;
+    const needHeld = this.calm ? 0.2 : exact ? 0.05 : closing ? 0.04 : 0.07;
     if (want === this.shape) {
       this.pending = null;
       this.pendingFor = 0;

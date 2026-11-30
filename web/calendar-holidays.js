@@ -1,8 +1,9 @@
 // T102: public holidays for the Calendar, worked out on this device (no outside service). Fixed dates,
 // nth-weekday rules and Easter-based dates, with the observed or substitute day where the country has one
 // (the US moves a Saturday holiday to Friday and a Sunday one to Monday; the UK, Ireland, Canada and
-// Australia move a weekend holiday to the next free weekday). National holidays only: regional ones
-// (a German state's, a Spanish region's) are left out. Pure (no DOM), tested in Node
+// Australia move a weekend holiday to the next free weekday). T150: a region (US states, Canadian provinces,
+// Australian states, German Länder, Alsace-Moselle) adds its own days, picked next to the country; Spain's
+// regions are left out (each picks its days anew every year). Pure (no DOM), tested in Node
 // (test/t102-calendar-holidays.test.ts). Names: the country's own language when the app speaks it, else
 // English; the view adds the "(observed)" words.
 
@@ -292,17 +293,168 @@ const RULES = {
   },
 };
 
+
+// ---------------------------------------------------------------- regions (T150)
+// A state's, province's or Land's own public holidays, added to the country's (and, where the region keeps
+// a national one on another day, moved: Queensland's King's Birthday, Québec's Patriots' Day). Only days
+// set by a rule that holds for the whole region: none that a town picks (Augsburg's peace festival), that
+// a government announces each year (Western Australia's King's Birthday, the AFL Grand Final eve, Spain's
+// regional days) or that only some employers keep (Ontario's Civic Holiday). Names: en, and the own-language
+// name where the country's language isn't English.
+const R = (code, en, local) => ({ code, en, ...(local ? { local } : {}) });
+export const HOLIDAY_REGIONS = {
+  US: [
+    R('US-AK', 'Alaska'), R('US-CA', 'California'), R('US-DC', 'District of Columbia'), R('US-FL', 'Florida'), R('US-HI', 'Hawaii'),
+    R('US-IL', 'Illinois'), R('US-LA', 'Louisiana'), R('US-ME', 'Maine'), R('US-MD', 'Maryland'), R('US-MA', 'Massachusetts'),
+    R('US-NV', 'Nevada'), R('US-NY', 'New York'), R('US-RI', 'Rhode Island'), R('US-TX', 'Texas'), R('US-UT', 'Utah'),
+    R('US-VT', 'Vermont'), R('US-WA', 'Washington'), R('US-WV', 'West Virginia'),
+  ],
+  CA: [
+    R('CA-AB', 'Alberta'), R('CA-BC', 'British Columbia'), R('CA-MB', 'Manitoba'), R('CA-NB', 'New Brunswick'), R('CA-NS', 'Nova Scotia'),
+    R('CA-ON', 'Ontario'), R('CA-PE', 'Prince Edward Island'), R('CA-QC', 'Quebec', 'Québec'), R('CA-SK', 'Saskatchewan'),
+    R('CA-NT', 'Northwest Territories'), R('CA-NU', 'Nunavut'), R('CA-YT', 'Yukon'),
+  ],
+  AU: [
+    R('AU-ACT', 'Australian Capital Territory'), R('AU-NSW', 'New South Wales'), R('AU-NT', 'Northern Territory'), R('AU-QLD', 'Queensland'),
+    R('AU-SA', 'South Australia'), R('AU-TAS', 'Tasmania'), R('AU-VIC', 'Victoria'), R('AU-WA', 'Western Australia'),
+  ],
+  DE: [
+    R('DE-BW', 'Baden-Württemberg'), R('DE-BY', 'Bavaria', 'Bayern'), R('DE-BE', 'Berlin'), R('DE-BB', 'Brandenburg'), R('DE-HB', 'Bremen'),
+    R('DE-HH', 'Hamburg'), R('DE-HE', 'Hesse', 'Hessen'), R('DE-MV', 'Mecklenburg-Western Pomerania', 'Mecklenburg-Vorpommern'),
+    R('DE-NI', 'Lower Saxony', 'Niedersachsen'), R('DE-NW', 'North Rhine-Westphalia', 'Nordrhein-Westfalen'), R('DE-RP', 'Rhineland-Palatinate', 'Rheinland-Pfalz'),
+    R('DE-SL', 'Saarland'), R('DE-SN', 'Saxony', 'Sachsen'), R('DE-ST', 'Saxony-Anhalt', 'Sachsen-Anhalt'), R('DE-SH', 'Schleswig-Holstein'),
+    R('DE-TH', 'Thuringia', 'Thüringen'),
+  ],
+  FR: [R('FR-ALS', 'Alsace and Moselle', 'Alsace-Moselle')],
+};
+export const HOLIDAY_REGION_CODES = Object.values(HOLIDAY_REGIONS).flat().map((r) => r.code);
+/** The regions a country has here ([] when none). */
+export const regionsOf = (country) => HOLIDAY_REGIONS[country] ?? [];
+/** A region code's country ("DE-BY" → "DE"); '' when it isn't one of ours. */
+export const regionCountry = (code) => (HOLIDAY_REGION_CODES.includes(code) ? code.split('-')[0] : '');
+/** What this device chose for a country's region: one of its regions, else '' (the whole country). */
+export const regionChoice = (raw, country) => (regionsOf(country).some((r) => r.code === raw) ? raw : '');
+
+const WED = 3;
+const TUE = 2;
+const FRI = 5;
+const thanksgiving = (y) => nthWeekday(y, 11, THU, 4);
+/** The Monday on or after a day. */
+const onOrAfter = (day, weekday) => addDays(day, (weekday - wd(day) + 7) % 7);
+const easterSat = (y) => H(addDays(easter(y), -1), 'Easter Saturday');
+const without = (list, re) => list.filter((h) => !re.test(h.en));
+// German days several Länder share.
+const DE_DAY = {
+  epiphany: (y) => H(ymd(y, 1, 6), 'Epiphany', 'Heilige Drei Könige'),
+  corpus: (y) => H(addDays(easter(y), 60), 'Corpus Christi', 'Fronleichnam'),
+  allSaints: (y) => H(ymd(y, 11, 1), "All Saints' Day", 'Allerheiligen'),
+  // The whole country kept it in 2017 (the 500th year): the national list has it then.
+  reformation: (y) => (y === 2017 ? [] : [H(ymd(y, 10, 31), 'Reformation Day', 'Reformationstag')]),
+  women: (y) => H(ymd(y, 3, 8), "International Women's Day", 'Internationaler Frauentag'),
+};
+/** The region's own days for a year, given the country's list (it may drop or move one of those). */
+const REGION_RULES = {
+  // ---- United States: the state's own days (the federal ones stay as they are).
+  'US-AK': (y, l) => [...l, H(nthWeekday(y, 3, MON, -1), "Seward's Day"), H(ymd(y, 10, 18), 'Alaska Day', '', true)],
+  'US-CA': (y, l) => [...l, H(ymd(y, 3, 31), 'César Chávez Day'), H(addDays(thanksgiving(y), 1), 'Day after Thanksgiving')],
+  'US-DC': (y, l) => {
+    const out = [...l];
+    if (y >= 2005) out.push(H(ymd(y, 4, 16), 'DC Emancipation Day', '', true));
+    // Every fourth year from 1965 (2025, 2029 …); on a Sunday, the Monday after.
+    if (y % 4 === 1) out.push(H(wd(ymd(y, 1, 20)) === 0 ? ymd(y, 1, 21) : ymd(y, 1, 20), 'Inauguration Day'));
+    return out;
+  },
+  'US-FL': (y, l) => [...l, H(addDays(thanksgiving(y), 1), 'Day after Thanksgiving')],
+  'US-HI': (y, l) => [...l, H(ymd(y, 3, 26), 'Prince Kūhiō Day', '', true), H(ymd(y, 6, 11), 'King Kamehameha I Day', '', true), H(nthWeekday(y, 8, FRI, 3), 'Statehood Day')],
+  'US-IL': (y, l) => [...l, H(ymd(y, 2, 12), "Lincoln's Birthday"), H(addDays(thanksgiving(y), 1), 'Day after Thanksgiving')],
+  'US-LA': (y, l) => [...l, H(addDays(easter(y), -47), 'Mardi Gras')],
+  'US-ME': (y, l) => [...l, H(nthWeekday(y, 4, MON, 3), "Patriots' Day")],
+  'US-MD': (y, l) => [...l, H(addDays(thanksgiving(y), 1), 'American Indian Heritage Day')],
+  'US-MA': (y, l) => [...l, H(nthWeekday(y, 4, MON, 3), "Patriots' Day")],
+  'US-NV': (y, l) => [...l, H(nthWeekday(y, 10, FRI, -1), 'Nevada Day'), H(addDays(thanksgiving(y), 1), 'Family Day')],
+  // Election Day: the Tuesday after the first Monday of November.
+  'US-NY': (y, l) => [...l, H(ymd(y, 2, 12), "Lincoln's Birthday"), H(addDays(nthWeekday(y, 11, MON, 1), 1), 'Election Day')],
+  'US-RI': (y, l) => [...l, H(nthWeekday(y, 8, MON, 2), 'Victory Day')],
+  'US-TX': (y, l) => [...l, H(ymd(y, 3, 2), 'Texas Independence Day'), H(ymd(y, 4, 21), 'San Jacinto Day'), H(ymd(y, 8, 27), 'Lyndon Baines Johnson Day'), H(addDays(thanksgiving(y), 1), 'Day after Thanksgiving'), H(ymd(y, 12, 24), 'Christmas Eve'), H(ymd(y, 12, 26), 'Day after Christmas')],
+  'US-UT': (y, l) => [...l, H(ymd(y, 7, 24), 'Pioneer Day', '', true)],
+  'US-VT': (y, l) => [...l, H(onOrAfter(ymd(y, 3, 1), TUE), 'Town Meeting Day'), H(ymd(y, 8, 16), 'Bennington Battle Day')],
+  'US-WA': (y, l) => [...l, H(addDays(thanksgiving(y), 1), 'Native American Heritage Day')],
+  'US-WV': (y, l) => [...l, H(ymd(y, 6, 20), 'West Virginia Day', '', true)],
+  // ---- Canada: the province's statutory days (Family Day and the like).
+  'CA-AB': (y, l) => (y >= 1990 ? [...l, H(nthWeekday(y, 2, MON, 3), 'Family Day')] : l),
+  'CA-BC': (y, l) => {
+    const out = [...l, H(nthWeekday(y, 8, MON, 1), 'British Columbia Day')];
+    if (y >= 2013) out.push(H(nthWeekday(y, 2, MON, y >= 2019 ? 3 : 2), 'Family Day'));
+    return out;
+  },
+  'CA-MB': (y, l) => (y >= 2008 ? [...l, H(nthWeekday(y, 2, MON, 3), 'Louis Riel Day')] : l),
+  'CA-NB': (y, l) => [...l, ...(y >= 2018 ? [H(nthWeekday(y, 2, MON, 3), 'Family Day')] : []), H(nthWeekday(y, 8, MON, 1), 'New Brunswick Day')],
+  'CA-NS': (y, l) => (y >= 2015 ? [...l, H(nthWeekday(y, 2, MON, 3), 'Heritage Day')] : l),
+  'CA-ON': (y, l) => (y >= 2008 ? [...l, H(nthWeekday(y, 2, MON, 3), 'Family Day')] : l),
+  'CA-PE': (y, l) => (y >= 2010 ? [...l, H(nthWeekday(y, 2, MON, 3), 'Islander Day')] : l),
+  // Québec keeps the Monday before 25 May as National Patriots' Day (from 2003), and 24 June.
+  'CA-QC': (y, l) => [...(y >= 2003 ? [...without(l, /^Victoria Day$/), H(onOrBefore(ymd(y, 5, 24), MON), "National Patriots' Day", 'Journée nationale des patriotes')] : l), H(ymd(y, 6, 24), 'Fête nationale du Québec', 'Fête nationale du Québec')],
+  'CA-SK': (y, l) => [...l, ...(y >= 2007 ? [H(nthWeekday(y, 2, MON, 3), 'Family Day')] : []), H(nthWeekday(y, 8, MON, 1), 'Saskatchewan Day')],
+  'CA-NT': (y, l) => [...l, H(ymd(y, 6, 21), ['National Aboriginal Day', 'National Indigenous Peoples Day'][Number(y >= 2017)]), H(nthWeekday(y, 8, MON, 1), 'Civic Holiday')],
+  'CA-NU': (y, l) => [...l, H(ymd(y, 7, 9), 'Nunavut Day')],
+  'CA-YT': (y, l) => [...l, ...(y >= 2017 ? [H(ymd(y, 6, 21), 'National Indigenous Peoples Day')] : []), H(nthWeekday(y, 8, MON, 3), 'Discovery Day')],
+  // ---- Australia: Labour Day (a different Monday in each state), the state's own days, Easter Saturday and Sunday.
+  'AU-ACT': (y, l) => [...l, easterSat(y), H(nthWeekday(y, 3, MON, y >= 2008 ? 2 : 3), 'Canberra Day'), ...(y >= 2018 ? [H(onOrAfter(ymd(y, 5, 27), MON), 'Reconciliation Day')] : []), H(nthWeekday(y, 10, MON, 1), 'Labour Day')],
+  'AU-NSW': (y, l) => [...l, easterSat(y), ...(y >= 2011 ? [H(easter(y), 'Easter Sunday')] : []), H(nthWeekday(y, 10, MON, 1), 'Labour Day')],
+  'AU-NT': (y, l) => [...l, easterSat(y), H(nthWeekday(y, 5, MON, 1), 'May Day'), H(nthWeekday(y, 8, MON, 1), 'Picnic Day')],
+  // Labour Day in October and the King's Birthday in June from 2013 to 2015; from 2016 May and October.
+  'AU-QLD': (y, l) => {
+    const out = [...(y >= 2016 ? without(l, /Birthday$/) : l), easterSat(y), H(nthWeekday(y, y >= 2013 && y <= 2015 ? 10 : 5, MON, 1), 'Labour Day')];
+    if (y >= 2017) out.push(H(easter(y), 'Easter Sunday'));
+    if (y >= 2016) out.push(H(nthWeekday(y, 10, MON, 1), y >= 2023 ? "King's Birthday" : "Queen's Birthday"));
+    return out;
+  },
+  'AU-SA': (y, l) => [...l, easterSat(y), ...(y >= 2006 ? [H(nthWeekday(y, 3, MON, 2), 'Adelaide Cup Day')] : []), H(nthWeekday(y, 10, MON, 1), 'Labour Day')],
+  'AU-TAS': (y, l) => [...l, H(nthWeekday(y, 3, MON, 2), 'Eight Hours Day')],
+  'AU-VIC': (y, l) => [...l, easterSat(y), ...(y >= 2016 ? [H(easter(y), 'Easter Sunday')] : []), H(nthWeekday(y, 3, MON, 2), 'Labour Day'), H(onOrAfter(ymd(y, 11, 1), TUE), 'Melbourne Cup Day')],
+  // Western Australia's King's Birthday is proclaimed each year (late September): the June one isn't theirs.
+  'AU-WA': (y, l) => [...without(l, /Birthday$/), ...(y >= 2022 ? [H(easter(y), 'Easter Sunday')] : []), H(nthWeekday(y, 3, MON, 1), 'Labour Day'), H(nthWeekday(y, 6, MON, 1), ['Foundation Day', 'Western Australia Day'][Number(y >= 2012)])],
+  // ---- Germany: the Land's own days.
+  'DE-BW': (y, l) => [...l, DE_DAY.epiphany(y), DE_DAY.corpus(y), DE_DAY.allSaints(y)],
+  'DE-BY': (y, l) => [...l, DE_DAY.epiphany(y), DE_DAY.corpus(y), DE_DAY.allSaints(y)],
+  'DE-BE': (y, l) => [...l, ...(y >= 2019 ? [DE_DAY.women(y)] : []), ...(y === 2020 || y === 2025 ? [H(ymd(y, 5, 8), 'Liberation Day', 'Tag der Befreiung')] : [])],
+  'DE-BB': (y, l) => [...l, H(easter(y), 'Easter Sunday', 'Ostersonntag'), H(addDays(easter(y), 49), 'Whit Sunday', 'Pfingstsonntag'), ...DE_DAY.reformation(y)],
+  'DE-HB': (y, l) => [...l, ...(y >= 2018 ? DE_DAY.reformation(y) : [])],
+  'DE-HH': (y, l) => [...l, ...(y >= 2018 ? DE_DAY.reformation(y) : [])],
+  'DE-HE': (y, l) => [...l, DE_DAY.corpus(y)],
+  'DE-MV': (y, l) => [...l, ...(y >= 2023 ? [DE_DAY.women(y)] : []), ...DE_DAY.reformation(y)],
+  'DE-NI': (y, l) => [...l, ...(y >= 2018 ? DE_DAY.reformation(y) : [])],
+  'DE-NW': (y, l) => [...l, DE_DAY.corpus(y), DE_DAY.allSaints(y)],
+  'DE-RP': (y, l) => [...l, DE_DAY.corpus(y), DE_DAY.allSaints(y)],
+  'DE-SL': (y, l) => [...l, DE_DAY.corpus(y), H(ymd(y, 8, 15), 'Assumption Day', 'Mariä Himmelfahrt'), DE_DAY.allSaints(y)],
+  // Repentance and Prayer Day: the Wednesday before 23 November.
+  'DE-SN': (y, l) => [...l, ...DE_DAY.reformation(y), H(onOrBefore(ymd(y, 11, 22), WED), 'Repentance and Prayer Day', 'Buß- und Bettag')],
+  'DE-ST': (y, l) => [...l, DE_DAY.epiphany(y), ...DE_DAY.reformation(y)],
+  'DE-SH': (y, l) => [...l, ...(y >= 2018 ? DE_DAY.reformation(y) : [])],
+  'DE-TH': (y, l) => [...l, ...(y >= 2019 ? [H(ymd(y, 9, 20), "World Children's Day", 'Weltkindertag')] : []), ...DE_DAY.reformation(y)],
+  // ---- France: Alsace and Moselle keep Good Friday and 26 December.
+  'FR-ALS': (y, l) => [...l, H(addDays(easter(y), -2), 'Good Friday', 'Vendredi saint'), H(ymd(y, 12, 26), "St Stephen's Day", 'Saint-Étienne')],
+};
+
+/** The rules for a place: a country (or UK nation), or a region on top of its country's. */
+function ruleFor(code) {
+  if (RULES[code]) return RULES[code];
+  const country = regionCountry(code);
+  return country && REGION_RULES[code] ? (y) => REGION_RULES[code](y, RULES[country](y)) : undefined;
+}
+
 /**
- * The year's holidays for a place, by day: [{ day, en, local?, observed? }]. A weekend holiday that the
- * country moves gets a second entry on its observed day (the holiday itself stays on its own day).
+ * The year's holidays for a place (a country, a UK nation or a region: "DE-BY"), by day: [{ day, en, local?,
+ * observed? }]. A weekend holiday that the country moves gets a second entry on its observed day (the
+ * holiday itself stays on its own day).
  */
 export function holidaysFor(code, y) {
-  const rule = RULES[code];
+  const rule = ruleFor(code);
   if (!rule || !Number.isInteger(y)) return [];
   const list = rule(y);
   const out = list.map(({ sub, ...h }) => h);
   const moving = list.filter((h) => h.sub && isWeekend(h.day));
-  if (code === 'US') {
+  if (code === 'US' || regionCountry(code) === 'US') {
     // Saturday → the Friday before, Sunday → the Monday after.
     for (const h of moving) out.push({ day: addDays(h.day, wd(h.day) === 6 ? -1 : 1), en: h.en, observed: true });
   } else {
@@ -320,7 +472,7 @@ export function holidaysFor(code, y) {
 
 /** Every holiday from one day to another (inclusive), with the years around them (an observed day can fall in the year before). */
 export function holidaysBetween(code, from, to) {
-  if (!RULES[code] || !/^\d{4}-\d{2}-\d{2}$/.test(from ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(to ?? '') || to < from) return [];
+  if (!ruleFor(code) || !/^\d{4}-\d{2}-\d{2}$/.test(from ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(to ?? '') || to < from) return [];
   const y0 = Number(from.slice(0, 4));
   const y1 = Math.min(Number(to.slice(0, 4)), y0 + 3);
   const out = [];
@@ -375,7 +527,7 @@ export const holidayPlace = (choice, tz, locales) => (choice === 'none' ? '' : H
  * { observed(name, style), source, readOnly }; `lang` picks the country's own names when the app speaks it.
  */
 export function holidayItems(code, from, to, { lang = 'en', words = {} } = {}) {
-  const place = HOLIDAY_PLACES.find((p) => p.code === code);
+  const place = HOLIDAY_PLACES.find((p) => p.code === (regionCountry(code) || code));
   if (!place) return [];
   const own = lang === place.lang && place.lang !== 'en';
   return holidaysBetween(code, from, to).map((h, i) => {
@@ -383,7 +535,7 @@ export function holidayItems(code, from, to, { lang = 'en', words = {} } = {}) {
     return {
       id: `holiday:${code}:${h.day}:${i}`,
       kind: 'holiday',
-      title: h.observed ? (words.observed ? words.observed(name, observedStyle(code)) : `${name} (observed)`) : name,
+      title: h.observed ? (words.observed ? words.observed(name, observedStyle(place.code)) : `${name} (observed)`) : name,
       start: h.day,
       end: addDays(h.day, 1),
       allDay: true,

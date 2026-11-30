@@ -1,14 +1,16 @@
 // T95: the Calendar view's routes (web/calendar.js, src/calendar-view.ts).
 //   GET    /api/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD[&q=words][&fresh=1]   everything known in the range
 //   POST   /api/calendar/events {account, title, start, end?, location?, notes?}   a new event (calendar_add)
-//   PATCH  /api/calendar/events {account, id, title?, start?, end?, location?, notes?} (calendar_update)
-//   DELETE /api/calendar/events {account, id}                                      (calendar_remove)
+//   PATCH  /api/calendar/events {account, id, title?, start?, end?, location?, notes?, scope?} (calendar_update)
+//   DELETE /api/calendar/events {account, id, scope?}                              (calendar_remove)
+// T150: `scope` for one time of a repeating event: 'one' (default), 'following' or 'all' (src/calendar-repeat.ts).
 // To-dos, reminders, bills and her plans change through their own routes (/api/tasks, /api/reminders,
 // /api/money/bills, /api/agenda/items). Events go through the same calendar tools she uses, so the
 // account's own rights decide (a calendar added by link is read only; Google changes its main calendar);
 // the person's click is the OK (as Travel's "Add to calendar" and Revert), and a tool switched off in the
 // tool settings stays off here too.
 import { buildCalendar, forgetCalendar, toolOn } from '../calendar-view.ts';
+import { scopeOf } from '../calendar-repeat.ts';
 import { calendarSources } from '../mail/calendars.ts';
 import { HttpError, readJson, send } from '../http.ts';
 import { en } from '../i18n.ts';
@@ -82,16 +84,18 @@ export function createCalendarViewRoutes(ctx: RouteCtx): RouteHandler {
       }
       const id = String(body.id ?? '');
       if (!id || id.length > 1024) throw new HttpError(400, en('That is not an event id.'));
+      const scope = scopeOf(body.scope);
+      const scoped = scope === 'one' ? {} : { scope };
       if (method === 'PATCH') {
         const start = when(body.start);
         const end = when(body.end);
-        const args = { account, id, ...(text(body.title, 300)?.trim() ? { title: text(body.title, 300)!.trim() } : {}), ...(start ? { start } : {}), ...(end ? { end } : {}), ...(body.location !== undefined ? { location: text(body.location, 300) } : {}), ...(body.notes !== undefined ? { notes: text(body.notes, 4000) } : {}) };
+        const args = { account, id, ...(text(body.title, 300)?.trim() ? { title: text(body.title, 300)!.trim() } : {}), ...(start ? { start } : {}), ...(end ? { end } : {}), ...(body.location !== undefined ? { location: text(body.location, 300) } : {}), ...(body.notes !== undefined ? { notes: text(body.notes, 4000) } : {}), ...scoped };
         const out = await run('calendar_update', args);
         changed();
         return send(res, 200, { ok: true, id: /\(event ([^)\s]+)\)/.exec(out)?.[1] ?? id, account, text: out.split('\n')[0] });
       }
       if (method === 'DELETE') {
-        const out = await run('calendar_remove', { account, id });
+        const out = await run('calendar_remove', { account, id, ...scoped });
         changed();
         return send(res, 200, { ok: true, text: out.split('\n')[0] });
       }

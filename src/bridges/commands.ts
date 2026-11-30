@@ -14,6 +14,7 @@ import { choiceButtons, openChoice } from '../choices.ts';
 import { identityOf } from '../persona.ts';
 import { BRAND } from '../identity.ts';
 import { localDate } from '../memory-worker.ts';
+import { dayStartUtc } from '../planner.ts';
 import type { Conversation } from '../store.ts';
 import { nextPlaceholder } from '../titles.ts';
 import { carryRoomSeat } from '../shared-scenes-policy.ts';
@@ -964,10 +965,12 @@ async function statusCommand(c: CommandContext, conv: Conversation | undefined):
     lines.push(tr('This session: {age}, {count} messages', { age, count: msgs }));
   } else lines.push(tr('No session here yet.'));
   if (app.usage) {
-    const since = new Date(app.now().getTime() - 24 * 3600_000).toISOString();
+    // T139: today in the owner's time zone (midnight there), not the last 24 hours.
+    const tz = app.settings.get().timeZone;
+    const since = dayStartUtc(localDate(app.now().toISOString(), tz), tz).toISOString();
     const t = app.usage.summary(since).total;
     const cost = t.billing.includes('api') ? tr('about ${usd}', { usd: t.usd.toFixed(2) }) : tr('no charge (local or subscription)');
-    lines.push(tr('Last 24 hours: {tokens} tokens, {cost}', { tokens: k(t.tokens), cost }));
+    lines.push(tr('Today so far: {tokens} tokens, {cost}', { tokens: k(t.tokens), cost }));
   }
   // G2: the limits of this chat's model (longer coding turns on a model with no per-use cost).
   const budget = turnBudgetWith(app.settings.get(), conv?.mode === 'coding' || conv?.channel.includes('-work') ? 'coding' : 'chat', billing);
@@ -1122,6 +1125,39 @@ export const menuHash = (v: unknown): string => createHash('sha256').update(JSON
 /** One command list for a menu, in one language. */
 export function menuList(app: AppContext, names: readonly CommandName[], lang: string, owner: boolean): { command: string; description: string }[] {
   return names.map((n) => ({ command: n, description: say(app, lang, n === 'status' && !owner ? PUBLIC_STATUS : DESCRIPTIONS[n]).slice(0, 100) }));
+}
+
+/** Phase 107/116/123: the owner's full menu in a chat app (Telegram's owner scopes; T154: plugin bridges). */
+export const OWNER_MENU: readonly CommandName[] = ['new', 'compact', 'reset', 'stop', 'status', 'help', 'model', 'remember', 'continue', 'settings', 'steer', 'queue', 'btw'];
+
+export interface BridgeMenuList {
+  /** Who sees it: the owner's chats, other people's private chats, group chats. */
+  for: 'owner' | 'others' | 'groups';
+  lang: string;
+  commands: { command: string; description: string }[];
+}
+
+/**
+ * T154 (the Phase 107 leftover): the command lists for a plugin bridge that declares `commands` in
+ * ready.bridge, sent as `bridge.commands` (docs/PLUGINS.md). The same lists as Telegram's menus: the
+ * owner's first in his app language, the others first in English, then each once more in every
+ * other language (English included). Other people's private chats get new/reset/stop/status/help
+ * when they may talk to her (else help); groups help and status. Empty when Settings → Chat apps has native menus off (the plugin removes its
+ * menu). A display only: every command is checked again when it is typed.
+ */
+export function bridgeMenuLists(app: AppContext, o: { others: boolean; groups: boolean }): BridgeMenuList[] {
+  if (!chatsSettings(app).native) return [];
+  const scopes: { for: BridgeMenuList['for']; names: readonly CommandName[]; owner: boolean }[] = [
+    { for: 'owner', names: OWNER_MENU, owner: true },
+    { for: 'others', names: o.others ? ['new', 'reset', 'stop', 'status', 'help'] : ['help'], owner: false },
+    ...(o.groups ? [{ for: 'groups' as const, names: ['help', 'status'] as CommandName[], owner: false }] : []),
+  ];
+  const out: BridgeMenuList[] = [];
+  for (const sc of scopes) {
+    const base = sc.owner ? ownerLanguage(app) : 'en';
+    for (const lang of [...new Set([base, 'en', ...OTHER_LANGS])]) out.push({ for: sc.for, lang, commands: menuList(app, sc.names, lang, sc.owner) });
+  }
+  return out;
 }
 
 /**

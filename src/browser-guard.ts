@@ -18,6 +18,8 @@ export const PREVIEW_HOST = 'sara-preview.test';
 export interface GuardOptions {
   /** Serves a preview request (`raw` starts at "/preview/…"). */
   preview: (req: IncomingMessage, res: ServerResponse, raw: string) => Promise<void>;
+  /** T143: a preview's WebSocket upgrade (hot reload); refused when absent. */
+  previewUpgrade?: (req: IncomingMessage, socket: Duplex, head: Buffer, raw: string) => Promise<void>;
   /** May this browser reach the public web right now? */
   webAllowed: () => boolean;
 }
@@ -39,6 +41,8 @@ function refuse(res: ServerResponse, status: number, text: string): void {
 
 export class BrowserGuard {
   readonly #server: Server;
+  /** T143: answers a tunnel to the preview host (the browser sends WebSockets through CONNECT). */
+  readonly #previewHost: Server;
   readonly #opts: GuardOptions;
   readonly #sockets = new Set<Socket | Duplex>();
   /** Addresses refused (for the tool output: "the page tried to reach …"). */
@@ -53,10 +57,24 @@ export class BrowserGuard {
       socket.on('error', () => socket.destroy());
       void this.#connect(req, socket, head).catch(() => socket.destroy());
     });
-    this.#server.on('upgrade', (_req, socket: Duplex) => {
+    this.#server.on('upgrade', (req, socket: Duplex, head) => {
       socket.on('error', () => socket.destroy());
+      const m = /^http:\/\/([^/?#]+)(\/[^#]*)?$/i.exec(req.url ?? '');
+      const authority = m?.[1].toLowerCase();
+      if (m && (authority === PREVIEW_HOST || authority === `${PREVIEW_HOST}:80`)) return this.#previewUpgrade(req, socket, head, m[2] ?? '/');
       socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n');
     });
+    // Inside a CONNECT tunnel to the preview host requests arrive in origin form ("/preview/…").
+    this.#previewHost = createServer((req, res) => {
+      const path = req.url ?? '/';
+      if (!path.startsWith('/preview/')) return refuse(res, 404, 'Not a preview.');
+      void this.#opts.preview(req, res, path).catch(() => refuse(res, 502, 'Proxy error.'));
+    });
+    this.#previewHost.on('upgrade', (req, socket: Duplex, head) => {
+      socket.on('error', () => socket.destroy());
+      this.#previewUpgrade(req, socket, head, req.url ?? '/');
+    });
+    this.#previewHost.on('clientError', (_err, socket: Duplex) => socket.destroy());
     this.#server.on('clientError', (_err, socket: Duplex) => socket.destroy());
     this.#server.on('connection', (s) => {
       this.#sockets.add(s);
@@ -70,8 +88,14 @@ export class BrowserGuard {
     return (this.#server.address() as AddressInfo).port;
   }
 
+  #previewUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer, path: string): void {
+    if (!path.startsWith('/preview/') || !this.#opts.previewUpgrade) return void socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n');
+    void this.#opts.previewUpgrade(req, socket, head, path).catch(() => socket.destroy());
+  }
+
   close(): void {
     this.#server.close();
+    this.#previewHost.close();
     for (const s of this.#sockets) s.destroy();
   }
 
@@ -122,6 +146,13 @@ export class BrowserGuard {
 
   async #connect(req: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
     const target = req.url ?? '';
+    // T143: the preview host's port 80 is answered here (WebSockets to a preview), never connected to.
+    if (target.toLowerCase() === `${PREVIEW_HOST}:80`) {
+      socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      if (head.length) socket.unshift(head);
+      this.#previewHost.emit('connection', socket);
+      return;
+    }
     const m = /^([^:]+|\[[^\]]+\]):(\d+)$/.exec(target);
     const port = m ? Number(m[2]) : 0;
     const addr = m && this.#opts.webAllowed() && outboundAllowed(`https://${m[1]}`) && (port === 443 || port === 80) ? await publicAddress(m[1]) : undefined;

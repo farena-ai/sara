@@ -236,29 +236,52 @@ The data folder is in Noetrel's backups, so these keys are too (like your API ke
 | `ssh_servers` | runs on its own | Lists the servers with fingerprint, key and password status |
 | `ssh_connect` | asks | Looks at a server (port, ID card, sign-in methods, cPanel, her key) and gives you one link to finish on the Connect page; it never takes a password or token |
 | `ssh_run` | asks (risky commands always ask) | Runs one command, shows output and exit code |
-| `ssh_upload` | asks (system folders, sign-in files and keys always ask) | Copies one file from her workspace up to the server (scp), up to 20 MB |
-| `ssh_download` | asks (system folders, sign-in files and keys always ask) | Copies one file from the server down into her workspace (scp), up to 20 MB |
+| `ssh_upload` | asks (system folders, sign-in files and keys always ask) | Copies a file or a folder from her workspace up to the server (scp), up to 2 GB |
+| `ssh_download` | asks (system folders, sign-in files and keys always ask) | Copies a file or a folder from the server down into her workspace (scp), up to 2 GB |
 | `ssh_forget_password` | asks | Forgets a saved password |
 | `ssh_revoke_key` | asks | Removes her line from the server, deletes the key here |
 | `ssh_remove_server` | asks | Revokes her key, then forgets the server |
 
-## Copying a file up or down
+## Copying files and folders up or down
 
-She can copy **one file** at a time between her workspace and a server, with the system `scp`
+She copies a file or a whole folder between her workspace and a server with the system `scp`
 and the same rules as her commands: the approved host key only, her own key (or the saved
 password), nothing forwarded, and private local mode still applies.
 
-- **Here**, the file is always inside the conversation's workspace: a path that leaves it (`..`,
-  a link pointing outside) is refused, and git's own settings and hooks cannot be written.
-- **On the server**, the path uses plain characters only (letters, digits, `. _ - / @ + , =` and a
-  leading `~/`): no spaces, quotes or shell characters, because older servers hand the path to a shell.
-- **Size**: up to 20 MB. A download asks the server for the size first (`wc -c`), lands in a
-  private temp folder and moves into the workspace only when the size is fine.
+- **Any server shell** (T142): before the first copy she asks the server once which shell runs her
+  commands (one `echo` that sh, cmd.exe and PowerShell each answer differently) and keeps the
+  answer with the server. The few commands a copy needs (is it there, file or folder, how big, make
+  the parent folder) are then written for that shell: `[ -d ]`/`wc -c`/`du -sk` for sh,
+  `for %F in ("…") do … %~aF %~zF` and `mkdir` for cmd.exe, `Get-Item`/`Get-ChildItem` and
+  `[IO.Directory]::CreateDirectory` for PowerShell.
+- **Here**, the file or folder is always inside the conversation's workspace: a path that leaves it
+  (`..`, a link pointing outside) is refused, and git's own settings and hooks cannot be written
+  (also not by a file inside a downloaded folder). Links inside a downloaded folder are left out.
+- **On the server**, any name works: spaces, quotes, other letters. Only line breaks and other
+  control characters, `*` and `?`, a leading `-` and `~name` are refused. `~/` is the home folder;
+  Windows paths may be written `C:\Users\me\x.txt`, `C:/Users/me/x.txt` or `/C:/Users/me/x.txt`.
+  How the name is quoted:
+  - with an `scp` from OpenSSH 8.7 or newer (the usual case; `-s`, the SFTP protocol) no shell
+    reads the name, so it goes as it is (a drive path as `/C:/…`, `[` `]` escaped in a download);
+  - with an older `scp` the server's shell reads it: single quotes for sh, double quotes on Windows;
+  - in her own commands: single quotes for sh, double quotes and backslashes for cmd.exe (a name with
+    `%` is refused there, cmd.exe would expand it), Base64 text decoded on the server for
+    PowerShell (powershell.exe -c drops double quotes and squeezes runs of spaces);
+  - a server without the SFTP subsystem gets one more try with the old protocol (`-O`).
+- **Folders**: `scp -r`. A folder sent to a path that is not there becomes that folder; sent to a
+  folder that is there, its contents are merged into it (same names replaced, the rest kept, never
+  `site/site`). A file sent onto an existing folder goes inside it, both ways. A folder going up
+  that holds key or `.env` files is sent only with `include_secrets: true`, which always asks you.
+- **Size**: up to 2 GB in one call (`MAX_COPY_BYTES`), 100,000 files in a folder. `scp` streams
+  to and from disk: nothing is held in memory. A download is sized first, lands in a private temp
+  folder, is watched while it comes (stopped as soon as it passes the limit, in case the server
+  said less than it sends) and moves into the workspace only when the size is fine. The time
+  limit is 5 minutes, or a minute plus one second per MB for bigger copies; she can set up to an
+  hour. No progress line: the chat shows a running tool step without one.
 - **Asking**: both tools ask first by default. Even when you let them run on their own, copies to
-  or from system folders (`/etc`, `/usr`, `/root`…), `.ssh`, `authorized_keys`, shell start-up
-  files, key files and `.env` files always wait for your OK.
-- Folders are not copied: she packs them with `tar` first (`ssh_run`).
-- Not yet: Windows servers whose shell is cmd.exe (the size check needs `wc`).
+  or from system folders (`/etc`, `/usr`, `/root`…, and on Windows `C:\Windows`, `C:\Program Files`,
+  `C:\ProgramData`), `.ssh`, `authorized_keys`, shell start-up files, key files and `.env` files
+  always wait for your OK.
 
 ## Limits
 

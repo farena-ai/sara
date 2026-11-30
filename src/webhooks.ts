@@ -24,7 +24,7 @@ import type { AppContext, ChatEvent, OutsidePolicy } from './chat.ts';
 import { HttpError, readRaw, SECURITY_HEADERS } from './http.ts';
 import { complete } from './life.ts';
 import { localDate } from './memory-worker.ts';
-import { checkPublicTarget, isPrivateLocalError, netFetch, privateLocalOn } from './net-guard.ts';
+import { isPrivateLocalError, pinnedFetch, privateLocalOn, resolvePublicTarget } from './net-guard.ts';
 import { minorSexualMatch } from './safety.ts';
 import type { Vault } from './vault.ts';
 import { everyJob, type EveryJob } from './tick-jobs.ts';
@@ -457,6 +457,8 @@ export interface ManagerOptions {
   now?: () => Date;
   /** SARA_HOOKS_LOCAL_TARGETS=1: outgoing copies may go to this computer (local testing only). */
   allowLocalTargets?: boolean;
+  /** Tests only: how the outgoing copy's host name is resolved before the public-address check. */
+  lookup?: (host: string) => Promise<string[]>;
   /** Days of delivery log to keep (Settings → Webhooks). */
   keepDays?: () => number;
   /** Phase 122: called after a bridge hook's handshake or accepted delivery (the setup card refreshes). */
@@ -1288,11 +1290,12 @@ export class HookManager {
     const secret = this.opts.vault.get(outKey(h.id));
     if (!h.forward || !secret) return { status: null, error: 'no address or secret' };
     try {
-      const u = await checkPublicTarget(h.forward, { allowLoopback: this.opts.allowLocalTargets === true });
+      // T138: resolved and checked once; the copy connects to that same address (no DNS rebinding).
+      const { url: u, address } = await resolvePublicTarget(h.forward, { allowLoopback: this.opts.allowLocalTargets === true, ...(this.opts.lookup ? { lookup: this.opts.lookup } : {}) });
       const id = `msg_${rowId}_${randomUUID().slice(0, 8)}`;
       const ts = Math.floor(this.#now().getTime() / 1000);
       const body = JSON.stringify({ type: 'sara.hook.delivery', timestamp: new Date(ts * 1000).toISOString(), data: { hook: { id: h.id, name: h.name }, event: inc.event, deliveryId: inc.deliveryId, summary: out.summary, action: out.kind, ...(out.taskId ? { taskId: out.taskId } : {}), ...(out.error ? { error: out.error } : {}) } });
-      const r = await netFetch(u, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': `${BRAND}-Webhooks/1`, ...signStandard(secret, id, ts, body) }, body, redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+      const r = await pinnedFetch(u, address, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': `${BRAND}-Webhooks/1`, ...signStandard(secret, id, ts, body) }, body, redirect: 'manual', signal: AbortSignal.timeout(10_000) });
       await r.body?.cancel().catch(() => undefined);
       return r.ok ? { status: r.status } : { status: r.status, error: `answered ${r.status}` };
     } catch (err) {

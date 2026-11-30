@@ -15,6 +15,7 @@ import { gatherThreads, type ThreadTip } from './biz/followups.ts';
 import { alertPlace, alertApps, describeDest, liveFeed, resolveTo, setItemDest } from './destinations.ts';
 import { DataError, leagueOf, teamMatch, type DataSources, type Game, type OddsEvent, type Quote } from './data-sources.ts';
 import { quietNow } from './life.ts';
+import { priceCheckCanWait } from './market-hours.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { whenText } from './tools/data.ts';
 import { ToolError, type Tool } from './tools/types.ts';
@@ -308,8 +309,9 @@ export class LiveWatches {
     }
     const ds = this.#ds();
     if (!ds) return fired;
-    // Prices: every due symbol in one request.
-    const prices = active.filter((r) => r.kind === 'price' && r.when_kind !== 'track');
+    // Prices: every due symbol in one request. T140: not while a symbol's market is closed and its
+    // closing price was already checked (src/market-hours.ts: each exchange's hours and holidays).
+    const prices = active.filter((r) => r.kind === 'price' && r.when_kind !== 'track' && !priceCheckCanWait((JSON.parse(r.target_json) as LiveTarget).symbol!, t, r.last_error ? null : r.last_check_at));
     if (prices.length && this.#dueGroup('price', t, LIVE.priceEveryMs)) {
       const syms = [...new Set(prices.map((r) => (JSON.parse(r.target_json) as LiveTarget).symbol!))];
       try {

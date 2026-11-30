@@ -10,7 +10,7 @@ import { resolveChain, type AppContext } from './chat.ts';
 import { turnJob } from './route-resolve.ts';
 import type { Conversation } from './store.ts';
 import type { ProviderConfig } from './providers/types.ts';
-import { thinkingLevels, type ThinkLevel } from './thinking-levels.ts';
+import { learnOllamaThinking, thinkingLevels, type ThinkLevel } from './thinking-levels.ts';
 
 export interface ModelNamed {
   providerId: string;
@@ -46,6 +46,16 @@ function firstOf(app: AppContext, conv: Conversation): { named: ModelNamed | nul
   } catch (err) {
     return { named: null, error: (err as Error).message };
   }
+}
+
+/**
+ * T138: nextModelView after asking an Ollama daemon once what the next model can do (/api/show
+ * capabilities, kept for the session; at most `waitMs` waited, the name rules meanwhile).
+ */
+export async function nextModelViewChecked(app: AppContext, conv: Conversation, waitMs = 1500): Promise<NextModelView> {
+  const own = firstOf(app, conv);
+  if (own.config && own.named) await learnOllamaThinking(own.config, own.named.model, waitMs);
+  return nextModelView(app, conv);
 }
 
 export function nextModelView(app: AppContext, conv: Conversation): NextModelView {

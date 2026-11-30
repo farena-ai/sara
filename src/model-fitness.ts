@@ -10,7 +10,7 @@ import { resolveChain, type AppContext } from './chat.ts';
 import { isOllamaDaemon, noteOllamaPs } from './model-context.ts';
 import { isCloudModelName, EMBED_MODEL_NAME } from './model-names.ts';
 import { connectedModels, modelSizeB, type Candidate } from './modelpicks.ts';
-import { netFetch } from './net-guard.ts';
+import { providerFetch, type ProviderConfig } from './providers/types.ts';
 import type { Conversation } from './store.ts';
 import { suggestModel } from '../web/model-suggest.js';
 
@@ -162,9 +162,9 @@ export interface FitnessView extends Fitness {
 
 export interface FitnessDeps {
   /** Ollama POST /api/show for a model (tests pass a fake). */
-  show?: (root: string, model: string) => Promise<unknown>;
+  show?: (root: string, model: string, config: ProviderConfig) => Promise<unknown>;
   /** Ollama GET /api/ps (tests pass a fake). */
-  ps?: (root: string) => Promise<unknown>;
+  ps?: (root: string, config: ProviderConfig) => Promise<unknown>;
   /** The connected models (tests pass a list). */
   candidates?: () => Promise<Candidate[]>;
 }
@@ -172,13 +172,13 @@ export interface FitnessDeps {
 const CHAT_CONV = { id: '', title: '', providerId: null, model: null, workspace: 'main', mode: 'chat', private: false, channel: 'web', channelKey: null, partner: null, projectId: null, archivedAt: null, tags: [], createdAt: '', updatedAt: '' } as unknown as Conversation;
 const rootOf = (baseUrl: string) => baseUrl.replace(/\/+$/, '').replace(/\/v1$/i, '');
 
-async function showModel(root: string, model: string): Promise<unknown> {
-  const r = await netFetch(`${root}/api/show`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model }), signal: AbortSignal.timeout(5000) });
+async function showModel(root: string, model: string, config: ProviderConfig): Promise<unknown> {
+  const r = await providerFetch(config, `${root}/api/show`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model }), signal: AbortSignal.timeout(5000) });
   return r.ok ? r.json() : undefined;
 }
 
-async function readPs(root: string): Promise<unknown> {
-  const r = await netFetch(`${root}/api/ps`, { signal: AbortSignal.timeout(3000) });
+async function readPs(root: string, config: ProviderConfig): Promise<unknown> {
+  const r = await providerFetch(config, `${root}/api/ps`, { signal: AbortSignal.timeout(3000) });
   return r.ok ? r.json() : undefined;
 }
 
@@ -203,7 +203,7 @@ export async function modelFitness(app: AppContext, deps: FitnessDeps = {}): Pro
     // Where the daemon runs it now: its own /api/ps (the dry pick has no provider to ask).
     if (onDaemon) {
       try {
-        const ps = await (deps.ps ?? readPs)(rootOf(config.baseUrl));
+        const ps = await (deps.ps ?? readPs)(rootOf(config.baseUrl), config);
         if (ps !== undefined) noteOllamaPs(config.baseUrl, ps);
       } catch {
         /* the last answer stays */
@@ -211,7 +211,7 @@ export async function modelFitness(app: AppContext, deps: FitnessDeps = {}): Pro
     }
     if (onDaemon && app.modelContext) hw = app.modelContext.hardware(config, model).kind;
     try {
-      const body = await (deps.show ?? showModel)(rootOf(config.baseUrl), model);
+      const body = await (deps.show ?? showModel)(rootOf(config.baseUrl), model, config);
       paramsB = paramsFromShow(body);
       tools = toolsFromShow(body);
     } catch {
