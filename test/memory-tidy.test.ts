@@ -11,6 +11,7 @@ import { PeopleStore } from '../src/people.ts';
 import { PolicyStore, setPolicy } from '../src/policy-profile.ts';
 import { makeApp, ROOT, tempDir, text } from './helpers.ts';
 import { dueCallsOnTick } from './helpers/reminder-tick.ts';
+import { timersLeftBy } from './helpers/timers.ts';
 
 const LOCAL = { id: 'here', label: 'Here', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:11434/v1' } as const;
 const CLOUD = { id: 'far', label: 'Far', kind: 'openai-compatible', baseUrl: 'https://api.example.com/v1' } as const;
@@ -89,8 +90,18 @@ test('memory tidy: the fixture yields one merge, two proposals and old threads s
   assert.equal(card.length, 1);
   assert.equal((card[0].meta!.tidy as { runId: number }).runId, run.id);
   assert.match(card[0].content, /^tidy:/);
-  assert.match(readFileSync(join(ROOT, 'src', 'memory-tidy.ts'), 'utf8'), /never deletes/i);
-  assert.doesNotMatch(readFileSync(join(ROOT, 'src', 'memory-tidy.ts'), 'utf8'), /DELETE FROM memories|\.delete\(|setInterval|setTimeout\(/);
+  // T190 (D4): never deletes (every row from before is still there, after Undo too) and no timer of its own
+  // (it runs from the reminder tick): run, not memory-tidy.ts read as text.
+  for (const m of Object.values(r.f)) assert.ok(r.mem.get((m as { id: number }).id), `memory ${(m as { id: number }).id} kept`);
+  r.tidy.undo(run.id);
+  for (const m of Object.values(r.f)) assert.ok(r.mem.get((m as { id: number }).id), `memory ${(m as { id: number }).id} kept after Undo`);
+  assert.ok(r.count() >= before + 2, 'Undo deletes nothing either');
+  const again = rig(t);
+  again.app.script.push(...LOCAL_SCRIPT());
+  assert.equal(await timersLeftBy(async () => {
+    new MemoryTidy(again.app, again.mem.db);
+    await again.tidy.run('now');
+  }), 0, 'no timer of its own');
 });
 
 test('memory tidy: Undo restores every change; a proposal is decided and can be undone too', async (t) => {

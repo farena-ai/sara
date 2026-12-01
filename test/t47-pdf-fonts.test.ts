@@ -8,9 +8,10 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { inflateSync } from 'node:zlib';
-import { markdownToPdf, visualOrder } from '../src/doc-write.ts';
+import { markdownToPdf } from '../src/doc-write.ts';
 import { readDocument } from '../src/library/read.ts';
 import { fontDirs, parseFace, pdfFontDeps, subsetFace, SystemFonts } from '../src/pdf-fonts.ts';
+import { shapeArabic, visualLine } from '../src/rtl-text.ts';
 import { tempDir } from './helpers.ts';
 
 const cps = (s: string) => [...s].map((c) => c.codePointAt(0)!);
@@ -201,7 +202,8 @@ test('t47 pdf: with no font for a script the text is marked and named in a note,
   assert.doesNotMatch(plain.toString('latin1'), /FontFile2/);
 });
 
-test('t47 pdf: scripts whose letters must be joined are marked even when a font has them; emoji and other characters are named', async (t) => {
+test('t47 pdf: scripts whose letters must be joined are marked when no font has their joined forms; emoji and other characters are named', async (t) => {
+  // The font has the Arabic letters but not their presentation forms (T187 draws Arabic from those).
   const arabic = 'مرحبا';
   const hindi = 'नमस्ते';
   fontsIn(t, { 'dejavusans.ttf': makeFont(`${arabic}${hindi}✓`) });
@@ -212,10 +214,6 @@ test('t47 pdf: scripts whose letters must be joined are marked even when a font 
 });
 
 test('t47 pdf: Hebrew is written right to left, with numbers, brackets and Latin words in their own order', async (t) => {
-  assert.equal(visualOrder('שלום'), 'םולש');
-  assert.equal(visualOrder('(שלום)'), '(םולש)', 'brackets are mirrored');
-  assert.equal(visualOrder('ב-2024'), '2024-ב', 'a number inside keeps its order');
-  assert.equal(visualOrder('שָׁלוֹם').normalize('NFC'), 'םוֹלשָׁ'.normalize('NFC'), 'marks stay on their letter');
   fontsIn(t, { 'dejavusans.ttf': makeFont('שלום עולם זה מבחן של') });
   // A Hebrew paragraph: the whole line runs right to left; the Latin word and the number read left to right.
   const para = await textOf(markdownToPdf('שלום עולם, זה מבחן (2024) של PDF.\n', 'x'));
@@ -297,8 +295,102 @@ test('t47 pdf: with the fonts of this computer (skipped when it has none of the 
   const pdf = markdownToPdf(md, 'Report');
   checkFile(pdf);
   const text = await textOf(pdf);
-  for (const [name, s] of have) assert.ok(text.includes(`${name}: ${name === 'Hebrew' ? visualOrder(s) : s}.`), `${name} reads back`);
-  assert.match(text, /Not shown in this PDF: Arabic\./);
+  for (const [name, s] of have) assert.ok(text.includes(`${name}: ${name === 'Hebrew' ? visualLine(s) : s}.`), `${name} reads back`);
+  // Arabic is drawn joined when a font here has the presentation forms (Segoe UI, Arial, Tahoma, DejaVu Sans…).
+  if (fonts.findAll(cps(shapeArabic('مرحبا')))) {
+    assert.ok(text.includes('ابحرم.'), `Arabic reads back in drawn order, as its letters: ${text}`);
+    assert.doesNotMatch(text, /Not shown/);
+  } else assert.match(text, /Not shown in this PDF: Arabic\./);
   assert.ok(pdf.length < 600_000, `only the glyphs used are embedded: ${pdf.length} bytes`);
   t.diagnostic(`drawn with this computer's fonts: ${have.map((x) => x[0]).join(', ')}; ${pdf.length} bytes`);
+});
+
+// ---------- T187: Arabic shaped and every right-to-left line in bidi order ----------
+
+/** The characters drawn on each text line of the first page, in content-stream order (glyphs read back through the test font). */
+function drawnLines(pdf: Buffer, face: ReturnType<typeof parseFace>): { x: number; text: string }[] {
+  const s = pdf.toString('latin1');
+  const back = new Map<number, string>();
+  for (let cp = 0x20; cp < 0x10000; cp++) {
+    const g = face!.glyph(cp);
+    if (g && !back.has(g)) back.set(g, String.fromCodePoint(cp));
+  }
+  return [...s.matchAll(/BT\n1 0 0 1 ([\d.]+) [\d.]+ Tm\n([\s\S]*?)ET\n/g)].map((m) => {
+    let text = '';
+    for (const op of m[2].matchAll(/<([0-9a-f]+)> Tj|\(((?:\\.|[^\\)])*)\) Tj/g)) {
+      if (op[1]) for (let i = 0; i < op[1].length; i += 4) text += back.get(parseInt(op[1].slice(i, i + 4), 16)) ?? '?';
+      else text += op[2].replace(/\\([()\\])/g, '$1');
+    }
+    return { x: Number(m[1]), text };
+  });
+}
+const hexOf = (s: string) => [...s].map((c) => c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')).join(' ');
+const forms = (...xs: number[]) => String.fromCodePoint(...xs);
+
+test('t187 pdf: Arabic is drawn with its joined forms and mixed Arabic, Hebrew and English lines in bidi order', async (t) => {
+  // The test font has the presentation forms the text needs and the Hebrew letters; Latin is Helvetica.
+  const arabicForms = forms(0xfe8d, 0xfedf, 0xfeb4, 0xfefc, 0xfee1, 0xfedb, 0xfe98, 0xfe8e, 0xfe8f, 0xfe91, 0x64e, 0xfef4, 0xfe96);
+  const font = makeFont(`${arabicForms}שלום،`);
+  fontsIn(t, { 'dejavusans.ttf': font });
+  const face = parseFace(font);
+  const md = [
+    // An Arabic paragraph: right to left against the right edge; Latin in brackets and a number keep their order.
+    'السلام (PDF) 2024 שלום.',
+    '',
+    // An English paragraph with an Arabic word (and its harakat) and a Hebrew word inside.
+    'The word كتاب (book) and بَيت is שלום.',
+  ].join('\n');
+  const pdf = markdownToPdf(md, 'x');
+  checkFile(pdf);
+  const lines = drawnLines(pdf, face);
+  assert.equal(lines.length, 2);
+  // Drawn left to right: the full stop, Hebrew reversed, the number, (PDF), then السلام reversed:
+  // meem isolated, lam-alef final, seen medial, lam initial, alef isolated.
+  assert.equal(hexOf(lines[0].text), hexOf(`.םולש 2024 (PDF) ${forms(0xfee1, 0xfefc, 0xfeb4, 0xfedf, 0xfe8d)}`));
+  // كتاب: beh isolated, alef final, teh medial, kaf initial (reversed); بَيت: teh final, yeh medial,
+  // then the fatha just before beh initial (a zero-width mark drawn first lands on its letter).
+  assert.equal(hexOf(lines[1].text), hexOf(`The word ${forms(0xfe8f, 0xfe8e, 0xfe98, 0xfedb)} (book) and ${forms(0xfe96, 0xfef4, 0x64e, 0xfe91)} is םולש.`));
+  assert.ok(lines[0].x > 300, `the Arabic paragraph is set against the right edge (x ${lines[0].x})`);
+  assert.equal(lines[1].x, 56, 'the English paragraph starts at the left margin');
+  // Copy and search get the letters, not the presentation forms (in drawn order, like Hebrew).
+  const text = await textOf(pdf);
+  assert.ok(text.includes('مالسلا'), text);
+  assert.ok(text.includes('باتك'), text);
+  assert.doesNotMatch(text, /Not shown|\[…\]/);
+});
+
+test('t187 pdf: a long Arabic paragraph wraps in reading order (first words on the first line, each line right to left)', async (t) => {
+  const word = 'كتاب';
+  const font = makeFont(forms(0xfe8f, 0xfe8e, 0xfe98, 0xfedb) + '0123456789');
+  fontsIn(t, { 'dejavusans.ttf': font });
+  const face = parseFace(font);
+  // Numbered words: كتاب 1 كتاب 2 … so the order of lines and of words in a line can be checked.
+  const md = Array.from({ length: 60 }, (_, i) => `${word} ${i + 1}`).join(' ');
+  const lines = drawnLines(markdownToPdf(md, 'x'), face);
+  assert.ok(lines.length >= 3, `lines: ${lines.length}`);
+  const numbers = lines.map((l) => [...l.text.matchAll(/\d+/g)].map((m) => Number(m[0])));
+  for (const ns of numbers) {
+    // On the page each line reads right to left: the numbers fall from left to right.
+    for (let i = 1; i < ns.length; i++) assert.ok(ns[i] < ns[i - 1], `line ${JSON.stringify(ns)}`);
+  }
+  // The first line holds the first words; the next line carries on from where it ended.
+  assert.equal(Math.max(...numbers[0]), Math.min(...numbers[0]) + numbers[0].length - 1);
+  assert.equal(Math.min(...numbers[0]), 1);
+  assert.equal(Math.min(...numbers[1]), Math.max(...numbers[0]) + 1);
+});
+
+test('t187 pdf: one font draws a whole Arabic word; a font missing a form is passed over for the word', async (t) => {
+  // segoeui.ttf (tried first) has only some of the forms; dejavusans.ttf has them all.
+  const all = forms(0xfee3, 0xfeae, 0xfea3, 0xfe92, 0xfe8e);
+  fontsIn(t, { 'segoeui.ttf': makeFont(forms(0xfee3, 0xfeae)), 'dejavusans.ttf': makeFont(all) });
+  const pdf = markdownToPdf('مرحبا\n', 'x');
+  const s = pdf.toString('latin1');
+  assert.match(s, /\+dejavusans\b/);
+  assert.doesNotMatch(s, /\+segoeui\b/, 'not one letter from the font that lacks some forms');
+  assert.ok((await textOf(pdf)).includes('ابحرم'));
+  // No font has the forms: marked and named, never drawn as loose letters.
+  fontsIn(t, { 'segoeui.ttf': makeFont(forms(0xfee3, 0xfeae)) });
+  const text = await textOf(markdownToPdf('Hello مرحبا.\n', 'x'));
+  assert.match(text, /Not shown in this PDF: Arabic\./);
+  assert.match(text, /Hello \[…\]\./);
 });

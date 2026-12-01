@@ -28,6 +28,7 @@ import { HOME_VAULT } from '../src/tools/home.ts';
 import { GITHUB_VAULT } from '../src/tools/coding.ts';
 import { UsageStore } from '../src/usage.ts';
 import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
 
 const web = (f: string) => readFileSync(join(ROOT, 'web', f), 'utf8');
 const NOW = new Date('2026-10-31T15:00:00Z'); // 10:00 in Chicago
@@ -401,7 +402,7 @@ test('111.12 Home: who is home from person.*, scenes only when picked, a scene p
   assert.equal(sceneAllowed('scene.movie_night', 'Movie night', getLayout(app).prefs.home.scenes), true);
   assert.equal(sceneAllowed('scene.unlock_front_door', 'Unlock front door', getLayout(app).prefs.home.scenes), false, 'named like a lock or door: Ask Sara');
   assert.equal(sceneAllowed('scene.bedtime', 'Bedtime', getLayout(app).prefs.home.scenes), false, 'not picked');
-  assert.match(readFileSync(join(ROOT, 'src', 'routes', 'connections.ts'), 'utf8'), /if \(!sceneAllowed\(id, nm, getLayout\(app\)\.prefs\.home\.scenes\)\) throw new HttpError\(403/);
+  // The route's answer for each of these is checked for real in the next test (T190, D4).
   const before = asked;
   const m = setup(t, { member: true });
   m.app.settings.update({ home: { url: 'http://127.0.0.1:8123' } } as never);
@@ -409,6 +410,37 @@ test('111.12 Home: who is home from person.*, scenes only when picked, a scene p
   assert.equal(((await buildToday(m.app, { parts: ['home'], loaders: allParts(m.app) })) as unknown as { home?: unknown }).home, undefined, 'members: no home');
   assert.equal(((await buildToday(app, { parts: ['home'], demo: true, fresh: true, loaders: allParts(app) })) as unknown as { home?: unknown }).home, undefined, 'demo: none');
   assert.equal(asked, before, 'and nothing was asked of Home Assistant');
+});
+
+test('111.12 Home: the switch route runs a picked scene; an unpicked one or one named like a lock or door is 403 Ask Sara and never reaches Home Assistant (T190, D4)', async (t) => {
+  // T190 (D4): Today's switch route itself (was: connections.ts read as text): a picked scene runs, an unpicked
+  // one or one named like a lock or door answers 403 Ask Sara and Home Assistant is never told to run it.
+  t.after(() => setNetTransport());
+  const ran: string[] = [];
+  const states: Record<string, string> = { 'scene.movie_night': 'Movie night', 'scene.unlock_front_door': 'Unlock front door', 'scene.bedtime': 'Bedtime' };
+  setNetTransport((async (input: string | URL | Request, init?: RequestInit) => {
+    const u = String(input instanceof Request ? input.url : input);
+    const id = decodeURIComponent(u.split('/api/states/')[1] ?? '');
+    if (id) return new Response(JSON.stringify({ entity_id: id, state: 'scening', attributes: { friendly_name: states[id] } }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (u.includes('/api/services/')) ran.push(`${u.split('/api/services/')[1]} ${String(init?.body ?? '')}`);
+    return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch);
+  const srv = await routeServer(t, {
+    setup: (a) => {
+      a.settings.update({ home: { url: 'http://127.0.0.1:8123' } } as never);
+      a.vault.set(HOME_VAULT, 'ha-token');
+      putLayout(a, { home: { entities: [], scenes: ['scene.movie_night', 'scene.unlock_front_door'] } });
+    },
+  });
+  const press = (id: string) => srv.call(`/home/entities/${encodeURIComponent(id)}/toggle`, { method: 'POST', body: {} });
+  assert.equal((await press('scene.movie_night')).status, 200, 'a picked scene runs');
+  assert.equal(ran.length, 1);
+  for (const id of ['scene.unlock_front_door', 'scene.bedtime']) {
+    const r = await press(id);
+    assert.equal(r.status, 403, id);
+    assert.equal(r.json.askSara, true, id);
+  }
+  assert.equal(ran.length, 1, 'Home Assistant was never asked to run them');
 });
 
 // ------------------------------------------------------------------ 13 · Coding projects
@@ -511,6 +543,10 @@ test('111.R Rooms tile: off by default, never for members, keep-up-off rooms lef
   type R = { rooms?: { on: boolean; items: Item[]; available: { id: number }[] } };
   const items = (x: R): Item[] => x.rooms!.items;
   const calls = app.providerCalls;
+  // Nothing from it goes into her memory. T190 (D4): her memory rows are compared around the builds below
+  // (was: today-parts.ts read as text).
+  const memRows = () => JSON.stringify(app.store.db.prepare('SELECT * FROM memories ORDER BY id').all());
+  const kept = memRows();
   let d = (await buildToday(app, { parts: ['rooms'], loaders: allParts(app) })) as unknown as R;
   assert.equal(d.rooms!.on, false, 'off by default');
   assert.equal(items(d).length, 0);
@@ -523,6 +559,7 @@ test('111.R Rooms tile: off by default, never for members, keep-up-off rooms lef
   assert.match(items(d)[0].topic, /catan/i, 'the topic words without a model (no summary yet)');
   assert.deepEqual(items(d)[0].who.sort(), ['Jo', 'Scott']);
   assert.equal(app.providerCalls, calls, 'no model call');
+  assert.equal(memRows(), kept, 'showing the rooms writes nothing to her memory');
   forgetRoom(app, on.id);
   d = (await buildToday(app, { parts: ['rooms'], loaders: allParts(app) })) as unknown as R;
   assert.equal(items(d).length, 0, 'a forgotten room disappears');
@@ -534,9 +571,6 @@ test('111.R Rooms tile: off by default, never for members, keep-up-off rooms lef
   app.companionId = 'c2';
   assert.equal(((await buildToday(app, { parts: ['rooms'], loaders: allParts(app) })) as unknown as R).rooms, undefined, 'another companion: nothing (main companion only)');
   app.companionId = undefined;
-  // Nothing from it goes into other parts or memory.
-  const src = readFileSync(join(ROOT, 'src', 'today-parts.ts'), 'utf8');
-  assert.doesNotMatch(src.slice(src.indexOf('function rooms()')), /memory\.add|app\.memory/);
 });
 
 // ------------------------------------------------------------------ 16 · the page

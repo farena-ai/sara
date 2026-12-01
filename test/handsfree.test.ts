@@ -412,3 +412,46 @@ test('the page agent scrolls the panel under the middle of the window and says w
   assert.match(readFileSync(join(ROOT, 'desktop', 'windows', 'src', 'hands-approval.cpp'), 'utf8'), /Let her finish this task/);
   assert.match(readFileSync(join(ROOT, 'desktop', 'windows', 'src', 'hands-screen.cpp'), 'utf8'), /bool hardAction/);
 });
+
+test('R7 (T190, D4): a household member\'s companion never presses a payment button, in her browser or on the desktop; the owner\'s asks', async () => {
+  // Was: r7-member-tools read computer.ts as text for the two refusal lines.
+  const e = await env('Order the thing for me');
+  try {
+    const where = { url: 'https://shop.example/checkout', title: 'Checkout' };
+    e.answer((op, a) => {
+      if (op === 'b.snapshot') return snapshot([{ ref: 'e1', role: 'button', name: 'Place order' }], where.url, where.title);
+      if (op === 'b.find') return { ok: true, result: { found: true, role: 'button', name: 'Place order', page: page(where.url, where.title) } };
+      if (op === 'd.elements') return { ok: true, result: { viewId: 'v1', items: [{ ref: 'e1', role: 'button', name: 'Buy now' }], window: { app: 'shop', title: 'Shop' } } };
+      void a;
+      return { ok: true, result: {} };
+    });
+    await e.tools.get('pc_browser_look')!.run({}, ctxOf(e));
+    await e.tools.get('pc_look')!.run({ picture: false }, ctxOf(e));
+    const browser = () => e.tools.get('pc_browser_click')!.prepare!({ ref: 'e1' }, ctxOf(e));
+    const desktop = () => e.tools.get('pc_click')!.prepare!({ ref: 'e1' }, ctxOf(e));
+    // The owner: a payment asks (browser card; on the desktop the computer itself asks).
+    assert.equal((await browser()).ask, true);
+    assert.equal((await desktop()).refuse, undefined);
+    (e.app as { member?: unknown }).member = { id: 'm1', limits: () => ({ voice: true, pictures: true }) };
+    for (const [where2, p] of [['browser', await browser()], ['desktop', await desktop()]] as const) {
+      assert.match(String(p.refuse), /Purchases and payments are never made for household members/, where2);
+      assert.equal(p.ask, undefined, where2);
+    }
+  } finally {
+    await e.close();
+  }
+});
+
+test('do it for them (T190, D4): pc_devices tells her to offer to do it, and no tool tells her it is for the owner to do', async () => {
+  // Was: do-it-for-them.test.ts read computer.ts as text for DO_FOR_THEM and the old "for the owner to do themselves".
+  const e = await env('What can you do on my computer?');
+  try {
+    const out = String(await e.tools.get('pc_devices')!.run({}, ctxOf(e)));
+    assert.match(out, /offer to do it for them with their approval there/);
+    assert.match(out, /remove a browser extension/, 'the desktop part, with desktop opted in');
+    const all = [out, ...[...e.tools.values()].map((t) => t.spec.description)].join('\n');
+    assert.doesNotMatch(all, /This one is for the owner to do themselves/);
+  } finally {
+    await e.close();
+  }
+});

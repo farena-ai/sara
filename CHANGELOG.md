@@ -5,6 +5,20 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.69.0 (2026-11-30): Voice rooms, a voice with feeling
+- New: on calls her voice carries the feeling of what she says: warm when she cares, excited for good news, softer for something sad, a laugh when it is funny, a whisper for something private (Grok voice, the speech API and ElevenLabs; voices on this computer read as before). On for new installs; after an update, switch it on in Settings → Voice → Expressive voice on calls.
+- New: call a group chat. The phone button on a group chat starts a hands-free call with the room: you talk, and the companions who answer (the room's own rules on who and how many) speak one at a time, each in her own voice. The call screen shows who you hear. Talk over whoever is speaking and she stops, nobody else jumps in, and her line stays in the chat marked as cut off. Everything said is in the chat as usual, with who said it.
+- New: PDFs of research reports and documents draw Arabic, Persian and Urdu with joined letters, right to left, with English words, numbers and brackets in the right order inside; Hebrew lines follow the same rules now.
+- Fixed: Hebrew vowel points in a PDF sit on their own letter instead of the next one.
+- New: with Claude on an API key, the newest Claude models (Opus 5.5, Sonnet 5.5, Fable) show her short notes between steps again during a long job, as the older models did, instead of going quiet until the end.
+- New: the double-check of her claims, the in-character check and the threat review ask Claude on a key and models on your own Ollama for answers in a fixed shape, so their verdicts read cleanly; a model that will not take the shape is asked the old way, and no answer is lost.
+- New: Our moments has a Find box over the captions: type a word and only the photos whose caption (or what was said with it, the place or the day) has it stay on the page.
+- Fixed: in a private conversation she could still be offered the remote repair and help tools (asking a friend's server for a fix pass) when the conversation used few tools; they are off in private conversations again, like her other tools that reach outside.
+- Fixed: a full disk on the server no longer stops her: an upload that cannot be written is refused with "not enough free disk space", and she keeps running.
+- Fixed: on a full disk, a message she cannot save ends with "The server's disk is full, so this could not be saved" instead of nothing, and saving settings or starting a chat says the same instead of "Internal error". It all works again once there is space.
+- Fixed: when the model's connection breaks off in the middle of an answer, she says so ("The connection to … broke off before the answer was finished. Try again.") instead of "terminated", and keeps what she had written.
+- New: `npm run soak`: a day of use against a real server in about ten minutes (or a real day or week with `--hours`), with a hard kill and a full disk, memory, handles and the event loop measured over time.
+
 ## 3.68.0 (2026-11-30): Errands to the end, projects on a server
 - New: errands run to the end, from finding someone to a booked time or a price comparison, and every message she sends asks you first. "Find me a plumber who can come Thursday and book it" picks up the service and the day from your words, asks for a booking, lets you pick one of the times they offer, confirms it with them (asking you first, with the exact email) and puts it in your Planner.
 - New: business workspaces can have retention rules for chats, documents and the activity log, with a preview and a 7-day wait before anything goes. Details: how long chats, documents and files, and the activity log are kept, with a preview of what goes, a 7-day start, one audit line per run, and a pause while a legal hold is on. Nothing changes until an administrator saves a rule.

@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Voice rooms and a voice with feeling, in 3.69
+
+Call a group chat and talk with everyone in it: each companion answers in her own voice, one at a time, and you can talk
+over anyone. On calls her voice now carries what she feels, a laugh, a whisper, good news. PDFs she writes in Arabic,
+Persian, Urdu and Hebrew read right to left with joined letters.
+
 ## Errands to the end and projects on a server, in 3.68
 
 Ask her to find a plumber for Thursday or get three insurance quotes, and she sees it through, asking you before every

@@ -183,6 +183,30 @@ code is `src/bridges/group-room.ts`; the bridges hand it a message, it runs a no
 Not tried against the real Telegram or Discord services: tested with fake Bot API, Discord REST and
 gateway clients only (`test/t71-group-rooms.test.ts`, `test/t78-rooms-more.test.ts`).
 
+## Voice rooms: a call with the group (C19)
+
+The phone button on a group chat starts a hands-free call with the room (it shows when her hearing
+and her voice are set up in Settings → Voice; a group call is always the classic kind, because a live
+call has one voice). You talk; what you say goes to the room as your line, and the room's own rules
+pick who answers and how many (turn style, @mentions, banter, the cap). Each companion who answers is
+spoken in her own voice, one at a time: after a reply the page tells the server it finished speaking
+it, and only then does the next companion start (a page that went away never holds the room: the
+round goes on by itself after about the time the reply takes to say, two minutes at most). The call
+screen shows everyone in the room, rings whoever you hear now and shows who is answering.
+
+Talking over whoever is speaking stops her voice and the round: nobody else answers, and her line
+stays in every member's copy marked cut off (her next turn knows where she was interrupted, the app
+folds it under "She was saying…"). While someone is still writing, what she had so far is kept the
+same way. The transcript is the room's normal lines with who said each one; nothing else is kept (no
+recording). While the call is on, each companion's room note says her words are spoken (short, no
+lists or links). The AI notice, the minors block, crisis help, the adult gate (only when every
+companion and the place allow it) and her exclusivity are the round's own, exactly as for typed
+lines. Leaving the group chat or hanging up ends the call and the round. Code: `src/voice-room.ts`
+(the pace), `src/group-round.ts` (`voice`), `web/room-call.js`.
+
+Not yet: a Discord voice channel as the room (src/discord-voice.ts has no voice transport, see
+docs/PHONE_CALLS.md), Telegram voice chats, and the person's own voice from a linked chat app.
+
 ## The demo
 
 The demo has no group chats (like companions and the other server features it leaves out): `/api/groups`
@@ -200,4 +224,6 @@ is refused there.
 | `DELETE /api/groups/:id/links` | C24: `{ bridge, key }` unlinks it |
 | `GET /api/companions/:id/face` | that companion's picture, for bubbles |
 | `POST /api/conversations/:id/stop` | stops the whole round (from any member's copy) |
+| `POST /api/conversations/:id/messages` with `voice: true` | C19: a round on a call: each reply waits until the page says it was spoken; a stopped round keeps the line being said, cut off |
+| `POST /api/conversations/:id/spoken` | C19: the page finished speaking the newest reply; the next companion may start (`{ ok }`: someone was waiting) |
 | `DELETE /api/conversations/:id` | deletes every member's copy and the room (`?forget=1` also what each learned there) |

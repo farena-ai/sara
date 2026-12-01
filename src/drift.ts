@@ -6,6 +6,8 @@ import { type AppContext, resolveFor } from './chat.ts';
 import { sheetText } from './studio.ts';
 import type { Conversation } from './store.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import type { Provider } from './providers/types.ts';
+import { askShaped } from './judge-schema.ts';
 
 export type DriftMode = 'off' | 'some' | 'every';
 /** A score at or below this counts as drift (and gets a nudge). */
@@ -109,17 +111,26 @@ export function parseJudge(text: string): { score: number; note: string } | unde
   }
 }
 
+/** T188: the judge's answer as a JSON Schema (sent where the service holds it; the prompt asks for the same). */
+export const DRIFT_ANSWER: Record<string, unknown> = {
+  type: 'object',
+  properties: { score: { type: 'integer' }, note: { type: 'string' } },
+  required: ['score', 'note'],
+  additionalProperties: false,
+};
+
+/** T188: one rating from the judge, shaped where the service holds it; parseJudge reads it either way. */
+export async function rateInCharacter(provider: Pick<Provider, 'config' | 'stream'>, model: string, prompt: string, signal?: AbortSignal): Promise<{ score: number; note: string } | undefined> {
+  const { text } = await askShaped(provider, { model, messages: [{ role: 'user', content: prompt }], temperature: 0.1, maxTokens: 120, reasoning: 'none', ...(signal ? { signal } : {}) }, DRIFT_ANSWER, 2000);
+  return parseJudge(text);
+}
+
 /** Rates one reply with the background model and records it. Never throws (a failed check is skipped). */
 export async function checkReply(app: AppContext, conv: Conversation, said: string, messageId: number, reply: string): Promise<DriftCheck | undefined> {
   if (!app.drift || !reply.trim()) return undefined;
   try {
     const { provider, model } = resolveFor(app, conv, 'background');
-    let out = '';
-    for await (const ev of provider.stream({ model, messages: [{ role: 'user', content: judgePrompt(sheetText(app.persona), said, reply) }], temperature: 0.1, maxTokens: 120, reasoning: 'none', signal: AbortSignal.timeout(60_000) })) {
-      if (ev.type === 'text') out += ev.text;
-      if (out.length > 2000) break;
-    }
-    const r = parseJudge(out);
+    const r = await rateInCharacter(provider, model, judgePrompt(sheetText(app.persona), said, reply), AbortSignal.timeout(60_000));
     return r ? app.drift.record(conv.id, messageId, r.score, r.note) : undefined;
   } catch {
     return undefined;

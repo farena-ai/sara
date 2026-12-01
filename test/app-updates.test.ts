@@ -11,6 +11,7 @@ import { OwnerAuth } from '../src/auth.ts';
 import { MEMBER_ROUTES } from '../src/household.ts';
 import { createSaraServer } from '../src/server.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { auditedBy } from './helpers/route-guards.ts';
 import { BRAND } from '../src/identity.ts';
 
 const APP = { platform: 'windows', version: '3.4.4', computer: 'DESK-1', how: 'remote', auto: true, selfUpdate: true, state: 'current', latest: '3.4.4' };
@@ -95,7 +96,7 @@ async function rig(t: TestContext, mode: 'owner' | 'member' | 'demo' = 'owner') 
     assert.equal(res.status, 200);
     cookie = (res.headers.get('set-cookie') ?? '').split(';')[0];
   }
-  return { api, dir };
+  return { api, dir, auth, base };
 }
 
 test('app updates routes: check-in, the list, Update it, and the owner reaching a member’s app', async (t) => {
@@ -152,9 +153,20 @@ test('app updates routes: a member sees only their own apps and can’t reach an
   assert.ok([401, 403].includes((await demo.api('/api/app-updates', 'GET', undefined, 'none')).status));
 });
 
-test('app updates routes: Update it is audited, the check-in every few minutes is not; app tokens are refused', () => {
-  const src = readFileSync(join(ROOT, 'src', 'server.ts'), 'utf8');
-  assert.match(/const AUDITED = new Set\(\[([^\]]+)\]\)/.exec(src)![1], /'app-updates'/);
-  assert.match(/const DEVICE_TOKEN_DENIED = new Set\(\[([^\]]+)\]\)/.exec(src)![1], /'app-updates'/);
-  assert.match(src, /!\(parts\[0\] === 'app-updates' && parts\[1\] === 'checkin'\)/);
+test('app updates routes: Update it is audited, the check-in every few minutes is not; app tokens are refused', async (t) => {
+  // T190 (D4): asks the server (was: the AUDITED / DEVICE_TOKEN_DENIED lists read as text).
+  const { api, auth, base } = await rig(t);
+  const checkin = await auditedBy(() => api('/api/app-updates/checkin', 'POST', APP));
+  assert.equal(checkin.result.status, 200);
+  assert.deepEqual(checkin.actions, [], 'the check-in writes no audit row');
+  const id = (await api('/api/app-updates')).body.apps[0].id;
+  const asked = await auditedBy(() => api(`/api/app-updates/${id}/update`, 'POST', {}));
+  assert.equal(asked.result.status, 200);
+  assert.deepEqual(asked.actions, ['app-updates.do'], 'Update it is one audit row');
+  const { token } = auth.createDeviceToken('Test app');
+  for (const [method, path] of [['GET', '/api/app-updates'], ['POST', `/api/app-updates/${id}/update`]]) {
+    const r = await fetch(base + path, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, ...(method === 'POST' ? { body: '{}' } : {}) });
+    assert.equal(r.status, 403, `${method} ${path}`);
+    assert.match(((await r.json()) as { error: string }).error, /device code/);
+  }
 });

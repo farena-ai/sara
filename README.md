@@ -24,7 +24,7 @@
 
 **Update:** on a Linux server `sudo noetrel update` (backs up first, rolls back if it doesn't answer) · Docker: `sudo git pull && sudo docker compose up -d --build` · Windows and Mac apps: Settings → Privacy & system → Updates · Android: Google Play. [Upgrading](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.68.0, [Errands to the end, projects on a server](https://github.com/farena-ai/noetrel/releases/tag/v3.68.0). Ask her to find a plumber for Thursday or get three quotes, and she sees it through, asking you before every message. Projects on a server get previews there. [See what changed](#whats-new)
+> **Status:** 3.69.0, [Voice rooms, a voice with feeling](https://github.com/farena-ai/noetrel/releases/tag/v3.69.0). Call a group chat and each companion answers in her own voice, one at a time. On calls her voice carries a laugh, a whisper or good news. [See what changed](#whats-new)
 >
 > Windows installer: unsigned ([SmartScreen guidance](docs/INSTALL.md)). The macOS release process requires signed and notarized downloads; each build is qualified separately. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [home-screen web app](docs/PHONE.md).
 
@@ -164,20 +164,21 @@ Recent releases · 6 November 2026. [Full changelog](CHANGELOG.md) · [All downl
 
 | Release | What changed for you |
 |---|---|
+| **[3.69.0](https://github.com/farena-ai/noetrel/releases/tag/v3.69.0)** | **Voice rooms, a voice with feeling** — Voice rooms in group chats with barge-in; expressive voice on calls (OpenAI, ElevenLabs, Grok); Arabic, Persian, Urdu and Hebrew in PDFs; answer shapes for her checks; her words between steps on Claude; a Find box in Our moments; a private-chat fix; long-run checks. |
 | **[3.68.0](https://github.com/farena-ai/noetrel/releases/tag/v3.68.0)** | **Errands to the end, projects on a server** — Errands that run to the end with each message approved; previews, worktrees and delegate on projects on a server; business retention and sharing (off by default); progress lines; Word and EPUB contents; npm installs never global; 15 more markets; faster small models on a processor. |
 | **[3.67.0](https://github.com/farena-ai/noetrel/releases/tag/v3.67.0)** | **Crisis help for your country, he and they everywhere** — Crisis help in six languages with the line for your country (checked numbers), shown again when danger comes back; he/they wording in every language; errors in your language; Noetrel everywhere; Linux desktop hands; one time of a repeating to-do; faster coding turns. |
 | **[3.66.0](https://github.com/farena-ai/noetrel/releases/tag/v3.66.0)** | **Stronger coding, watches and calendar repeats** — Coding: Review model takes over after 3 failed tries, reproduce-first, "Done when" points, library facts after a write; file and folder watches from chat; one time of a repeating event; SSH folders and Windows servers; hot reload in previews; market hours; errors in your language. |
-| **[3.65.0](https://github.com/farena-ai/noetrel/releases/tag/v3.65.0)** | **A meter for every subscription, stocks in dollars** — A top-bar meter for every signed-in subscription (ChatGPT, Claude, Grok, Ollama Cloud), with the reason and a usage link when a service reports nothing, and a "Show in the top bar" choice for each; the stocks ticker shows the change as percent, dollars or both. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara knows who you're linked with, and names follow renames](docs/MESSAGES.md)** — Linked friends awareness (names, unread counts, times, request kinds; never message text; switch in Messages settings); one friend-name lookup for all friend tools; signed rename events with "formerly" names for 30 days; Rename in a chat's Options. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Settings and the new windows open again](docs/MONEY.md)** — Settings, Health, Family and every window after Money open again; a test now checks every window in the page is closed. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Earlier 2.6x releases</b>: 3.64.0 back to 2.61.5</summary>
+<summary><b>Earlier 2.6x releases</b>: 3.65.0 back to 2.61.5</summary>
 
 | Release | What changed for you |
 |---|---|
+| **[3.65.0](https://github.com/farena-ai/noetrel/releases/tag/v3.65.0)** | **A meter for every subscription, stocks in dollars** — A top-bar meter for every signed-in subscription (ChatGPT, Claude, Grok, Ollama Cloud), with the reason and a usage link when a service reports nothing, and a "Show in the top bar" choice for each; the stocks ticker shows the change as percent, dollars or both. |
 | **[3.64.0](https://github.com/farena-ai/noetrel/releases/tag/v3.64.0)** | **A thinking switch next to the model** — A thinking switch beside the model chip (Quick, Balanced, Thorough, Max where a model has it), hidden for models without a control, with a cost note; every service now gets the level in its own way, including OpenAI and xAI keys. |
 | **[3.63.0](https://github.com/farena-ai/noetrel/releases/tag/v3.63.0)** | **Tickers and subscription meters** — Optional news, stocks and sports tickers (free sources, off until you turn them on, favorite teams highlighted, speed per ticker); a meter per signed-in subscription in the top bar showing what is left (Claude, ChatGPT, Ollama Cloud where they report it). |
 | **[3.62.0](https://github.com/farena-ai/noetrel/releases/tag/v3.62.0)** | **The harness is now Noetrel** — The product is Noetrel (name, icon and words, the app called "it" everywhere); a new install names the companion first; NOETREL_* settings, the noetrel command and the image ghcr.io/farena-ai/noetrel next to the old names; releases from github.com/farena-ai/noetrel; a notebook run that didn't happen is never reported as run. |

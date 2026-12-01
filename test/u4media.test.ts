@@ -17,7 +17,9 @@ import { editWorkflow, mediaAskProblem, mediaCaps, MediaStudio, readModelList, r
 import { createMediaTools } from '../src/tools/media.ts';
 import { measure } from '../src/documents/images.ts';
 import type { Tool, ToolContext } from '../src/tools/types.ts';
+import { MEMBER_ROUTES, memberRouteCheck } from '../src/household.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
 
 // comfyui-mcp@0.52.206 list_local_models (shape recorded from its source; names made up here).
 const MODELS = [
@@ -332,7 +334,9 @@ test('u4media: chat tools — "remove the person on the left" and "make it 4k"; 
 test('u4media: wiring — owner-only routes, kid allowlist untouched, strings and doc', () => {
   const src = (p: string) => readFileSync(join(ROOT, p), 'utf8');
   assert.ok(!/picture_edit|video_make/.test(src('src/family.ts')), 'not in KID_TOOLS');
-  assert.ok(!/'media'/.test(src('src/household.ts').split('MEMBER_ROUTES')[1].split(']);')[0]), 'members get 403 (owner only)');
+  // T190 (D4): MEMBER_ROUTES is asked (was: the list's text); the member-space route answer is in the next test.
+  assert.equal(MEMBER_ROUTES.has('media'), false, 'members get 403 (owner only)');
+  assert.equal(memberRouteCheck({ status: 'active', limits: { voice: true, pictures: true } } as never, 'GET', ['media'])?.status, 403);
   assert.match(src('src/server.ts'), /createMediaRoutes/);
   assert.match(src('src/main.ts'), /createMediaTools/);
   assert.match(src('web/index.html'), /id="mx-editor"/);
@@ -340,4 +344,11 @@ test('u4media: wiring — owner-only routes, kid allowlist untouched, strings an
   assert.match(src('docs/PICTURES.md'), /Editing pictures and short video/);
   // The history reader also finds clips (own workflows ending in a video file).
   assert.deepEqual(readComfyHistory(md('v/clip_00001.mp4'), /\.(?:png|jpe?g|webp|gif|mp4|webm)$/i), { state: 'done', file: 'v/clip_00001.mp4', type: 'output' });
+});
+
+test('u4media: a member space answers 403 on every media route, even with pictures allowed (T190, D4)', async (t) => {
+  const srv = await routeServer(t, { mode: 'member' });
+  for (const [method, path] of [['GET', '/media'], ['PUT', '/media/prefs'], ['POST', '/media/edit'], ['POST', '/media/video']]) {
+    assert.equal((await srv.call(path, { method, ...(method === 'GET' ? {} : { body: {} }) })).status, 403, `${method} ${path}`);
+  }
 });

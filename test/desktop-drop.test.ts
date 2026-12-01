@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 // @ts-expect-error plain browser JavaScript, no types
 import { collectDropped, dragOutData, dropText, saveUrlOk, sortDropped } from '../web/drop-files.js';
+import { LibraryStore } from '../src/library/store.ts';
+import { routeServer } from './helpers/route.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
@@ -133,7 +135,14 @@ test('save to my PC (Windows): WebView2 downloads to the chosen path, paths stay
   assert.match(main, /COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS && sarasave::pending\(\)/);
 });
 
-test('library settings: members see the size limits a drop is checked against', () => {
-  const ts = read('src', 'routes', 'library.ts');
-  assert.match(ts, /owner: !opts\.member, maxBytes, maxOtherBytes: MAX_DOC_BYTES/);
+test('library settings: members see the size limits a drop is checked against', async (t) => {
+  // T190 (D4): the route answers in a member space (was: library.ts read as text).
+  const lib = (app: { library?: unknown; store: { db: unknown }; dataDir?: string; now: () => Date }) => (app.library = new LibraryStore(app.store.db as never, app.dataDir!, () => app.now()));
+  for (const mode of ['owner', 'member'] as const) {
+    const srv = await routeServer(t, { mode, setup: lib as never });
+    const r = await srv.call('/library/settings');
+    assert.equal(r.status, 200, mode);
+    assert.equal(r.json.owner, mode === 'owner', mode);
+    assert.ok(Number(r.json.maxBytes) > 0 && Number(r.json.maxOtherBytes) > 0, `${mode}: both limits are there`);
+  }
 });

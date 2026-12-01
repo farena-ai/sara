@@ -1648,6 +1648,9 @@
   "Her voice on OpenAI live calls (Marin and Cedar sound most natural). Press Hear a sample to listen first. It can't change in the middle of a call.": [
    "elle"
   ],
+  "Her voice sounds glad, then softer, and no tag in brackets is ever read aloud.": [
+   "joyeuse"
+  ],
   "Hey Sara needs the app’s own sign-in on this device.": [
    "elle"
   ],
@@ -2071,6 +2074,9 @@
   "Her voice on OpenAI live calls (Marin and Cedar sound most natural). Press Hear a sample to listen first. It can't change in the middle of a call.": [
    "llamada"
   ],
+  "Her voice sounds glad, then softer, and no tag in brackets is ever read aloud.": [
+   "contenta"
+  ],
   "How easily she wakes": [
    "despierta"
   ],
@@ -2299,6 +2305,9 @@
   ],
   "Small web apps she built for you and kept: a tracker, a list, a game. Each keeps its versions (Undo any change) and its own saved data, runs sandboxed on this server, and can be shared by link.": [
    "lista"
+  ],
+  "Start a call and tell her some good news, then something sad.": [
+   "llamada"
   ],
   "Talk to her in Element or any Matrix app, through a Matrix account of her own. Free, about 15 minutes, once.": [
    "sola"
@@ -2677,6 +2686,9 @@
   ],
   "Signal texts a code to her number. If it says a captcha is needed, solve it on the captcha page, copy the link it gives and add --captcha and that link to this command.": [
    "ela"
+  ],
+  "Start a call and tell her some good news, then something sad.": [
+   "chamada"
   ],
   "Talk to her on an Echo or any Alexa device through your own Alexa skill. It stays private to your Amazon account (development mode). The owner sets it up once; then each person links their Alexa with a code.": [
    "ela"
@@ -3104,6 +3116,9 @@
    "sola"
   ],
   "She writes one short script that calls several tools at once and gets back only the result. Every call in it still asks you or is refused exactly as you set here. The script can't reach the internet or your files.": [
+   "chiamata"
+  ],
+  "Start a call and tell her some good news, then something sad.": [
    "chiamata"
   ],
   "Talk to her in Element or any Matrix app, through a Matrix account of her own. Free, about 15 minutes, once.": [

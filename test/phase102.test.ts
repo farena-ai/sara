@@ -169,6 +169,8 @@ test('Standard Webhooks: several signatures with a whsec_ secret pass; an old ti
 });
 
 test('constant-time compare is used for every secret (code check)', () => {
+  // Kept as a source check (T190, D4): a constant-time compare can't be told apart from === by running it
+  // (the timing difference is far below what a test can measure reliably on a shared machine).
   const src = readFileSync(join(ROOT, 'src', 'webhook-verify.ts'), 'utf8');
   assert.match(src, /timingSafeEqual/);
   // Every verifier compares through safeEqual; no signature or token is compared with === / !==.

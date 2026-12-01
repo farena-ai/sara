@@ -23,6 +23,7 @@ import { isAbsolute, join, relative, sep } from 'node:path';
 import type { AppContext, ChatEvent, TurnHooks } from '../chat.ts';
 import { resolveChain } from '../chat.ts';
 import { isCloudModelName } from '../model-names.ts';
+import { noteSchemaRefused, schemaRefusal, schemaRefusedBefore } from '../judge-schema.ts';
 import { privateLocalOn } from '../net-guard.ts';
 import type { ChatMessage, Provider } from '../providers/types.ts';
 import { filesNamed, RunRecorder } from '../runs.ts';
@@ -117,12 +118,23 @@ export async function askModel(chain: { provider: Provider; model: string }[], m
   let lastErr: unknown;
   for (const { provider, model } of chain) {
     let out = '';
+    const read = async (shape: boolean) => {
+      for await (const ev of provider.stream({ model, messages, temperature: 0.1, maxTokens, reasoning: 'none', signal, ...(shape && json ? { json } : {}) })) {
+        if (ev.type === 'text') out += ev.text;
+        if (out.length > maxTokens * 8) break;
+      }
+    };
     try {
       // S2: `json` = the shape the answer must have, where the provider can hold the model to it
       // (Claude on a key, Ollama); elsewhere the prompt asks for it and jsonIn() reads what comes.
-      for await (const ev of provider.stream({ model, messages, temperature: 0.1, maxTokens, reasoning: 'none', signal, ...(json ? { json } : {}) })) {
-        if (ev.type === 'text') out += ev.text;
-        if (out.length > maxTokens * 8) break;
+      // T188: a model that refuses the shape is asked once more without it (and not sent it again).
+      const shape = Boolean(json) && !schemaRefusedBefore(provider.config.id, model);
+      try {
+        await read(shape);
+      } catch (err) {
+        if (!shape || out || signal.aborted || !schemaRefusal(err)) throw err;
+        noteSchemaRefused(provider.config.id, model, err);
+        await read(false);
       }
       return { text: out, model: `${provider.config.label} · ${model}` };
     } catch (err) {

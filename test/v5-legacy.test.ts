@@ -254,8 +254,15 @@ test('V5.3 routes: setting it up needs owner proof; the view never shows the tok
 test('V5.3 routes: members, the demo and other apps keys are refused', async () => {
   const anon = await req('/api/data-rights/legacy', { bearer: null });
   assert.equal(anon.status, 401);
-  const src = readFileSync(join(ROOT, 'src', 'server.ts'), 'utf8');
-  assert.match(src, /DEVICE_TOKEN_DENIED = new Set\([^)]*'data-rights'/, 'API keys never reach the data-rights family');
+  // T190 (D4): an app's device code and an API key are refused by the server (was: the list read as text).
+  for (const kind of [undefined, 'api'] as const) {
+    const key = auth.createDeviceToken('Test app', kind).token;
+    for (const [method, body] of [['GET', undefined], ['PUT', { waitDays: 7 }]] as const) {
+      const r = await req('/api/data-rights/legacy', { method, body, bearer: key });
+      // A device code: 403 (this family is on the device list); an API key never works on /api at all: 401.
+      assert.equal(r.status, kind ? 401 : 403, `${kind ?? 'device'} ${method}: API keys never reach the data-rights family`);
+    }
+  }
 });
 
 test('V5.3 public page: closed reveals nothing; wrong tokens are limited', async () => {

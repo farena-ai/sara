@@ -12,7 +12,7 @@ import { OwnerAuth } from '../src/auth.ts';
 import { cleanScope } from '../src/device-flow.ts';
 import { askMessage, cleanPage, extOrigin, fillPlanFor, pageMarkdown, PAGE_MAX } from '../src/extension.ts';
 import { childRouteCheck } from '../src/family.ts';
-import { memberRouteCheck } from '../src/household.ts';
+import { MEMBER_ROUTES, memberRouteCheck } from '../src/household.ts';
 import { LibraryStore } from '../src/library/store.ts';
 import { myDetailsFor } from '../src/my-details.ts';
 import { setPrivateLocal } from '../src/net-guard.ts';
@@ -70,7 +70,8 @@ test('kid spaces and members: kids never get the extension; members use it in th
   const rec = { status: 'active', limits: { voice: true, pictures: true } } as never;
   assert.equal(memberRouteCheck(rec, 'POST', ['ext', 'ask']), undefined);
   assert.equal(memberRouteCheck(rec, 'PUT', ['extension']), undefined);
-  assert.match(read('src', 'household.ts'), /'ext', 'extension'/);
+  // T190 (D4): MEMBER_ROUTES asked (was: household.ts read as text); the two calls above are the member answers.
+  assert.ok(MEMBER_ROUTES.has('ext') && MEMBER_ROUTES.has('extension'));
 });
 
 // ------------------------------------------------------------------ over HTTP

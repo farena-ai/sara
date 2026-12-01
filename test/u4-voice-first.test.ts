@@ -12,6 +12,7 @@ import { voiceAnswer } from '../src/car-errands.ts';
 import { phoneMayApprove, voiceMayApprove, VOICE_NEVER_TOOL } from '../src/phone-actions.ts';
 import { cleanTalk, talkNote, TALK_DEFAULTS } from '../src/talk.ts';
 import { wakeView } from '../src/wake.ts';
+import { turnRig } from './helpers/turn-tools.ts';
 
 registerHooks({ resolve: (spec, ctx, next) => (spec === './identity.js' ? next(new URL('../src/identity.ts', import.meta.url).href, ctx) : next(spec, ctx)) });
 // @ts-expect-error plain browser JavaScript, no types
@@ -237,7 +238,7 @@ test('wiring: the button, the dialog, the talk flag, the hooks and the settings'
   const server = read('src/server.ts');
   assert.equal((server.match(/body\.talk === true \? \{ talk: true \}/g) ?? []).length, 2);
   assert.match(read('src/chat.ts'), /opts\.talk && !opts\.car/);
-  assert.match(read('src/chat.ts'), /if \(opts\.talk\) callThink = 'none';/, 'talk turns skip private thinking (latency)');
+  // (talk turns skip private thinking: a real turn in the next test, T190 D4)
   const tips = JSON.parse(read('web/tips.json'));
   for (const id of ['talk-fillers', 'talk-voice-ok', 'talk-goodbye']) assert.ok(tips[id] ?? tips.ids?.[id] ?? html.includes(`id="${id}"`), id);
 });
@@ -277,4 +278,13 @@ test('POST /api/talk/answer: the voice rule, the talk pref and a member whose vo
   const kid = await rig({ voice: false });
   const c2 = kid.app.store.createConversation({ title: 'talk' });
   assert.equal((await kid.post({ conversationId: c2.id, approved: true })).status, 403, 'voice off for this member');
+});
+
+test('talk turns skip private thinking (latency): the model is asked with reasoning none (T190, D4)', async (t) => {
+  // Was: chat.ts read as text for `if (opts.talk) callThink = 'none'`.
+  const r = turnRig(t, [], (app) => app.settings.update({ providers: [{ id: 'loc', label: 'Cloud', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:9/v1' }] } as never));
+  await r.offered({}, {}, 'what is two plus two');
+  assert.notEqual(r.app.requests.at(-1)?.reasoning, 'none', 'a typed turn leaves it to the model');
+  await r.offered({}, { talk: true }, 'what is two plus two');
+  assert.equal(r.app.requests.at(-1)?.reasoning, 'none');
 });

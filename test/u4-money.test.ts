@@ -11,6 +11,8 @@ import { askAllowed, askEverything, ASK_SOURCES } from '../src/ask-everything.ts
 import { FEEDS } from '../src/destinations.ts';
 import { childRouteCheck } from '../src/family.ts';
 import { MEMBER_ROUTES } from '../src/household.ts';
+import { routeServer } from './helpers/route.ts';
+import { auditedBy } from './helpers/route-guards.ts';
 import { readTransactions, transactionsFromQif, MappingNeeded } from '../src/money/parse.ts';
 import { moneyStore } from '../src/money/store.ts';
 import { addBalance, billsDue, budgetAlerts, budgetStatus, cancelLink, importFile, moneyOverview, netWorth, observeMoneyMail, priceChanges, setPrefs, prefsOf, removeBalance, suggestCategories, trends } from '../src/money/hub.ts';
@@ -202,12 +204,22 @@ test('Ask about anything: source money finds merchants and amounts; members isol
   assert.ok(askAllowed(member).skipped.some((x) => x.source === 'money'));
 });
 
-test('routes: members get their own Money, kids are refused, money is audited; the page says tracking only', () => {
+test('routes: money and goal-plan changes are served and audited (one row each, never a read)', async (t) => {
+  // T190 (D4): asks the server (was: createMoneyRoutes and the AUDITED list read out of server.ts as text).
+  const srv = await routeServer(t);
+  const page = await auditedBy(() => srv.call('/money'));
+  assert.equal(page.result.status, 200, JSON.stringify(page.result.json));
+  assert.deepEqual(page.actions, [], 'a read writes no row');
+  const limit = await auditedBy(() => srv.call('/money/limits', { method: 'PUT', body: { category: 'Groceries', amount: 300 } }));
+  assert.equal(limit.result.status, 200, JSON.stringify(limit.result.json));
+  assert.deepEqual(limit.actions, ['money.change'], 'money changes get an audit row');
+  const goal = await auditedBy(() => srv.call('/goal-plans', { method: 'POST', body: { title: 'Run a 10k' } }));
+  assert.deepEqual(goal.actions, ['goal-plans.do'], `goal plans too (${goal.result.status})`);
+});
+
+test('routes: members get their own Money, kids are refused; the page says tracking only', () => {
   assert.ok(MEMBER_ROUTES.has('money'));
   assert.equal(childRouteCheck('k1', { child: true } as never, 'GET', ['money'])?.status, 403);
-  const server = readFileSync(join(root, 'src', 'server.ts'), 'utf8');
-  assert.match(server, /createMoneyRoutes/);
-  assert.match(server, /'goal-plans', 'money'/, 'money changes get an audit row');
   const html = readFileSync(join(root, 'web', 'index.html'), 'utf8');
   assert.match(html, /<dialog id="money"/);
   assert.match(html, /data-dest="money"/);

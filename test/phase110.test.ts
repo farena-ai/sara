@@ -30,6 +30,7 @@ import { loadRoomSet, runRoomEvals, scoreRooms } from '../src/room-evals.ts';
 import { createSaraServer } from '../src/server.ts';
 import { tipCoverage } from '../scripts/tip-coverage.ts';
 import { listen, makeApp, readBody, ROOT, tempDir, text, type TestApp } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
 
 const LOCAL: ProviderConfig = { id: 'l', label: 'Local', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:11434/v1', local: true, defaultModel: 'local-m' };
 const T0 = new Date('2026-10-28T15:00:00Z');
@@ -626,12 +627,21 @@ test('Forget this room deletes exactly the listed rows and documents and nothing
   assert.equal(forgetPlan(app, 99999), undefined);
 });
 
-test('household: a member space has no rooms, no rooms routes and no archives (403 ownerOnly)', () => {
+test('household: a member space has no rooms, no rooms routes and no archives (403 ownerOnly)', async (t) => {
   const rec = { status: 'active', limits: { voice: true, pictures: true } } as never;
   for (const [m, p] of [['GET', ['rooms']], ['PUT', ['rooms', '1']], ['POST', ['rooms', '1', 'forget']], ['GET', ['rooms', '1', 'now']]] as const) assert.equal(memberRouteCheck(rec, m, [...p])?.status, 403, p.join('/'));
   assert.equal(memberRouteCheck(rec, 'GET', ['library', 'archives']), undefined, 'the library family is theirs…');
-  const routes = readFileSync(join(ROOT, 'src', 'routes', 'library.ts'), 'utf8');
-  assert.match(routes, /archivesAllowed[\s\S]*opts\.demo \|\| opts\.member/, '…but the archives answer 403 in a member space and the demo');
+  // T190 (D4): the real routes answer (was: library.ts read as text).
+  const lib = (app: TestApp) => (app.library = new LibraryStore(app.store.db, app.dataDir!, () => app.now()));
+  const owner = await routeServer(t, { setup: lib });
+  assert.equal((await owner.call('/library/archives')).status, 200, 'the owner has the Archives');
+  for (const mode of ['member', 'demo'] as const) {
+    const srv = await routeServer(t, { mode, setup: lib });
+    for (const [method, path] of [['GET', '/library/archives'], ['GET', '/library/archives?q=week'], ['POST', '/library/archives/rename']]) {
+      const r = await srv.call(path, { method, ...(method === 'POST' ? { body: { from: 'x' } } : {}) });
+      assert.equal(r.status, 403, `${mode} ${method} ${path}: …but the archives answer 403 in a member space and the demo`);
+    }
+  }
 });
 
 // ------------------------------------------------------------------ UI static checks, evals

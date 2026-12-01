@@ -1,5 +1,6 @@
 // Sara web client (no build step).
 import { Call, Mic, Speaker } from './voice.js';
+import { RoomCall } from './room-call.js';
 import { carAnswer, carCommand, carOn, initCarMode, setCar, touchCar } from './car-mode.js';
 import { LiveCall } from './live.js';
 import { VideoCallView } from './video-call.js';
@@ -3144,6 +3145,8 @@ async function send(text, extra = {}) {
   const car = carOn() ? (touchCar(), { car: true }) : {};
   const body = { content: text, ...(photos.length ? { images: photos } : {}), ...(docs.length ? { docs: docs.map((d) => d.id) } : {}), ...frame, ...car, ...(extra.plan === 'first' || extra.plan === 'go' ? { plan: extra.plan } : {}) };
   if (talkOn()) body.talk = true;
+  // C19 (T186): a call in a group chat: the companions answer one at a time, each spoken before the next.
+  if (voice.room?.active && voice.room.convId === state.currentId && isGroup(state.conv)) body.voice = true;
   if (videoView.active && voice.call?.active) videoView.you(text, true);
   return runStream(`/conversations/${state.currentId}/messages`, body, userBubble);
 }
@@ -3390,6 +3393,8 @@ async function runStream(path, body, userBubble) {
         if (!dataLine) continue;
         const ev = JSON.parse(dataLine.slice(6));
         talkEvent(ev);
+        // C19 (T186): on a call in this group chat: whose reply comes, and "spoken" after each one.
+        if (voice.room && voice.room.convId === turnConv) voice.room.event(ev);
         if (ev.type === 'speaker') {
           if (voiceOn()) speaker.flush();
           endReply();
@@ -4826,7 +4831,17 @@ async function saveTools() {
 // ---------- conversation settings ----------
 /** Security review: live calls go through a cloud voice service, so private conversations show no call button. */
 function syncCallButton() {
-  $('#call').hidden = !voice.callShown || (voice.live && Boolean(state.conv?.private));
+  // C19 (T186): a voice room ends when its group chat is no longer the one open.
+  if (voice.room && voice.room.convId !== state.currentId) endRoomCall();
+  const group = isGroup(state.conv);
+  $('#call').hidden = group ? !voice.roomOk : !voice.callShown || (voice.live && Boolean(state.conv?.private));
+  if (group) {
+    voice.soloTitle ??= $('#call').title;
+    $('#call').title = t('Call the group: talk, and they answer out loud one at a time');
+  } else if (voice.soloTitle) {
+    $('#call').title = voice.soloTitle;
+    voice.soloTitle = null;
+  }
   // Phase 69: a video call is the same call with her picture full size (not in group chats: CSS).
   $('#video-call-btn').hidden = $('#call').hidden || voice.webMic === false;
 }
@@ -5709,14 +5724,16 @@ const speaker = new Speaker(async (text, who, lang, local) => {
   // Phase 66: a group chat line goes to its companion's own voice (her settings), by the companion header.
   // T152: her picture's talking mouth on: ask for the provider's mouth timing (web/viseme-track.js).
   const marks = avatarConfig().talk === true;
-  const res = await fetch('/api/voice/speak', { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-sara-companion': who } : {}) }, body: JSON.stringify({ text, ...(lang ? { lang } : {}), ...(local ? { local: true } : {}), ...(marks ? { marks: true } : {}) }) });
+  // T185: on a call her voice follows the feeling of the words (Settings → Voice → Expressive voice on calls).
+  const call = Boolean(voice.call?.active);
+  const res = await fetch('/api/voice/speak', { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-sara-companion': who } : {}) }, body: JSON.stringify({ text, ...(lang ? { lang } : {}), ...(local ? { local: true } : {}), ...(marks ? { marks: true } : {}), ...(call ? { call: true } : {}) }) });
   if (!res.ok) return null;
   const blob = await res.blob();
   const timed = marks ? decodeMarks(res.headers.get('x-voice-marks')) : null;
   if (timed) blob.marks = timed;
   return blob;
 });
-const voiceOn = () => localStorage.getItem('sara.speak') === '1' || Boolean(voice.call?.active) || talkOn();
+const voiceOn = () => localStorage.getItem('sara.speak') === '1' || Boolean(voice.call?.active) || Boolean(voice.room?.active) || talkOn();
 
 /** 3.3.0: the first tap on the mic before her voice is set up: one plain offer in the chat. */
 function offerVoiceSetup() {
@@ -5764,6 +5781,8 @@ async function initVoice() {
   const engineName = live.engine === 'openai' ? 'OpenAI' : 'Grok voice';
   voice.callShown = (micOk && (voice.live || (canHear && canSpeak))) || (voice.nativeCalls && voice.live);
   voice.webMic = micOk;
+  // C19 (T186): a call in a group chat is always the classic kind: her hearing and each companion's own voice.
+  voice.roomOk = micOk && canHear && canSpeak;
   syncCallButton();
   // U4.24: Talk with Sara needs hearing and her voice in this page (web/talk.js).
   syncTalkButton(micOk && canHear && canSpeak);
@@ -6179,6 +6198,9 @@ $('#call-classic').addEventListener('click', () => void switchToClassic());
 $('#vc-classic').addEventListener('click', () => void switchToClassic());
 
 $('#call').addEventListener('click', async () => {
+  // C19 (T186): a call in a group chat is a voice room.
+  if (voice.room) return endRoomCall();
+  if (isGroup(state.conv) && !voice.liveCall && !voice.call?.active) return startRoomCall();
   if (voice.liveCall) {
     callApprovals.ended();
     toolsFallback(false);
@@ -6208,6 +6230,87 @@ $('#call').addEventListener('click', async () => {
   }
   await startClassicCall(false);
 });
+
+/**
+ * C19 (T186): a voice room: a hands-free call in a group chat (web/room-call.js). Your words go to the
+ * room as a line; each companion who answers (the room's own turn rules) is spoken in her own voice,
+ * one at a time; talking over whoever speaks stops her and the round.
+ */
+async function startRoomCall() {
+  const convId = state.currentId;
+  if (!convId) return;
+  const stopRound = () => api(`/conversations/${convId}/stop`, { method: 'POST', body: {} }).catch(() => {});
+  const room = new RoomCall({
+    mic: new Mic(),
+    speaker,
+    transcribe,
+    send: async (text) => {
+      // Words while a card waits never answer it; they interrupt, which cancels it.
+      callApprovals.heard();
+      if (state.streaming) await stopRound();
+      while (state.streaming) await new Promise((r) => setTimeout(r, 100));
+      if (voice.room === room && state.currentId === convId) await send(text);
+    },
+    stop: () => {
+      callApprovals.heard();
+      return stopRound();
+    },
+    spoken: () => api(`/conversations/${convId}/spoken`, { method: 'POST', body: {} }).catch(() => {}),
+    onChange: (s) => showRoomCall(s),
+  });
+  room.convId = convId;
+  room.endRound = stopRound;
+  voice.room = room;
+  try {
+    await room.start();
+  } catch (err) {
+    voice.room = null;
+    append(bubble('error', t('Microphone: {message}', { message: err.message })));
+    return;
+  }
+  const members = (state.conv?.group?.members ?? []).filter((m) => !m.gone);
+  $('#call-room').replaceChildren(
+    ...members.map((m) => {
+      const li = el('li', `call-room-member spk-${Number(m.color) % 4}`);
+      li.dataset.member = m.id;
+      const img = el('img', 'spk-face');
+      img.src = faceUrl(m.id);
+      img.alt = '';
+      li.append(img, el('span', 'spk-name', m.name));
+      return li;
+    }),
+  );
+  $('#call-room').hidden = false;
+  $('#call-panel').classList.add('room-call');
+  $('#call').classList.add('active');
+  showCallPanel(true);
+  showRoomCall(room.state);
+}
+/** The room call screen: whose voice you hear (ringed), who is answering, or what the call is doing. */
+function showRoomCall(s) {
+  const name = (id) => state.conv?.group?.members?.find((m) => m.id === id)?.name ?? '';
+  for (const li of $('#call-room').children) {
+    li.classList.toggle('speaking', li.dataset.member === s.speaking);
+    li.classList.toggle('writing', li.dataset.member === s.writing?.id && li.dataset.member !== s.speaking);
+  }
+  if (s.phase === 'off') return;
+  $('#call-status').textContent = s.speaking && name(s.speaking) ? t('{name} is speaking', { name: name(s.speaking) }) : s.phase !== 'hearing' && s.writing ? t('{name} is answering…', { name: s.writing.name }) : t(CALL_STATUS[s.phase] ?? '');
+}
+function endRoomCall() {
+  const room = voice.room;
+  if (!room) return;
+  voice.room = null;
+  callApprovals.ended();
+  room.stop();
+  // Hanging up ends the round too: nobody goes on talking to an empty room.
+  void room.endRound();
+  $('#call-room').hidden = true;
+  $('#call-room').replaceChildren();
+  $('#call-panel').classList.remove('room-call');
+  $('#call').classList.remove('active');
+  showCallPanel(false);
+  setActivity(null);
+}
 
 /** A classic (hands-free) call: her voice and hearing from Settings → Voice; Phase 69: optionally as a video call. */
 async function startClassicCall(video) {
@@ -6268,6 +6371,7 @@ async function loadVoice() {
   $('#v-expressive').value = v.expressive ?? 'subtle';
   $('#v-tone').value = v.tone ?? 'natural';
   $('#v-mood').checked = v.followMood !== false;
+  $('#v-call-mood').checked = d.expressiveCalls === true;
   $('#talk-fillers').checked = v.talk?.fillers !== false;
   $('#talk-voice-ok').checked = v.talk?.approveByVoice !== false;
   $('#talk-goodbye').checked = v.talk?.goodbye !== false;
@@ -6454,6 +6558,7 @@ async function saveVoice() {
     expressive: $('#v-expressive').value,
     tone: $('#v-tone').value,
     followMood: $('#v-mood').checked,
+    expressiveCalls: $('#v-call-mood').checked,
     talk: { fillers: $('#talk-fillers').checked, approveByVoice: $('#talk-voice-ok').checked, goodbye: $('#talk-goodbye').checked, keepLoaded: Number($('#talk-keep').value), hearing: $('#talk-hearing').value },
     openai: { baseUrl: $('#v-oa-url').value.trim(), sttModel: $('#v-oa-stt').value.trim(), ttsModel: $('#v-oa-tts').value.trim(), ttsVoice: $('#v-oa-voice').value.trim() },
     elevenlabs: { voiceId: $('#v-el-voice').value.trim(), model: $('#v-el-model').value.trim() },

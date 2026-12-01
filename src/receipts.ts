@@ -866,6 +866,18 @@ When the steps the assistant really took are listed, it also does not count when
 "sure" is "high" only when you are certain it claims a new action in this reply that no listed step did; otherwise "low".
 Reply with JSON only: {"answer": "yes" or "no", "sure": "high" or "low", "evidence": "<if yes, the words of the sentence that say it, copied exactly>"}`;
 
+/** T188: the judge's answer as a JSON Schema (sent where the service holds it; the prompt asks for the same). */
+export const CLAIM_VERDICT_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    answer: { type: 'string', enum: ['yes', 'no'] },
+    sure: { type: 'string', enum: ['high', 'low'] },
+    evidence: { type: 'string' },
+  },
+  required: ['answer', 'sure', 'evidence'],
+  additionalProperties: false,
+};
+
 /** T93: what the judge sees besides the sentence: the owner's message and the steps of this chat. */
 export interface JudgeContext {
   reply: string;

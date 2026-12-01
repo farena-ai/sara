@@ -19,6 +19,7 @@ import { dueCallsOnTick } from './helpers/reminder-tick.ts';
 import { buildSystemPrompt } from '../src/persona.ts';
 import { TILES } from '../src/today-layout.ts';
 import { routeServer } from './helpers/route.ts';
+import { timersLeftBy } from './helpers/timers.ts';
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
@@ -131,7 +132,7 @@ test('S3 an automation milestone is made switched off: it acts only once the per
   assert.deepEqual(r.goals.get(g.id)!.milestones[0]!.link, { kind: 'automation', id: autos[0]!.id });
 });
 
-test('S3 the tick: checks at most hourly, nudges once before a checkpoint, quiet hours hold the push', (t) => {
+test('S3 the tick: checks at most hourly, nudges once before a checkpoint, quiet hours hold the push', async (t) => {
   let quiet = false;
   const r = rig(t, { quiet: () => quiet });
   const g = r.goals.create(HOUSE, { by: 'page' });
@@ -151,7 +152,8 @@ test('S3 the tick: checks at most hourly, nudges once before a checkpoint, quiet
   r.goals.due(r.clock.now);
   assert.equal(r.pushed.length, n, 'no push in quiet hours');
   assert.ok(r.said(g.id).some((m) => /payoff letter/.test(m)));
-  assert.ok(!/setInterval/.test(readFileSync(join(ROOT, 'src', 'long-goals.ts'), 'utf8')), 'no timer of its own');
+  // T190 (D4): the timers Node holds after a due check (was: long-goals.ts read for setInterval).
+  assert.equal(await timersLeftBy(() => r.goals.due(r.clock.now)), 0, 'no timer of its own');
   { // T183: the tick itself, not its source text.
     const { calls, now } = dueCallsOnTick('longGoals');
     assert.deepEqual(calls, [now], 'long goals rides the reminder tick');

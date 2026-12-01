@@ -12,6 +12,7 @@ import { createSaraServer } from '../src/server.ts';
 import { TeamRuns } from '../src/team-runs.ts';
 import type { Tool } from '../src/tools/types.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { auditedBy } from './helpers/route-guards.ts';
 
 async function rig(t: TestContext, mode: 'owner' | 'member' | 'demo' = 'owner') {
   const { dir, cleanup } = tempDir();
@@ -46,7 +47,7 @@ async function rig(t: TestContext, mode: 'owner' | 'member' | 'demo' = 'owner') 
     const res = await fetch(base + path, { method, headers: { Origin: base, ...(token ? { authorization: ['Bearer', token].join(' ') } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     return { status: res.status, body: (await res.json().catch(() => ({}))) as any };
   }
-  return { app, api, sent };
+  return { app, api, sent, auth };
 }
 
 test('team-run routes: propose, edit, approve once, then one final OK for the email', async (t) => {
@@ -83,11 +84,17 @@ test('team-run routes: members, the demo and signed-out callers cannot use them;
     assert.equal((await api('/api/team-runs')).status, 403, mode);
     assert.equal((await api('/api/team-runs', 'POST', { goal: 'A job of some size' })).status, 403, mode);
   }
-  const { api } = await rig(t);
+  const { api, auth } = await rig(t);
   assert.equal((await api('/api/team-runs', 'GET', undefined, null)).status, 401);
-  const src = readFileSync(join(ROOT, 'src', 'server.ts'), 'utf8');
-  assert.match(/const AUDITED = new Set\(\[([^\]]+)\]\)/.exec(src)![1], /'team-runs'/);
-  assert.match(/const DEVICE_TOKEN_DENIED = new Set\(\[([^\]]+)\]\)/.exec(src)![1], /'team-runs'/);
+  // T190 (D4): asks the server (was: the AUDITED / DEVICE_TOKEN_DENIED lists read as text).
+  const made = await auditedBy(() => api('/api/team-runs', 'POST', { goal: 'A job of some size' }));
+  assert.deepEqual(made.actions, ['team-runs.do'], `one audit row (${made.result.status})`);
+  const dev = auth.createDeviceToken('Test app').token;
+  for (const [method, body] of [['GET', undefined], ['POST', { goal: 'A job of some size' }]] as const) {
+    const r = await api('/api/team-runs', method, body, dev);
+    assert.equal(r.status, 403, method);
+    assert.match(r.body.error, /device code/);
+  }
 });
 
 const web = (f: string) => readFileSync(join(ROOT, 'web', f), 'utf8');

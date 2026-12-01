@@ -759,7 +759,7 @@ export class PhoneCalls {
 
   #voice(): CallVoice {
     const sp = speechOf(this.#app);
-    return { hear: (wav) => sp.transcribe(wav), say: (text) => sp.speak(text, undefined, { phone: true }) };
+    return { hear: (wav) => sp.transcribe(wav), say: (text) => sp.speak(text, undefined, { phone: true, call: true }) };
   }
 
   /** The owner on the phone: a real turn in the call's chat (short spoken answers, approvals by voice). */

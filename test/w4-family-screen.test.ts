@@ -18,7 +18,9 @@ import { HouseholdStore, MemberPolicy } from '../src/household.ts';
 import { createSaraServer } from '../src/server.ts';
 import { SharedBoardStore } from '../src/shared-boards.ts';
 import { ToolRegistry } from '../src/tools/registry.ts';
+import { ADULT_OFF_NOTE } from '../src/safety.ts';
 import { makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
+import { turnRig } from './helpers/turn-tools.ts';
 
 const TZ = 'America/Chicago';
 const KID: ChildProfile = { band: '6-9', since: '2026-11-01T00:00:00Z', bedtime: null, minutesPerDay: 0, safeSearch: false, shopAllow: [] };
@@ -256,10 +258,22 @@ test('W4.5 kid-safe Talk: a kid talks in their own space with their limits, no t
   assert.equal((await s.screen(tok, 'POST', '/api/family-screen/talk', { person: SAM, text: 'hi' })).status, 403);
 });
 
-test('W4.5 wiring: chat honors kidSafe, main gives appOf, the public page and its strings', () => {
+test('W4.5: a kid-safe turn gets the child note and never Adult mode, even with Adult mode on (T190, D4)', async (t) => {
+  // Was: chat.ts read as text for `app.member?.child?.() ?? opts.kidSafe` and `!opts.kidSafe`.
+  const r = turnRig(t, [], (app) => app.settings.update({ adultMode: { on: true, confirmedAt: '2026-11-01T00:00:00.000Z' } } as never));
+  const system = () => String(r.app.requests.at(-1)?.messages.find((m) => m.role === 'system')?.content ?? '');
+  await r.offered({}, {}, 'hi');
+  const adult = system();
+  assert.doesNotMatch(adult, /a child \(age/);
+  await r.offered({}, { kidSafe: { band: '6-9' } as never }, 'hi');
+  const kid = system();
+  assert.match(kid, /You are talking with .*, a child \(age/);
+  assert.ok(kid.includes(ADULT_OFF_NOTE.slice(0, 60)), 'Adult mode is off for the turn');
+  assert.ok(!adult.includes(ADULT_OFF_NOTE.slice(0, 60)), 'it was on for the owner');
+});
+
+test('W4.5 wiring: main gives appOf, the public page and its strings', () => {
   const src = (p: string) => readFileSync(join(ROOT, p), 'utf8');
-  assert.match(src('src/chat.ts'), /app\.member\?\.child\?\.\(\) \?\? opts\.kidSafe/);
-  assert.match(src('src/chat.ts'), /!opts\.kidSafe/);
   assert.match(src('src/main.ts'), /appOf: \(id: string\) =>/);
   assert.match(src('src/server.ts'), /a === 'family-screen'/);
   const html = src('web/family-screen.html');

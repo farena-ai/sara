@@ -22,6 +22,7 @@ import type { Tool } from '../src/tools/types.ts';
 import { Store } from '../src/store.ts';
 import { call, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
 import { routeServer } from './helpers/route.ts';
+import { fakeTelegram } from './helpers/fake-telegram.ts';
 
 const SARA_VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const START = new Date('2026-11-01T15:00:00Z');
@@ -361,8 +362,16 @@ test('the chip and the chat-app buttons: again re-arms, forget cancels; others g
   const ex = afterTurnExtras(app, s.tg.id, 'owner-dm');
   assert.deepEqual(ex.rows[0].buttons.map((b) => b.data.replace(/\d+/, 'N')), ['wm:N:done', 'wm:N:again', 'wm:N:forget']);
   assert.equal(afterTurnExtras(app, s.tg.id, 'partner-dm').rows.length, 0);
-  const src = readFileSync(join(ROOT, 'src', 'bridges', 'telegram.ts'), 'utf8');
-  assert.match(src, /\^\(wm\|pk(?:\|cu)?\):[\s\S]{0,600}Only the owner can answer that/, 'someone else pressing it: the existing rule (Phase 123 adds cu: for /compact Undo)');
+  // T190 (D4): someone else pressing it, on a real Telegram bridge (was: telegram.ts read as text): the existing
+  // rule (Phase 123 adds cu: for /compact Undo); the owner's own press still works.
+  const fire2 = [...app.planner!.fires(r.id)].sort((a, b) => b.id - a.id)[0];
+  const tg = await fakeTelegram(t, app, 1001);
+  const was = JSON.stringify([app.planner!.reminder(r.id), app.planner!.fire(fire2.id)]);
+  for (const data of [`wm:${fire2.id}:forget`, 'pk:1:x', 'cu:1']) assert.match(String(await tg.press({ from: 2002, data })), /Only the owner can answer that/, data);
+  assert.equal(JSON.stringify([app.planner!.reminder(r.id), app.planner!.fire(fire2.id)]), was, 'a stranger pressing Forget changes nothing');
+  assert.equal(await tg.press({ from: 1001, data: `wm:${fire2.id}:forget` }), 'Forgotten.');
+  assert.notEqual(JSON.stringify([app.planner!.reminder(r.id), app.planner!.fire(fire2.id)]), was, 'the owner’s press is answered');
+  // Discord's button handler needs its gateway: it keeps the text check.
   assert.match(readFileSync(join(ROOT, 'src', 'bridges', 'discord.ts'), 'utf8'), /\^\(wm\|pk(?:\|cu)?\):[\s\S]{0,600}Only the owner can answer that/);
 });
 

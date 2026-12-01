@@ -20,7 +20,9 @@ import { setSelfCode } from '../src/self-code.ts';
 import { createSaraServer } from '../src/server.ts';
 import { signSupport } from '../src/support.ts';
 import { createRemoteRepairTools } from '../src/tools/remote-repair.ts';
+import { OFFSERVER_TOOL } from '../src/chat.ts';
 import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
+import { turnRig } from './helpers/turn-tools.ts';
 
 type Node = {
   app: TestApp;
@@ -438,4 +440,15 @@ test('T5: the helper tools: remote_look asks once per pass, remote_fix_plan alwa
 test.before(() => {
   const d = tempDir();
   setAuditTrail(new AuditTrail(d.dir, { key: () => 'k', policyRev: () => 0 }));
+});
+
+test('T5 (T190 bug fix): the remote repair and help tools are never offered in a private chat, even with few tools (no lean list)', async (t) => {
+  // Before T190 only the lean list left them out, so a small turn (all tools sent) in a private chat offered them.
+  const names = ['remote_help_request', 'remote_look', 'remote_fix_plan', 'support_look', 'support_propose'];
+  const r = turnRig(t, names);
+  const open = await r.offered();
+  for (const n of names) assert.ok(open.includes(n), `${n} in an ordinary chat`);
+  const priv = await r.offered({ private: true });
+  for (const n of names) assert.ok(!priv.includes(n), `${n} off in private chats`);
+  for (const n of names) assert.equal(OFFSERVER_TOOL(n), true, n);
 });

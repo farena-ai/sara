@@ -15,6 +15,7 @@ import { LibraryStore } from '../src/library/store.ts';
 import { setPrivateLocal } from '../src/net-guard.ts';
 import { STUDY, Study, fromAnki, fromCsv, localCards, sm2, toAnki, toCsv, type StudyOptions } from '../src/study.ts';
 import { createStudyTools, takeQuizChoice } from '../src/tools/study.ts';
+import { MEMBER_ROUTES, memberRouteCheck } from '../src/household.ts';
 import { makeApp, ROOT, tempDir, text } from './helpers.ts';
 
 const TEXT = `Photosynthesis is the process plants use to turn light into chemical energy. It happens in the chloroplasts of leaf cells.
@@ -280,7 +281,9 @@ test('U4.23 wiring: kid tools, lean words, Today tile, settings section, i18n, h
   assert.match(read('web/today.js'), /td-study/);
   assert.match(read('web/index.html'), /id="lib-study-open"/);
   assert.match(read('web/index.html'), /id="sy-remind"/);
-  assert.match(read('src/household.ts'), /'study'/);
+  // T190 (D4): a member space has its own study routes (was: household.ts read as text).
+  assert.ok(MEMBER_ROUTES.has('study'));
+  assert.equal(memberRouteCheck({ status: 'active', limits: { voice: true, pictures: true } } as never, 'GET', ['study']), undefined);
   const tips = JSON.parse(read('web/tips.json'));
   for (const id of ['sy-remind', 'sy-remind-at', 'sy-new', 'sy-max']) assert.ok(tips[id] ?? tips.tips?.[id], `tip for ${id}`);
 });

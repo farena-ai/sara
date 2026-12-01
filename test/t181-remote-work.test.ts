@@ -11,7 +11,7 @@
 // 127.0.0.1 with throwaway keys when this computer has one.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, get as httpGet, type Server } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
 import { tmpdir, userInfo } from 'node:os';
@@ -37,6 +37,20 @@ import { call, makeApp, tempDir, text, type TestApp } from './helpers.ts';
 
 const SH = process.platform === 'win32' ? windowsShell().file : '/bin/sh';
 const THERE_BASE = /^\/(dev|proc|sys|run)\//.test(tmpdir()) ? '/tmp' : tmpdir();
+// The fake-tool tests put small scripts in THERE_BASE; on a server whose /tmp is mounted noexec they can't run.
+const BASE_EXECS = (() => {
+  if (process.platform === 'win32') return true;
+  try {
+    const d = mkdtempSync(join(THERE_BASE, 't181-x-'));
+    writeFileSync(join(d, 'x.sh'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    const ok = spawnSync(join(d, 'x.sh')).status === 0;
+    rmSync(d, { recursive: true, force: true });
+    return ok;
+  } catch {
+    return false;
+  }
+})();
+const execSkip = BASE_EXECS ? undefined : 'the temp folder is mounted noexec here (fake tools cannot run)';
 const SETSID = process.platform === 'linux' ? ['/usr/bin/setsid', '/bin/setsid'].find((p) => existsSync(p)) : undefined;
 const HAVE_SH = process.platform !== 'win32' || /bash\.exe$/i.test(SH);
 const posix = (p: string) => (process.platform === 'win32' ? p.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_m, d: string) => `/${d.toLowerCase()}`) : p);
@@ -319,7 +333,7 @@ test('T181: task worktrees there: a coding chat starts one, works and commits in
   assert.deepEqual(readdirSync(r.local), [], 'nothing in the folder on this computer');
 });
 
-test('T181: a machine without git says so plainly when a worktree is asked for', { skip }, async (t) => {
+test('T181: a machine without git says so plainly when a worktree is asked for', { skip: skip ?? execSkip }, async (t) => {
   const r = setup(t, { bare: true });
   const wt = new Worktrees(r.app.store.db, () => new Date(), gitRunner());
   await assert.rejects(wt.start({ conversationId: r.ctx.conversationId!, workspace: 'proj', wsDir: r.local, task: 'Anything' }), /git is not installed on test box\. Install it there/);
@@ -327,7 +341,7 @@ test('T181: a machine without git says so plainly when a worktree is asked for',
   assert.match(await shellTool.run({ command: 'pwd' }, r.ctx), /^\[exit code 0, [\d.]+s, on test box\]/);
 });
 
-test('T181: delegate_task runs the agent there (its own install), with an undo point, the changed files and its report', { skip }, async (t) => {
+test('T181: delegate_task runs the agent there (its own install), with an undo point, the changed files and its report', { skip: skip ?? execSkip }, async (t) => {
   const r = setup(t, { bare: true });
   const { app, ctx } = r;
   settings(app, { toolPermissions: { delegate_task: 'auto' } });

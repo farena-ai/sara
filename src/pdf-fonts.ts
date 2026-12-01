@@ -305,6 +305,17 @@ export const FONT_ORDER: readonly Pick[] = [
   { kind: 'text', file: /^leelawui\.ttf$/, bold: /^leelauib\.ttf$/ },
   { kind: 'text', file: /^thonburi\.tt[cf]$/ },
   { kind: 'text', file: /^(loma|garuda|norasi)\.ttf$/ },
+  // Arabic with its presentation forms (U+FB50–FDFF, U+FE70–FEFF), which the PDF writer draws joined
+  // letters with (src/rtl-text.ts). Segoe UI, Arial and Tahoma above have them (checked on Windows 11),
+  // DejaVu Sans should; these are freely licensed ones a Linux server may have instead: Noto Arabic, Amiri and
+  // Vazirmatn (SIL Open Font License 1.1), FreeSerif (GPL with the font exception), KacstOne
+  // (GPL 2). A font without the forms is passed over (`SystemFonts.findAll`).
+  { kind: 'text', file: /^(notonaskharabic|notosansarabic|notonaskharabicui|notosansarabicui)(-regular|\[wght\])\.ttf$/, bold: /^(notonaskharabic|notosansarabic)-bold\.ttf$/ },
+  { kind: 'text', file: /^amiri-regular\.ttf$/, bold: /^amiri-bold\.ttf$/ },
+  { kind: 'text', file: /^vazirmatn(-regular|\[wght\])\.ttf$/, bold: /^vazirmatn-bold\.ttf$/ },
+  { kind: 'text', file: /^freeserif\.ttf$/, bold: /^freeserifbold\.ttf$/ },
+  { kind: 'text', file: /^kacstone\.ttf$/ },
+  { kind: 'text', file: /^geezapro\.ttc$/ },
   { kind: 'text', file: /^ebrima\.ttf$/, bold: /^ebrimabd\.ttf$/ },
   { kind: 'text', file: /^gadugi\.ttf$/, bold: /^gadugib\.ttf$/ },
   { kind: 'zh', file: /^msyh\.tt[cf]$/, bold: /^msyhbd\.tt[cf]$/ },
@@ -414,6 +425,24 @@ export class SystemFonts {
         if (b && bg) return { face: b, gid: bg };
       }
       return { face: regular, gid };
+    }
+    return null;
+  }
+
+  /**
+   * The first font that has every one of these characters (its bold file when asked and it has
+   * them all too): joined Arabic letters must all come from one font, or the joins do not meet.
+   */
+  findAll(cps: readonly number[], bold = false): Face | null {
+    const all = (f: Face | null) => Boolean(f) && cps.every((cp) => f!.glyph(cp) > 0);
+    for (const p of this.#picks) {
+      const regular = faceAt(p.regular);
+      if (!regular || !all(regular)) continue;
+      if (bold && p.bold) {
+        const b = faceAt(p.bold);
+        if (b && all(b)) return b;
+      }
+      return regular;
     }
     return null;
   }

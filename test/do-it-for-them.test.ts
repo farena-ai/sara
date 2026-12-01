@@ -66,9 +66,7 @@ test('the persona and pc_devices say the do-it-for-them rule and name the hard l
   } finally {
     cleanup();
   }
-  const src = readFileSync(join(ROOT, 'src/tools/computer.ts'), 'utf8');
-  assert.match(src, /const DO_FOR_THEM = /);
-  assert.doesNotMatch(src, /This one is for the owner to do themselves/);
+  // T190 (D4): what pc_devices says, and that no tool says the old line, run in handsfree.test.ts ("do it for them").
 });
 
 test('the Windows app mirrors the rules: browser settings pages, address bar, extension Remove, Settings pages, the admin prompt', () => {

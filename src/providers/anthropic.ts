@@ -2,7 +2,7 @@
 import { moveClockToEnd } from '../time-sense.ts';
 import { sseEvents } from '../sse.ts';
 import { parseAnthropic, type ModelLimits } from '../model-context.ts';
-import { claudeExtras } from './claude-traits.ts';
+import { claudeExtras, PROGRESS_BETA, PROGRESS_CUT } from './claude-traits.ts';
 import { refuseFrom, refusedThinking } from '../thinking-levels.ts';
 import {
   errorDetail,
@@ -188,9 +188,10 @@ export class AnthropicProvider implements Provider {
     this.#apiKey = apiKey;
   }
 
-  #headers(): Record<string, string> {
+  #headers(beta?: string): Record<string, string> {
     const h: Record<string, string> = { 'content-type': 'application/json', 'anthropic-version': API_VERSION };
     if (this.#apiKey) h['x-api-key'] = this.#apiKey;
+    if (beta) h['anthropic-beta'] = beta;
     return h;
   }
 
@@ -214,18 +215,23 @@ export class AnthropicProvider implements Provider {
 
   /** Z5: after the API refused replayed thinking once, it is left out for a while (ms since epoch). */
   #noReplayUntil = 0;
+  /** T188: the API refused `display: "updates"` once: her in-between words are not asked for again. */
+  #noUpdates = false;
 
   async *stream(req: ChatRequest): AsyncIterable<StreamEvent> {
     const toolSpecs = req.tools?.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters }));
     // Z5 (src/providers/claude-traits.ts): what this model takes: no temperature on the newer ones,
     // effort in place of a thinking switch, room for thinking under a small reply limit.
-    let extras = claudeExtras(req, defaultMaxTokens(req.model), this.config.id);
+    // T188: on a long job (a turn with tools) her notes between tool calls are asked for as short
+    // progress updates (`thinking.display: "updates"`, a beta), on the models that send them.
+    const extrasNow = () => claudeExtras(req, defaultMaxTokens(req.model), this.config.id, !this.#noUpdates && !(req.strictUsage || req.maxResponseBytes !== undefined));
+    let extras = extrasNow();
     const send = (replay: boolean): Promise<Response> & { thinking?: number } => {
       const wire = toAnthropic(req.messages, replay ? req.model : undefined);
       const cached = withCacheMarks(wire.system, wire.messages, wire.stableBlocks, toolSpecs);
       const p: Promise<Response> & { thinking?: number } = reach(this.config, this.#url('/messages'), {
         method: 'POST',
-        headers: this.#headers(),
+        headers: this.#headers(extras.thinking?.type === 'adaptive' && extras.thinking.display === 'updates' ? PROGRESS_BETA : undefined),
         signal: req.signal,
         ...(req.redirect ? { redirect: req.redirect } : {}),
         body: JSON.stringify({
@@ -240,8 +246,19 @@ export class AnthropicProvider implements Provider {
       p.thinking = wire.thinking;
       return p;
     };
-    const first = send(Date.now() >= this.#noReplayUntil);
+    let first = send(Date.now() >= this.#noReplayUntil);
     let res = await first;
+    if (res.status === 400 && extras.thinking?.type === 'adaptive' && extras.thinking.display === 'updates') {
+      // T188: an account or model that will not take it: once more without, and not asked for again.
+      const said = errorDetail((await res.clone().text().catch(() => '')).slice(0, 2000));
+      if (/display|updates|beta/i.test(said)) {
+        this.#noUpdates = true;
+        console.warn(`${this.config.label} (${req.model}) would not send her words between tool calls (${said.slice(0, 160)}); left out from now on`);
+        extras = extrasNow();
+        first = send(Date.now() >= this.#noReplayUntil);
+        res = await first;
+      }
+    }
     // T133: a thinking level this model refuses (an effort word, a budget): the step runs once more at
     // the model's own level, and that level is not sent (or offered in the switch) again this session.
     const level = extras.output_config?.effort ?? (extras.thinking?.type === 'enabled' ? (req.reasoning === 'max' ? 'max' : 'high') : undefined);
@@ -249,7 +266,7 @@ export class AnthropicProvider implements Provider {
       const said = errorDetail((await res.clone().text().catch(() => '')).slice(0, 2000));
       if (refusedThinking(said) && !/signature|thinking block/i.test(said)) {
         refuseFrom(this.config.id, req.model, level, said);
-        extras = claudeExtras(req, defaultMaxTokens(req.model), this.config.id);
+        extras = extrasNow();
         res = await send(Date.now() >= this.#noReplayUntil);
       }
     }
@@ -278,6 +295,8 @@ export class AnthropicProvider implements Provider {
     const thought: Record<string, unknown>[] = [];
     let thoughtChars = 0;
     let thoughtSaid = false;
+    const updates = extras.thinking?.type === 'adaptive' && extras.thinking.display === 'updates';
+    let lastText = '';
     const sayThought = function* (model: string): Generator<StreamEvent> {
       if (thoughtSaid || !thought.length) return;
       thoughtSaid = true;
@@ -335,7 +354,10 @@ export class AnthropicProvider implements Provider {
           }
           break;
         case 'content_block_delta':
-          if (json.delta?.type === 'text_delta' && json.delta.text) yield { type: 'text', text: json.delta.text };
+          if (json.delta?.type === 'text_delta' && json.delta.text) {
+            lastText = json.delta.text;
+            yield { type: 'text', text: json.delta.text };
+          }
           else if (json.delta?.type === 'thinking_delta' || json.delta?.type === 'signature_delta') {
             const b = thinking.get(json.index ?? 0);
             if (b && json.delta.type === 'thinking_delta' && json.delta.thinking) {
@@ -362,6 +384,14 @@ export class AnthropicProvider implements Provider {
             // A block with no signature cannot be handed back (cut off mid-block): leave it out.
             if (th.type !== 'thinking' || th.signature) thought.push(th);
             else thoughtChars ||= 1;
+            // T188: under "updates" a thinking block with text is her note between tool calls: shown as
+            // her words (as the older models sent them), kept as thinking to hand back unchanged.
+            const note = updates && th.type === 'thinking' ? String(th.thinking ?? '').trim() : '';
+            if (note && note !== PROGRESS_CUT) {
+              const text = `${lastText && !/\n\s*$/.test(lastText) ? '\n\n' : ''}${note}\n\n`;
+              lastText = text;
+              yield { type: 'text', text };
+            }
           }
           const t = tools.get(json.index ?? 0);
           if (t) {

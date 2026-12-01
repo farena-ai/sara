@@ -205,17 +205,26 @@ computer Noetrel runs on**, and only the letters used are put into the file (a r
 Russian, Japanese, Korean, Hebrew and Thai came to about 60 KB on Windows 11).
 
 - **Drawn** when the computer has a font for it: Greek, Cyrillic, Armenian, Georgian, Chinese,
-  Japanese, Korean, Hebrew (right to left, numbers and Latin words in their own order), Thai, Lao,
-  Ethiopic, symbols and one-colour emoji. Text copies and searches as the letters it shows.
-- **Never drawn wrong.** Scripts whose letters join, stack or change order (Arabic, Persian, Urdu,
-  Hindi and the other Indian scripts, Tibetan, Burmese, Khmer, Mongolian, Syriac) need a shaping
+  Japanese, Korean, Hebrew, Arabic, Persian and Urdu, Thai, Lao, Ethiopic, symbols and one-colour
+  emoji. Text copies and searches as the letters it shows.
+- **Right to left** (T187, `src/rtl-text.ts`): Arabic letters are joined from the font's ready-made
+  joined shapes (Unicode presentation forms: isolated, initial, middle, final, lam-alef), so a
+  font must have those (Segoe UI, Arial, Tahoma, DejaVu Sans; on Linux also Noto Arabic, Amiri,
+  Vazirmatn, FreeSerif, KacstOne), and one font draws a whole word. Every line with Hebrew or
+  Arabic is put in order by the Unicode bidi rules (numbers and English inside keep their order,
+  brackets turn round), and a paragraph whose first letter is right to left is set against the
+  right edge. Vowel marks sit where the font puts them, without fine placement.
+- **Never drawn wrong.** Scripts whose letters join, stack or change order (Arabic letters the
+  font has no joined shapes for, Hindi and the other Indian scripts, Tibetan, Burmese, Khmer,
+  Mongolian, Syriac) need a shaping
   engine the writer does not have. That text, and text no font on the computer has, is marked
   `[…]` where it stood, and a note under the title names what is missing (*Not shown in this PDF:
   Arabic, Devanagari…*), in your language. No `?`, no boxes, no letters in the wrong shape.
 - **Which font.** A character is drawn with the first font in this order that has it. Text:
   Segoe UI, Arial, DejaVu Sans, Liberation Sans, Noto Sans, FreeSans, Tahoma, Arial Unicode, the
   macOS system font, Geneva, Sylfaen, Noto Sans Armenian/Georgian/Hebrew/Thai/Lao/Ethiopic, Arial
-  Hebrew, Leelawadee UI, Thonburi, Loma/Garuda/Norasi, Ebrima, Gadugi. Chinese: Microsoft YaHei,
+  Hebrew, Leelawadee UI, Thonburi, Loma/Garuda/Norasi, Noto Naskh/Sans Arabic, Amiri, Vazirmatn,
+  FreeSerif, KacstOne, Geeza Pro, Ebrima, Gadugi. Chinese: Microsoft YaHei,
   JhengHei, SimSun, PingFang, STHeiti, Noto Sans SC/TC, WenQuanYi, Droid Sans Fallback. Japanese:
   Yu Gothic, Meiryo, MS Gothic, Noto Sans JP, Osaka, IPA, VL Gothic, Takao. Korean: Malgun Gothic,
   Apple SD Gothic Neo, AppleGothic, Noto Sans KR, Nanum, Un, Baekmuk. Then symbols: Segoe UI
@@ -231,5 +240,7 @@ Russian, Japanese, Korean, Hebrew and Thai came to about 60 KB on Windows 11).
   enough (the font folders are looked at once per start).
 - For developers: `src/pdf-fonts.ts` (`FONT_ORDER`, `SystemFonts`, `parseFace`, `subsetFace`),
   `markdownToPdf(md, title, { lang })` in `src/doc-write.ts` (Type0 / CIDFontType2, Identity-H,
-  FlateDecode font file, ToUnicode). Tests: `test/t47-pdf-fonts.test.ts` (its own small fonts).
+  FlateDecode font file, ToUnicode), `shapeArabic`, `bidiLevels`, `reorder`, `visualLine` in
+  `src/rtl-text.ts`. Tests: `test/t47-pdf-fonts.test.ts` (its own small fonts),
+  `test/t187-rtl-text.test.ts`.
   What is left: `docs/BACKLOG.md` → "T47 C23, the PDF font".

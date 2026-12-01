@@ -15,6 +15,7 @@ import { JobManager } from '../src/jobs.ts';
 import { setPrivateLocal } from '../src/net-guard.ts';
 import { ROOT, call as toolCall, listen, makeApp, readBody, tempDir, text, type TestApp } from './helpers.ts';
 import { gmailTodayHook } from '../src/today.ts';
+import { routeServer } from './helpers/route.ts';
 
 const TZ = 'America/Chicago';
 const NOW = new Date('2026-10-30T15:00:00Z');
@@ -417,12 +418,36 @@ test('gmail organize: owner only (members and the demo never get it); other apps
   assert.equal(block.match(/createGmailOrganizeTools\(/g)?.length, 2, 'registered in the owner block only');
   // T62: another companion of the owner's gets her gated view (cGoogle: only what the owner allowed her).
   assert.match(main, /\.\.\.\(isMember \? \{\} : \{ google: cGoogle, googleAccounts: cGoogles \}\)/, 'members have no Google account at all');
-  // The Undo button's route lives under /api/google (owner-only for members, refused on the demo).
-  const routes = readFileSync(join(ROOT, 'src', 'routes', 'connections.ts'), 'utf8');
-  assert.match(routes, /if \(a === 'google'\) \{[\s\S]*?b === 'undo' && c && method === 'POST'[\s\S]*?const gm = pre \? app\.gmailExtra\?\.get\(pre\) : app\.gmail;\s+if \(!gm\) throw new HttpError\(404/);
+  // The Undo button's route under /api/google: asked for real in the next test (T190, D4).
   // Other apps (MCP) have no Gmail tools of their own; /v1 turns stop at any approval.
   const mcp = readFileSync(join(ROOT, 'src', 'mcp-server.ts'), 'utf8');
   assert.ok(!/gmail/i.test(mcp));
+});
+
+test('gmail organize: the Undo route goes back through the right account’s organizer; members and the demo are refused (T190, D4)', async (t) => {
+  // Was: connections.ts read as text for the undo branch.
+  const asked: string[] = [];
+  const organizer = (name: string) => ({ canOrganize: () => true, undoProblem: (id: string) => (asked.push(`${name} ${id}`), 'That change was already undone.') });
+  const setup = (app: TestApp) => {
+    (app as { google?: unknown }).google = {};
+    (app as { gmail?: unknown }).gmail = organizer('first');
+    (app as { gmailExtra?: unknown }).gmailExtra = new Map([['g2_', organizer('second')]]);
+  };
+  const srv = await routeServer(t, { setup });
+  for (const [id, who] of [['u1', 'first u1'], ['g2_u7', 'second g2_u7']]) {
+    const r = await srv.call(`/google/undo/${id}`, { method: 'POST', body: {} });
+    assert.equal(r.status, 409, id);
+    assert.equal(asked.at(-1), who);
+  }
+  assert.equal((await srv.call('/google/undo/g3_u1', { method: 'POST', body: {} })).status, 404, 'an account that is not there');
+  const none = await routeServer(t, { setup: (app) => void ((app as { google?: unknown }).google = {}) });
+  assert.equal((await none.call('/google/undo/u1', { method: 'POST', body: {} })).status, 404, 'no organizer: not available');
+  for (const mode of ['member', 'demo'] as const) {
+    const n = asked.length;
+    const r = await (await routeServer(t, { mode, setup })).call('/google/undo/u1', { method: 'POST', body: {} });
+    assert.ok([403, 404].includes(r.status), `${mode}: ${r.status}`);
+    assert.equal(asked.length, n, `${mode}: nothing undone`);
+  }
 });
 
 test('gmail organize: a big set runs as a background job with progress, can be stopped, and keeps an Undo card for what it did', async (t) => {

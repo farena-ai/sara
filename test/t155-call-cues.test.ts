@@ -12,7 +12,6 @@ import { cameraState, describedFrameNote, videoCallNote } from '../src/video.ts'
 import type { ProviderConfig } from '../src/providers/types.ts';
 // @ts-expect-error plain JS module shared with the browser
 import { laughIn } from '../web/call-stage-logic.js';
-// @ts-expect-error plain JS module shared with the browser
 import { CUE_WORDS, expressionFromText, frameSig, SIG_H, SIG_W, sigChanged } from '../web/video-logic.js';
 import { FakeProvider, makeApp, ROOT, tempDir, text } from './helpers.ts';
 

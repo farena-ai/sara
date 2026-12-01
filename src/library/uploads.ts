@@ -7,6 +7,7 @@
 //    reports. Unfinished uploads are removed after a day.
 import { randomBytes } from 'node:crypto';
 import { closeSync, createWriteStream, existsSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { isDiskFull } from '../plain-failures.ts';
 import { writeFileAtomic } from '../fs-util.ts';
 import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
@@ -53,18 +54,38 @@ export function diskHasRoom(dir: string, bytes: number): boolean {
 export async function bodyToFile(req: IncomingMessage, path: string, max: number, flags: 'w' | 'a' = 'w'): Promise<number> {
   if (Number(req.headers['content-length'] ?? 0) > max) throw new LibraryUploadError(413, 'Request body too large');
   const out = createWriteStream(path, { flags, mode: 0o600 });
+  // T189: a write that fails (a full disk) is an answer to this upload, never an error nobody listens to
+  // (that stopped the whole server).
+  let failed: Error | undefined;
+  out.on('error', (err) => {
+    failed ??= err;
+  });
+  const check = () => {
+    if (failed) throw isDiskFull(failed) ? new LibraryUploadError(507, 'There is not enough free disk space on the server for this file.') : failed;
+  };
   let size = 0;
   try {
     for await (const chunk of req as AsyncIterable<Buffer>) {
+      check();
       size += chunk.length;
       if (size > max) throw new LibraryUploadError(413, 'Request body too large');
-      if (!out.write(chunk)) await new Promise<void>((r) => out.once('drain', r));
+      if (!out.write(chunk)) await new Promise<void>((r) => {
+        const done = () => {
+          out.off('drain', done);
+          out.off('error', done);
+          r();
+        };
+        out.on('drain', done);
+        out.on('error', done);
+      });
     }
+    check();
+    await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())));
   } catch (err) {
     out.destroy();
-    throw err;
+    if (failed) check();
+    throw isDiskFull(err) ? new LibraryUploadError(507, 'There is not enough free disk space on the server for this file.') : err;
   }
-  await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())));
   return size;
 }
 

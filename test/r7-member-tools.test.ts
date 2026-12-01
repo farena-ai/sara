@@ -215,10 +215,19 @@ test('routes: owner reads and changes the rules; a member gets 403, even hand-ma
   assert.equal(JSON.parse(readFileSync(join(dir, 'owner', MEMBER_TOOLS_FILE), 'utf8')).members[M].families['mail-send'], 'off', 'unchanged');
 });
 
-test('computer use: a member companion never presses a payment button (browser and desktop)', () => {
-  const src = readFileSync(join(ROOT, 'src', 'tools', 'computer.ts'), 'utf8');
-  assert.equal(src.split("if (app.member && verdict.risk === 'payment') return { refuse: `Error: ${PURCHASE_REFUSAL}` };").length - 1, 2);
-  const reg = readFileSync(join(ROOT, 'src', 'tools', 'registry.ts'), 'utf8');
-  assert.match(reg, /return this\.memberClamp \? this\.memberClamp\(name, p\) : p;/);
+test('a member registry: the member rules clamp every permission, after the owner setting and the server choice', () => {
+  // T190 (D4): the registry is asked (was: registry.ts read as text). The payment refusal in computer use
+  // (browser and desktop) runs for real in handsfree.test.ts ("R7 (T190, D4)").
+  const reg = new ToolRegistry([]);
+  const ran: string[] = [];
+  reg.add(tool('mail_send', 'auto', ran));
+  reg.add(tool('recall', 'auto', ran));
+  reg.policyFor = () => 'auto';
+  assert.equal(reg.permission('mail_send', { mail_send: 'auto' }), 'auto', 'no clamp: the owner setting');
+  reg.memberClamp = (name, p) => (name === 'mail_send' ? 'never' : p === 'auto' ? 'ask' : p);
+  assert.equal(reg.permission('mail_send', { mail_send: 'auto' }), 'never');
+  assert.equal(reg.permission('recall', undefined), 'ask', 'the server choice is clamped too');
+  assert.ok(!reg.enabled({ mail_send: 'auto' }).some((t) => t.spec.name === 'mail_send'), 'a never tool is not offered');
+  // main.ts is not loadable in a test (it starts the server): the member registry's wiring stays a text check.
   assert.match(readFileSync(join(ROOT, 'src', 'main.ts'), 'utf8'), /if \(isMember\) tools\.memberClamp = memberClampFor/);
 });

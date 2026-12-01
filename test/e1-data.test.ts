@@ -15,6 +15,7 @@ import { ReminderScheduler } from '../src/reminders.ts';
 import { createAnalyzeTableTool, readTable, runQuery, tableFromGrid, toDate, toNumber } from '../src/table-query.ts';
 import { createDataTools } from '../src/tools/data.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { timersLeftBy } from './helpers/timers.ts';
 
 const FX = join(ROOT, 'test', 'fixtures', 'e1');
 const fx = (name: string) => readFileSync(join(FX, name), 'utf8');
@@ -329,8 +330,9 @@ test('e1 watches: ride the reminder tick (no timer of their own), end at "until"
   sched.tick();
   await new Promise((res) => setTimeout(res, 50));
   assert.equal(r.cards().length, 1, 'the tick started the check');
-  const src = readFileSync(join(ROOT, 'src', 'live-watch.ts'), 'utf8');
-  assert.doesNotMatch(src, /setInterval|setTimeout\(/);
+  // T190 (D4): no timer of its own: a check run, then the timers Node holds counted (was: live-watch.ts
+  // read for setInterval / setTimeout).
+  assert.equal(await timersLeftBy(() => r.w.check(r.clock.now)), 0, 'no timer of its own');
   r.clock.now = new Date('2026-11-15T00:00:00Z');
   await r.w.check(r.clock.now);
   assert.equal(r.w.list()[0].state, 'done');

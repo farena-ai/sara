@@ -117,6 +117,18 @@ function albumCard(a) {
   return b;
 }
 
+/**
+ * T190: Find over captions. Every word (two letters or more) must be in her caption, what was said with it,
+ * the place, the outfit or the day (the same rule as her own moments "find").
+ */
+export function matchMoment(m, q) {
+  const words = String(q ?? '').trim().toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return true;
+  const hay = `${m.caption ?? ''} ${m.text ?? ''} ${m.place ?? ''} ${m.outfit ?? ''} ${String(m.takenAt ?? '').slice(0, 10)}`.toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+const findText = () => $('#mo-find')?.value ?? '';
+
 function costLine(d) {
   const c = d.captioner;
   if (!c) return t('Captions wait until a model is set up (Settings → Models & usage).');
@@ -137,6 +149,13 @@ export async function loadMoments() {
   }
   st.data = d;
   void drawPhotoFolder();
+  drawMoments();
+}
+
+/** The album page from what was loaded (also on each key in Find, without asking the server again). */
+function drawMoments() {
+  const d = st.data;
+  if (!d) return;
   if (document.activeElement !== $('#mo-mode')) $('#mo-mode').value = d.settings.mode;
   $('#mo-cost').textContent = costLine(d);
   const status = [];
@@ -152,13 +171,14 @@ export async function loadMoments() {
   if (cur && !cur.auto) $('#mo-album-name').textContent = cur.name;
   // On this day: only on the "All" page.
   const byId = new Map(d.items.map((m) => [m.id, m]));
-  const otd = !st.album && d.onThisDay ? d.onThisDay.ids.map((id) => byId.get(id)).filter(Boolean) : [];
+  const finding = Boolean(findText().trim());
+  const otd = !st.album && !finding && d.onThisDay ? d.onThisDay.ids.map((id) => byId.get(id)).filter(Boolean) : [];
   $('#mo-otd').hidden = !otd.length;
   if (otd.length) {
     $('#mo-otd-title').textContent = d.onThisDay.kind === 'year' ? (d.onThisDay.years > 1 ? t('On this day, {n} years ago', { n: d.onThisDay.years }) : t('On this day, a year ago')) : t('On this day, a month ago');
     $('#mo-otd .mo-grid').replaceChildren(...otd.map((m) => tile(m, otd)));
   }
-  const items = d.items;
+  const items = d.items.filter((m) => matchMoment(m, findText()));
   let body;
   if (st.album === 'looks' || st.album === 'places') {
     // Her looks: by outfit; Places: by place.
@@ -171,7 +191,9 @@ export async function loadMoments() {
       return [el('h3', 'mo-month', k), g];
     });
   } else body = grouped(items);
-  const empty = st.album
+  const empty = finding
+    ? t('Nothing matches. Try another word.')
+    : st.album
     ? cur && !cur.auto
       ? t('This album is empty. Open a photo (⋯) to add it here.')
       : t('Nothing here yet.')
@@ -270,6 +292,7 @@ export function initMoments({ openAtMessage }) {
     return true;
   });
   autoSave($('#moments'));
+  $('#mo-find')?.addEventListener('input', () => drawMoments());
   onSave($('#moment-edit'), saveCaption);
   autoSave($('#moment-edit'));
   $('#mo-new').addEventListener('click', async () => {

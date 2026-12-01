@@ -66,6 +66,7 @@ import { cleanTags, CONVERSATION_MODES, Store, type Conversation, type Conversat
 import { titleView } from './titles.ts';
 import { clampBanter, GROUP_CHANNEL, groupRooms, isGroupChannel, MAX_MEMBERS, MIN_MEMBERS, TURN_STYLES, type GroupRoom, type TurnStyle } from './group.ts';
 import { runGroupRound, type RoundMember } from './group-round.ts';
+import { voiceRooms } from './voice-room.ts';
 import { changeMembers, MembersError } from './group-members.ts';
 import { linkablePlacesAll, linkApp, linkNotes } from './bridges/group-room.ts';
 import { ToolRegistry } from './tools/registry.ts';
@@ -83,6 +84,7 @@ import { createLibraryRoutes } from './routes/library.ts';
 import { createCodingRoutes } from './routes/coding.ts';
 import { createDeliveryRoutes } from './routes/deliveries.ts';
 import { OperationsMonitor } from './operations.ts';
+import { DISK_FULL_TEXT, failureText, isDiskFull } from './plain-failures.ts';
 import { Telemetry } from './telemetry/index.ts';
 import { readiness, serveMetrics } from './telemetry/endpoint.ts';
 import { createTelemetryRoutes } from './routes/telemetry.ts';
@@ -926,6 +928,13 @@ export function createSaraServer(opts: ServerOptions): Server {
         tap?.(ev);
         write(`event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`);
       }, opts);
+    } catch (err) {
+      // T189: a turn that threw after the stream started (a full disk while saving her words) ends with
+      // an error the app shows, not a stream that just stops. The turn already logged it (noteTurnError).
+      if (!isDiskFull(err)) console.error(err);
+      const ev: ChatEvent = { type: 'error', message: failureText(err), ...(isDiskFull(err) ? { errorClass: 'DiskFull' } : {}) };
+      tap?.(ev);
+      write(`event: error\ndata: ${JSON.stringify(ev)}\n\n`);
     } finally {
       clearInterval(heartbeat);
       if (!res.writableEnded) res.end();
@@ -973,7 +982,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     return room ? { group: roomView(room) } : {};
   };
   /** One round in a group chat, streamed like a turn (each reply starts with a `speaker` event). */
-  async function streamGroup(res: ServerResponse, conv: Conversation, content: string, photos: string[] = []): Promise<void> {
+  async function streamGroup(res: ServerResponse, conv: Conversation, content: string, photos: string[] = [], onCall = false): Promise<void> {
     const r = roomOf(conv);
     if (!r) throw new HttpError(404, 'This group chat is gone.');
     // C24: a companion who left the room keeps her copy to read, but nobody answers there.
@@ -994,7 +1003,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     try {
       // C24: photos: the viewer's copy has them already; every other member keeps a copy of her own.
       const images = photos.length ? groupPhotos(r.members, photos) : undefined;
-      for await (const ev of runGroupRound({ room: r.room, rooms: rs, members: r.members, viewerId: app.companionId ?? 'main', text: content, signal: controller.signal, ...(images ? { images } : {}) })) {
+      for await (const ev of runGroupRound({ room: r.room, rooms: rs, members: r.members, viewerId: app.companionId ?? 'main', text: content, signal: controller.signal, ...(images ? { images } : {}), ...(onCall ? { voice: voiceRooms.call(r.room.id, app.settings.get().ownerName?.trim() || 'the owner') } : {}) })) {
         if (ev.type === 'speaker') {
           turn.status = 'thinking';
           turn.detail = ev.speaker?.name ?? '';
@@ -2872,8 +2881,10 @@ export function createSaraServer(opts: ServerOptions): Server {
           const hasPhotos = Array.isArray(body.images) && body.images.length > 0;
           if (!typed && !hasPhotos) throw new HttpError(400, 'Message is empty');
           if (typed.length > 100_000) throw new HttpError(413, 'Message too long');
-          return streamGroup(res, conv, typed || '(photo)', savePhotos(body.images));
+          return streamGroup(res, conv, typed || '(photo)', savePhotos(body.images), body.voice === true);
         }
+        // C19 (T186): a voice room: the page finished speaking the newest reply, the next companion may start.
+        if (c === 'spoken' && method === 'POST' && isGroupChannel(conv.channel)) return send(res, 200, { ok: voiceRooms.heard(String(conv.channelKey)) });
         if ((c === 'retry' || c === 'continue') && method === 'POST' && isGroupChannel(conv.channel)) throw new HttpError(400, 'Regenerate, edit and continue aren’t available in group chats yet.');
         // Phase 116 (BR2 §5.10): what waits while she works, and side questions.
         if (c === 'pending' && !parts[3] && method === 'GET') {
@@ -3159,9 +3170,12 @@ export function createSaraServer(opts: ServerOptions): Server {
       // Phase 71: a member's attempt to change the owner's keys (src/household.ts memberVault) is a 403.
       // EC17: a delete refused by a legal hold (our check or the database trigger) is a 409.
       const held = isLegalHold(err);
-      const status = held ? 409 : err instanceof HttpError ? err.status : err instanceof HouseholdError ? err.status : 500;
+      // T189: a full disk is 507 with plain words (nothing was saved; it works again once there is space).
+      const full = !held && !(err instanceof HttpError) && isDiskFull(err);
+      const status = held ? 409 : err instanceof HttpError ? err.status : err instanceof HouseholdError ? err.status : full ? 507 : 500;
       if (status === 500) console.error(err);
-      if (!res.headersSent) send(res, status, { error: held ? new LegalHoldError().message : status === 500 ? en('Internal error') : (err as Error).message, ...(held ? { legalHold: true } : {}), ...(err instanceof HttpError ? err.extra : err instanceof HouseholdError ? { ownerOnly: true } : {}) });
+      else if (full) console.warn(`${method} ${(req.url ?? '').split('?')[0].split('/').slice(0, 3).join('/')}: ${(err as Error).message}`);
+      if (!res.headersSent) send(res, status, { error: held ? new LegalHoldError().message : full ? DISK_FULL_TEXT : status === 500 ? en('Internal error') : (err as Error).message, ...(held ? { legalHold: true } : {}), ...(full ? { diskFull: true } : {}), ...(err instanceof HttpError ? err.extra : err instanceof HouseholdError ? { ownerOnly: true } : {}) });
       else res.end();
     }
   });

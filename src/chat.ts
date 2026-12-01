@@ -81,6 +81,7 @@ import { SESSION_TOOLS } from './session-continuity-tools.ts';
 import { adultModeOn, type RoutePurpose, type Settings, type SettingsStore } from './settings.ts';
 import { type MemoryVectors } from './embeddings.ts';
 import { isCloudModelName } from './model-names.ts';
+import { claimAsker } from './judge-schema.ts';
 import { checkpointAllowed, checkpointSection } from './project-checkpoints.ts';
 import { SKILL_KEEP_MESSAGES } from './skill-tools.ts';
 import { skillModelStep, skillModelTurn } from './skill-model.ts';
@@ -968,15 +969,8 @@ export async function judgeUnsure(app: AppContext, reply: string, receipts: Rece
     // A private conversation never leaves the owner's hardware, not even for this check.
     if (opts.private && (!provider.config.local || isCloudModelName(model))) return [];
     if (privateLocalOn() && !onThisComputer(provider.config, model)) return [];
-    return await confirmClaims(async (system, user, signal) => {
-      let out = '';
-      const messages: ChatMessage[] = [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ];
-      for await (const ev of provider.stream({ model, messages, temperature: 0, maxTokens: 160, reasoning: 'none', signal })) if (ev.type === 'text') out += ev.text;
-      return out;
-    }, unsure, undefined, { reply, receipts, prior, userText: opts.userText, lookup: thingLookup(app) });
+    // T188: the verdict's shape goes along where the service holds it (src/judge-schema.ts).
+    return await confirmClaims(claimAsker(provider, model), unsure, undefined, { reply, receipts, prior, userText: opts.userText, lookup: thingLookup(app) });
   } catch {
     return [];
   }
@@ -1062,7 +1056,7 @@ export function visionOnThisComputer(app: AppContext, route: { providerId: strin
 /** E1: tools that reach outside for live data (now or later, for a watch): off in private chats. */
 export const LIVE_DATA_TOOL = (name: string): boolean => /^(market_quote|sports_scores|sports_schedule|sports_standings|odds_lines|watch_add|portfolio_show|team_follow|schedule_to_calendar|team_news|odds_compare)$/.test(name);
 export const OFFSERVER_TOOL = (name: string) =>
-  name === 'send_file' || name.startsWith('support_') || ['gdoc_', 'gsheet_', 'excel_', 'word_', 'slack_'].some((p) => name.startsWith(p)) || name === 'teams_post' || name === 'web_fetch' || name === 'web_search' || name === 'find_product' || name === 'stores_near' || name.startsWith('product_watch_') || name === 'delegate_task' || name === 'git_push' || name === 'list_share' || name === 'task_assign' || name === 'invoice_send' || name.startsWith('errand_') || name === 'phone_call' || LIVE_DATA_TOOL(name) || name.startsWith('home_') || name.startsWith('mcp_') || name.startsWith('gmail_') || name.startsWith('mail_') || name.startsWith('calendar_') || name.startsWith('github_') ||
+  name === 'send_file' || name.startsWith('support_') || name.startsWith('remote_') || ['gdoc_', 'gsheet_', 'excel_', 'word_', 'slack_'].some((p) => name.startsWith(p)) || name === 'teams_post' || name === 'web_fetch' || name === 'web_search' || name === 'find_product' || name === 'stores_near' || name.startsWith('product_watch_') || name === 'delegate_task' || name === 'git_push' || name === 'list_share' || name === 'task_assign' || name === 'invoice_send' || name.startsWith('errand_') || name === 'phone_call' || LIVE_DATA_TOOL(name) || name.startsWith('home_') || name.startsWith('mcp_') || name.startsWith('gmail_') || name.startsWith('mail_') || name.startsWith('calendar_') || name.startsWith('github_') ||
   name === 'records_report' || name === 'friend_time' || name === 'npm_install';
 
 /**

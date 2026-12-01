@@ -15,6 +15,7 @@ import { OwnerAuth } from '../src/auth.ts';
 import { answerFromChat, CODE_ALPHABET, DeviceApprovals, hostAllowed, initialDeviceApproval, isRemoteRequest, newCode, normCode, parseApprovalReply } from '../src/device-approval.ts';
 import { createSaraServer } from '../src/server.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { fakeTelegram } from './helpers/fake-telegram.ts';
 
 const fakeReq = (remoteAddress: string, headers: Record<string, string>) => ({ socket: { remoteAddress }, headers }) as unknown as IncomingMessage;
 
@@ -69,9 +70,28 @@ test('requests: the asking device never answers itself; 10 minutes = no; "deny" 
   assert.deepEqual(initialDeviceApproval(true), { on: false, notice: true });
 });
 
-test('the bridges answer only from the verified owner in a private chat', () => {
-  const tg = readFileSync(join(ROOT, 'src/bridges/telegram.ts'), 'utf8');
-  assert.match(tg, /isPrivate && isTelegramOwner\(cfg, msg\.from\.id\)[^\n]*answerFromChat/);
+test('the bridges answer only from the verified owner in a private chat', async (t) => {
+  // T190 (D4): a real Telegram bridge on a fake Telegram API answers (was: telegram.ts read as text).
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date() });
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+  app.settings.update({ ownerName: 'Alex', disclosureAcceptedAt: new Date().toISOString() } as never);
+  const ap = new DeviceApprovals();
+  (app as { deviceApprovals?: DeviceApprovals }).deviceApprovals = ap;
+  const tg = await fakeTelegram(t, app, 1001);
+  const req = ap.request('sign-in', { sessionId: 'new', label: 'Chrome on Windows', ip: '203.0.113.9' });
+  // Someone else in their own private chat with her, and the owner in a group: not an answer.
+  await tg.message({ chat: 2002, from: 2002, text: `approve ${req.code}` });
+  await tg.message({ chat: -500, type: 'group', from: 1001, text: `approve ${req.code}` });
+  assert.equal(ap.get(req.code)!.state, 'pending', 'only the verified owner in his private chat can approve');
+  // The owner in his private chat: approved, and told so.
+  await tg.message({ chat: 1001, from: 1001, text: `approve ${req.code.toLowerCase()}` });
+  assert.equal(ap.get(req.code)!.state, 'approved');
+  assert.ok(tg.sent.some((x) => x.method === 'sendMessage' && x.body.chat_id === 1001 && /Approved/.test(String(x.body.text))));
+  // Discord's message handler needs its gateway: it keeps the text check.
   const dc = readFileSync(join(ROOT, 'src/bridges/discord.ts'), 'utf8');
   assert.match(dc, /!guildId && isDiscordOwner\([^\n]*answerFromChat/);
 });

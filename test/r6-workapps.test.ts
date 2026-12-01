@@ -25,7 +25,10 @@ import { OwnerAuth } from '../src/auth.ts';
 import { createSaraServer } from '../src/server.ts';
 import type { Tool, ToolContext } from '../src/tools/types.ts';
 import { buildSystemPrompt } from '../src/persona.ts';
+import { MEMBER_ROUTES, memberRouteCheck } from '../src/household.ts';
+import { eligibleFor, familyOf } from '../src/lean.ts';
 import { listen, makeApp, readBody, ROOT, tempDir } from './helpers.ts';
+import { turnRig } from './helpers/turn-tools.ts';
 
 const ctx = (): ToolContext => ({ workspaceDir: '.', signal: new AbortController().signal, sandbox: { kind: 'none' } as never });
 const byName = (tools: Tool[], n: string) => {
@@ -569,19 +572,24 @@ test('R6.5 accounting exports: QuickBooks Online, Xero and generic CSV for invoi
   }
 });
 
-test('R6 wiring: tools registered, off in private chats, lean words, persona, routes, strings', () => {
+test('R6: work-app tools are off in private chats (one real turn and the lean list); teams_followed is not a Teams tool (T190, D4)', async (t) => {
+  const off = ['gdoc_read', 'gsheet_read', 'excel_read', 'word_read', 'slack_post', 'teams_post'];
+  const r = turnRig(t, [...off, 'teams_followed']);
+  const open = await r.offered();
+  for (const n of [...off, 'teams_followed']) assert.ok(open.includes(n), `${n} in an ordinary chat`);
+  const priv = await r.offered({ private: true });
+  for (const n of off) assert.ok(!priv.includes(n), `${n} off in private chats`);
+  assert.ok(priv.includes('teams_followed'), 'teams_post exactly: teams_followed (sports) stays');
+  const lean = eligibleFor(r.app, { private: true, partner: null, channel: 'web', mode: 'chat' } as never).map((x) => x.spec.name);
+  for (const n of off) assert.ok(!lean.includes(n), `lean OFF ${n}`);
+  assert.ok(lean.includes('teams_followed'));
+  for (const n of off.slice(0, 5)) assert.equal(familyOf({ spec: { name: n } } as never)?.id, 'workapps', n);
+});
+
+test('R6 wiring: tools registered, persona, routes, strings', () => {
   const main = readFileSync(join(ROOT, 'src', 'main.ts'), 'utf8');
+  // main.ts is not loadable in a test (it starts the server): its registrations stay a text check.
   for (const f of ['createGoogleWorkTools', 'createM365Tools', 'createChatAppTools', 'createAccountingTool']) assert.match(main, new RegExp(f));
-  const chat = readFileSync(join(ROOT, 'src', 'chat.ts'), 'utf8');
-  const lean = readFileSync(join(ROOT, 'src', 'lean.ts'), 'utf8');
-  // teams_post exactly: teams_followed (sports) is not a Teams tool.
-  assert.match(chat, /name === 'teams_post'/);
-  assert.match(lean, /n === 'teams_post'/);
-  for (const p of ['gdoc_', 'gsheet_', 'excel_', 'word_', 'slack_']) {
-    assert.ok(chat.includes(`'${p}'`), `OFFSERVER ${p}`);
-    assert.ok(lean.includes(`'${p}'`), `lean OFF ${p}`);
-  }
-  assert.match(lean, /workapps/);
   // T183: her instructions built (not persona.ts's text): a Work apps section names the tools she has, and
   // is left out when she has none of them.
   {
@@ -597,10 +605,10 @@ test('R6 wiring: tools registered, off in private chats, lean words, persona, ro
       cleanup();
     }
   }
-  assert.match(readFileSync(join(ROOT, 'src', 'server.ts'), 'utf8'), /\/book\//);
-  const hh = readFileSync(join(ROOT, 'src', 'household.ts'), 'utf8');
-  assert.match(hh, /'booking'/);
-  assert.match(hh, /'accounting'/);
+  // T190 (D4): a member space has its own booking and accounting routes (was: household.ts read as text);
+  // the public /book/ page is served by the real server in the booking test above (was: server.ts's text).
+  assert.ok(MEMBER_ROUTES.has('booking') && MEMBER_ROUTES.has('accounting'));
+  for (const fam of ['booking', 'accounting']) assert.equal(memberRouteCheck({ status: 'active', limits: { voice: true, pictures: true } } as never, 'GET', [fam]), undefined, fam);
   const doc = readFileSync(join(ROOT, 'docs', 'WORK_APPS.md'), 'utf8');
   for (const w of ['Docs and Sheets', 'Files.ReadWrite', 'Slack', 'booking', 'QuickBooks', 'Xero']) assert.ok(doc.includes(w), w);
 });

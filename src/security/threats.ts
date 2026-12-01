@@ -232,6 +232,38 @@ Rules:
 - A threat without a real quote or without a path is thrown away. Do not repeat the threats already listed.
 - If nothing else is wrong, answer {"threats":[]}.`;
 
+/** T188: the reviewer's answer as a JSON Schema (sent where the service holds it; the prompt asks for the same). */
+export const THREAT_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    threats: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          entry: { type: 'string' },
+          sink: { type: 'object', properties: { file: { type: 'string' }, line: { type: 'integer' }, quote: { type: 'string' } }, required: ['file', 'line', 'quote'], additionalProperties: false },
+          path: { type: 'array', items: { type: 'string' } },
+          kind: { type: 'string', enum: [...new Set([...THREAT_KINDS, 'other'])] },
+          severity: { type: 'string', enum: ['high', 'medium', 'low'] },
+          title: { type: 'string' },
+          advice: { type: 'string' },
+        },
+        required: ['entry', 'sink', 'path', 'kind', 'severity', 'title', 'advice'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['threats'],
+  additionalProperties: false,
+};
+
+/** The reviewer's threats from its answer (shaped or loose: an object with "threats", or a bare list). */
+export function threatsIn(text: string): unknown[] {
+  const j = jsonIn(text) as { threats?: unknown[] } | unknown[] | undefined;
+  return Array.isArray(j) ? j : Array.isArray((j as { threats?: unknown[] })?.threats) ? (j as { threats: unknown[] }).threats : [];
+}
+
 export class ThreatPass {
   readonly findings: FindingStore;
   readonly #app: AppContext;
@@ -381,9 +413,8 @@ export class ThreatPass {
     const room = budget - (rec.on ? rec.totals().tokens : 0) - promptTokens;
     if (room < 300) return { ran: false, findings: [], note: 'budget' };
     rec.startStep({ label: 'Review the threats' });
-    const { text, model } = await askModel(chain, [{ role: 'system', content: THREAT_REVIEW_SYSTEM }, { role: 'user', content: user }], Math.min(2000, room), signal);
-    const j = jsonIn(text) as { threats?: unknown[] } | unknown[] | undefined;
-    const raw = Array.isArray(j) ? j : Array.isArray((j as { threats?: unknown[] })?.threats) ? (j as { threats: unknown[] }).threats : [];
+    const { text, model } = await askModel(chain, [{ role: 'system', content: THREAT_REVIEW_SYSTEM }, { role: 'user', content: user }], Math.min(2000, room), signal, { schema: THREAT_SCHEMA });
+    const raw = threatsIn(text);
     const byId = new Map(a.entries.map((e) => [e.id, e]));
     const out: NewFinding[] = [];
     for (const x of raw.slice(0, 20)) {

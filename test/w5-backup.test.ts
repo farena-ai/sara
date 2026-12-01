@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { createBackup } from '../src/backup.ts';
+import { createBackup, inspectBackup } from '../src/backup.ts';
 import { CarryError, isCarry, keyFromWords, makeRecoveryKey, openCarryFile, qrTextOf, sealCarryFile, WORDS, wordsOf } from '../src/carry-key.ts';
 import { carrySheetPdf } from '../src/carry-sheet.ts';
 import { applyStagedRestore, carryDue, carryTick, listDrives, setCarryDeps } from '../src/carry.ts';
@@ -301,12 +301,28 @@ test('W5.3: wiring (one tick, boot hook, CLI key, skip lists, peer mount, scope 
   assert.ok(main.indexOf('applyStagedRestore(dataDir)') < main.indexOf('new OwnerAuth(dataDir'), 'before anything opens the data');
   assert.match(main, /carryTick\(mainApp, dataDir\)/);
   assert.match(main, /SARA_BACKUP_KEY/);
-  assert.match(readFileSync(join(ROOT, 'src', 'backup.ts'), 'utf8'), /'restore-staged'/);
-  assert.match(readFileSync(join(ROOT, 'src', 'backup.ts'), 'utf8'), /'carry-held'/);
+  // (Skip lists: a real backup in the next test; main.ts is not loadable in a test, so its boot order stays text.)
   assert.match(readFileSync(join(ROOT, 'src', 'server.ts'), 'utf8'), /\/msg\/v1\/carry\//);
   assert.match(readFileSync(join(ROOT, 'src', 'support.ts'), 'utf8'), /'carry'/);
   const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
   for (const id of ['cy-sheet', 'cy-targets', 'cy-hold', 'cy-restore']) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(readFileSync(join(ROOT, 'web', 'app.js'), 'utf8'), /carry\.js/);
   assert.ok(createBackup);
+});
+
+test('W5.3 (T190, D4): her own backup never carries a staged restore or the copies she holds for friends', (t) => {
+  // Was: backup.ts read as text for 'restore-staged' and 'carry-held'.
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  writeFileSync(join(dir, 'settings.json'), JSON.stringify({ providers: [] }));
+  mkdirSync(join(dir, 'restore-staged'), { recursive: true });
+  writeFileSync(join(dir, 'restore-staged', 'sara.db'), 'STAGED-COPY');
+  mkdirSync(join(dir, 'carry-held', 'friend-1'), { recursive: true });
+  writeFileSync(join(dir, 'carry-held', 'friend-1', 'sealed.sara-carry'), 'FRIEND-SEALED-COPY');
+  const out = join(dir, 'out.tar.gz');
+  createBackup(dir, out, { saraVersion: '9.9.9' });
+  const names = inspectBackup(out).entries.map((e) => e.path);
+  assert.ok(names.includes('settings.json'), 'her own files are in it');
+  assert.deepEqual(names.filter((n) => /^(restore-staged|carry-held)(\/|$)/.test(n)), []);
+  assert.doesNotMatch(inspectBackup(out).entries.map((e) => e.data.toString('latin1')).join(' '), /STAGED-COPY|FRIEND-SEALED-COPY/);
 });

@@ -12,6 +12,7 @@ import { complete } from './life.ts';
 import { adultModeOn } from './settings.ts';
 import { detectCrisis, disclosureDue, disclosureText, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
 import { crisisLines } from './crisis-lines.ts';
+import type { VoiceRoomCall } from './voice-room.ts';
 import { banterSpeaker, fallbackSpeaker, groupNote, guestLine, guestOf, MAX_DIRECT_REPLIES, otherLine, ownerLine, parseMentions, parseRouterAnswer, PASS_RE, planSpeakers, replyCap, ROUTER_SYSTEM, routerPrompt, type GroupGuest, type GroupRoom, type GroupRooms, type Speaker } from './group.ts';
 
 /** One member of the room for this round: her app and her copy of the conversation. */
@@ -59,7 +60,18 @@ export interface RoundOptions {
   where?: string;
   /** C24: the place allows adult content (an adult Telegram group or age-restricted Discord channel). Default: yes (the app). */
   adultRoom?: boolean;
+  /**
+   * C19 (T186): a voice room: the owner is on a hands-free call with the room. Each reply is spoken
+   * before the next companion starts, and a reply the owner talked over is kept as cut off.
+   */
+  voice?: VoiceRoomCall;
 }
+
+/**
+ * C19: a reply cut off on a call. 'steer' is the existing "cut off here" mark (src/chat.ts history,
+ * "She was saying…" in the app): her next turn knows she was interrupted.
+ */
+const CUT = 'steer';
 
 const ownerOf = (m: RoundMember) => m.app.settings.get().ownerName?.trim() || 'the owner';
 
@@ -167,10 +179,11 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     // 2026-11-28: the others' ids, for her exclusivity (src/exclusivity.ts).
     const otherIds = members.filter((x) => x !== m).map((x) => x.id);
     // C24: only the owner's own message may start a tool that needs his OK (the card goes to him).
-    const group: GroupTurn = { ownerTurn: !guest && !reacted.has(m.id) && mode !== 'banter', crisis, adult, others, otherIds, approvals: !guest && mode !== 'banter', note: groupNote({ name: m.speaker.name, owner, title: room.title, others, mode, lastSpeaker: members.find((x) => x.id === spoken.at(-1))?.speaker.name, ...(o.where ? { where: o.where } : {}), ...(guest ? { guest: guest.name } : {}) }) };
+    const group: GroupTurn = { ownerTurn: !guest && !reacted.has(m.id) && mode !== 'banter', crisis, adult, others, otherIds, approvals: !guest && mode !== 'banter', note: groupNote({ name: m.speaker.name, owner, title: room.title, others, mode, lastSpeaker: members.find((x) => x.id === spoken.at(-1))?.speaker.name, ...(o.where ? { where: o.where } : {}), ...(guest ? { guest: guest.name } : {}) }) + (o.voice ? ` ${o.voice.note}` : '') };
     const extra: TurnOptions = { group, ...(guest ? { noTools: true, partnerAuthor: { platform: guest.platform, id: guest.id, name: guest.name } } : {}) };
     reacted.add(m.id);
     yield { type: 'speaker', speaker: m.speaker };
+    const before = m.app.store.messagesPage(m.convId, { limit: 1 }).messages.at(-1)?.id ?? 0;
     let doneId = 0;
     for await (const ev of runTurn(m.app, m.convId, text, signal, extra)) {
       if (ev.type === 'done') {
@@ -186,7 +199,11 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
       yield ev.type === 'replace' || ev.type === 'claim_check' ? { ...ev, messageId: 0 } : ev;
     }
     const msg = doneId ? m.app.store.messageById(doneId) : undefined;
-    if (!msg || msg.role !== 'assistant' || !msg.content.trim()) return;
+    if (!msg || msg.role !== 'assistant' || !msg.content.trim()) {
+      // C19: on a call, what she had said when she was talked over stays in every copy, cut off.
+      if (o.voice && signal.aborted) keepCut(m, before);
+      return;
+    }
     if (mode === 'banter' && PASS_RE.test(msg.content)) {
       m.app.store.deleteMessagesFrom(m.convId, msg.id);
       yield { type: 'retract' };
@@ -195,10 +212,12 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     }
     m.app.store.updateMessageMeta(msg.id, { speaker: m.speaker });
     let viewerMsg = m === viewer ? msg.id : 0;
+    const copies: { app: AppContext; id: number }[] = [{ app: m.app, id: msg.id }];
     for (const x of members) {
       if (x === m) continue;
       const copy = x.app.store.addMessage(x.convId, 'assistant', msg.content, { groupFrom: { id: m.id, name: m.speaker.name }, speaker: m.speaker, ...(msg.meta?.blocked ? { blocked: msg.meta.blocked } : {}), ...(msg.meta?.model ? { model: msg.meta.model } : {}) });
       if (x === viewer) viewerMsg = copy.id;
+      copies.push({ app: x.app, id: copy.id });
     }
     replies++;
     spoken.push(m.id);
@@ -206,6 +225,20 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     yield { type: 'done', messageId: viewerMsg };
     // A reply that failed the minors check ends the round for everyone.
     if (msg.meta?.blocked) stop = true;
+    // C19: on a call the next companion waits until this reply was spoken; talked over, the room stops.
+    if (o.voice && !stop && (await o.voice.spoken(m.speaker, msg.content, signal)) === 'cut') {
+      for (const c of copies) c.app.store.updateMessageMeta(c.id, { interrupted: CUT });
+      stop = true;
+    }
+  }
+
+  /** C19: her unfinished reply (saved by her turn as partial) goes to every copy, marked cut off. */
+  function keepCut(m: RoundMember, after: number): void {
+    const part = m.app.store.messagesPage(m.convId, { limit: 5 }).messages.find((x) => x.id > after && x.role === 'assistant' && x.content.trim());
+    if (!part) return;
+    m.app.store.updateMessageMeta(part.id, { speaker: m.speaker, interrupted: CUT });
+    for (const x of members) if (x !== m) x.app.store.addMessage(x.convId, 'assistant', part.content, { groupFrom: { id: m.id, name: m.speaker.name }, speaker: m.speaker, interrupted: CUT, ...(part.meta?.model ? { model: part.meta.model } : {}) });
+    stop = true;
   }
 
   for (const id of speakers) {

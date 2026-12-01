@@ -1,6 +1,6 @@
 {
   "name": "sara",
-  "version": "3.68.0",
+  "version": "3.69.0",
   "private": true,
   "license": "MIT",
   "description": "Sara — a self-hosted AI companion and assistant for coding, creating and managing things.",
@@ -31,6 +31,7 @@
     "eval:codemap": "node scripts/eval-codemap.ts",
     "bench:coding": "node scripts/bench-coding.ts",
     "bench:compare": "node scripts/bench-compare.ts",
+    "soak": "node scripts/soak.ts",
     "results:publish": "node scripts/publish-results.ts",
     "docs": "node scripts/build-docs.ts",
     "guide": "node scripts/gen-guide.ts",

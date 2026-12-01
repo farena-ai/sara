@@ -23,6 +23,7 @@ import { SkillStore } from '../src/skill-store.ts';
 import { createSkillTools } from '../src/skill-tools.ts';
 import type { Tool } from '../src/tools/types.ts';
 import { call, fakeEmbedder, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
+import { turnRig } from './helpers/turn-tools.ts';
 
 const DAY1 = new Date('2026-10-20T12:00:00Z');
 const day = (n: number, h = 12) => new Date(DAY1.getTime() + (n - 1) * 86_400_000 + (h - 12) * 3_600_000);
@@ -558,11 +559,24 @@ test('safety: a learned skill can never change the safety layer; settings stay w
   assert.ok(wordVector('the same words').length === 512);
 });
 
-test('the demo never learns, every space learns only from its own conversations (main.ts)', () => {
+test('the demo never learns, every space learns only from its own conversations (main.ts)', async (t) => {
+  // main.ts is not loadable in a test (it starts the server): the demo wiring stays a text check.
   const main = readFileSync(join(ROOT, 'src', 'main.ts'), 'utf8');
   assert.match(main, /if \(!isDemo\) app\.learning = new SkillLearner\(app\);/);
-  const chat = readFileSync(join(ROOT, 'src', 'chat.ts'), 'utf8');
-  assert.match(chat, /app\.learning && !opts\.recorder && !opts\.replay && !opts\.resume && !opts\.group && !opts\.externalApp/);
+  // T190 (D4): real turns with a stand-in learner (was: chat.ts read as text): her own chat is learned from;
+  // another app's turn, a group round and a resumed turn are not.
+  const learned: string[] = [];
+  const r = turnRig(t, [], (app) => {
+    app.learning = { afterTurn: async (x: { userText: string }) => void learned.push(x.userText) } as never;
+  });
+  await r.offered({}, {}, 'own chat');
+  await r.offered({}, { externalApp: true }, 'another app');
+  await r.offered({}, { group: { ownerTurn: true, crisis: false, adult: false, note: 'A room', others: ['Mira'] } as never }, 'a group');
+  assert.deepEqual(learned, ['own chat']);
+  const c = r.app.store.createConversation({ title: 'Again' });
+  r.app.store.addMessage(c.id, 'user', 'resumed line');
+  for await (const _ of runTurn(r.app, c.id, '', new AbortController().signal, { resume: true })) void _;
+  assert.deepEqual(learned, ['own chat'], 'a resumed turn is not learned from again');
 });
 
 // ---------------------------------------------------------------------------------------------

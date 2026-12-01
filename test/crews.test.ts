@@ -14,6 +14,7 @@ import { listDir, readFileTool, writeFileTool } from '../src/tools/builtin.ts';
 import { workspaceDir } from '../src/tools/workspace.ts';
 import { call, makeApp, ROOT, tempDir, text } from './helpers.ts';
 import { dueCallsOnTick } from './helpers/reminder-tick.ts';
+import { timersLeftBy } from './helpers/timers.ts';
 
 function rig(t: TestContext, start = '2026-11-04T12:00:00Z') {
   const { dir, cleanup } = tempDir();
@@ -184,9 +185,15 @@ test('crews: after a restart a run that was going is marked interrupted', (t) =>
   assert.equal(again.runs(crew.id)[0].status, 'interrupted');
 });
 
-test('crews: crews.ts has no timer of its own and rides the reminder tick', () => {
-  const src = readFileSync(join(ROOT, 'src', 'crews.ts'), 'utf8');
-  assert.doesNotMatch(src, /setInterval|setTimeout\(|crontab|schtasks/);
+test('crews: crews.ts has no timer of its own and rides the reminder tick', async (t) => {
+  // T190 (D4): made, a crew added and its due check run, then the timers Node holds counted (was: the
+  // source read for setInterval / setTimeout / crontab / schtasks).
+  const r = rig(t);
+  assert.equal(await timersLeftBy(() => {
+    const c = new Crews(r.app, r.app.store.db);
+    c.create({ ...WEEKLY, alsoTo: [] });
+    c.due(r.clock.now);
+  }), 0, 'no timer of its own');
   { // T183: the tick itself, not its source text.
     const { calls, now } = dueCallsOnTick('crews');
     assert.deepEqual(calls, [now], 'crews rides the reminder tick');

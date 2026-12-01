@@ -345,6 +345,10 @@
       "How fast she talks. 1.0 is normal; try 0.9 for calmer, 1.1 for brisker.",
       "voice"
     ],
+    "v-call-mood": [
+      "On calls the voice follows the feeling of each reply: warm, excited, soft, sad, laughing or whispering. Works with Grok voice, the speech API (gpt-4o-mini-tts) and ElevenLabs; voices on this computer read as before.",
+      "voice"
+    ],
     "v-calls": [
       "Live: instant back-and-forth, you can interrupt (Grok voice). Classic: slower turns, but she can use her tools during the call.",
       "voice"
@@ -1679,6 +1683,10 @@
     ],
     "mo-ph-q": [
       "Type a place (Lisbon), a word that is written in a photo (a shop name, a total), a person you named or a year. Every word must match.",
+      "moments"
+    ],
+    "mo-find": [
+      "Shows only the photos whose caption has every word you type (what was said with it, the place and the day count too, like 2026-08). Clear the box to see them all again.",
       "moments"
     ],
     "mo-new-name": [

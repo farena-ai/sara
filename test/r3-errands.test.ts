@@ -9,13 +9,18 @@ import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { Errands, planFor, templateFor, TEMPLATES, type ErrandOptions } from '../src/errands.ts';
 import { InboxHelper } from '../src/inbox/helper.ts';
-import { familyOf, FAMILY_WORDS } from '../src/lean.ts';
+import { MEMBER_ROUTES } from '../src/household.ts';
+import { eligibleFor, familyOf, FAMILY_WORDS } from '../src/lean.ts';
 import { setPrivateLocal } from '../src/net-guard.ts';
 import { checkClaims } from '../src/receipts.ts';
 import { ReminderScheduler } from '../src/reminders.ts';
 import { createErrandTools } from '../src/tools/errands.ts';
 import type { Tool } from '../src/tools/types.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
+import { dueCallsOnTick } from './helpers/reminder-tick.ts';
+import { timersLeftBy } from './helpers/timers.ts';
+import { turnRig } from './helpers/turn-tools.ts';
 
 type Call = { name: string; args: Record<string, unknown> };
 
@@ -291,8 +296,15 @@ test('R3 the reminder tick advances errands; the inbox helper hands new mail to 
   sched.tick();
   await r.errands.settled();
   assert.equal(r.errands.get(e.id)!.steps[0]!.status, 'done', 'one step on the tick');
-  assert.ok(readFileSync(join(ROOT, 'src', 'reminders.ts'), 'utf8').includes('this.#app.errands?.due(now)'));
-  assert.ok(!/setInterval/.test(readFileSync(join(ROOT, 'src', 'errands.ts'), 'utf8')), 'no timer of its own');
+  // T190 (D4): the tick and the timers Node holds (was: reminders.ts and errands.ts read as text).
+  const { calls, now } = dueCallsOnTick('errands');
+  assert.deepEqual(calls, [now], 'errands ride the reminder tick');
+  assert.equal(await timersLeftBy(async () => {
+    const x = r.errands.start({ goal: 'refund', template: 'refund', facts: { merchant: 'Acme Store' } });
+    r.errands.due(r.clock.now);
+    await r.errands.settled();
+    void x;
+  }), 0, 'no timer of its own');
   await drive(r.errands, e.id);
   await r.errands.approve(e.id);
   await drive(r.errands, e.id);
@@ -344,14 +356,25 @@ test('R3 Today tile and words: shown only when an errand is open; “waiting on 
   for (const w of ['reembolso', 'remboursement', 'erstattung', 'reembolso', 'rimborso']) assert.ok(FAMILY_WORDS.errands!.includes(w), w);
 });
 
-test('R3 wiring: tools, routes, persona, private chats, page, tile, docs and strings', () => {
+test('R3: the errand tools are offered in an ordinary chat and never in a private one (T190, D4)', async (t) => {
+  // Was: chat.ts and lean.ts read as text for 'errand_'. Now one real turn each, and the lean plan.
+  const names = ['errand_start', 'errand_status', 'errand_update'];
+  const r = turnRig(t, names);
+  const open = await r.offered();
+  for (const n of names) assert.ok(open.includes(n), `${n} in an ordinary chat`);
+  const priv = await r.offered({ private: true });
+  for (const n of names) assert.ok(!priv.includes(n), `${n} off in private chats`);
+  const leanPriv = eligibleFor(r.app, { private: true, partner: null, channel: 'web', mode: 'chat' } as never).map((x) => x.spec.name);
+  for (const n of names) assert.ok(!leanPriv.includes(n), `${n} off in the lean list of a private chat`);
+});
+
+test('R3 wiring: routes, members, persona, page, tile, docs and strings', async (t) => {
   const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
-  const chat = read('src', 'chat.ts');
-  assert.match(chat, /name\.startsWith\('errand_'\)/, 'off in private chats');
-  assert.match(read('src', 'lean.ts'), /n\.startsWith\('errand_'\)/);
-  assert.match(read('src', 'main.ts'), /createErrandTools/);
-  assert.match(read('src', 'server.ts'), /createErrandRoutes/);
-  assert.match(read('src', 'household.ts'), /'errands'/);
+  assert.match(read('src', 'main.ts'), /createErrandTools/); // main.ts is not loadable in a test (it starts the server)
+  // T190 (D4): the server serves the errand routes and a member space has its own (was: text of server.ts / household.ts).
+  assert.equal((await (await routeServer(t)).call('/errands')).status, 200, 'served');
+  assert.ok(MEMBER_ROUTES.has('errands'), "a member's own errands");
+  assert.equal((await (await routeServer(t, { mode: 'member' })).call('/errands')).status, 200, 'a member space answers');
   assert.match(read('src', 'persona.ts'), /## Errands/);
   const html = read('web', 'index.html');
   assert.match(html, /<dialog id="errands"/);

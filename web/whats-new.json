@@ -2,6 +2,52 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.69.0",
+   "date": "2026-11-30",
+   "title": "Voice rooms, a voice with feeling",
+   "items": [
+    {
+     "id": "3-69-0-on-calls-her-voice-carries",
+     "kind": "new",
+     "text": "On calls her voice carries the feeling of what she says: warm when she cares, excited for good news, softer for something sad, a laugh when it is funny.",
+     "try": [
+      "expressive-call"
+     ]
+    },
+    {
+     "id": "3-69-0-call-a-group-chat-the",
+     "kind": "new",
+     "text": "Call a group chat. The phone button on a group chat starts a hands-free call with the room: you talk, and the companions who answer.",
+     "link": "#view=settings:her-voice",
+     "try": [
+      "voice-room",
+      "expressive-call"
+     ]
+    },
+    {
+     "id": "3-69-0-pdfs-of-research-reports-and",
+     "kind": "new",
+     "text": "PDFs of research reports and documents draw Arabic, Persian and Urdu with joined letters, right to left, with English words.",
+     "link": "#view=library"
+    },
+    {
+     "id": "3-69-0-with-claude-on-an-api",
+     "kind": "new",
+     "text": "With Claude on an API key, the newest Claude models (Opus 5.5, Sonnet 5.5, Fable) show her short notes between steps again during a long job, as the older models did."
+    },
+    {
+     "id": "3-69-0-the-double-check-of-her-claims",
+     "kind": "new",
+     "text": "The double-check of her claims, the in-character check and the threat review ask Claude on a key and models on your own Ollama for answers in a fixed shape."
+    },
+    {
+     "id": "3-69-0-our-moments-has-a-find",
+     "kind": "new",
+     "text": "Our moments has a Find box over the captions: type a word and only the photos whose caption (or what was said with it, the place or the day) has it stay on the page."
+    }
+   ]
+  },
+  {
    "version": "3.68.0",
    "date": "2026-11-30",
    "title": "Errands to the end, projects on a server",
@@ -260,48 +306,6 @@
      "id": "3-62-0-running-a-notebook-when-jupyter",
      "kind": "fixed",
      "text": "Running a notebook when Jupyter could not save it no longer reports the notebook's old outputs as this run's; she now says it was not changed and shows why."
-    }
-   ]
-  },
-  {
-   "version": "3.61.0",
-   "date": "2026-11-30",
-   "title": "A skill's own model, workspaces anywhere",
-   "items": [
-    {
-     "id": "3-61-0-a-skill-can-run-on",
-     "kind": "new",
-     "text": "A skill can run on a model of its own: say \"make deploy-site run on Claude\" (or \"/learn … and use gpt-5 for it\"), or pick it under Model on the skill's page.",
-     "try": [
-      "skill-model"
-     ]
-    },
-    {
-     "id": "3-61-0-a-projects-workspace-can-run",
-     "kind": "new",
-     "text": "A project's workspace can run on another machine, one of your servers over SSH or a Docker container, and her file tools, commands, tests and git work there."
-    },
-    {
-     "id": "3-61-0-a-web-page-svg-pdf",
-     "kind": "new",
-     "text": "A web page, SVG, PDF or picture she writes into your project opens beside the chat with Open on its line in \"Files changed\"."
-    },
-    {
-     "id": "3-61-0-project-commands-run-for-you",
-     "kind": "new",
-     "text": "Project commands run for you after each edit, before each commit and when she is done."
-    },
-    {
-     "id": "3-61-0-mattermost-comes-with-sara-as",
-     "kind": "new",
-     "text": "Mattermost comes with Sara as a plugin: talk to her in direct messages and in the channels you choose, through a bot account of her own.",
-     "link": "#view=msgs",
-     "owner": true
-    },
-    {
-     "id": "3-61-0-google-chat-comes-with-sara",
-     "kind": "new",
-     "text": "Google Chat comes with Sara as a plugin: a Chat app in your own Google Cloud project, with Allow / Deny cards only you can answer."
     }
    ]
   }

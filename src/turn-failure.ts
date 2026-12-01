@@ -7,7 +7,8 @@
  */
 import { forgetStats } from './auto-route.ts';
 import { errorClassOf, rescueChoice, SlowModelError, EMPTY_REPLY_NOTE, type AppContext, type ChatEvent, type ModelChoice } from './chat.ts';
-import { en, fill, trOwner } from './i18n.ts';
+import { DROPPED_STREAM_TEXT, isDroppedStream } from './plain-failures.ts';
+import { en, enf, fill, trOwner } from './i18n.ts';
 import { debugLine } from './log.ts';
 import { isToolsUnsupported, type ChatMessage, type Provider, type ToolCall } from './providers/types.ts';
 import type { RunRecorder } from './runs.ts';
@@ -108,7 +109,8 @@ export async function* afterFailedCall(env: FailureEnv, err: unknown): AsyncGene
   if (reply || env.pendingAttachments) env.addAssistantMessage(reply, { model, provider: provider.config.label, partial: true, ...(signal.aborted && String((signal.reason as Error)?.message) === 'restart' ? { interrupted: 'restart' } : {}), ...env.takeImages() });
   env.releaseSessionStep();
   const hasPhotos = env.messages.some((m) => m.role === 'user' && m.images?.length);
-  const msg = (err as Error).message;
+  // T189: a connection that broke off mid-answer says so (Node's own word for it is "terminated").
+  const msg = !signal.aborted && isDroppedStream(err) ? enf(DROPPED_STREAM_TEXT, { model: `${provider.config.label} (${model})` }) : (err as Error).message;
   yield {
     type: 'error',
     message: signal.aborted

@@ -20,7 +20,9 @@ import { createSaraServer } from '../src/server.ts';
 import type { Tool } from '../src/tools/types.ts';
 import { HookStore, DEFAULT_LIMITS } from '../src/webhooks.ts';
 import { MEMBER_ROUTES } from '../src/household.ts';
+import { runTurn } from '../src/chat.ts';
 import { call, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
+import { turnRig } from './helpers/turn-tools.ts';
 
 const SARA_VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 // Sunday 1 November 2026, 15:00 UTC.
@@ -670,14 +672,32 @@ test('B11 Today: a red row → one Needs you line; amber only → none', async (
   assert.equal(todaySafetyLine(s.app), null);
 });
 
-test('B12 who: the safety-check routes are owner-only; safety_report is never offered in groups, partner chats or other apps', () => {
-  const iso = readFileSync(join(ROOT, 'test', 'household-isolation.test.ts'), 'utf8');
-  assert.match(iso, /'safety-check'/);
-  const chat = readFileSync(join(ROOT, 'src', 'chat.ts'), 'utf8');
-  assert.match(chat, /opts\.group \|\| opts\.outside \|\| conv\.partner\) tools = tools\.filter\(\(t\) => t\.spec\.name !== 'safety_report'/);
-  // No tool can apply a fix.
-  const src = readFileSync(join(ROOT, 'src', 'safety-check.ts'), 'utf8');
-  assert.equal((src.match(/name: '[a-z_]+'/g) ?? []).length, 1);
+test('B12 who: the safety-check routes are owner-only; safety_report is never offered in groups, partner chats or other apps', async (t) => {
+  // T190 (D4): real turns and the module's own tools (was: chat.ts and safety-check.ts read as text).
+  assert.equal(MEMBER_ROUTES.has('safety-check'), false, 'owner-only');
+  const r = turnRig(t, ['safety_report', 'remind_x']);
+  assert.ok((await r.offered()).includes('safety_report'), 'the owner asks in her own chat');
+  const outside = { source: 'a2a:peer', label: 'Peer', operator: 'Alex', tools: ['safety_report', 'remind_x'] } as never;
+  const group = { ownerTurn: true, crisis: false, adult: false, note: 'A room', others: ['Mira'] } as never;
+  for (const [why, opts] of [['other apps', { externalApp: true }], ['outside requests', { outside }], ['groups', { group }]] as const) {
+    const got = await r.offered({}, opts as never);
+    assert.ok(!got.includes('safety_report'), why);
+  }
+  const partner = r.app.store.createConversation({ title: 'Sam', partner: 'telegram:5' });
+  const before = r.app.requests.length;
+  for await (const _ of runTurn(r.app, partner.id, 'hi')) void _;
+  assert.ok(r.app.requests.length > before, 'the partner turn reached the model');
+  assert.ok(r.app.requests.slice(before).every((q) => !(q.tools ?? []).some((x) => x.name === 'safety_report')), 'partner chats');
+  // No tool can apply a fix: the module makes one tool, and running it changes no setting.
+  const mod = await import('../src/safety-check.ts');
+  assert.deepEqual(Object.keys(mod).filter((k) => /^create\w*Tools?$/.test(k)), ['createSafetyReportTool']);
+  const s = await setup(t);
+  const deps = weak(s);
+  const tool = mod.createSafetyReportTool(() => deps);
+  assert.equal(tool.spec.name, 'safety_report');
+  const settings = JSON.stringify(s.app.settings.get());
+  await tool.run({}, {} as never);
+  assert.equal(JSON.stringify(s.app.settings.get()), settings, 'the report changes nothing');
 });
 
 test('B13 CLI: doctor --safety prints the check-up, exits 0/1/2 and changes nothing', (t) => {

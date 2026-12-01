@@ -546,9 +546,9 @@ export async function openaiSpeak(cfg: VoiceSettings['openai'], key: string | un
 /**
  * T152: `timestamps` (MP3 only) asks ElevenLabs for the audio with each character's timing (the same
  * speech, the same price), turned into mouth marks for her portrait. If that answer is unusable, the
- * plain audio is fetched as before.
+ * plain audio is fetched as before. T185: `voiceSettings` (a mood on a call) applies to that request only.
  */
-export async function elevenlabsSpeak(cfg: VoiceSettings['elevenlabs'], key: string | undefined, text: string, format: 'mp3' | 'pcm' = 'mp3', opts: { timestamps?: boolean; fetchImpl?: typeof fetch } = {}): Promise<Audio> {
+export async function elevenlabsSpeak(cfg: VoiceSettings['elevenlabs'], key: string | undefined, text: string, format: 'mp3' | 'pcm' = 'mp3', opts: { timestamps?: boolean; fetchImpl?: typeof fetch; voiceSettings?: Record<string, number | boolean> } = {}): Promise<Audio> {
   if (!key) throw new VoiceError(en('Add the ElevenLabs key in Settings → Voice.'));
   if (!cfg.voiceId) throw new VoiceError(en('Choose an ElevenLabs voice id in Settings → Voice.'));
   const fetchImpl = opts.fetchImpl ?? netFetch;
@@ -556,7 +556,7 @@ export async function elevenlabsSpeak(cfg: VoiceSettings['elevenlabs'], key: str
     const timed = await fetchImpl(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(cfg.voiceId)}/with-timestamps?output_format=mp3_44100_128`, {
       method: 'POST',
       headers: { 'xi-api-key': key, 'content-type': 'application/json' },
-      body: JSON.stringify({ text, model_id: cfg.model }),
+      body: JSON.stringify({ text, model_id: cfg.model, ...(opts.voiceSettings ? { voice_settings: opts.voiceSettings } : {}) }),
       signal: AbortSignal.timeout(60_000),
     }).catch(() => null);
     if (timed?.ok) {
@@ -573,7 +573,7 @@ export async function elevenlabsSpeak(cfg: VoiceSettings['elevenlabs'], key: str
   const res = await fetchImpl(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(cfg.voiceId)}?output_format=${format === 'pcm' ? 'pcm_16000' : 'mp3_44100_128'}`, {
     method: 'POST',
     headers: { 'xi-api-key': key, 'content-type': 'application/json' },
-    body: JSON.stringify({ text, model_id: cfg.model }),
+    body: JSON.stringify({ text, model_id: cfg.model, ...(opts.voiceSettings ? { voice_settings: opts.voiceSettings } : {}) }),
     signal: AbortSignal.timeout(60_000),
   });
   if (!res.ok) throw new VoiceError(enf('ElevenLabs error {status}: {detail}', { status: res.status, detail: (await res.text()).slice(0, 200) }));

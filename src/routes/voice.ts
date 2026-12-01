@@ -164,6 +164,8 @@ export function createVoiceRoutes(ctx: RouteCtx): RouteHandler {
       if (!b && method === 'GET') {
         return send(res, 200, {
           settings: cfg(),
+          // T185: Expressive voice on calls (a top-level setting: missing reads as off).
+          expressiveCalls: app.settings.get().expressiveCalls === true,
           local: app.voice?.available ?? { stt: false, tts: false },
           localSupported: localVoiceSupported(),
           // T172: in the app's language (the system's name stays as it is).
@@ -259,7 +261,7 @@ export function createVoiceRoutes(ctx: RouteCtx): RouteHandler {
         if (typeof body.openaiKey === 'string') body.openaiKey ? app.vault.set(VOICE_VAULT.openai, body.openaiKey.trim()) : app.vault.delete(VOICE_VAULT.openai);
         if (typeof body.elevenlabsKey === 'string') body.elevenlabsKey ? app.vault.set(VOICE_VAULT.elevenlabs, body.elevenlabsKey.trim()) : app.vault.delete(VOICE_VAULT.elevenlabs);
         if (typeof body.xaiKey === 'string') body.xaiKey ? app.vault.set(VOICE_VAULT.xai, body.xaiKey.trim()) : app.vault.delete(VOICE_VAULT.xai);
-        app.settings.update({ voice: next });
+        app.settings.update({ voice: next, ...(body.expressiveCalls === undefined ? {} : { expressiveCalls: body.expressiveCalls === true }) });
         return send(res, 200, next);
       }
       if (b === 'xai-sample' && method === 'GET') {
@@ -363,7 +365,8 @@ export function createVoiceRoutes(ctx: RouteCtx): RouteHandler {
         const tone = ['natural', 'warm', 'bright', 'calm'].includes(String(body.tone)) ? (String(body.tone) as VoiceTone) : undefined;
         try {
           // T152: `marks: true` (her portrait's talking mouth is on) asks for mouth timing where the provider has it.
-          const audio = await speech.speak(raw, body.voice ? String(body.voice) : undefined, { expressive: level, tone, lang: interpLang(body.lang), marks: body.marks === true });
+          // T185: `call: true` (a classic call is on): the feeling of the words colours her voice (src/call-mood.ts).
+          const audio = await speech.speak(raw, body.voice ? String(body.voice) : undefined, { expressive: level, tone, lang: interpLang(body.lang), marks: body.marks === true, call: body.call === true });
           const marks = audio.marks?.length ? encodeMarks(audio.marks) : '';
           res.writeHead(200, { 'content-type': audio.type, 'content-length': audio.data.length, 'cache-control': 'no-store', ...(marks ? { 'x-voice-marks': marks } : {}), ...SECURITY_HEADERS });
           return void res.end(audio.data);

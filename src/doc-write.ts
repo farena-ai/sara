@@ -6,11 +6,13 @@
 // WinAnsi encoding for Western European text. C23: other text is drawn with a font already on
 // this computer (src/pdf-fonts.ts), embedded with only the glyphs used; what can't be drawn right
 // (no font here, or a script whose letters must be joined) is marked […] and named in a note under
-// the title, never printed as "?" or boxes. The .md and .docx keep everything.
+// the title, never printed as "?" or boxes. The .md and .docx keep everything. Right-to-left
+// text (Hebrew, Arabic, Persian, Urdu) is shaped and put in reading order by src/rtl-text.ts.
 import { deflateSync } from 'node:zlib';
 import { en, toLang, tr } from './i18n.ts';
 import { BRAND } from './identity.ts';
 import { subsetFace, SystemFonts, type Face } from './pdf-fonts.ts';
+import { baseOf, bidiLevels, hasRtl, isUnshapedArabic, mirrorOf, paragraphLevel, reorder, shapeArabic } from './rtl-text.ts';
 import { zipStored } from './zip-write.ts';
 
 export interface Run {
@@ -176,10 +178,12 @@ const SIZE: Record<BlockKind, number> = { title: 18, h2: 14, h3: 12, p: 10.5, li
 const INVISIBLE = /[\u{200b}-\u{200f}\u{202a}-\u{202e}\u{2060}-\u{2069}\u{fe00}-\u{fe0f}\u{feff}\u{20e3}\u{e0000}-\u{e007f}\u{1f3fb}-\u{1f3ff}]/gu;
 /**
  * Scripts whose letters join, stack or reorder (they need a shaping engine this writer does not
- * have) and right-to-left scripts other than Hebrew: marked, never drawn letter by letter.
+ * have) and right-to-left scripts other than Hebrew and Arabic: marked, never drawn letter by
+ * letter. Arabic is drawn from its presentation forms (`ARABIC` below) before this is asked.
  */
 const NEEDS_SHAPING = /[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Mongolian}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Oriya}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Sinhala}\p{Script=Tibetan}\p{Script=Myanmar}\p{Script=Khmer}\u{600}-\u{8ff}\u{fb50}-\u{fdff}\u{fe70}-\u{fefe}\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
-const HEBREW = /[\u{590}-\u{5ff}\u{fb1d}-\u{fb4f}]/u;
+/** Arabic letters, marks, digits and presentation forms: all drawn with one font per word, shaped first. */
+const ARABIC = /[\u{600}-\u{6ff}\u{750}-\u{77f}\u{8a0}-\u{8ff}\u{fb50}-\u{fdff}\u{fe70}-\u{fefe}]/u;
 /** Scripts the note can name (ISO 15924 code, tested in this order). */
 const SCRIPTS: [string, RegExp][] = (
   [
@@ -192,29 +196,6 @@ function scriptOf(ch: string): string {
   for (const [code, re] of SCRIPTS) if (re.test(ch)) return code;
   if (/[\p{Extended_Pictographic}\u{1f1e6}-\u{1f1ff}]/u.test(ch)) return 'emoji';
   return 'other';
-}
-
-const MIRROR: Record<string, string> = { '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '«': '»', '»': '«' };
-/**
- * A word with Hebrew letters as it is drawn, left to right on the page: letters reversed (marks stay
- * on their letter), brackets mirrored, numbers and Latin words inside kept in their own order.
- */
-export function visualOrder(word: string): string {
-  const clusters = word.match(/\P{M}\p{M}*|\p{M}+/gu) ?? [];
-  const rev = clusters.reverse().map((c) => MIRROR[c] ?? c).join('');
-  return rev.replace(/[\p{Script=Latin}\p{Nd}]+(?:[.,:/'’-][\p{Script=Latin}\p{Nd}]+)*/gu, (m) => [...m].reverse().join(''));
-}
-/** In a left-to-right paragraph the punctuation around a Hebrew word stays where it is. */
-function visualCore(word: string): string {
-  const m = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}\p{M}]*)$/su.exec(word)!;
-  return m[1] + visualOrder(m[2]) + m[3];
-}
-
-/** In a right-to-left paragraph the punctuation around a word of another script changes sides. */
-function swapEnds(word: string): string {
-  const m = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}\p{M}]*)$/su.exec(word)!;
-  const flip = (x: string) => [...x].reverse().map((c) => MIRROR[c] ?? c).join('');
-  return flip(m[3]) + m[2] + flip(m[1]);
 }
 
 // Chinese and Japanese are written without spaces: a line may break between any two characters,
@@ -246,16 +227,26 @@ interface Seg {
   gids?: number[];
   width: number;
 }
+/** One letter (with the marks on it) or one […] mark, in one font, at its bidi level. */
+interface Atom {
+  font: string;
+  text: string;
+  gids?: number[];
+  width: number;
+  level: number;
+  gap: boolean;
+}
 interface Word {
   segs: Seg[];
+  /** The same, letter by letter (for putting a right-to-left line in order). */
+  atoms: Atom[];
   width: number;
   bold: boolean;
   href?: string;
   /** Follows the word before it with no space (a break point inside text written without spaces). */
   glue: boolean;
-  /** Has Hebrew letters / has no letters at all (for the order of words on a line). */
-  rtl: boolean;
-  neutral: boolean;
+  /** The bidi level of the space before this word. */
+  spaceLevel: number;
   /** Only the […] mark: text that could not be drawn. */
   gap: boolean;
 }
@@ -274,23 +265,60 @@ interface UsedFont {
 }
 const GAP = '[…]';
 
-/** Hebrew words on one line in the order they are read: right to left, with numbers and other-script words in their own order. */
-function orderLine(words: Line['words'], rtlPara: boolean): Line['words'] {
-  if (!words.some((x) => x.w.rtl) || words.some((x) => x.w.glue)) return words;
-  const out = [...words];
-  const flip = (strong: (w: Word) => boolean) => {
-    for (let i = 0; i < out.length; i++) {
-      if (!strong(out[i].w)) continue;
-      let j = i;
-      for (let k = i + 1; k < out.length && (strong(out[k].w) || out[k].w.neutral); k++) if (strong(out[k].w)) j = k;
-      if (j > i) out.splice(i, j - i + 1, ...out.slice(i, j + 1).reverse());
-      i = j;
-    }
+/** Atoms next to each other in one font become one stretch of text (a […] mark stays on its own). */
+function segsOf(atoms: readonly Atom[]): Seg[] {
+  const segs: Seg[] = [];
+  let lastGap = false;
+  for (const a of atoms) {
+    const last = segs.at(-1);
+    if (last && last.font === a.font && !lastGap && !a.gap) {
+      last.text += a.text;
+      last.width += a.width;
+      if (a.gids) last.gids!.push(...a.gids);
+    } else segs.push({ font: a.font, text: a.text, width: a.width, ...(a.gids ? { gids: [...a.gids] } : {}) });
+    lastGap = a.gap;
+  }
+  return segs;
+}
+
+/**
+ * One line of a paragraph with right-to-left text, in the order it is drawn (left to right on the
+ * page): the letters and the spaces between words at their bidi levels, reordered by rule L2 of
+ * the bidi algorithm (src/rtl-text.ts), then cut back into words at the spaces (and where a link
+ * starts or ends). The spaces at the ends of a line are not drawn, so rule L1 holds.
+ */
+function visualWords(words: Line['words']): Line['words'] {
+  type Item = { atom?: Atom; level: number; w: Word };
+  const items: Item[] = [];
+  words.forEach(({ w }, i) => {
+    if (i && !w.glue) items.push({ level: w.spaceLevel, w });
+    for (const atom of w.atoms) items.push({ atom, level: atom.level, w });
+  });
+  const out: Line['words'] = [];
+  let cur: Item[] = [];
+  let glue = false;
+  const flush = () => {
+    if (!cur.length) return;
+    const atoms = cur.map((x) => x.atom!);
+    const width = atoms.reduce((n, a) => n + a.width, 0);
+    const first = cur[0].w;
+    out.push({ x: 0, width, w: { segs: segsOf(atoms), atoms, width, bold: first.bold, ...(first.href ? { href: first.href } : {}), glue, spaceLevel: 0, gap: atoms.every((a) => a.gap) } });
+    cur = [];
   };
-  if (rtlPara) {
-    out.reverse();
-    flip((w) => !w.rtl && !w.neutral);
-  } else flip((w) => w.rtl);
+  for (const it of reorder(items, items.map((x) => x.level))) {
+    if (!it.atom) {
+      flush();
+      glue = false;
+      continue;
+    }
+    if (cur.length && cur[0].w.href !== it.w.href) {
+      flush();
+      glue = true;
+    }
+    if (!cur.length && out.length === 0) glue = false;
+    cur.push(it);
+  }
+  flush();
   return out;
 }
 
@@ -319,75 +347,119 @@ export function markdownToPdf(md: string, title: string, opts: PdfOptions = {}):
       } catch {
         found = null;
       }
-      if (found) {
-        const id = `${found.face.path}#${found.face.index}`;
-        let u = used.get(id);
-        if (!u) used.set(id, (u = { tag: `G${used.size + 1}`, face: found.face, bold, gids: new Map() }));
-        out = { font: u.tag, gid: found.gid, face: found.face };
-      }
+      if (found) out = { font: useFace(found.face, bold).tag, gid: found.gid, face: found.face };
     }
     picks.set(key, out);
     return out;
   };
 
-  const makeWord = (text: string, size: number, bold: boolean, href: string | undefined, glue: boolean): Word => {
-    const segs: Seg[] = [];
+  /** The tag of a font of this computer in this PDF (added the first time it is used). */
+  const useFace = (face: Face, bold: boolean) => {
+    const id = `${face.path}#${face.index}`;
+    let u = used.get(id);
+    if (!u) used.set(id, (u = { tag: `G${used.size + 1}`, face, bold, gids: new Map() }));
+    return u;
+  };
+
+  /** `levels`: the bidi level of each character (paragraphs with right-to-left text); a character on an odd level is drawn mirrored. */
+  const makeWord = (text: string, size: number, bold: boolean, href: string | undefined, glue: boolean, levels?: readonly number[]): Word => {
+    const atoms: Atom[] = [];
     const base = bold ? 'F2' : 'F1';
-    const add = (font: string, ch: string, width: number, gid?: number) => {
-      const last = segs.at(-1);
-      if (last && last.font === font && !(font === base && last.text === GAP)) {
-        last.text += ch;
+    // Joined Arabic letters all come from one font that has every form the word needs.
+    let arabic: Face | null = null;
+    if (ARABIC.test(text)) {
+      const need = [...new Set([...text].filter((ch) => ARABIC.test(ch) && !isUnshapedArabic(ch.codePointAt(0)!)).map((ch) => ch.codePointAt(0)!))];
+      try {
+        arabic = system().findAll(need, bold);
+      } catch {
+        arabic = null;
+      }
+    }
+    const add = (font: string, ch: string, width: number, level: number, gid?: number) => {
+      const last = atoms.at(-1);
+      // A mark goes with the letter before it (it moves with it when the line is put in order); on a
+      // right-to-left level it is drawn just before the letter, where the font's zero-width mark
+      // lands on it (src/rtl-text.ts visualLine).
+      if (last && !last.gap && /\p{M}/u.test(ch) && last.font === font) {
+        const before = level % 2 === 1;
+        last.text = before ? ch + last.text : last.text + ch;
         last.width += width;
-        if (gid !== undefined) last.gids!.push(gid);
-      } else segs.push({ font, text: ch, width, ...(gid !== undefined ? { gids: [gid] } : {}) });
+        if (gid !== undefined) before ? last.gids!.unshift(gid) : last.gids!.push(gid);
+      } else atoms.push({ font, text: ch, width, level, gap: false, ...(gid !== undefined ? { gids: [gid] } : {}) });
     };
     let drawn = false;
     let inGap = false;
-    for (const ch of text) {
+    [...text].forEach((ch0, k) => {
+      const level = levels?.[k] ?? 0;
+      const ch = level % 2 ? mirrorOf(ch0) : ch0;
+      const cp = ch.codePointAt(0)!;
       if (hasAnsi(ch)) {
-        add(base, ch, widthOf(ch, size, bold));
+        add(base, ch, widthOf(ch, size, bold), level);
         drawn = true;
         inGap = false;
-        continue;
+        return;
       }
-      const p = pick(ch, bold);
+      let p: { font: string; gid: number; face: Face } | null = null;
+      let script = '';
+      if (ARABIC.test(ch)) {
+        script = 'Arab';
+        const gid = arabic && !isUnshapedArabic(cp) ? arabic.glyph(cp) : 0;
+        if (arabic && gid) p = { font: useFace(arabic, bold).tag, gid, face: arabic };
+      } else p = pick(ch, bold);
       if (p) {
-        add(p.font, ch, (p.face.advance(p.gid) * size) / p.face.unitsPerEm, p.gid);
-        used.get(`${p.face.path}#${p.face.index}`)!.gids.set(p.gid, ch);
+        add(p.font, ch, (p.face.advance(p.gid) * size) / p.face.unitsPerEm, level, p.gid);
+        // Copy and search get the letter a presentation form stands for; lam-alef is one sign drawn
+        // right to left, so its two letters are given in drawn order like the rest of the line.
+        const b = baseOf(cp);
+        used.get(`${p.face.path}#${p.face.index}`)!.gids.set(p.gid, b && b.length > 1 ? [...b].reverse().join('') : (b ?? ch));
         drawn = true;
         inGap = false;
-        continue;
+        return;
       }
       // Marks that sit on a letter that is itself not drawn belong to the same mark.
-      if (!/\p{M}/u.test(ch) || !inGap) missing.add(/\p{M}/u.test(ch) && scriptOf(ch) === 'other' ? 'other' : scriptOf(ch));
-      if (!inGap) segs.push({ font: base, text: GAP, width: widthOf(GAP, size, bold) });
+      if (!/\p{M}/u.test(ch) || !inGap) missing.add(script || (/\p{M}/u.test(ch) && scriptOf(ch) === 'other' ? 'other' : scriptOf(ch)));
+      if (!inGap) atoms.push({ font: base, text: GAP, width: widthOf(GAP, size, bold), level, gap: true });
       inGap = true;
-    }
-    return { segs, width: segs.reduce((n, s) => n + s.width, 0), bold, ...(href ? { href } : {}), glue, rtl: HEBREW.test(text), neutral: !/\p{L}/u.test(text), gap: !drawn && segs.length > 0 };
+    });
+    const segs = segsOf(atoms);
+    return { segs, atoms, width: segs.reduce((n, s) => n + s.width, 0), bold, ...(href ? { href } : {}), glue, spaceLevel: 0, gap: !drawn && segs.length > 0 };
   };
 
-  const wordsOf = (b: Block): { words: Word[]; rtlPara: boolean } => {
+  const wordsOf = (b: Block): { words: Word[]; rtlPara: boolean; bidi: boolean } => {
     const size = SIZE[b.kind];
     const heading = b.kind === 'title' || b.kind === 'h2' || b.kind === 'h3';
-    const first = /\p{L}/u.exec(b.runs.map((r) => r.text).join(' '))?.[0] ?? '';
-    const rtlPara = HEBREW.test(first);
-    const words: Word[] = [];
-    const push = (w: Word) => {
-      // A run of words that can't be drawn is one mark, not a row of them.
-      if (w.gap && words.at(-1)?.gap) return;
-      if (w.segs.length) words.push(w);
-    };
-    if (b.kind === 'li') push(makeWord('•', size, false, undefined, false));
-    if (b.kind === 'oli') push(makeWord(`${b.num}.`, size, false, undefined, false));
+    // The pieces in reading order: Arabic shaped first (a zero width non-joiner still counts there).
+    const pieces: { text: string; bold: boolean; href?: string; glue: boolean }[] = [];
+    if (b.kind === 'li') pieces.push({ text: '•', bold: false, glue: false });
+    if (b.kind === 'oli') pieces.push({ text: `${b.num}.`, bold: false, glue: false });
     for (const r of b.runs) {
       const bold = heading || Boolean(r.bold);
-      for (const raw of r.text.normalize('NFC').replace(INVISIBLE, '').split(/\s+/)) {
-        if (!raw) continue;
-        const piece = HEBREW.test(raw) ? (rtlPara ? visualOrder(raw) : visualCore(raw)) : rtlPara ? (/\p{L}/u.test(raw) ? swapEnds(raw) : visualOrder(raw)) : raw;
-        breakPieces(piece).forEach((p, i) => push(makeWord(p, size, bold, r.href, i > 0)));
+      for (const raw of r.text.normalize('NFC').split(/\s+/)) {
+        const clean = shapeArabic(raw).replace(INVISIBLE, '');
+        if (!clean) continue;
+        breakPieces(clean).forEach((p, i) => pieces.push({ text: p, bold, ...(r.href ? { href: r.href } : {}), glue: i > 0 }));
       }
     }
-    return { words, rtlPara };
+    // A paragraph with right-to-left letters: the bidi level of every character and space.
+    const joined = pieces.map((p, i) => (i && !p.glue ? ` ${p.text}` : p.text)).join('');
+    const bidi = hasRtl(joined);
+    const paraLevel = bidi ? paragraphLevel(joined) : 0;
+    const levels = bidi ? bidiLevels(joined, paraLevel) : [];
+    let at = 0;
+    const words: Word[] = [];
+    for (const [i, p] of pieces.entries()) {
+      const spaced = i > 0 && !p.glue;
+      const spaceLevel = spaced ? (levels[at] ?? 0) : 0;
+      if (spaced) at++;
+      const n = [...p.text].length;
+      const w = makeWord(p.text, size, p.bold, p.href, p.glue, bidi ? levels.slice(at, at + n) : undefined);
+      at += n;
+      w.spaceLevel = spaceLevel;
+      // A run of words that can't be drawn is one mark, not a row of them.
+      if (w.gap && words.at(-1)?.gap) continue;
+      if (w.segs.length) words.push(w);
+    }
+    return { words, rtlPara: paraLevel === 1, bidi };
   };
 
   const prepared = blocks.map((b) => ({ b, ...wordsOf(b) }));
@@ -408,7 +480,7 @@ export function markdownToPdf(md: string, title: string, opts: PdfOptions = {}):
 
   const pages: Line[][] = [[]];
   let y = PAGE_H - MARGIN;
-  for (const { b, words, rtlPara } of prepared) {
+  for (const { b, words, rtlPara, bidi } of prepared) {
     const size = SIZE[b.kind];
     const lead = size * 1.35;
     const heading = b.kind === 'title' || b.kind === 'h2' || b.kind === 'h3';
@@ -433,10 +505,10 @@ export function markdownToPdf(md: string, title: string, opts: PdfOptions = {}):
         line.words.push({ x: 0, w, width });
       } else line.words.push({ x: at, w, width });
     }
-    // Hebrew: the words of each line in reading order, the line against the right edge.
+    // Right-to-left text: each line in the order it is drawn; a right-to-left paragraph against the right edge.
     for (const l of mine) {
-      if (!l.words.some((x) => x.w.rtl)) continue;
-      l.words = orderLine(l.words, rtlPara);
+      if (!bidi) continue;
+      l.words = visualWords(l.words);
       let x = 0;
       l.words.forEach((it, i) => {
         if (i) x += it.w.glue ? 0 : space;

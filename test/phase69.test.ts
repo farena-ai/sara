@@ -12,7 +12,6 @@ import type { Upstream } from '../src/live.ts';
 import { setPrivateLocal } from '../src/net-guard.ts';
 import { createSaraServer } from '../src/server.ts';
 import { cameraState, checkFrame, DEFAULT_VIDEO, FRAME_FRESH_MS, FrameGate, jpegSize, MIN_GAP_MS, modelSees, modelSeesByName, ollamaSees, parseVideoSettings, SAFETY_PAUSE_MS, VideoError, VideoSessions, videoSettings, videoCallNote } from '../src/video.ts';
-// @ts-expect-error plain JS module shared with the browser
 import { CaptionLog, expressionFromText, fitWithin, formatCallTime, FramePacer } from '../web/video-logic.js';
 import type { ProviderConfig } from '../src/providers/types.ts';
 import { makeApp, ROOT, tempDir, text } from './helpers.ts';

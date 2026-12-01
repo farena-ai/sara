@@ -33,6 +33,7 @@ import { ADULT_OFF_NOTE, crisisSystemNote, detectCrisis, detectMinorSexualConten
 import { crisisLines } from './crisis-lines.ts';
 import { CONFLICT } from './bond.ts';
 import { stripTags } from './expressive.ts';
+import { expressiveCallsOn, LIVE_MOOD_LINE } from './call-mood.ts';
 import { personalize } from './identity.ts';
 import type { WsConnection } from './ws.ts';
 import { describedFrameNote, frameNote, videoCallNote } from './video.ts';
@@ -693,7 +694,7 @@ export class LiveCall {
     });
     // Phase 37: expressive voice on a live call: she may laugh, sigh or whisper with her voice.
     const level = s.voice?.expressive ?? 'subtle';
-    const expressive = level === 'off' ? '' : `\n${level === 'lively' ? 'Let your voice be expressive: laugh when something is funny, sigh, take a breath, drop to a whisper for something private, the way you would with someone close.' : 'Your voice can show feeling now and then: a small laugh at something funny, a sigh, a softer voice for something tender. Keep it natural and occasional.'} Never say the names of these sounds out loud and never write them as words.`;
+    const expressive = level === 'off' ? '' : `\n${level === 'lively' ? 'Let your voice be expressive: laugh when something is funny, sigh, take a breath, drop to a whisper for something private, the way you would with someone close.' : 'Your voice can show feeling now and then: a small laugh at something funny, a sigh, a softer voice for something tender. Keep it natural and occasional.'} ${expressiveCallsOn(s) ? ` ${LIVE_MOOD_LINE}` : ''} Never say the names of these sounds out loud and never write them as words.`;
     const video = this.#video ? `\n\n${videoCallNote(owner, this.seesFrames, this.describedFrames)}` : '';
     const extra = [scope?.sections.checkpoint, scope?.sections.session].filter((x): x is string => Boolean(x)).map((x) => `\n\n${x}`).join('');
     const toolsNote = this.#declared.size ? `${LIVE_TOOLS}${this.#toolsMore ? ' Other tools are only in the chat.' : ''}` : LIVE_NO_TOOLS;

@@ -357,6 +357,7 @@
       </dialog>
       <div id="call-panel" class="call-panel" hidden>
         <div id="call-presence"></div>
+        <ul id="call-room" class="call-room" aria-label="Who is on the call" hidden></ul>
         <span class="v4-orb v4-orb-call" data-orb-size="56"></span>
         <p id="call-status" class="call-status">Listening…</p>
         <div class="call-actions">
@@ -2175,6 +2176,7 @@
         </div>
       </section>
       <div id="mo-albums" class="mo-albums" role="tablist" aria-label="Albums"></div>
+      <div class="mo-ph-search" data-nodirty data-noauto><input id="mo-find" type="search" maxlength="200" placeholder="Find in the captions" aria-label="Find in the captions"></div>
       <div class="add-row mo-new" data-nodirty><input id="mo-new-name" maxlength="60" placeholder="New album name" aria-label="New album name"><button id="mo-new" type="button" class="ghost small">+ New album</button></div>
       <div id="mo-album-head" class="mo-album-head" hidden>
         <h3 id="mo-album-name"></h3>
@@ -3668,6 +3670,8 @@
         <label>Tone <button type="button" class="tip" data-tip="How her voice sounds overall. Grok voice and the speech API follow it (warm and calm speak softer, bright a little quicker); other voices change speed only. Pitch can't be changed with these voices.">?</button> <select id="v-tone"><option value="natural">Natural</option><option value="warm">Warm and soft</option><option value="calm">Calm and slow</option><option value="bright">Bright</option></select></label>
         <button id="v-expressive-try" type="button" class="ghost">▶ Hear a sample</button>
       </div>
+      <!-- T185 (C18): on calls her voice follows the feeling of each reply (src/call-mood.ts). -->
+      <label class="row"><input id="v-call-mood" type="checkbox"> Expressive voice on calls</label>
       <label class="row"><input id="v-mood" type="checkbox" checked> Her voice follows her mood <button type="button" class="tip" data-tip="Softer and a little slower when you're having a hard time or she's sleepy late at night; a touch brighter when she's happy.">?</button></label>
       <label>Calls (📞) <select id="v-calls"><option value="live">Live: instant replies, interrupt any time (Grok or OpenAI)</option><option value="classic">Classic: her voice above, can use her tools</option></select></label>
       <p id="v-calls-note" class="muted small"></p>

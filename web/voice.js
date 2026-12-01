@@ -162,6 +162,9 @@ export class Speaker {
     this.playing = false;
     this.gen = 0;
     this.onState = null;
+    /** C19 (T186): whose voice plays now (a group chat companion's id, or null), for the room call screen. */
+    this.now = null;
+    this.onPlay = null;
     this.audio.addEventListener('ended', () => this.#next());
     this.audio.addEventListener('error', () => this.#next());
   }
@@ -210,7 +213,14 @@ export class Speaker {
     this.audio.pause();
     this.audio.removeAttribute('src');
     this.playing = false;
+    this.#playing(null);
     this.onState?.(false);
+  }
+
+  #playing(who) {
+    if (this.now === who) return;
+    this.now = who;
+    this.onPlay?.(who);
   }
 
   #enqueue(text) {
@@ -241,6 +251,7 @@ export class Speaker {
     const item = this.queue.shift();
     if (!item) {
       this.playing = false;
+      this.#playing(null);
       this.onState?.(false);
       return;
     }
@@ -250,6 +261,7 @@ export class Speaker {
     const url = await item.url;
     if (gen !== this.gen) return;
     if (!url) return this.#next(gen);
+    this.#playing(item.voice);
     this.audio.src = url;
     this.audio.play().catch(() => this.#next(gen));
   }

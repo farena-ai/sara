@@ -12,6 +12,7 @@ import { LibraryStore } from '../src/library/store.ts';
 import { gatherLife, plainLife } from '../src/life-review.ts';
 import { createSaraServer } from '../src/server.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
 
 /** A tiny 16 kHz mono 16-bit WAV of `ms` milliseconds (what sherpa writes, shape-wise). */
 function wav(ms: number, rate = 16000): Buffer {
@@ -224,7 +225,15 @@ test('weekly life review: people, health counts, money, moments; health stays ou
   assert.equal(rv.life, true);
 });
 
-test('members get no podcast link (it belongs to the server owner)', async () => {
-  const src = readFileSync(join(ROOT, 'src/routes/planner.ts'), 'utf8');
-  assert.match(src, /feed[\s\S]{0,200}opts\.member/);
+test('members get no podcast link (it belongs to the server owner)', async (t) => {
+  // T190 (D4): the routes answer in a member space (was: planner.ts read as text).
+  const owner = await routeServer(t);
+  const mine = await owner.call('/briefing/audio');
+  assert.equal(mine.status, 200);
+  assert.notEqual(mine.json.feed, null, 'the owner sees the podcast link state');
+  const srv = await routeServer(t, { mode: 'member' });
+  const view = await srv.call('/briefing/audio');
+  assert.equal(view.status, 200, JSON.stringify(view.json));
+  assert.equal(view.json.feed, null, 'a member sees no podcast link');
+  assert.equal((await srv.call('/briefing/feed', { method: 'POST', body: { on: true } })).status, 403, 'and cannot make one');
 });

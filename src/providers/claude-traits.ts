@@ -52,6 +52,25 @@ export function claudeTraits(model: string): ClaudeTraits {
 }
 
 /**
+ * T188: the models that write their longer notes between tool calls as thinking blocks, empty unless
+ * asked for with `thinking.display: "updates"` (beta header PROGRESS_BETA): Fable 5 and later,
+ * Mythos 5.1 and later, Opus 5.5 and later, Sonnet 5.5 and later. Older models send them as text.
+ */
+export function progressUpdates(model: string): boolean {
+  const c = claudeModel(model);
+  if (!c) return false;
+  const v = c.version;
+  if (c.family === 'fable') return v === 0 || v >= 5;
+  if (c.family === 'mythos') return v >= 5.1;
+  if (c.family === 'opus' || c.family === 'sonnet') return v >= 5.5;
+  return false;
+}
+/** The documented beta header value for `display: "updates"`. */
+export const PROGRESS_BETA = 'thinking-display-updates-2026-08-18';
+/** The text of a progress block standing in for work cut off by the reply limit (not shown). */
+export const PROGRESS_CUT = 'This part of the response was interrupted before it finished.';
+
+/**
  * Room for thinking on top of a small reply limit. Thinking counts against max_tokens on the models
  * that think by default, and it cannot be switched off on all of them, so a limit sized for the
  * answer alone ("8 tokens: yes or no") is used up before the answer starts.
@@ -63,7 +82,7 @@ const ROOMY = 16_000;
 export interface ClaudeExtras {
   max_tokens: number;
   temperature?: number;
-  thinking?: { type: 'adaptive' } | { type: 'enabled'; budget_tokens: number };
+  thinking?: { type: 'adaptive'; display?: 'updates' } | { type: 'enabled'; budget_tokens: number };
   output_config?: { effort?: Effort; format?: { type: 'json_schema'; schema: Record<string, unknown> } };
 }
 
@@ -80,7 +99,7 @@ export interface ClaudeExtras {
  *   Thorough and Max (`thinking: enabled`, no temperature, room on top of the reply); Quick and
  *   Balanced leave them as they are (no thinking).
  */
-export function claudeExtras(req: Pick<ChatRequest, 'model' | 'maxTokens' | 'temperature' | 'reasoning' | 'json'>, defaultMax: number, providerId = ''): ClaudeExtras {
+export function claudeExtras(req: Pick<ChatRequest, 'model' | 'maxTokens' | 'temperature' | 'reasoning' | 'json' | 'tools'>, defaultMax: number, providerId = '', updates = false): ClaudeExtras {
   const t = claudeTraits(req.model);
   const asked = req.maxTokens ?? defaultMax;
   const out: ClaudeExtras = { max_tokens: t.thinksByDefault && asked < ROOMY ? asked + THINK_ROOM : asked };
@@ -105,6 +124,8 @@ export function claudeExtras(req: Pick<ChatRequest, 'model' | 'maxTokens' | 'tem
       }
     }
   }
+  // T188: her words between tool calls on the models that send them as thinking blocks (see progressUpdates).
+  if (updates && req.tools?.length && req.reasoning !== 'none' && progressUpdates(req.model) && out.thinking?.type !== 'enabled') out.thinking = { type: 'adaptive', display: 'updates' };
   if (req.json && t.jsonSchema) out.output_config = { ...out.output_config, format: { type: 'json_schema', schema: req.json.schema } };
   return out;
 }

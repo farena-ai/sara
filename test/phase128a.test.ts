@@ -15,6 +15,7 @@ import { PLUGIN_LIMITS, PluginManager } from '../src/plugins/manager.ts';
 import { linkQr, parseDaemon, probeDaemon } from '../src/plugins/signal-setup.ts';
 import { satisfies } from '../src/plugins/manifest.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
 import { FakeSignalCli } from './signal-cli-fake.ts';
 
 const PKG_VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -228,10 +229,29 @@ test('128a.3 N2: the consent step and the page wiring', async () => {
   const sc = web('setup-card.js');
   assert.match(sc, /body: \{ review: review\.id, consent: true \}/);
   assert.match(sc, /consentKind\(review\) === 'full'\) return void \(await o\.full\(id\)\)/, 'anything else: the full card');
-  const route = readFileSync(join(ROOT, 'src', 'routes', 'plugins.ts'), 'utf8');
-  // C8 moved the approval into approveReview (also used by automatic updates); the route passes the page's two ticks.
-  assert.match(route, /approveReview\(app, pm, r, \{ trust: body\.trust === true, consent: body\.consent === true \}\)/);
-  assert.match(route, /pm\.approve\(r\.id, \{\s*trust: o\.trust === true, consent: o\.consent === true,\s*onCommitted: row => \{/);
+  // C8 moved the approval into approveReview (also used by automatic updates); the route passes the page's two
+  // ticks: run against a stand-in manager in the next test (T190, D4; was: plugins.ts read as text).
+});
+
+test('128a.3 the approve route hands the manager exactly true or false for trust and consent: never a page-made value (T190, D4)', async (t) => {
+  const seen: { id: string; trust: unknown; consent: unknown }[] = [];
+  const review = { id: 'r1', manifest: { id: 'whatsapp' } };
+  const pm = {
+    review: (id: string) => (id === 'r1' ? review : undefined),
+    approve: async (id: string, o: { trust?: unknown; consent?: unknown }) => void seen.push({ id, trust: o.trust, consent: o.consent }),
+    store: { get: () => ({ id: 'whatsapp' }), db: undefined },
+    view: (row: unknown) => row,
+  };
+  const srv = await routeServer(t, { setup: (app) => void ((app as { pluginManager?: unknown }).pluginManager = pm) });
+  const approve = (body: Record<string, unknown>) => srv.call('/plugins/whatsapp/approve', { method: 'POST', body });
+  for (const body of [{ trust: 'true', consent: 1 }, { trust: 'yes', consent: 'true' }, {}]) {
+    assert.equal((await approve({ review: 'r1', ...body })).status, 200, JSON.stringify(body));
+    assert.deepEqual(seen.at(-1), { id: 'r1', trust: false, consent: false }, JSON.stringify(body));
+  }
+  await approve({ review: 'r1', trust: true, consent: true });
+  assert.deepEqual(seen.at(-1), { id: 'r1', trust: true, consent: true });
+  assert.equal((await approve({ review: 'nope', consent: true })).status, 404, 'an expired review');
+  assert.equal(seen.length, 4);
 });
 
 test('128a.4 N3: Signal steps have an install line for Windows, macOS and Linux and Copy rows; daemon not reachable is one plain sentence', async (t) => {

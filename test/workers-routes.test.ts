@@ -11,6 +11,7 @@ import { createSaraServer } from '../src/server.ts';
 import { TeamManager } from '../src/team.ts';
 import { Workers, type WorkerOutcome } from '../src/workers.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { auditedBy } from './helpers/route-guards.ts';
 
 async function rig(t: TestContext, mode: 'owner' | 'member' | 'demo' = 'owner') {
   const { dir, cleanup } = tempDir();
@@ -36,7 +37,7 @@ async function rig(t: TestContext, mode: 'owner' | 'member' | 'demo' = 'owner') 
     const ct = res.headers.get('content-type') ?? '';
     return { status: res.status, headers: res.headers, body: (ct.includes('json') && !(res.headers.get('content-disposition') ?? '').includes('attachment') ? await res.json().catch(() => ({})) : await res.text()) as any };
   }
-  return { app, api };
+  return { app, api, auth };
 }
 
 const DANA = { name: 'Docs Dana', character: 'Precise. Key sk-live-ROUTESECRET123456789 is not for you.', helper: 'writer', toolGroups: ['read', 'write'] };
@@ -91,11 +92,17 @@ test('workers routes: members, the demo and signed-out callers cannot use worker
     assert.equal((await api('/api/workers', 'POST', DANA)).status, 403, mode);
     assert.equal((await api('/api/workers/import', 'POST', { bundle: {}, confirm: true })).status, 403, mode);
   }
-  const { api } = await rig(t);
+  const { api, auth } = await rig(t);
   assert.equal((await api('/api/workers', 'GET', undefined, null)).status, 401);
-  const src = readFileSync(join(ROOT, 'src', 'server.ts'), 'utf8');
-  assert.match(/const AUDITED = new Set\(\[([^\]]+)\]\)/.exec(src)![1], /'workers'/);
-  assert.match(/const DEVICE_TOKEN_DENIED = new Set\(\[([^\]]+)\]\)/.exec(src)![1], /'workers'/);
+  // T190 (D4): asks the server (was: the AUDITED / DEVICE_TOKEN_DENIED lists read as text).
+  const made = await auditedBy(() => api('/api/workers', 'POST', DANA));
+  assert.deepEqual(made.actions, ['workers.do'], `one audit row (${made.result.status})`);
+  const dev = auth.createDeviceToken('Test app').token;
+  for (const [method, body] of [['GET', undefined], ['POST', DANA]] as const) {
+    const r = await api('/api/workers', method, body, dev);
+    assert.equal(r.status, 403, method);
+    assert.match(r.body.error, /device code/);
+  }
 });
 
 const web = (f: string) => readFileSync(join(ROOT, 'web', f), 'utf8');

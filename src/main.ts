@@ -10,6 +10,7 @@ import { ModelContextStore } from './model-context.ts';
 import { initialDeviceApproval } from './device-approval.ts';
 import { migrateLongRuns } from './long-runs.ts';
 import { migrateEscalate } from './escalate.ts';
+import { migrateExpressiveCalls } from './call-mood.ts';
 import { migrateReproCriteria } from './repro-criteria.ts';
 import { migrateDocsFirst } from './docs-first.ts';
 import { workPlanTool } from './work-plan.ts';
@@ -324,12 +325,16 @@ import { appLanguage, trOwner } from './i18n.ts';
 import { homedir } from 'node:os';
 import { formatCards, gatherFacts, portInUseCard, preflight, preflightExit } from './preflight.ts';
 import { assertPersonalProfile, runtimeProfile } from './business/profile.ts';
+import { survivesUncaught } from './plain-failures.ts';
 
 // A promise nobody waited for that failed: log it and carry on (a background job, a model call
 // whose answer was no longer needed). A thrown error nothing caught: log it plainly and stop, so
 // the service manager starts a clean server again.
 process.on('unhandledRejection', (err) => console.warn(`Background task failed: ${(err as Error)?.stack ?? err}`));
+// T189: once she is listening, a full disk (a write that failed whole) is logged and she keeps running.
+let serverListening = false;
 process.on('uncaughtException', (err) => {
+  if (survivesUncaught(err, serverListening)) return;
   const code = (err as NodeJS.ErrnoException).code;
   // W2.1: another program on her port is a fix-it card, not a stack trace.
   if (code === 'EADDRINUSE') {
@@ -548,6 +553,8 @@ if (settings.get().deviceApproval === undefined) settings.update({ deviceApprova
 migrateLongRuns(settings, existingInstall || hadSettings);
 // T136: a failing check goes to the Review model: on for a first start; an existing install keeps what it had.
 migrateEscalate(settings, existingInstall || hadSettings);
+// T185: expressive voice on calls: on for a first start; an existing install keeps what it had.
+migrateExpressiveCalls(settings, existingInstall || hadSettings);
 // T137: reproduce a bug first, acceptance criteria: on for a first start; an existing install keeps what it had.
 migrateReproCriteria(settings, existingInstall || hadSettings);
 // T141: library facts after a write that uses a package: on for a first start; an existing install is left as it is.
@@ -2444,6 +2451,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 server.listen(port, host, () => {
+  serverListening = true;
   if (auth.newToken) banner(auth.newToken);
   // EC5: a policy file put in place by hand applies at start; EC4: the trail's retention (then hourly).
   if (policyStore.get().rev) policyStore.onApply?.(policyStore.get());
