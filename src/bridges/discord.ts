@@ -1475,7 +1475,8 @@ export class DiscordBridge {
     if (!speech.canSendNotes()) return false;
     let dispatching = false;
     try {
-      const audio = await speech.speak(text);
+      // T196: a voice note carries the feeling of her words when Settings → Voice says so.
+      const audio = await speech.speak(text, undefined, { reply: true });
       const form = new FormData();
       form.append('payload_json', JSON.stringify({ content: text.slice(0, MAX_LEN), allowed_mentions: { parse: [] }, attachments: [{ id: 0, filename: 'voice.mp3' }] }));
       form.append('files[0]', new Blob([new Uint8Array(audio.data)], { type: audio.type }), 'voice.mp3');

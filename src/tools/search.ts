@@ -1,5 +1,5 @@
 // Web search tool. The owner picks a search backend and supplies their own key (or a SearXNG URL).
-import { netFetch } from '../net-guard.ts';
+import { netFetch as guardedFetch } from '../net-guard.ts';
 import { clip, num, str, ToolError, type Tool } from './types.ts';
 
 export type SearchProvider = 'brave' | 'tavily' | 'exa' | 'ollama' | 'searxng';
@@ -25,8 +25,14 @@ export interface SearchResult {
 
 export const searchVaultKey = (p: SearchProvider) => `search:${p}`;
 
-export async function runSearch(cfg: SearchConfig, query: string, count: number, signal: AbortSignal): Promise<SearchResult[]> {
+/** `onAnswer` sees each answer's status and headers before it is read (T197: the search pace reads the provider's rate limits there). */
+export async function runSearch(cfg: SearchConfig, query: string, count: number, signal: AbortSignal, onAnswer?: (status: number, headers: Headers) => void): Promise<SearchResult[]> {
   const sig = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
+  const netFetch = async (...args: Parameters<typeof guardedFetch>) => {
+    const res = await guardedFetch(...args);
+    onAnswer?.(res.status, res.headers);
+    return res;
+  };
   const fail = async (res: Response): Promise<never> => {
     throw new ToolError(`Search failed (HTTP ${res.status}): ${(await res.text().catch(() => '')).slice(0, 200)}`);
   };

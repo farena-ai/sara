@@ -1,6 +1,6 @@
 // Sara web client (no build step).
 import { Call, Mic, Speaker } from './voice.js';
-import { RoomCall } from './room-call.js';
+import { RoomCall, speakerLine } from './room-call.js';
 import { carAnswer, carCommand, carOn, initCarMode, setCar, touchCar } from './car-mode.js';
 import { LiveCall } from './live.js';
 import { VideoCallView } from './video-call.js';
@@ -776,6 +776,8 @@ function convRow(c, o = {}) {
   // Under its room's heading (Group by room) a session named after the room says when it started instead.
   if (o.inRoom && c.room && (c.room.kind === 'dm' || shown.includes(c.room.title))) shown = t('Session of {date}', { date: new Date(c.createdAt).toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) });
   const title = el('span', 'conv-title', shown);
+  // T198: an Arabic or Hebrew title reads right to left.
+  title.dir = 'auto';
   a.title = c.title; // P3FIXES: long names are cut with …; the full name shows on hover
   a.append(title);
   // Phase 66: a group chat shows who's in it.
@@ -1742,7 +1744,21 @@ function setActivityProgress(words) {
 
 function renderActivity() {
   const now = Date.now();
-  $('#activity-text').textContent = `${ACTIVITY_LABEL[activity.status] ? t(ACTIVITY_LABEL[activity.status]) : activity.status}${activity.detail ? `: ${/^.*?: (Remember|Add a to-do|Save a note): /.test(activity.detail) ? appApprovalText({ id: 'app-', summary: activity.detail }) : activity.detail}` : '…'}${activity.status === 'running' && activity.progress ? ` · ${activity.progress}` : ''}`;
+  // T198: the bar is a polite live region: it is written only when its words change, and the running
+  // step's progress and the ticking times are on screen only (aria-hidden), so a screen reader isn't read
+  // every second or every few megabytes (the step line says the progress at each quarter).
+  const words = `${ACTIVITY_LABEL[activity.status] ? t(ACTIVITY_LABEL[activity.status]) : activity.status}${activity.detail ? `: ${/^.*?: (Remember|Add a to-do|Save a note): /.test(activity.detail) ? appApprovalText({ id: 'app-', summary: activity.detail }) : activity.detail}` : '…'}`;
+  const prog = activity.status === 'running' && activity.progress ? ` · ${activity.progress}` : '';
+  const text = $('#activity-text');
+  if (!text._tail) {
+    text._tail = el('span', 'activity-prog');
+    text._tail.setAttribute('aria-hidden', 'true');
+  }
+  if (text._words !== words) {
+    text._words = words;
+    text.replaceChildren(words, text._tail);
+  }
+  if (text._tail.textContent !== prog) text._tail.textContent = prog;
   const step = activity.status === 'running' || activity.status === 'waiting' ? `${fmtSecs(now - activity.stepAt)} · ` : '';
   $('#activity-time').textContent = `${step}${t('total {time}', { time: fmtSecs(now - activity.startedAt) })}`;
   // Phase 75: her panel's "Now" says the same, in its own words.
@@ -3147,7 +3163,7 @@ async function send(text, extra = {}) {
   if (talkOn()) body.talk = true;
   // C19 (T186): a call in a group chat: the companions answer one at a time, each spoken before the next.
   if (voice.room?.active && voice.room.convId === state.currentId && isGroup(state.conv)) body.voice = true;
-  if (videoView.active && voice.call?.active) videoView.you(text, true);
+  if (videoView.active && (voice.call?.active || voice.room?.active)) videoView.you(text, true);
   return runStream(`/conversations/${state.currentId}/messages`, body, userBubble);
 }
 
@@ -3395,6 +3411,8 @@ async function runStream(path, body, userBubble) {
         talkEvent(ev);
         // C19 (T186): on a call in this group chat: whose reply comes, and "spoken" after each one.
         if (voice.room && voice.room.convId === turnConv) voice.room.event(ev);
+        // T192: the next companion's first words, fetched ahead by the room call (never shown or said here).
+        if (ev.type === 'voice_ahead') continue;
         if (ev.type === 'speaker') {
           if (voiceOn()) speaker.flush();
           endReply();
@@ -3588,6 +3606,8 @@ async function runStream(path, body, userBubble) {
           queueReply(reply, (reply._raw ?? '') + ev.text);
           if (voiceOn()) speaker.feed(ev.text);
           if (videoView.active && voice.call?.active) videoView.her(ev.text);
+          // T192: a voice room on the video screen: her captions with her name, her own face's cue.
+          else if (videoView.active && voice.room?.active && groupSpeaker) videoView.roomHer(groupSpeaker.id, ev.text);
         } else if (ev.type === 'claim_check') {
           if (voiceOn() && ev.correcting) speaker.stop();
           const r = reply;
@@ -5726,7 +5746,8 @@ const speaker = new Speaker(async (text, who, lang, local) => {
   const marks = avatarConfig().talk === true;
   // T185: on a call her voice follows the feeling of the words (Settings → Voice → Expressive voice on calls).
   const call = Boolean(voice.call?.active);
-  const res = await fetch('/api/voice/speak', { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-sara-companion': who } : {}) }, body: JSON.stringify({ text, ...(lang ? { lang } : {}), ...(local ? { local: true } : {}), ...(marks ? { marks: true } : {}), ...(call ? { call: true } : {}) }) });
+  // T196: outside a call her reply read aloud is a `reply` (the feeling shows only if Settings → Voice says so).
+  const res = await fetch('/api/voice/speak', { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-sara-companion': who } : {}) }, body: JSON.stringify({ text, ...(lang ? { lang } : {}), ...(local ? { local: true } : {}), ...(marks ? { marks: true } : {}), ...(call ? { call: true } : { reply: true }) }) });
   if (!res.ok) return null;
   const blob = await res.blob();
   const timed = marks ? decodeMarks(res.headers.get('x-voice-marks')) : null;
@@ -5922,11 +5943,13 @@ const videoView = new VideoCallView({
   presence: callPresence,
   home: $('#call-panel'),
   onEnd: () => {
-    if (voice.liveCall || voice.call?.active) $('#call').click();
+    if (voice.room) endRoomCall();
+    else if (voice.liveCall || voice.call?.active) $('#call').click();
     else videoView.hide();
   },
   onMute: (on) => {
-    if (voice.liveCall && 'muted' in voice.liveCall) voice.liveCall.muted = on;
+    if (voice.room) voice.room.muted = on;
+    else if (voice.liveCall && 'muted' in voice.liveCall) voice.liveCall.muted = on;
     else if (voice.call) voice.call.muted = on;
     else return false;
     return on;
@@ -5978,7 +6001,7 @@ initTalk({
   speaker,
   transcribe,
   speak: async (text) => {
-    const res = await fetch('/api/voice/speak', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
+    const res = await fetch('/api/voice/speak', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, reply: true }) });
     return res.ok ? res.blob() : null;
   },
   send: (text) => send(text),
@@ -6007,6 +6030,13 @@ initTalk({
 function openVideo() {
   if (!state.currentId) return;
   $('#call-panel').hidden = true;
+  // T192: a voice room: everyone in the room with her own face (web/room-video.js).
+  if (voice.room) {
+    void videoView.show({ conversationId: state.currentId, demo: document.body.classList.contains('demo'), name: state.conv?.title ?? '', status: $('#call-status').textContent, room: roomCallMembers() });
+    videoView.roomState(voice.room.state);
+    callApprovals.reshow();
+    return;
+  }
   voice.liveCall?.setVideo?.(true);
   void videoView.show({ conversationId: state.currentId, demo: document.body.classList.contains('demo'), name: currentIdentity().name || t('Sara'), status: $('#call-status').textContent });
   // 3.52: a classic call is up already (its voice detection may not have said so yet): she greets.
@@ -6236,7 +6266,7 @@ $('#call').addEventListener('click', async () => {
  * room as a line; each companion who answers (the room's own turn rules) is spoken in her own voice,
  * one at a time; talking over whoever speaks stops her and the round.
  */
-async function startRoomCall() {
+async function startRoomCall(video = false) {
   const convId = state.currentId;
   if (!convId) return;
   const stopRound = () => api(`/conversations/${convId}/stop`, { method: 'POST', body: {} }).catch(() => {});
@@ -6268,7 +6298,7 @@ async function startRoomCall() {
     append(bubble('error', t('Microphone: {message}', { message: err.message })));
     return;
   }
-  const members = (state.conv?.group?.members ?? []).filter((m) => !m.gone);
+  const members = roomCallMembers();
   $('#call-room').replaceChildren(
     ...members.map((m) => {
       const li = el('li', `call-room-member spk-${Number(m.color) % 4}`);
@@ -6283,8 +6313,12 @@ async function startRoomCall() {
   $('#call-room').hidden = false;
   $('#call-panel').classList.add('room-call');
   $('#call').classList.add('active');
-  showCallPanel(true);
+  showCallPanel(true, video);
   showRoomCall(room.state);
+}
+/** T192: the companions on a voice room call (her face for the call screens). */
+function roomCallMembers() {
+  return (state.conv?.group?.members ?? []).filter((m) => !m.gone).map((m) => ({ id: m.id, name: m.name, color: Number(m.color) % 4, face: faceUrl(m.id) }));
 }
 /** The room call screen: whose voice you hear (ringed), who is answering, or what the call is doing. */
 function showRoomCall(s) {
@@ -6293,8 +6327,18 @@ function showRoomCall(s) {
     li.classList.toggle('speaking', li.dataset.member === s.speaking);
     li.classList.toggle('writing', li.dataset.member === s.writing?.id && li.dataset.member !== s.speaking);
   }
+  // T198: who you hear now, said once per change to a screen reader (the panel's polite line).
+  const heard = speakerLine(voice.room?.heard, s.speaking, name, t);
+  // Your words start a new round: whoever answers it is said again, even the same companion.
+  if (voice.room && (s.speaking || s.phase === 'hearing')) voice.room.heard = s.speaking;
+  if (heard) $('#call-room-live').textContent = heard;
   if (s.phase === 'off') return;
   $('#call-status').textContent = s.speaking && name(s.speaking) ? t('{name} is speaking', { name: name(s.speaking) }) : s.phase !== 'hearing' && s.writing ? t('{name} is answering…', { name: s.writing.name }) : t(CALL_STATUS[s.phase] ?? '');
+  // T192: the video call screen for the room shows the same.
+  if (videoView.open) {
+    videoView.roomState(s);
+    videoView.status($('#call-status').textContent);
+  }
 }
 function endRoomCall() {
   const room = voice.room;
@@ -6306,6 +6350,7 @@ function endRoomCall() {
   void room.endRound();
   $('#call-room').hidden = true;
   $('#call-room').replaceChildren();
+  $('#call-room-live').textContent = '';
   $('#call-panel').classList.remove('room-call');
   $('#call').classList.remove('active');
   showCallPanel(false);
@@ -6350,6 +6395,9 @@ async function startClassicCall(video) {
 
 // Phase 69: the video call button: a new call shown full size, or the call going on switched to video.
 $('#video-call-btn').addEventListener('click', async () => {
+  // T192: in a group chat: the voice room on the video call screen (everyone's face).
+  if (voice.room) return openVideo();
+  if (isGroup(state.conv) && !voice.liveCall && !voice.call?.active) return startRoomCall(true);
   if (voice.liveCall || voice.call?.active) return voice.liveCall?.native ? undefined : openVideo();
   if (voice.live) {
     if (!(await demoCallUnlocked())) return;
@@ -6372,6 +6420,9 @@ async function loadVoice() {
   $('#v-tone').value = v.tone ?? 'natural';
   $('#v-mood').checked = v.followMood !== false;
   $('#v-call-mood').checked = d.expressiveCalls === true;
+  // T196: how strongly the feeling shows (missing: normal); voice notes and read-aloud replies (missing: off).
+  $('#v-mood-strength').value = v.moodStrength ?? 'normal';
+  $('#v-mood-outside').checked = v.moodOutsideCalls === true;
   $('#talk-fillers').checked = v.talk?.fillers !== false;
   $('#talk-voice-ok').checked = v.talk?.approveByVoice !== false;
   $('#talk-goodbye').checked = v.talk?.goodbye !== false;
@@ -6559,6 +6610,8 @@ async function saveVoice() {
     tone: $('#v-tone').value,
     followMood: $('#v-mood').checked,
     expressiveCalls: $('#v-call-mood').checked,
+    moodStrength: $('#v-mood-strength').value,
+    moodOutsideCalls: $('#v-mood-outside').checked,
     talk: { fillers: $('#talk-fillers').checked, approveByVoice: $('#talk-voice-ok').checked, goodbye: $('#talk-goodbye').checked, keepLoaded: Number($('#talk-keep').value), hearing: $('#talk-hearing').value },
     openai: { baseUrl: $('#v-oa-url').value.trim(), sttModel: $('#v-oa-stt').value.trim(), ttsModel: $('#v-oa-tts').value.trim(), ttsVoice: $('#v-oa-voice').value.trim() },
     elevenlabs: { voiceId: $('#v-el-voice').value.trim(), model: $('#v-el-model').value.trim() },
@@ -15914,6 +15967,7 @@ async function loadComputer() {
       if (d.connected && pms.some((m) => m.state === 'unlocked')) {
         const lock = el('button', 'ghost', t('Lock now'));
         lock.type = 'button';
+        lock.setAttribute('aria-label', `${t('Lock now')}: ${d.computer || d.label}`);
         lock.addEventListener('click', async () => {
           const x = await api(`/hands/${encodeURIComponent(d.id)}/relock`, { method: 'POST', body: {} }).catch((err) => ({ ok: false, error: { message: err.message } }));
           status.textContent = x.ok ? t('Locked on {computer}.', { computer: d.computer || d.label }) : x.error?.message || '';
@@ -15923,6 +15977,8 @@ async function loadComputer() {
       }
       const out = el('button', 'ghost', t('Sign out'));
       out.type = 'button';
+      // T198: two computers, two "Sign out" buttons: each says which computer it signs out.
+      out.setAttribute('aria-label', `${t('Sign out')}: ${d.computer || d.label}`);
       out.addEventListener('click', async () => {
         if (!confirm(t('Sign {name} out? Sara can no longer use it until it is switched on there again.', { name: d.computer || d.label }))) return;
         try {

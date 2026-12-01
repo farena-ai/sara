@@ -8,6 +8,7 @@ import { SESSION_COOKIE } from '../auth.ts';
 import { callRules, type CallRules, cleanCallRules } from '../calls.ts';
 import { type AppContext, resolveChain } from '../chat.ts';
 import { type Expressive, EXPRESSIVE_SAMPLE, type VoiceTone } from '../expressive.ts';
+import { MOOD_STRENGTHS, moodStrengthOf } from '../call-mood.ts';
 import { isGroupChannel } from '../group.ts';
 import { as400, cookies, HttpError, readJson, readRaw, safeDecode, SECURITY_HEADERS, send } from '../http.ts';
 import { appLanguage, en, reasonText, trOwner } from '../i18n.ts';
@@ -242,6 +243,9 @@ export function createVoiceRoutes(ctx: RouteCtx): RouteHandler {
           noteReplies: pick(body.noteReplies, ['voice', 'always', 'never'] as const, cur.noteReplies ?? 'voice'),
           expressive: pick(body.expressive, ['off', 'subtle', 'lively'] as const, cur.expressive ?? 'subtle'),
           tone: pick(body.tone, ['natural', 'warm', 'bright', 'calm'] as const, cur.tone ?? 'natural'),
+          // T196: how strongly the feeling shows (per companion) and whether it also reaches voice notes and read-aloud replies.
+          moodStrength: pick(body.moodStrength, MOOD_STRENGTHS, moodStrengthOf(cur)),
+          moodOutsideCalls: body.moodOutsideCalls === undefined ? cur.moodOutsideCalls === true : body.moodOutsideCalls === true,
           followMood: body.followMood === undefined ? cur.followMood !== false : Boolean(body.followMood),
           // U4.24: Talk with Sara prefs.
           talk: cleanTalk(body.talk === undefined ? cur.talk : { ...cleanTalk(cur.talk), ...(body.talk as object) }),
@@ -366,7 +370,8 @@ export function createVoiceRoutes(ctx: RouteCtx): RouteHandler {
         try {
           // T152: `marks: true` (her portrait's talking mouth is on) asks for mouth timing where the provider has it.
           // T185: `call: true` (a classic call is on): the feeling of the words colours her voice (src/call-mood.ts).
-          const audio = await speech.speak(raw, body.voice ? String(body.voice) : undefined, { expressive: level, tone, lang: interpLang(body.lang), marks: body.marks === true, call: body.call === true });
+          // T196: `reply: true` (her reply read aloud outside a call) with voice.moodOutsideCalls on: the same feeling.
+          const audio = await speech.speak(raw, body.voice ? String(body.voice) : undefined, { expressive: level, tone, lang: interpLang(body.lang), marks: body.marks === true, call: body.call === true, reply: body.reply === true });
           const marks = audio.marks?.length ? encodeMarks(audio.marks) : '';
           res.writeHead(200, { 'content-type': audio.type, 'content-length': audio.data.length, 'cache-control': 'no-store', ...(marks ? { 'x-voice-marks': marks } : {}), ...SECURITY_HEADERS });
           return void res.end(audio.data);

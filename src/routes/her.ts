@@ -18,6 +18,7 @@ import { applyBring, BRING_SOURCE_NAME, BringError, type BringPlan, type BringRe
 import { forgetOwnBots } from '../bridges/own-bots.ts';
 import { CompanionSettings, createCompanionDir, isInheritKey, MAIN_ID, newCompanionPersona, ownKeysOf, retireCompanionDir } from '../companions.ts';
 import { galleryEntry, galleryLine, galleryList, NoBrainError } from '../gallery.ts';
+import { seatApp } from '../household-rooms.ts';
 import { as400, AVATAR_TYPES, fromPhoneApp, HttpError, MAX_AVATAR, MAX_CHARACTER, readJson, readRaw, SECURITY_HEADERS, send } from '../http.ts';
 import { trOwner } from '../i18n.ts';
 import { expressionFor, leansPlayful, moodLabel } from '../inner.ts';
@@ -169,7 +170,9 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
       }
       // Phase 66: another companion's face (her own picture or look), for group chat bubbles.
       if (b && c === 'face' && !parts[3] && method === 'GET') {
-        const other = cm.get(b);
+        // C25 (T191): a household group chat names companions by seat ("<space>:<id>"): the viewer's own, or one who shares a room with them.
+        const seat = b.includes(':') ? (b.startsWith(`${ctx.spaceId}:`) ? cm.get(b.slice(ctx.spaceId.length + 1))?.app : seatApp(ctx.spaceId, b)) : undefined;
+        const other = b.includes(':') ? (seat ? { app: seat, server: cm.main.server } : undefined) : cm.get(b);
         if (!other) throw new HttpError(404, 'No such companion.');
         for (const ext of Object.keys(AVATAR_TYPES)) {
           const f = join(other.app.dataDir, `avatar.${ext}`);

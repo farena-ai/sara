@@ -253,7 +253,7 @@ test('owner only: no Messenger (members, kid mode, demo) → 403 and no engine',
 test('wiring: peer endpoint mounted before /msg/v1/, tick, tool, docs', () => {
   const server = readFileSync(join(ROOT, 'src', 'server.ts'), 'utf8');
   assert.ok(server.indexOf("'/msg/v1/sproj/'") > 0 && server.indexOf("'/msg/v1/sproj/'") < server.indexOf("startsWith('/msg/v1/')) {"));
-  assert.match(readFileSync(join(ROOT, 'src', 'reminders.ts'), 'utf8'), /sharedProjects/);
+  // (The reminder tick runs the shared projects' due step: a real tick in the last test of this file, T195 D4.)
   assert.match(readFileSync(join(ROOT, 'src', 'main.ts'), 'utf8'), /createSharedProjectTools/);
   assert.match(readFileSync(join(ROOT, 'docs', 'SHARED_PROJECTS.md'), 'utf8'), /last writer wins/i);
   // The project page (and every place after Money) must not sit inside another dialog: the U4-A merge
@@ -262,4 +262,27 @@ test('wiring: peer endpoint mounted before /msg/v1/, tick, tool, docs', () => {
   assert.equal((html.match(/<dialog\b/g) ?? []).length, (html.match(/<\/dialog>/g) ?? []).length, 'every <dialog> is closed');
   const money = html.slice(html.indexOf('<dialog id="money"'), html.indexOf('<dialog id="money"') + 20000);
   assert.ok(money.indexOf('</dialog>') < money.indexOf('<dialog', 10), 'Money closes before the next dialog');
+});
+
+test('the reminder tick runs the shared projects’ due step once there are shared projects (and not before)', async (t) => {
+  // T195 (D4): a real ReminderScheduler tick (was: reminders.ts read for sharedProjects as text).
+  const { Messenger } = await import('../src/messages.ts');
+  const { ReminderScheduler } = await import('../src/reminders.ts');
+  const { dir, cleanup } = tempDir();
+  const now = new Date('2026-11-30T09:15:00Z');
+  const app = makeApp(dir, { now });
+  const m = new Messenger({ dataDir: dir, vault: app.vault, now: () => now, fetch: (u, i) => fetch(u, i), name: () => 'Hank' });
+  app.messages = m;
+  t.after(() => {
+    m.close();
+    app.store.close();
+    cleanup();
+  });
+  const tick = () => new ReminderScheduler(app, app.planner!).tick();
+  tick();
+  const sp = sharedProjectsOf(app)!;
+  const calls: Date[] = [];
+  (sp as unknown as { due: (at: Date) => void }).due = (at: Date) => void calls.push(at);
+  tick();
+  assert.deepEqual(calls.map((d) => d.toISOString()), [now.toISOString()], 'once a tick, on the app clock');
 });

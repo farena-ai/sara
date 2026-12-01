@@ -9,7 +9,8 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { OwnerAuth } from '../src/auth.ts';
 import { careViewOf, setCareGrant } from '../src/caregiver.ts';
-import { COACH_TEXTS, coachGoalAction, coachTick, coachWeek, RED_FLAG_TEXTS } from '../src/health-coach.ts';
+import { COACH_TEXTS, coachFor, coachGoalAction, coachTick, coachWeek, RED_FLAG_TEXTS } from '../src/health-coach.ts';
+import { escapesOf } from './helpers/no-escape.ts';
 import { healthFor } from '../src/health-log.ts';
 import type { Reading } from '../src/health-import.ts';
 import { createSaraServer } from '../src/server.ts';
@@ -205,9 +206,27 @@ test('W4.4 caregiver share: only with consent, no mood, flags reduced', () => {
   assert.throws(() => careViewOf(owner, 'm1'), /not shared/);
 });
 
-test('W4.4 web: card wiring, strings, no model call in the coach', () => {
-  const src = readFileSync(join(ROOT, 'src/health-coach.ts'), 'utf8');
-  assert.doesNotMatch(src, /cheapCall|cheapRoute|providerFactory|runTurn|complete\(/, 'the coach never calls a model');
+test('W4.4 the coach never calls a model: a whole week (card, goal, Sunday tick) with the model counted', async () => {
+  // T195 (D4): runs the coach and counts model calls (was: health-coach.ts read for providerFactory / runTurn as text).
+  const app = space();
+  (app as unknown as { family: unknown }).family = family('owner');
+  seed(app, { steps: [3000, 3200, 2800, 3100, 2900, 3000, 3300, 9000, 8800, 9100, 9200, 8700, 9000, 9100], sleep: Array(14).fill(6), weight: [80, 81] });
+  healthFor(app).setSettings({ coach: true });
+  const before = { calls: app.providerCalls, requests: app.requests.length };
+  const out = await escapesOf(() => {
+    const w = coachFor(app);
+    assert.ok(w.goals.length > 0, 'the coach had something to say');
+    const g = w.goals.find((x) => x.status === 'proposed');
+    if (g) coachGoalAction(app, g.id, 'accept');
+    coachTick(app, clock.now);
+  });
+  assert.equal(app.providerCalls, before.calls, 'the coach never calls a model');
+  assert.equal(app.requests.length, before.requests);
+  assert.deepEqual(out.network, []);
+  app.store.close();
+});
+
+test('W4.4 web: card wiring, strings', () => {
   const html = readFileSync(join(ROOT, 'web/index.html'), 'utf8');
   assert.match(html, /id="hl-coach"/);
   assert.match(html, /id="hl-coach-on"/);

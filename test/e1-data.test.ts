@@ -1,7 +1,7 @@
 // E1 (docs/DATA.md): live data sources, "tell me when" watches and table analysis. No network:
 // every provider answer is a saved sample in test/fixtures/e1 served by a fake fetch.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { LIVE_DATA_TOOL, OFFSERVER_TOOL } from '../src/chat.ts';
@@ -16,6 +16,7 @@ import { createAnalyzeTableTool, readTable, runQuery, tableFromGrid, toDate, toN
 import { createDataTools } from '../src/tools/data.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
 import { timersLeftBy } from './helpers/timers.ts';
+import { escapesOf } from './helpers/no-escape.ts';
 
 const FX = join(ROOT, 'test', 'fixtures', 'e1');
 const fx = (name: string) => readFileSync(join(FX, name), 'utf8');
@@ -411,8 +412,29 @@ test('e1 tables: Excel through the library reader; the tool reads a library file
   assert.match(res, /\| East \| 17 \|/);
   assert.match(res, /Computed by analyze_table from sales\.xlsx, sheet Sales: 3 of 3 rows/);
   await assert.rejects(tool.run({ document: 'missing' }, {} as never), /No CSV or Excel file called "missing"/);
-  const src = readFileSync(join(ROOT, 'src', 'table-query.ts'), 'utf8');
-  assert.doesNotMatch(src, /\beval\(|new Function|child_process|sandbox-run/);
+  // T195 (D4): code in the file, the question or the query is data, never run: every place a query names a
+  // column or a value carries a line that would leave a marker if evaluated, with programs trapped (was:
+  // table-query.ts read for eval( / new Function / child_process as text).
+  const marker = join(dir, 'ran.marker');
+  const code = `process.getBuiltinModule('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x')`;
+  const evil = tableFromGrid('evil.csv', [['Region', code, '=cmd|"/c calc"!A1'], ['East', `\${${code}}`, code], ['West', '1', '2']]);
+  const out = await escapesOf(async () => {
+    for (const q of [
+      { filters: [{ column: code, op: '=' as const, value: code }] },
+      { groupBy: [code], aggregates: [{ fn: 'sum' as const, column: code }] },
+      { columns: ['Region', code], sort: { by: code, dir: 'desc' as const } },
+      { filters: [{ column: 'Region', op: 'contains' as const, value: `'); ${code}; ('` }] },
+    ]) {
+      try {
+        runQuery(evil, q);
+      } catch {
+        /* a refusal is fine: only running is not */
+      }
+    }
+    await tool.run({ document: 'budget', question: code, query: { groupBy: [code] } }, {} as never).catch(() => undefined);
+  });
+  assert.deepEqual(out.processes, [], 'no program started');
+  assert.ok(!existsSync(marker), 'nothing in the file or the query was run');
 });
 
 // ---------------------------------------------------------------- settings page, tips, i18n

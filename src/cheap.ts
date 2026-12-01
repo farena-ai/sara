@@ -20,6 +20,7 @@ import { privateLocalOn } from './net-guard.ts';
 import { onThisComputer } from './private-local.ts';
 import type { ChatMessage, ProviderConfig } from './providers/types.ts';
 import { minorSexualMatch } from './safety.ts';
+import { withShape } from './judge-schema.ts';
 import type { Conversation } from './store.ts';
 import { usageScope } from './usage.ts';
 
@@ -45,6 +46,8 @@ export interface CheapRequest {
   reasoning?: 'none' | 'low' | 'medium' | 'high';
   /** Phase 115 (BR1 describe-first): a ready route (the picture model) instead of the local / quick one. */
   route?: ModelChoice[];
+  /** T194: the answer's JSON Schema (the prompt asks for the same JSON), sent where the service holds it. */
+  schema?: Record<string, unknown>;
 }
 
 export type CheapResult =
@@ -169,10 +172,19 @@ export async function cheapCall(app: AppContext, req: CheapRequest): Promise<Che
       const sc: typeof scope & { tokens?: number; reported?: number } = { ...scope };
       await usageScope.run(sc, async () => {
         const signal = AbortSignal.timeout(req.timeoutMs ?? CALL_TIMEOUT_MS);
-        for await (const ev of choice.provider.stream({ model: choice.model, messages: req.messages, temperature: req.temperature ?? 0.2, maxTokens: req.maxTokens, reasoning: req.reasoning ?? 'none', signal })) {
-          if (ev.type === 'text') out += ev.text;
-          if (out.length > req.maxTokens * 12) break;
-        }
+        // T194: the answer's shape where the service holds it; a refusal gets the prompt alone (src/judge-schema.ts).
+        await withShape(
+          choice.provider.config,
+          choice.model,
+          req.schema,
+          async (json) => {
+            for await (const ev of choice.provider.stream({ model: choice.model, messages: req.messages, temperature: req.temperature ?? 0.2, maxTokens: req.maxTokens, reasoning: req.reasoning ?? 'none', signal, ...(json ? { json } : {}) })) {
+              if (ev.type === 'text') out += ev.text;
+              if (out.length > req.maxTokens * 12) break;
+            }
+          },
+          { said: () => Boolean(out), signal },
+        );
       });
       // T56: a model that spent its whole answer thinking wrote nothing: the next model in the route gets the call.
       if (!out.trim()) {

@@ -140,6 +140,14 @@ function usEarly(year: number): Map<string, number> {
 }
 
 // ------------------------------------------------------------------ the others
+// T193: the rules' 2027 output was checked on 2026-12-01 against each exchange's own published calendar and
+// matches it day for day: NYSE (ICE news release of 2025-12-23, 2026–2028 holidays and early closes), Toronto
+// (tsx.com trading/calendars-and-trading-hours/calendar, 2026–2027), London (londonstockexchange.com
+// resources/markets-products/business-days, 2027–2028), Xetra (cashmarket.deutsche-boerse.com
+// trading-calendar-and-trading-hours, 2027–2028), Euronext (live.euronext.com resources/trading-hours-holidays,
+// 2027), Tokyo (jpx.co.jp english/corporate/about-jpx/calendar, 2026–2027), Sydney (asx.com.au
+// cash-market-trading-hours/trading-calendar, 2027). The only miss was London's half days in a year whose
+// Dec 24 and 31 fall on a weekend (2028): see lseEarly.
 
 function tsxHolidays(year: number): Days {
   const out: Days = new Map();
@@ -160,6 +168,21 @@ function lseHolidays(year: number): Days {
   out.set(mmdd(5, nthWeekday(year, 5, 1, -1)), 'Spring bank holiday');
   out.set(mmdd(8, nthWeekday(year, 8, 1, -1)), 'Summer bank holiday');
   substituted(year, [[1, 1, "New Year's Day"], [12, 25, 'Christmas'], [12, 26, 'Boxing Day']], out);
+  return out;
+}
+/**
+ * London's 12:30 closes: the last trading day before Christmas and before New Year (T193: when Dec 24 and 31
+ * fall on a weekend, the Friday before, as in 2028's Dec 22 and 29). Source: londonstockexchange.com
+ * resources/markets-products/business-days (2027 and 2028), read 2026-12-01.
+ */
+function lseEarly(year: number): Map<string, number> {
+  const hol = lseHolidays(year);
+  const out = new Map<string, number>();
+  for (const day of [24, 31]) {
+    let [y, m, d] = [year, 12, day];
+    while (weekend(y, m, d) || hol.has(mmdd(m, d))) [y, m, d] = shift(y, m, d, -1);
+    out.set(mmdd(m, d), 750);
+  }
   return out;
 }
 function xetraHolidays(year: number): Days {
@@ -235,7 +258,10 @@ export function jpxHolidays(year: number): Days {
 /**
  * Hong Kong: the weekday closures of HKEX (the general holidays; the lunar ones can't be worked out by
  * rule), and its half days (the eves of Lunar New Year, Christmas and New Year). From HKEX's 2026
- * calendar and the government's 2027 holiday list.
+ * calendar; 2027 from HKEX's own circular CT/077/26 of 2026-06-01, "Hong Kong Securities Market Holiday
+ * Schedule for Year 2027" (hkex.com.hk Services/Circulars-and-Notices/Participant-and-Members-Circulars/SEHK/2026/
+ * SEHK_CT_077_2026Jun01162846), read 2026-12-01: every day and half day below matches it. 2028 is not
+ * published (the government's list is due about May 2027), so 2028 is not known (null).
  */
 const HKEX: Record<number, { days: Record<string, string>; half: string[] }> = {
   2026: {
@@ -282,7 +308,8 @@ const unsure = (list: string[]) => (y: number) => new Set(list.filter((k) => {
  * Milan (Euronext Milan, Borsa Italiana): its year end changed between the published years (Dec 24 and 31
  * closed in 2026, half days with no time given yet in 2027), so a table, not a rule.
  * Source: borsaitaliana.it calendario-borsa-orari-di-negoziazione (tradingcalendar-2026 and 2027 PDFs) and
- * live.euronext.com trading-hours-holidays, read 2026-11-30.
+ * live.euronext.com trading-hours-holidays, read 2026-11-30. T193, 2026-12-01: both pages now call Dec 24 and 31
+ * 2027 half days but still give no closing time, so those two days stay not known.
  */
 const MILAN = table({
   2026: { '01-01': "New Year's Day", '04-03': 'Good Friday', '04-06': 'Easter Monday', '05-01': 'Labour Day', '12-24': 'Christmas Eve', '12-25': 'Christmas', '12-31': "New Year's Eve" },
@@ -358,7 +385,8 @@ function helsinkiHolidays(year: number): Days {
  * sse.com.cn/disclosure/announcement/general/c/c_20251222_10802507.shtml and
  * szse.cn/disclosure/notice/t20251222_618087.html, read 2026-11-30. 2027: the State Council published its
  * list on 2026-11-05 (gov.cn/zhengce/zhengceku/202611/content_7085102.htm) but the exchanges had not yet
- * published their own closures, so 2027 is not known. Add it when they do (late December).
+ * published their own closures, so 2027 is not known. Add it when they do (late December). T193: re-checked
+ * 2026-12-01 (sse.com.cn/disclosure/dealinstruc/closed/list, szse.cn notices): still no 2027 notice.
  */
 const CHINA = table({
   2026: {
@@ -372,7 +400,8 @@ const CHINA = table({
  * India (NSE and BSE list the same days for 2026, including the one-off closure for the Maharashtra
  * municipal elections on 15 January). Source: NSE circular NSE/CMTR/71775 (2025-12-12,
  * nsearchives.nseindia.com/content/circulars/CMTR71775.pdf) with CMTR72260; BSE notices 20251212-8 and
- * 20260112-8, read 2026-11-30. 2027: not published yet (expected mid-December), so not known. The special
+ * 20260112-8, read 2026-11-30. 2027: not published yet (expected mid-December), so not known (T193: still
+ * none on 2026-12-01). The special
  * weekend sessions (the Budget day, Diwali's Muhurat hour) are not modelled.
  */
 const INDIA = table({
@@ -386,7 +415,7 @@ const INDIA = table({
 /**
  * Korea (KRX, KOSPI and KOSDAQ): from KRX's own holiday lookup (open.krx.co.kr, MKD01100305), read
  * 2026-11-30, including 2026's local elections (3 June) and the year-end closure (31 December). The first
- * trading day of 2027 opens late at a time not yet announced, so it is not known; the 2027 exam-day late
+ * trading day of 2027 opens late at a time not yet announced (T193: still not on 2026-12-01), so it is not known; the 2027 exam-day late
  * open (its date not yet set) is not modelled.
  */
 const KOREA = table({
@@ -424,7 +453,7 @@ const TAIWAN = table({
  * Singapore (SGX follows the Ministry of Manpower's public holidays; morning-only half days on the eves of
  * Lunar New Year, Christmas and New Year). Source: sgx.com/securities/trading (hours, 2026 half days) and
  * mom.gov.sg/employment-practices/public-holidays (2026, 2027), read 2026-11-30. SGX has not published its
- * 2027 half days, so those three eves are not known.
+ * 2027 half days, so those three eves are not known (T193: still none found on 2026-12-01).
  */
 const SGX: Record<number, { days: Record<string, string>; half: string[]; unsure?: string[] }> = {
   2026: {
@@ -461,7 +490,7 @@ const usSummer = (y: number, m: number, d: number) => {
 
 /**
  * Mexico City (BMV): its own holiday calendar for 2026 (bmv.com.mx/es/grupo-bmv/calendario-de-dias-festivos,
- * read 2026-11-30); 2027 is not published, so not known. Hours (BMV's Manual Operativo v1.97, section 1.1.2):
+ * read 2026-11-30; T193: still only 2026 on 2026-12-01); 2027 is not published, so not known. Hours (BMV's Manual Operativo v1.97, section 1.1.2):
  * 8:30–15:00, one hour earlier while the US is on summer time.
  */
 const MEXICO = table({
@@ -471,7 +500,7 @@ const MEXICO = table({
 export const EXCHANGES: Record<string, Exchange> = {
   XNYS: { id: 'XNYS', city: 'New York', tz: 'America/New_York', sessions: [[570, 960]], holidays: usHolidays, early: usEarly },
   XTSE: { id: 'XTSE', city: 'Toronto', tz: 'America/Toronto', sessions: [[570, 960]], holidays: tsxHolidays, early: (y) => (tsxHolidays(y).has('12-24') ? none() : halfDays(['12-24'], 13 * 60)(y)) },
-  XLON: { id: 'XLON', city: 'London', tz: 'Europe/London', sessions: [[480, 990]], holidays: lseHolidays, early: (y) => new Map([...halfDays(['12-24', '12-31'], 750)(y)].filter(([k]) => !lseHolidays(y).has(k))) },
+  XLON: { id: 'XLON', city: 'London', tz: 'Europe/London', sessions: [[480, 990]], holidays: lseHolidays, early: lseEarly },
   XETR: { id: 'XETR', city: 'Frankfurt', tz: 'Europe/Berlin', sessions: [[540, 1050]], holidays: xetraHolidays, early: none },
   XPAR: { id: 'XPAR', city: 'Paris', tz: 'Europe/Paris', sessions: [[540, 1050]], holidays: euronextHolidays, early: halfDays(['12-24', '12-31'], 845) },
   XTKS: { id: 'XTKS', city: 'Tokyo', tz: 'Asia/Tokyo', sessions: [[540, 690], [750, 930]], holidays: jpxHolidays, early: none },

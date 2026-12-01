@@ -12,7 +12,7 @@ import { deflateSync } from 'node:zlib';
 import { en, toLang, tr } from './i18n.ts';
 import { BRAND } from './identity.ts';
 import { subsetFace, SystemFonts, type Face } from './pdf-fonts.ts';
-import { baseOf, bidiLevels, hasRtl, isUnshapedArabic, mirrorOf, paragraphLevel, reorder, shapeArabic } from './rtl-text.ts';
+import { baseOf, bidiLevels, hasRtl, isDirectionMark, isUnshapedArabic, mirrorOf, paragraphLevel, reorder, shapeArabic } from './rtl-text.ts';
 import { zipStored } from './zip-write.ts';
 
 export interface Run {
@@ -174,8 +174,11 @@ const SIZE: Record<BlockKind, number> = { title: 18, h2: 14, h3: 12, p: 10.5, li
 // C23: text Helvetica can't write is drawn with a font already on this computer (src/pdf-fonts.ts).
 // What can't be drawn right is never guessed at: it is marked […] and the PDF says which scripts.
 
-/** Characters with no shape of their own (joiners, direction marks, emoji style and skin-tone marks). */
-const INVISIBLE = /[\u{200b}-\u{200f}\u{202a}-\u{202e}\u{2060}-\u{2069}\u{fe00}-\u{fe0f}\u{feff}\u{20e3}\u{e0000}-\u{e007f}\u{1f3fb}-\u{1f3ff}]/gu;
+/**
+ * Characters with no shape of their own (joiners, emoji style and skin-tone marks). Direction marks
+ * are kept until the line is put in order (they set it), then left out (`isDirectionMark`).
+ */
+const INVISIBLE = /[\u{200b}-\u{200d}\u{2060}-\u{2065}\u{fe00}-\u{fe0f}\u{feff}\u{20e3}\u{e0000}-\u{e007f}\u{1f3fb}-\u{1f3ff}]/gu;
 /**
  * Scripts whose letters join, stack or reorder (they need a shaping engine this writer does not
  * have) and right-to-left scripts other than Hebrew and Arabic: marked, never drawn letter by
@@ -365,12 +368,16 @@ export function markdownToPdf(md: string, title: string, opts: PdfOptions = {}):
   const makeWord = (text: string, size: number, bold: boolean, href: string | undefined, glue: boolean, levels?: readonly number[]): Word => {
     const atoms: Atom[] = [];
     const base = bold ? 'F2' : 'F1';
-    // Joined Arabic letters all come from one font that has every form the word needs.
+    // Joined Arabic letters all come from one font that has every form the word needs. Letters with
+    // no ready-made form here (noon ghunna inside a word, rarer letters) are drawn as the plain
+    // letter from that font when it has them: not joined, but readable.
     let arabic: Face | null = null;
     if (ARABIC.test(text)) {
-      const need = [...new Set([...text].filter((ch) => ARABIC.test(ch) && !isUnshapedArabic(ch.codePointAt(0)!)).map((ch) => ch.codePointAt(0)!))];
+      const cpsOf = (keep: (cp: number) => boolean) => [...new Set([...text].filter((ch) => ARABIC.test(ch) && !isDirectionMark(ch)).map((ch) => ch.codePointAt(0)!))].filter(keep);
+      const need = cpsOf((cp) => !isUnshapedArabic(cp));
+      const loose = cpsOf(isUnshapedArabic);
       try {
-        arabic = system().findAll(need, bold);
+        arabic = (loose.length ? system().findAll([...need, ...loose], bold) : null) ?? (need.length ? system().findAll(need, bold) : null);
       } catch {
         arabic = null;
       }
@@ -390,6 +397,8 @@ export function markdownToPdf(md: string, title: string, opts: PdfOptions = {}):
     let drawn = false;
     let inGap = false;
     [...text].forEach((ch0, k) => {
+      // Direction marks (LRM, RLI, PDF, …) set the order of the line (src/rtl-text.ts); they are not drawn.
+      if (isDirectionMark(ch0)) return;
       const level = levels?.[k] ?? 0;
       const ch = level % 2 ? mirrorOf(ch0) : ch0;
       const cp = ch.codePointAt(0)!;
@@ -403,7 +412,7 @@ export function markdownToPdf(md: string, title: string, opts: PdfOptions = {}):
       let script = '';
       if (ARABIC.test(ch)) {
         script = 'Arab';
-        const gid = arabic && !isUnshapedArabic(cp) ? arabic.glyph(cp) : 0;
+        const gid = arabic ? arabic.glyph(cp) : 0;
         if (arabic && gid) p = { font: useFace(arabic, bold).tag, gid, face: arabic };
       } else p = pick(ch, bold);
       if (p) {

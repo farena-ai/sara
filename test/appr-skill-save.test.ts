@@ -141,7 +141,36 @@ test('appr: the approval card stays within reach (static)', () => {
   assert.doesNotMatch(panel, /hp-appr-btns/, 'her panel has no copy of the answers');
   const skills = readFileSync(join(ROOT, 'web', 'skills.js'), 'utf8');
   assert.match(skills, /mark\(btn\(label, 'ghost', \(\) => decide\(false\)\), 'no'\)/);
-  const steps = readFileSync(join(ROOT, 'web', 'steps.js'), 'utf8');
-  assert.match(steps, /t\('Open skill'\)/);
-  assert.match(steps, /\/restore`, 'POST'/);
+  // (The skill step's Open skill and Undo: run with a fake page in the last test of this file, T195 D4.)
+});
+
+test('appr (run with a fake page): Undo on a saved skill puts it in the trash; on a changed one it goes back to the version before', async (t) => {
+  // T195 (D4): web/steps.js run (was: its source read for 'Open skill' and the /restore POST as text).
+  const { installFakeDom, hookWebIdentity, settle } = await import('./helpers/fake-dom.ts');
+  hookWebIdentity();
+  const asked: { url: string; method: string; body?: unknown }[] = [];
+  const fakeFetch = async (url: string, init: { method?: string; body?: string } = {}) => {
+    asked.push({ url, method: init.method ?? 'GET', ...(init.body ? { body: JSON.parse(init.body) } : {}) });
+    const data = /\/skills\/companion\/trip-notes$/.test(url) && (init.method ?? 'GET') === 'GET' ? { name: 'trip-notes', versions: [{ version: 3 }] } : { ok: true };
+    return new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const w = installFakeDom({ fetch: fakeFetch });
+  t.after(() => w.restore());
+  const { pathToFileURL } = await import('node:url');
+  const steps = await import(pathToFileURL(join(ROOT, 'web', 'steps.js')).href);
+  const undoOf = (output: string) => {
+    const box = steps.stepLine();
+    steps.addStep(box, { id: 'c1', name: 'skill_update', summary: 'skill', status: 'ok', output, ms: 3 });
+    const acts = box.querySelector('.skill-saved-acts');
+    assert.ok(acts, 'the step has its skill actions');
+    assert.match(acts.textContent, /Open skill/);
+    return acts.querySelector('button');
+  };
+  undoOf('Updated skill "trip-notes" (version 4).').dispatchEvent(new (globalThis as unknown as { Event: new (t: string) => Event }).Event('click'));
+  await settle();
+  assert.deepEqual(asked.at(-1), { url: '/api/skills/companion/trip-notes/restore', method: 'POST', body: { version: 3 } }, JSON.stringify(asked));
+  asked.length = 0;
+  undoOf('Saved skill "trip-notes".').dispatchEvent(new (globalThis as unknown as { Event: new (t: string) => Event }).Event('click'));
+  await settle();
+  assert.deepEqual(asked.map((a) => `${a.method} ${a.url}`), ['GET /api/skills/companion/trip-notes', 'DELETE /api/skills/companion/trip-notes']);
 });

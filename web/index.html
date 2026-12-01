@@ -302,7 +302,7 @@
         <button id="toggle-sidebar" class="ghost" aria-label="Conversations"><i class="ic" data-icon="menu"></i></button>
         <button id="her-face" class="head-face-btn" type="button" aria-label="Her mood and what she is doing now" aria-controls="her-panel" aria-expanded="false"><img class="avatar head-face" src="/sara-avatar.jpg" alt=""><span class="v4-orb v4-orb-face" data-orb-size="38"></span></button>
         <div class="title-wrap">
-          <h2 id="chat-title">Sara</h2>
+          <h2 id="chat-title" dir="auto">Sara</h2>
           <button id="sara-status" class="sara-status" type="button" title="How Sara is doing (open Sara's page)" hidden></button>
         </div>
         <!-- C9: an update is waiting. Grey under 2 days, accent 2-4, amber 4-7, red after 7 or for a security fix. -->
@@ -358,6 +358,7 @@
       <div id="call-panel" class="call-panel" hidden>
         <div id="call-presence"></div>
         <ul id="call-room" class="call-room" aria-label="Who is on the call" hidden></ul>
+        <p id="call-room-live" class="sr-only" aria-live="polite"></p>
         <span class="v4-orb v4-orb-call" data-orb-size="56"></span>
         <p id="call-status" class="call-status">Listening…</p>
         <div class="call-actions">
@@ -446,7 +447,7 @@
       <div id="activity" hidden aria-live="polite">
         <span class="spinner" aria-hidden="true"></span>
         <span id="activity-text"></span>
-        <span id="activity-time"></span>
+        <span id="activity-time" aria-hidden="true"></span>
         <span id="activity-act" hidden></span>
       </div>
       <div id="editing" class="editing-bar" hidden>Editing your last message <button id="edit-cancel" type="button" class="ghost small">Cancel</button></div>
@@ -507,7 +508,7 @@
           <ul id="slash-list" class="slash-list" role="listbox" aria-label="Commands"></ul>
           <p id="slash-note" class="muted small slash-note" hidden></p>
         </div>
-        <textarea id="input" rows="1" placeholder="Message Sara…" autocomplete="off" aria-label="Message Sara…"></textarea>
+        <textarea id="input" rows="1" placeholder="Message Sara…" autocomplete="off" aria-label="Message Sara…" dir="auto"></textarea>
         <div class="plus-wrap">
           <button id="composer-plus" class="ghost icon" type="button" aria-label="Add: a file, a photo or something to do together" aria-haspopup="menu" aria-expanded="false" aria-controls="composer-menu"><i class="ic" data-icon="plus"></i></button>
           <div id="composer-menu" class="composer-menu head-pop" role="menu" hidden>
@@ -2176,7 +2177,7 @@
         </div>
       </section>
       <div id="mo-albums" class="mo-albums" role="tablist" aria-label="Albums"></div>
-      <div class="mo-ph-search" data-nodirty data-noauto><input id="mo-find" type="search" maxlength="200" placeholder="Find in the captions" aria-label="Find in the captions"></div>
+      <div class="mo-ph-search" data-nodirty data-noauto><input id="mo-find" type="search" maxlength="200" placeholder="Find in the captions" aria-label="Find in the captions" dir="auto"><p id="mo-find-live" class="sr-only" aria-live="polite"></p></div>
       <div class="add-row mo-new" data-nodirty><input id="mo-new-name" maxlength="60" placeholder="New album name" aria-label="New album name"><button id="mo-new" type="button" class="ghost small">+ New album</button></div>
       <div id="mo-album-head" class="mo-album-head" hidden>
         <h3 id="mo-album-name"></h3>
@@ -2867,6 +2868,10 @@
       <label><span>Title <button type="button" class="tip" data-tip="The name of the chat in every member's list. Change it any time; it changes for all of them.">?</button></span><input id="gc-title" maxlength="80" placeholder="e.g. Movie night"></label>
       <p class="muted small"><span id="gc-pick-label">Who's in it</span> · <span id="gc-count"></span> <button type="button" class="tip" data-tip="Pick two to four companions. You can add or remove one later: a new member hears the chat from when she joins, and one who leaves keeps what she heard.">?</button></p>
       <div id="gc-members" class="pick-cards gc-members" role="group" aria-labelledby="gc-pick-label"></div>
+      <div id="gc-people-box" hidden>
+        <p class="muted small"><span id="gc-people-label">People from your household</span> <button type="button" class="tip" data-tip="Pick people on this server to have the chat with them too. Each person sees it in their own chat list and brings their own companion. Their lines stay theirs, and tools stay with whoever owns them. A child in the chat keeps it child-safe for everyone.">?</button></p>
+        <div id="gc-people" class="pick-cards gc-members" role="group" aria-labelledby="gc-people-label"></div>
+      </div>
       <label>Who answers <button type="button" class="tip" data-tip="Whoever fits: a quick helper step picks one or two. Everyone answers: each in order. Take turns: one per message, in a circle. @mention only: who you name with @. Saved as you change it.">?</button>
         <select id="gc-style">
           <option value="fits">Whoever fits</option>
@@ -2889,6 +2894,7 @@
       <p id="gc-error" class="error"></p>
       <div class="actions">
         <button id="gc-create" type="button">Start the group chat</button>
+        <button id="gc-leave" type="button" class="ghost" hidden>Leave this group chat</button>
       </div>
     </form>
   </dialog>
@@ -3671,7 +3677,12 @@
         <button id="v-expressive-try" type="button" class="ghost">▶ Hear a sample</button>
       </div>
       <!-- T185 (C18): on calls her voice follows the feeling of each reply (src/call-mood.ts). -->
-      <label class="row"><input id="v-call-mood" type="checkbox"> Expressive voice on calls</label>
+      <!-- T196: how strongly (per companion), and voice notes and read-aloud replies too (off unless turned on). -->
+      <div class="add-row">
+        <label class="row"><input id="v-call-mood" type="checkbox"> Expressive voice on calls</label>
+        <label>How expressive <select id="v-mood-strength"><option value="subtle">Subtle</option><option value="normal">Normal</option><option value="strong">Strong</option></select></label>
+      </div>
+      <label class="row"><input id="v-mood-outside" type="checkbox"> Also in voice notes and replies read aloud</label>
       <label class="row"><input id="v-mood" type="checkbox" checked> Her voice follows her mood <button type="button" class="tip" data-tip="Softer and a little slower when you're having a hard time or she's sleepy late at night; a touch brighter when she's happy.">?</button></label>
       <label>Calls (📞) <select id="v-calls"><option value="live">Live: instant replies, interrupt any time (Grok or OpenAI)</option><option value="classic">Classic: her voice above, can use her tools</option></select></label>
       <p id="v-calls-note" class="muted small"></p>
@@ -6807,6 +6818,8 @@
         <label class="row" for="hmt-automations">Automations <select id="hmt-automations"><option value="">Same as everyone</option><option value="allow">Allowed as usual</option><option value="ask">Always ask first</option><option value="off">Off</option></select> <button type="button" class="tip" data-tip="Making and running When this happens, do that rules in their own space.">?</button></label>
         <label class="row"><input id="hmt-ask" type="checkbox"> Every tool asks first <button type="button" class="tip" data-tip="Every tool step shows them a card before it runs, even tools that normally run on their own, such as reading their notes.">?</button></label>
         <label class="row">Paid tools, at most <select id="hmt-spend"></select> <button type="button" class="tip" data-tip="A hard daily limit for tools that cost money, such as paid searches. Past it those tools stop until midnight; nobody can allow one more call. Their daily spending limit for models still applies.">?</button></label>
+        <label class="row"><input id="hmt-srv-web_search" type="checkbox"> Your web search <button type="button" class="tip" data-tip="Their companions may search the web with the search service you set up. It may cost you per search; the paid tools limit applies. Off until you turn it on.">?</button></label>
+        <label class="row"><input id="hmt-srv-web_fetch" type="checkbox"> Reading web pages <button type="button" class="tip" data-tip="Their companions may read public web pages through this server, never addresses on your home network. Off until you turn it on.">?</button></label>
         <p class="muted small">Never for household members: purchases and payments (Sara hands them the page to pay themselves), commands and coding tools.</p>
         <p id="hmt-now" class="muted small"></p>
         <p id="hmt-status" class="small" role="status"></p>

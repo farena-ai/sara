@@ -16,6 +16,7 @@ import { familyOf, FAMILY_WORDS } from '../src/lean.ts';
 import { createSaraServer } from '../src/server.ts';
 import { SharedBoardStore } from '../src/shared-boards.ts';
 import { createFamilyTools } from '../src/tools/family.ts';
+import { ReminderScheduler } from '../src/reminders.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
 
 const TZ = 'America/Chicago';
@@ -257,10 +258,39 @@ test('U4.21 tools and wiring: lean words, kid tool list, the tick, strings and d
   assert.ok(!KID_TOOLS.has('meal_plan_set'));
   assert.ok(FAMILY_WORDS.family?.includes('dinners'));
   const src = (p: string) => readFileSync(join(ROOT, p), 'utf8');
-  assert.match(src('src/family.ts'), /familyPlanTick\(f, now\)/);
+  // (familyPlanTick riding the family tick: run through the reminder tick in the last test of this file, T195 D4.)
   assert.match(src('docs/FAMILY.md'), /## Home and family planner \(U4\.21\)/);
   for (const lang of ['es', 'fr', 'de', 'pt-BR', 'it']) {
     const tx = src(`web/i18n/${lang}.json`);
     for (const k of ['Meals', 'Calendar', 'Tonight: {meal}', 'Add to the grocery list']) assert.ok(tx.includes(`"${k}":`), `${lang}: ${k}`);
   }
+});
+
+test('U4.21 the reminder tick sends the chore reminders (the owner’s family tick runs the planner tick)', (t) => {
+  // T195 (D4): a real ReminderScheduler tick (was: reminders.ts read for familyTick( and family.ts for
+  // familyPlanTick(f, now) as text).
+  const r = rig(t, '2026-11-16T15:00:00Z');
+  const dishes = r.store.addChore('owner', { title: 'Dishes', assignee: MIA, repeat: 'daily', dueAt: '2026-11-24T00:00:00Z', points: 2 }, r.known);
+  r.plan.setRota('owner', dishes.id, [MIA, LEO], r.known);
+  r.plan.setSettings('owner', { rotaDay: 1, remindAt: '16:00', reminders: true });
+  const { dir, cleanup } = tempDir();
+  const clock = { now: new Date('2026-11-23T22:20:00Z') };
+  r.clock.now = clock.now;
+  const app = makeApp(dir, clock);
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+  app.settings.update({ timeZone: TZ } as never);
+  (app as { family?: unknown }).family = r.access('owner');
+  new ReminderScheduler(app, app.planner!).tick();
+  assert.equal(r.sent.length, 1, JSON.stringify(r.sent));
+  assert.equal(r.store.chore(dishes.id)!.assignee, LEO, 'the rota turned on its day');
+  assert.equal(r.sent[0]!.person, LEO);
+  assert.match(r.sent[0]!.body, /Dishes/);
+  // Another person's space (not the owner) never sends them.
+  (app as { family?: unknown }).family = r.access(SAM);
+  r.clock.now = clock.now = new Date('2026-11-24T22:20:00Z');
+  new ReminderScheduler(app, app.planner!).tick();
+  assert.equal(r.sent.length, 1);
 });

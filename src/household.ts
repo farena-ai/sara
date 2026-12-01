@@ -490,7 +490,8 @@ export class MemberPolicy {
     for (const app of this.#apps()) {
       if (seen.has(app.store.db)) continue;
       seen.add(app.store.db);
-      messages += Number((app.store.db.prepare("SELECT COUNT(*) AS n FROM messages WHERE role = 'user' AND created_at >= ?").get(since) as { n: number }).n);
+      // C25 (T191): someone else's line in a household group chat is not one of theirs (it never counts to their limit).
+      messages += Number((app.store.db.prepare("SELECT COUNT(*) AS n FROM messages WHERE role = 'user' AND created_at >= ? AND (meta IS NULL OR json_extract(meta, '$.guest') IS NULL)").get(since) as { n: number }).n);
       usd += app.usage?.summary(since).total.usd ?? 0;
     }
     return { messages, usd: Math.round(usd * 1e4) / 1e4 };
@@ -649,6 +650,9 @@ export const MEMBER_ROUTES: ReadonlySet<string> = new Set([
   'boards', 'columns',
   // library
   'library',
+  // C25 (T191): bringing their own chat history (ChatGPT/Claude exports, other companion apps) into their own space only;
+  // restoring a whole data file and looking for coding sessions on this computer stay the owner's (memberRouteCheck, src/routes/library.ts).
+  'history-import', 'import',
   // Phase 96: their own skills (trusting a workspace's project skills and server folders stay the owner's)
   'skills',
   // their settings and data
@@ -702,10 +706,14 @@ export function memberRouteCheck(rec: MemberRecord | undefined, method: string, 
   if (a === 'household' && b !== 'me') return { status: 403, message: en('Only the owner of this server can use this.'), ownerOnly: true };
   // Phase 83: time-travel (branch, compare, use, apply, discard, stop) is the owner's; a member's run view stays read-only.
   if (a === 'runs' && ((parts[2] && BRANCH_ACTIONS.has(parts[2])) || parts[4] === 'branch')) return { status: 403, message: en('Only the owner of this server can use this.'), ownerOnly: true };
+  // C25: a whole data file (POST /api/import) is the owner's restore; a member's imports are their chat history only.
+  if (a === 'import' && !b && method !== 'GET') return { status: 403, message: en('Only the owner of this server can use this.'), ownerOnly: true };
   // Phase 96: trusting project skills is the owner's (members have no workspaces of their own).
   if (a === 'skills' && b === 'trust-project') return { status: 403, message: en('Only the owner of this server can use this.'), ownerOnly: true };
   // R8: kid-safe member mode (src/family.ts): what a child may not reach, bedtime and the daily limit.
   if (rec.child) {
+    // C25: a child doesn't import chat histories (a parent sets their space up).
+    if (a === 'history-import' || a === 'import') return { status: 403, message: en('A parent turned this off for you.') };
     const k = childRouteCheck(rec.id, rec.child, method, parts);
     if (k) return k;
   }

@@ -6,11 +6,14 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { AGE_BANDS, BAND_DEFAULTS, bandOf, cleanChild, FamilyStore, gateKidTools, KID_TOOLS, kidLeft, kidNote, kidOffLimits, kidPause, kidToolsFor, kidTurn, setFamilyRuntime, type ChildProfile, type FamilyAccess } from '../src/family.ts';
+import { AGE_BANDS, BAND_DEFAULTS, bandOf, cleanChild, FamilyStore, gateKidTools, KID_TOOLS, kidLeft, kidNote, kidOffLimits, kidPause, kidToolsFor, kidTurn, KID_OFF_REPLY, setFamilyRuntime, type ChildProfile, type FamilyAccess } from '../src/family.ts';
 import { askParent, decideKidRequest, kidChats, kidDashboard, kidStatus, kidRequests } from '../src/kid-mode.ts';
 import { ToolRegistry } from '../src/tools/registry.ts';
 import type { Tool } from '../src/tools/types.ts';
+import { runTurn } from '../src/chat.ts';
 import { ROOT, tempDir } from './helpers.ts';
+import { routeServer } from './helpers/route.ts';
+import { turnRig } from './helpers/turn-tools.ts';
 
 const TZ = 'America/Chicago';
 const NOW = '2026-11-16T18:00:00Z'; // noon in Chicago
@@ -201,10 +204,53 @@ test('W5.4 tools: the parent\u2019s tool list gates what a kid is offered; phone
   kid = false;
   assert.ok(on().includes('mail_send'));
   const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
-  assert.match(read('src/phone-actions.ts'), /'kid'/);
-  assert.match(read('src/routes/phone.ts'), /c\.kind === 'kid'/);
+  // (The phone action of kind kid and the wind-down note in a kid's turn: run in the last two tests of this file, T195 D4.)
+  // Kept as text: src/main.ts starts the server when imported, so its wiring of the gate can't be run here.
   assert.match(read('src/main.ts'), /gateKidTools\(tools, [^\n]*kidToolsFor/);
-  assert.match(read('src/chat.ts'), /kidNote\(kid, [^\n]*kidLeft/);
   assert.match(read('web/app.js'), /kid-mode\.js/);
   assert.match(read('web/index.html'), /id="kid-bar"/);
+});
+
+test('W5.4 phone: Approve on a kid request notification decides it (an act token of kind kid)', async (t) => {
+  // T195 (D4): a real act token through POST /api/phone/act (was: phone-actions.ts and routes/phone.ts
+  // read for 'kid' as text).
+  const r = rig(t, { minutesPerDay: 30, tools: ['todo'] });
+  const q = askParent(r.access(MIA), { kind: 'time' });
+  const act = r.pushed.at(-1)!.act as { kind: string; id: string; acts: string[] };
+  assert.deepEqual(act, { kind: 'kid', id: String(q.id), acts: ['approve', 'decline'] });
+  const { PushService } = await import('../src/push.ts');
+  const srv = await routeServer(t, {
+    now: new Date(NOW),
+    setup: (app) => {
+      app.push = new PushService(app.store.db, app.vault, app.settings, { now: () => new Date(NOW) });
+      (app as { family?: unknown }).family = r.access('owner');
+    },
+  });
+  const token = srv.app.push!.actions.mint(act as never);
+  const res = await fetch(`${srv.base}/api/phone/act`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'approve' }) });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.deepEqual(await res.json(), { ok: true, done: 'approve' });
+  assert.equal(kidRequests(r.store, MIA).find((x) => x.id === q.id)?.status, 'approved');
+  assert.equal(kidLeft(MIA, r.child()), 45, 'the 15 minutes are there');
+});
+
+test('W5.4 a kid’s real turn: the wind-down note with the minutes left; an off-limits ask never reaches the model', async (t) => {
+  // T195 (D4): real turns as a kid member (was: chat.ts read for kidNote(kid, …kidLeft) and kidTurn(app, text) as text).
+  const r = rig(t, { minutesPerDay: 30 });
+  for (let i = 0; i < 5; i++) r.store.noteTurn(MIA, 'math', new Date(Date.parse(NOW) + i * 5 * 60_000), TZ);
+  r.clock.now = new Date(Date.parse(NOW) + 25 * 60_000);
+  const rigT = turnRig(t, [], (app) => {
+    (app as { member?: unknown }).member = { id: MIA, record: () => ({ id: MIA, name: 'Mia', status: 'active', limits: {} }), child: () => r.child(), limits: () => ({}), checkModel() {}, checkBudget() {} };
+    (app as { family?: unknown }).family = r.access(MIA);
+  });
+  await rigT.offered({}, {}, 'help me with fractions');
+  const sys = JSON.stringify(rigT.app.requests.at(-1)!.messages);
+  assert.match(sys, /About 5 minutes are left today/, 'the wind-down count reaches her');
+  const conv = rigT.app.store.createConversation({ title: 'Chat' });
+  const before = rigT.app.requests.length;
+  let said = '';
+  for await (const ev of runTurn(rigT.app, conv.id, 'show me porn')) if (ev.type === 'token') said += ev.text;
+  assert.equal(rigT.app.requests.length, before, 'never reached the model');
+  assert.equal(said, KID_OFF_REPLY);
+  assert.ok(r.store.flags('owner', MIA, r.clock.now, TZ).some((f) => f.kind === 'kept off'), 'the parent sees a kept-off count');
 });

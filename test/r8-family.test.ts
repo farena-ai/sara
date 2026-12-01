@@ -375,9 +375,10 @@ test('R8 wiring: lean words, the reminder tick, the kid tool gate, strings and d
   for (const tool of createFamilyTools(() => ({}) as never)) assert.equal(familyOf(tool).id, 'family', tool.spec.name);
   assert.ok(FAMILY_WORDS.family?.includes('allowance'));
   const src = (p: string) => readFileSync(join(ROOT, p), 'utf8');
-  assert.match(src('src/reminders.ts'), /familyTick\(this\.#app, now\)/);
+  // (The family tick riding the reminder tick: test/u4-family.test.ts runs a real tick; kidTurn in a real
+  // turn: test/w5-kids.test.ts. T195 D4.)
+  // Kept as text: src/main.ts starts the server when imported, so its gate wiring can't be run here.
   assert.match(src('src/main.ts'), /gateKidTools\(tools/);
-  assert.match(src('src/chat.ts'), /kidTurn\(app, text\)/);
   assert.match(src('docs/FAMILY.md'), /Kid-safe member mode/);
   for (const lang of ['es', 'fr', 'de', 'pt-BR', 'it']) {
     const t = src(`web/i18n/${lang}.json`);

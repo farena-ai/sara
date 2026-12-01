@@ -2297,6 +2297,9 @@
   "She writes one short script that calls several tools at once and gets back only the result. Every call in it still asks you or is refused exactly as you set here. The script can't reach the internet or your files.": [
    "llamada"
   ],
+  "Shorter pauses on a group call: the next companion gets her answer ready while the one before is still talking, so she starts as soon as the other stops.": [
+   "llamada"
+  ],
   "Skills are how-tos she follows for kinds of tasks: a code review, a changelog entry, a weekly review, a trip. She sees the list in every chat with you and opens the one that fits. They are folders in the open Agent Skills format, so you can bring them from other apps and take them along.": [
    "lista"
   ],
@@ -2682,6 +2685,9 @@
    "mesma"
   ],
   "She writes one short script that calls several tools at once and gets back only the result. Every call in it still asks you or is refused exactly as you set here. The script can't reach the internet or your files.": [
+   "chamada"
+  ],
+  "Shorter pauses on a group call: the next companion gets her answer ready while the one before is still talking, so she starts as soon as the other stops.": [
    "chamada"
   ],
   "Signal texts a code to her number. If it says a captcha is needed, solve it on the captcha page, copy the link it gives and add --captcha and that link to this command.": [
@@ -3116,6 +3122,9 @@
    "sola"
   ],
   "She writes one short script that calls several tools at once and gets back only the result. Every call in it still asks you or is refused exactly as you set here. The script can't reach the internet or your files.": [
+   "chiamata"
+  ],
+  "Shorter pauses on a group call: the next companion gets her answer ready while the one before is still talking, so she starts as soon as the other stops.": [
    "chiamata"
   ],
   "Start a call and tell her some good news, then something sad.": [

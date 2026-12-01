@@ -165,6 +165,8 @@ export class Speaker {
     /** C19 (T186): whose voice plays now (a group chat companion's id, or null), for the room call screen. */
     this.now = null;
     this.onPlay = null;
+    /** T192: audio fetched ahead (voice + text → url promise), taken when that piece is spoken. */
+    this.early = new Map();
     this.audio.addEventListener('ended', () => this.#next());
     this.audio.addEventListener('error', () => this.#next());
   }
@@ -199,10 +201,24 @@ export class Speaker {
     this.flush();
   }
 
+  /**
+   * T192 (voice rooms): fetch the audio of a piece that will be spoken soon (the next companion's
+   * first words while the one before still speaks). Nothing plays: when the same piece comes to be
+   * spoken in the same voice, its audio is ready. stop() forgets it.
+   */
+  ahead(text, voice = null) {
+    const s = String(text ?? '');
+    if (!s.trim()) return;
+    const key = `${voice ?? ''}\n${s}`;
+    if (!this.early.has(key)) this.early.set(key, this.#audioUrl(s, voice, this.lang ?? null, this.local ?? false));
+  }
+
   stop() {
     this.gen++;
-    for (const q of this.queue)
-      q.url?.then((u) => {
+    const dropped = [...this.queue.map((q) => q.url), ...this.early.values()];
+    this.early.clear();
+    for (const url of dropped)
+      url?.then((u) => {
         if (!u) return;
         URL.revokeObjectURL(u);
         forgetTrack(u);
@@ -227,6 +243,12 @@ export class Speaker {
     const gen = this.gen;
     // Phase 66: in a group chat each line is spoken in the voice of the companion who said it.
     const item = { text, url: null, voice: this.voice ?? null, lang: this.lang ?? null, local: this.local ?? false };
+    // T192: fetched ahead already (same words, same voice).
+    const key = `${item.voice ?? ''}\n${text}`;
+    if (this.early.has(key)) {
+      item.url = this.early.get(key);
+      this.early.delete(key);
+    }
     this.queue.push(item);
     this.#prefetch();
     if (!this.playing) this.#next(gen);
@@ -234,17 +256,20 @@ export class Speaker {
 
   #prefetch() {
     for (const q of this.queue.slice(0, 2)) {
-      if (!q.url)
-        q.url = this.fetchAudio(q.text, q.voice, q.lang, q.local)
-          .then((blob) => {
-            if (!blob) return null;
-            const url = URL.createObjectURL(blob);
-            // T152: mouth timing that came with this audio (web/viseme-track.js).
-            if (blob.marks) rememberTrack(url, blob.marks);
-            return url;
-          })
-          .catch(() => null);
+      if (!q.url) q.url = this.#audioUrl(q.text, q.voice, q.lang, q.local);
     }
+  }
+
+  #audioUrl(text, voice, lang, local) {
+    return this.fetchAudio(text, voice, lang, local)
+      .then((blob) => {
+        if (!blob) return null;
+        const url = URL.createObjectURL(blob);
+        // T152: mouth timing that came with this audio (web/viseme-track.js).
+        if (blob.marks) rememberTrack(url, blob.marks);
+        return url;
+      })
+      .catch(() => null);
   }
 
   async #next(gen = this.gen) {

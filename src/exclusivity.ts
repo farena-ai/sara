@@ -33,7 +33,8 @@ const MAX_IDS = 50;
 
 /** Who wrote the message in a partner chat (set by the bridges). */
 export interface PartnerAuthor {
-  platform: 'discord' | 'telegram';
+  /** C25 (T191): 'household': another person on this server in a household group chat (never allowed: those rooms are never adult). */
+  platform: 'discord' | 'telegram' | 'household';
   id: string;
   name?: string;
   /** One of the owner's own ids, in a chat that is not his work room (the owner is always allowed). */
@@ -59,7 +60,7 @@ export function exclusivityOf(s: Pick<Settings, 'exclusivity'>): Exclusivity {
 /** True when this person may have adult content with her (mode and her allow list only). */
 export function partnerAllowed(ex: Exclusivity, who: PartnerAuthor | undefined): boolean {
   if (ex.mode === 'anyone' || who?.owner) return true;
-  if (ex.mode !== 'allowed' || !who?.id) return false;
+  if (ex.mode !== 'allowed' || !who?.id || who.platform === 'household') return false;
   return (who.platform === 'discord' ? ex.discord : ex.telegram).includes(String(who.id));
 }
 

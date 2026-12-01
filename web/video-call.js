@@ -16,6 +16,7 @@ import { avatarConfig, livingMounts } from './avatar.js';
 import { CallStage, ensureAiLabel } from './call-stage.js';
 import { laughIn } from './call-stage-logic.js';
 import { serverText, t } from './naming.js';
+import { RoomFaces } from './room-video.js';
 import { CaptionLog, expressionFromText, fitWithin, formatCallTime, FramePacer, frameSig, SIG_H, SIG_W, sigChanged } from './video-logic.js';
 
 const $ = (s) => document.getElementById(s);
@@ -66,8 +67,12 @@ export class VideoCallView {
     });
   }
 
-  /** Open the view for a call. `demo`: the demo server (camera off, refused there too). */
-  async show({ conversationId, demo = false, name = 'Sara', status = '' }) {
+  /**
+   * Open the view for a call. `demo`: the demo server (camera off, refused there too). T192 `room`:
+   * a voice room (a call in a group chat): its companions ({ id, name, color, face }), each with her
+   * own face instead of the one portrait; no camera (the round takes no pictures).
+   */
+  async show({ conversationId, demo = false, name = 'Sara', status = '', room = null }) {
     // Back from "Voice only" in the same call: the timer and the call's picture limits carry on.
     const again = this.startedFor === conversationId;
     this.conversationId = conversationId;
@@ -78,19 +83,27 @@ export class VideoCallView {
       this.startedAt = Date.now();
       this.captions.clear();
     }
+    this.roomFaces?.close();
+    this.roomFaces = room ? new RoomFaces({ members: room, onChange: () => this.#renderRoom() }) : null;
+    this.root.classList.toggle('vc-room-call', Boolean(this.roomFaces));
     this.#renderCaptions();
     $('vc-name').textContent = name;
     $('vc-status').textContent = status || t('Connecting…');
     $('vc-notice').hidden = true;
     this.root.hidden = false;
     document.body.classList.add('in-video-call');
-    $('vc-stage').append(this.o.presence.root);
-    this.o.presence.root.classList.add('vc-presence');
+    if (this.roomFaces) this.#renderRoom();
+    else {
+      $('vc-stage').append(this.o.presence.root);
+      this.o.presence.root.classList.add('vc-presence');
+    }
     this.#label();
     this.labelGuard.observe(this.root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
     // Ringing/connecting: her portrait at once (the loops' first frame), idle/listen/greet preloading.
-    this.stage.open({ again });
-    for (const src of ['live', 'vad', 'voice']) if (this.phases[src]) this.stage.phase(this.phases[src], src);
+    if (!this.roomFaces) {
+      this.stage.open({ again });
+      for (const src of ['live', 'vad', 'voice']) if (this.phases[src]) this.stage.phase(this.phases[src], src);
+    }
     this.backdrop();
     this.setMuted(false, true);
     this.setSound(true, true);
@@ -98,8 +111,68 @@ export class VideoCallView {
     this.#tick();
     this.timer = setInterval(() => this.#tick(), 1000);
     this.wake = await navigator.wakeLock?.request?.('screen').catch(() => null);
-    await this.refreshCamera(!again);
+    if (this.roomFaces) {
+      this.camera = { allowed: false, sees: false };
+      this.#renderCamera(false);
+    } else await this.refreshCamera(!again);
     $('vc-end').focus({ preventScroll: true });
+  }
+
+  /** T192: a voice room's state (web/room-call.js): whose voice plays, who is answering. */
+  roomState(s) {
+    this.roomFaces?.state(s);
+  }
+
+  /** T192: a piece of a companion's reply in a voice room: the captions with her name, her face's cue. */
+  roomHer(id, piece) {
+    const f = this.roomFaces;
+    if (!f || !id) return;
+    const head = f.captionHead(id);
+    const last = this.captions.items.at(-1);
+    if (head && last?.who === 'her' && !last.done) last.done = true;
+    this.captions.her(head + String(piece ?? ''));
+    this.#renderCaptions();
+    f.her(id, piece);
+  }
+
+  /** T192: everyone in the room with her own face; whoever you hear ringed, whoever answers marked. */
+  #renderRoom() {
+    const f = this.roomFaces;
+    if (!f || this.root.hidden) return;
+    let list = $('vc-stage').querySelector('.vc-room');
+    const tiles = f.tiles();
+    if (!list || list.children.length !== tiles.length) {
+      list?.remove();
+      list = document.createElement('ul');
+      list.className = 'vc-room';
+      list.setAttribute('aria-label', t('Who is on the call'));
+      list.dataset.n = String(tiles.length);
+      for (const tile of tiles) {
+        const li = document.createElement('li');
+        li.className = `vc-room-member spk-${tile.color}`;
+        li.dataset.member = tile.id;
+        const img = document.createElement('img');
+        img.className = 'vc-room-face';
+        img.alt = '';
+        img.decoding = 'async';
+        if (tile.face) img.src = tile.face;
+        const label = document.createElement('span');
+        label.className = 'vc-room-name';
+        label.textContent = tile.name;
+        li.append(img, label);
+        list.append(li);
+      }
+      $('vc-stage').append(list);
+    }
+    tiles.forEach((tile, i) => {
+      const li = list.children[i];
+      li.classList.toggle('speaking', tile.speaking);
+      li.classList.toggle('writing', tile.writing);
+      if (tile.cue) li.dataset.cue = tile.cue;
+      else delete li.dataset.cue;
+      li.setAttribute('aria-current', tile.speaking ? 'true' : 'false');
+    });
+    this.backdrop();
   }
 
   /** Close it (the call ended or became voice-only). The camera stops; the server forgets the call's pictures. */
@@ -108,14 +181,22 @@ export class VideoCallView {
     if (!this.active) return;
     this.active = keepCall;
     this.labelGuard.disconnect();
-    this.stage.close({ keep: keepCall });
+    // T192: a voice room's faces go; its portrait was never moved here.
+    const room = Boolean(this.roomFaces);
+    this.roomFaces?.close();
+    this.roomFaces = null;
+    this.root.classList.remove('vc-room-call');
+    $('vc-stage').querySelector('.vc-room')?.remove();
+    if (!room) this.stage.close({ keep: keepCall });
     this.stopCamera();
     clearInterval(this.timer);
     this.timer = null;
     this.root.hidden = true;
     document.body.classList.remove('in-video-call');
-    this.o.presence.root.classList.remove('vc-presence');
-    this.o.home.prepend(this.o.presence.root);
+    if (!room) {
+      this.o.presence.root.classList.remove('vc-presence');
+      this.o.home.prepend(this.o.presence.root);
+    }
     // R2b: a card still waiting for an OK goes back into the chat.
     for (const card of [...$('vc-approvals').children]) this.o.onApprovalBack?.(card);
     this.wake?.release?.().catch(() => {});
@@ -124,7 +205,7 @@ export class VideoCallView {
     if (!keepCall) {
       this.active = false;
       this.startedFor = null;
-      if (this.conversationId && !this.demo) void fetch(`/api/video/${encodeURIComponent(this.conversationId)}/end`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
+      if (this.conversationId && !this.demo && !room) void fetch(`/api/video/${encodeURIComponent(this.conversationId)}/end`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
     }
   }
 
@@ -134,6 +215,12 @@ export class VideoCallView {
 
   /** Her current look fills the background (the same picture as her portrait, blurred). */
   backdrop() {
+    // T192: a voice room: the face of whoever speaks (or answers) fills the background.
+    if (this.roomFaces) {
+      const face = this.roomFaces.backdrop;
+      if (face && $('vc-backdrop').getAttribute('src') !== face) $('vc-backdrop').src = face;
+      return;
+    }
     const src = this.o.presence.base?.src;
     if (src && $('vc-backdrop').src !== src) $('vc-backdrop').src = src;
     // Her mood (or a passing cue): her mood's idle loop if there is one, else idle and the rig's mood.
@@ -148,7 +235,7 @@ export class VideoCallView {
   phase(p, src) {
     if (p === 'off') return;
     this.phases[src] = p;
-    if (this.open) this.stage.phase(p, src);
+    if (this.open && !this.roomFaces) this.stage.phase(p, src);
   }
 
   #label() {
@@ -178,6 +265,7 @@ export class VideoCallView {
   }
 
   you(text, final) {
+    if (this.roomFaces) this.roomFaces.captionOf = null;
     this.captions.you(text, final);
     this.#renderCaptions();
   }
@@ -352,7 +440,7 @@ export class VideoCallView {
     const b = $('vc-camera');
     b.setAttribute('aria-pressed', String(on));
     b.querySelector('small').textContent = on ? t('Camera off') : t('Camera');
-    b.hidden = this.demo;
+    b.hidden = this.demo || Boolean(this.roomFaces);
     $('vc-self').hidden = !on;
     this.root.classList.toggle('camera-on', on);
     const sees = on && this.camera?.allowed;

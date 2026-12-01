@@ -14,6 +14,7 @@ import { publicGet } from '../src/net-guard.ts';
 import { fetchPageText } from '../src/routes/family-plan.ts';
 import { createSaraServer } from '../src/server.ts';
 import { signSupport } from '../src/support.ts';
+import { signMarket } from '../src/market.ts';
 import type { Tool } from '../src/tools/types.ts';
 import { call, makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
 
@@ -188,7 +189,7 @@ test('U5.33 DoS: signed peer calls (support, repair, shared projects, market) ar
     else await r.body?.cancel();
   }
   assert.ok(limited > 0, 'flooding is slowed down');
-  assert.match(src('src/market.ts'), /slow down/);
+  // (The marketplace's own limit: a real flood in the last test of this file, T195 D4.)
 });
 
 // ------------------------------------------------------------------ friend recipes and the root helper
@@ -210,4 +211,22 @@ test('U5.33 Android: openInBrowser opens only this server (same scheme, host and
   assert.match(fn, /'\\\\'/);
   assert.match(fn, /getScheme\(\)\.equals\(u\.getScheme\(\)\)|equals\(s\.getScheme\(\), u\.getScheme\(\)\)/);
   void createHash;
+});
+
+test('U5.33 DoS: the marketplace peer endpoint is mounted and slows a flooding link down (429 "slow down")', async (t) => {
+  // T195 (D4): signed market calls to a real server (was: market.ts read for 'slow down' and server.ts for
+  // the /msg/v1/market/ mount as text, in test/u4-market.test.ts too).
+  const { abase, bm, linkId } = await linked(t);
+  const key = bm.privateKeyFor(linkId)!;
+  const unsigned = await fetch(`${abase}/msg/v1/market/list`, { method: 'POST', headers: json, body: '{"id":"x"}' });
+  assert.equal(unsigned.status, 401, 'mounted, and an unsigned call is refused');
+  await unsigned.body?.cancel();
+  const seen = new Map<number, string>();
+  for (let i = 0; i < 140; i++) {
+    const body = JSON.stringify({ v: 1, id: `mk-${i}` });
+    const r = await fetch(`${abase}/msg/v1/market/list`, { method: 'POST', headers: { ...json, ...signMarket(linkId, 'list', body, key, clock.now) }, body });
+    seen.set(r.status, String(((await r.json().catch(() => ({}))) as { error?: string }).error ?? ''));
+  }
+  assert.ok(seen.has(200), `signed calls are served (${JSON.stringify([...seen])})`);
+  assert.equal(seen.get(429), 'slow down', 'flooding is slowed down');
 });

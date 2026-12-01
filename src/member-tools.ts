@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { audit } from './audit-trail.ts';
 import { writeFileAtomic } from './fs-util.ts';
 import { HttpError } from './http.ts';
-import type { Permission } from './tools/types.ts';
+import type { Permission, Tool } from './tools/types.ts';
 
 export const MEMBER_TOOLS_FILE = 'member-tools.json';
 /** Families the owner chooses for. */
@@ -21,6 +21,14 @@ export type MemberFamily = (typeof MEMBER_FAMILIES)[number];
 export const NEVER_FAMILIES = ['purchases', 'shell', 'coding'] as const;
 export type FamilyChoice = 'allow' | 'ask' | 'off';
 export const FAMILY_CHOICES: readonly FamilyChoice[] = ['allow', 'ask', 'off'];
+/**
+ * C25 (T191): the server's own tools the owner may give household members' companions, one by one
+ * (his search provider and the guarded page reader). None by default, which is what members had before:
+ * an update changes nothing. Never his accounts (mail, Google, Home Assistant, GitHub), tool servers,
+ * commands or coding: those stay his. The family rules above still apply to them ('web').
+ */
+export const SERVER_TOOLS = ['web_search', 'web_fetch'] as const;
+export type ServerTool = (typeof SERVER_TOOLS)[number];
 /** Paid tools, US dollars a day (0 = no extra cap). */
 export const TOOL_SPEND_CHOICES = [0, 0.1, 0.25, 0.5, 1, 2, 5] as const;
 
@@ -30,6 +38,8 @@ export interface ToolRules {
   alwaysAsk?: boolean;
   /** Hard daily cap for paid tools in dollars (0 = none beyond the admin pin). */
   spendPerDay?: number;
+  /** C25: the server tools allowed (missing: same as Everyone; Everyone missing: none). */
+  serverTools?: ServerTool[];
 }
 export interface MemberToolsFile {
   version: 1;
@@ -41,6 +51,7 @@ export interface Effective {
   families: Record<MemberFamily, FamilyChoice>;
   alwaysAsk: boolean;
   spendPerDay: number;
+  serverTools: ServerTool[];
 }
 
 const MEMBER_ID = /^[a-f0-9]{10}$/;
@@ -64,7 +75,7 @@ export function memberFamilyOf(name: string): MemberFamily | (typeof NEVER_FAMIL
 function cleanRules(v: unknown, partial: boolean): ToolRules {
   if (v === null || typeof v !== 'object' || Array.isArray(v)) throw new HttpError(400, 'Rules must be an object.');
   const o = v as Record<string, unknown>;
-  for (const k of Object.keys(o)) if (!['families', 'alwaysAsk', 'spendPerDay'].includes(k)) throw new HttpError(400, 'Unknown field {key}.', { params: { key: k } });
+  for (const k of Object.keys(o)) if (!['families', 'alwaysAsk', 'spendPerDay', 'serverTools'].includes(k)) throw new HttpError(400, 'Unknown field {key}.', { params: { key: k } });
   const families: ToolRules['families'] = {};
   if (o.families !== undefined) {
     if (o.families === null || typeof o.families !== 'object' || Array.isArray(o.families)) throw new HttpError(400, 'Rules must be an object.');
@@ -83,6 +94,10 @@ function cleanRules(v: unknown, partial: boolean): ToolRules {
   if (o.spendPerDay !== undefined && o.spendPerDay !== null) {
     if (!(TOOL_SPEND_CHOICES as readonly unknown[]).includes(o.spendPerDay)) throw new HttpError(400, 'Pick one of the offered limits.');
     out.spendPerDay = Number(o.spendPerDay);
+  }
+  if (o.serverTools !== undefined && o.serverTools !== null) {
+    if (!Array.isArray(o.serverTools) || o.serverTools.some((x) => !(SERVER_TOOLS as readonly unknown[]).includes(x))) throw new HttpError(400, 'Pick from the offered server tools.');
+    out.serverTools = SERVER_TOOLS.filter((x) => (o.serverTools as unknown[]).includes(x));
   }
   return out;
 }
@@ -119,7 +134,7 @@ export class MemberTools {
     const e = this.#cur.everyone;
     const m = this.#cur.members[memberId] ?? { families: {} };
     const families = Object.fromEntries(MEMBER_FAMILIES.map((f) => [f, m.families[f] ?? e.families[f] ?? 'allow'])) as Record<MemberFamily, FamilyChoice>;
-    return { families, alwaysAsk: m.alwaysAsk ?? e.alwaysAsk ?? false, spendPerDay: m.spendPerDay ?? e.spendPerDay ?? 0 };
+    return { families, alwaysAsk: m.alwaysAsk ?? e.alwaysAsk ?? false, spendPerDay: m.spendPerDay ?? e.spendPerDay ?? 0, serverTools: [...(m.serverTools ?? e.serverTools ?? [])] };
   }
 
   /** A member's permission for one tool: never tighter-than-asked is loosened, only tightened. */
@@ -182,6 +197,21 @@ export function memberClampFor(memberId: () => string | undefined): (name: strin
     const id = memberId();
     const m = current;
     return id && m ? m.clamp(id, name, p) : p;
+  };
+}
+/**
+ * C25 (T191): one of the server's tools for a member's companion: offered only while the owner's rules
+ * allow it for this member (read on every check, so a change applies from their next step), and never
+ * for a hosted friend (their own Noetrel, not the owner's tools).
+ */
+export function memberServerTool(t: Tool, memberId: () => string | undefined, hosted: () => boolean): Tool {
+  const name = t.spec.name as ServerTool;
+  return {
+    ...t,
+    isAvailable: () => {
+      const id = memberId();
+      return Boolean(id && !hosted() && current?.effective(id).serverTools.includes(name)) && (t.isAvailable?.() ?? true);
+    },
   };
 }
 /** The cap chat.ts passes to spendCheck: the tighter of the admin pin and the member's own cap. */

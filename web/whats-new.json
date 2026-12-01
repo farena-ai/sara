@@ -2,6 +2,55 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.70.0",
+   "date": "2026-12-01",
+   "title": "Household group chats, group video calls",
+   "items": [
+    {
+     "id": "3-70-0-group-chats-with-other-people",
+     "kind": "new",
+     "text": "Group chats with other people on your server.",
+     "try": [
+      "household-room"
+     ]
+    },
+    {
+     "id": "3-70-0-settings-household-tools-for-household",
+     "kind": "new",
+     "text": "Settings → Household → Tools for household members can give members your web search and reading web pages, for everyone or one person.",
+     "try": [
+      "household-room"
+     ]
+    },
+    {
+     "id": "3-70-0-household-members-can-bring-their",
+     "kind": "new",
+     "text": "Household members can bring their own chat history (ChatGPT and Claude exports, other companion apps) into their own space; it never reaches anyone else's."
+    },
+    {
+     "id": "3-70-0-shorter-pauses-on-a-group",
+     "kind": "new",
+     "text": "Shorter pauses on a group call: the next companion gets her answer ready while the one before is still talking, so she starts as soon as the other stops.",
+     "try": [
+      "room-video"
+     ]
+    },
+    {
+     "id": "3-70-0-video-call-with-a-group",
+     "kind": "new",
+     "text": "Video call with a group chat: every companion's face on the call screen, whoever is talking lit up, each face following what she says.",
+     "try": [
+      "room-video"
+     ]
+    },
+    {
+     "id": "3-70-0-send-a-voice-note-to",
+     "kind": "new",
+     "text": "Send a voice note to a Telegram group linked to a group chat and the companions answer with voice notes, each in her own voice (where voice notes are on for that bot)."
+    }
+   ]
+  },
+  {
    "version": "3.69.0",
    "date": "2026-11-30",
    "title": "Voice rooms, a voice with feeling",
@@ -265,47 +314,6 @@
      "id": "3-63-0-grok-chat-replies-no-longer",
      "kind": "fixed",
      "text": "Grok chat replies no longer take minutes: Balanced thinking now asks Grok for a medium effort in ordinary chats (it used to think at its highest level every time)."
-    }
-   ]
-  },
-  {
-   "version": "3.62.0",
-   "date": "2026-11-30",
-   "title": "The harness is now Noetrel",
-   "items": [
-    {
-     "id": "3-62-0-the-harness-is-now-called",
-     "kind": "new",
-     "text": "The harness is now called Noetrel; your companion keeps her name.",
-     "try": [
-      "noetrel-name"
-     ]
-    },
-    {
-     "id": "3-62-0-the-product-icon-is-the",
-     "kind": "new",
-     "text": "The product icon is the Noetrel mark on every platform.",
-     "link": "#view=settings:dh-devices"
-    },
-    {
-     "id": "3-62-0-the-readme-picture-and-the",
-     "kind": "new",
-     "text": "The README picture and the social preview show the Noetrel mark and name"
-    },
-    {
-     "id": "3-62-0-the-new-name-works-everywhere",
-     "kind": "new",
-     "text": "The new name works everywhere the old one did, and the old names keep working."
-    },
-    {
-     "id": "3-62-0-the-container-image-is-also",
-     "kind": "new",
-     "text": "The container image is also published as ghcr.io/farena-ai/noetrel (the same image as ghcr.io/farena-ai/sara, which stays and keeps getting every release)."
-    },
-    {
-     "id": "3-62-0-running-a-notebook-when-jupyter",
-     "kind": "fixed",
-     "text": "Running a notebook when Jupyter could not save it no longer reports the notebook's old outputs as this run's; she now says it was not changed and shows why."
     }
    ]
   }

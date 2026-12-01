@@ -174,7 +174,7 @@ test('W5.1 memory lane: shared photos lose EXIF, XMP and text chunks (GPS, camer
   assert.equal(w.readUInt32LE(4), w.length - 8, 'RIFF size fixed');
   assert.equal(w[20]! & 0x0c, 0, 'VP8X EXIF/XMP flags cleared');
   assert.equal(stripImageMeta('image/jpeg', Buffer.from('not a jpeg')), undefined, 'an unreadable picture is left out');
-  assert.match(readFileSync(join(ROOT, 'src', 'memory-lane.ts'), 'utf8'), /stripImageMeta\(/, 'laneShare uses it');
+  // (laneShare uses it: a real story's share copy in test/w4-lane.test.ts, T195 D4.)
 });
 
 // ---------------------------------------------------------------------------------------------

@@ -32,7 +32,7 @@ import { observePurchaseMail } from '../money/purchases.ts';
 import { observeTrimMail } from '../money/trim.ts';
 import { zonedParts, zonedToUtc } from '../planner.ts';
 import type { Permission, ToolContext } from '../tools/types.ts';
-import { AUTO_KINDS, classify, findingFromModel, htmlText, senderDomain, senderName, type Finding, type InboxKind, type InboxMail, type PackageStatus } from './classify.ts';
+import { AUTO_KINDS, classify, findingFromModel, htmlText, MAIL_SCHEMA, senderDomain, senderName, type Finding, type InboxKind, type InboxMail, type PackageStatus } from './classify.ts';
 import { defineSchema, ensureSchema } from '../db-schema.ts';
 
 export const INBOX = { everyMs: 10 * 60_000, firstDays: 3, perScan: 25, seenRing: 500, maxAttachBytes: 25 * 1024 * 1024, modelRuns: 30, keepDays: 60 } as const;
@@ -397,7 +397,7 @@ export class InboxHelper {
     try {
       if (this.#o.model) return findingFromModel((await this.#o.model(prompt, route)) ?? '');
       const conv = { id: '', title: 'Inbox helper', private: false } as unknown as Parameters<typeof cheapCall>[1]['conv'];
-      const r = await cheapCall(this.#app, { source: 'inbox', purpose: 'inbox-helper', conv, model: route, messages: [{ role: 'user', content: prompt }], maxTokens: 200, cap: { runs: INBOX.modelRuns, tokens: 100_000 }, estTokens: 1200, timeoutMs: 60_000 });
+      const r = await cheapCall(this.#app, { source: 'inbox', purpose: 'inbox-helper', conv, model: route, messages: [{ role: 'user', content: prompt }], maxTokens: 200, schema: MAIL_SCHEMA, cap: { runs: INBOX.modelRuns, tokens: 100_000 }, estTokens: 1200, timeoutMs: 60_000 });
       return r.ok ? findingFromModel(r.text) : undefined;
     } catch {
       return undefined;

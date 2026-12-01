@@ -189,12 +189,15 @@ test('member policy: allowed models, daily message and cost limits, paused accou
 
 test('member routes: an allowlist; owner-only families, paused and leaving accounts, voice and pictures switches', () => {
   const rec = (over: Partial<MemberRecord> = {}): MemberRecord => ({ id: 'abcdef0123', name: 'A', createdAt: '', status: 'active', ownerConfirmed18At: '', memberConfirmed18At: '', limits: LIMITS, ...over });
-  for (const a of ['backups', 'update', 'logs', 'doctor', 'subscriptions', 'mcp', 'bridges', 'github', 'google', 'home', 'workspaces', 'jobs', 'previews', 'team', 'private-local', 'local-models', 'history-import', 'import', 'tools', 'search', 'model-jobs']) {
+  for (const a of ['backups', 'update', 'logs', 'doctor', 'subscriptions', 'mcp', 'bridges', 'github', 'google', 'home', 'workspaces', 'jobs', 'previews', 'team', 'private-local', 'local-models', 'tools', 'search', 'model-jobs']) {
     const r = memberRouteCheck(rec(), 'GET', [a]);
     assert.equal(r?.status, 403, a);
     assert.equal(r?.ownerOnly, true, a);
   }
   for (const a of ['conversations', 'memories', 'notes', 'library', 'moments', 'scrapbook', 'persona', 'look', 'voice', 'devices', 'settings', 'export', 'adult']) assert.equal(memberRouteCheck(rec(), 'GET', [a]), undefined, a);
+  // C25 (T191): their own chat-history imports; restoring a whole data file stays the owner's.
+  for (const a of ['history-import', 'import']) assert.equal(memberRouteCheck(rec(), 'GET', [a]), undefined, a);
+  assert.equal(memberRouteCheck(rec(), 'POST', ['import'])?.ownerOnly, true, 'a whole data file is the owner’s restore');
   assert.equal(memberRouteCheck(rec(), 'PUT', ['providers', 'p'])?.status, 403, 'providers are read-only for members');
   assert.equal(memberRouteCheck(rec(), 'PUT', ['usage', 'settings'])?.status, 403, 'prices are the owner’s');
   assert.equal(memberRouteCheck(rec(), 'GET', ['household'])?.ownerOnly, true, 'the household admin is the owner’s');

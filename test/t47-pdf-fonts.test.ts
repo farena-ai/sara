@@ -394,3 +394,47 @@ test('t187 pdf: one font draws a whole Arabic word; a font missing a form is pas
   assert.match(text, /Not shown in this PDF: Arabic\./);
   assert.match(text, /Hello \[…\]\./);
 });
+
+// ---------- T197: direction marks set the order and are not drawn; letters without a ready-made form ----------
+
+test('t197 pdf: direction marks (RLO, RLI, LRM …) set the order of a line and are never drawn or marked', async (t) => {
+  const font = makeFont('שלום');
+  fontsIn(t, { 'dejavusans.ttf': font });
+  const face = parseFace(font);
+  const md = [
+    // An isolate keeps the Hebrew name apart: the number stays with the English after it.
+    '\u2067שלום\u2069 - 3 reviews',
+    '',
+    // An override turns Latin letters around.
+    'a\u202ebc\u202cd',
+    '',
+    // An LRM keeps "C++" together at the end of a Hebrew line.
+    'שלום C++\u200e',
+  ].join('\n');
+  const pdf = markdownToPdf(md, 'x');
+  checkFile(pdf);
+  const lines = drawnLines(pdf, face);
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0].text, 'םולש - 3 reviews');
+  assert.equal(lines[1].text, 'acbd');
+  assert.equal(lines[2].text, 'C++ םולש');
+  assert.ok(lines[2].x > 300, 'the Hebrew line is set against the right edge');
+  assert.doesNotMatch(await textOf(pdf), /Not shown|\[…\]/);
+});
+
+test('t197 pdf: noon ghunna and other letters with no ready-made joined form are drawn as the plain letter', async (t) => {
+  // ںب: noon ghunna has no initial form, so it stays the letter U+06BA; beh joins it as its final form.
+  // ۻ (U+06FB) has no presentation forms at all.
+  const font = makeFont(forms(0x6ba, 0xfe90, 0x6fb, 0xfe8f));
+  fontsIn(t, { 'dejavusans.ttf': font });
+  const face = parseFace(font);
+  const pdf = markdownToPdf('ںب ۻ ب\n', 'x');
+  const lines = drawnLines(pdf, face);
+  assert.equal(hexOf(lines[0].text), hexOf(`${forms(0xfe8f)} ${forms(0x6fb)} ${forms(0xfe90, 0x6ba)}`));
+  assert.doesNotMatch(await textOf(pdf), /Not shown|\[…\]/);
+  // A font without the plain letter: only that letter is marked; the rest of the word is still drawn.
+  fontsIn(t, { 'dejavusans.ttf': makeFont(forms(0xfe90)) });
+  const text = await textOf(markdownToPdf('ںب\n', 'x'));
+  assert.match(text, /Not shown in this PDF: Arabic\./);
+  assert.match(text, /\[…\]/);
+});

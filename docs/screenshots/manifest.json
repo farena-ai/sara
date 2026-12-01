@@ -94,9 +94,9 @@
    "bytes": 66018
   },
   "v3-coding.webp": {
-   "ui": "3.0.0",
-   "what": "A coding project chat: the edit with its diff, security pass and threat model",
-   "bytes": 60082
+   "ui": "3.69.0",
+   "what": "A coding project chat: reads the parser and its tests, edits it, the tests pass (6 of 6); taken 2026-12-01 with a scripted model",
+   "bytes": 58546
   },
   "v3-approval.webp": {
    "ui": "3.0.0",

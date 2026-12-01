@@ -133,6 +133,14 @@ export function learnAskCommand(text: string): { name: 'learn'; args: string; fo
   return subject ? { name: 'learn', args: subject, form: 'typed' } : undefined;
 }
 
+/** T194: the search plan's shape (the prompt's JSON as a JSON Schema, sent where the service holds it). */
+export const SEARCHES_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: { searches: { type: 'array', items: { type: 'string' } } },
+  required: ['searches'],
+  additionalProperties: false,
+};
+
 /** /learn's words: a topic or an address, then optional depth and refresh words. */
 export function parseLearnArgs(args: string): { subject?: string; site?: string; scope?: 'site'; depth?: Depth; refresh?: Refresh } {
   const out: { subject?: string; site?: string; scope?: 'site'; depth?: Depth; refresh?: Refresh } = {};
@@ -529,12 +537,12 @@ export class Learning {
   }
 
   /** A model call, retried a few times with a pause (3.1.2: a provider hiccup doesn't end the run). */
-  async #model(messages: ChatMessage[], maxTokens: number, signal: AbortSignal, count: { tokens: number }): Promise<string> {
+  async #model(messages: ChatMessage[], maxTokens: number, signal: AbortSignal, count: { tokens: number }, schema?: Record<string, unknown>): Promise<string> {
     const purpose = this.#app.research?.modelChoice().purpose ?? 'research';
     let lastErr: unknown;
     for (let attempt = 1; attempt <= RESEARCH.modelTries; attempt++) {
       try {
-        const out = await complete(this.#app, this.#conv(), messages, maxTokens, purpose, signal);
+        const out = await complete(this.#app, this.#conv(), messages, maxTokens, purpose, signal, schema);
         count.tokens += Math.ceil((messages.reduce((n, m) => n + String(m.content).length, 0) + out.length) / 4);
         if (!out.trim()) throw new Error('empty answer');
         return out;
@@ -620,6 +628,7 @@ export class Learning {
         300,
         signal,
         count,
+        SEARCHES_SCHEMA,
       );
       const json = out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1);
       const list = json ? (JSON.parse(json) as { searches?: unknown }).searches : undefined;

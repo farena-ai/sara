@@ -300,10 +300,10 @@ test('W5.3: wiring (one tick, boot hook, CLI key, skip lists, peer mount, scope 
   assert.match(main, /applyStagedRestore\(dataDir\)/);
   assert.ok(main.indexOf('applyStagedRestore(dataDir)') < main.indexOf('new OwnerAuth(dataDir'), 'before anything opens the data');
   assert.match(main, /carryTick\(mainApp, dataDir\)/);
-  assert.match(main, /SARA_BACKUP_KEY/);
   // (Skip lists: a real backup in the next test; main.ts is not loadable in a test, so its boot order stays text.)
-  assert.match(readFileSync(join(ROOT, 'src', 'server.ts'), 'utf8'), /\/msg\/v1\/carry\//);
-  assert.match(readFileSync(join(ROOT, 'src', 'support.ts'), 'utf8'), /'carry'/);
+  // (The peer mount /msg/v1/carry/ and the 'carry' scope: a real copy to a linked Sara in 'a copy sent to a
+  // linked Sara is sealed end to end'; the CLI key SARA_BACKUP_KEY: a real --restore below. T195 D4.)
+  // Kept as text: src/main.ts starts the server when imported, so its boot order and tick wiring can't be run here.
   const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
   for (const id of ['cy-sheet', 'cy-targets', 'cy-hold', 'cy-restore']) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(readFileSync(join(ROOT, 'web', 'app.js'), 'utf8'), /carry\.js/);
@@ -325,4 +325,40 @@ test('W5.3 (T190, D4): her own backup never carries a staged restore or the copi
   assert.ok(names.includes('settings.json'), 'her own files are in it');
   assert.deepEqual(names.filter((n) => /^(restore-staged|carry-held)(\/|$)/.test(n)), []);
   assert.doesNotMatch(inspectBackup(out).entries.map((e) => e.data.toString('latin1')).join(' '), /STAGED-COPY|FRIEND-SEALED-COPY/);
+});
+
+test('W5.3: the CLI opens a sealed copy only with SARA_BACKUP_KEY; without it nothing is restored', async () => {
+  // T195 (D4): runs `main.ts --restore` (was: main.ts read for SARA_BACKUP_KEY as text).
+  const t = tempDir();
+  try {
+    const { Store } = await import('../src/store.ts');
+    const src = join(t.dir, 'src-data');
+    mkdirSync(src, { recursive: true });
+    const store = new Store(join(src, 'sara.db'));
+    store.createConversation({ title: 'Sealed trip' });
+    store.close();
+    writeFileSync(join(src, 'settings.json'), '{"providers":[],"ownerName":"Alex"}');
+    const plain = join(t.dir, 'b.tar.gz');
+    createBackup(src, plain, { saraVersion: '9.9.9' });
+    const key = makeRecoveryKey();
+    const sealed = join(t.dir, 'b.sara');
+    await sealCarryFile(plain, sealed, key);
+    const { spawnSync } = await import('node:child_process');
+    const dest = join(t.dir, 'dest');
+    const cli = (env: Record<string, string>) => spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', join(ROOT, 'src', 'main.ts'), '--restore', sealed], { env: { ...process.env, SARA_DATA: dest, SARA_PORT: '7997', SARA_BACKUP_KEY: '', ...env }, encoding: 'utf8', timeout: 60_000 });
+    const no = cli({});
+    assert.equal(no.status, 2, no.stderr);
+    assert.match(no.stderr, /sealed with your recovery sheet\. Set SARA_BACKUP_KEY/);
+    assert.ok(!existsSync(join(dest, 'sara.db')), 'nothing restored without the key');
+    const wrong = cli({ SARA_BACKUP_KEY: wordsOf(makeRecoveryKey()).join(' ') });
+    assert.notEqual(wrong.status, 0, 'a wrong key opens nothing');
+    assert.ok(!existsSync(join(dest, 'sara.db')));
+    const ok = cli({ SARA_BACKUP_KEY: wordsOf(key).join(' ') });
+    assert.equal(ok.status, 0, ok.stderr);
+    const back = new Store(join(dest, 'sara.db'));
+    assert.ok(back.listConversations().some((c) => c.title === 'Sealed trip'));
+    back.close();
+  } finally {
+    t.cleanup();
+  }
 });

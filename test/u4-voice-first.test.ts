@@ -222,8 +222,7 @@ test('voiceAnswer (talk and car mode) refuses money and password cards; a plain 
   active.set('c', { approvals: new Map([['y', { approvalId: 'a2', name: 'mail_send', summary: 'Send' }]]) });
   assert.equal(voiceAnswer(app, active, 'c', false).ok, true);
   assert.deepEqual(decided, [['a2', false]]);
-  t.diagnostic('phone calls use the same rule');
-  assert.match(read('src/phone-calls.ts'), /voiceMayApprove\(pending\)/);
+  // (Phone calls use the same rule: a real owner call on a fake line in test/r5-voice.test.ts, T195 D4.)
 });
 
 test('wiring: the button, the dialog, the talk flag, the hooks and the settings', () => {
@@ -235,9 +234,7 @@ test('wiring: the button, the dialog, the talk flag, the hooks and the settings'
   const app = read('web/app.js');
   assert.match(app, /talkEvent\(ev\)/);
   assert.match(app, /if \(talkOn\(\)\) body\.talk = true;/);
-  const server = read('src/server.ts');
-  assert.equal((server.match(/body\.talk === true \? \{ talk: true \}/g) ?? []).length, 2);
-  assert.match(read('src/chat.ts'), /opts\.talk && !opts\.car/);
+  // (The talk flag through both message paths and the talk note: real turns below, T195 D4.)
   // (talk turns skip private thinking: a real turn in the next test, T190 D4)
   const tips = JSON.parse(read('web/tips.json'));
   for (const id of ['talk-fillers', 'talk-voice-ok', 'talk-goodbye']) assert.ok(tips[id] ?? tips.ids?.[id] ?? html.includes(`id="${id}"`), id);
@@ -287,4 +284,32 @@ test('talk turns skip private thinking (latency): the model is asked with reason
   assert.notEqual(r.app.requests.at(-1)?.reasoning, 'none', 'a typed turn leaves it to the model');
   await r.offered({}, { talk: true }, 'what is two plus two');
   assert.equal(r.app.requests.at(-1)?.reasoning, 'none');
+});
+
+test('talk turns get the spoken-answer note; car turns and typed turns do not (real turns)', async (t) => {
+  // T195 (D4): real turns (was: chat.ts read for `opts.talk && !opts.car` as text).
+  const r = turnRig(t, []);
+  const sys = () => JSON.stringify(r.app.requests.at(-1)!.messages);
+  await r.offered({}, { talk: true }, 'what is two plus two');
+  assert.match(sys(), /is talking with you out loud/);
+  await r.offered({}, { talk: true, car: true }, 'what is two plus two');
+  assert.doesNotMatch(sys(), /is talking with you out loud/, 'car mode has its own note');
+  await r.offered({}, {}, 'what is two plus two');
+  assert.doesNotMatch(sys(), /is talking with you out loud/);
+});
+
+test('POST /conversations/:id/messages carries talk: true into the turn, streamed or in the background', async (t) => {
+  // T195 (D4): asks the server (was: server.ts read for two `body.talk === true ? { talk: true }` as text).
+  const { routeServer } = await import('./helpers/route.ts');
+  const srv = await routeServer(t, { setup: (app) => app.settings.update({ providers: [{ id: 'loc', label: 'Local', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:9/v1', local: true }], defaultProviderId: 'loc', defaultModel: 'fake-small', ownerName: 'Alex' } as never) });
+  const talked = () => /is talking with you out loud/.test(JSON.stringify(srv.app.requests.at(-1)?.messages ?? []));
+  for (const extra of [{}, { background: true }]) {
+    const conv = srv.app.store.createConversation({ title: 'talk' });
+    const n = srv.app.requests.length;
+    const res = await fetch(`${srv.base}/api/conversations/${conv.id}/messages`, { method: 'POST', headers: { authorization: `Bearer ${srv.auth.newToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ content: 'hello', talk: true, ...extra }) });
+    await res.text();
+    for (let i = 0; i < 100 && srv.app.requests.length === n; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.ok(srv.app.requests.length > n, `the turn ran (${JSON.stringify(extra)}, ${res.status})`);
+    assert.ok(talked(), `talk reached the turn (${JSON.stringify(extra)})`);
+  }
 });

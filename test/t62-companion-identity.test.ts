@@ -66,10 +66,17 @@ const call = (path: string, opts: { method?: string; body?: unknown; companion?:
 };
 const json = async (path: string, opts: Parameters<typeof call>[1] = {}) => (await call(path, opts)).json() as Promise<Record<string, unknown>>;
 
-test('T62.1: each companion keeps her own planner unless the owner chose shared', () => {
+test('T62.1: each companion keeps her own planner unless the owner chose shared', async () => {
   // Only an explicit 'shared' shares; no value (or 'separate') gives her her own.
+  // Kept as text: src/main.ts builds the planners when it starts the server, so it can't be imported here.
   assert.match(src('src/main.ts'), /const sharedPlanner = !main && space\.settings\.get\(\)\.companionPlanner === 'shared';/);
-  assert.match(src('src/routes/her.ts'), /planner: app\.settings\.get\(\)\.companionPlanner \?\? 'separate'/);
+  // T195 (D4): the companions route asked for real (was: routes/her.ts read for `?? 'separate'` as text).
+  const before = mainApp.settings.get().companionPlanner;
+  mainApp.settings.update({ companionPlanner: undefined } as never);
+  assert.equal((await json('/api/companions')).planner, 'separate', 'no value reads as her own');
+  mainApp.settings.update({ companionPlanner: 'shared' } as never);
+  assert.equal((await json('/api/companions')).planner, 'shared');
+  mainApp.settings.update({ companionPlanner: before } as never);
   // The Planner choice sits right under the list, "her own" first, ids kept, not folded away.
   const html = src('web/index.html');
   const page = /data-page="her-companions"[^>]*>([\s\S]*?)<\/section>/.exec(html)![1];

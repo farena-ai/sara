@@ -156,7 +156,8 @@ export function jsonIn(text: string): unknown {
     const d = cand.lastIndexOf(']');
     const tries: string[] = [];
     if (a >= 0 && b > a) tries.push(cand.slice(a, b + 1));
-    if (c >= 0 && d > c) tries.push(cand.slice(c, d + 1));
+    // T194: a bare list comes first when it opens first ("[{…}]" was read as its one object).
+    if (c >= 0 && d > c) tries[c < a || a < 0 ? 'unshift' : 'push'](cand.slice(c, d + 1));
     for (const t of tries) {
       try {
         return JSON.parse(t);

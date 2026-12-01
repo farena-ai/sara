@@ -27,6 +27,7 @@ import { createComputerTools } from '../src/tools/computer.ts';
 import { createMyDetailsTool } from '../src/tools/my-details.ts';
 import { MEMBER_ROUTES } from '../src/household.ts';
 import { familyOf } from '../src/lean.ts';
+import { buildSystemPrompt, loadPersona } from '../src/persona.ts';
 import type { DesktopItem } from '../src/hands-desktop.ts';
 import { call, makeApp, ROOT, tempDir, text } from './helpers.ts';
 
@@ -408,11 +409,16 @@ test('N4 attachments: Library files by number, caps per provider, the read-back 
 // ------------------------------------------------------------------ the rest: words, persona, i18n, tips, pages
 
 test('N4 lean, persona, help and i18n: the new tools are found, said and translated', () => {
-  const lean = readFileSync(join(ROOT, 'src', 'lean.ts'), 'utf8');
-  assert.match(lean, /my_details_get/);
-  const persona = readFileSync(join(ROOT, 'src', 'persona.ts'), 'utf8');
-  assert.match(persona, /pc_fill_form/);
-  assert.match(persona, /check in my browser/i);
+  // T195 (D4): the real tools sort into their family and her real prompt has the words (was: lean.ts and
+  // persona.ts read as text). The lean turn itself: test/v2-upkeep.test.ts (same family).
+  assert.equal(familyOf({ spec: { name: 'my_details_get', description: '', parameters: {} }, source: 'built-in' } as never)?.id, 'details');
+  const p = loadPersona(join(ROOT, 'persona', 'sara.json'));
+  const base = { now: new Date('2026-11-13T12:00:00Z'), timeZone: 'UTC', ownerName: 'Alex' };
+  const forms = buildSystemPrompt(p, { ...base, tools: ['my_details_get', 'pc_fill_form'] } as never);
+  assert.match(forms, /use pc_fill_form/);
+  assert.match(forms, /Never passwords, card numbers or SSNs/, 'her rule for the saved details');
+  assert.doesNotMatch(buildSystemPrompt(p, { ...base, tools: ['todo'] } as never), /pc_fill_form/);
+  assert.match(buildSystemPrompt(p, { ...base, tools: ['find_product'] } as never), /check in my browser/i);
   const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
   assert.match(html, /data-page="you-details" data-group="You" data-title="My details"/);
   const tips = JSON.parse(readFileSync(join(ROOT, 'web', 'tips.json'), 'utf8')) as Record<string, Record<string, unknown>>;

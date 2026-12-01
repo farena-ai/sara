@@ -280,6 +280,9 @@ function drawRows() {
   ul.replaceChildren(...rows.map((r, i) => {
     const li = el('li', 'p2s-row');
     const main = button('p2s-open', '', t('Chart of {symbol}', { symbol: r.symbol }));
+    // T198: the row is named by what it shows (symbol, name, its market, price and change), so a screen
+    // reader hears the price and "Closed · opens …"; "Chart of …" stays as its tooltip and description.
+    main.removeAttribute('aria-label');
     const who = el('span', 'p2s-who');
     const symLine = el('strong', 'p2s-sym', r.symbol);
     if (r.alerts?.length) {

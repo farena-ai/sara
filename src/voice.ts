@@ -41,6 +41,10 @@ export interface VoiceSettings {
   noteReplies?: 'voice' | 'always' | 'never';
   /** Phase 37: laughs, sighs and whispers in Grok voice ('subtle' by default). */
   expressive?: import('./expressive.ts').Expressive;
+  /** T196: how strongly the feeling of her words shows in her voice (src/call-mood.ts); missing = normal. */
+  moodStrength?: import('./call-mood.ts').MoodStrength;
+  /** T196: the feeling also colours voice notes in chat apps and her replies read aloud (missing = off). */
+  moodOutsideCalls?: boolean;
   /** Phase 37: the voice's tone (warm/calm speak softer; bright a little quicker). */
   tone?: import('./expressive.ts').VoiceTone;
   /** Phase 37: her voice follows her mood (softer when you're down, slower late at night). */

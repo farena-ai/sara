@@ -9,6 +9,7 @@ import { runTurn } from '../src/chat.ts';
 import { setPrivateLocal } from '../src/net-guard.ts';
 import { ROOT, text } from './helpers.ts';
 import { watchRig } from './watch-fixture.ts';
+import { escapesOf } from './helpers/no-escape.ts';
 
 const SECRET = 'vault-only-value-7Qm2xL9p';
 
@@ -51,17 +52,23 @@ test('watch privacy: with private-local on the hand-off says only local models r
   assert.equal(r.w.ask(r.w.alerts(w.id)[0].id).cloud, false);
 });
 
-test('watch privacy: a check never runs a tool, a command or a model', (t) => {
+test('watch privacy: a check never runs a tool, a command or a model', async (t) => {
   const r = watchRig(t);
   let ran = 0;
   for (const tool of r.app.tools.list()) (tool as { run: unknown }).run = async () => void ran++;
   r.file('app.log');
   const w = r.add('app.log', ['ERROR'], { everyMin: 5 });
   r.append('app.log', 'ERROR restart the service\nrm -rf /\n');
-  r.later(5);
-  r.w.checkNow(w.id);
-  assert.equal(ran, 0);
-  assert.equal(r.app.providerCalls, 0);
-  const src = readFileSync(join(ROOT, 'src', 'watch.ts'), 'utf8');
-  assert.doesNotMatch(src, /child_process|\bspawn\b|execFile|execSync|runTurn|providerFactory|\.tools\./);
+  // T195 (D4): the checks run with programs and the network trapped; tools, turns and the model are counted
+  // (was: watch.ts read for child_process / runTurn / .tools. as text).
+  const requests = r.app.requests.length;
+  const out = await escapesOf(async () => {
+    await r.later(5);
+    await r.w.checkNow(w.id);
+  });
+  assert.ok(r.w.alerts(w.id).length >= 1, 'the check did look and found the line');
+  assert.deepEqual([...out.processes, ...out.network], [], 'no command, no network');
+  assert.equal(ran, 0, 'no tool');
+  assert.equal(r.app.providerCalls, 0, 'no model');
+  assert.equal(r.app.requests.length, requests, 'no turn');
 });

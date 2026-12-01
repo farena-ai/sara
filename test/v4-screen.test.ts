@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { ERROR_WORDS, FORM_WORDS, HANG_WORDS, SCREEN_WATCH, ScreenWatch, hasWord, screenFinding } from '../src/screen-companion.ts';
 import { FAKE_SCREENS } from './fixtures/fake-screens.ts';
+import { escapesOf } from './helpers/no-escape.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
@@ -88,16 +89,21 @@ test('hidden and Sara\'s own windows are never offered', () => {
   assert.equal(w.check(look('Sara\'s own window'), 200_000), undefined);
 });
 
-test('nothing is kept: the watch holds numbers only, and the module has no files or network', () => {
+test('nothing is kept: the watch holds numbers only, and the module has no files or network', async () => {
   const w = new ScreenWatch();
   w.on = true;
-  w.check(look('error dialog'), 0);
-  w.check(look('stuck form'), 5000);
+  // T195 (D4): the watch looks with files, network and programs trapped (was: screen-companion.ts read for
+  // node:fs / fetch( / writeFile as text).
+  const out = await escapesOf(() => {
+    w.check(look('error dialog'), 0);
+    w.check(look('stuck form'), 5000);
+    for (const s of FAKE_SCREENS) w.check(s.look, 1e8);
+    w.memory();
+  }, { files: true });
+  assert.deepEqual(out, { network: [], processes: [], writes: [], watchers: [] }, 'nothing written, sent or run');
   const kept = JSON.stringify(w.memory());
   assert.doesNotMatch(kept, /march|Invoice|Email|required/i);
   assert.match(kept, /^\{"offered":\[\d+(,\d+)*\],"streak":\{"fp":\d+,"n":\d+\}/);
-  const src = read('src', 'screen-companion.ts');
-  assert.doesNotMatch(src, /from 'node:fs'|netFetch|fetch\(|writeFile|appendFile|audit\(/);
   for (let i = 0; i < 200; i++) w.check({ title: 'X', app: 'A' + i, dialog: true, texts: ['Error ' + i] }, 1e9 + i * SCREEN_WATCH.cooldownMs);
   assert.ok(w.memory().offered.length <= SCREEN_WATCH.remember, 'a short list of hashes');
 });

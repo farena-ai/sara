@@ -2,10 +2,10 @@
 // pure functions with no imports. `shapeArabic` turns Arabic (and Persian/Urdu) letters into their
 // joined presentation forms (isolated, initial, medial, final; lam-alef as one sign), so a font
 // without a shaping engine draws them joined. `bidiLevels` and `reorder` are the Unicode
-// bidirectional algorithm (UAX #9) for one paragraph with no explicit embeddings: the weak and
-// neutral rules, bracket pairs (N0), levels, then the line order (L1, L2) with marks moving with
-// their letter (L3) and brackets mirrored (L4). Explicit embeddings and isolates (LRE, RLI, …) are
-// not handled: the PDF writer drops those characters before it gets here.
+// bidirectional algorithm (UAX #9) for one paragraph: the explicit direction marks (LRM, RLM, ALM,
+// LRE, RLE, LRO, RLO, PDF, LRI, RLI, FSI, PDI), the weak and neutral rules, bracket pairs (N0),
+// levels, then the line order (L1, L2) with marks moving with their letter (L3) and brackets
+// mirrored (L4). The direction marks set the order; they are never drawn.
 
 // ---------- Arabic shaping ----------
 
@@ -93,7 +93,9 @@ function joiningOf(cp: number): Joining {
   const f = FORMS.get(cp);
   if (f) return f.type;
   if (cp === 0x640 || cp === 0x200d) return 'C'; // tatweel, zero width joiner
-  if (MARK.test(String.fromCodePoint(cp))) return 'T';
+  if (cp === 0x200c) return 'U'; // zero width non-joiner
+  // Marks and format characters (the direction marks among them) are passed over (ArabicShaping.txt).
+  if (/^[\p{Mn}\p{Me}\p{Cf}]$/u.test(String.fromCodePoint(cp))) return 'T';
   return 'U';
 }
 
@@ -155,7 +157,15 @@ export function isUnshapedArabic(cp: number): boolean {
 
 // ---------- The bidirectional algorithm ----------
 
-export type BidiClass = 'L' | 'R' | 'AL' | 'EN' | 'ES' | 'ET' | 'AN' | 'CS' | 'NSM' | 'BN' | 'B' | 'S' | 'WS' | 'ON';
+export type BidiClass = 'L' | 'R' | 'AL' | 'EN' | 'ES' | 'ET' | 'AN' | 'CS' | 'NSM' | 'BN' | 'B' | 'S' | 'WS' | 'ON' | 'LRE' | 'RLE' | 'LRO' | 'RLO' | 'PDF' | 'LRI' | 'RLI' | 'FSI' | 'PDI';
+
+/** The explicit direction characters (LRE … RLO, then LRI … PDI) and their classes. */
+const EXPLICIT: Record<number, BidiClass> = { 0x202a: 'LRE', 0x202b: 'RLE', 0x202c: 'PDF', 0x202d: 'LRO', 0x202e: 'RLO', 0x2066: 'LRI', 0x2067: 'RLI', 0x2068: 'FSI', 0x2069: 'PDI' };
+/** A character that only sets direction (the explicit ones, LRM, RLM, ALM): it is not drawn. */
+export function isDirectionMark(ch: string): boolean {
+  const cp = ch.codePointAt(0)!;
+  return cp in EXPLICIT || cp === 0x200e || cp === 0x200f || cp === 0x61c;
+}
 
 type Ranges = readonly (number | readonly [number, number])[];
 const inRanges = (cp: number, rs: Ranges) => rs.some((r) => (typeof r === 'number' ? cp === r : cp >= r[0] && cp <= r[1]));
@@ -188,6 +198,7 @@ export function bidiClass(cp: number): BidiClass {
   if (cp === 0x61c) return 'AL';
   if (cp === 0x200e) return 'L';
   if (cp === 0x200f) return 'R';
+  if (cp in EXPLICIT) return EXPLICIT[cp];
   if (/\p{Cf}|\p{Cc}/u.test(ch)) return 'BN';
   if (inRanges(cp, R)) return 'R';
   if (inRanges(cp, AL)) return 'AL';
@@ -195,21 +206,17 @@ export function bidiClass(cp: number): BidiClass {
   return 'ON';
 }
 
-/** The paragraph's level (P2, P3): 1 when its first strong letter is right to left, else 0 (or `fallback` when it has none). */
+/** The paragraph's level (P2, P3): 1 when its first strong letter outside isolates is right to left, else 0 (or `fallback` when it has none). */
 export function paragraphLevel(text: string, fallback: 0 | 1 = 0): 0 | 1 {
-  for (const ch of text) {
-    const c = bidiClass(ch.codePointAt(0)!);
-    if (c === 'L') return 0;
-    if (c === 'R' || c === 'AL') return 1;
-  }
-  return fallback;
+  const cls = [...text].map((ch) => bidiClass(ch.codePointAt(0)!));
+  return firstStrong(cls, 0, cls.length) ?? fallback;
 }
 
-/** Has a right-to-left letter (so it needs the bidi rules at all). */
+/** Has a right-to-left letter or a mark that may turn text right to left (so it needs the bidi rules at all). */
 export function hasRtl(text: string): boolean {
   for (const ch of text) {
     const c = bidiClass(ch.codePointAt(0)!);
-    if (c === 'R' || c === 'AL') return true;
+    if (c === 'R' || c === 'AL' || c === 'RLE' || c === 'RLO' || c === 'RLI') return true;
   }
   return false;
 }
@@ -227,62 +234,91 @@ export function mirrorOf(ch: string): string {
 }
 
 const strongOf = (c: BidiClass): 'L' | 'R' | null => (c === 'L' ? 'L' : c === 'R' || c === 'AL' || c === 'EN' || c === 'AN' ? 'R' : null);
-const NEUTRAL = new Set<BidiClass>(['B', 'S', 'WS', 'ON', 'BN']);
+const NEUTRAL = new Set<BidiClass>(['B', 'S', 'WS', 'ON', 'BN', 'LRI', 'RLI', 'FSI', 'PDI']);
+const ISOLATE_START = new Set<BidiClass>(['LRI', 'RLI', 'FSI']);
+/** Removed from the levels by rule X9 (they take a level only so a line can be drawn). */
+const REMOVED = new Set<BidiClass>(['LRE', 'RLE', 'LRO', 'RLO', 'PDF', 'BN']);
+const MAX_DEPTH = 125;
+
+/** BD9: the index of the PDI that closes each isolate initiator (by code point index), or none. */
+function matchIsolates(cls: readonly BidiClass[]): Map<number, number> {
+  const out = new Map<number, number>();
+  const open: number[] = [];
+  cls.forEach((c, i) => {
+    if (ISOLATE_START.has(c)) open.push(i);
+    else if (c === 'PDI' && open.length) out.set(open.pop()!, i);
+  });
+  return out;
+}
+
+/** P2, P3 over cls[from, to): the first strong letter outside isolates, as a level, or null. */
+function firstStrong(cls: readonly BidiClass[], from: number, to: number): 0 | 1 | null {
+  let depth = 0;
+  for (let i = from; i < to; i++) {
+    const c = cls[i];
+    if (ISOLATE_START.has(c)) depth++;
+    else if (c === 'PDI') {
+      if (depth) depth--;
+    } else if (!depth && c === 'L') return 0;
+    else if (!depth && (c === 'R' || c === 'AL')) return 1;
+  }
+  return null;
+}
 
 /**
- * The embedding level of each character (by code point) of one paragraph: rules W1–W7, N0–N2 and
- * I1–I2 of UAX #9 over the paragraph as one isolating run (no explicit embeddings). Format
- * characters (BN) are treated as neutrals.
+ * Rules W1–W7, N0–N2 over one isolating run sequence (`idx`: its characters, in order), at
+ * embedding level `level`, with `sos` and `eos` the directions at its two ends (X10). Changes `t`.
  */
-export function bidiLevels(text: string, paraLevel: 0 | 1 = paragraphLevel(text)): number[] {
-  const chars = [...text];
-  const orig = chars.map((ch) => bidiClass(ch.codePointAt(0)!));
-  const t = [...orig];
-  const n = t.length;
-  const e: 'L' | 'R' = paraLevel ? 'R' : 'L';
-  const sos = e;
-  // W1: a mark takes the class of the character before it.
-  for (let i = 0; i < n; i++) if (t[i] === 'NSM') t[i] = i === 0 ? sos : t[i - 1] === 'BN' ? 'ON' : t[i - 1];
+function resolveSequence(chars: readonly string[], orig: readonly BidiClass[], t: BidiClass[], idx: readonly number[], level: number, sos: 'L' | 'R', eos: 'L' | 'R'): void {
+  const n = idx.length;
+  const e: 'L' | 'R' = level % 2 ? 'R' : 'L';
+  const at = (k: number) => t[idx[k]];
+  const set = (k: number, c: BidiClass) => {
+    t[idx[k]] = c;
+  };
+  // W1: a mark takes the class of the character before it (ON after an isolate initiator or PDI).
+  for (let k = 0; k < n; k++) if (at(k) === 'NSM') set(k, k === 0 ? sos : ISOLATE_START.has(at(k - 1)) || at(k - 1) === 'PDI' ? 'ON' : at(k - 1));
   // W2: a European number after Arabic letters is an Arabic number. W3: Arabic letters are R.
   let last: BidiClass = sos;
-  for (let i = 0; i < n; i++) {
-    if (t[i] === 'L' || t[i] === 'R' || t[i] === 'AL') last = t[i];
-    else if (t[i] === 'EN' && last === 'AL') t[i] = 'AN';
+  for (let k = 0; k < n; k++) {
+    if (at(k) === 'L' || at(k) === 'R' || at(k) === 'AL') last = at(k);
+    else if (at(k) === 'EN' && last === 'AL') set(k, 'AN');
   }
-  for (let i = 0; i < n; i++) if (t[i] === 'AL') t[i] = 'R';
+  for (let k = 0; k < n; k++) if (at(k) === 'AL') set(k, 'R');
   // W4: one separator between two numbers of the same kind joins them.
-  for (let i = 1; i < n - 1; i++) {
-    if (t[i] === 'ES' && t[i - 1] === 'EN' && t[i + 1] === 'EN') t[i] = 'EN';
-    else if (t[i] === 'CS' && t[i - 1] === 'EN' && t[i + 1] === 'EN') t[i] = 'EN';
-    else if (t[i] === 'CS' && t[i - 1] === 'AN' && t[i + 1] === 'AN') t[i] = 'AN';
+  for (let k = 1; k < n - 1; k++) {
+    if (at(k) === 'ES' && at(k - 1) === 'EN' && at(k + 1) === 'EN') set(k, 'EN');
+    else if (at(k) === 'CS' && at(k - 1) === 'EN' && at(k + 1) === 'EN') set(k, 'EN');
+    else if (at(k) === 'CS' && at(k - 1) === 'AN' && at(k + 1) === 'AN') set(k, 'AN');
   }
   // W5: currency and percent signs next to a European number belong to it.
-  for (let i = 0; i < n; i++) {
-    if (t[i] !== 'ET') continue;
-    let j = i;
-    while (j < n && t[j] === 'ET') j++;
-    if ((i > 0 && t[i - 1] === 'EN') || (j < n && t[j] === 'EN')) for (let k = i; k < j; k++) t[k] = 'EN';
-    i = j - 1;
+  for (let k = 0; k < n; k++) {
+    if (at(k) !== 'ET') continue;
+    let j = k;
+    while (j < n && at(j) === 'ET') j++;
+    if ((k > 0 && at(k - 1) === 'EN') || (j < n && at(j) === 'EN')) for (let m = k; m < j; m++) set(m, 'EN');
+    k = j - 1;
   }
   // W6: the separators left are neutral. W7: a European number after L letters is L.
-  for (let i = 0; i < n; i++) if (t[i] === 'ES' || t[i] === 'ET' || t[i] === 'CS') t[i] = 'ON';
+  for (let k = 0; k < n; k++) if (at(k) === 'ES' || at(k) === 'ET' || at(k) === 'CS') set(k, 'ON');
   last = sos;
-  for (let i = 0; i < n; i++) {
-    if (t[i] === 'L' || t[i] === 'R') last = t[i];
-    else if (t[i] === 'EN' && last === 'L') t[i] = 'L';
+  for (let k = 0; k < n; k++) {
+    if (at(k) === 'L' || at(k) === 'R') last = at(k);
+    else if (at(k) === 'EN' && last === 'L') set(k, 'L');
   }
   // N0: bracket pairs take the direction of what is inside them (BD16 finds the pairs).
   const pairs: [number, number][] = [];
   const stack: [string, number][] = [];
-  for (let i = 0; i < n; i++) {
-    if (t[i] !== 'ON') continue;
-    if (BRACKETS[chars[i]]) {
+  for (let k = 0; k < n; k++) {
+    if (at(k) !== 'ON') continue;
+    const ch = chars[idx[k]];
+    if (BRACKETS[ch]) {
       if (stack.length === 63) break;
-      stack.push([BRACKETS[chars[i]], i]);
-    } else if (CLOSERS.has(chars[i])) {
+      stack.push([BRACKETS[ch], k]);
+    } else if (CLOSERS.has(ch)) {
       for (let s = stack.length - 1; s >= 0; s--) {
-        if (stack[s][0] !== chars[i]) continue;
-        pairs.push([stack[s][1], i]);
+        if (stack[s][0] !== ch) continue;
+        pairs.push([stack[s][1], k]);
         stack.length = s;
         break;
       }
@@ -291,8 +327,8 @@ export function bidiLevels(text: string, paraLevel: 0 | 1 = paragraphLevel(text)
   pairs.sort((a, b) => a[0] - b[0]);
   for (const [o, c] of pairs) {
     let found: 'L' | 'R' | null = null;
-    for (let i = o + 1; i < c; i++) {
-      const s = strongOf(t[i]);
+    for (let k = o + 1; k < c; k++) {
+      const s = strongOf(at(k));
       if (s === e) {
         found = e;
         break;
@@ -303,8 +339,8 @@ export function bidiLevels(text: string, paraLevel: 0 | 1 = paragraphLevel(text)
     let dir: 'L' | 'R' = e;
     if (found !== e) {
       let before: 'L' | 'R' = sos;
-      for (let i = o - 1; i >= 0; i--) {
-        const s = strongOf(t[i]);
+      for (let k = o - 1; k >= 0; k--) {
+        const s = strongOf(at(k));
         if (s) {
           before = s;
           break;
@@ -312,25 +348,132 @@ export function bidiLevels(text: string, paraLevel: 0 | 1 = paragraphLevel(text)
       }
       dir = before === found ? found : e;
     }
-    for (const at of [o, c]) {
-      t[at] = dir;
-      for (let k = at + 1; k < n && orig[k] === 'NSM'; k++) t[k] = dir;
+    for (const b of [o, c]) {
+      set(b, dir);
+      for (let k = b + 1; k < n && orig[idx[k]] === 'NSM'; k++) set(k, dir);
     }
   }
-  // N1, N2: a run of neutrals between two of the same direction takes it, else the paragraph's.
-  for (let i = 0; i < n; i++) {
-    if (!NEUTRAL.has(t[i])) continue;
-    let j = i;
-    while (j < n && NEUTRAL.has(t[j])) j++;
-    const before = i === 0 ? sos : strongOf(t[i - 1]) ?? e;
-    const after = j === n ? sos : strongOf(t[j]) ?? e;
+  // N1, N2: a run of neutrals between two of the same direction takes it, else the embedding direction.
+  for (let k = 0; k < n; k++) {
+    if (!NEUTRAL.has(at(k))) continue;
+    let j = k;
+    while (j < n && NEUTRAL.has(at(j))) j++;
+    const before = k === 0 ? sos : strongOf(at(k - 1)) ?? e;
+    const after = j === n ? eos : strongOf(at(j)) ?? e;
     const dir = before === after ? before : e;
-    for (let k = i; k < j; k++) t[k] = dir;
-    i = j - 1;
+    for (let m = k; m < j; m++) set(m, dir);
+    k = j - 1;
   }
-  // I1, I2.
-  return t.map((c) => (paraLevel === 0 ? (c === 'R' ? 1 : c === 'AN' || c === 'EN' ? 2 : 0) : c === 'L' || c === 'EN' || c === 'AN' ? 2 : 1));
 }
+
+/**
+ * The embedding level of each character (by code point) of one paragraph, by UAX #9: the explicit
+ * marks first (X1–X8: LRE, RLE, LRO, RLO, PDF, LRI, RLI, FSI, PDI; LRM, RLM and ALM are plain
+ * strong letters), then rules W1–W7, N0–N2 over each isolating run sequence (X10) and I1–I2.
+ * Characters rule X9 removes (the embedding marks and other format characters) get the level of
+ * the character before them; they are not drawn.
+ */
+export function bidiLevels(text: string, paraLevel: 0 | 1 = paragraphLevel(text)): number[] {
+  const chars = [...text];
+  const orig = chars.map((ch) => bidiClass(ch.codePointAt(0)!));
+  const t = [...orig];
+  const n = t.length;
+  const levels = new Array<number>(n).fill(paraLevel);
+  const removed = orig.map((c) => REMOVED.has(c));
+  const closer = matchIsolates(orig);
+  // X1–X8: the directional status stack.
+  const stack: { level: number; override: 'L' | 'R' | null; isolate: boolean }[] = [{ level: paraLevel, override: null, isolate: false }];
+  let overflowIsolate = 0;
+  let overflowEmbed = 0;
+  let validIsolate = 0;
+  const next = (rtl: boolean) => {
+    const l = stack.at(-1)!.level;
+    return rtl ? (l + 1) | 1 : (l + 2) & ~1;
+  };
+  for (let i = 0; i < n; i++) {
+    const c = orig[i];
+    const top = stack.at(-1)!;
+    if (c === 'RLE' || c === 'LRE' || c === 'RLO' || c === 'LRO') {
+      levels[i] = top.level;
+      const level = next(c === 'RLE' || c === 'RLO');
+      if (level <= MAX_DEPTH && !overflowIsolate && !overflowEmbed) stack.push({ level, override: c === 'RLO' ? 'R' : c === 'LRO' ? 'L' : null, isolate: false });
+      else if (!overflowIsolate) overflowEmbed++;
+    } else if (ISOLATE_START.has(c)) {
+      levels[i] = top.level;
+      if (top.override) t[i] = top.override;
+      let rtl = c === 'RLI';
+      if (c === 'FSI') rtl = firstStrong(orig, i + 1, closer.get(i) ?? n) === 1;
+      const level = next(rtl);
+      if (level <= MAX_DEPTH && !overflowIsolate && !overflowEmbed) {
+        validIsolate++;
+        stack.push({ level, override: null, isolate: true });
+      } else overflowIsolate++;
+    } else if (c === 'PDI') {
+      if (overflowIsolate) overflowIsolate--;
+      else if (validIsolate) {
+        overflowEmbed = 0;
+        while (!stack.at(-1)!.isolate) stack.pop();
+        stack.pop();
+        validIsolate--;
+      }
+      const now = stack.at(-1)!;
+      levels[i] = now.level;
+      if (now.override) t[i] = now.override;
+    } else if (c === 'PDF') {
+      levels[i] = top.level;
+      if (overflowIsolate) {
+        // inside an isolate that overflowed: nothing to close
+      } else if (overflowEmbed) overflowEmbed--;
+      else if (!top.isolate && stack.length > 1) stack.pop();
+    } else if (c === 'B') levels[i] = paraLevel;
+    else {
+      levels[i] = top.level;
+      if (top.override && c !== 'BN') t[i] = top.override;
+    }
+  }
+  // X10: level runs (the removed characters left out), joined across isolates into sequences.
+  const kept = [...Array(n).keys()].filter((i) => !removed[i]);
+  const runs: number[][] = [];
+  for (const i of kept) {
+    const run = runs.at(-1);
+    if (run && levels[run.at(-1)!] === levels[i]) run.push(i);
+    else runs.push([i]);
+  }
+  const runOf = new Map<number, number[]>();
+  for (const run of runs) runOf.set(run[0], run);
+  const matchedPdi = new Set(closer.values());
+  const keptPos = new Map(kept.map((i, k) => [i, k]));
+  for (const run of runs) {
+    if (orig[run[0]] === 'PDI' && matchedPdi.has(run[0])) continue; // carried on from its initiator
+    const seq = [...run];
+    for (;;) {
+      const end = seq.at(-1)!;
+      const pdi = ISOLATE_START.has(orig[end]) ? closer.get(end) : undefined;
+      const more = pdi !== undefined ? runOf.get(pdi) : undefined;
+      if (!more) break;
+      seq.push(...more);
+    }
+    const level = levels[seq[0]];
+    const first = keptPos.get(seq[0])!;
+    const lastAt = keptPos.get(seq.at(-1)!)!;
+    const before = first > 0 ? levels[kept[first - 1]] : paraLevel;
+    const endsOpen = ISOLATE_START.has(orig[seq.at(-1)!]);
+    const after = !endsOpen && lastAt < kept.length - 1 ? levels[kept[lastAt + 1]] : paraLevel;
+    resolveSequence(chars, orig, t, seq, level, Math.max(before, level) % 2 ? 'R' : 'L', Math.max(after, level) % 2 ? 'R' : 'L');
+  }
+  // I1, I2; a removed character takes the level of the one before it.
+  for (let i = 0; i < n; i++) {
+    if (removed[i]) {
+      levels[i] = i ? levels[i - 1] : paraLevel;
+      continue;
+    }
+    const l = levels[i];
+    const c = t[i];
+    levels[i] = l % 2 === 0 ? (c === 'R' ? l + 1 : c === 'AN' || c === 'EN' ? l + 2 : l) : c === 'L' || c === 'EN' || c === 'AN' ? l + 1 : l;
+  }
+  return levels;
+}
+
 
 /**
  * L2: items of one line in visual order (left to right on the page), given their levels: from the
@@ -356,7 +499,7 @@ export function reorder<T>(items: readonly T[], levels: readonly number[]): T[] 
 
 /**
  * One line of text as it is drawn, left to right: Arabic shaped, levels from the bidi rules,
- * trailing spaces at the paragraph's level (L1), the line reordered (L2), brackets mirrored on
+ * trailing spaces at the paragraph's level (L1), direction marks left out, the line reordered (L2), brackets mirrored on
  * right-to-left levels (L4). A mark moves with its letter (L3); on a right-to-left level it comes
  * just before the letter in drawn order, where the zero-width marks of Arabic and Hebrew fonts
  * land on it without a positioning table (checked with Segoe UI: after the letter they sit on the
@@ -367,10 +510,11 @@ export function visualLine(text: string, paraLevel: 0 | 1 = paragraphLevel(text)
   const shaped = shapeArabic(text);
   const chars = [...shaped];
   const levels = bidiLevels(shaped, paraLevel);
-  for (let i = chars.length - 1; i >= 0 && /\s/u.test(chars[i]); i--) levels[i] = paraLevel;
-  // Clusters: a letter with the marks after it moves as one.
+  for (let i = chars.length - 1; i >= 0 && (/\s/u.test(chars[i]) || isDirectionMark(chars[i])); i--) levels[i] = paraLevel;
+  // Clusters: a letter with the marks after it moves as one. Direction marks are not drawn.
   const clusters: { text: string; level: number }[] = [];
   chars.forEach((ch, i) => {
+    if (isDirectionMark(ch)) return;
     const glyph = levels[i] % 2 ? mirrorOf(ch) : ch;
     const last = clusters.at(-1);
     if (MARK.test(ch) && last) last.text = levels[i] % 2 ? glyph + last.text : last.text + glyph;

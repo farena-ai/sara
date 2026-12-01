@@ -77,12 +77,38 @@ test('chat: a plain "no" is still "Not allowed" (no timedOut flag)', async (t) =
   assert.equal(res.output, 'The owner declined this action.');
 });
 
+test('web (run with a fake page): a step whose card ran out reads "Not approved in time", live and after a reload; the run counts it', async (t) => {
+  // T195 (D4): web/steps.js and web/run-model.js run (was: their source read for timedOut as text).
+  const { installFakeDom, hookWebIdentity } = await import('./helpers/fake-dom.ts');
+  hookWebIdentity();
+  const w = installFakeDom();
+  t.after(() => w.restore());
+  const { pathToFileURL } = await import('node:url');
+  const steps = await import(pathToFileURL(join(ROOT, 'web', 'steps.js')).href);
+  const { timelineModel } = await import(pathToFileURL(join(ROOT, 'web', 'run-model.js')).href);
+  // Live: the call starts, waits for the card, the card runs out.
+  const live = steps.stepLine();
+  steps.addStep(live, { id: 'c1', name: 'send_note', summary: 'Send the note' });
+  steps.waitStep(live, 'c1');
+  steps.finishStep(live, { id: 'c1', status: 'denied', output: 'x', ms: 5, timedOut: true });
+  assert.match(live.querySelector('.steps-text').textContent, /^Not approved in time: /);
+  // A plain no is still "Not allowed".
+  const no = steps.stepLine();
+  steps.addStep(no, { id: 'c2', name: 'send_note', summary: 'Send the note' });
+  steps.finishStep(no, { id: 'c2', status: 'denied', output: 'x', ms: 5 });
+  assert.match(no.querySelector('.steps-text').textContent, /^Not allowed: /);
+  // After a reload: the step comes from history with its result.
+  const again = steps.stepLine();
+  steps.addStep(again, { id: 'c1', name: 'send_note', summary: 'Send the note', status: 'denied', ms: 5, timedOut: true });
+  assert.match(again.querySelector('.steps-text').textContent, /^Not approved in time: /);
+  assert.equal(timelineModel(live._steps).timedOut, 1);
+  assert.equal(timelineModel(no._steps).timedOut, 0);
+  assert.equal(timelineModel(again._steps).timedOut, 1);
+});
+
 test('web: the step, the run card and the approval card show the timeout', () => {
-  const steps = read('web', 'steps.js');
-  assert.match(steps, /step\.status === 'denied' && step\.timedOut \? t\('Not approved in time: \{what\}'/);
-  assert.match(steps, /export function finishStep\(box, \{ id, status, output, ms, snapshotId, timedOut \}\)/);
-  assert.match(steps, /\.\.\.\(timedOut \? \{ timedOut: true \} : \{\}\)/);
-  assert.match(read('web', 'run-model.js'), /timedOut: list\.filter\(\(s\) => s\.status === 'denied' && s\.timedOut\)\.length/);
+  // (The step line's words, finishStep and addStep keeping timedOut, the run model's count: run with a fake
+  // page in the test above, T195 D4.)
   assert.equal((read('web', 'run-timeline.js').match(/errors: m\.errors \+ m\.timedOut/g) ?? []).length, 2, 'opens like a failed step');
   const app = read('web', 'app.js');
   assert.match(app, /if \(ev\.timedOut && asked\) approvalTimedOut\(asked\);\s*else asked\?\.remove\(\);/);

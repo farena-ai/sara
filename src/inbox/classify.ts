@@ -495,6 +495,27 @@ export function classify(m: InboxMail, now: Date): { findings: Finding[]; unclea
   return { findings, unclear: !findings.length && looksUnclear(m, text) };
 }
 
+/** T194: the mail reader's answer as a JSON Schema (the prompt's kinds; amounts as written; sent where held). */
+export const MAIL_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: ['bill', 'receipt', 'shipping', 'appointment', 'none'] },
+    payee: { type: 'string' },
+    vendor: { type: 'string' },
+    amount: { type: 'string' },
+    due: { type: 'string' },
+    date: { type: 'string' },
+    tracking: { type: 'string' },
+    carrier: { type: 'string' },
+    eta: { type: 'string' },
+    title: { type: 'string' },
+    start: { type: 'string' },
+    place: { type: 'string' },
+  },
+  required: ['kind'],
+  additionalProperties: false,
+};
+
 /** A model's JSON answer, cleaned to a finding (or nothing). Every field is checked like the rules'. */
 export function findingFromModel(raw: string): Finding | undefined {
   let o: Record<string, unknown>;
@@ -506,7 +527,8 @@ export function findingFromModel(raw: string): Finding | undefined {
   const kind = String(o.kind ?? '');
   const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : undefined);
   const dt = (v: unknown) => (/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(String(v ?? '').slice(0, 16)) ? String(v).slice(0, 16) : undefined);
-  const amount = o.amount !== undefined ? amountOf(`$${String(o.amount).replace(/^\$/, '')}`) : undefined;
+  // T194: a number keeps its cents (84.2 was read as 84.00).
+  const amount = o.amount !== undefined ? amountOf(`$${(typeof o.amount === 'number' ? o.amount.toFixed(2) : String(o.amount)).replace(/^\$/, '')}`) : undefined;
   if (kind === 'bill' && (amount || day(o.due))) return { kind, source: 'model', payee: clip(o.payee, 60) || undefined, ...(amount ? { amount } : {}), ...(day(o.due) ? { due: day(o.due) } : {}), ref: `${clip(o.payee, 60)}|${day(o.due) ?? ''}|${amount ?? ''}` };
   if (kind === 'receipt' && amount) return { kind, source: 'model', vendor: clip(o.vendor, 60) || undefined, amount, ...(day(o.date) ? { date: day(o.date) } : {}), ref: `${clip(o.vendor, 60)}|${amount}|${day(o.date) ?? ''}` };
   if (kind === 'shipping') {

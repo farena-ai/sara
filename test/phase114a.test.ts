@@ -16,7 +16,7 @@ import { noteRoom } from '../src/bridges/rooms.ts';
 import { DIALS_END, DIALS_START, dialTablesHtml, withDialTables } from '../src/guide-dials.ts';
 import { countModels } from '../src/model-names.ts';
 import { applyPersona } from '../src/movein/batch.ts';
-import { loadPersona, validatePersona } from '../src/persona.ts';
+import { buildSystemPrompt, loadPersona, validatePersona } from '../src/persona.ts';
 import { createSaraServer } from '../src/server.ts';
 import { tuneChange } from '../src/studio.ts';
 import { band, GROUP_TITLES, HUMOURS, initiativeToProactive, NEVER_CONTROLLING, TRAITS, traitWord } from '../src/traits.ts';
@@ -153,8 +153,17 @@ test('114a.1 every dial has 5 steps (word, meaning, sample line); examples = ste
   assert.deepEqual(GROUP_TITLES, { Heart: 'How warm she is', Fun: 'How playful she is', Edge: 'How she pushes back', Talk: 'How she talks', Together: 'You two', Work: 'While you code' });
   for (const h of Object.values(HUMOURS)) assert.ok(h.say.trim(), `${h.label}: a sample line on the humour card`);
   // UI copy only: her prompt is built from `lines`, never from the sample lines.
-  const persona = readFileSync(join(ROOT, 'src', 'persona.ts'), 'utf8');
-  assert.doesNotMatch(persona, /\.steps\b|\.say\b/, 'the sample lines never reach the prompt');
+  // T195 (D4): real prompts at every band and every humour (was: persona.ts read for .steps / .say as text).
+  const sara = loadPersona(join(ROOT, 'persona', 'sara.json'));
+  const samples = [...TRAITS.flatMap((d) => d.steps.map((x) => x.say)), ...Object.values(HUMOURS).map((h) => h.say)].filter((x) => x.length > 12);
+  const ctx = { now: new Date('2026-11-13T12:00:00Z'), timeZone: 'UTC', ownerName: 'Alex', tools: [] } as never;
+  for (const v of [0, 2, 5, 8, 10])
+    for (const humour of Object.keys(HUMOURS)) {
+      const traits = Object.fromEntries(TRAITS.map((d) => [d.id, v]));
+      const prompt = buildSystemPrompt(validatePersona({ ...sara, traits, humour }), ctx);
+      const leaked = samples.find((x) => prompt.includes(x));
+      assert.equal(leaked, undefined, `the sample lines never reach the prompt (${v}, ${humour})`);
+    }
 });
 
 test('114a.2 Starts conversations: each band\'s line says the real limit from initiativeToProactive', async () => {

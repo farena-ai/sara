@@ -204,8 +204,41 @@ companion and the place allow it) and her exclusivity are the round's own, exact
 lines. Leaving the group chat or hanging up ends the call and the round. Code: `src/voice-room.ts`
 (the pace), `src/group-round.ts` (`voice`), `web/room-call.js`.
 
+Shorter pauses (T192): while a companion's reply is being spoken, the next companion's turn already
+runs, out of sight (`AheadTurn` in `src/voice-room.ts`). Her first spoken piece goes to the page ahead
+(`voice_ahead`, cut the same way the page's voice cuts sentences), so the page fetches its audio while
+the one before is still talking; nothing of her is shown, spoken or copied to anyone until the page
+says the reply before was spoken, so two voices never overlap. A turn run ahead stops before its first
+tool (a tool never runs before it is her turn). Talking over whoever speaks cancels the turn run ahead
+too: none of it reaches the page and whatever it saved in her copy is deleted (only the cut-off line
+stays). Leaving or hanging up ends it the same way.
+
+The video call screen (T192): the video button on a group chat (or "Video" on the call screen) shows
+the room's call full size with every companion's own face; whoever you hear is ringed and lifted,
+whoever is answering is half-ringed, the background is the face of whoever speaks, and the captions
+name who says what. Each face follows what she herself is saying for a moment (the same face cues as
+a one-to-one video call, kept per companion; `web/room-video.js`). There is no camera on a room call
+(the round takes no pictures).
+
+Telegram voice notes (T192): a voice note to a linked Telegram group is heard as before, and the room
+answers with voice notes, each companion in her own voice with her name under it, where voice notes
+for that bot are on (Settings → Voice, answering voice notes with voice). A companion whose voice
+can't make voice notes answers in text; code and very long replies go as text; AI notices stay text.
+
+Live (realtime) voices in a room: not built, on purpose. A Grok or OpenAI realtime session hears the
+microphone and answers by itself, speaking audio the model makes directly. For a room that would mean
+one paid session per companion listening to the whole call (the cost times the number of
+companions while only one talks); each session would start its own reply to the same words, and the
+server would have to hold all but one back (the Grok voice session as we use it, src/live.ts, has no
+switch for that); the round's choice of who answers (turn style, mentions, the router, banter, the
+cap) and its checks before a reply (the minors block, crisis, exclusivity) work on text, while a
+realtime voice is already speaking; and every companion's session would need the others' words fed
+in as text to know the room. A group call therefore stays the classic kind: hearing, the normal
+round, each companion's own voice, now with the shorter pauses above.
+
 Not yet: a Discord voice channel as the room (src/discord-voice.ts has no voice transport, see
-docs/PHONE_CALLS.md), Telegram voice chats, and the person's own voice from a linked chat app.
+docs/PHONE_CALLS.md), Telegram voice chats, voice replies in a linked Discord channel, and the
+person's own voice from a linked chat app.
 
 ## The demo
 

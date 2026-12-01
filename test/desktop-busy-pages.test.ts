@@ -99,9 +99,36 @@ test('a tab whose title changed only in its numbers can still be switched to', (
   assert.throws(() => d.act('d.tabswitch', { window: 'w130', tab: 2, title: 'Bank (12) - Mail' }), /tabs changed/);
 });
 
-test('the persona and the tool never blame the website for Sara\u2019s own refusals', () => {
-  const persona = readFileSync(join(ROOT, 'src', 'persona.ts'), 'utf8');
-  assert.match(persona, /your own safety check on the computer, never the website or its security/);
-  const tools = readFileSync(join(ROOT, 'src', 'tools', 'computer.ts'), 'utf8');
-  assert.match(tools, /own safety check on the computer, never the website or its security: look again \(pc_look\)/);
+test('the persona and the tool never blame the website for Sara\u2019s own refusals (a real turn on a page that keeps changing)', async () => {
+  // T195 (D4): a real turn on a fake desktop whose field is re-created at every card, so the tool's own
+  // retry is refused too (was: persona.ts and tools/computer.ts read for these words as text).
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date() });
+  const auth = new OwnerAuth(dir);
+  const hub = new HandsHub({ events: app.events!, known: () => auth.devices().filter((d) => d.kind === 'hands') });
+  app.hands = hub;
+  app.settings.update({ disclosureAcceptedAt: new Date().toISOString(), providers: [{ id: 'fixture', label: 'Fixture', kind: 'openai-compatible', baseUrl: 'https://example.test/v1' }], defaultProviderId: 'fixture', defaultModel: 'fake-large' });
+  for (const t of createComputerTools(app)) app.tools.add(t);
+  const server = createSaraServer({ app, auth, webDir: join(ROOT, 'web') });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const pair = (await (await fetch(`${base}/api/hands/pair`, { method: 'POST', headers: { authorization: `Bearer ${auth.newToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Fixture desktop', token: auth.newToken }) })).json()) as { token: string; id: string };
+  const desktop = new TestDesktop();
+  const ref = new HandsRef({ server: base, token: pair.token, desktop, desktopConsent: async () => { desktop.windows[0].elements[1] = { ...desktop.windows[0].elements[1] }; return 'once'; }, reconnect: false, optIn: { browser: true, desktop: true } });
+  try {
+    await ref.start();
+    for (let i = 0; !hub.hello(pair.id) && i < 100; i++) await new Promise((r) => setTimeout(r, 20));
+    const conv = app.store.createConversation({ title: 'Busy page', mode: 'chat' });
+    app.script.push([call('look', 'pc_look', { window: 'w101', picture: false })], [call('type', 'pc_type', { ref: 'e2', text: 'Jordan' })], text('Done.'));
+    const events: ChatEvent[] = [];
+    for await (const event of runTurn(app, conv.id, 'Put Jordan in the name field.')) events.push(event);
+    const typed = events.filter((e) => e.type === 'tool_result').at(-1) as { output?: string };
+    const out = String(typed.output ?? JSON.stringify(typed));
+    assert.match(out, /own safety check on the computer, never the website or its security: look again \(pc_look\)/, out);
+    assert.match(JSON.stringify(app.requests[0]!.messages), /your own safety check on the computer, never the website or its security/, 'her standing words say so too');
+  } finally {
+    ref.stop();
+    server.close();
+    cleanup();
+  }
 });

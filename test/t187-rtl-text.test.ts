@@ -81,7 +81,7 @@ test('t187 shape: other text is left alone; the forms map back to their letters;
   assert.equal(isUnshapedArabic(0x64e), false, 'a mark');
   assert.equal(isUnshapedArabic(0x663), false, 'a digit');
   assert.equal(isUnshapedArabic(0x640), false, 'tatweel');
-  // Noon ghunna has no initial form: left as the letter, so the PDF marks it rather than guess.
+  // Noon ghunna has no initial form: left as the letter (the PDF draws it unjoined when the font has it, T197).
   same(shapeArabic('ںب'), cps(0x6ba, 0xfe90));
 });
 

@@ -41,8 +41,7 @@ test('S4: every label in the Settings markup finds its own control', () => {
 });
 
 test('S4: results show where a setting lives and its value now (never a secret), a jump opens folds and highlights the row', () => {
-  const src = web('settings-find.js');
-  assert.match(src, /if \(c\.type === 'password' \|\| SECRET\.test\(c\.id\) \|\| c\.type === 'file'\) return '';/);
+  // (Never a secret's value: run on a fake page in the last test of this file, T195 D4.)
   const nav = web('settings-nav.js');
   assert.match(nav, /export function jumpToSetting\(page, id\) \{\s*showSettingsTab\(page, \{ focus: false, searchResult: true \}\);/);
   assert.match(nav, /row\.classList\.add\('s3-hit'\);\s*setTimeout\(\(\) => row\.classList\.remove\('s3-hit'\), 2000\);/);
@@ -50,4 +49,29 @@ test('S4: results show where a setting lives and its value now (never a secret),
   assert.match(html, /<div id="settings-hits" class="s3-hits" aria-live="polite" hidden><\/div>\s*<div id="settings-results"/);
   // Ctrl K inside Settings goes to the Settings search.
   assert.match(web('command-bar.js'), /if \(settings\?\.open && !d\.open\) \{[\s\S]*?getElementById\('settings-search'\)/);
+});
+
+test('S4 (run on a fake page): a result shows a setting’s value, never a password, key or token', async (t) => {
+  // T195 (D4): controlRecords run on a fake Settings page (was: settings-find.js read for the secret rule as text).
+  const { installFakeDom, el } = await import('./helpers/fake-dom.ts');
+  const w = installFakeDom();
+  t.after(() => w.restore());
+  const d = w.document;
+  const input = (id: string, value: string, type = 'text') => {
+    const i = el(d, 'input', { id, type });
+    Object.assign(i, { value, type });
+    return i;
+  };
+  const page = el(d, 'section', { class: 'settings-page', 'data-page': 'p1' },
+    el(d, 'label', {}, 'Your name ', input('owner-name', 'Alex')),
+    el(d, 'label', {}, 'Password ', input('acct-pass', 'hunter2-secret', 'password')),
+    el(d, 'label', {}, 'Bot token ', input('tg-token', '123456:ABCDEF-secret')),
+    el(d, 'label', {}, 'API key ', input('brave-key', 'sk-live-secret')),
+    el(d, 'label', {}, 'Webhook address ', input('hook-webhook-url', 'https://example.test/hook/abc-secret')));
+  d.body.append(page);
+  const recs = find.controlRecords([page], () => 'Settings › Test');
+  const value = (id: string) => recs.find((r: { id: string }) => r.id === id)?.value;
+  assert.equal(value('owner-name'), 'Alex', 'an ordinary value shows');
+  for (const id of ['acct-pass', 'tg-token', 'brave-key', 'hook-webhook-url']) assert.equal(value(id), '', `${id}: never shown`);
+  assert.doesNotMatch(JSON.stringify(recs), /secret|hunter2/);
 });

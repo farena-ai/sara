@@ -229,7 +229,9 @@ import { migrateProviderLabels, migrateSkillSaveDefault, type Settings, Settings
 import { AuditTrail, setAuditTrail } from './audit-trail.ts';
 import { PolicyStore, setPolicy } from './policy-profile.ts';
 import { DataRights, dataRights, setDataRights } from './data-rights.ts';
-import { MemberTools, memberClampFor, setMemberTools } from './member-tools.ts';
+import { MemberTools, memberClampFor, memberServerTool, setMemberTools } from './member-tools.ts';
+import { webFetchTool } from './tools/builtin.ts';
+import { HouseholdRooms, setHouseholdRooms, type HouseholdPerson } from './household-rooms.ts';
 import { assertDirNotHeld } from './legal-hold.ts';
 import { setShares, shares, ShareStore } from './share.ts';
 import { budgetAlerter, UsageBudgets, type ReportSource } from './usage-report.ts';
@@ -1304,6 +1306,8 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   if (!isMember) tools.policyFor = policyResolver(() => settingsC.get(), mcp);
   // R7: the owner's tool rules for household members (src/member-tools.ts), checked on every permission.
   if (isMember) tools.memberClamp = memberClampFor(() => space.member?.id);
+  // C25 (T191): the server tools the owner allows for this member (none by default; his search, the guarded page reader).
+  if (isMember) for (const t of [createWebSearchTool(() => searchConfig(settings, vault)), webFetchTool]) tools.add(memberServerTool(t, () => space.member?.id, () => Boolean(space.member?.record()?.hosted)));
   const store = new Store(join(dir, 'sara.db'));
   // G7: a tool server's question is answered with the owner's own reply in this companion's chats.
   if (!isMember) mcp.readRepliesFrom(store);
@@ -2211,6 +2215,7 @@ async function deleteMemberSpace(id: string): Promise<void> {
     for (const c of sp.companions.all()) c.app.store.close();
   }
   household.deleteMember(id);
+  householdRoomStore.dropSpace(id); // C25: their companions leave the household group chats (the others' copies stay).
   alexa.links.removeSpace(id);
   shares()?.revokeSpace(id); // EC11: their share links (snapshots of their chats) go with them.
   console.log('Household: a member\'s space was deleted.');
@@ -2247,6 +2252,20 @@ const householdHooks: HouseholdHooks = {
 };
 
 companions.build = (id, dir) => buildCompanion(ownerSpace, id, dir);
+// C25 (T191): household group chats: the owner and every active household member (never hosted friends).
+const householdRoomStore = new HouseholdRooms(dataDir);
+if (!isDemo) setHouseholdRooms(householdRoomStore, {
+  people: (): HouseholdPerson[] => {
+    const personOf = (sp: Space, name: string, child?: MemberRecord['child']): HouseholdPerson => ({ space: sp.id, name, ...(child ? { child } : {}), companions: () => sp.companions.all().map((c) => c.id), app: (id) => sp.companions.get(id)?.app });
+    const out = [personOf(ownerSpace, settings.get().ownerName?.trim() || 'Owner')];
+    for (const m of household.members()) {
+      const sp = memberSpaces.get(m.id);
+      if (sp && m.status === 'active') out.push(personOf(sp, sp.settings.get().ownerName?.trim() || m.name, m.child));
+    }
+    return out;
+  },
+  isParent: (space) => space === 'owner' || Boolean(familyStore?.isParent(space)),
+});
 // T87: bot tokens are compared across every companion on this server (the owner's first, in order).
 setChatPeers(() => [...companions.all(), ...[...memberSpaces.values()].flatMap((sp) => sp.companions.all())].map((c) => c.app));
 companions.add(buildCompanion(ownerSpace, MAIN_ID, dataDir));

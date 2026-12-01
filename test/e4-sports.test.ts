@@ -474,8 +474,31 @@ test('e4 persona: tracking and math, never picks or locks; the help line only wh
   const on = buildSystemPrompt(p, { ...base, tools: ['bet_add', 'odds_math', 'odds_compare'] } as never);
   assert.match(on, /## Sports and bets[\s\S]*never place bets[\s\S]*never call anything a lock or a sure thing[\s\S]*never link to a sportsbook[\s\S]*1-800-GAMBLER[\s\S]*During a cool-off they set, don't help find bets/);
   assert.doesNotMatch(buildSystemPrompt(p, { ...base, tools: ['todo'] } as never), /## Sports and bets/);
-  const src = readFileSync(join(ROOT, 'src', 'tools', 'sports.ts'), 'utf8');
-  assert.doesNotMatch(src, /https?:\/\/(?!the-odds-api|www\.espn)[a-z.]*(draftkings|fanduel|betmgm|caesars|bet365)/i, 'no sportsbook links');
+});
+
+test('e4 never links to a sportsbook: odds data that carries the books’ own links still shows none', async (t) => {
+  // T195 (D4): the tools run on odds that carry bet-slip links, as The Odds API sends with includeLinks
+  // (was: tools/sports.ts read for sportsbook URLs as text).
+  const withLinks = (): string => {
+    const data = JSON.parse(FX('e1', 'oddsapi-nba.json')) as { bookmakers?: { key: string; link?: string; markets?: { link?: string; outcomes?: { link?: string }[] }[] }[] }[];
+    for (const ev of data) for (const b of ev.bookmakers ?? []) {
+      b.link = `https://sportsbook.${b.key}.com/event/1`;
+      for (const m of b.markets ?? []) {
+        m.link = `https://sportsbook.${b.key}.com/market/1`;
+        for (const o of m.outcomes ?? []) o.link = `https://sportsbook.${b.key}.com/betslip?x=1`;
+      }
+    }
+    return JSON.stringify(data);
+  };
+  const base = espn();
+  const r = rig(t, (u) => (u.includes('the-odds-api.com') ? { body: withLinks(), headers: { 'x-requests-remaining': '480' } } : base(u)));
+  const outs = [
+    await r.run('odds_compare', { sport: 'nba', team: 'Lakers' }),
+    await r.run('odds_compare', { sport: 'nba', team: 'Lakers', market: 'spreads' }),
+    await r.run('odds_math', { odds: ['+150', '-110'] }).catch((e: Error) => e.message),
+  ].join('\n');
+  assert.match(outs, /DraftKings/, 'the books are named');
+  assert.doesNotMatch(outs, /https?:\/\/[^\s]*(sportsbook|draftkings|fanduel|betmgm|caesars|bet365)/i, 'no sportsbook links');
 });
 
 test('e4 web: the My teams tile is registered, uses theme variables, and its strings are translated', () => {

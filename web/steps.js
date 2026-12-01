@@ -76,8 +76,8 @@ function rowFor(box, step) {
 function fillRow(step) {
   const li = step.li;
   li.className = `step ${step.status}${stoppedByPerson(step) ? ' stopped' : ''}`;
-  const verb = step.status === 'running' ? nowWithProgress(step) : stoppedByPerson(step) ? t('Stopped: {what}', { what: step.done }) : step.status === 'waiting' ? t('Waiting for your OK: {what}', { what: String(step.now ?? step.done).replace(/[\s.…]+$/u, '') }) : step.status === 'denied' && step.timedOut ? t('Not approved in time: {what}', { what: step.done }) : step.status === 'denied' ? t('Not allowed: {what}', { what: step.done }) : step.status === 'error' ? t("Didn't work: {what}", { what: step.done }) : step.done;
-  li.querySelector('.step-verb').textContent = verb;
+  const verb = step.status === 'running' ? step.now : stoppedByPerson(step) ? t('Stopped: {what}', { what: step.done }) : step.status === 'waiting' ? t('Waiting for your OK: {what}', { what: String(step.now ?? step.done).replace(/[\s.…]+$/u, '') }) : step.status === 'denied' && step.timedOut ? t('Not approved in time: {what}', { what: step.done }) : step.status === 'denied' ? t('Not allowed: {what}', { what: step.done }) : step.status === 'error' ? t("Didn't work: {what}", { what: step.done }) : step.done;
+  li.querySelector('.step-verb').replaceChildren(...withProgress(verb, step.status === 'running' ? step : null, { say: false }));
   li.querySelector('.step-ms').textContent = step.ms !== undefined && step.status !== 'running' && step.status !== 'waiting' ? fmtDuration(step.ms) : '';
   const body = step.body;
   // What ran (the command or the call's summary), then what came back.
@@ -166,11 +166,19 @@ function render(box) {
     } else groups.push({ ...s, n: 1 });
   }
   const said = (s) => (stoppedByPerson(s) ? t('Stopped: {what}', { what: s.done }) : s.status === 'error' ? t("Didn't work: {what}", { what: s.done }) : s.status === 'denied' && s.timedOut ? t('Not approved in time: {what}', { what: s.done }) : s.status === 'denied' ? t('Not allowed: {what}', { what: s.done }) : s.done);
-  const parts = groups.map((s) => (s.status === 'running' ? nowWithProgress(s) : s.status === 'waiting' ? t('Waiting for your OK') : `${s.n > 1 ? `${said(s)} ×${s.n}` : said(s)}${s.ms !== undefined && s.kind !== 'memory' ? ` ${fmtDuration(s.ms)}` : ''}`));
+  const words = (s) => (s.status === 'running' ? s.now : s.status === 'waiting' ? t('Waiting for your OK') : `${s.n > 1 ? `${said(s)} ×${s.n}` : said(s)}${s.ms !== undefined && s.kind !== 'memory' ? ` ${fmtDuration(s.ms)}` : ''}`);
+  const parts = groups.map((s) => (s.status === 'running' ? nowWithProgress(s) : words(s)));
   // Long turns: the first two, the one running now, then "+3 more".
   const runningAt = groups.findIndex((s) => s.status === 'running' || s.status === 'waiting');
-  const shown = parts.length > 4 ? [...parts.slice(0, 2), ...(runningAt >= 2 ? [parts[runningAt]] : []), t('+{n} more', { n: parts.length - (runningAt >= 2 ? 3 : 2) })] : parts;
-  box.querySelector('.steps-text').textContent = shown.join(' · ');
+  const pick = (list, more) => (list.length > 4 ? [...list.slice(0, 2), ...(runningAt >= 2 ? [list[runningAt]] : []), more] : list);
+  const more = t('+{n} more', { n: parts.length - (runningAt >= 2 ? 3 : 2) });
+  const shown = pick(groups, null);
+  // T198: the running step's progress is on screen as it comes, but hidden from the live region: a screen
+  // reader hears it only at each quarter (progressStep), not on every update of a long copy.
+  const line = box.querySelector('.steps-text');
+  line.replaceChildren(...shown.flatMap((s, i) => [...(i ? [' · '] : []), ...(s ? withProgress(words(s), s.status === 'running' ? s : null) : [more])]));
+  line.dataset.now = pick(groups.map(words), more).join(' · ');
+  line.dataset.progress = groups.find((s) => s.status === 'running' && s.progress)?.progress ?? '';
   const total = steps.filter((s) => s.ms !== undefined).reduce((n, s) => n + s.ms, 0);
   box.querySelector('.steps-total').textContent = !running && total >= 1000 && steps.length > 1 ? fmtDuration(total) : '';
   box.classList.toggle('live', Boolean(running));
@@ -235,6 +243,30 @@ export function progressWords(p) {
 }
 const nowWithProgress = (s) => (s.progress ? `${s.now} · ${s.progress}` : s.now);
 
+/**
+ * T198: when a screen reader hears a step's progress: the first report, then each quarter of a known
+ * total (25 %, 50 %, 75 %, 100 %). Without a total only the first one. Returns the mark to compare.
+ */
+export function progressMark(p) {
+  const done = Number(p?.done);
+  const total = Number(p?.total);
+  if (!Number.isFinite(done) || done < 0) return '';
+  if (!Number.isFinite(total) || total <= 0) return 'started';
+  return `q${Math.min(4, Math.floor((Math.min(done, total) / total) * 4))}`;
+}
+
+/**
+ * The words with a running step's progress after them: on screen as it comes (hidden from the live
+ * region), and the progress last heard (progressMark) for screen readers only (the step line says it;
+ * the row inside it does not, so it is said once).
+ */
+function withProgress(words, s, { say = true } = {}) {
+  if (!s?.progress) return [words];
+  const seen = el('span', 'step-prog', ` · ${s.progress}`);
+  seen.setAttribute('aria-hidden', 'true');
+  return [words, seen, ...(say && s.heard ? [el('span', 'sr-only', ` · ${s.heard}`)] : [])];
+}
+
 /** T180: a running step's progress (live only; a reload shows the finished step). Returns the words. */
 export function progressStep(box, ev) {
   const s = find(box, ev.id);
@@ -242,6 +274,11 @@ export function progressStep(box, ev) {
   const words = progressWords(ev);
   if (!words || words === s.progress) return words;
   s.progress = words;
+  const mark = progressMark(ev);
+  if (mark !== s.heardMark) {
+    s.heardMark = mark;
+    s.heard = words;
+  }
   fillRow(s);
   render(box);
   return words;
@@ -253,6 +290,8 @@ export function finishStep(box, { id, status, output, ms, snapshotId, timedOut }
   if (!s) return null;
   s.status = status;
   delete s.progress;
+  delete s.heard;
+  delete s.heardMark;
   // 3.0.3: the approval card ran out unanswered ("Not approved in time"), not a "no".
   if (timedOut) s.timedOut = true;
   s.output = output;

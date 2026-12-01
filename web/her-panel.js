@@ -237,20 +237,41 @@ export function panelNow(status, text = '', startedAt = 0) {
   renderNow();
 }
 
+/** T198: the Now line's words (heard when they change) and its tail (seen only: the seconds, a step's progress). */
+export function nowText(line, words, tail = '') {
+  if (!line._tail) {
+    line._text = document.createElement('span');
+    line._tail = document.createElement('span');
+    line._tail.setAttribute('aria-hidden', 'true');
+    const box = document.createElement('span');
+    box.append(line._text, line._tail);
+    line.replaceChildren(box);
+  }
+  if (line._text.textContent !== words) line._text.textContent = words;
+  if (line._tail.textContent !== tail) line._tail.textContent = tail;
+}
+
 function renderNow() {
   const line = $('#hp-now-line');
   if (!line) return;
   const { status, text, startedAt } = ui.activity;
   const approvals = document.querySelectorAll('#messages .approval:not(.approval-resolved)').length;
   // The live step line has the friendliest words ("Checking the weather…").
-  const live = [...document.querySelectorAll('#messages .steps.live .steps-text')].pop()?.textContent?.trim();
+  const liveLine = [...document.querySelectorAll('#messages .steps.live .steps-text')].pop();
+  const live = (liveLine?.dataset.now ?? liveLine?.textContent)?.trim();
   let words;
+  // T198: the line is a polite live region: the seconds and a step's progress go after it on screen only
+  // (aria-hidden), so a screen reader hears the words when they change, not every second.
+  let tail = '';
   // 3.3.0 (ezplain): no "steps" in her words.
   if (approvals) words = approvals === 1 ? t('Waiting for your OK') : t('Waiting for your OK on {n} things', { n: approvals });
-  else if (status) words = `${live && (status === 'running' || status === 'thinking') ? live : status === 'answering' && text ? t('{name} is answering…', { name: text }) : statusWords(status)}${startedAt ? ` · ${elapsed(Date.now() - startedAt)}` : ''}`;
-  else if (ui.jobs.length) words = ui.jobs.length === 1 ? t('One task is running in the background.') : t('Background tasks running: {n}', { n: ui.jobs.length });
+  else if (status) {
+    const steps = live && (status === 'running' || status === 'thinking');
+    words = steps ? live : status === 'answering' && text ? t('{name} is answering…', { name: text }) : statusWords(status);
+    tail = [steps ? liveLine?.dataset.progress : '', startedAt ? elapsed(Date.now() - startedAt) : ''].filter(Boolean).map((x) => ` · ${x}`).join('');
+  } else if (ui.jobs.length) words = ui.jobs.length === 1 ? t('One task is running in the background.') : t('Background tasks running: {n}', { n: ui.jobs.length });
   else words = t('Here with you. Nothing running.');
-  if (line.textContent !== words) line.textContent = words;
+  nowText(line, words, tail);
   line.classList.toggle('busy', Boolean(status));
   line.classList.toggle('waiting', approvals > 0 || status === 'waiting');
   renderStatus();

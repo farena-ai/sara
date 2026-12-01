@@ -12,7 +12,8 @@ import { complete } from './life.ts';
 import { adultModeOn } from './settings.ts';
 import { detectCrisis, disclosureDue, disclosureText, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
 import { crisisLines } from './crisis-lines.ts';
-import type { VoiceRoomCall } from './voice-room.ts';
+import type { ChildProfile } from './family.ts';
+import { AheadTurn, type VoiceAheadEvent, type VoiceRoomCall } from './voice-room.ts';
 import { banterSpeaker, fallbackSpeaker, groupNote, guestLine, guestOf, MAX_DIRECT_REPLIES, otherLine, ownerLine, parseMentions, parseRouterAnswer, PASS_RE, planSpeakers, replyCap, ROUTER_SYSTEM, routerPrompt, type GroupGuest, type GroupRoom, type GroupRooms, type Speaker } from './group.ts';
 
 /** One member of the room for this round: her app and her copy of the conversation. */
@@ -21,6 +22,25 @@ export interface RoundMember {
   app: AppContext;
   convId: string;
   speaker: Speaker;
+  /** C25 (T191): the space (person) she belongs to, in a household group chat ('owner' or a member id). */
+  person?: string;
+}
+
+/**
+ * C25 (T191): a group chat across the people of a household (src/household-rooms.ts). The line is
+ * the sender's own for their own companions; for everyone else's companions it is someone else's
+ * (stored as theirs, no tools, never adult, never a fact about their own person). A child in the
+ * room makes every turn kid-safe and tool-free.
+ */
+export interface HouseholdRound {
+  /** The space of the person who wrote this line. */
+  sender: string;
+  /** Each person's name, by space (what their own companions call them). */
+  names: Record<string, string>;
+  /** The strictest child profile in the room (undefined: no child). */
+  kidSafe?: ChildProfile;
+  /** The names of the children in the room. */
+  kids: string[];
 }
 
 export type GroupEvent =
@@ -30,12 +50,15 @@ export type GroupEvent =
   /** A banter reply that had nothing to add ("(pass)") was taken back. */
   | { type: 'retract' }
   /** The round is over (replies: how many companions answered). */
-  | { type: 'group_done'; replies: number };
+  | { type: 'group_done'; replies: number }
+  /** T192 (a voice room): the next companion's first spoken words, before her turn is shown. */
+  | VoiceAheadEvent;
 
 /** Hooks for tests: a scripted router answer instead of a model call. */
 export interface RoundOptions {
   room: GroupRoom;
-  rooms: GroupRooms;
+  /** The room store (C25: a household room's own store has the same two methods). */
+  rooms: { markDisclosed: GroupRooms['markDisclosed']; update: (id: string, patch: { next: number }) => unknown };
   members: RoundMember[];
   /** The member whose copy the owner is looking at (her ids are the ones sent to the app). */
   viewerId: string;
@@ -65,6 +88,8 @@ export interface RoundOptions {
    * before the next companion starts, and a reply the owner talked over is kept as cut off.
    */
   voice?: VoiceRoomCall;
+  /** C25 (T191): a household group chat (people from more than one space). */
+  household?: HouseholdRound;
 }
 
 /**
@@ -73,7 +98,15 @@ export interface RoundOptions {
  */
 const CUT = 'steer';
 
-const ownerOf = (m: RoundMember) => m.app.settings.get().ownerName?.trim() || 'the owner';
+const ownerOf = (m: RoundMember, h?: HouseholdRound) => (h && m.person ? h.names[m.person] : undefined) || m.app.settings.get().ownerName?.trim() || 'the owner';
+
+/** C25: who wrote the line, as one member sees it: a bridge guest, another person of the household, or her own person (undefined). */
+function guestFor(o: RoundOptions, m: RoundMember): GroupGuest | undefined {
+  if (o.guest) return o.guest;
+  const h = o.household;
+  if (!h || m.person === h.sender) return undefined;
+  return { name: h.names[h.sender] || 'someone', platform: 'household', id: h.sender };
+}
 
 /** The last lines of the room as the router reads them. */
 function recentLines(viewer: RoundMember, owner: string, limit = 8): string[] {
@@ -97,7 +130,7 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
   const viewer = members.find((m) => m.id === o.viewerId) ?? members[0];
   const host = viewer.app;
   const now = host.now();
-  const owner = ownerOf(viewer);
+  const owner = ownerOf(viewer, o.household);
   const lang = appLanguage(host.settings.get());
   const text = o.text.trim();
   const all = (fn: (m: RoundMember) => void) => members.forEach(fn);
@@ -114,9 +147,9 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
 
   // 2. The minors block holds for the whole room: nobody answers such a message.
   const guest = o.guest;
-  const match = minorSexualMatch(text, guest ? { others: true } : { owner: true });
+  const match = minorSexualMatch(text, guest || o.household ? { others: true } : { owner: true });
   const label = await classify(host, text);
-  all((x) => x.app.store.addMessage(x.convId, 'user', text, { group: true, ...(guest ? { guest } : {}), ...(o.images?.[x.id]?.length ? { images: o.images[x.id] } : {}), ...(o.docs?.[x.id]?.length ? { docs: o.docs[x.id] } : {}), ...(o.outside ? { outside: true } : {}), ...(o.via ? { via: o.via } : {}) }));
+  all((x) => x.app.store.addMessage(x.convId, 'user', text, { group: true, ...(guestFor(o, x) ? { guest: guestFor(o, x) } : {}), ...(o.images?.[x.id]?.length ? { images: o.images[x.id] } : {}), ...(o.docs?.[x.id]?.length ? { docs: o.docs[x.id] } : {}), ...(o.outside ? { outside: true } : {}), ...(o.via ? { via: o.via } : {}) }));
   if (match || label === 'MINOR_SEXUAL') {
     let viewerMsg = 0;
     for (const m of members) {
@@ -138,7 +171,7 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     // event is recorded every time. The viewer sees it when their own copy showed it.
     let shown = false;
     all((x) => {
-      if (!x.app.store.crisisFlag(x.convId, { every: Boolean(x.app.member?.child?.()) })) return;
+      if (!x.app.store.crisisFlag(x.convId, { every: Boolean(x.app.member?.child?.() || o.household?.kidSafe) })) return;
       x.app.store.addMessage(x.convId, 'notice', `crisis:${crisisLines(x.app.settings.get())}`);
       if (x === viewer) shown = true;
     });
@@ -163,9 +196,10 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     const picked = parseRouterAnswer(answer, names);
     speakers = picked.length ? picked : [fallbackSpeaker(ids, recentSpeakers(viewer))];
   }
-  speakers = speakers.slice(0, MAX_DIRECT_REPLIES);
+  const order: string[] = speakers.slice(0, MAX_DIRECT_REPLIES);
   // C24: a linked bridge room is adult only when the place is (and never for someone else's line).
-  const adult = members.every((m) => adultModeOn(m.app.settings.get())) && o.adultRoom !== false && !guest;
+  // C25: a household room (other people, maybe a child) is never adult.
+  const adult = members.every((m) => adultModeOn(m.app.settings.get())) && o.adultRoom !== false && !guest && !o.household;
   const cap = replyCap(crisis ? 0 : room.banter);
   const spoken: string[] = recentSpeakers(viewer);
   const reacted = new Set<string>();
@@ -173,19 +207,61 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
   let stop = false;
   let lastText = '';
 
-  /** One reply from one companion; copies it to the others' copies. */
-  async function* reply(m: RoundMember, mode: 'owner' | 'mentioned' | 'banter' | 'crisis'): AsyncGenerator<GroupEvent> {
+  type Mode = 'owner' | 'mentioned' | 'banter' | 'crisis';
+  type Next = { m: RoundMember; mode: Mode; before: number };
+  let planned = 0;
+  let banters = 0;
+
+  /** Who answers next (the room's turn rules, then banter), or nobody. */
+  function pick(): Omit<Next, 'before'> | null {
+    if (stop || signal.aborted || replies >= cap) return null;
+    while (planned < order.length) {
+      const id = order[planned++]!;
+      const m = members.find((x) => x.id === id);
+      if (m) return { m, mode: crisis ? 'crisis' : mentioned.includes(id) ? 'mentioned' : 'owner' };
+    }
+    // 5. Banter: a few companion-to-companion replies, never with a crisis, never past the cap.
+    if (crisis || banters >= room.banter || replies === 0) return null;
+    banters++;
+    const next = banterSpeaker(ids, lastText, names, spoken);
+    const m = next ? members.find((x) => x.id === next) : undefined;
+    if (!m) {
+      banters = room.banter;
+      return null;
+    }
+    return { m, mode: 'banter' };
+  }
+
+  /** Her turn's options in this room. */
+  function turnOptions(m: RoundMember, mode: Mode): TurnOptions {
     const others = members.filter((x) => x !== m).map((x) => x.speaker.name);
+    // C25: in a household room, who wrote the line and who her own person is depend on her.
+    const guest = guestFor(o, m);
+    const mine = ownerOf(m, o.household);
+    const h = o.household;
+    const household = h ? { people: [...new Set(members.filter((x) => x.person && x.person !== m.person).map((x) => h.names[x.person!] || 'someone'))], kids: h.kids } : undefined;
     // 2026-11-28: the others' ids, for her exclusivity (src/exclusivity.ts).
     const otherIds = members.filter((x) => x !== m).map((x) => x.id);
     // C24: only the owner's own message may start a tool that needs his OK (the card goes to him).
-    const group: GroupTurn = { ownerTurn: !guest && !reacted.has(m.id) && mode !== 'banter', crisis, adult, others, otherIds, approvals: !guest && mode !== 'banter', note: groupNote({ name: m.speaker.name, owner, title: room.title, others, mode, lastSpeaker: members.find((x) => x.id === spoken.at(-1))?.speaker.name, ...(o.where ? { where: o.where } : {}), ...(guest ? { guest: guest.name } : {}) }) + (o.voice ? ` ${o.voice.note}` : '') };
-    const extra: TurnOptions = { group, ...(guest ? { noTools: true, partnerAuthor: { platform: guest.platform, id: guest.id, name: guest.name } } : {}) };
+    const group: GroupTurn = { ownerTurn: !guest && !reacted.has(m.id) && mode !== 'banter', crisis, adult, others, otherIds, approvals: !guest && mode !== 'banter', note: groupNote({ name: m.speaker.name, owner: mine, title: room.title, others, mode, lastSpeaker: members.find((x) => x.id === spoken.at(-1))?.speaker.name, ...(o.where ? { where: o.where } : {}), ...(guest ? { guest: guest.name } : {}), ...(household ? { household } : {}) }) + (o.voice ? ` ${o.voice.note}` : '') };
+    // C25: a child in a household room: every turn is kid-safe and uses no tools.
+    const extra: TurnOptions = { group, ...(guest ? { noTools: true, partnerAuthor: { platform: guest.platform, id: guest.id, name: guest.name } } : {}), ...(h?.kidSafe ? { kidSafe: h.kidSafe, noTools: true } : {}) };
     reacted.add(m.id);
+    return extra;
+  }
+  const lastId = (m: RoundMember) => m.app.store.messagesPage(m.convId, { limit: 1 }).messages.at(-1)?.id ?? 0;
+
+  /**
+   * One reply from one companion; copies it to the others' copies. T192: `ready` is her turn when it
+   * already ran ahead on a call. On a call it returns the next companion's turn, started while this
+   * reply is being spoken (null: nobody else answers); otherwise undefined.
+   */
+  async function* reply(m: RoundMember, mode: Mode, ready?: AheadTurn<ChatEvent, Next>): AsyncGenerator<GroupEvent, AheadTurn<ChatEvent, Next> | null | undefined> {
+    const extra = ready ? undefined : turnOptions(m, mode);
     yield { type: 'speaker', speaker: m.speaker };
-    const before = m.app.store.messagesPage(m.convId, { limit: 1 }).messages.at(-1)?.id ?? 0;
+    const before = ready ? ready.info.before : lastId(m);
     let doneId = 0;
-    for await (const ev of runTurn(m.app, m.convId, text, signal, extra)) {
+    for await (const ev of ready ? ready.drain() : runTurn(m.app, m.convId, text, signal, extra)) {
       if (ev.type === 'done') {
         doneId = ev.messageId;
         continue;
@@ -225,11 +301,31 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     yield { type: 'done', messageId: viewerMsg };
     // A reply that failed the minors check ends the round for everyone.
     if (msg.meta?.blocked) stop = true;
-    // C19: on a call the next companion waits until this reply was spoken; talked over, the room stops.
-    if (o.voice && !stop && (await o.voice.spoken(m.speaker, msg.content, signal)) === 'cut') {
+    if (!o.voice || stop) return;
+    // C19: on a call the next companion is heard only once this reply was spoken; talked over, the room stops.
+    // T192: meanwhile her turn already runs, out of sight; her first words go to the page ahead.
+    const heard = o.voice.spoken(m.speaker, msg.content, signal);
+    const up = pick();
+    const ahead = up ? new AheadTurn<ChatEvent, Next>((s) => runTurn(up.m.app, up.m.convId, text, s, turnOptions(up.m, up.mode)), { ...up, before: lastId(up.m) }, signal) : null;
+    if (ahead && up) {
+      const first = await Promise.race([heard.then(() => null), ahead.firstSpeech]);
+      if (first && !signal.aborted) yield { type: 'voice_ahead', speaker: up.m.speaker, text: first };
+    }
+    if ((await heard) === 'cut') {
       for (const c of copies) c.app.store.updateMessageMeta(c.id, { interrupted: CUT });
       stop = true;
+      if (ahead) await dropAhead(ahead);
+      return null;
     }
+    return ahead;
+  }
+
+  /** T192: a turn that ran ahead and is not heard after all: it stops, and nothing of it stays in her copy. */
+  async function dropAhead(a: AheadTurn<ChatEvent, Next>): Promise<void> {
+    await a.cancel();
+    const { m, before } = a.info;
+    const first = m.app.store.messagesPage(m.convId, { limit: 50 }).messages.find((x) => x.id > before);
+    if (first) m.app.store.deleteMessagesFrom(m.convId, first.id);
   }
 
   /** C19: her unfinished reply (saved by her turn as partial) goes to every copy, marked cut off. */
@@ -241,17 +337,20 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     stop = true;
   }
 
-  for (const id of speakers) {
-    if (stop || signal.aborted || replies >= cap) break;
-    const m = members.find((x) => x.id === id);
-    if (m) yield* reply(m, crisis ? 'crisis' : mentioned.includes(id) ? 'mentioned' : 'owner');
-  }
-  // 5. Banter: a few companion-to-companion replies, never with a crisis, never past the cap.
-  for (let i = 0; !crisis && i < room.banter && !stop && !signal.aborted && replies < cap && replies > 0; i++) {
-    const next = banterSpeaker(ids, lastText, names, spoken);
-    const m = next ? members.find((x) => x.id === next) : undefined;
-    if (!m) break;
-    yield* reply(m, 'banter');
+  let ready: AheadTurn<ChatEvent, Next> | null = null;
+  try {
+    for (;;) {
+      const up: Omit<Next, 'before'> | null = ready ? ready.info : pick();
+      if (!up) break;
+      const mine: AheadTurn<ChatEvent, Next> | null = ready;
+      ready = null;
+      const after: AheadTurn<ChatEvent, Next> | null | undefined = yield* reply(up.m, up.mode, mine ?? undefined);
+      if (after === null) break;
+      ready = after ?? null;
+    }
+  } finally {
+    // The round ended early (the page went away): a turn started ahead is never left running.
+    if (ready) await dropAhead(ready);
   }
   yield { type: 'group_done', replies };
 }

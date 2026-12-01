@@ -10,6 +10,9 @@ import test, { type TestContext } from 'node:test';
 import { OwnerAuth } from '../src/auth.ts';
 import { LibraryStore } from '../src/library/store.ts';
 import { Meetings } from '../src/meetings.ts';
+import { familyOf } from '../src/lean.ts';
+import { interruptible } from '../src/pending.ts';
+import { TILES } from '../src/today-layout.ts';
 import { PolicyStore, setPolicy } from '../src/policy-profile.ts';
 import { createSaraServer } from '../src/server.ts';
 import { monoWav, pitchOf } from './fixtures/s2-audio.ts';
@@ -96,10 +99,14 @@ test('s2 ui: Meetings page parts, consent, search, playback, rename, drafts, des
   const html = web('index.html');
   assert.match(html, /<section class="today-card td-tile" id="td-meetings" hidden/);
   assert.match(web('today.js'), /draw\('td-meetings', /);
-  assert.match(src('today-layout.ts'), /'td-meetings'/);
+  // T195 (D4): the real tables (was: today-layout.ts, lean.ts and pending.ts read as text).
+  const tile = TILES.find((x) => x.id === 'td-meetings');
+  assert.deepEqual(tile && { section: tile.section, ownerOnly: tile.ownerOnly }, { section: 'needs', ownerOnly: true }, 'an owner-only tile on Today');
+  for (const n of ['meeting_list', 'meeting_summarize']) {
+    assert.equal(familyOf({ spec: { name: n, description: '', parameters: {} }, source: 'built-in' } as never)?.id, 'meetings', n);
+    assert.equal(interruptible(n), true, `${n} is a read: a new message may take over`);
+  }
   assert.match(src('today.ts'), /meetings\?\.todayTile\(\)/);
-  assert.match(src('lean.ts'), /meeting_\(list\|summarize\)/);
-  assert.match(src('pending.ts'), /'meeting_list', 'meeting_summarize'/);
   assert.match(html, /<input id="meet-remind" type="checkbox">/);
   assert.match(html, /<input id="meet-cloud" type="checkbox">/);
   const cpp = readFileSync(join(ROOT, 'desktop', 'windows', 'src', 'meeting-rec.cpp'), 'utf8');

@@ -18,6 +18,17 @@ import { personalize } from './identity.ts';
 const WEEK_MS = 7 * 86_400_000;
 const MAX_ACTIVE_THREADS = 3;
 
+/** T194: the reflection's shape (the prompt's JSON as a JSON Schema, sent where the service holds it). */
+export const REFLECTION_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    noticed: { type: 'array', items: { type: 'string' } },
+    outdated: { type: 'array', items: { type: 'object', properties: { old: { type: 'integer' }, new: { type: 'integer' } }, required: ['old', 'new'], additionalProperties: false } },
+  },
+  required: ['noticed', 'outdated'],
+  additionalProperties: false,
+};
+
 function json<T>(text: string): T | null {
   const t = text.replace(/```(?:json)?/gi, '');
   const a = t.indexOf('{');
@@ -133,7 +144,7 @@ export class WeeklyWorker {
       .list({ kind: 'fact', limit: 120 })
       .filter((f) => f.supersededBy === null)
       .map((f) => ({ id: f.id, day: f.happenedOn, text: f.content }));
-    const out = await complete(app, conv, [{ role: 'user', content: reflectionPrompt(owner, week, facts) }], 500);
+    const out = await complete(app, conv, [{ role: 'user', content: reflectionPrompt(owner, week, facts) }], 500, 'background', undefined, REFLECTION_SCHEMA);
     const j = json<{ noticed?: unknown; outdated?: unknown }>(out);
     if (!j) throw new Error(`no JSON: ${out.slice(0, 120)}`);
     const today = localDate(now.toISOString(), tz);

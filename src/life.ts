@@ -21,6 +21,7 @@ import { buildSystemPrompt } from './persona.ts';
 import { zonedParts } from './planner.ts';
 import type { ChatMessage } from './providers/types.ts';
 import { checkClaims } from './receipts.ts';
+import { withShape } from './judge-schema.ts';
 import { detectMinorSexualContent, disclosureDue, disclosureText } from './safety.ts';
 import { personalize } from './identity.ts';
 import { identityOf } from './persona.ts';
@@ -77,7 +78,7 @@ const CALL_TIMEOUT_MS = 90_000;
  * model (planning, quick, writing…; each falls back to the background model), and if it fails or
  * is slow before answering, the next model in its chain takes over.
  */
-export async function complete(app: AppContext, conv: Conversation, messages: ChatMessage[], maxTokens: number, job: RoutePurpose = 'background', stop?: AbortSignal): Promise<string> {
+export async function complete(app: AppContext, conv: Conversation, messages: ChatMessage[], maxTokens: number, job: RoutePurpose = 'background', stop?: AbortSignal, schema?: Record<string, unknown>): Promise<string> {
   const chain = resolveChain(app, conv, job);
   let lastErr: unknown;
   for (const [i, { provider, model }] of chain.entries()) {
@@ -85,10 +86,20 @@ export async function complete(app: AppContext, conv: Conversation, messages: Ch
     try {
       // Phase 103: her plans' off switch stops a call that is running (`stop`).
       const signal = stop ? AbortSignal.any([AbortSignal.timeout(CALL_TIMEOUT_MS), stop]) : AbortSignal.timeout(CALL_TIMEOUT_MS);
-      for await (const ev of streamWithin((sig) => provider.stream({ model, messages, temperature: 0.8, maxTokens, reasoning: 'none', signal: sig }), signal, fallbackAfterMs(app, { provider, promptChars: promptChars(messages) }))) {
-        if (ev.type === 'text') out += ev.text;
-        if (out.length > maxTokens * 8) break;
-      }
+      // T194: `schema` = the answer's shape (the prompt asks for the same JSON), sent where the service
+      // holds it (src/judge-schema.ts); a refusal is asked once more without it, by the same model.
+      await withShape(
+        provider.config,
+        model,
+        schema,
+        async (json) => {
+          for await (const ev of streamWithin((sig) => provider.stream({ model, messages, temperature: 0.8, maxTokens, reasoning: 'none', signal: sig, ...(json ? { json } : {}) }), signal, fallbackAfterMs(app, { provider, promptChars: promptChars(messages) }))) {
+            if (ev.type === 'text') out += ev.text;
+            if (out.length > maxTokens * 8) break;
+          }
+        },
+        { said: () => Boolean(out), signal },
+      );
       noteCall(app, provider.config);
       return out.trim();
     } catch (err) {

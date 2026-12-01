@@ -8,6 +8,7 @@ import test from 'node:test';
 import { busyBlocks, friendTimeOf, pickTimes, signFt } from '../src/friend-time.ts';
 import { ROOT } from './helpers.ts';
 import { clock, linkPair, pairNode, type PairNode } from './helpers-repair-pair.ts';
+import { turnRig } from './helpers/turn-tools.ts';
 
 const H = 3600_000;
 const at = (h: number, m = 0) => new Date(clock.now.getTime() + h * H + m * 60_000).toISOString();
@@ -184,13 +185,25 @@ test('V2.10: decline, cancel and refused peer calls', async (t) => {
   assert.ok(!(await a.req('GET', '/api/friend-time')).requests.some((r: any) => r.id === two.id));
 });
 
-test('V2.10: chat tool, lean words and the off-server lists', () => {
-  const chat = readFileSync(join(ROOT, 'src/chat.ts'), 'utf8');
-  const lean = readFileSync(join(ROOT, 'src/lean.ts'), 'utf8');
-  assert.match(chat, /PEOPLE_TOOLS = new Set\([^)]*'friend_time'/);
-  assert.match(chat, /OFFSERVER_TOOL = [\s\S]{0,3000}?name === 'friend_time'/);
-  assert.match(lean, /friend_time/);
-  assert.match(lean, /friendtime: \[[^\]]*'find a time'/);
+test('V2.10: friend_time in real turns: offered to the owner, never in private chats, other apps or groups', async (t) => {
+  // T195 (D4): the tools real turns offer the model (was: PEOPLE_TOOLS and OFFSERVER_TOOL read out of chat.ts as text).
+  const r = turnRig(t, ['friend_time', 'remind_x']);
+  assert.ok((await r.offered()).includes('friend_time'), 'the owner asks in her own chat');
+  assert.ok(!(await r.offered({ private: true })).includes('friend_time'), 'private chats: it talks to another server');
+  const group = { ownerTurn: true, crisis: false, adult: false, note: 'A room', others: ['Mira'] } as never;
+  for (const [why, opts] of [['other apps', { externalApp: true }], ['groups', { group }]] as const) assert.ok(!(await r.offered({}, opts as never)).includes('friend_time'), why);
+});
+
+test('V2.10: lean words: "find a time" brings friend_time into a lean turn; other words leave it out', async (t) => {
+  // T195 (D4): a real lean turn (was: the friendtime word list read out of lean.ts as text).
+  const filler = Array.from({ length: 80 }, (_, i) => `filler_tool_${i}`);
+  const r = turnRig(t, ['friend_time', ...filler], (app) => app.settings.update({ lean: { tools: { mode: 'always' } } } as never));
+  assert.ok((await r.offered({}, {}, 'Can you find a time with Sam next week?')).includes('friend_time'));
+  assert.ok((await r.offered({}, {}, 'Trouve un créneau avec Sam')).includes('friend_time'), 'other languages too');
+  assert.ok(!(await r.offered({}, {}, 'What is the capital of France?')).includes('friend_time'));
+});
+
+test('V2.10: web theme', () => {
   const web = readFileSync(join(ROOT, 'web/friend-time.js'), 'utf8');
   assert.doesNotMatch(web, /#[0-9a-f]{3,6}\b/i, 'theme variables only');
 });

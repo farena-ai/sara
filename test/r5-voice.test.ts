@@ -17,8 +17,10 @@ import { audioToUlaw, decodeUlaw, encodeUlaw, FRAME_BYTES, pcmToUlaw, pcmToWav, 
 import { approvalWord, CallSession, DEFAULT_PHONE_CALLS, PHONE_LINES, PhoneCalls, STOP_RE, type CallVoice, type PhoneCallsOptions } from '../src/phone-calls.ts';
 import { e164, streamTwiml, twilioSignature, TwilioProvider, type Credentials, type TelephonyProvider } from '../src/telephony.ts';
 import { createPhoneCallTools } from '../src/tools/phone-calls.ts';
+import { routeServer } from './helpers/route.ts';
+import { turnRig } from './helpers/turn-tools.ts';
 import type { WsConnection } from '../src/ws.ts';
-import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
 
 // Not a real account id: built at run time so secret scanners don't mistake it for one.
 const CREDS = { sid: ['AC', 'fake'.repeat(8)].join(''), token: 'tok_test_0123456789' };
@@ -439,14 +441,82 @@ test('Discord voice: an interface only, off by default, Join explains why', (t) 
 test('lean words, private chats and wiring', () => {
   assert.equal(familyOf({ spec: { name: 'phone_call', description: '', parameters: {} }, source: 'built-in' } as never)?.id, 'calls');
   assert.ok(FAMILY_WORDS.calls!.length >= 20);
-  const chat = readFileSync(join(ROOT, 'src', 'chat.ts'), 'utf8');
-  assert.match(chat, /name === 'phone_call'/);
-  const server = readFileSync(join(ROOT, 'src', 'server.ts'), 'utf8');
-  assert.match(server, /url\.pathname\.startsWith\('\/tel\/'\)/);
-  assert.match(server, /'\/tel\/twilio\/stream'/);
+  // (phone_call off in private chats, the /tel/ webhook and the media stream mount: run in the last two tests of
+  // this file, T195 D4.) Kept as text: src/main.ts starts the server when imported.
   const main = readFileSync(join(ROOT, 'src', 'main.ts'), 'utf8');
   assert.match(main, /new PhoneCalls\(app, store\.db\)/);
   const doc = readFileSync(join(ROOT, 'docs', 'PHONE_CALLS.md'), 'utf8');
   assert.match(doc, /switched off/i);
   assert.match(doc, /SIP/);
+});
+
+test('owner calls (real call, fake line): a spoken yes never approves money; a plain card is approved by voice', async (t) => {
+  // T195 (D4): the owner's call brain run over a fake media stream (was: phone-calls.ts read for
+  // voiceMayApprove(pending) as text, in test/u4-voice-first.test.ts).
+  for (const [tool, approves] of [['allowance_pay', false], ['errand_start', true]] as const) {
+    const { calls, app, said } = rig(t, { ready: true, heard: ['Do the thing for me', 'Approve.'] });
+    const decided: [string, boolean][] = [];
+    app.approvals.decide = ((id: string, ok: boolean) => (decided.push([id, ok]), true)) as typeof app.approvals.decide;
+    (app as { runTracked?: unknown }).runTracked = (_c: string, _text: string, on: (ev: unknown) => void) => {
+      on({ type: 'approval', id: 'c1', approvalId: 'a1', name: tool, summary: `Run ${tool}`, args: {} });
+      return new Promise(() => {}); // the turn waits on the card
+    };
+    const owner = signed('/tel/twilio/voice', { CallSid: `CA-${tool}`, From: '+15125550199', To: '+15125550100', Direction: 'inbound' });
+    const token = /name="t" value="([^"]+)"/.exec(calls.webhook('voice', owner.url, owner.params, owner.sig).body)![1]!;
+    const line = fakeWs();
+    calls.attach(line.ws);
+    line.start(token);
+    await settle();
+    line.playMarks();
+    line.speak();
+    await settle(12);
+    assert.match(said.at(-1)!, /needs your OK/, `${tool}: the card is read out`);
+    line.playMarks();
+    line.speak();
+    await settle(12);
+    if (approves) assert.deepEqual(decided, [['a1', true]], `${tool}: a spoken yes approves a plain card`);
+    else {
+      assert.deepEqual(decided, [], `${tool}: money is never approved by voice`);
+      assert.match(said.at(-1)!, /needs you at the computer/);
+    }
+    line.stop();
+    await settle();
+  }
+});
+
+test('phone_call in real turns: offered in her own chat, never in a private chat', async (t) => {
+  // T195 (D4): real turns (was: chat.ts read for name === 'phone_call' in the off-server list).
+  const r = turnRig(t, ['phone_call', 'remind_x']);
+  assert.ok((await r.offered()).includes('phone_call'));
+  assert.ok(!(await r.offered({ private: true })).includes('phone_call'), 'a call leaves this computer');
+});
+
+test('the phone line is mounted for the owner only: the webhook checks its signature, the media stream upgrades; members and the demo get 404', async (t) => {
+  // T195 (D4): asks a real server (was: server.ts read for the /tel/ prefix and '/tel/twilio/stream' as text).
+  const { request } = await import('node:http');
+  const ready = (app: TestApp) => {
+    const calls = new PhoneCalls(app, app.store.db, { provider: fakeProvider([]), voice: fakeVoice([], []) });
+    calls.setCreds(CREDS.sid, CREDS.token);
+    calls.save({ on: true, number: '+1 512 555 0100', ownerNumber: '(512) 555-0199', publicUrl: PUBLIC });
+    app.phoneCalls = calls;
+    t.after(() => calls.stop());
+  };
+  const upgrade = (base: string) =>
+    new Promise<number>((resolve) => {
+      const u = new URL('/tel/twilio/stream', base);
+      const req = request({ host: u.hostname, port: u.port, path: u.pathname, headers: { connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' } });
+      req.on('upgrade', (res, socket) => (socket.destroy(), resolve(res.statusCode ?? 0)));
+      req.on('response', (res) => (res.resume(), resolve(res.statusCode ?? 0)));
+      req.on('error', () => resolve(-1));
+      req.end();
+    });
+  const hook = (base: string) => fetch(`${base}/tel/twilio/voice`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-twilio-signature': 'bad' }, body: 'CallSid=CA1&From=%2B15125550199&To=%2B15125550100' }).then((r) => r.status);
+  const owner = await routeServer(t, { setup: ready });
+  assert.equal(await hook(owner.base), 403, 'the owner’s server answers the webhook and checks its signature');
+  assert.equal(await upgrade(owner.base), 101, 'the media stream upgrades');
+  for (const mode of ['member', 'demo'] as const) {
+    const srv = await routeServer(t, { mode, setup: ready });
+    assert.equal(await hook(srv.base), 404, `${mode}: no phone line`);
+    assert.equal(await upgrade(srv.base), 404, `${mode}: no media stream`);
+  }
 });

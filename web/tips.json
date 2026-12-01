@@ -345,6 +345,14 @@
       "How fast she talks. 1.0 is normal; try 0.9 for calmer, 1.1 for brisker.",
       "voice"
     ],
+    "v-mood-strength": [
+      "How strongly the feeling of each reply shows in the voice. Subtle: a hint (a laugh, a whisper, a softer sad line). Normal: warm, soft and excited lines too. Strong: clearer, with a full laugh. Set per companion.",
+      "voice"
+    ],
+    "v-mood-outside": [
+      "The same feeling in voice notes on Telegram and Discord and in replies read aloud here, not only on calls. Off unless you turn it on.",
+      "voice"
+    ],
     "v-call-mood": [
       "On calls the voice follows the feeling of each reply: warm, excited, soft, sad, laughing or whispering. Works with Grok voice, the speech API (gpt-4o-mini-tts) and ElevenLabs; voices on this computer read as before.",
       "voice"

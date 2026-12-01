@@ -545,7 +545,7 @@ body.in-video-call { overflow: hidden; }
 .vc-btn.end { background: var(--call-end); border-color: var(--call-end); }
 .vc-btn.end span { display: inline-block; transform: rotate(135deg); }
 .vc-btn:focus-visible, .vc-icon:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-#main.in-group #video-call-btn, body.demo:not(.demo-calls) #video-call-btn { display: none; }
+body.demo:not(.demo-calls) #video-call-btn { display: none; }
 body.in-video-call .tour-offer { display: none; }
 .ring-btn.answer.video { background: var(--call-video); }
 @media (max-width: 560px) {
@@ -1583,7 +1583,23 @@ button.file-btn { background: none; border: 0; padding: 0; color: inherit; font:
 .call-room-member .spk-name { color: var(--spk, var(--accent)); font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .call-room-member.writing .spk-face { border-color: color-mix(in srgb, var(--spk, var(--accent)) 45%, transparent); }
 .call-room-member.speaking .spk-face { border-color: var(--spk, var(--accent)); transform: scale(1.06); }
-.call-panel.room-call #call-presence, .call-panel.room-call .v4-orb-call, .call-panel.room-call #call-to-video { display: none; }
+.call-panel.room-call #call-presence, .call-panel.room-call .v4-orb-call { display: none; }
+/* C19 part two (T192): a voice room on the video call screen: every companion's face, whoever you hear ringed and lifted, whoever answers half-ringed; each face follows her own words for a moment (data-cue). */
+.video-call.vc-room-call :is(#vc-camera, #vc-look, #vc-self, #vc-cam-note) { display: none; }
+.vc-room { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: var(--s-3); list-style: none; margin: 0; padding: 0; width: min(980px, 100%); max-height: 100%; }
+.vc-room-member { --tile: clamp(96px, 26vw, 220px); display: flex; flex-direction: column; align-items: center; gap: var(--s-15); min-width: 0; max-width: var(--tile); }
+.vc-room[data-n="2"] .vc-room-member { --tile: clamp(120px, 38vw, 300px); }
+.vc-room-face { width: var(--tile); aspect-ratio: 1; border-radius: 24px; object-fit: cover; border: 3px solid var(--call-line); box-shadow: var(--shadow-2); opacity: .82; transition: border-color .25s, transform .25s, opacity .25s, filter .6s; }
+.vc-room-name { font-size: 15px; font-weight: 600; color: var(--on-photo); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-room-member.writing .vc-room-face { opacity: .95; border-color: color-mix(in srgb, var(--spk, var(--accent)) 50%, transparent); }
+.vc-room-member.speaking .vc-room-face { opacity: 1; border-color: var(--spk, var(--accent)); transform: scale(1.05); box-shadow: 0 0 0 4px color-mix(in srgb, var(--spk, var(--accent)) 35%, transparent), var(--shadow-2); }
+.vc-room-member[data-cue="happy"] .vc-room-face, .vc-room-member[data-cue="playful"] .vc-room-face { filter: saturate(1.15) brightness(1.06); }
+.vc-room-member[data-cue="playful"] .vc-room-face { transform: scale(1.05) rotate(-2deg); }
+.vc-room-member[data-cue="caring"] .vc-room-face { filter: saturate(1.05) brightness(1.03) sepia(.08); }
+.vc-room-member[data-cue="sleepy"] .vc-room-face { filter: brightness(.88) saturate(.9); }
+.vc-room-member[data-cue="hurt"] .vc-room-face { filter: saturate(.75) brightness(.94); }
+@media (max-width: 767px) { .vc-room { gap: var(--s-2); } .vc-room-member { --tile: clamp(84px, 40vw, 180px); } }
+@media (prefers-reduced-motion: reduce) { .vc-room-face { transition: none; } .vc-room-member.speaking .vc-room-face, .vc-room-member[data-cue="playful"] .vc-room-face { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .call-room-member .spk-face { transition: none; } .call-room-member.speaking .spk-face { transform: none; } }
 /* 3.0.3: an approval card nobody answered in time: resolved and quiet (no buttons, no glow). */
 .approval.approval-resolved { border-style: dashed; box-shadow: none; animation: none; opacity: .8; }

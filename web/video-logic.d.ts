@@ -1,6 +1,7 @@
 // T185: types for web/video-logic.js (src/call-mood.ts reads her face cue words to colour her voice on calls).
 export type Expression = 'hurt' | 'caring' | 'sleepy' | 'playful' | 'happy';
-export const CUE_WORDS: Record<string, Record<string, string[]>>;
+export const CUE_WORDS: Record<Expression, Record<string, string[]>>;
+export const CUE_MARKS: Record<Expression, string[]>;
 export function expressionFromText(text: unknown): Expression | null;
 export function formatCallTime(ms: unknown): string;
 export function fitWithin(width: unknown, height: unknown, max?: number): { width: number; height: number };

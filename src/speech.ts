@@ -15,7 +15,7 @@ import { personalize } from './identity.ts';
 import { identityOf } from './persona.ts';
 import { addTags, engineTags, type Expressive, forEngine, type MoodHint, moodSpeed, plainSpeech, toneInstructions, type VoiceTone } from './expressive.ts';
 import { moodLabel } from './inner.ts';
-import { callMoodOf, ELEVEN_MOOD_SETTINGS, elevenMoodText, elevenTags, expressiveCallsOn, moodSpeedFactor, OPENAI_MOOD_LINE, xaiMoodText, type CallMood } from './call-mood.ts';
+import { callMoodOf, elevenMoodSettings, elevenMoodText, elevenTags, expressiveCallsOn, moodOutsideCallsOn, moodSpeedFactor, moodStrengthOf, openaiMoodLine, xaiMoodText, type CallMood } from './call-mood.ts';
 import { dayShiftMin } from './my-day.ts';
 import { DEFAULT_VOICE, elevenlabsSpeak, hearLang, isWav, openaiSpeak, openaiTranscribe, speechText, VOICE_VAULT, VoiceError, xaiSpeak, type Audio, type VoiceSettings } from './voice.ts';
 
@@ -122,8 +122,10 @@ export class Speech {
   /**
    * Her voice with the chosen engine. T185: `call` (a classic or phone call): with Expressive voice on
    * calls on, the feeling of this piece (src/call-mood.ts) goes to the engine in its documented form.
+   * T196: `reply` (a voice note in a chat app, or her reply read aloud outside a call): the same, only
+   * with voice.moodOutsideCalls on; voice.moodStrength sets how strongly it shows.
    */
-  async speak(text: string, voiceId?: string, opts: { expressive?: Expressive; tone?: VoiceTone; phone?: boolean; lang?: string; marks?: boolean; call?: boolean } = {}): Promise<Audio> {
+  async speak(text: string, voiceId?: string, opts: { expressive?: Expressive; tone?: VoiceTone; phone?: boolean; lang?: string; marks?: boolean; call?: boolean; reply?: boolean } = {}): Promise<Audio> {
     const v = this.settings();
     // V4.2 interpreter: words in another language: Grok voice gets the language, a local voice that
     // names it is picked (else her own), no mood tags; OpenAI and ElevenLabs read any language.
@@ -143,19 +145,22 @@ export class Speech {
     // W1.4: voice id and speed from the one persona style (src/persona-style.ts).
     const her = herVoice(this.#app);
     // T185: on a call, the feeling of what she says (null: read as before; never with another language's words).
-    const feel: CallMood | null = opts.call && !lang && level !== 'off' && expressiveCallsOn(this.#app.settings.get()) ? callMoodOf(text) : null;
-    const speed = moodSpeed(her.speed * (v.tts === 'xai' ? moodSpeedFactor(feel) : 1), mood, tone);
+    const all = this.#app.settings.get();
+    const feelOn = !lang && level !== 'off' && (opts.call ? expressiveCallsOn(all) : opts.reply === true && moodOutsideCallsOn(all));
+    const feel: CallMood | null = feelOn ? callMoodOf(text) : null;
+    const strength = moodStrengthOf(v);
+    const speed = moodSpeed(her.speed * (v.tts === 'xai' ? moodSpeedFactor(feel, strength) : 1), mood, tone);
     // R5: phone calls need PCM (WAV or raw), never MP3.
-    if (v.tts === 'openai') return openaiSpeak(v.openai, this.#app.vault.get(VOICE_VAULT.openai), plain, speed, [toneInstructions(mood, tone, level), feel ? OPENAI_MOOD_LINE[feel] : ''].filter(Boolean).join(' ') || undefined, opts.phone ? 'wav' : 'mp3');
+    if (v.tts === 'openai') return openaiSpeak(v.openai, this.#app.vault.get(VOICE_VAULT.openai), plain, speed, [toneInstructions(mood, tone, level), feel ? openaiMoodLine(feel, strength) : ''].filter(Boolean).join(' ') || undefined, opts.phone ? 'wav' : 'mp3');
     // R2d: an engine gets only the tags its provider documents (expressive.ts engineTags), else plain words.
     if (v.tts === 'elevenlabs') {
       const tags = engineTags('elevenlabs', v.elevenlabs.model);
-      const said = tags ? elevenMoodText(forEngine(tagged(text, level, mood, tone), 'elevenlabs', v.elevenlabs.model), feel).slice(0, 1400) : plain;
-      const voiceSettings = feel && !elevenTags(v.elevenlabs.model) ? { ...ELEVEN_MOOD_SETTINGS[feel] } : undefined;
+      const said = tags ? elevenMoodText(forEngine(tagged(text, level, mood, tone), 'elevenlabs', v.elevenlabs.model), feel, strength).slice(0, 1400) : plain;
+      const voiceSettings = feel && !elevenTags(v.elevenlabs.model) ? elevenMoodSettings(feel, strength, her.speed) : undefined;
       return elevenlabsSpeak(v.elevenlabs, this.#app.vault.get(VOICE_VAULT.elevenlabs), said, opts.phone ? 'pcm' : 'mp3', { timestamps: opts.marks === true && !opts.phone, ...(voiceSettings ? { voiceSettings } : {}) });
     }
     if (v.tts === 'xai' && opts.phone) throw new VoiceError(en('Grok voice makes MP3 only, which a phone line can’t play here.'));
-    if (v.tts === 'xai') return xaiSpeak(v.xai, await this.xaiKey().catch((e: Error) => { throw new VoiceError(e.message); }), xaiMoodText(forEngine(tagged(text, level, mood, tone), 'xai'), feel).slice(0, 1400), speed);
+    if (v.tts === 'xai') return xaiSpeak(v.xai, await this.xaiKey().catch((e: Error) => { throw new VoiceError(e.message); }), xaiMoodText(forEngine(tagged(text, level, mood, tone), 'xai'), feel, strength).slice(0, 1400), speed);
     if (!this.#app.voice) throw new VoiceError(localVoiceSupported() ? en('The voice on this server is not installed (deploy/install-voice.sh).') : localVoiceMissingText());
     return this.#app.voice.speak(plain, voiceId ?? her.local, speed);
   }

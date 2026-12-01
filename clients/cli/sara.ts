@@ -21,7 +21,7 @@ import { createInterface, type Interface } from 'node:readline';
 // step as src/env-alias.ts is written out here; it runs before anything below reads the environment.
 for (const [k, v] of Object.entries(process.env)) if (k.startsWith('NOETREL_') && k.length > 8 && v !== undefined) process.env[`SARA_${k.slice(8)}`] = v;
 
-export const VERSION = '1.69.0';
+export const VERSION = '1.70.0';
 
 // ---------- output ----------
 export interface Io {

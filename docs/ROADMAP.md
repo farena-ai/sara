@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Household group chats and group video calls, in 3.70
+
+Start a group chat with the people in your household, each bringing their own companion. Call a group chat by video and
+see every face, with the next one ready to answer as soon as the other stops. Arabic and Hebrew read right to left in
+the chat, and the 2027 market calendars are in.
+
 ## Voice rooms and a voice with feeling, in 3.69
 
 Call a group chat and talk with everyone in it: each companion answers in her own voice, one at a time, and you can talk

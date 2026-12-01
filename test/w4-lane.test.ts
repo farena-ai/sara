@@ -8,8 +8,8 @@ import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { OwnerAuth } from '../src/auth.ts';
 import { JournalBook, journalFor } from '../src/journal.ts';
-import { closeLanes, laneOf, laneOptions, lanePdf, pickPhotos, writeLaneStory, makeLaneAudio, type LanePhoto } from '../src/memory-lane.ts';
-import { closePhotoLibraries, photoLibraryOf } from '../src/photo-library.ts';
+import { closeLanes, laneOf, laneOptions, lanePdf, laneShare, pickPhotos, writeLaneStory, makeLaneAudio, type LanePhoto } from '../src/memory-lane.ts';
+import { closePhotoLibraries, photoLibraryOf, readExif } from '../src/photo-library.ts';
 import type { ChatRequest, ProviderConfig, StreamEvent } from '../src/providers/types.ts';
 import { createSaraServer } from '../src/server.ts';
 import { setShares, ShareStore } from '../src/share.ts';
@@ -266,4 +266,21 @@ test('web: the Memory lane section lives in Your story with tips and no hard-cod
   assert.doesNotMatch(js, /textContent = '[A-Z]/, 'strings go through t()');
   const app = readFileSync(join(ROOT, 'web', 'app.js'), 'utf8');
   assert.match(app, /from '\.\/memory-lane\.js'/);
+});
+
+test('a share link of a story never carries the photos’ GPS position (W5.1, run for real)', async (t) => {
+  // T195 (D4): the real share copy of a written story (was: memory-lane.ts read for stripImageMeta( as text, in
+  // test/w5sec.test.ts).
+  const { app } = await rig(t);
+  const s = await writeLaneStory(app, { kind: 'year', year: 2026 });
+  assert.ok(s.photos.length > 0, 'the story has photos');
+  const lib = photoLibraryOf(app);
+  assert.ok(lib.all().some((p) => readExif(readFileSync(lib.filePath(p.id)!.path))?.lat !== undefined), 'the originals carry a GPS position');
+  const { pictures } = laneShare(app, s.id);
+  assert.ok(pictures.length > 0, 'pictures are shared');
+  for (const p of pictures) {
+    const exif = readExif(p.data);
+    assert.equal(exif?.lat, undefined, 'no GPS position in a shared picture');
+    assert.doesNotMatch(p.data.toString('latin1'), /Exif  /, 'no EXIF block at all');
+  }
 });

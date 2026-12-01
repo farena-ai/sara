@@ -134,3 +134,36 @@ them on Settings elements; adding those 612 took 0.1-0.2 ms (all 3,150: 1.2-1.9 
 wrapping `addEventListener`, desktop). Settings' data is already fetched only when it opens
 (`loadSettingsPages`). Deferring the wiring means changing how dozens of `web/settings-*.js` modules
 and `web/app.js` start, and the tests that read those files, for well under a millisecond.
+
+## Settings built on first open, measured again (D7, T196, 2026-12-01)
+
+Settings has grown since T51, so the question was asked again: would building each Settings page's
+content only when it is first opened make the chat show sooner? The rule set beforehand: build it only
+for at least 15% faster first chat paint with no slower Settings open; otherwise record the numbers.
+
+How: `scripts/bench-settings-start.ts` (headless Chromium 153 over CDP, Playwright's build)
+against a local server on a fresh data folder with one 300-message chat (150 questions, 150 Markdown
+replies with lists, code and tables) opened by its link. Median of 5 runs after one warm-up. "Chat
+shown" is the first frame with 50+ messages in a visible chat; "usable" also waits for the last long
+task. Settings open is the click to the second frame with the dialog showing ("shown") and to every
+page filled from the server ("filled"). The PC was under load from other work, so absolute times are
+higher than T51's; the shares are what count.
+
+| | Desktop 1440 px | Phone 390 px | Phone, CPU 4x |
+|---|---|---|---|
+| Chat shown / usable | 1,637 / 1,758 ms | 1,463 / 1,560 ms | 6,733 / 7,829 ms |
+| Elements in the page / in Settings | 17,362 / 7,079 (41%) | same | same |
+| Settings' markup: parse + build a copy | 13.3 ms (0.8% of chat shown) | 13.5 ms (0.9%) | 104 ms (1.5%) |
+| Settings open: shown / filled (first open) | 141 / 1,340 ms | 114 / 1,465 ms | 1,041 / 4,186 ms |
+| Settings open again: shown | 92 ms | 73 ms | 1,155 ms |
+
+Result: **not built.** Building Settings' pages on first open can save at most what their markup costs
+at start, and parsing and building all of it takes 0.8-1.5% of the time to the first chat paint (a
+closed `<dialog>` still has no style or layout cost; T51's wiring figure, 612 listeners in 0.1-0.2 ms,
+is the rest). That is a tenth of the 15% bar, and it would move the same work into the first Settings
+open, which already takes 1.3-4.2 s to fill (mostly waiting for the server's data, not building).
+
+What would help instead, if a slow link (a phone through a tunnel) ever calls for it: Settings is 471 KB
+of the page's 795 KB (113 KB of 190 KB compressed). Templates built on first open would not change
+that, since the markup still comes with the page; only fetching Settings' markup separately would, and
+that is a bigger change with its own cost on the first open. Not measured on a real phone or tunnel.

@@ -81,7 +81,7 @@ import { SESSION_TOOLS } from './session-continuity-tools.ts';
 import { adultModeOn, type RoutePurpose, type Settings, type SettingsStore } from './settings.ts';
 import { type MemoryVectors } from './embeddings.ts';
 import { isCloudModelName } from './model-names.ts';
-import { claimAsker } from './judge-schema.ts';
+import { askLabel, claimAsker, labelIn } from './judge-schema.ts';
 import { checkpointAllowed, checkpointSection } from './project-checkpoints.ts';
 import { SKILL_KEEP_MESSAGES } from './skill-tools.ts';
 import { skillModelStep, skillModelTurn } from './skill-model.ts';
@@ -933,17 +933,15 @@ export async function judgeClaims(app: AppContext, reply: string, receipts: Rece
     const model = r.model;
     const provider = rec?.on ? rec.wrap(r.provider, 'claim check') : r.provider;
     if (privateLocalOn() && !onThisComputer(provider.config, model)) return [];
-    let out = '';
     const messages: ChatMessage[] = [
       { role: 'system', content: claimJudgePrompt() },
       { role: 'user', content: lines.map((l, i) => `${i + 1}. ${l}`).join('\n').slice(0, 6000) },
     ];
-    for await (const ev of provider.stream({ model, messages, temperature: 0, maxTokens: 8, reasoning: 'none', signal: AbortSignal.timeout(15_000) })) if (ev.type === 'text') out += ev.text;
-    // Only "<number> <LABEL>" counts; the code (not the model) decides whether a tool backs it.
-    const m = /^\s*(\d{1,2})\s*[.:)-]?\s*(FILE|RUN|COMMIT|WEB|REMINDER|LIST)\b/i.exec(out);
-    const sentence = m ? lines[Number(m[1]) - 1] : undefined;
+    // Only "<number> <LABEL>" counts (T194: or the same as a shaped answer, where held); the code (not the model) decides whether a tool backs it.
+    const m = labelIn(await askLabel(provider, model, messages));
+    const sentence = m ? lines[m.n - 1] : undefined;
     if (!m || !sentence) return [];
-    const claim = judgedClaim(sentence, JUDGE_KINDS[m[2].toUpperCase()], receipts, prior, thingLookup(app));
+    const claim = judgedClaim(sentence, JUDGE_KINDS[m.label], receipts, prior, thingLookup(app));
     return claim ? [claim] : [];
   } catch {
     return [];

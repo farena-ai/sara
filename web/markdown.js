@@ -291,6 +291,17 @@ function el(doc, tag, kids, opts) {
   return e;
 }
 
+/**
+ * T198: a paragraph, heading, list item or table cell takes its direction from its own first
+ * letters (dir="auto"): an Arabic or Hebrew line reads right to left with its punctuation in place, an
+ * English line in the same reply stays left to right. Code stays as it is.
+ */
+function block(doc, tag, kids, opts) {
+  const e = el(doc, tag, kids, opts);
+  e.setAttribute?.('dir', 'auto');
+  return e;
+}
+
 function node(n, doc, opts) {
   switch (n.t) {
     case 'text':
@@ -300,9 +311,9 @@ function node(n, doc, opts) {
     case 'hr':
       return doc.createElement('hr');
     case 'p':
-      return el(doc, 'p', n.kids, opts);
+      return block(doc, 'p', n.kids, opts);
     case 'h':
-      return el(doc, `h${Math.min(6, n.level + 2)}`, n.kids, opts);
+      return block(doc, `h${Math.min(6, n.level + 2)}`, n.kids, opts);
     case 'strong':
     case 'em':
     case 'del':
@@ -324,7 +335,7 @@ function node(n, doc, opts) {
       const list = doc.createElement(n.t);
       if (n.t === 'ol' && n.start !== 1) list.start = n.start;
       for (const it of n.items) {
-        const li = el(doc, 'li', it.kids, opts);
+        const li = block(doc, 'li', it.kids, opts);
         for (const sub of it.sub) li.append(node(sub, doc, opts));
         list.append(li);
       }
@@ -338,7 +349,7 @@ function node(n, doc, opts) {
       const row = (list, tag) => {
         const tr = doc.createElement('tr');
         list.forEach((kids, i) => {
-          const c = el(doc, tag, kids, opts);
+          const c = block(doc, tag, kids, opts);
           if (n.align[i]) c.className = `ta-${n.align[i]}`;
           if (tag === 'th') c.setAttribute?.('scope', 'col');
           tr.append(c);

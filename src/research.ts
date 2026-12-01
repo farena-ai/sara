@@ -35,7 +35,7 @@ import { destFor, postAlert } from './destinations.ts';
 import { resolveFor, type AppContext } from './chat.ts';
 import { en, trOwner } from './i18n.ts';
 import { searchConfig } from './integrations.ts';
-import { paceKey, SEARCH_PACE, searchCool, searchTurn } from './search-pace.ts';
+import { paceKey, searchCool, searchGap, searchLearn, searchTurn } from './search-pace.ts';
 import { complete } from './life.ts';
 import { modelSizeB } from './modelpicks.ts';
 import { billingOf, findPrice, priceTable } from './usage.ts';
@@ -196,6 +196,16 @@ interface Ctl {
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const oneLine = (s: unknown, n: number) => clip(String(s ?? '').replace(/\s+/g, ' ').trim(), n);
 const mdText = (s: string) => s.replace(/[[\]]/g, (c) => (c === '[' ? '(' : ')'));
+
+/** T194: the plan draft's shape (the prompt's JSON as a JSON Schema, sent where the service holds it). */
+export const PLAN_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    steps: { type: 'array', items: { type: 'object', properties: { question: { type: 'string' }, searches: { type: 'array', items: { type: 'string' } } }, required: ['question', 'searches'], additionalProperties: false } },
+  },
+  required: ['steps'],
+  additionalProperties: false,
+};
 
 /** A plan as he edited it: 1–5 steps, each with 1–3 searches, short lines. */
 export function cleanPlan(input: unknown, fallbackQuestion: string, lim: { steps?: number; searches?: number } = {}): ResearchPlan {
@@ -391,12 +401,13 @@ export async function fetchPageRetrying(url: string, signal: AbortSignal, seams?
  */
 export async function searchRetrying(cfg: NonNullable<ReturnType<typeof searchConfig>>, q: string, count: number, signal: AbortSignal, who = 'search'): Promise<SearchResult[]> {
   const key = paceKey(cfg);
-  const gap = (cfg.provider === 'searxng' ? SEARCH_PACE.ownGapMs : SEARCH_PACE.gapMs) * ((researchDeps.retryMs ?? 1000) / 1000);
+  const scale = (researchDeps.retryMs ?? 1000) / 1000;
   let last: unknown;
   for (let attempt = 1; ; attempt++) {
-    if (!(await searchTurn(key, who, gap, signal))) throw last ?? new Error('Stopped.');
+    // T197: the gap is the provider's own (its rate-limit headers), learned from earlier answers on this key.
+    if (!(await searchTurn(key, who, searchGap(key, cfg.provider) * scale, signal))) throw last ?? new Error('Stopped.');
     try {
-      return await runSearch(cfg, q, count, signal);
+      return await runSearch(cfg, q, count, signal, (status, headers) => searchLearn(key, status, headers));
     } catch (err) {
       last = err;
       const m = (err as Error).message;
@@ -684,13 +695,13 @@ export class Research {
   }
 
   /** A model call for a run: retried a few times (with a pause) before giving up; counts tokens. */
-  async #model(id: number, messages: ChatMessage[], maxTokens: number, signal: AbortSignal): Promise<string> {
+  async #model(id: number, messages: ChatMessage[], maxTokens: number, signal: AbortSignal, schema?: Record<string, unknown>): Promise<string> {
     const localOnly = this.get(id)?.reach.localOnly ?? false;
     const purpose = this.modelChoice(localOnly).purpose;
     let lastErr: unknown;
     for (let attempt = 1; attempt <= RESEARCH.modelTries; attempt++) {
       try {
-        const out = await complete(this.#app, this.#conv(localOnly), messages, maxTokens, purpose, signal);
+        const out = await complete(this.#app, this.#conv(localOnly), messages, maxTokens, purpose, signal, schema);
         const used = Math.ceil((messages.reduce((n, m) => n + String(m.content).length, 0) + out.length) / 4);
         if (!this.#closed) this.#db.prepare('UPDATE research_runs SET tokens = tokens + ? WHERE id = ?').run(used, id);
         if (!out.trim()) throw new Error('empty answer');
@@ -717,7 +728,7 @@ export class Research {
         },
         { role: 'user', content: `Question to research: ${question}` },
       ];
-      const out = await this.#model(id, messages, 700, all.signal);
+      const out = await this.#model(id, messages, 700, all.signal, PLAN_SCHEMA);
       const json = out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1);
       if (json) plan = cleanPlan(JSON.parse(json), question, lim);
     } catch (err) {

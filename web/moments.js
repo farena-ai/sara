@@ -62,7 +62,10 @@ function tile(m, list) {
     fig.append(img);
   } else fig.append(el('blockquote', 'mo-quote', m.text.length > 280 ? `${m.text.slice(0, 280)}…` : m.text));
   const cap = el('figcaption', 'mo-cap');
-  cap.append(el('span', 'mo-caption', captionText(m)));
+  const words = el('span', 'mo-caption', captionText(m));
+  // T198: a caption in Arabic or Hebrew reads right to left.
+  words.dir = 'auto';
+  cap.append(words);
   const meta = el('span', 'mo-meta muted small');
   meta.append(document.createTextNode(`${fmtDay(m.takenAt)} · ${m.from === 'sara' ? t('from her') : t('from you')}`));
   if (m.pinned) meta.append(el('span', 'mo-badge', '♥'));
@@ -128,6 +131,25 @@ export function matchMoment(m, q) {
   return words.every((w) => hay.includes(w));
 }
 const findText = () => $('#mo-find')?.value ?? '';
+
+/**
+ * T198: what Find found, said once the typing pauses (a polite live line only screen readers hear);
+ * nothing while the box is empty. Returns the words.
+ */
+export function foundWords(items, q) {
+  if (!String(q ?? '').trim()) return '';
+  const n = items.filter((m) => matchMoment(m, q)).length;
+  return !n ? t('Nothing matches. Try another word.') : n === 1 ? t('One photo found.') : t('{n} photos found.', { n });
+}
+let findTimer = 0;
+function sayFound() {
+  clearTimeout(findTimer);
+  findTimer = setTimeout(() => {
+    // The page may be gone by now (a test's small document, a closed tab): then nothing to say.
+    const live = globalThis.document?.querySelector('#mo-find-live');
+    if (live) live.textContent = foundWords(st.data?.items ?? [], findText());
+  }, 700);
+}
 
 function costLine(d) {
   const c = d.captioner;
@@ -292,7 +314,10 @@ export function initMoments({ openAtMessage }) {
     return true;
   });
   autoSave($('#moments'));
-  $('#mo-find')?.addEventListener('input', () => drawMoments());
+  $('#mo-find')?.addEventListener('input', () => {
+    drawMoments();
+    sayFound();
+  });
   onSave($('#moment-edit'), saveCaption);
   autoSave($('#moment-edit'));
   $('#mo-new').addEventListener('click', async () => {

@@ -108,24 +108,26 @@ test('each companion is told her words are spoken; a text round is not', async (
   for (const req of replyRequests()) assert.ok(!String(req.messages[0].content).includes(note), 'not on a typed round');
 });
 
-test('one at a time: the next companion starts only once the page says the reply was spoken', async () => {
+test('one at a time: the next companion is heard only once the page says the reply was spoken', async () => {
   const r = makeRoom();
   mainApp.script.push(text('First.'), text('Second.'), text('Third.'));
-  const asked: number[] = [];
-  const evs = await voiceRound(r, 'Hello', {
+  const shown: number[] = [];
+  const evs: GroupEvent[] = [];
+  await voiceRound(r, 'Hello', {
     onEvent: (ev, pace) => {
+      evs.push(ev);
       if (ev.type !== 'done') return;
-      asked.push(replyRequests().length);
-      // The page is still speaking: nobody else has been asked yet.
+      shown.push(speakersOf(evs).length);
+      // The page is still speaking: T192: the next companion may already be getting ready, but nothing of her is in the round yet.
       setTimeout(() => {
-        assert.equal(replyRequests().length, asked.at(-1), 'no new reply while she speaks');
+        assert.equal(speakersOf(evs).length, shown.at(-1), 'nobody else is heard while she speaks');
         assert.ok(pace.waiting(r.room.id));
         pace.heard(r.room.id);
       }, 30);
     },
   });
   assert.deepEqual(speakersOf(evs), ['Sara', 'Mia', 'Zoë']);
-  assert.deepEqual(asked, [1, 2, 3]);
+  assert.deepEqual(shown, [1, 2, 3]);
   // The transcript is the room's normal lines, with who said what, in every copy.
   for (const m of r.members) assert.deepEqual(assistantLines(m).map((x) => [(x.meta?.speaker as { name: string }).name, x.content]), [['Sara', 'First.'], ['Mia', 'Second.'], ['Zoë', 'Third.']]);
   assert.equal(evs.at(-1)?.type, 'group_done');
@@ -144,7 +146,8 @@ test('barge-in while she speaks: her line is kept cut off in every copy and nobo
   mainApp.script.push(text('I was going to tell you a long story about the film.'), text('Never asked.'));
   const evs = await voiceRound(r, 'Tell me', { signal: ctl.signal, onEvent: (ev) => ev.type === 'done' && setTimeout(() => ctl.abort(), 10) });
   assert.deepEqual(speakersOf(evs), ['Sara']);
-  assert.equal(replyRequests().length, 1, 'the next companion is never asked');
+  // T192: the next companion may have started getting ready meanwhile, but nothing of her is kept.
+  for (const m of r.members) assert.equal(assistantLines(m).filter((x) => x.content === 'Never asked.').length, 0, 'the next companion is never heard or kept');
   for (const m of r.members) {
     const [line] = assistantLines(m).slice(-1);
     assert.equal(line.content, 'I was going to tell you a long story about the film.');
@@ -153,8 +156,9 @@ test('barge-in while she speaks: her line is kept cut off in every copy and nobo
   }
   // Her next turn knows she was cut off (the existing "cut off here" mark in her history).
   mainApp.script.push(text('Sorry, go on.'));
+  const n0 = replyRequests().length;
   await voiceRound(r, 'Go on', { voice: false });
-  const hist = replyRequests()[1].messages.map((m) => String(m.content)).join('\n');
+  const hist = replyRequests()[n0].messages.map((m) => String(m.content)).join('\n');
   assert.match(hist, /about the film\. \[cut off here/);
 });
 

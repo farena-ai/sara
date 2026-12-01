@@ -10,6 +10,17 @@ import { Call } from './voice.js';
 /** How often the page looks whether her voice has finished, before saying "spoken". */
 export const ACK_POLL_MS = 120;
 
+/**
+ * T198: the line a screen reader hears on a room call: "{name} is speaking" once each time the voice
+ * changes to another companion (not again for her next sentence, not for the call's own listening and
+ * hearing, which the person knows). '' when there is nothing new to say. `name(id)` gives her name.
+ */
+export function speakerLine(prev, next, name, t) {
+  if (!next || next === prev) return '';
+  const who = name(next);
+  return who ? t('{name} is speaking', { name: who }) : '';
+}
+
 export class RoomCall {
   /**
    * mic, speaker, transcribe, isSpeech: as for a classic call (web/voice.js Call).
@@ -29,6 +40,15 @@ export class RoomCall {
     /** The companion whose voice plays now (her id), from the Speaker. */
     this.speaking = null;
     this.prevPlay = null;
+  }
+
+  /** T192: mute on the video screen (your microphone sends nothing while muted). */
+  get muted() {
+    return Boolean(this.call?.muted);
+  }
+
+  set muted(on) {
+    if (this.call) this.call.muted = Boolean(on);
   }
 
   get state() {
@@ -84,6 +104,10 @@ export class RoomCall {
     if (ev.type === 'speaker') {
       this.writing = ev.speaker ?? null;
       this.#changed();
+    } else if (ev.type === 'voice_ahead') {
+      // T192: the next companion's first words, while the one before still speaks: her audio is fetched now
+      // (nothing plays until her turn; talking over anyone forgets it).
+      this.speaker.ahead?.(ev.text, ev.speaker?.id ?? null);
     } else if (ev.type === 'done') {
       // Her whole reply is in: speak the last of it, then say "spoken" once her voice is quiet.
       this.speaker.flush();

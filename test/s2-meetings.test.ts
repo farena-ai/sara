@@ -198,3 +198,18 @@ test('s2 Today tile and tools: action items due, meeting_list and meeting_summar
   assert.match(sum, /Tell the client/);
   assert.match(await tools[1].run({}, ctx), /Launch sync/, 'no id: the latest meeting');
 });
+
+test('W0.3 a meeting is heard in the owner’s language (the local engine gets the language hint)', async (t) => {
+  // T195 (D4): a real upload through the meeting's transcriber (was: meetings.ts read for
+  // transcribe(audio, { lang: hearLang(…) }) as text, in test/w0-hearing.test.ts).
+  const { app, meetings } = rig(t);
+  const langs: (string | undefined)[] = [];
+  const v = app.voice as unknown as { transcribe: (wav: Buffer, o?: { lang?: string }) => Promise<string> };
+  const plain = v.transcribe;
+  v.transcribe = async (wav, o) => (langs.push(o?.lang), plain(wav));
+  app.settings.update({ talkLanguage: 'it' } as never);
+  const m = meetings.upload({ title: 'Riunione', consent: true, name: 'r.wav', parts: 1, channels: 'mixed', startedAt: '2026-11-16T14:05:00Z', seconds: 8 });
+  await meetings.part(m.id, 0, monoWav([[120, 2], [0, 1], [240, 2], [0, 3]]));
+  assert.ok(langs.length > 0, 'the local engine heard it');
+  assert.ok(langs.every((l) => l === 'it'), JSON.stringify(langs));
+});

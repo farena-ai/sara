@@ -16,6 +16,7 @@ import { createSaraServer } from '../src/server.ts';
 import { createUpkeepTools } from '../src/tools/upkeep.ts';
 import { addMonths, UPKEEP_TABLE, upkeepAction, upkeepList, UpkeepError } from '../src/upkeep.ts';
 import { makeApp, tempDir } from './helpers.ts';
+import { turnRig } from './helpers/turn-tools.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const NOW = new Date('2026-11-18T15:00:00Z');
@@ -182,10 +183,15 @@ test('V2.6 chat tools: upkeep_list reads, upkeep_log logs by name', async (t) =>
   const out = String(await log.run({ task: 'furnace filter' }, ctx));
   assert.match(out, /Logged “Replace the furnace\/AC filter” on 2026-11-18.*next due 2027-02-18/);
   await assert.rejects(async () => log.run({ task: 'paint the moon' }, ctx), /No upkeep task/);
-  // Lean picks the family from everyday words.
-  const lean = read('src/lean.ts');
-  assert.match(lean, /upkeep_\(list\|log\)/);
-  assert.match(lean, /'oil change'/);
+});
+
+test('V2.6 lean: everyday words like "oil change" bring the upkeep tools into a lean turn', async (t) => {
+  // T195 (D4): a real lean turn (was: the upkeep_(list|log) family line and 'oil change' read out of lean.ts as text).
+  const filler = Array.from({ length: 80 }, (_, i) => `filler_tool_${i}`);
+  const r = turnRig(t, ['upkeep_list', 'upkeep_log', ...filler], (app) => app.settings.update({ lean: { tools: { mode: 'always' } } } as never));
+  const got = await r.offered({}, {}, 'When is my next oil change due?');
+  assert.ok(got.includes('upkeep_list') && got.includes('upkeep_log'), got.join(', '));
+  assert.ok(!(await r.offered({}, {}, 'What is the capital of France?')).includes('upkeep_list'));
 });
 
 test('V2.6 routes: /api/my-details/upkeep (each space its own; not on the demo)', async (t) => {

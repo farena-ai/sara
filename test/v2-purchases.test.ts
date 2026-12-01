@@ -12,6 +12,8 @@ import { LibraryStore } from '../src/library/store.ts';
 import { addPurchase, observePurchaseMail, purchasePrefs, purchases, purchasesOverview, readReceiptTerms, removePurchase, scanPurchaseDocs, setPurchasePrefs, setPurchaseStatus, startReturn, STORE_POLICIES, updatePurchase } from '../src/money/purchases.ts';
 import { createSaraServer } from '../src/server.ts';
 import { createPurchaseTools } from '../src/tools/purchases.ts';
+import { InboxHelper } from '../src/inbox/helper.ts';
+import { familyOf } from '../src/lean.ts';
 import { makeApp, tempDir, type TestApp } from './helpers.ts';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -171,8 +173,8 @@ test('V2.2 tools: purchase_add reads terms by code, purchases_list shows windows
   assert.equal(by('purchase_return').defaultPermission, 'ask');
   assert.match(by('purchase_return').summarize!({ id: 1 } as never), /return/i);
   assert.match(await by('purchase_return').run({ id: 1 }, ctx), /errand #\d+/i);
-  const lean = read('src/lean.ts');
-  assert.match(lean, /purchases\?_/);
+  // T195 (D4): the real tools sort into the money family (was: purchases?_ read out of lean.ts as text).
+  for (const tool of tools) assert.equal(familyOf(tool).id, 'money', tool.spec.name);
   assert.match(read('src/main.ts'), /createPurchaseTools\(/);
 });
 
@@ -215,8 +217,17 @@ test('V2.2 web + docs: a Purchases section on Money, photo button through the Li
   assert.match(read('web/money.js'), /loadPurchases/);
   // facts.ts is read, never edited, by this task.
   assert.match(read('src/money/purchases.ts'), /from '\.\.\/facts\.ts'/);
-  assert.match(read('src/inbox/helper.ts'), /observePurchaseMail\(/);
+  // (The inbox scan handing receipts to Purchases: a real scan in the last test, T195 D4.)
   // Every control has its own ? tip (scripts/tip-coverage.ts checks the rest).
   for (const id of ['pu-remind', 'pu-days', 'pu-item', 'pu-photo', 'pu-date']) assert.ok(new RegExp(`class="tip"[^\\n]{0,400}id="${id}"|id="${id}"[^\\n]{0,200}class="tip"`).test(html), `tip for ${id}`);
   assert.match(read('docs/PURCHASES.md'), /Return-by/);
+});
+
+test('V2.2 the inbox scan hands a receipt to Purchases (a real scan on a stand-in mailbox)', async (t) => {
+  // T195 (D4): was inbox/helper.ts read for observePurchaseMail( as text.
+  const { app } = setup(t);
+  const inbox = new InboxHelper(app, app.store.db, { accounts: () => [BESTBUY.account], readMail: async () => [BESTBUY], model: async () => '{"kind":"none"}', notify: async () => undefined, quiet: () => false });
+  await inbox.scan();
+  assert.equal(purchases(app).length, 1, 'the receipt became a purchase row');
+  assert.ok(purchases(app)[0]!.returnBy, 'with its return-by date');
 });

@@ -85,6 +85,87 @@ test('panel styles: 320 px column from 1100 px, an overlay below, a sheet on pho
   assert.deepEqual(literals.filter((x) => !/^#fff$/i.test(x)), [], 'colours from theme.css tokens');
 });
 
+test('panel (run with a fake page): memories never in private or off-the-record chats, fetched by id when open, a 403 hides them quietly, no approval calls', async (t) => {
+  // T195 (D4): her-panel.js run on a fake page (was: its source read for conv.private, /memories?ids=,
+  // the 403 line and /approvals as text).
+  const { installFakeDom, el, hookWebIdentity, settle } = await import('./helpers/fake-dom.ts');
+  hookWebIdentity();
+  const w = installFakeDom({ navigator: { platform: 'Win32' }, history: { state: null, pushState() {}, back() {} }, addEventListener() {}, removeEventListener() {} });
+  t.after(() => w.restore());
+  const d = w.document;
+  const memH = el(d, 'button', { id: 'hp-mem-h', 'aria-expanded': 'false' });
+  const sec = el(d, 'section', { id: 'hp-mem' }, memH, el(d, 'span', { id: 'hp-mem-count' }), el(d, 'ul', { id: 'hp-mem-list', hidden: true }));
+  d.body.append(el(d, 'aside', { id: 'her-panel' }, sec));
+  const { initHerPanel, panelConv, panelMessages } = await import(pathToFileURL(join(ROOT, 'web', 'her-panel.js')).href);
+  let conv: Record<string, unknown> = { id: 'c1' };
+  let fail403 = false;
+  const asked: string[] = [];
+  const msgs = [{ id: 1, role: 'user', content: 'hi' }, { id: 2, role: 'assistant', content: 'Hello!', meta: { memoryIds: [7, 9] } }];
+  // The panel keeps two refresh intervals of its own: held here so the test process can end.
+  const realInterval = globalThis.setInterval;
+  globalThis.setInterval = (() => 0) as never;
+  initHerPanel({
+    conv: () => conv,
+    messages: () => msgs,
+    api: async (url: string) => {
+      asked.push(url);
+      if (fail403 && url.startsWith('/memories')) throw Object.assign(new Error('Not for members'), { status: 403 });
+      return url.startsWith('/memories') ? [{ id: 7, text: 'Likes tea', kind: 'fact' }] : {};
+    },
+    faceUrl: () => '',
+    currentCompanion: () => ({ id: 'main', name: 'Sara' }),
+    convFacts: () => ({}),
+    memKind: (k: string) => k,
+    recallChip: () => null,
+  });
+  globalThis.setInterval = realInterval;
+  // Folded (the default): nothing is fetched.
+  panelConv();
+  panelMessages();
+  await settle();
+  assert.ok(!asked.some((u) => u.startsWith('/memories')), 'no fetch while folded');
+  // Opened with its button: the notes of the last turn are fetched by id; the open state is never saved.
+  const saved: string[] = [];
+  const store = globalThis.localStorage as unknown as { setItem: (k: string, v: string) => void };
+  const setItem = store.setItem;
+  store.setItem = (k, v) => (saved.push(k), setItem(k, v));
+  memH.dispatchEvent(new (globalThis as unknown as { Event: new (t: string) => never }).Event('click'));
+  await settle();
+  store.setItem = setItem;
+  assert.equal(memH.getAttribute('aria-expanded'), 'true');
+  assert.ok(asked.includes('/memories?ids=7,9'), 'opened: fetched by id');
+  assert.deepEqual(saved, [], 'the open state is never saved');
+  // A new conversation folds it again.
+  conv = { id: 'c1b' };
+  panelConv();
+  assert.equal(memH.getAttribute('aria-expanded'), 'false', 'a new conversation folds "She remembered" again');
+  memH.setAttribute('aria-expanded', 'true');
+  panelMessages();
+  await settle();
+  assert.equal(sec.hidden, false);
+  assert.ok(asked.includes('/memories?ids=7,9'), JSON.stringify(asked));
+  // Private and off-the-record chats: hidden and never fetched, even when open.
+  for (const c of [{ id: 'c2', private: true }, { id: 'c3', offRecord: true }]) {
+    conv = c;
+    asked.length = 0;
+    panelConv();
+    memH.setAttribute('aria-expanded', 'true');
+    panelMessages();
+    await settle();
+    assert.equal(sec.hidden, true, `no memories in ${JSON.stringify(c)}`);
+    assert.ok(!asked.some((u) => u.startsWith('/memories')), `nothing fetched in ${JSON.stringify(c)}`);
+  }
+  // A member's 403: the part hides quietly.
+  conv = { id: 'c4' };
+  fail403 = true;
+  panelConv();
+  memH.setAttribute('aria-expanded', 'true');
+  panelMessages();
+  await settle();
+  assert.equal(sec.hidden, true, 'a 403 hides the part');
+  assert.ok(!asked.some((u) => /approvals/.test(u)), 'no approval requests of its own');
+});
+
 test('panel behaviour: approvals reuse the chat card, memories never in private chats, 403 hides a part quietly', () => {
   // Allow / Deny press the chat card's own buttons: the panel never decides an approval itself.
   // 3.0.3: the card's marked Allow / Deny (else the row's first and last button).
@@ -92,10 +173,8 @@ test('panel behaviour: approvals reuse the chat card, memories never in private 
   // mirroring its Allow / Deny.
   assert.match(panelJs, /const show = el\('button', 'ghost small hp-appr-show', t\('Show me'\)\);/);
   assert.match(panelJs, /card\.scrollIntoView\(\{ block: 'center', behavior: 'smooth' \}\);/);
-  assert.doesNotMatch(panelJs, /\/approvals/, 'no approval requests of its own');
-  assert.match(panelJs, /if \(!conv \|\| conv\.offRecord \|\| conv\.private\) \{\s*sec\.hidden = true;/, 'no memories in off-the-record or private conversations');
-  assert.match(panelJs, /\/memories\?ids=/);
-  assert.match(panelJs, /err\?\.status === 403\) sec\.hidden = true/);
+  // (No approval requests of its own, no memories in private or off-the-record chats, /memories?ids= and
+  // the quiet 403: run with a fake page in 'panel (run with a fake page)' above, T195 D4.)
   assert.match(panelJs, /history\.pushState\(\{ \.\.\.\(history\.state \?\? \{\}\), herSheet: 1 \}/, 'Back closes the sheet');
   assert.match(panelJs, /localStorage\.setItem\(KEY, 'closed'\)/, 'folded away is remembered per device');
   assert.match(panelJs, /\$\('#input'\)\?\.addEventListener\('focus'/, 'the sheet steps aside for the keyboard');
@@ -210,11 +289,8 @@ test('GET /api/memories?ids=: just the notes asked for, in that order, capped, n
 test('"She remembered" is folded by default and not fetched until opened (privacy)', () => {
   const root = join(import.meta.dirname, '..', 'web');
   const html = readFileSync(join(root, 'index.html'), 'utf8');
-  const js = readFileSync(join(root, 'her-panel.js'), 'utf8');
   assert.match(html, /id="hp-mem-h"[^>]*aria-expanded="false"[^>]*aria-controls="hp-mem-list"/, 'a closed toggle button');
   assert.match(html, /<ul id="hp-mem-list" class="hp-list" hidden>/, 'the list starts hidden');
-  const load = js.slice(js.indexOf('async function loadMemories'), js.indexOf('function memOpen'));
-  assert.ok(load.indexOf('if (!memOpen())') > -1 && load.indexOf('if (!memOpen())') < load.indexOf('/memories?ids='), 'no fetch while folded');
-  assert.doesNotMatch(js.slice(js.indexOf('function setMemOpen'), js.indexOf('/** The memory ids')), /localStorage/, 'the open state is never saved');
-  assert.match(js, /A new conversation folds "She remembered" again/);
+  // (No fetch while folded, the open state never saved, folded again in a new conversation: run with a
+  // fake page in 'panel (run with a fake page)', T195 D4.)
 });

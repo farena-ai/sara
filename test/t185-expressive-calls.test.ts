@@ -131,14 +131,15 @@ test('ElevenLabs: a v3 audio tag in front on a call; other models get voice_sett
   await sp.speak(SAD, undefined, { call: true, phone: true });
   h = hits.at(-1)!;
   assert.equal(h.body.text, SAD, 'no tags on a model without them');
-  assert.deepEqual(h.body.voice_settings, { stability: 0.4, similarity_boost: 0.75, style: 0.35, use_speaker_boost: true });
+  // T196: moved from the documented defaults (stability 0.5, style 0, speed 1; src/call-mood.ts).
+  assert.deepEqual(h.body.voice_settings, { stability: 0.4, similarity_boost: 0.75, style: 0.2, use_speaker_boost: true, speed: 0.92 });
   assert.match(h.path, /output_format=pcm_16000/);
   await sp.speak(SAD);
   assert.equal(hits.at(-1)!.body.voice_settings, undefined, 'not a call: the voice keeps its own settings');
   assert.deepEqual(Object.keys(hits.at(-1)!.body).sort(), ['model_id', 'text']);
 });
 
-test('Grok voice: whisper and soft wrap, a chuckle for laughter, a touch quicker when excited', async (t) => {
+test('Grok voice: whisper and soft wrap, sad slow and soft, a chuckle for laughter, a touch quicker when excited', async (t) => {
   const { hits } = await fakeTts(t);
   const { app } = world(t);
   app.vault.set(VOICE_VAULT.xai, 'test-key');
@@ -148,14 +149,14 @@ test('Grok voice: whisper and soft wrap, a chuckle for laughter, a touch quicker
   assert.equal(hits.at(-1)!.host, 'api.x.ai');
   assert.equal(hits.at(-1)!.body.text, '<whisper>Non dirlo a nessuno, è un segreto.</whisper>');
   await sp.speak(SAD, undefined, { call: true });
-  assert.equal(hits.at(-1)!.body.text, `<soft>${SAD}</soft>`);
-  assert.equal(hits.at(-1)!.body.speed, 0.95);
+  assert.equal(hits.at(-1)!.body.text, `<slow><soft>${SAD}</soft></slow>`, 'the docs’ own <slow><soft> pairing');
+  assert.equal(hits.at(-1)!.body.speed, undefined, 'slower by the tag, not the speed');
   await sp.speak('kkkkk que engraçado', undefined, { call: true });
   assert.equal(hits.at(-1)!.body.text, '[chuckle] kkkkk que engraçado');
   await sp.speak('Hahaha, so funny.', undefined, { call: true });
   assert.equal(hits.at(-1)!.body.text, '[chuckle], so funny.', 'already a laugh tag: no second one');
   await sp.speak("That's amazing!", undefined, { call: true });
-  assert.equal(hits.at(-1)!.body.speed, 1.04);
+  assert.equal(hits.at(-1)!.body.speed, 1.05);
   await sp.speak(SAD);
   assert.equal(hits.at(-1)!.body.text, SAD, 'not a call: as before');
   assert.equal(hits.at(-1)!.body.speed, undefined);
@@ -236,7 +237,7 @@ test('Settings → Voice reads and saves it; a save without it keeps it; the spe
   app.vault.set(VOICE_VAULT.xai, 'test-key');
   app.settings.update({ voice: { ...app.settings.get().voice, tts: 'xai', followMood: false } } as never);
   assert.equal((await call('/voice/speak', { method: 'POST', body: JSON.stringify({ text: SAD, call: true }) })).status, 200);
-  assert.equal(hits.at(-1)!.body.text, `<soft>${SAD}</soft>`);
+  assert.equal(hits.at(-1)!.body.text, `<slow><soft>${SAD}</soft></slow>`);
   assert.equal((await call('/voice/speak', { method: 'POST', body: JSON.stringify({ text: SAD }) })).status, 200);
   assert.equal(hits.at(-1)!.body.text, SAD);
 });

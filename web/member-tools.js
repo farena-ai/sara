@@ -6,6 +6,8 @@ import { t } from './naming.js';
 
 const $ = (s) => document.querySelector(s);
 const FAMILIES = ['computer', 'mail-send', 'web', 'errands', 'automations'];
+// C25 (T191): the server's own tools the owner gives members one by one (none by default).
+const SERVER = ['web_search', 'web_fetch'];
 /** @type {{ api: (path: string, o?: object) => Promise<any> } | null} */
 let ctx = null;
 let view = null;
@@ -23,6 +25,7 @@ export function initMemberTools(c) {
   for (const f of FAMILIES) $(`#hmt-${f}`)?.addEventListener('change', () => void save());
   $('#hmt-ask')?.addEventListener('change', () => void save());
   $('#hmt-spend')?.addEventListener('change', () => void save());
+  for (const n of SERVER) $(`#hmt-srv-${n}`)?.addEventListener('change', () => void save(true));
   const page = document.querySelector('.settings-page[data-page="household"]');
   if (page) new MutationObserver(() => !page.hidden && void load()).observe(page, { attributes: true, attributeFilter: ['hidden'] });
 }
@@ -57,11 +60,22 @@ function fill() {
   }
   $('#hmt-ask').checked = rules.alwaysAsk ?? (id ? (view.rules.everyone.alwaysAsk ?? false) : false);
   $('#hmt-spend').value = String(rules.spendPerDay ?? (id ? (view.rules.everyone.spendPerDay ?? 0) : 0));
+  const srv = serverList(id);
+  for (const n of SERVER) {
+    const box = $(`#hmt-srv-${n}`);
+    if (box) box.checked = srv.includes(n);
+  }
   const p = view.people.find((x) => x.id === id);
   $('#hmt-now').textContent = p ? t('Now for {name}: {list}', { name: p.name, list: FAMILIES.filter((f) => p.effective.families[f] !== 'allow').map((f) => `${NAMES()[f]}: ${p.effective.families[f] === 'off' ? t('off') : t('asks first')}`).join(', ') || t('everything allowed as usual') }) : '';
 }
 
-async function save() {
+/** The server tools that apply to the scope (a person without their own list follows Everyone). */
+function serverList(id) {
+  const own = id ? view.rules.members[id]?.serverTools : undefined;
+  return own ?? view.rules.everyone.serverTools ?? [];
+}
+
+async function save(serverChanged = false) {
   if (!view) return;
   const id = $('#hmt-who').value;
   const families = {};
@@ -70,6 +84,10 @@ async function save() {
     if (v) families[f] = v;
   }
   const rules = { families, alwaysAsk: $('#hmt-ask').checked, spendPerDay: Number($('#hmt-spend').value) };
+  // A person keeps following Everyone's server tools until one of their own boxes is changed.
+  const own = id ? view.rules.members[id]?.serverTools : view.rules.everyone.serverTools;
+  if (serverChanged) rules.serverTools = SERVER.filter((n) => $(`#hmt-srv-${n}`)?.checked);
+  else if (own) rules.serverTools = own;
   try {
     view = await ctx.api('/member-tools', { method: 'PUT', body: id ? { members: { [id]: rules } } : { everyone: rules } });
     fill();

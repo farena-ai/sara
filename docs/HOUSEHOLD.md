@@ -182,10 +182,10 @@ mailboxes (`mail`, except setting up the Microsoft app), Your account.
 Every other family (backups, updates, doctor, logs, status, health history, access, private local
 mode switch, local models, subscriptions, providers' writes, tools and approvals settings, search,
 MCP, bridges, GitHub, Google, Home Assistant, workspaces, jobs, previews, team, code map, coding
-projects, starters, recipes, history and companion imports, other-apps switches, household admin)
+projects, starters, recipes, restoring a whole data file, other-apps switches, household admin)
 answers **403** with `ownerOnly: true`. The tool registry of a member's companion is built from a
 safe list only (planner, scrapbook, moments, recall, library, personality tuning, pictures, shared
-lists, closet, settings guide); the built-in file, shell and web-fetch tools and every
+lists, closet, settings guide, plus the web search and page reader when the owner allows them); the built-in file and shell tools and every
 server-acting tool are never added.
 
 ### Limits and money
@@ -223,10 +223,28 @@ the member's own confirmation.
 
 ### Not in 2.0 (deferred, on purpose)
 
-- Rooms with companions of different people (group chats stay within one person's companions).
-- Powerful tools for members (shell, files, jobs, browser, accounts, MCP): off, no per-member opt-in yet.
-- Members importing ChatGPT/Claude history or other companion apps' chats (owner only for now).
-- Telegram/Discord bridges for members.
+- Powerful tools for members (shell, files, jobs, browser, accounts, MCP): off, no per-member opt-in yet
+  (C25: the owner's web search and the guarded page reader can be given per member, see below).
+- Telegram/Discord bridges for members (an owner decision, not built; household group chats can't be linked to chat apps).
+
+### Household group chats, server tools and imports (C25)
+
+- **Group chats across people.** New group chat → *People from your household*: the person starting it brings 1 to 4
+  of their own companions and every other person picked comes with their main companion (up to 6 in all). The room is
+  kept in `household-rooms.json` (owner's folder); every companion keeps her own copy in her own database, so each
+  person sees it in their own list. A line is its writer's own for their own companions; for everyone else's it is
+  someone else's line (`meta.guest`, platform `household`): labelled, no tools, never a fact about their own person,
+  and not counted to a member's daily message limit. Approvals go to the space of the companion that asked. A
+  household room is never adult; with a child in it every turn is kid-safe and uses no tools, and only a parent can
+  add a child. Each person can change only their own companions, rename it, or leave (every copy stays). Hosted
+  friends never take part.
+- **Server tools for members.** Settings → Household → Tools for household members: *Your web search* and *Reading
+  web pages* (never addresses on the home network), for Everyone or one person, off by default (`serverTools` in
+  `member-tools.json`; missing = none, so an update changes nothing). The *Web search and reading* rule still applies.
+  Never for hosted friends.
+- **Imports.** Members can bring their own ChatGPT/Claude exports and other companion apps' chats into their own
+  space (`history-import`, `import`); restoring a whole data file and looking for coding sessions on the server stay
+  the owner's, and children don't import.
 - A member's own off-site backup (their export file is the way to take data with them).
 - Smart-home presence (2.1): it reads the owner's Home Assistant, which members don't have, so it is
   the owner's only.

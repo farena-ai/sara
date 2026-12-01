@@ -19,6 +19,19 @@ ${notes.map((n) => `${n.id}. ${n.content.replace(/\s+/g, ' ').slice(0, 300)}`).j
 Return ONLY a JSON object: {"people": [{"name": "...", "relation": "..." or null, "notes": [1, 2]}]}. Use {"people": []} when there are none.`;
 }
 
+/** T194: the answer's shape (the prompt's JSON as a JSON Schema; no relation is "" and reads as null). */
+export const BACKFILL_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    people: {
+      type: 'array',
+      items: { type: 'object', properties: { name: { type: 'string' }, relation: { type: 'string' }, notes: { type: 'array', items: { type: 'integer' } } }, required: ['name', 'relation', 'notes'], additionalProperties: false },
+    },
+  },
+  required: ['people'],
+  additionalProperties: false,
+};
+
 export function parseBackfill(text: string): { name: string; relation: string | null; notes: number[] }[] {
   const cleaned = text.replace(/```(?:json)?/gi, '');
   const a = cleaned.indexOf('{');
@@ -93,7 +106,7 @@ export async function runBackfill(app: AppContext, opts: { budget?: number; useM
       if (complete && conv && forModel.length && st.tokens < budget) {
         const prompt = backfillPrompt(owner, forModel.map((m) => ({ id: m.id, content: m.content })));
         try {
-          const out = await complete(app, conv, [{ role: 'system', content: 'You find people in notes. Output only valid JSON.' }, { role: 'user', content: prompt }], MODEL_MAX_TOKENS, 'background');
+          const out = await complete(app, conv, [{ role: 'system', content: 'You find people in notes. Output only valid JSON.' }, { role: 'user', content: prompt }], MODEL_MAX_TOKENS, 'background', undefined, BACKFILL_SCHEMA);
           st.tokens += Math.ceil((prompt.length + out.length) / 4);
           st.usedModel = true;
           const byId = new Map(forModel.map((m) => [m.id, m]));

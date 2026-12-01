@@ -275,7 +275,7 @@ test('W4.5: a kid-safe turn gets the child note and never Adult mode, even with 
 test('W4.5 wiring: main gives appOf, the public page and its strings', () => {
   const src = (p: string) => readFileSync(join(ROOT, p), 'utf8');
   assert.match(src('src/main.ts'), /appOf: \(id: string\) =>/);
-  assert.match(src('src/server.ts'), /a === 'family-screen'/);
+  // (The /api/family-screen route family is asked for real in the pairing and board tests above, T195 D4.)
   const html = src('web/family-screen.html');
   assert.match(html, /<script type="module" src="\/family-screen\.js"><\/script>/);
   assert.doesNotMatch(html, /<script>(?!<\/)/, 'no inline script (CSP)');

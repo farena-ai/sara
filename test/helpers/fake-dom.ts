@@ -41,6 +41,13 @@ export class FakeElement {
   readonly attrs = new Map<string, string>();
   children: FakeElement[] = [];
   parentNode: FakeElement | null = null;
+  /** T195: text nodes included, as in a browser (nodeType 3 for text, 1 for elements). */
+  get childNodes(): FakeElement[] {
+    return this.children;
+  }
+  get nodeType(): number {
+    return this.tagName === '#TEXT' ? 3 : 1;
+  }
   #text = '';
   #listeners = new Map<string, Listener[]>();
   value = '';
@@ -414,7 +421,22 @@ function matchesSimple(el: FakeElement, c: Simple): boolean {
 
 /** One complex selector ("a b > c"), matched right to left. */
 function matchesComplex(el: FakeElement, sel: string, scope?: FakeElement): boolean {
-  const tokens = sel.replace(/\s*>\s*/g, ' > ').split(/\s+/).filter(Boolean);
+  // T195: split on whitespace outside brackets only, so `:not(.a, b)` stays one compound.
+  const tokens: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const c of sel) {
+    if (c === '(' || c === '[') depth++;
+    else if (c === ')' || c === ']') depth--;
+    if (depth === 0 && (/\s/.test(c) || c === '>')) {
+      if (cur) tokens.push(cur);
+      cur = '';
+      if (c === '>') tokens.push('>');
+      continue;
+    }
+    cur += c;
+  }
+  if (cur) tokens.push(cur);
   const parts: { simple: Simple; comb: ' ' | '>' }[] = [];
   let comb: ' ' | '>' = ' ';
   for (const tk of tokens) {

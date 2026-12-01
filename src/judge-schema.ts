@@ -1,7 +1,8 @@
 // T188: structured answers for the judges. A judge that asks for JSON in its prompt can also send the
 // shape (ChatRequest.json) where the service really holds the model to it:
 // - Claude on a key (Messages API `output_config.format`, the models that take it: claude-traits.ts);
-// - a model an Ollama daemon runs itself (`format` on /api/chat, `response_format` on /v1).
+// - a model an Ollama daemon runs itself (`format` on /api/chat, `response_format` on /v1);
+// - T194: the Claude CLI on a subscription (`--json-schema`, src/providers/cli-agent.ts).
 // Ollama's `:cloud` models take the field without error but do not hold the answer to it (T146), so
 // they get the prompt alone, as every other service does. The prompt still asks for the same JSON and
 // the judge's own free-text parser reads the answer either way, so a shaped answer and a loose one
@@ -24,6 +25,9 @@ export function claimAsker(provider: Pick<Provider, 'config' | 'stream'>, model:
 /** Does this service hold this model's answer to a JSON Schema? */
 export function schemaHeld(config: Pick<ProviderConfig, 'kind' | 'baseUrl'>, model: string): boolean {
   if (config.kind === 'anthropic') return claudeTraits(model).jsonSchema;
+  // T194: the Claude CLI on a subscription holds the answer with --json-schema (its --help documents
+  // it); the provider sends it only where its --help shows the flag, and a refusal is asked without.
+  if (config.kind === 'claude-code') return true;
   if (config.kind === 'openai-compatible') return isOllamaDaemon(config) && !isCloudModelName(model);
   return false;
 }
@@ -76,4 +80,70 @@ export async function askShaped(provider: Pick<Provider, 'config' | 'stream'>, r
     noteSchemaRefused(provider.config.id, req.model, err);
     return { text: await read(req), shaped: false };
   }
+}
+
+/**
+ * T194: one model call that sends the shape where it is held. `run` gets the `json` field to send
+ * (or nothing) and does its own reading; a refusal before it has any words (`said()` false) runs it
+ * once more without the shape, and that model is not sent the shape again this session. The
+ * background calls (src/life.ts complete, src/cheap.ts cheapCall) and the label judge use it.
+ */
+export async function withShape<T>(
+  config: Pick<ProviderConfig, 'id' | 'kind' | 'baseUrl'>,
+  model: string,
+  schema: Record<string, unknown> | undefined,
+  run: (json: { schema: Record<string, unknown> } | undefined) => Promise<T>,
+  o: { said?: () => boolean; signal?: AbortSignal } = {},
+): Promise<T> {
+  if (!schema || !schemaHeld(config, model) || schemaRefusedBefore(config.id, model)) return run(undefined);
+  try {
+    return await run({ schema });
+  } catch (err) {
+    if (o.signal?.aborted || o.said?.() || !schemaRefusal(err)) throw err;
+    noteSchemaRefused(config.id, model, err);
+    return run(undefined);
+  }
+}
+
+/** T194: the label judge's answer as a JSON Schema (the prompt asks for "2 FILE" or "NONE"; labelIn reads both). */
+export const LABEL_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    sentence: { type: 'integer' },
+    label: { type: 'string', enum: ['FILE', 'RUN', 'COMMIT', 'WEB', 'REMINDER', 'LIST', 'NONE'] },
+  },
+  required: ['sentence', 'label'],
+  additionalProperties: false,
+};
+
+/**
+ * T194: the label judge's answer as "<number> <LABEL>": its words ("2 FILE", "NONE") or the shaped
+ * answer ({"sentence": 2, "label": "FILE"}), so both read the same. NONE or no label: undefined.
+ */
+export function labelIn(text: string): { n: number; label: string } | undefined {
+  const t = text.trim();
+  if (t.startsWith('{')) {
+    try {
+      const j = JSON.parse(t) as { sentence?: unknown; label?: unknown };
+      const n = Number(j.sentence);
+      const label = String(j.label ?? '').toUpperCase();
+      return Number.isInteger(n) && n > 0 && n < 100 && /^(FILE|RUN|COMMIT|WEB|REMINDER|LIST)$/.test(label) ? { n, label } : undefined;
+    } catch {
+      /* the words below */
+    }
+  }
+  const m = /^\s*(\d{1,2})\s*[.:)-]?\s*(FILE|RUN|COMMIT|WEB|REMINDER|LIST)\b/i.exec(text);
+  return m ? { n: Number(m[1]), label: m[2].toUpperCase() } : undefined;
+}
+
+/** T194: room for the shaped label answer ({"sentence": 12, "label": "REMINDER"}); the words need 8. */
+export const LABEL_SHAPED_TOKENS = 24;
+
+/** T194: the label judge's one short answer (src/chat.ts judgeClaims), shaped where held. */
+export async function askLabel(provider: Pick<Provider, 'config' | 'stream'>, model: string, messages: ChatRequest['messages'], ms = 15_000): Promise<string> {
+  return withShape(provider.config, model, LABEL_SCHEMA, async (json) => {
+    let out = '';
+    for await (const ev of provider.stream({ model, messages, temperature: 0, maxTokens: json ? LABEL_SHAPED_TOKENS : 8, reasoning: 'none', signal: AbortSignal.timeout(ms), ...(json ? { json } : {}) })) if (ev.type === 'text') out += ev.text;
+    return out;
+  });
 }

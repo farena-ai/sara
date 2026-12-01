@@ -202,8 +202,7 @@ test('U4.27: private local mode keeps the shelf at home; household members and t
 });
 
 test('U4.27: wiring: peer endpoint, routes, the Get more section and its strings', () => {
-  const server = readFileSync(join(ROOT, 'src', 'server.ts'), 'utf8');
-  assert.match(server, /\/msg\/v1\/market\//);
+  // (The peer endpoint's mount: a real signed call and a flood in test/u5sec.test.ts, T195 D4.)
   assert.match(readFileSync(join(ROOT, 'src', 'market.ts'), 'utf8'), /import type \{ Messenger \} from '\.\/messages\.ts'/);
   const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
   // The U4-A merge dropped the Money dialog's closing tags, which nested every later dialog (Settings too) inside it.

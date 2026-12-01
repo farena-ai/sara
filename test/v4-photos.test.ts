@@ -13,6 +13,7 @@ import { closePhotoLibraries, describeNext, photoLibraryTick, madeAlbums, parseD
 import { createSaraServer } from '../src/server.ts';
 import type { ChatRequest, ProviderConfig, StreamEvent } from '../src/providers/types.ts';
 import { fakeJpeg, fakePng } from './fixtures/v4-photos.ts';
+import { escapesOf } from './helpers/no-escape.ts';
 import { makeApp, tempDir } from './helpers.ts';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -157,8 +158,17 @@ test('V4.1 nothing leaves: with only a cloud picture model no photo is ever sent
   // A cloud model name served through a local Ollama (":cloud") is not on this computer either.
   app.settings.update({ providers: [LOCAL], routes: { vision: { providerId: 'here', model: 'gemma4:31b-cloud' } } } as never);
   assert.equal(photoReader(app), null);
-  const src = read('src/photo-library.ts') + read('src/routes/photo-library.ts') + read('src/photo-places.ts');
-  assert.doesNotMatch(src, /\bfetch\(|netFetch|node:https|node:net\b|node:dgram|WebSocket|\.request\(/);
+  // T195 (D4): the library's whole round (scan, describe, search, albums, place names) with the network
+  // trapped (was: photo-library.ts and photo-places.ts read for fetch( as text; the routes: the test below).
+  const out = await escapesOf(async () => {
+    app.settings.update({ providers: [LOCAL], defaultProviderId: 'here', defaultModel: 'gemma4:12b', routes: { vision: { providerId: 'here', model: 'gemma4:12b' } } } as never);
+    await lib.scan();
+    assert.ok((await describeNext(app, 5)) > 0, 'the local model looked at photos');
+    assert.equal(lib.search('lisbon').length, 3);
+    madeAlbums(lib, 'America/Chicago');
+    placeName(38.7139, -9.1394);
+  });
+  assert.deepEqual([...out.network, ...out.processes], [], 'no photo, place or caption leaves this computer');
 });
 
 test('V4.1 tick: never creates the index by itself; looks through the folder, then describes a couple of photos', async (t) => {
@@ -189,6 +199,9 @@ test('V4.1 routes: owner picks a folder, scans, searches and opens a photo; neve
     const res = await fetch(base + path, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: res.status, type: res.headers.get('content-type') ?? '', json: res.headers.get('content-type')?.includes('json') ? ((await res.json()) as Record<string, any>) : null, res };
   };
+  // T195 (D4): every route runs with the network trapped, only this test's own 127.0.0.1 calls let through
+  // (was: routes/photo-library.ts read for fetch( as text, in the test below).
+  const out = await escapesOf(async () => {
   const s0 = await call('');
   assert.equal(s0.status, 200);
   assert.equal(s0.json!.folder, null);
@@ -223,6 +236,8 @@ test('V4.1 routes: owner picks a folder, scans, searches and opens a photo; neve
   const off = await call('', 'DELETE');
   assert.equal(off.status, 200);
   assert.equal((await call('')).json!.total, 0, 'Forget the index drops every row; the photos stay');
+  }, { allowLoopback: true });
+  assert.deepEqual([...out.network, ...out.processes], [], 'the photo routes reach nothing outside this computer');
   assert.ok(readFileSync(join(photos, 'receipt.jpg')).length > 0);
 });
 

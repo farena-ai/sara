@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.69.0, [Sprachräume, eine Stimme mit Gefühl](https://github.com/farena-ai/noetrel/releases/tag/v3.69.0). Ruf einen Gruppenchat an, und jede Begleiterin antwortet mit ihrer eigenen Stimme, eine nach der anderen. In Anrufen trägt die Stimme ein Lachen, ein Flüstern oder gute Nachrichten. [Was ist neu?](#was-ist-neu)
+> **Status:** 3.70.0, [Gruppenchats im Haushalt, Gruppen-Videoanrufe](https://github.com/farena-ai/noetrel/releases/tag/v3.70.0). Starte einen Gruppenchat mit den Menschen in deinem Haushalt, jede Person mit eigener Begleitung. Ruf einen Gruppenchat per Video an, und die Nächste antwortet, sobald die andere aufhört. [Was ist neu?](#was-ist-neu)
 >
 > Windows-Installer: unsigniert ([SmartScreen-Hilfe](docs/INSTALL.md)). Der macOS-Release-Prozess verlangt signierte und notarisierte Downloads; jeder Build wird gesondert geprüft. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [Web-App auf dem Home-Bildschirm](docs/PHONE.md).
 
@@ -59,7 +59,7 @@ Zuerst das neue Aussehen in Bildern, dann eine Zeile pro Bereich; jeder Link fü
 <table>
   <tr>
     <td width="50%" align="center"><img src="docs/screenshots/v3-chat-light.webp" alt="The same chat in the Day look: light sidebar, chat and At a glance, with the to-do and reminder cards" width="420"><br><sub>Das Tag-Aussehen folgt deinem System</sub></td>
-    <td width="50%" align="center"><img src="docs/screenshots/v3-coding.webp" alt="A coding project chat: Sara reads two files, edits src/duration.js, shows the diff, and a security pass and threat model report nothing found" width="420"><br><sub>Ein Coding-Projekt: sie liest, behebt, zeigt den Diff; eine Sicherheitsprüfung kontrolliert die Änderung</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/v3-coding.webp" alt="A coding project chat: she reads the parser and its test file, edits src/duration.js, the tests pass (6 of 6) and she offers to commit" width="420"><br><sub>Ein Coding-Projekt: sie liest, behebt, lässt die Tests laufen und sagt, was sich geändert hat</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/screenshots/v3-approval.webp" alt="An approval card for a git commit inside the live run, with three buttons: Allow, Always allow this tool and Deny" width="420"><br><sub>Freigabekarten: <i>Erlauben</i>, <i>Dieses Werkzeug immer erlauben</i> oder <i>Ablehnen</i></sub></td>
@@ -167,20 +167,21 @@ Aktuelle Releases · 6. November 2026. [Vollständiges Änderungsprotokoll](CHAN
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[3.70.0](https://github.com/farena-ai/noetrel/releases/tag/v3.70.0)** | **Gruppenchats im Haushalt, Gruppen-Videoanrufe** — Haushalts-Gruppenchats zwischen Personen (kindersicher, wenn ein Kind dabei ist), Web-Werkzeuge für Mitglieder standardmäßig aus und Importe für Mitglieder; Gruppen-Videoanrufe, kürzere Pausen, Telegram-Sprachnachrichten in Räumen; wie ausdrucksvoll die Stimme ist; Chat von rechts nach links; Börsenkalender 2027; Barrierefreiheit überarbeitet. |
 | **[3.69.0](https://github.com/farena-ai/noetrel/releases/tag/v3.69.0)** | **Sprachräume, eine Stimme mit Gefühl** — Sprachräume in Gruppenchats, mit Unterbrechen; ausdrucksvolle Stimme in Anrufen (OpenAI, ElevenLabs, Grok); Arabisch, Persisch, Urdu und Hebräisch in PDFs; feste Antwortform für ihre Prüfungen; ihre Worte zwischen den Schritten mit Claude; eine Suche in Unsere Momente; eine Korrektur für private Chats; Langzeittests. |
 | **[3.68.0](https://github.com/farena-ai/noetrel/releases/tag/v3.68.0)** | **Besorgungen bis zum Ende, Projekte auf einem Server** — Besorgungen bis zum Ende, jede Nachricht bestätigt; Vorschau, Worktrees und Delegieren bei Projekten auf einem Server; Aufbewahrung und Teilen im Business-Modus (standardmäßig aus); Fortschrittszeilen; Inhalt für Word und EPUB; npm nie global; 15 weitere Börsen; schnellere kleine Modelle auf dem Prozessor. |
 | **[3.67.0](https://github.com/farena-ai/noetrel/releases/tag/v3.67.0)** | **Krisenhilfe für dein Land, er und sie überall** — Krisenhilfe in sechs Sprachen mit der Nummer deines Landes (geprüft), erneut, wenn die Gefahr zurückkommt; er/they in jeder Sprache; Fehler in deiner Sprache; überall Noetrel; Hände auf dem Linux-Desktop; ein einzelner Termin einer wiederkehrenden Aufgabe; schnellere Programmier-Antworten. |
-| **[3.66.0](https://github.com/farena-ai/noetrel/releases/tag/v3.66.0)** | **Stärkeres Programmieren, Überwachungen und Serientermine** — Programmieren: Prüfmodell übernimmt nach 3 Fehlversuchen, erst nachstellen, „Fertig wenn“-Punkte, Bibliotheksangaben; Dateien und Ordner aus dem Chat überwachen; ein einzelner Serientermin; Ordner per SSH und Windows-Server; Live-Neuladen in Vorschauen; Börsenzeiten; Fehler in deiner Sprache. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara weiß, mit wem du verbunden bist, und Namen folgen Umbenennungen](docs/MESSAGES.md)** — Wissen über verbundene Freunde (Namen, Ungelesene, Zeiten, Anfragearten; nie der Text; Schalter in den Nachrichten-Einstellungen); eine Namenssuche für alle Freundes-Werkzeuge; signierte Umbenennungen mit „früher“ für 30 Tage; Umbenennen in den Optionen des Chats. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Einstellungen und die neuen Fenster öffnen sich wieder](docs/MONEY.md)** — Einstellungen, Gesundheit, Familie und alle Fenster nach Geld öffnen sich wieder; ein Test prüft jetzt, dass jedes Fenster der Seite geschlossen ist. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Frühere 2.6x-Releases</b>: 3.65.0 zurück bis 2.61.5</summary>
+<summary><b>Frühere 2.6x-Releases</b>: 3.66.0 zurück bis 2.61.5</summary>
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[3.66.0](https://github.com/farena-ai/noetrel/releases/tag/v3.66.0)** | **Stärkeres Programmieren, Überwachungen und Serientermine** — Programmieren: Prüfmodell übernimmt nach 3 Fehlversuchen, erst nachstellen, „Fertig wenn“-Punkte, Bibliotheksangaben; Dateien und Ordner aus dem Chat überwachen; ein einzelner Serientermin; Ordner per SSH und Windows-Server; Live-Neuladen in Vorschauen; Börsenzeiten; Fehler in deiner Sprache. |
 | **[3.65.0](https://github.com/farena-ai/noetrel/releases/tag/v3.65.0)** | **Eine Anzeige für jedes Abo, Aktien in Dollar** — Eine Anzeige in der oberen Leiste für jedes angemeldete Abo (ChatGPT, Claude, Grok, Ollama Cloud), mit Grund und Nutzungslink, wenn ein Dienst nichts meldet, und je einer Auswahl „In der oberen Leiste zeigen“; der Aktien-Ticker zeigt die Änderung in Prozent, Dollar oder beidem. |
 | **[3.64.0](https://github.com/farena-ai/noetrel/releases/tag/v3.64.0)** | **Ein Denk-Schalter neben dem Modell** — Ein Denk-Schalter neben dem Modell-Chip (Schnell, Ausgewogen, Gründlich, Max, wo ein Modell es hat), ausgeblendet bei Modellen ohne Regler, mit Kostenhinweis; jeder Dienst bekommt die Stufe jetzt auf seine Art, auch OpenAI- und xAI-Schlüssel. |
 | **[3.63.0](https://github.com/farena-ai/noetrel/releases/tag/v3.63.0)** | **Laufbänder und Abo-Anzeigen** — Optionale Laufbänder für Nachrichten, Börse und Sport (kostenlose Quellen, aus, bis du sie einschaltest, Lieblingsteams hervorgehoben, Tempo je Laufband); eine Anzeige je angemeldetem Abo in der oberen Leiste mit dem, was übrig ist (Claude, ChatGPT, Ollama Cloud, wo sie es melden). |

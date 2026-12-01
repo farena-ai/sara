@@ -38,10 +38,18 @@ test('first run: the guide ignores Esc and outside clicks, comes back at its ste
   assert.match(d, /!dialog\.dataset\.required\) requestClose\(dialog\)/);
 });
 
-test('first run: GET /api/setup says whether the use choice was picked yet', async () => {
-  const src = readFileSync(new URL('../src/server.ts', import.meta.url), 'utf8');
-  assert.match(src, /usePathSet: Boolean\(s\.usePath\)/);
-  assert.match(src, /typeof body\.title === 'string'/, 'the first chat can be named');
+test('first run: GET /api/setup says whether the use choice was picked yet; the first chat can be named', async (t) => {
+  // T195 (D4): asks a real server (was: server.ts read for usePathSet and body.title as text).
+  const { routeServer } = await import('./helpers/route.ts');
+  const srv = await routeServer(t);
+  assert.equal((await srv.call('/setup')).json.usePathSet, false, 'not picked yet');
+  srv.app.settings.update({ usePath: 'company' } as never);
+  assert.equal((await srv.call('/setup')).json.usePathSet, true);
+  const named = await srv.call('/conversations', { method: 'POST', body: { title: '  Chat   with Sara ' } });
+  assert.equal(named.status, 201);
+  assert.equal(named.json.title, 'Chat with Sara', 'the first chat can be named');
+  const plain = await srv.call('/conversations', { method: 'POST', body: { title: '   ' } });
+  assert.notEqual(plain.json.title, '', 'a blank name keeps the usual title');
 });
 
 test('first run: Start talking opens a chat with the cursor in it; the first chat is "Chat with Sara"', () => {

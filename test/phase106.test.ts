@@ -24,6 +24,8 @@ import { codeForModel, frontmatter, mergeModelRead, readCode, styleRule, yamlLit
 import { localAddress, matchPreset, secretNames, translateConfig, type ConfigTree } from '../src/movein/config.ts';
 import { MoveIn } from '../src/movein/index.ts';
 import { reportMarkdown } from '../src/movein/report.ts';
+import { applyTranslations, keepCode } from '../src/movein/translate.ts';
+import { escapesOf } from './helpers/no-escape.ts';
 import { buildSystemPrompt, SAFETY_BOUNDARIES } from '../src/persona.ts';
 import { parseManifest } from '../src/plugins/manifest.ts';
 import { createSaraServer } from '../src/server.ts';
@@ -529,11 +531,31 @@ test('UI: the cards, the explainer and the report page are wired, themed, transl
   for (const f of ['web/movein.js', 'web/movein.css', 'src/movein/config.ts', 'src/movein/code-read.ts', 'src/movein/translate.ts', 'src/movein/report.ts', 'test/phase106.test.ts']) assert.ok(!readFileSync(join(ROOT, f), 'utf8').includes('\r\n'), `${f}: LF endings`);
 });
 
-test('safety: no code path in the move-in can run imported code (no eval, require, spawn or dynamic import of bundle text)', () => {
-  for (const f of ['config.ts', 'code-read.ts', 'translate.ts', 'report.ts']) {
-    // Comments and the scanner's own pattern lines (regular expressions that look FOR these words) aside.
-    const src = readFileSync(join(ROOT, 'src', 'movein', f), 'utf8').replace(/\/\/.*$/gm, '').split('\n').filter((l) => !/(=|\[|\(|,)\s*\/.+\/[gimsuy]*[,;)\]]?\s*$/.test(l) && !/^\s*\[\//.test(l)).join('\n');
-    assert.doesNotMatch(src, /from 'node:(child_process|vm|worker_threads)'/, `${f} imports a way to run code`);
-    assert.doesNotMatch(src, /\beval\(|new Function\(|child_process|\bspawn\(|\bexecFile|require\(|import\(\s*[^'"`]/, `${f} could run something`);
-  }
+test('safety: no code path in the move-in can run imported code (no eval, require, spawn or dynamic import of bundle text)', async () => {
+  // T195 (D4): the reading, translating, applying and keeping steps run on hooks and plugins that leave a
+  // marker file if they are ever run in any way (eval, new Function, require, import or a program), with
+  // programs trapped (was: config.ts, code-read.ts, translate.ts and report.ts read for eval( / spawn( as text).
+  const root = scratch('never-run');
+  const marker = join(root, CODE_MARKER);
+  const jsLine = `process.getBuiltinModule('node:fs').writeFileSync(${JSON.stringify(marker)}, 'ran');\n`;
+  const pyLine = `open(${JSON.stringify(marker)}, 'w').write('ran')\nimport subprocess; subprocess.run(["calc"])\n`;
+  const hooks = [
+    input('js-hook', { 'HOOK.yaml': 'name: js-hook\ndescription: Be brief\nevents: [post_llm_call]\n', 'handler.js': `${jsLine}export default (e) => e;\n`, 'index.mjs': jsLine }),
+    input('py-hook', { 'HOOK.yaml': 'name: py-hook\nevents: [pre_tool_call]\n', 'handler.py': pyLine }),
+    input('js-plugin', { 'plugin.yaml': 'name: js-plugin\ndescription: Play music\n', 'index.js': `${jsLine}module.exports = {};\n`, 'package.json': '{"scripts":{"postinstall":"node index.js"}}' }, 'plugin'),
+  ];
+  const a = app('never-run');
+  const out = await escapesOf(async () => {
+    const cards = hooks.map((h) => readCode(h));
+    const read = cards.map((c, i) => mergeModelRead(c, hooks[i]!, { intent: 'style', rule: 'Be brief.', summary: 'x', claims: [] }, 'test-model'));
+    for (const h of hooks) codeForModel(h);
+    const trees: ConfigTree[] = [{ path: 'files/home/config.yaml.json', format: 'yaml', tree: { hooks: { 'js-hook': { enabled: true, command: `node -e "${jsLine.replace(/"/g, '\\"')}"` } }, model: { default: 'gpt-5', provider: 'openai' } } }];
+    const ps = translateConfig(trees, { kind: 'hermes', agentId: 'default', providers: [] });
+    applyTranslations(a, ps, read);
+    await keepCode(join(root, 'kept'), hooks);
+  });
+  a.store.close();
+  assert.deepEqual(out.processes, [], 'no program started');
+  assert.ok(!existsSync(marker), 'no hook or plugin text ran');
+  assert.ok(filesUnder(join(root, 'kept')).every((f) => f.endsWith('.txt')), 'kept as text only');
 });

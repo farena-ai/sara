@@ -13,8 +13,10 @@ import { childRouteCheck } from '../src/family.ts';
 import { MEMBER_ROUTES } from '../src/household.ts';
 import { routeServer } from './helpers/route.ts';
 import { auditedBy } from './helpers/route-guards.ts';
+import { escapesOf } from './helpers/no-escape.ts';
 import { readTransactions, transactionsFromQif, MappingNeeded } from '../src/money/parse.ts';
 import { moneyStore } from '../src/money/store.ts';
+import { InboxHelper } from '../src/inbox/helper.ts';
 import { addBalance, billsDue, budgetAlerts, budgetStatus, cancelLink, importFile, moneyOverview, netWorth, observeMoneyMail, priceChanges, setPrefs, prefsOf, removeBalance, suggestCategories, trends } from '../src/money/hub.ts';
 import { makeApp, tempDir, text, type TestApp } from './helpers.ts';
 
@@ -226,8 +228,15 @@ test('routes: members get their own Money, kids are refused; the page says track
   assert.match(html, /never logs in to a bank, pays, transfers or cancels anything/);
   const nav = readFileSync(join(root, 'web', 'nav.js'), 'utf8');
   assert.match(nav, /'trips', 'money'/);
-  const helper = readFileSync(join(root, 'src', 'inbox', 'helper.ts'), 'utf8');
-  assert.match(helper, /observeMoneyMail\(this\.#app, m\)/);
+});
+
+test('the inbox scan hands mail to Money: a trial-ending mail joins the Money page', async (t) => {
+  // T195 (D4): a real inbox scan on a stand-in mailbox (was: inbox/helper.ts read for observeMoneyMail as text).
+  const { app } = setup(t);
+  const mail = { account: 'me@example.test', id: 'm9', from: 'StreamCo <billing@streamco.example>', subject: 'Your free trial ends soon', date: NOW.toISOString(), text: 'Your free trial ends on November 20, 2026. After that you will be charged $9.99/month.' };
+  const inbox = new InboxHelper(app, app.store.db, { accounts: () => ['me@example.test'], readMail: async () => [mail], model: async () => '{"kind":"none"}', notify: async () => undefined, quiet: () => false });
+  await inbox.scan();
+  assert.deepEqual(moneyOverview(app, '2026-11').mailSubs.map((m) => [m.merchant, m.kind, m.toCents]), [['StreamCo', 'trial', 999]]);
 });
 
 test('private local mode: import, overview and alerts need no network', async (t) => {
@@ -235,11 +244,16 @@ test('private local mode: import, overview and alerts need no network', async (t
   const { setPrivateLocal } = await import('../src/net-guard.ts');
   setPrivateLocal?.(true);
   t.after(() => setPrivateLocal?.(false));
-  const r = await importFile(app, { name: 'p.qif', bytes: Buffer.from('!Type:Bank\nD11/02/2026\nT-5.00\nPCORNER STORE\n^\n') });
-  assert.equal(r.added, 1);
-  const ov = moneyOverview(app, '2026-11');
-  assert.equal(ov.month.spentCents, 500);
-  assert.match(ov.trackingOnly, /never/);
-  const src = readFileSync(join(root, 'src', 'money', 'hub.ts'), 'utf8');
-  assert.doesNotMatch(src, /\bfetch\(|netFetch/, 'no network in the Money hub');
+  // T195 (D4): the hub runs with every way out trapped (was: hub.ts read for fetch( as text).
+  const out = await escapesOf(async () => {
+    const r = await importFile(app, { name: 'p.qif', bytes: Buffer.from('!Type:Bank\nD11/02/2026\nT-5.00\nPCORNER STORE\n^\n') });
+    assert.equal(r.added, 1);
+    const ov = moneyOverview(app, '2026-11');
+    assert.equal(ov.month.spentCents, 500);
+    assert.match(ov.trackingOnly, /never/);
+    budgetAlerts(app, null);
+    billsDue(app, '2026-11-13');
+    netWorth(app);
+  });
+  assert.deepEqual([...out.network, ...out.processes], [], 'no network in the Money hub');
 });

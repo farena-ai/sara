@@ -181,9 +181,10 @@ export interface RoomOut {
   /**
    * Posts one line in the linked chat (a companion's reply with her name in front, or the app's own
    * line). For a companion's reply `as` carries the bare reply and her public picture (T78: a
-   * Discord webhook posts it under her own name; the prefixed line is the fallback).
+   * Discord webhook posts it under her own name; the prefixed line is the fallback). T192: `app` is hers,
+   * for a voice note in her own voice.
    */
-  post(text: string, speaker: Speaker | null, as?: { said: string; avatar?: string }): Promise<void>;
+  post(text: string, speaker: Speaker | null, as?: { said: string; avatar?: string; app?: AppContext }): Promise<void>;
   /** A tool that needs the owner's OK: the bridge sends the Allow / Deny buttons to his private chat. */
   approval(ev: { approvalId: string; summary: string; speaker: Speaker | null }): Promise<void>;
 }
@@ -296,7 +297,7 @@ export async function answerLinkedRoom(main: AppContext, room: GroupRoom, msg: R
           const id = speaker.id;
           const who = members.find((m) => m.id === id);
           const avatar = msg.bridge === 'discord' && who ? publicAvatar(who.app) : undefined;
-          await out.post(speakerLine(msg.bridge, speaker.name, said), speaker, { said, ...(avatar ? { avatar } : {}) });
+          await out.post(speakerLine(msg.bridge, speaker.name, said), speaker, { said, ...(avatar ? { avatar } : {}), ...(who ? { app: who.app } : {}) });
         } else if (said) await out.post(said, null);
       } else if (ev.type === 'group_done') replies = ev.replies;
     }

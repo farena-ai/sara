@@ -105,7 +105,7 @@ export const CUE_WORDS = {
   },
 };
 /** Emoji and the live voice's tags per kind (any language). */
-const CUE_MARKS = {
+export const CUE_MARKS = {
   hurt: [],
   caring: ['🫂', '❤️‍🩹'],
   sleepy: ['😴', '🥱'],

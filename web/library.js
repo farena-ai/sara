@@ -15,6 +15,7 @@ import { closeLearned, openLearned } from './learn.js';
 import { closeMeetings, openMeetings } from './meetings.js';
 import { showDocStudio } from './doc-studio.js';
 import { handleIt } from './handle-it.js';
+import { contentsItem } from './lib-contents.js';
 
 const $ = (sel) => document.querySelector(sel);
 function el(tag, cls, text) {
@@ -296,26 +297,20 @@ function showContents(d, sections, summaries) {
   $('#lib-doc-contents-state').hidden = !note;
   $('#lib-doc-contents-state').textContent = note ? note() : '';
   $('#lib-doc-contents').replaceChildren(
-    ...(sections ?? []).slice(0, 600).map((sec, i) => {
-      const li = el('li', `lib-sec lib-sec-${Math.min(4, sec.level)}`);
-      const head = el('div', 'lib-sec-head');
-      head.append(el('span', 'lib-sec-title', sec.title));
-      if (sec.page) {
-        const go = el('button', 'ghost small lib-sec-page', sec.pageEnd > sec.page ? t('pages {a}–{b}', { a: sec.page, b: sec.pageEnd }) : t('page {n}', { n: sec.page }));
-        go.type = 'button';
-        go.addEventListener('click', () => void showPage(d, sec.page));
-        head.append(go);
-      } else if (sec.pos !== null && sec.pos !== undefined) {
-        const go = el('button', 'ghost small lib-sec-page', t('section {n}', { n: i + 1 }));
-        go.type = 'button';
-        go.addEventListener('click', () => void showSection(d, sections, i + 1));
-        head.append(go);
-      }
-      li.append(head);
-      if (sec.summary) li.append(el('p', 'muted small lib-sec-summary', sec.summary));
-      return li;
-    }),
+    // T198 (web/lib-contents.js): each button is named with its chapter ("Spring, section 3").
+    ...(sections ?? []).slice(0, 600).map((sec, i) => contentsItem(sec, i + 1, (x, n) => void (x.page ? showPage(d, x.page) : showSection(d, sections, n)))),
   );
+}
+
+/**
+ * T198: after a page or a section is opened, the view goes to its text (smoothly unless reduced motion
+ * is on) and the keyboard focus with it, so Tab and a screen reader go on from the text, not the contents.
+ */
+function toText() {
+  const head = $('#lib-doc-text-head');
+  head.tabIndex = -1;
+  head.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  head.focus({ preventScroll: true });
 }
 
 /** Shows the text from a page on (and a link that opens the PDF itself there). */
@@ -329,7 +324,7 @@ async function showPage(d, page) {
   $('#lib-doc-page-note').textContent = t('From page {n}.', { n: page });
   $('#lib-doc-page-pdf').hidden = d.kind !== 'pdf';
   $('#lib-doc-page-pdf').href = `/api/library/${d.id}/file?inline=1#page=${page}`;
-  $('#lib-doc-text-head').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  toText();
   const first = [...$('#lib-doc-text').querySelectorAll('.lib-passage')].find((p) => p.dataset.place === `page ${page}`);
   first?.classList.add('lib-cited');
 }
@@ -346,7 +341,7 @@ async function showSection(d, sections, n) {
   $('#lib-doc-page-row').hidden = false;
   $('#lib-doc-page-note').textContent = t('From section {n}, {title}.', { n, title: sec.title });
   $('#lib-doc-page-pdf').hidden = true;
-  $('#lib-doc-text-head').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  toText();
   $('#lib-doc-text').querySelector('.lib-passage')?.classList.add('lib-cited');
 }
 
@@ -452,6 +447,7 @@ function showText(passages) {
       last = p.place;
     }
     const para = el('p', 'lib-passage', p.text);
+    para.dir = 'auto';
     para.dataset.place = p.place;
     $('#lib-doc-text').append(para);
   }

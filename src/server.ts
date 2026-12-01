@@ -68,6 +68,7 @@ import { clampBanter, GROUP_CHANNEL, groupRooms, isGroupChannel, MAX_MEMBERS, MI
 import { runGroupRound, type RoundMember } from './group-round.ts';
 import { voiceRooms } from './voice-room.ts';
 import { changeMembers, MembersError } from './group-members.ts';
+import { householdRoomRoute, householdRoomOf, streamHouseholdRound } from './household-room-routes.ts';
 import { linkablePlacesAll, linkApp, linkNotes } from './bridges/group-room.ts';
 import { ToolRegistry } from './tools/registry.ts';
 import { clip } from './tools/types.ts';
@@ -979,10 +980,24 @@ export function createSaraServer(opts: ServerOptions): Server {
   };
   const groupInfo = (conv: Conversation) => {
     const room = isGroupChannel(conv.channel) ? rooms().get(conv.channelKey) : undefined;
-    return room ? { group: roomView(room) } : {};
+    if (room) return { group: roomView(room) };
+    // C25 (T191): a household group chat (people of this server together).
+    const hr = householdRoomOf(conv, spaceId);
+    return hr ? { group: hr.view } : {};
   };
   /** One round in a group chat, streamed like a turn (each reply starts with a `speaker` event). */
   async function streamGroup(res: ServerResponse, conv: Conversation, content: string, photos: string[] = [], onCall = false): Promise<void> {
+    // C25 (T191): a household group chat streams through its own round (people of this server together).
+    if (isGroupChannel(conv.channel) && !rooms().get(conv.channelKey) && householdRoomOf(conv, spaceId)) {
+      if (active.has(conv.id)) throw new HttpError(409, 'The group is still answering. Wait for them or press Stop.');
+      const controller = new AbortController();
+      active.set(conv.id, { controller, startedAt: app.now().toISOString(), status: 'thinking', detail: '', approvals: new Map() });
+      try {
+        return await streamHouseholdRound({ res, conv, app, spaceId, content, photos, controller, copyPhotos: groupPhotos });
+      } finally {
+        active.delete(conv.id);
+      }
+    }
     const r = roomOf(conv);
     if (!r) throw new HttpError(404, 'This group chat is gone.');
     // C24: a companion who left the room keeps her copy to read, but nobody answers there.
@@ -1007,7 +1022,7 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (ev.type === 'speaker') {
           turn.status = 'thinking';
           turn.detail = ev.speaker?.name ?? '';
-        } else if (ev.type !== 'retract' && ev.type !== 'group_done') trackActivity(turn, ev);
+        } else if (ev.type !== 'retract' && ev.type !== 'group_done' && ev.type !== 'voice_ahead') trackActivity(turn, ev);
         write(`event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`);
       }
     } finally {
@@ -2492,6 +2507,9 @@ export function createSaraServer(opts: ServerOptions): Server {
     if (a === 'groups') {
       const cm = opts.companions;
       if (!cm || opts.demo) throw new HttpError(403, 'Not available in the demo.');
+      // C25 (T191): household group chats (people of this server together): /api/groups/household…, and a household room's own id.
+      const hh = await householdRoomRoute({ req, res, method, parts, app, spaceId, member: opts.member?.record() });
+      if (hh) return;
       if (!b && method === 'GET') return send(res, 200, { rooms: rooms().list().map(roomView), styles: TURN_STYLES });
       // C24: the Telegram groups and Discord channels she has been in, for linking (T87: every companion's own bots).
       if (b === 'places' && !c && method === 'GET') return send(res, 200, { places: linkablePlacesAll(cm.all().map((x) => x.app), rooms()) });
@@ -2568,7 +2586,7 @@ export function createSaraServer(opts: ServerOptions): Server {
           const chip = roomMap && roomChip(roomOfConversation(app, c, roomMap));
           const n = needs.get(c.id);
           // Y5: her home chat (what she sends on her own) is marked, so the app keeps it first in the list.
-          return { ...c, working: active.has(c.id) || (isGroupChannel(c.channel) && rooms().isBusy(String(c.channelKey))), ...groupInfo(c), ...(chip ? { room: chip } : {}), ...(n ? { needsYou: n } : {}), ...(isHomeChat(c) ? { home: true } : {}) };
+          return { ...c, working: active.has(c.id) || (isGroupChannel(c.channel) && (rooms().isBusy(String(c.channelKey)) || Boolean(householdRoomOf(c, spaceId)?.busy()))), ...groupInfo(c), ...(chip ? { room: chip } : {}), ...(n ? { needsYou: n } : {}), ...(isHomeChat(c) ? { home: true } : {}) };
         };
         const q = new URL(req.url ?? '/', 'http://x').searchParams;
         const activeProjects = () => (app.planner?.projects() ?? []).map((p) => p.id);
@@ -2868,7 +2886,7 @@ export function createSaraServer(opts: ServerOptions): Server {
           const t = active.get(b);
           t?.controller.abort();
           // Phase 66: Stop in a group chat ends the whole round, from any member's copy.
-          const roundStopped = isGroupChannel(conv.channel) && rooms().stop(String(conv.channelKey));
+          const roundStopped = isGroupChannel(conv.channel) && (rooms().stop(String(conv.channelKey)) || Boolean(householdRoomOf(conv, spaceId)?.stop()));
           return send(res, 200, { stopped: Boolean(t) || roundStopped });
         }
         if (c === 'messages' && method === 'POST' && isGroupChannel(conv.channel)) {

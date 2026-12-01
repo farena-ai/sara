@@ -223,6 +223,5 @@ test('W0.3: the helper sets the stream language; the page sends it; the interpre
   const wake = read('web/wake.js');
   assert.match(wake, /export function renderLangsInstall\(v\)/);
   assert.match(wake, /body: \{ languages: true \}/);
-  const meet = read('src/meetings.ts');
-  assert.match(meet, /transcribe\(audio, \{ lang: hearLang\(this\.#app\.settings\.get\(\)\) \}\)/);
+  // (Meetings heard in the owner's language: a real upload in test/s2-meetings.test.ts, T195 D4.)
 });

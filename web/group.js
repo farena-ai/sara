@@ -11,7 +11,12 @@ let banterSeg = null;
 
 const $ = (sel) => document.querySelector(sel);
 const ctx = { api: null, openConversation: null, loadConversations: null, switchCompanion: null, companions: () => [], current: () => null };
-const dlg = { editing: null, picked: [] };
+// C25 (T191): household group chats: other people on this server (each brings their own companion).
+const dlg = { editing: null, picked: [], people: [], pickedPeople: [] };
+/** A household room, or a new one with people picked: 1 to 4 of your own companions are enough. */
+const isHousehold = () => Boolean(dlg.editing?.room.household || dlg.pickedPeople.length);
+/** A companion's own id from a household room's seat id ("<space>:<id>"). */
+const ownId = (id) => String(id).slice(String(id).indexOf(':') + 1);
 
 export const isGroup = (conv) => conv?.channel === 'group';
 
@@ -32,7 +37,8 @@ export function speakerHeader(div, sp) {
   img.loading = 'lazy';
   const name = document.createElement('span');
   name.className = 'spk-name';
-  name.textContent = sp.name;
+  // C25: in a household group chat each companion shows whose she is.
+  name.textContent = sp.person ? `${sp.name} · ${sp.person}` : sp.name;
   head.append(img, name);
   div.prepend(head);
 }
@@ -79,7 +85,30 @@ function renderMembers() {
         renderMembers();
         syncCreate();
         // In a room's settings the line-up saves as it changes, once it is 2 to 4 again.
-        if (dlg.editing && dlg.picked !== before && dlg.picked.length >= 2) void autosave({ members: dlg.picked });
+        if (dlg.editing && dlg.picked !== before && dlg.picked.length >= (isHousehold() ? 1 : 2)) void autosave({ members: dlg.picked });
+      });
+      return b;
+    }),
+  );
+}
+
+/** C25: the people of the household to pick for a new group chat (each comes with their own companion). */
+function renderPeople() {
+  $('#gc-people-box').hidden = Boolean(dlg.editing) || !dlg.people.length;
+  $('#gc-people').replaceChildren(
+    ...dlg.people.map((p) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pick-card gc-member';
+      b.setAttribute('role', 'checkbox');
+      const on = dlg.pickedPeople.includes(p.space);
+      b.setAttribute('aria-checked', String(on));
+      b.append(Object.assign(document.createElement('strong'), { textContent: p.name }));
+      if (p.child) b.append(Object.assign(document.createElement('small'), { className: 'muted', textContent: t('child') }));
+      b.addEventListener('click', () => {
+        dlg.pickedPeople = on ? dlg.pickedPeople.filter((x) => x !== p.space) : [...dlg.pickedPeople, p.space];
+        renderPeople();
+        syncCreate();
       });
       return b;
     }),
@@ -88,8 +117,12 @@ function renderMembers() {
 
 function syncCreate() {
   const n = dlg.picked.length;
-  $('#gc-count').textContent = dlg.editing && n < 2 ? t('Pick at least two to save') : t('{n} of 2 to 4 picked', { n });
-  $('#gc-create').disabled = !dlg.editing && (n < 2 || n > 4);
+  const one = isHousehold();
+  $('#gc-count').textContent = dlg.editing && n < (one ? 1 : 2) ? (one ? t('Pick at least one to save') : t('Pick at least two to save')) : one ? t('{n} of 1 to 4 picked', { n }) : t('{n} of 2 to 4 picked', { n });
+  $('#gc-create').disabled = !dlg.editing && (n < (one ? 1 : 2) || n > 4);
+  // A household group chat is never private: other people's companions answer with their own models.
+  $('#gc-private').disabled = Boolean(dlg.editing) || dlg.pickedPeople.length > 0;
+  if (dlg.pickedPeople.length) $('#gc-private').checked = false;
   $('#gc-style-hint').textContent = t(STYLE_HINT[$('#gc-style').value] ?? STYLE_HINT.fits);
   // Phase 114 (§3.4): the value in words (0 calm, 1 some, 2 lively).
   $('#gc-banter-n').textContent = [t('Calm (0)'), t('Some (1)'), t('Lively (2)')][Number($('#gc-banter').value)] ?? $('#gc-banter').value;
@@ -99,7 +132,10 @@ function syncCreate() {
 export function openGroupDialog(conv = null) {
   const room = conv?.group ?? null;
   dlg.editing = room ? { room, convId: conv.id } : null;
-  dlg.picked = room ? room.members.map((m) => m.id) : [ctx.current()].filter(Boolean);
+  // C25: in a household room you change only your own companions.
+  dlg.picked = room ? (room.household ? room.members.filter((m) => m.mine).map((m) => ownId(m.id)) : room.members.map((m) => m.id)) : [ctx.current()].filter(Boolean);
+  dlg.pickedPeople = [];
+  $('#gc-leave').hidden = !room?.household;
   $('#gc-heading-text').textContent = room ? t('Group chat settings') : t('New group chat');
   $('#gc-title').value = room?.title ?? '';
   $('#gc-style').value = room?.turnStyle ?? 'fits';
@@ -111,8 +147,10 @@ export function openGroupDialog(conv = null) {
   $('#gc-saved').textContent = '';
   $('#gc-error').textContent = '';
   renderMembers();
+  renderPeople();
   syncCreate();
   void renderLinks();
+  if (!room) void loadPeople();
   $('#group-dialog').showModal();
   if (!room) $('#gc-title').focus();
 }
@@ -137,7 +175,8 @@ const BRIDGE_NAME = { telegram: 'Telegram', discord: 'Discord' };
 /** C24: the linked chats of the room being edited, and the list to link one more. */
 async function renderLinks() {
   const box = $('#gc-links-box');
-  if (!dlg.editing) return void (box.hidden = true);
+  // C25: household group chats aren't linked to chat apps (the owner hasn't opened them to members).
+  if (!dlg.editing || dlg.editing.room.household) return void (box.hidden = true);
   box.hidden = false;
   const room = dlg.editing.room;
   const list = $('#gc-links');
@@ -215,7 +254,7 @@ export function groupStrip(conv) {
       img.loading = 'lazy';
       const name = document.createElement('span');
       name.className = 'spk-name';
-      name.textContent = m.name;
+      name.textContent = m.person && !m.mine ? `${m.name} · ${m.person}` : m.name;
       const now = document.createElement('span');
       now.className = 'group-strip-now';
       li.append(img, name, now);
@@ -237,12 +276,37 @@ export function speakingNow(sp) {
   }
 }
 
+/** C25: who else is on this server (none: the picker stays hidden). */
+async function loadPeople() {
+  try {
+    dlg.people = (await ctx.api('/groups/household/people')).people ?? [];
+  } catch {
+    dlg.people = [];
+  }
+  renderPeople();
+}
+
+/** C25: leaves a household group chat (your companions stop answering there; your copy stays to read). */
+async function leave() {
+  if (!dlg.editing?.room.household) return;
+  if (!confirm(t('Leave this group chat? Your companions stop answering there. What was said stays in your list.'))) return;
+  try {
+    await ctx.api(`/groups/${dlg.editing.room.id}/leave`, { method: 'POST', body: {} });
+    $('#group-dialog').close();
+    await ctx.loadConversations();
+  } catch (err) {
+    $('#gc-error').textContent = err.message;
+  }
+}
+
 async function create() {
   $('#gc-error').textContent = '';
-  const body = { title: $('#gc-title').value.trim() || t('Group chat'), members: dlg.picked, turnStyle: $('#gc-style').value, banter: Number($('#gc-banter').value), private: $('#gc-private').checked };
+  const house = dlg.pickedPeople.length > 0;
+  const title = $('#gc-title').value.trim() || t('Group chat');
+  const body = house ? { title, people: dlg.pickedPeople, companions: dlg.picked, turnStyle: $('#gc-style').value, banter: Number($('#gc-banter').value) } : { title, members: dlg.picked, turnStyle: $('#gc-style').value, banter: Number($('#gc-banter').value), private: $('#gc-private').checked };
   $('#gc-create').disabled = true;
   try {
-    const r = await ctx.api('/groups', { method: 'POST', body });
+    const r = await ctx.api(house ? '/groups/household' : '/groups', { method: 'POST', body });
     $('#group-dialog').close();
     // Made from a companion who isn't in it: the app switches to the first one who is.
     if (r.companion) return ctx.switchCompanion(r.companion, r.conversationId);
@@ -264,6 +328,7 @@ export function initGroups(opts) {
     if (bridge && key) void setLink('POST', bridge, key);
   });
   $('#gc-create').addEventListener('click', () => void create());
+  $('#gc-leave').addEventListener('click', () => void leave());
   $('#gc-style').addEventListener('change', () => {
     syncCreate();
     void autosave({ turnStyle: $('#gc-style').value });

@@ -143,12 +143,19 @@ function draftBox(draft) {
   const box = el('div', 'er-draft');
   const subject = el('input', 'er-draft-subject');
   subject.value = draft.subject;
-  subject.setAttribute('aria-label', t('Subject'));
   const text = el('textarea', 'er-draft-body');
   text.rows = Math.min(12, Math.max(4, draft.body.split('\n').length + 1));
   text.value = draft.body;
-  text.setAttribute('aria-label', t('The email she will send'));
-  box.append(el('p', 'small muted', t('To: {to}', { to: draft.to })), subject, text);
+  // T198: visible labels (the fields are editable, and a screen reader gets the same names); the
+  // address and the words take their direction from their own letters (an Arabic or Hebrew email).
+  const labelled = (words, field) => {
+    const l = el('label', 'small muted er-draft-label', words);
+    l.append(field);
+    return l;
+  };
+  subject.dir = text.dir = 'auto';
+  const to = el('p', 'small muted er-draft-to', t('To: {to}', { to: draft.to }));
+  box.append(to, labelled(t('Subject'), subject), labelled(t('The email she will send'), text));
   const changed = () => ({ ...(subject.value.trim() && subject.value.trim() !== draft.subject ? { subject: subject.value.trim() } : {}), ...(text.value.trim() && text.value.trim() !== draft.body.trim() ? { body: text.value } : {}) });
   return { box, changed };
 }

@@ -16,6 +16,7 @@ import { observeMoneyMail } from '../src/money/hub.ts';
 import { localDate } from '../src/memory-worker.ts';
 import { mailTitle, renewalsOf, renewalAction, takeRenewalMail, whatOf } from '../src/renewals.ts';
 import { createSaraServer } from '../src/server.ts';
+import { InboxHelper } from '../src/inbox/helper.ts';
 import { makeApp, tempDir } from './helpers.ts';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -192,11 +193,19 @@ test('V2.1 web: section on What Sara knows above the fold, tips, i18n, helper ho
   assert.match(js, /\/facts\/renewals/);
   assert.match(js, /askInChat|hooks\.ask/);
   assert.ok(!/fetch\(/.test(js), 'goes through api()');
-  const helper = readFileSync(join(ROOT, 'src/inbox/helper.ts'), 'utf8');
-  assert.match(helper, /takeRenewalMail\(/);
+  // (The inbox scan handing renewal mail over: a real scan in the last test, T195 D4.)
   for (const lang of ['es', 'fr', 'de', 'pt-BR', 'it']) {
     const tr = readFileSync(join(ROOT, `web/i18n/${lang}.json`), 'utf8');
     assert.match(tr, /"Renewals and paperwork": /, lang);
   }
   assert.match(readFileSync(join(ROOT, 'docs/RENEWALS.md'), 'utf8'), /DAYS_BEFORE|30 days/);
+});
+
+test('V2.1 the inbox scan hands a renewal notice to Renewals (a real scan on a stand-in mailbox)', async (t) => {
+  // T195 (D4): was inbox/helper.ts read for takeRenewalMail( as text.
+  const { app } = rig(t);
+  const m = REG_MAIL();
+  const inbox = new InboxHelper(app, app.store.db, { accounts: () => [m.account], readMail: async () => [m], model: async () => '{"kind":"none"}', notify: async () => undefined, quiet: () => false });
+  await inbox.scan();
+  assert.ok(renewalsOf(app).some((r) => r.date === '2027-02-28'), JSON.stringify(renewalsOf(app)));
 });

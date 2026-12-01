@@ -37,7 +37,12 @@ export async function renderShareBox({ api, run, host, workspace, kind, id, role
   for (const share of data.shares) {
     const row = element('div', undefined, 'sh-row');
     row.append(element('span', t('{name} · {permission} · shared by {by}', { name: share.recipient || t('Former member'), permission: permissionName(share.permission), by: share.sharedBy || t('Former member') })));
-    if (data.canShare || role === 'manager') row.append(button(t('Stop sharing'), () => run(async () => { await api(`/shares/${share.id}/revoke`, {}); await again(); })));
+    if (data.canShare || role === 'manager') {
+      const stop = button(t('Stop sharing'), () => run(async () => { await api(`/shares/${share.id}/revoke`, {}); await again(); }));
+      // T198: one "Stop sharing" per person: each says whose share it ends.
+      stop.setAttribute('aria-label', `${t('Stop sharing')}: ${share.recipient || t('Former member')}`);
+      row.append(stop);
+    }
     section.append(row);
   }
   if (!data.shares.length) section.append(element('p', t('Not shared with anyone outside this workspace.'), 'muted'));
@@ -69,16 +74,19 @@ export function createSharedWithMe({ api, run, host }) {
     host.append(element('p', t('Chats and documents colleagues shared with you from workspaces you are not in. You see only these items.'), 'muted'));
     const list = element('div', undefined, 'sh-list'); const main = element('div', undefined, 'sh-main'); main.id = 'sh-main';
     for (const row of rows) {
-      const b = button('', () => run(() => open(row.id, main)), 'tp-item');
+      const b = button('', () => run(() => open(row.id, main, b)), 'tp-item');
       b.append(element('strong', row.title), element('span', t('{workspace} · {permission} · shared by {by}', { workspace: row.workspace, permission: permissionName(row.permission), by: row.sharedBy || t('Former member') })));
       list.append(b);
     }
     if (!rows.length) list.append(element('p', t('Nothing is shared with you right now.'), 'muted'));
     host.append(list, main);
   }
-  async function open(id, main) {
+  async function open(id, main, picked) {
     const v = version; const item = await api(`/shared/${id}`); if (v !== version) return;
-    const parts = [element('h3', item.title), element('p', `${item.workspace} · ${permissionName(item.share.permission)}`, 'muted')];
+    // T198: the open item is marked in the list, and the keyboard goes to it (its title).
+    if (picked) for (const b of picked.parentElement?.querySelectorAll('.tp-item') ?? []) { if (b === picked) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
+    const head = element('h3', item.title); head.tabIndex = -1;
+    const parts = [head, element('p', `${item.workspace} · ${permissionName(item.share.permission)}`, 'muted')];
     if (item.messages) {
       const box = element('div', undefined, 'messages');
       for (const m of item.messages) { const a = element('article', undefined, 'message'); a.append(element('strong', m.role === 'assistant' ? t('{brand} · AI assistant') : m.author || t('Colleague')), element('p', m.body)); box.append(a); }
@@ -94,6 +102,7 @@ export function createSharedWithMe({ api, run, host }) {
     } else parts.push(element('pre', item.body, 'tp-body'));
     if (item.canComment) parts.push(element('h4', t('Comments')), commentList(item.comments), commentForm('sh-comment-shared', (body, submit) => run(async () => { await api(`/shared/${id}/comments`, { body }); await open(id, main); }, submit)));
     main.replaceChildren(...parts); attachTips(main);
+    if (picked) head.focus();
   }
   return { show, clear() { version++; host.replaceChildren(); } };
 }

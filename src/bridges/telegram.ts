@@ -824,8 +824,17 @@ export class TelegramBridge {
     const said = heard ? `🎤 ${heard}` : (bot ? text.replace(new RegExp(`@${bot}(?!\\w)`, 'gi'), '') : text).trim();
     if (!said && !photos.length && !docs.length) return;
     const from = msg.from?.first_name || msg.from?.username || 'someone';
+    // T192: a voice note to the room is answered with voice notes, each companion in her own voice, where
+    // this bot's voice notes are on (her Settings → Voice: answer voice notes with voice); else as text.
+    const voiceBack = Boolean(heard) && speechOf(app).replyWithVoice(true);
     const round = answerLinkedRoom(app, room, { bridge: 'telegram', key, where: `the Telegram group "${msg.chat.title ?? 'group'}"`, adult, author: { id: String(msg.from?.id ?? ''), name: from, owner: fromOwner }, text: said, photos, ...(docs.length ? { docs } : {}) }, {
-      post: (line, speaker) => this.send(chatId, speaker ? line : say(app, lang, line)),
+      post: async (line, speaker, as) => {
+        if (voiceBack && speaker && as && as.said.length <= 1200 && !as.said.includes('```')) {
+          void this.#call('sendChatAction', { chat_id: chatId, action: 'record_voice' }).catch(() => undefined);
+          if (await this.sendVoice(chatId, as.said, { ...(as.app ? { from: as.app } : {}), caption: speaker.name })) return;
+        }
+        await this.send(chatId, speaker ? line : say(app, lang, line));
+      },
       approval: async (ev) => {
         // Never in the room: the owner's private chat with the bot, or no.
         if (!cfg.ownerChatId) return void decideAnyCompanion(app, ev.approvalId, false);
@@ -991,16 +1000,21 @@ export class TelegramBridge {
     return speechOf(this.#app).hearNote(`${this.#apiBase}/file/bot${this.#token}/${file.file_path}`, {}, MAX_NOTE_BYTES);
   }
 
-  /** Sends her reply as a voice note (MP3; Telegram shows it as a voice message). */
-  async sendVoice(chatId: number, text: string): Promise<boolean> {
-    const speech = speechOf(this.#app);
+  /**
+   * Sends her reply as a voice note (MP3; Telegram shows it as a voice message). T192: o.from is the
+   * companion whose voice it is (a linked room; default her own), o.caption her name under it.
+   */
+  async sendVoice(chatId: number, text: string, o: { from?: AppContext; caption?: string } = {}): Promise<boolean> {
+    const speech = speechOf(o.from ?? this.#app);
     if (!speech.canSendNotes()) return false;
     let dispatching = false;
     try {
-      const audio = await speech.speak(text);
+      // T196: a voice note carries the feeling of her words when Settings → Voice says so.
+      const audio = await speech.speak(text, undefined, { reply: true });
       const form = new FormData();
       form.append('chat_id', String(chatId));
       form.append('voice', new Blob([new Uint8Array(audio.data)], { type: audio.type }), audio.type.includes('mpeg') ? 'voice.mp3' : 'voice.ogg');
+      if (o.caption) form.append('caption', o.caption.slice(0, 200));
       dispatching = true;
       await this.#sendUpload('sendVoice', form, text);
       return true;

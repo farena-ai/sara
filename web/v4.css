@@ -544,3 +544,20 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 .pl-errands > button { justify-self: start; }
 #errands .er-draft { display: grid; gap: var(--s-1); }
 #errands .er-draft-body, #errands .er-reply { width: 100%; resize: vertical; font: inherit; }
+
+/* ---------- T198: accessibility and polish over the 3.66–3.69 screens ---------- */
+/* Right to left: your own message takes each line's direction from its first letters (her replies:
+   dir="auto" on each paragraph and list item, web/markdown.js); a quote in RTL has its line on the right. */
+.msg.user { unicode-bidi: plaintext; }
+.msg .md blockquote:has(> :first-child:dir(rtl)) { border-left: 0; border-right: 3px solid var(--border); padding: var(--s-05) var(--s-3) var(--s-05) 0; }
+/* An errand email: its labels above the fields, and a long address wraps. */
+#errands .er-draft-label { display: grid; gap: var(--s-05); }
+#errands .er-draft-to { margin: 0; overflow-wrap: anywhere; }
+/* Install it for me: the look-alike name warning stands out from the plain notes. */
+.npm-approval .npm-alike { color: var(--text-1); font-weight: 600; }
+.npm-approval .npm-alike::marker { color: var(--warn); }
+/* Phones: 44 px targets on the new screens (Planner errands, Our moments, an approval card's buttons, the call screen). */
+@media (pointer: coarse) {
+  .pl-errands > button, .approval .row > button, #call-panel .call-actions button { min-height: 44px; }
+  #moments .mo-more-btn { min-width: 44px; }
+}
