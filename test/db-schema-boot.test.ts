@@ -107,6 +107,8 @@ test('a 3.57.0 data folder: first start records versions and keeps every row, ob
         : t === 'worker_goal_kv' ? rows?.map((r) => (typeof r === 'string' && r.startsWith('{"key":"planWeek"') ? '{"key":"planWeek"}' : r))
         // The working-style night job's date (set by a first start after midnight).
         : t === 'working_style_meta' ? rows?.map((r) => (typeof r === 'string' && r.startsWith('{"key":"night"') ? '{"key":"night"}' : r))
+        // The money trim's month (rolled by a first start in a new month).
+        : t === 'money_state' ? rows?.map((r) => (typeof r === 'string' && r.startsWith('{"key":"trim_month"') ? '{"key":"trim_month"}' : r))
         : rows;
       // Added columns carry their defaults; the rows keep every value they had.
       const only = (rows: string[] | undefined, was: string[]) => {

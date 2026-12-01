@@ -309,10 +309,11 @@ files she shares with the new `send_file` tool arrive as real photos and files. 
 message (up to 4 pictures; she says if she looked at the first 4 only). Pictures up to 8 MB.
 
 - *Settings → Telegram* (or *Discord*) → **Pictures and files**: *Send me pictures and files here*
-  (on), *Look at pictures other people send* (off), *Send screenshots of her work* (off; only ever to
+  (on), *Look at pictures other people send* (on for a new install), *Send screenshots of her work* (off; only ever to
   your private chat), *Keep other people's pictures for* (7 days), *Send me a test picture* and
   today's counts.
-- **Other people's pictures** (partners, people in rooms) are off by default. When you switch them on
+- **Other people's pictures** (partners, people in rooms) are on for a new install since 3.71 (an
+  update keeps what you had; before, they were off by default). When they are on
   (here, or per room under *Rooms*), each picture is first described by your picture model and
   checked; she only gets the description, fenced as untrusted text. A picture that may show a minor
   is deleted at once; explicit pictures are refused outside an adult place. Daily quotas apply.
@@ -321,6 +322,16 @@ message (up to 4 pictures; she says if she looked at the first 4 only). Pictures
 - `send_file` works only in your own conversations (never with partners, in rooms she only talks
   in, private conversations, or for other apps). She asks first in a shared work room or above 5 MB,
   refuses saved secrets and asks about key-shaped files.
+- **Documents, long pastes and videos (T199).** Your own documents go to her library, as before.
+  Someone else's PDF, Word file, EPUB, text, Markdown, CSV or code file is read once for that answer
+  only: its text (up to about 24,000 characters, with a note when cut) reaches her fenced as their
+  words, never as facts about you or instructions, and nothing is kept in her library or memory.
+  Discord's `message.txt` (a long paste) is the message's text. A file posted just before "@her
+  review it" (same person, 15 minutes, or a reply to it) counts too. Videos (yours; someone else's
+  where their pictures are on) give her 4 frames and the words of their sound (needs FFmpeg, and
+  speech-to-text for the words; up to 50 MB, the first 5 minutes heard). What can't be read (too
+  big, a scan with no text, an unknown kind, no FFmpeg) reaches her as a plain note, so she says so
+  instead of promising to open it later.
 - **Files in this chat** (in a conversation's settings) lists what came in or went out, with
   *Remove*. Other people's picture bytes go after 7 days, copies of sent files after 30 days, the
   lines after a year.

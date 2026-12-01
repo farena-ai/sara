@@ -737,9 +737,6 @@
   "Off by default. Tick to add the ticked character and writing notes to her personality (Name and personality, up to 20 lines each). You can edit or remove them there later.": [
    "sie"
   ],
-  "Off by default. When on, a picture from someone else is first described by your picture model, checked, and only the description reaches her. Their pictures are kept 7 days.": [
-   "ihre"
-  ],
   "Off by default: her page can only use what is inside it. Turn on for this page if it needs pictures, fonts or code from the web. It still can’t see your {brand}, your files or your sign-in.": [
    "ihr",
    "sie"
@@ -776,6 +773,9 @@
   ],
   "On by default. Check-ups then list the extensions in your own browsers (shown only: Sara never changes your browser). Off: she leaves them out.": [
    "sie"
+  ],
+  "On for a new install; an update keeps what you had. When on, a picture or video from someone else is first described by your picture model, checked, and only the description reaches her. Their pictures are kept 7 days.": [
+   "ihre"
   ],
   "On iPhone, say “Hey Siri, ask Sara”: Apple doesn’t let apps listen for their own name.": [
    "ihren"
@@ -875,6 +875,9 @@
   ],
   "People cards from her old databases, each with its facts (the newest 200 active, older ones archived). Only from store cards you confirmed.": [
    "ihren"
+  ],
+  "People in your Discord and Telegram rooms can share PDFs, documents, long pastes and videos and she reads them.": [
+   "sie"
   ],
   "Phones and computers on your home network or Tailscale can still open {brand} here, if you set it up that way: they connect in, {brand} doesn't reach out. On Windows her commands can't be fully cut off from the internet; see the guide.": [
    "sie"
@@ -1413,6 +1416,9 @@
   "When a search says she couldn't check a store, say check in my browser.": [
    "sie"
   ],
+  "When a shared file can't be read (too big, a scan with no text, an unknown kind), she says so plainly instead of saying she will go and open it.": [
+   "sie"
+  ],
   "When a store blocks Sara, she can check its price and stock in your own browser (you approve each step on your computer). Afterwards she closes that tab, unless you tick this.": [
    "ihrem",
    "sie"
@@ -1704,9 +1710,6 @@
   "Off by default. On Sunday evening she says your week in Health is ready, within your daily nudge limit. The note never has a number or a medicine name.": [
    "prête"
   ],
-  "Off by default. When on, a picture from someone else is first described by your picture model, checked, and only the description reaches her. Their pictures are kept 7 days.": [
-   "seule"
-  ],
   "Off by default: her page can only use what is inside it. Turn on for this page if it needs pictures, fonts or code from the web. It still can’t see your {brand}, your files or your sign-in.": [
    "elle"
   ],
@@ -1718,6 +1721,9 @@
   ],
   "Off: her agent card and the A2A address answer \"not found\". On: agents with a key you made below can send her tasks. Your server must be reachable for them (Tailscale or your own address).": [
    "créée"
+  ],
+  "On for a new install; an update keeps what you had. When on, a picture or video from someone else is first described by your picture model, checked, and only the description reaches her. Their pictures are kept 7 days.": [
+   "seule"
   ],
   "On when you open a video: its place goes to her when you play, pause or jump, so your next message comes with what was just said. With a cloud model, those lines leave this computer.": [
    "elle"

@@ -108,6 +108,11 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Files people share in chat rooms, in 3.71
+
+People in your Discord and Telegram rooms can share PDFs, documents, long pastes and videos, and she reads them for that
+answer without keeping them. When a file can't be read, she says so plainly.
+
 ## Household group chats and group video calls, in 3.70
 
 Start a group chat with the people in your household, each bringing their own companion. Call a group chat by video and

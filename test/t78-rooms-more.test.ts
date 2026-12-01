@@ -337,15 +337,17 @@ test('discord: documents and voice messages in a linked channel: the owner\'s do
     const heard = speech.heard;
     await dc.bridge.handleMessage({ id: 'v2', channel_id: '403', guild_id: '55', author: { id: '200', username: 'priya' }, content: '', flags: 8192, attachments: [{ id: 'a3', url: `${dc.url}/att/voice.ogg`, content_type: 'audio/ogg', size: 2000 }] });
     assert.equal(speech.heard, heard);
-    // Someone else's document: refused, as in a DM; their words still reach the room.
+    // T199: someone else's document is read once for the round (fenced as theirs), never kept; their words reach the room.
     const libBefore = sara.app.library!.list().length;
     mainApp.script.push(text('Hi Priya.'), text('Hello.'));
     await dc.bridge.handleMessage({ id: 'd2', channel_id: '403', guild_id: '55', author: { id: '200', username: 'priya', global_name: 'Priya' }, content: 'Zoë, read this', attachments: [{ id: 'a4', url: `${dc.url}/att/notes.txt`, filename: 'notes.txt', content_type: 'text/plain', size: 60 }] });
-    assert.ok(dc.posted('403').includes(DOCS_OWNER_ONLY_LINE));
+    assert.ok(!dc.posted('403').includes(DOCS_OWNER_ONLY_LINE));
     assert.equal(sara.app.library!.list().length, libBefore);
     const last = userLines(zoe, room.id).at(-1)!;
-    assert.equal(last.content, 'Zoë, read this');
+    assert.equal(last.content, 'Zoë, read this\n📄 notes.txt');
     assert.equal(last.meta?.docs, undefined);
+    assert.ok(!last.content.includes('lighthouse keeper'), 'the text is never stored');
+    assert.match(String(mainApp.requests.at(-1)?.messages.at(-1)?.content), /\| Chapter notes: the lighthouse keeper leaves in chapter nine\./);
   } finally {
     dc.close();
   }
@@ -464,14 +466,15 @@ test('telegram: documents and voice notes in a linked group: each member\'s own 
     const heard = speech.heard;
     await tg.bridge.handle(groupMsg({ voice: { file_id: 'voice1', duration: 2, file_size: 3000 } }, priya));
     assert.equal(speech.heard, heard);
-    // Someone else's document: refused; their caption still reaches the room as theirs.
+    // T199: someone else's document is read once for the round, never kept; their caption reaches the room as theirs.
     const libBefore = mia.app.library!.list().length;
     mainApp.script.push(text('Hi Priya.'), text('Hello.'));
     await tg.bridge.handle(groupMsg({ caption: 'Mia, look', document: { file_id: 'doc1', file_name: 'mine.txt', mime_type: 'text/plain', file_size: 50 } }, priya));
-    assert.ok(tg.texts(GROUP).includes(DOCS_OWNER_ONLY_LINE));
+    assert.ok(!tg.texts(GROUP).includes(DOCS_OWNER_ONLY_LINE));
     assert.equal(mia.app.library!.list().length, libBefore);
     const last = userLines(mia, room.id).at(-1)!;
-    assert.equal(last.content, 'Mia, look');
+    assert.equal(last.content, 'Mia, look\n📄 mine.txt');
+    assert.match(String(mainApp.requests.at(-1)?.messages.at(-1)?.content), /\| Reading list: The Lighthouse, then Winter Rooms\./);
     assert.deepEqual(last.meta?.guest, { name: 'Priya', platform: 'telegram', id: '2002' });
   } finally {
     tg.close();

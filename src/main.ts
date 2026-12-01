@@ -13,6 +13,7 @@ import { migrateEscalate } from './escalate.ts';
 import { migrateExpressiveCalls } from './call-mood.ts';
 import { migrateReproCriteria } from './repro-criteria.ts';
 import { migrateDocsFirst } from './docs-first.ts';
+import { migrateOthersPhotos } from './bridges/media.ts';
 import { workPlanTool } from './work-plan.ts';
 import { netFetch } from './net-guard.ts';
 import { randomBytes } from 'node:crypto';
@@ -561,6 +562,8 @@ migrateExpressiveCalls(settings, existingInstall || hadSettings);
 migrateReproCriteria(settings, existingInstall || hadSettings);
 // T141: library facts after a write that uses a package: on for a first start; an existing install is left as it is.
 migrateDocsFirst(settings, existingInstall || hadSettings);
+// T199: pictures and videos from other people (described first): on for a first start; an existing install keeps what it had.
+migrateOthersPhotos(settings, existingInstall || hadSettings);
 // T126: a brand-new install asks for her name first (src/name-first.ts); an existing one is never asked.
 migrateNameFirst(settings, existingInstall || hadSettings);
 {

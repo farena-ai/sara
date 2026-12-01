@@ -2,6 +2,42 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.71.0",
+   "date": "2026-12-01",
+   "title": "Files people share in chat rooms",
+   "items": [
+    {
+     "id": "3-71-0-discords-messagetxt-what-discord-makes",
+     "kind": "new",
+     "text": "Discord's message.txt (what Discord makes of a long paste) is read as the message itself, and \"@her review it\" right after posting a file uses that file."
+    },
+    {
+     "id": "3-71-0-videos-in-telegram-and-discord",
+     "kind": "new",
+     "text": "Videos in Telegram and Discord: she looks at a few frames and hears the words of the sound."
+    },
+    {
+     "id": "3-71-0-on-a-new-install-pictures",
+     "kind": "new",
+     "text": "On a new install, pictures from other people in your chat rooms are looked at (described first, as before); an update keeps what you had."
+    },
+    {
+     "id": "3-71-0-people-in-your-discord-and",
+     "kind": "fixed",
+     "text": "People in your Discord and Telegram rooms can share PDFs, documents, long pastes and videos and she reads them.",
+     "link": "#view=library",
+     "try": [
+      "room-pdf"
+     ]
+    },
+    {
+     "id": "3-71-0-when-a-shared-file-cant",
+     "kind": "fixed",
+     "text": "When a shared file can't be read (too big, a scan with no text, an unknown kind), she says so plainly instead of saying she will go and open it."
+    }
+   ]
+  },
+  {
    "version": "3.70.0",
    "date": "2026-12-01",
    "title": "Household group chats, group video calls",
@@ -274,46 +310,6 @@
      "id": "3-64-0-the-thinking-level-now-reaches",
      "kind": "fixed",
      "text": "The thinking level now reaches every service in its own way (OpenAI and xAI keys, OpenRouter and older Claude models never got it before)."
-    }
-   ]
-  },
-  {
-   "version": "3.63.0",
-   "date": "2026-11-30",
-   "title": "Tickers and subscription meters",
-   "items": [
-    {
-     "id": "3-63-0-the-top-bar-shows-how",
-     "kind": "new",
-     "text": "The top bar shows how much is left of each signed-in subscription that reports it (ChatGPT plan, Claude subscription, Ollama Cloud key)."
-    },
-    {
-     "id": "3-63-0-optional-tickers-along-the-bottom",
-     "kind": "new",
-     "text": "Optional tickers along the bottom of the chat, Today and Calendar: one each for news, stocks and sports.",
-     "try": [
-      "tickers"
-     ]
-    },
-    {
-     "id": "3-63-0-the-news-ticker-reads-public",
-     "kind": "new",
-     "text": "The news ticker reads public feeds from BBC, NPR, The New York Times, The Guardian, CBS, ABC, Fox, CNBC, Al Jazeera, DW, France 24, Ars Technica, The Verge, Wired."
-    },
-    {
-     "id": "3-63-0-the-stocks-ticker-shows-the",
-     "kind": "new",
-     "text": "The stocks ticker shows the major indexes, the most active stocks, the biggest gainers and losers and your own symbols (free, no key; delayed up to 15 minutes)."
-    },
-    {
-     "id": "3-63-0-each-ticker-has-its-own",
-     "kind": "new",
-     "text": "Each ticker has its own speed, pauses on hover, touch or keyboard focus, opens a headline, a stock or a game with a click, shows the time of its data."
-    },
-    {
-     "id": "3-63-0-grok-chat-replies-no-longer",
-     "kind": "fixed",
-     "text": "Grok chat replies no longer take minutes: Balanced thinking now asks Grok for a medium effort in ordinary chats (it used to think at its highest level every time)."
     }
    ]
   }

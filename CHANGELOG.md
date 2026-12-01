@@ -5,6 +5,13 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.71.0 (2026-12-01): Files people share in chat rooms
+- Fixed: people in your Discord and Telegram rooms can share PDFs, documents, long pastes and videos and she reads them. Someone else's file is read for that answer only and never kept in her library or memory; your own documents still go to her library.
+- New: Discord's message.txt (what Discord makes of a long paste) is read as the message itself, and "@her review it" right after posting a file uses that file.
+- New: videos in Telegram and Discord: she looks at a few frames and hears the words of the sound (needs FFmpeg on the computer that runs the app; someone else's videos only where their pictures are on).
+- Fixed: when a shared file can't be read (too big, a scan with no text, an unknown kind), she says so plainly instead of saying she will go and open it.
+- New: on a new install, pictures from other people in your chat rooms are looked at (described first, as before); an update keeps what you had.
+
 ## 3.70.0 (2026-12-01): Household group chats, group video calls
 - New: group chats with other people on your server. In New group chat, pick people from your household: each of them sees the chat in their own list and brings their own companion. What one person says is theirs: the other people's companions never take it as a fact about their own person and never use tools for them, and a tool that needs an OK asks only its own person. Such a chat is never adult, and with a child in it it stays child-safe for everyone (only a parent can add a child). Each person can change which of their companions are in it, or leave it.
 - New: Settings → Household → Tools for household members can give members your web search and reading web pages, for everyone or one person. Both are off until you turn them on, so nothing changes after the update.

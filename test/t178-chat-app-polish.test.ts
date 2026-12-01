@@ -147,9 +147,9 @@ test('telegram: someone else\'s voice note that can\'t be heard is answered in t
   const said = String(sent.findLast((s) => s.method === 'sendMessage' && s.body.chat_id === OTHER)!.body.text);
   assert.equal(said, tr("Sorry, I can't listen to voice notes right now. Could you type it?", 'de'));
   assert.notEqual(said, "Sorry, I can't listen to voice notes right now. Could you type it?");
-  // A document from someone else: the refusal in their language too.
+  // A document from someone else: since T199 (3.71) it is read for that answer, not refused.
   await bridge.handle({ update_id: uid++, message: { message_id: uid, chat: { id: OTHER, type: 'private' }, from: { id: OTHER, first_name: 'Ana', language_code: 'fr' }, document: { file_id: 'd1', file_name: 'a.pdf', mime_type: 'application/pdf' } } } as never);
-  assert.equal(sent.findLast((s) => s.method === 'sendMessage' && s.body.chat_id === OTHER)!.body.text, tr('I only keep documents for the person who runs me.', 'fr'));
+  assert.notEqual(sent.findLast((s) => s.method === 'sendMessage' && s.body.chat_id === OTHER)!.body.text, tr('I only keep documents for the person who runs me.', 'fr'));
 });
 
 test('telegram: his photo during a live call reaches the call; someone else\'s and his after the call don\'t', async (t) => {

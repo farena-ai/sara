@@ -80,6 +80,17 @@ export function mediaSettings(app: AppContext): MediaSettings {
     sentKeepDays: pick(m.sentKeepDays, [7, 30, 90], 30),
   };
 }
+/**
+ * T199: pictures (and videos) from other people are looked at, described first, on a first start;
+ * an existing install keeps what it had (missing reads as off, so an update changes nothing). Other
+ * people reach her only where the owner opened a chat app to them (servers, groups, others' DMs).
+ */
+export function migrateOthersPhotos(settings: { get(): unknown; update(patch: Pick<import('../settings.ts').Settings, 'chats'>): unknown }, existingInstall: boolean): boolean {
+  const chats = ((settings.get() as { chats?: ChatsBag }).chats ?? {}) as ChatsBag;
+  if (existingInstall || chats.media?.photosFromOthers !== undefined) return false;
+  settings.update({ chats: { ...chats, media: { ...chats.media, photosFromOthers: 'describe' } } as import('../settings.ts').Settings['chats'] });
+  return true;
+}
 export function progressSettings(app: AppContext): ProgressSettings {
   const p = ((app.settings.get() as { chats?: ChatsBag }).chats?.progress ?? {}) as Partial<ProgressSettings>;
   const apps = (p.apps ?? {}) as Partial<ProgressSettings['apps']>;
@@ -312,6 +323,8 @@ export interface IncomingFile {
   alt?: string;
   /** Telegram file_id / Discord attachment id. */
   ref?: string;
+  /** T199: what the picture is when it isn't a photo ("Frame at 0:12 of the video …"), for its description's label. */
+  label?: string;
 }
 export interface TakeContext {
   bridge: string;
@@ -400,7 +413,7 @@ export async function takeIncoming(app: AppContext, conv: Conversation, ctx: Tak
     const keep = mediaSettings(app).keepOthersDays;
     recordShared(app, { ...base, status: 'ok', reason: d.label === 'ok' ? null : d.label, expiresAt: new Date(app.now().getTime() + keep * 86_400_000).toISOString() });
     out.othersPhotos.push(id);
-    descriptions.push(`Photo from ${ctx.name}, described by the picture model: ${d.text}`);
+    descriptions.push(`${f.label ? `${f.label}, from` : 'Photo from'} ${ctx.name}, described by the picture model: ${d.text}`);
   }
   if (descriptions.length) out.described = `\n\n${fenceLines(descriptions, 'PHOTO', randomBytes(6).toString('hex'))}`;
   return out;

@@ -79,6 +79,8 @@ export interface RoundOptions {
   outside?: boolean;
   /** C24: the chat app the message came from ('telegram' | 'discord'), for the badge on the line. */
   via?: string;
+  /** T199: a shared file's text, on this message for this round's turns only (never stored). */
+  readOnce?: string;
   /** C24: where the room is ("the Telegram group \"Book club\""), for each companion's room line. */
   where?: string;
   /** C24: the place allows adult content (an adult Telegram group or age-restricted Discord channel). Default: yes (the app). */
@@ -245,7 +247,7 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     // C24: only the owner's own message may start a tool that needs his OK (the card goes to him).
     const group: GroupTurn = { ownerTurn: !guest && !reacted.has(m.id) && mode !== 'banter', crisis, adult, others, otherIds, approvals: !guest && mode !== 'banter', note: groupNote({ name: m.speaker.name, owner: mine, title: room.title, others, mode, lastSpeaker: members.find((x) => x.id === spoken.at(-1))?.speaker.name, ...(o.where ? { where: o.where } : {}), ...(guest ? { guest: guest.name } : {}), ...(household ? { household } : {}) }) + (o.voice ? ` ${o.voice.note}` : '') };
     // C25: a child in a household room: every turn is kid-safe and uses no tools.
-    const extra: TurnOptions = { group, ...(guest ? { noTools: true, partnerAuthor: { platform: guest.platform, id: guest.id, name: guest.name } } : {}), ...(h?.kidSafe ? { kidSafe: h.kidSafe, noTools: true } : {}) };
+    const extra: TurnOptions = { group, ...(o.readOnce ? { readOnce: o.readOnce } : {}), ...(guest ? { noTools: true, partnerAuthor: { platform: guest.platform, id: guest.id, name: guest.name } } : {}), ...(h?.kidSafe ? { kidSafe: h.kidSafe, noTools: true } : {}) };
     reacted.add(m.id);
     return extra;
   }

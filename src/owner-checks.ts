@@ -28,10 +28,11 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0'];
 
 export const CHECKS: OwnerCheck[] = [
   // 3.58.0
+  { id: 'room-pdf', release: '3.71.0', title: en('A PDF from someone else in Discord'), steps: [en('From another account in a server channel she is in, post a PDF.'), en('Then write her name and ask her to review it.')], view: '#view=settings:co-discord', expect: en('She answers about what the PDF says, and it does not appear in her Library.') },
   { id: 'household-room', release: '3.70.0', title: en('A group chat with someone in your household'), steps: [en('In New group chat, pick a person from your household and one companion each.'), en('Write from both accounts, then try it with a child member.')], view: '#view=settings:household', expect: en('Both people see the chat; each line is its writer\'s own; with a child in it, no tools and kid-safe replies for everyone.') },
   { id: 'room-video', release: '3.70.0', title: en('A video call with a group chat'), steps: [en('Open a group chat with two companions who each have a voice and a picture.'), en('Press the video button and talk.')], view: '#view=settings:her-voice', expect: en('Every face shows, the one talking is lit up, and the next one answers right after the other stops.') },
   { id: 'voice-room', release: '3.69.0', title: en('A call with a group chat'), steps: [en('Open a group chat with two companions who each have their own voice.'), en('Press the phone button, say something, then talk over whoever answers.')], view: '#view=settings:her-voice', expect: en('They answer one at a time in their own voices, and the one you talk over stops.') },
@@ -118,7 +119,6 @@ export const CHECKS: OwnerCheck[] = [
   { id: 'study-set', release: '3.22.0', title: en('Make study cards'), steps: [en('Make a study set from a Library document.'), en('Study a few cards with Again, Hard, Good or Easy.')], view: '#view=study', expect: en('Flashcards and questions from that document. Cards you knew come back on later days.') },
   // 3.21.0
   { id: 'flight-free', release: '3.21.0', title: en('Free flight status'), steps: [en('Under flight status, pick OpenSky Network.'), en('Open a trip with a flight today.')], view: '#view=trips', expect: en('Whether the plane is in the air, on the ground or landed, without a key.') },
-  { id: 'ask-meeting', release: '3.21.0', title: en('Ask about a meeting'), steps: [en('Record or upload a meeting.'), en('Ask about anything: what was decided in that meeting?')], view: '#view=meetings', expect: en('An answer with a source that opens the meeting at the line where it was said.') },
   // 3.20.0
   { id: 'taskbar-count', release: '3.20.0', title: en('Unread count on the taskbar'), steps: [en('In the Windows app, have a linked friend send you a message.'), en('Read it in Messages.')], view: '#view=settings:desktop-app', expect: en('A small red number on {brand}’s taskbar button that goes away once you read it.') },
   // 3.19.0

@@ -200,6 +200,14 @@ export class StepContext {
         h.messages[i] = { ...m, content: `${m.content}\n\n${noFrameNote(s.ownerName?.trim() || 'the owner')}` };
       }
     }
+    // T199: a file someone shared in a chat app, read once: on this message only (never stored).
+    if (opts.readOnce) {
+      const i = h.messages.findLastIndex((m) => m.role === 'user');
+      if (i >= 0) {
+        const m = h.messages[i] as Extract<ChatMessage, { role: 'user' }>;
+        h.messages[i] = { ...m, content: `${m.content}\n\n${opts.readOnce}` };
+      }
+    }
     // Phase 100: the asker's words (every user line of an outside conversation) as untrusted text.
     return opts.outside ? h.messages.map((m) => (m.role === 'user' && typeof m.content === 'string' ? { ...m, content: untrustedPeer(opts.outside!.label, m.content, opts.outside!.source) } : m)) : h.messages;
   }

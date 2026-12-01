@@ -22,7 +22,8 @@ import { passBridgeFilesToCall } from '../live-files.ts';
 import { debugLine } from '../log.ts';
 import type { AppContext, ChatEvent } from '../chat.ts';
 import type { HubEvent } from '../events.ts';
-import { disclosureText } from '../safety.ts';
+import { disclosureText, MINOR_BLOCK_REPLY } from '../safety.ts';
+import { isPaste, isVideo, RecentFiles, takeSharedFiles, withShared, type ChatFile, type Shared } from './chat-files.ts';
 import { speechOf } from '../speech.ts';
 import { isSafetyText, paceLikeTyping, typedParts, typingPaced } from './pace.ts';
 import { identityOf } from '../persona.ts';
@@ -43,7 +44,7 @@ import { afterTurnExtras, askerLanguage, BUSY_COMMANDS, chatButton, chatsSetting
 import { channelProjectId, discordRoomName, noteRoom, roomOf, roomStale } from './rooms.ts';
 import { deleteLine, editLine, keepRoomByKey, leftRoom, logLine, maybeSummarize, noteHerLine, reading, setSeesAll, type KeepRoom, type Who } from './keepup.ts';
 import { roomTurn } from './now.ts';
-import { answerLinkedRoom, DOCS_OWNER_ONLY_LINE, linkedChatGone, linkedElsewhere, linkedPersonChanged, linkedRoom, roomCalled, serverRooms, speakerLine } from './group-room.ts';
+import { answerLinkedRoom, linkedChatGone, linkedElsewhere, linkedPersonChanged, linkedRoom, roomCalled, serverRooms, speakerLine } from './group-room.ts';
 import { botVaultKey, botVaultOf, TOKEN_TAKEN_START, tokenTakenBefore } from './own-bots.ts';
 import { firstDelivery } from './inbound-once.ts';
 import { turnTimer, type TurnTimer, type TurnTimings } from './turn-timing.ts';
@@ -190,6 +191,7 @@ interface DInteraction {
 const choiceRows = (buttons: { label: string; data: string }[]) => Array.from({ length: Math.ceil(buttons.length / 5) }, (_, r) => ({ type: 1, components: buttons.slice(r * 5, r * 5 + 5).map((b, n) => ({ type: 2, style: r === 0 && n === 0 ? 1 : 2, label: b.label.slice(0, 80), custom_id: b.data })) }));
 /** Discord's own status line on the menu (others see less than the owner; checked on every use). */
 const DISCORD_STATUS = en('How full this chat is (the owner sees more)');
+type DAttachment = { id?: string; url: string; filename?: string; content_type?: string; size?: number; duration_secs?: number; description?: string };
 interface DMessage {
   id: string;
   channel_id: string;
@@ -200,13 +202,13 @@ interface DMessage {
   mention_everyone?: boolean;
   /** Set when a webhook posted it (treated as a bot). */
   webhook_id?: string;
-  attachments?: { id?: string; url: string; filename?: string; content_type?: string; size?: number; duration_secs?: number; description?: string }[];
+  attachments?: DAttachment[];
   /** 8192 = voice message */
   flags?: number;
   /** Phase 110: when it was sent (ISO), and the message it replies to. */
   timestamp?: string;
   message_reference?: { message_id?: string } | null;
-  referenced_message?: { id?: string; author?: DUser } | null;
+  referenced_message?: { id?: string; author?: DUser; attachments?: DAttachment[] } | null;
   /** C24: 7 = someone joined the server (the welcome line in its system channel). */
   type?: number;
 }
@@ -242,6 +244,8 @@ export class DiscordBridge {
   #link: { code: string; expires: number; misses: number } | undefined;
   #unsubscribe: (() => void) | undefined;
   readonly #nsfw = new Map<string, boolean>();
+  /** T199: a person's files from their last message in a channel, for the message that then calls her. */
+  readonly #recent = new RecentFiles<DAttachment>();
   /** T178: the language other people use, for her few fixed lines to them: their own (seen on a / command or button), else the server's. */
   readonly #userLocale = new Map<string, string>();
   readonly #guildLocale = new Map<string, string>();
@@ -792,6 +796,38 @@ export class DiscordBridge {
     if (line) noteHerLine(this.#app, room, line.id);
   }
 
+  /**
+   * T199: the files a message that calls her brings: its own, else (when it asks something) those of
+   * the message it replies to or of the same person's message just before it (15 minutes), so
+   * "here's my PDF" then "@her review it" works. Only the same person's files are taken this way.
+   */
+  #filesFor(msg: DMessage, asks: boolean): DAttachment[] {
+    const own = msg.attachments ?? [];
+    if (!msg.guild_id || own.some((a) => !(a.content_type ?? '').startsWith('audio/'))) {
+      if (msg.guild_id) this.#recent.clear(msg.channel_id, msg.author.id);
+      return own;
+    }
+    if (!asks) return own;
+    const ref = msg.referenced_message;
+    const back = ref?.author?.id === msg.author.id && ref.attachments?.length ? ref.attachments : this.#recent.take(msg.channel_id, msg.author.id);
+    if (back === ref?.attachments) this.#recent.clear(msg.channel_id, msg.author.id);
+    return [...own, ...back.filter((a) => !(a.content_type ?? '').startsWith('audio/'))];
+  }
+
+  /** T199: an attachment, downloaded when it is used (the CDN link is signed and expires). */
+  #chatFile(a: DAttachment): ChatFile {
+    return {
+      name: (a.filename ?? decodeURIComponent(new URL(a.url).pathname.split('/').pop() ?? 'file')).slice(0, 120) || 'file',
+      ...(a.content_type ? { mime: a.content_type } : {}),
+      ...(a.size !== undefined ? { size: a.size } : {}),
+      get: async () => {
+        const res = await netFetch(a.url, { signal: AbortSignal.timeout(120_000) });
+        if (!res.ok) throw new Error(`download failed (${res.status})`);
+        return Buffer.from(await res.arrayBuffer());
+      },
+    };
+  }
+
   /** A message's text as the log keeps it: mentions by name, attachments as [photo] [file: x.pdf] [voice message]. */
   #logText(msg: Partial<DMessage>): string {
     let t = String(msg.content ?? '');
@@ -1146,6 +1182,8 @@ export class DiscordBridge {
       }
     }
     if (!calledHere && !roomCalled(app, room, heard || text)) return;
+    // T199: the files of the same person's message just before, when this one only asks.
+    msg = { ...msg, attachments: this.#filesFor(msg, Boolean(text || heard)) };
     const nsfw = await this.#isNsfw(msg.channel_id);
     await this.#noteRoom(msg, nsfw).catch((err: Error) => console.warn(`discord room name: ${err.message}`));
     const pictures = (msg.attachments ?? []).filter((a) => /^image\/(jpeg|png|webp|gif)$/i.test(a.content_type ?? ''));
@@ -1167,11 +1205,13 @@ export class DiscordBridge {
       }
       if (!photos.length && !text) return;
     }
-    // T78: documents: the owner's go to each member's own library; someone else's are refused (as in a DM).
-    const files = (msg.attachments ?? []).filter((a) => a !== note && !/^(audio|image|video)\//.test(a.content_type ?? ''));
+    // T78: documents: the owner's go to each member's own library. T199: pastes and videos (anyone's) and
+    // someone else's documents are read for this round only (src/bridges/chat-files.ts).
+    const all = (msg.attachments ?? []).filter((a) => a !== note && !/^(audio|image)\//.test(a.content_type ?? ''));
+    const files = fromOwner ? all.filter((a) => !isPaste(a.filename, a.content_type) && !isVideo(a.content_type, a.filename)) : [];
+    const shared = all.filter((a) => !files.includes(a)).map((a) => this.#chatFile(a));
     const docs: { name: string; bytes: Buffer }[] = [];
-    if (files.length && !fromOwner) await this.send(msg.channel_id, say(app, lang, DOCS_OWNER_ONLY_LINE));
-    else for (const f of files.slice(0, 5)) {
+    for (const f of files.slice(0, 5)) {
       try {
         if ((f.size ?? 0) > MAX_DOC_BYTES) throw new Error(`it's over ${MAX_DOC_BYTES / 1024 / 1024} MB`);
         const res = await netFetch(f.url, { signal: AbortSignal.timeout(120_000) });
@@ -1182,10 +1222,10 @@ export class DiscordBridge {
       }
     }
     const said = heard ? `🎤 ${heard}` : (this.#me?.id ? text.replace(new RegExp(`<@!?${this.#me.id}>`, 'g'), '') : text).trim();
-    if (!said && !photos.length && !docs.length) return;
+    if (!said && !photos.length && !docs.length && !shared.length) return;
     const name = (msg.author.global_name || msg.author.username).replace(/[[\]]/g, '') || msg.author.username;
     const place = discordRoomName(roomOf(app, 'discord', msg.channel_id)) ?? 'a channel';
-    await answerLinkedRoom(app, room, { bridge: 'discord', key: msg.channel_id, where: `the Discord channel ${place}`, adult: nsfw, author: { id: msg.author.id, name, owner: fromOwner }, text: said, photos, ...(docs.length ? { docs } : {}) }, {
+    await answerLinkedRoom(app, room, { bridge: 'discord', key: msg.channel_id, where: `the Discord channel ${place}`, adult: nsfw, author: { id: msg.author.id, name, owner: fromOwner }, text: said, photos, ...(docs.length ? { docs } : {}), ...(shared.length ? { shared } : {}) }, {
       // T78: a companion's reply goes through the channel's webhook under her own name when it can.
       post: (line, speaker, as) => (speaker && as ? this.#postAs(msg.channel_id, line, { name: speaker.name, ...as }) : this.send(msg.channel_id, speaker ? line : say(app, lang, line))),
       approval: async (ev) => {
@@ -1209,6 +1249,8 @@ export class DiscordBridge {
     const cfg = discordSettings(this.#app);
     const isDm = !msg.guild_id;
     const isBot = Boolean(msg.author.bot || msg.webhook_id);
+    // T199: a person's files, kept (links only) for the next message of theirs that calls her.
+    if (!isBot && !isDm && msg.attachments?.some((a) => !(a.content_type ?? '').startsWith('audio/'))) this.#recent.note(msg.channel_id, msg.author.id, msg.attachments.filter((a) => !(a.content_type ?? '').startsWith('audio/')));
     if (isBot) {
       if (!this.#botMayCall(msg, cfg)) return;
     } else if (!isDm) this.#personSpoke(msg.channel_id);
@@ -1282,20 +1324,34 @@ export class DiscordBridge {
       if (!heard) return void (await this.send(msg.channel_id, isOwnerDm ? this.#tr("I couldn't make out any words in that one. Try again?") : say(this.#app, this.#otherLang(msg.author.id, msg.guild_id), en("I couldn't make out any words in that one. Try again?"))));
     }
     const isOwner = isOwnerDm || ownerWork;
+    // T199: this message's files, or (none, but words) the files of the same person's message just before.
+    const attachments = isBot ? [] : this.#filesFor(msg, Boolean(text || heard));
     // Phase 115 (BR1 §4.2): pictures are seen like a photo from the app (2.47 filtered them out and
-    // ignored a message with only a picture). Bots' pictures are never looked at.
-    const pictures = isBot ? [] : (msg.attachments ?? []).filter((a) => /^image\/(jpeg|png|webp|gif)$/i.test(a.content_type ?? ''));
+    // ignored a message with only a picture). Bots' pictures and files are never looked at.
+    const pictures = attachments.filter((a) => /^image\/(jpeg|png|webp|gif)$/i.test(a.content_type ?? ''));
     // Phase 44: documents from an owner go to her library (or are read once, if the message says so).
+    // T199: pastes and videos (anyone's) and someone else's documents are read for this turn only.
     const docs: SharedDoc[] = [];
-    const files = (msg.attachments ?? []).filter((a) => !(a.content_type ?? '').startsWith('audio/') && !(a.content_type ?? '').startsWith('image/') && !(a.content_type ?? '').startsWith('video/'));
-    if (!text && !heard && !(files.length && isOwner) && !pictures.length) return;
+    const all = attachments.filter((a) => !(a.content_type ?? '').startsWith('audio/') && !(a.content_type ?? '').startsWith('image/'));
+    const files = isOwner ? all.filter((a) => !isPaste(a.filename, a.content_type) && !isVideo(a.content_type, a.filename)) : [];
+    const sharing = all.filter((a) => !files.includes(a));
+    if (!text && !heard && !all.length && !pictures.length) return;
     const nsfw = !isDm && (await this.#isNsfw(msg.channel_id));
     await this.#noteRoom(msg, nsfw).catch((err: Error) => console.warn(`discord room name: ${err.message}`));
     const conv = this.#conversation(msg, isOwnerDm, nsfw, ownerWork);
     const place: Place = isOwnerDm ? 'owner-dm' : ownerWork ? 'work-room' : 'room';
     let extra: TurnExtra = {};
     let pictureText = '';
-    if (pictures.length) {
+    let shared: Shared | undefined;
+    if (sharing.length) {
+      const lang = isOwner ? ownerLanguage(this.#app) : this.#otherLang(msg.author.id, msg.guild_id);
+      const shown = (msg.author.global_name || msg.author.username).replace(/[[\]]/g, '') || 'someone';
+      shared = await takeSharedFiles(this.#app, { who: isOwner ? 'owner' : 'person', name: shown, othersPhotos: isOwner || othersPhotosOn(this.#app, 'discord', msg.channel_id) }, sharing.map((a) => this.#chatFile(a)));
+      if (shared.blocked) return void (await this.send(msg.channel_id, MINOR_BLOCK_REPLY));
+      for (const l of shared.lines) await this.send(msg.channel_id, say(this.#app, lang, l));
+      if (shared.readOnce) extra = { ...extra, readOnce: shared.readOnce };
+    }
+    if (pictures.length || shared?.frames.length) {
       const lang = isOwner ? ownerLanguage(this.#app) : this.#otherLang(msg.author.id, msg.guild_id);
       const line = (t: string) => this.send(msg.channel_id, say(this.#app, lang, t));
       const who = isOwner ? 'owner' : 'person';
@@ -1315,6 +1371,8 @@ export class DiscordBridge {
             await this.send(msg.channel_id, isOwner ? this.#tr("I couldn't get that file: {error}", { error: (err as Error).message }) : say(this.#app, lang, en("I couldn't look at that picture right now.")));
           }
         }
+        // T199: pictures taken from a video (or a scanned page) come after the message's own pictures.
+        got.push(...(shared?.frames ?? []));
         if (got.length) {
           const shown = (msg.author.global_name || msg.author.username).replace(/[[\]]/g, '') || 'someone';
           const adult = adultModeOn(this.#app.settings.get()) && nsfw && (isOwner || fromOwner || partnerAllowed(exclusivityOf(this.#app.settings.get()), { platform: 'discord', id: msg.author.id }));
@@ -1322,13 +1380,13 @@ export class DiscordBridge {
           if (taken.blocked) return void (await this.send(msg.channel_id, taken.blocked.why === 'minor' ? taken.blocked.reply : say(this.#app, lang, taken.blocked.reply)));
           for (const r of taken.refused) await line(r);
           if (fit.length > MAX_PHOTOS_IN && (taken.images.length || taken.othersPhotos.length)) await line(FIRST_4_LINE);
-          extra = { ...(taken.images.length ? { images: taken.images } : {}), ...(taken.othersPhotos.length ? { othersPhotos: taken.othersPhotos } : {}), via: 'discord' };
+          extra = { ...extra, ...(taken.images.length ? { images: taken.images } : {}), ...(taken.othersPhotos.length ? { othersPhotos: taken.othersPhotos } : {}), via: 'discord' };
           // The sender's alt text is part of their message (others' only reaches her inside the fence).
           const alts = isOwner ? got.filter((g) => g.alt).map((g) => ` [image description: ${g.alt!.replace(/\s+/g, ' ').slice(0, 300)}]`).join('') : '';
           pictureText = `${alts}${taken.described}`;
         }
       }
-      if (!text && !heard && !(files.length && isOwner) && !extra.images && !extra.othersPhotos) return;
+      if (!text && !heard && !files.length && !shared?.said && !extra.images && !extra.othersPhotos) return;
     }
     if (files.length && isOwner) {
       for (const f of files.slice(0, 5)) {
@@ -1344,8 +1402,8 @@ export class DiscordBridge {
         }
       }
     }
-    if (!text && !heard && !docs.length && !extra.images && !extra.othersPhotos) return;
-    const said = (heard ? `🎤 ${heard}` : text || (docs.length ? `📄 ${docs.map((d) => d.name).join(', ')}` : extra.images || extra.othersPhotos ? '(photo)' : '')) + pictureText;
+    if (!text && !heard && !docs.length && !shared?.said && !extra.images && !extra.othersPhotos) return;
+    const said = (withShared(heard ? `🎤 ${heard}` : text, { said: shared?.said ?? '' }) || (docs.length ? `📄 ${docs.map((d) => d.name).join(', ')}` : extra.images || extra.othersPhotos ? '(photo)' : '')) + pictureText;
     // Bots are tagged as bots; a person can't pass as one by naming themselves "… (bot)".
     const shown = (msg.author.global_name || msg.author.username).replace(/\s*\(bot\)\s*$/i, '').replace(/[[\]]/g, '') || msg.author.username;
     const name = isBot ? `${shown} (bot)` : shown;

@@ -17,7 +17,8 @@ import { appLanguage, en, errorText, reasonText, tr } from '../i18n.ts';
 import { passBridgeFilesToCall } from '../live-files.ts';
 import type { AppContext, ChatEvent } from '../chat.ts';
 import type { HubEvent } from '../events.ts';
-import { disclosureText } from '../safety.ts';
+import { disclosureText, MINOR_BLOCK_REPLY } from '../safety.ts';
+import { isPaste, RecentFiles, takeSharedFiles, withShared, type ChatFile, type Shared } from './chat-files.ts';
 import { speechOf } from '../speech.ts';
 import { isSafetyText, paceLikeTyping, typedParts, typingPaced } from './pace.ts';
 import { identityOf } from '../persona.ts';
@@ -37,7 +38,7 @@ import { PRIO_FILE, PRIO_REPLY, RateLimited, realClock, SendQueue, type Clock } 
 import { readFileSync } from 'node:fs';
 import { adultModeOn } from '../settings.ts';
 import { exclusivityOf, partnerAllowed } from '../exclusivity.ts';
-import { answerLinkedRoom, DOCS_OWNER_ONLY_LINE, linkedChatGone, linkedElsewhere, linkedPersonChanged, linkedRoom, roomCalled } from './group-room.ts';
+import { answerLinkedRoom, linkedChatGone, linkedElsewhere, linkedPersonChanged, linkedRoom, roomCalled } from './group-room.ts';
 import { botVaultOf, TOKEN_TAKEN_START, tokenTakenBefore } from './own-bots.ts';
 import { firstDelivery } from './inbound-once.ts';
 import { turnTimer, type TurnTimer, type TurnTimings } from './turn-timing.ts';
@@ -78,6 +79,8 @@ export interface TurnExtra {
   planFirst?: true;
   planGo?: true;
   planChat?: true;
+  /** T199: a shared file's text for this turn only (never stored), src/bridges/chat-files.ts. */
+  readOnce?: string;
 }
 
 export const DEFAULT_TELEGRAM: TelegramSettings = { enabled: false, allowOthers: false, mirror: true, ownerUserIds: [], ownerWorkInGroups: false, nsfwChatIds: [], answerName: false, answerEveryone: false };
@@ -101,6 +104,9 @@ interface TgUser {
   /** getMe: true when the bot's privacy mode is off (it sees every group message). */
   can_read_all_group_messages?: boolean;
 }
+/** T199: a file of a message (a document or a video), not downloaded yet. */
+type TgFile = { file_id: string; file_size?: number; file_name?: string; mime_type?: string; duration?: number };
+type TgShared = TgFile & { video?: true };
 interface TgMessage {
   message_id: number;
   chat: { id: number; type: 'private' | 'group' | 'supergroup' | 'channel'; title?: string };
@@ -115,11 +121,13 @@ interface TgMessage {
   media_group_id?: string;
   /** Phase 44: a file (PDF, Word…) the owner sends goes to her library. */
   document?: { file_id: string; file_name?: string; mime_type?: string; file_size?: number };
-  reply_to_message?: { message_id?: number; from?: TgUser };
+  reply_to_message?: { message_id?: number; from?: TgUser; document?: TgFile; video?: TgFile; video_note?: TgFile };
   entities?: { type: string; offset: number; length: number }[];
   /** Phase 110: when it was sent (Unix seconds). */
   date?: number;
-  video?: unknown;
+  /** T199: a video, and a round video message. */
+  video?: TgFile;
+  video_note?: TgFile;
   sticker?: { emoji?: string };
   /** C24: people added to or leaving the group (a service message). */
   new_chat_members?: TgUser[];
@@ -133,6 +141,15 @@ interface TgUpdate {
   /** Phase 110: her own membership changed (removed from a group: keep-up stops there). */
   my_chat_member?: { chat: { id: number; type: string }; new_chat_member?: { status?: string } };
   callback_query?: { id: string; from: TgUser; data?: string; message?: TgMessage };
+}
+
+/** T199: a message's files that aren't pictures (documents, videos, round video messages). */
+function filesOf(m: Pick<TgMessage, 'document' | 'video' | 'video_note'>): TgShared[] {
+  const out: TgShared[] = [];
+  if (m.document && !/^image\/(jpeg|png|webp|gif)$/i.test(m.document.mime_type ?? '')) out.push(/^video\//i.test(m.document.mime_type ?? '') ? { ...m.document, video: true } : m.document);
+  if (m.video) out.push({ ...m.video, video: true });
+  if (m.video_note) out.push({ ...m.video_note, file_name: 'video-message.mp4', mime_type: 'video/mp4', video: true });
+  return out;
 }
 
 export function telegramSettings(app: AppContext): TelegramSettings {
@@ -171,6 +188,8 @@ export class TelegramBridge {
   lastTimings: TurnTimings | undefined;
   #unsubscribe: (() => void) | undefined;
   readonly #toldNo = new Set<number>();
+  /** T199: a person's files from their last message in a group, for the message that then calls her. */
+  readonly #recent = new RecentFiles<TgShared>();
   // Phase 116 (BR2 B5): one turn per conversation at a time, through the server's one queue
   // (src/pending.ts), shared with the web app, Discord and plugin bridges.
   /** Phase 107: the bridge's own Stop for turns it runs without the server's tracking (tests, bare apps). */
@@ -568,6 +587,8 @@ export class TelegramBridge {
       return;
     }
     if (!msg?.from || msg.from.is_bot) return;
+    // T199: a person's files, kept (ids only) for the next message of theirs that calls her.
+    if (msg.chat.type !== 'private' && filesOf(msg).length) this.#recent.note(String(msg.chat.id), String(msg.from.id), filesOf(msg));
     const text = (msg.text ?? msg.caption ?? '').trim();
     const isPrivate = msg.chat.type === 'private';
 
@@ -658,26 +679,37 @@ export class TelegramBridge {
       }
     }
     // Phase 44: documents from an owner go to her library (or are read once, if the caption says so).
+    // T199: videos (anyone's) and someone else's documents are read for this turn only (src/bridges/chat-files.ts).
     const docs: SharedDoc[] = [];
-    if (msg.document) {
-      if (!isOwner) return void (await this.send(msg.chat.id, say(this.#app, askerLanguage(msg.from.language_code), DOCS_OWNER_ONLY_LINE)));
+    const files = this.#filesFor(msg, Boolean(text || heard));
+    const libraryFiles = isOwner ? files.filter((f) => !f.video && !isPaste(f.file_name, f.mime_type)) : [];
+    const sharing = files.filter((f) => !libraryFiles.includes(f));
+    for (const f of libraryFiles) {
       try {
-        const bytes = await this.#download(msg.document);
-        const r = await takeChatDocument(this.#app, this.#conversation(msg, isOwnerChat, ownerWork), { name: msg.document.file_name ?? 'document', bytes }, text);
+        const bytes = await this.#download(f);
+        const r = await takeChatDocument(this.#app, this.#conversation(msg, isOwnerChat, ownerWork), { name: f.file_name ?? 'document', bytes }, text);
         if (r.problem) return void (await this.send(msg.chat.id, r.problem));
         docs.push(r.doc!);
       } catch (err) {
         return void (await this.send(msg.chat.id, this.#tr("I couldn't get that file: {error}", { error: (err as Error).message })));
       }
     }
-    if (!text && !heard && !docs.length) return;
+    if (!text && !heard && !docs.length && !sharing.length) return;
 
     const conv = this.#conversation(msg, isOwnerChat, ownerWork);
     const from = msg.from.first_name || msg.from.username || 'someone';
-    const said = heard ? `🎤 ${heard}` : text || (docs.length ? `📄 ${docs[0].name}` : '');
+    let extra: TurnExtra = {};
+    let shared: Shared | undefined;
+    if (sharing.length) {
+      const got = await this.#shared(msg, conv, sharing, { isOwner, place, fromOwner });
+      if (!got) return;
+      ({ shared, extra } = got);
+    }
+    const said = withShared(heard ? `🎤 ${heard}` : text, { said: shared?.said ?? '' }) || (docs.length ? `📄 ${docs[0].name}` : extra.images || extra.othersPhotos ? '(photo)' : '');
+    if (!said) return;
     const content = isPrivate ? said.replace(/^\/start\b\s*/, '') || 'Hi!' : `[${from}]: ${said}`;
     const replyWithVoice = speechOf(this.#app).replyWithVoice(Boolean(heard));
-    const said2 = await this.#enqueue(msg, conv, content, isOwner, replyWithVoice, docs, place, fromOwner, {}, o.queued === true);
+    const said2 = await this.#enqueue(msg, conv, content, isOwner, replyWithVoice, docs, place, fromOwner, extra, o.queued === true);
     if (said2) await this.send(msg.chat.id, said2);
   }
 
@@ -808,26 +840,27 @@ export class TelegramBridge {
     }
     // Her bot's @name is how the room was called, not part of the message (Telegram usernames are letters, digits and _).
     const bot = this.#bot?.username && /^\w+$/.test(this.#bot.username) ? this.#bot.username : '';
-    // T78: documents: the owner's go to each member's own library; someone else's are refused (as in a private chat).
+    // T78: documents: the owner's go to each member's own library. T199: videos (anyone's) and someone
+    // else's documents are read for this round only (src/bridges/chat-files.ts).
     const docs: { name: string; bytes: Buffer }[] = [];
-    if (msg.document && !imageDoc) {
-      if (!fromOwner) await this.send(chatId, say(app, lang, DOCS_OWNER_ONLY_LINE));
-      else {
-        try {
-          if ((msg.document.file_size ?? 0) > MAX_DOC_BYTES) throw new Error(`it's over ${MAX_DOC_BYTES / 1024 / 1024} MB`);
-          docs.push({ name: msg.document.file_name ?? 'document', bytes: await this.#download(msg.document) });
-        } catch (err) {
-          await this.send(chatId, this.#tr("I couldn't get that file: {error}", { error: (err as Error).message }));
-        }
+    const files = imageDoc ? [] : this.#filesFor(msg, Boolean(text || heard));
+    const libraryFiles = fromOwner ? files.filter((f) => !f.video && !isPaste(f.file_name, f.mime_type)) : [];
+    const shared = files.filter((f) => !libraryFiles.includes(f)).map((f) => this.#chatFile(f));
+    for (const f of libraryFiles) {
+      try {
+        if ((f.file_size ?? 0) > MAX_DOC_BYTES) throw new Error(`it's over ${MAX_DOC_BYTES / 1024 / 1024} MB`);
+        docs.push({ name: f.file_name ?? 'document', bytes: await this.#download(f) });
+      } catch (err) {
+        await this.send(chatId, this.#tr("I couldn't get that file: {error}", { error: (err as Error).message }));
       }
     }
     const said = heard ? `🎤 ${heard}` : (bot ? text.replace(new RegExp(`@${bot}(?!\\w)`, 'gi'), '') : text).trim();
-    if (!said && !photos.length && !docs.length) return;
+    if (!said && !photos.length && !docs.length && !shared.length) return;
     const from = msg.from?.first_name || msg.from?.username || 'someone';
     // T192: a voice note to the room is answered with voice notes, each companion in her own voice, where
     // this bot's voice notes are on (her Settings → Voice: answer voice notes with voice); else as text.
     const voiceBack = Boolean(heard) && speechOf(app).replyWithVoice(true);
-    const round = answerLinkedRoom(app, room, { bridge: 'telegram', key, where: `the Telegram group "${msg.chat.title ?? 'group'}"`, adult, author: { id: String(msg.from?.id ?? ''), name: from, owner: fromOwner }, text: said, photos, ...(docs.length ? { docs } : {}) }, {
+    const round = answerLinkedRoom(app, room, { bridge: 'telegram', key, where: `the Telegram group "${msg.chat.title ?? 'group'}"`, adult, author: { id: String(msg.from?.id ?? ''), name: from, owner: fromOwner }, text: said, photos, ...(docs.length ? { docs } : {}), ...(shared.length ? { shared } : {}) }, {
       post: async (line, speaker, as) => {
         if (voiceBack && speaker && as && as.said.length <= 1200 && !as.said.includes('```')) {
           void this.#call('sendChatAction', { chat_id: chatId, action: 'record_voice' }).catch(() => undefined);
@@ -983,6 +1016,62 @@ export class TelegramBridge {
   }
 
   /** Downloads a file the owner sent (Telegram lets bots download up to 20 MB). */
+  /**
+   * T199: the files a message brings (documents that aren't pictures, videos): its own, else (when it
+   * asks something) those of the message it replies to or of the same person's message just before
+   * it in a group (15 minutes). Only the same person's files are taken this way.
+   */
+  #filesFor(msg: TgMessage, asks: boolean): TgShared[] {
+    const own = filesOf(msg);
+    const group = msg.chat.type !== 'private';
+    if (own.length || !asks || !msg.from) {
+      if (group && msg.from) this.#recent.clear(String(msg.chat.id), String(msg.from.id));
+      return own;
+    }
+    const ref = msg.reply_to_message;
+    const theirs = ref && ref.from?.id === msg.from.id ? filesOf(ref) : [];
+    if (theirs.length || !group) {
+      if (group) this.#recent.clear(String(msg.chat.id), String(msg.from.id));
+      return theirs;
+    }
+    return this.#recent.take(String(msg.chat.id), String(msg.from.id));
+  }
+
+  /** T199: a file, downloaded when it is used. */
+  #chatFile(f: TgShared): ChatFile {
+    return { name: (f.file_name ?? (f.video ? 'video.mp4' : 'file')).slice(0, 120), ...(f.mime_type ? { mime: f.mime_type } : f.video ? { mime: 'video/mp4' } : {}), ...(f.file_size !== undefined ? { size: f.file_size } : {}), get: () => this.#download(f) };
+  }
+
+  /**
+   * T199: videos and someone else's documents for one turn: the text for this turn only, and pictures
+   * from videos through the usual photo path. Undefined: nothing goes on (a line was said).
+   */
+  async #shared(msg: TgMessage, conv: Conversation, files: TgShared[], c: { isOwner: boolean; place: Place; fromOwner: boolean }): Promise<{ shared: Shared; extra: TurnExtra } | undefined> {
+    const app = this.#app;
+    const chatId = msg.chat.id;
+    const key = String(chatId);
+    const lang = c.fromOwner ? ownerLanguage(app) : askerLanguage(msg.from?.language_code);
+    const line = (t: string) => this.send(chatId, say(app, lang, t));
+    const from = msg.from?.first_name || msg.from?.username || 'someone';
+    const who = c.isOwner ? 'owner' : 'person';
+    let shared = await takeSharedFiles(app, { who, name: from, othersPhotos: c.isOwner || othersPhotosOn(app, 'telegram', key) }, files.map((f) => this.#chatFile(f)));
+    if (shared.blocked) return void (await this.send(chatId, MINOR_BLOCK_REPLY));
+    for (const l of shared.lines) await line(l);
+    let extra: TurnExtra = { via: 'telegram', ...(shared.readOnce ? { readOnce: shared.readOnce } : {}) };
+    if (shared.frames.length) {
+      if (photoQuotaHit(app, 'telegram', key, who, c.place)) await line(QUOTA_LINE);
+      else {
+        const adult = adultModeOn(app.settings.get()) && (conv.channel.endsWith('-nsfw') || c.place === 'partner-dm') && (c.isOwner || c.fromOwner || (msg.from !== undefined && partnerAllowed(exclusivityOf(app.settings.get()), { platform: 'telegram', id: String(msg.from.id) })));
+        const taken = await takeIncoming(app, conv, { bridge: 'telegram', chatKey: key, who, name: from, place: c.place, adult }, shared.frames);
+        if (taken.blocked) return void (await this.send(chatId, taken.blocked.why === 'minor' ? taken.blocked.reply : say(app, lang, taken.blocked.reply)));
+        for (const r of taken.refused) await line(r);
+        extra = { ...extra, ...(taken.images.length ? { images: taken.images } : {}), ...(taken.othersPhotos.length ? { othersPhotos: taken.othersPhotos } : {}) };
+        if (taken.described) shared = { ...shared, said: `${shared.said}${taken.described}` };
+      }
+    }
+    return { shared, extra };
+  }
+
   async #download(f: { file_id: string; file_size?: number }): Promise<Buffer> {
     if ((f.file_size ?? 0) > MAX_NOTE_BYTES) throw new Error('Telegram only lets me download files up to 20 MB. Add it on the Library page instead.');
     const file = await this.#call<{ file_path?: string }>('getFile', { file_id: f.file_id });

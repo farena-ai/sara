@@ -219,6 +219,8 @@ interface TurnExtra {
   via: string;
   /** Phase 117 part B (§5.10): the message carries someone else's words (a forwarded mail): every tool asks first. */
   untrusted?: boolean;
+  /** T199: someone else's file, read for this turn only (never stored), src/bridges/chat-files.ts. */
+  readOnce?: string;
 }
 interface BridgeTurn {
   bridge: string;
@@ -2044,6 +2046,7 @@ export class PluginManager {
     // Phase 115: the files it named (assembled from its bridge.file chunks).
     const extra: TurnExtra = { via: channel };
     let described = '';
+    let sharedSaid = '';
     if (fileIds.length) {
       if (!run.bridge?.files) return deny('it sent files without the bridgeFiles permission');
       const got = fileIds.map((id) => {
@@ -2089,17 +2092,43 @@ export class PluginManager {
         }
       }
       if (docs.length) {
-        if (!owner) sendLine("I only keep documents for the person who runs me.");
-        else {
+        // T199: the owner's documents go to the library; videos (anyone's) and someone else's documents
+        // are read for this turn only (src/bridges/chat-files.ts).
+        const files = await import('../bridges/chat-files.ts');
+        const lib = owner ? docs.filter((d) => !files.isVideo(d.mime, d.name)) : [];
+        const rest = docs.filter((d) => !lib.includes(d));
+        if (lib.length) {
           const { takeChatDocument } = await import('../library/intake.ts');
-          for (const d of docs) {
+          for (const d of lib) {
             const r = await takeChatDocument(a.app, conv, { name: d.name, bytes: d.bytes }, text);
             if (r.problem) sendLine(r.problem);
             else (extra.docs ??= []).push(r.doc!);
           }
         }
+        if (rest.length) {
+          const s = await files.takeSharedFiles(a.app, { who: owner ? 'owner' : 'person', name: from, othersPhotos: owner || media.othersPhotosOn(a.app, channel, chatId) }, rest.map((d) => ({ name: d.name, ...(d.mime ? { mime: d.mime } : {}), size: d.bytes.length, get: async () => d.bytes })));
+          if (s.blocked) {
+            const { MINOR_BLOCK_REPLY } = await import('../safety.ts');
+            run.proc.send({ v: 1, type: 'bridge.send', bridge, chatId, text: MINOR_BLOCK_REPLY });
+            return { ok: true, blocked: 'minor' };
+          }
+          for (const l of s.lines) sendLine(l);
+          if (s.frames.length) {
+            const taken = await media.takeIncoming(a.app, conv, { bridge: channel, chatKey: chatId, who: owner ? 'owner' : 'person', name: from, place, adult: false }, s.frames);
+            if (taken.blocked) {
+              run.proc.send({ v: 1, type: 'bridge.send', bridge, chatId, text: taken.blocked.why === 'minor' ? taken.blocked.reply : say(a.app, lang, taken.blocked.reply) });
+              return { ok: true, blocked: taken.blocked.why };
+            }
+            for (const r of taken.refused) sendLine(r);
+            if (taken.images.length) extra.images = [...(extra.images ?? []), ...taken.images];
+            if (taken.othersPhotos.length) extra.othersPhotos = [...(extra.othersPhotos ?? []), ...taken.othersPhotos];
+            described += taken.described;
+          }
+          if (s.readOnce) extra.readOnce = s.readOnce;
+          sharedSaid = s.said;
+        }
       }
-      if (!text && !extra.images && !extra.othersPhotos && !extra.docs) return { ok: true, conversation: conv.id, files: 0 };
+      if (!text && !sharedSaid && !extra.images && !extra.othersPhotos && !extra.docs) return { ok: true, conversation: conv.id, files: 0 };
     }
     // Phase 117 part B (§5.10): someone else's words inside the mail (a forwarded message, quoted
     // history) are fenced as data, with one note, and every tool asks first in this turn.
@@ -2108,7 +2137,7 @@ export class PluginManager {
     if (forwarded || msg.untrusted === true) extra.untrusted = true;
     // Phase 122 part 3 (BRIDGES4 §4.3): a message the plugin caught up on after downtime (`caughtUp`, iMessage) too.
     const late = (feats?.window || msg.caughtUp === true) && age > LATE_SORRY_MS ? `[This message was sent ${Math.round(age / 3600_000)} hours ago while I was offline; start the answer with "Sorry, I was offline."]\n` : '';
-    const content = roomLine(`${late}${text || (extra.docs?.length ? `📄 ${extra.docs.map((d) => d.name).join(', ')}` : forwarded ? '(forwarded)' : '(photo)')}${described}${fwdBlock}`);
+    const content = roomLine(`${late}${[text, sharedSaid].filter(Boolean).join('\n') || (extra.docs?.length ? `📄 ${extra.docs.map((d) => d.name).join(', ')}` : forwarded ? '(forwarded)' : '(photo)')}${described}${fwdBlock}`);
     const replyTo = typeof msg.replyTo === 'string' && msg.replyTo.length <= 120 ? msg.replyTo : undefined;
     return this.#bridgeTake(a, run, { bridge, chatId, conv, owner, content, extra, lang, place, ...(messageId ? { messageId } : {}), ...(replyTo ? { replyTo } : {}), ...(thread ? { thread } : {}) });
   }

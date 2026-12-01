@@ -1430,6 +1430,11 @@ export interface TurnOptions {
    * read-only tools still run.
    */
   outsideContent?: boolean;
+  /**
+   * T199: text that rides on this message for this turn only and is never stored: the text of a
+   * file someone else shared in a chat app (fenced as their words), notes on what couldn't be read.
+   */
+  readOnce?: string;
   /** Phase 44: documents shared with this message (kept in her library or read once here). */
   docs?: import('./library/intake.ts').SharedDoc[];
   /**
