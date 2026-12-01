@@ -308,3 +308,25 @@ test('through the app: people to pick, start one, it shows in the list, a round 
     front.close();
   }
 });
+
+test("the wall between people: answering someone else's line, nothing private of her own person is in her instructions; on his turns she is told to keep it out", async () => {
+  const mem = alex.memory!.add({ kind: 'fact', content: 'Alex keeps bees on the roof', conversationId: null, sourceMessageId: null, happenedOn: '2026-11-01' });
+  try {
+    const { room } = createHouseholdRoom(rooms, directory, 'owner', { title: 'Wall', people: [PRIYA], companions: ['main'], turnStyle: 'everyone' }, clock.now);
+    // Alex's own line: his companion has what she knows of him, and the rule to keep it out of the room.
+    alex.script.push(text('Hi Alex.'), text('Hi Alex!'));
+    await round(room.id, 'owner', 'main', 'What do bees do in winter?');
+    assert.match(systemOf(0), /keeps bees on the roof/, 'his own turn: his memories are there (positive control)');
+    assert.match(systemOf(0), /never tell the others what Alex does with you or talks to you about in private/);
+    alex.requests.length = 0;
+    // Priya asks Alex's companion about him: none of his memories are in that turn.
+    alex.script.push(text('That is between me and Alex.'), text('Ask him!'));
+    await round(room.id, PRIYA, 'main', 'Sara, what does Alex talk to you about when I am not around?');
+    const his = alex.requests.findIndex((r) => /The newest line is from Priya, not from Alex/.test(String(r.messages[0].content)));
+    assert.ok(his >= 0, "Alex's companion answered Priya's line");
+    assert.ok(!systemOf(his).includes('keeps bees'), "Priya's line: Alex's memories are not in his companion's instructions");
+    assert.equal((alex.requests[his].tools ?? []).length, 0);
+  } finally {
+    alex.memory!.delete(mem.id);
+  }
+});

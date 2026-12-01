@@ -24331,11 +24331,6 @@
 "Untick a subscription to take its ring out of the top bar; the others stay. Every signed-in subscription shows until you change this here.": "Togli la spunta a un abbonamento per togliere il suo anello dalla barra in alto; gli altri restano. Ogni abbonamento collegato si vede finché non lo cambi qui.",
 "A small ring for each signed-in subscription (ChatGPT, Claude, Grok, Ollama Cloud). Numbers come from replies she already gets, never an extra model call; until then the ring is gray and links to the provider's usage page.": "Un piccolo anello per ogni abbonamento collegato (ChatGPT, Claude, Grok, Ollama Cloud). I numeri arrivano dalle risposte che riceve già, mai da una chiamata in più al modello; fino ad allora l'anello è grigio e porta alla pagina di utilizzo.",
 "The meters to hide are a list of provider ids.": "Gli indicatori da nascondere sono un elenco di id dei provider.",
-  "A meter for every subscription, stocks in dollars": "Un indicatore per ogni abbonamento, azioni in dollari",
-  "The stocks ticker can show each price's change as a percent (as before), in dollars or both, like +1.23 (+0.85%).": "Il ticker delle azioni può mostrare la variazione di ogni prezzo in percentuale (come prima), in dollari o entrambe, come +1.23 (+0.85%).",
-  "Every signed-in subscription (ChatGPT plan, Claude, Grok, Ollama Cloud) now has its meter in the top bar from the start.": "Ogni abbonamento collegato (piano ChatGPT, Claude, Grok, Ollama Cloud) ha ora il suo indicatore nella barra in alto fin dall’inizio.",
-  "Settings → Models & usage → Subscriptions → \"Show in the top bar\": one checkbox per signed-in subscription, all on until you change them.": "Impostazioni → Modelli e utilizzo → Abbonamenti → «Mostra nella barra in alto»: una casella per ogni abbonamento collegato, tutte attive finché non le cambi.",
-  "Each reply writes one line to the server log (the first time, and again when it changes) naming the usage fields it carried, never their values or any token.": "Ogni risposta scrive una riga nel log del server (la prima volta e di nuovo quando cambia) con i nomi dei campi di utilizzo che conteneva, mai i loro valori né alcun token.",
   "A meter for every subscription": "Un indicatore per ogni abbonamento",
   "Sign in to the subscriptions you use, then look at the top bar.": "Accedi agli abbonamenti che usi, poi guarda la barra in alto.",
   "Open Settings, Models & usage, Subscriptions and untick one under Show in the top bar.": "Apri Impostazioni, Modelli e utilizzo, Abbonamenti e togli la spunta a uno sotto Mostra nella barra in alto.",
@@ -25215,5 +25210,7 @@
   "Then write her name and ask her to review it.": "Poi scrivi il nome e chiedi di rivederlo.",
   "She answers about what the PDF says, and it does not appear in her Library.": "La risposta parla di ciò che dice il PDF, e non compare nella Biblioteca.",
   "Files posted earlier in the chat": "File pubblicati prima nella chat",
-  "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.": "Chiedere di un file che qualcuno ha pubblicato prima in un canale Discord (\"leggi il PDF che ha pubblicato Scott\") funziona: viene trovato tra i messaggi recenti del canale."
+  "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.": "Chiedere di un file che qualcuno ha pubblicato prima in un canale Discord (\"leggi il PDF che ha pubblicato Scott\") funziona: viene trovato tra i messaggi recenti del canale.",
+  "A clear wall between people in group chats": "Un muro chiaro tra le persone nelle chat di gruppo",
+  "A companion answering someone else in a group chat no longer has her own person's memories, plans or relationship in mind.": "Rispondendo a qualcun altro in una chat di gruppo, una compagnia non ha più in mente i ricordi, i piani né la relazione della propria persona."
 }

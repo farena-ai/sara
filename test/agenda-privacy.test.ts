@@ -13,6 +13,8 @@ test('agenda privacy: his reminders never reach her instructions in a work room 
   const line = chat.split('\n').find((l) => /^\s*agenda: /.test(l));
   assert.ok(line, 'the agenda line exists');
   assert.match(line, /!isWorkChannel\(conv\.channel\)/, 'left out of work rooms');
-  assert.match(line, /!conv\.partner/, 'left out of partner turns');
+  // T201: `priv` is false for partner turns and for someone else's line in a group chat with other people.
+  assert.match(line, /!conv\.partner|&& priv &&/, 'left out of partner turns');
+  if (!/!conv\.partner/.test(line)) assert.match(chat, /const priv = !conv\.partner && !othersLine;/, 'priv still leaves partner turns out');
   assert.match(line, /!opts\.outside/, 'still left out of outside apps');
 });

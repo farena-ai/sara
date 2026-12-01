@@ -108,6 +108,11 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## A clear wall between people in group chats, in 3.73
+
+In a group chat with other people, a companion answering someone else has nothing private of her own person in mind,
+so no one can ask her what her person does with her.
+
 ## Files posted earlier in the chat, in 3.72
 
 Ask her about a file someone posted earlier in a Discord channel ("read the PDF Scott posted") and she finds it and

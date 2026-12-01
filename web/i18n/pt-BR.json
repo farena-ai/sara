@@ -24325,11 +24325,6 @@
 "Untick a subscription to take its ring out of the top bar; the others stay. Every signed-in subscription shows until you change this here.": "Desmarque uma assinatura para tirar o anel dela da barra superior; as outras ficam. Toda assinatura conectada aparece até você mudar isso aqui.",
 "A small ring for each signed-in subscription (ChatGPT, Claude, Grok, Ollama Cloud). Numbers come from replies she already gets, never an extra model call; until then the ring is gray and links to the provider's usage page.": "Um pequeno anel para cada assinatura conectada (ChatGPT, Claude, Grok, Ollama Cloud). Os números vêm de respostas que ela já recebe, nunca de uma chamada extra ao modelo; até lá o anel fica cinza e leva à página de uso.",
 "The meters to hide are a list of provider ids.": "Os medidores a ocultar são uma lista de ids de provedor.",
-  "A meter for every subscription, stocks in dollars": "Um medidor para cada assinatura, ações em dólares",
-  "The stocks ticker can show each price's change as a percent (as before), in dollars or both, like +1.23 (+0.85%).": "O ticker de ações pode mostrar a variação de cada preço em porcentagem (como antes), em dólares ou ambos, como +1.23 (+0.85%).",
-  "Every signed-in subscription (ChatGPT plan, Claude, Grok, Ollama Cloud) now has its meter in the top bar from the start.": "Cada assinatura conectada (plano do ChatGPT, Claude, Grok, Ollama Cloud) agora tem seu medidor na barra superior desde o início.",
-  "Settings → Models & usage → Subscriptions → \"Show in the top bar\": one checkbox per signed-in subscription, all on until you change them.": "Configurações → Modelos e uso → Assinaturas → \"Mostrar na barra superior\": uma caixa por assinatura conectada, todas ligadas até você mudar.",
-  "Each reply writes one line to the server log (the first time, and again when it changes) naming the usage fields it carried, never their values or any token.": "Cada resposta escreve uma linha no log do servidor (na primeira vez e de novo quando muda) com os nomes dos campos de uso que trouxe, nunca os valores nem qualquer token.",
   "A meter for every subscription": "Um medidor para cada assinatura",
   "Sign in to the subscriptions you use, then look at the top bar.": "Entre nas assinaturas que você usa e olhe a barra superior.",
   "Open Settings, Models & usage, Subscriptions and untick one under Show in the top bar.": "Abra Configurações, Modelos e uso, Assinaturas e desmarque uma em Mostrar na barra superior.",
@@ -25209,5 +25204,7 @@
   "Then write her name and ask her to review it.": "Depois escreva o nome e peça para revisar.",
   "She answers about what the PDF says, and it does not appear in her Library.": "A resposta fala do que o PDF diz, e ele não aparece na Biblioteca.",
   "Files posted earlier in the chat": "Arquivos postados antes no chat",
-  "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.": "Perguntar por um arquivo que alguém postou antes num canal do Discord (\"leia o PDF que o Scott postou\") funciona: ele é encontrado nas mensagens recentes do canal."
+  "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.": "Perguntar por um arquivo que alguém postou antes num canal do Discord (\"leia o PDF que o Scott postou\") funciona: ele é encontrado nas mensagens recentes do canal.",
+  "A clear wall between people in group chats": "Um muro claro entre pessoas nos chats em grupo",
+  "A companion answering someone else in a group chat no longer has her own person's memories, plans or relationship in mind.": "Ao responder a outra pessoa num chat em grupo, uma companhia não tem mais em mente as memórias, os planos nem a relação da própria pessoa."
 }

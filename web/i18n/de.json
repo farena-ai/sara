@@ -24332,11 +24332,6 @@
 "Untick a subscription to take its ring out of the top bar; the others stay. Every signed-in subscription shows until you change this here.": "Ein Abo abwählen nimmt seinen Ring aus der oberen Leiste; die anderen bleiben. Jedes angemeldete Abo wird gezeigt, bis du das hier änderst.",
 "A small ring for each signed-in subscription (ChatGPT, Claude, Grok, Ollama Cloud). Numbers come from replies she already gets, never an extra model call; until then the ring is gray and links to the provider's usage page.": "Ein kleiner Ring für jedes angemeldete Abo (ChatGPT, Claude, Grok, Ollama Cloud). Die Zahlen kommen aus Antworten, die Sara ohnehin bekommt, nie aus einem zusätzlichen Modellaufruf; bis dahin ist der Ring grau und verlinkt die Nutzungsseite.",
 "The meters to hide are a list of provider ids.": "Die auszublendenden Anzeigen sind eine Liste von Anbieter-IDs.",
-  "A meter for every subscription, stocks in dollars": "Eine Anzeige für jedes Abo, Aktien in Dollar",
-  "The stocks ticker can show each price's change as a percent (as before), in dollars or both, like +1.23 (+0.85%).": "Der Aktien-Ticker kann die Änderung jedes Kurses in Prozent (wie bisher), in Dollar oder beidem zeigen, etwa +1.23 (+0.85%).",
-  "Every signed-in subscription (ChatGPT plan, Claude, Grok, Ollama Cloud) now has its meter in the top bar from the start.": "Jedes angemeldete Abo (ChatGPT-Plan, Claude, Grok, Ollama Cloud) hat jetzt von Anfang an seine Anzeige in der oberen Leiste.",
-  "Settings → Models & usage → Subscriptions → \"Show in the top bar\": one checkbox per signed-in subscription, all on until you change them.": "Einstellungen → Modelle & Nutzung → Abos → „In der oberen Leiste zeigen“: ein Kästchen pro angemeldetem Abo, alle an, bis du sie änderst.",
-  "Each reply writes one line to the server log (the first time, and again when it changes) naming the usage fields it carried, never their values or any token.": "Jede Antwort schreibt eine Zeile ins Server-Protokoll (beim ersten Mal und wieder, wenn sie sich ändert) mit den Namen der Nutzungsfelder, die sie enthielt, nie deren Werte oder einen Token.",
   "A meter for every subscription": "Eine Anzeige für jedes Abo",
   "Sign in to the subscriptions you use, then look at the top bar.": "Melde dich bei den Abos an, die du nutzt, und schau auf die obere Leiste.",
   "Open Settings, Models & usage, Subscriptions and untick one under Show in the top bar.": "Öffne Einstellungen, Modelle & Nutzung, Abos und entferne bei einem den Haken unter In der oberen Leiste zeigen.",
@@ -25216,5 +25211,7 @@
   "Then write her name and ask her to review it.": "Schreib dann den Namen und bitte darum, es durchzusehen.",
   "She answers about what the PDF says, and it does not appear in her Library.": "Die Antwort geht auf den Inhalt des PDFs ein, und es erscheint nicht in der Bibliothek.",
   "Files posted earlier in the chat": "Früher im Chat gepostete Dateien",
-  "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.": "Nach einer Datei zu fragen, die jemand früher in einem Discord-Kanal gepostet hat („lies das PDF, das Scott gepostet hat“), funktioniert: Sie wird in den letzten Nachrichten des Kanals gefunden."
+  "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.": "Nach einer Datei zu fragen, die jemand früher in einem Discord-Kanal gepostet hat („lies das PDF, das Scott gepostet hat“), funktioniert: Sie wird in den letzten Nachrichten des Kanals gefunden.",
+  "A clear wall between people in group chats": "Eine klare Wand zwischen Menschen in Gruppenchats",
+  "A companion answering someone else in a group chat no longer has her own person's memories, plans or relationship in mind.": "Wer als Begleitung in einem Gruppenchat jemand anderem antwortet, hat die Erinnerungen, Pläne und die Beziehung der eigenen Person nicht mehr im Kopf."
 }

@@ -2,6 +2,18 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.73.0",
+   "date": "2026-12-01",
+   "title": "A clear wall between people in group chats",
+   "items": [
+    {
+     "id": "3-73-0-a-companion-answering-someone-else",
+     "kind": "fixed",
+     "text": "A companion answering someone else in a group chat no longer has her own person's memories, plans or relationship in mind."
+    }
+   ]
+  },
+  {
    "version": "3.72.0",
    "date": "2026-12-01",
    "title": "Files posted earlier in the chat",
@@ -271,39 +283,6 @@
      "id": "3-66-0-hot-reload-works-in-app",
      "kind": "new",
      "text": "Hot reload works in app previews: the dev server's live connection (Vite, Next.js, webpack) passes through the preview."
-    }
-   ]
-  },
-  {
-   "version": "3.65.0",
-   "date": "2026-11-30",
-   "title": "A meter for every subscription, stocks in dollars",
-   "items": [
-    {
-     "id": "3-65-0-the-stocks-ticker-can-show",
-     "kind": "new",
-     "text": "The stocks ticker can show each price's change as a percent (as before), in dollars or both, like +1.23 (+0.85%).",
-     "try": [
-      "stocks-dollars"
-     ]
-    },
-    {
-     "id": "3-65-0-every-signed-in-subscription-chatgpt-pla",
-     "kind": "new",
-     "text": "Every signed-in subscription (ChatGPT plan, Claude, Grok, Ollama Cloud) now has its meter in the top bar from the start.",
-     "try": [
-      "quota-every"
-     ]
-    },
-    {
-     "id": "3-65-0-settings-models-usage-subscriptions-show",
-     "kind": "new",
-     "text": "Settings → Models & usage → Subscriptions → \"Show in the top bar\": one checkbox per signed-in subscription, all on until you change them."
-    },
-    {
-     "id": "3-65-0-each-reply-writes-one-line",
-     "kind": "new",
-     "text": "Each reply writes one line to the server log (the first time, and again when it changes) naming the usage fields it carried, never their values or any token."
     }
    ]
   }

@@ -24321,11 +24321,6 @@
 "Untick a subscription to take its ring out of the top bar; the others stay. Every signed-in subscription shows until you change this here.": "Desmarca una suscripción para quitar su anillo de la barra superior; las demás se quedan. Todas las suscripciones con sesión iniciada se muestran hasta que lo cambies aquí.",
 "A small ring for each signed-in subscription (ChatGPT, Claude, Grok, Ollama Cloud). Numbers come from replies she already gets, never an extra model call; until then the ring is gray and links to the provider's usage page.": "Un pequeño anillo por cada suscripción con sesión iniciada (ChatGPT, Claude, Grok, Ollama Cloud). Las cifras vienen de respuestas que ya recibe, nunca de una llamada extra al modelo; hasta entonces el anillo es gris y enlaza a la página de uso.",
 "The meters to hide are a list of provider ids.": "Los medidores que ocultar son una lista de ids de proveedor.",
-  "A meter for every subscription, stocks in dollars": "Un medidor para cada suscripción, acciones en dólares",
-  "The stocks ticker can show each price's change as a percent (as before), in dollars or both, like +1.23 (+0.85%).": "El ticker de acciones puede mostrar el cambio de cada precio en porcentaje (como antes), en dólares o ambos, como +1.23 (+0.85%).",
-  "Every signed-in subscription (ChatGPT plan, Claude, Grok, Ollama Cloud) now has its meter in the top bar from the start.": "Cada suscripción con sesión iniciada (plan de ChatGPT, Claude, Grok, Ollama Cloud) tiene ahora su medidor en la barra superior desde el principio.",
-  "Settings → Models & usage → Subscriptions → \"Show in the top bar\": one checkbox per signed-in subscription, all on until you change them.": "Ajustes → Modelos y uso → Suscripciones → «Mostrar en la barra superior»: una casilla por suscripción con sesión iniciada, todas activadas hasta que las cambies.",
-  "Each reply writes one line to the server log (the first time, and again when it changes) naming the usage fields it carried, never their values or any token.": "Cada respuesta escribe una línea en el registro del servidor (la primera vez y de nuevo cuando cambia) con los nombres de los campos de uso que trajo, nunca sus valores ni ningún token.",
   "A meter for every subscription": "Un medidor para cada suscripción",
   "Sign in to the subscriptions you use, then look at the top bar.": "Inicia sesión en las suscripciones que usas y mira la barra superior.",
   "Open Settings, Models & usage, Subscriptions and untick one under Show in the top bar.": "Abre Ajustes, Modelos y uso, Suscripciones y desmarca una en Mostrar en la barra superior.",
@@ -25205,5 +25200,7 @@
   "Then write her name and ask her to review it.": "Luego escribe su nombre y pide que lo revise.",
   "She answers about what the PDF says, and it does not appear in her Library.": "La respuesta trata de lo que dice el PDF, y no aparece en la Biblioteca.",
   "Files posted earlier in the chat": "Archivos publicados antes en el chat",
-  "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.": "Preguntar por un archivo que alguien publicó antes en un canal de Discord (\"lee el PDF que publicó Scott\") funciona: se encuentra entre los mensajes recientes del canal."
+  "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.": "Preguntar por un archivo que alguien publicó antes en un canal de Discord (\"lee el PDF que publicó Scott\") funciona: se encuentra entre los mensajes recientes del canal.",
+  "A clear wall between people in group chats": "Un muro claro entre personas en los chats de grupo",
+  "A companion answering someone else in a group chat no longer has her own person's memories, plans or relationship in mind.": "Al responder a otra persona en un chat de grupo, una compañía ya no tiene en mente los recuerdos, planes ni la relación de su propia persona."
 }

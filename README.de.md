@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.72.0, [Früher im Chat gepostete Dateien](https://github.com/farena-ai/noetrel/releases/tag/v3.72.0). Frag nach einer Datei, die jemand früher in einem Discord-Kanal gepostet hat („lies das PDF, das Scott gepostet hat“), und sie wird gefunden und gelesen. [Was ist neu?](#was-ist-neu)
+> **Status:** 3.73.0, [Eine klare Wand zwischen Menschen in Gruppenchats](https://github.com/farena-ai/noetrel/releases/tag/v3.73.0). In einem Gruppenchat mit anderen Menschen hat eine Begleitung, die jemand anderem antwortet, nichts Privates ihrer eigenen Person im Kopf. [Was ist neu?](#was-ist-neu)
 >
 > Windows-Installer: unsigniert ([SmartScreen-Hilfe](docs/INSTALL.md)). Der macOS-Release-Prozess verlangt signierte und notarisierte Downloads; jeder Build wird gesondert geprüft. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [Web-App auf dem Home-Bildschirm](docs/PHONE.md).
 
@@ -167,20 +167,21 @@ Aktuelle Releases · 6. November 2026. [Vollständiges Änderungsprotokoll](CHAN
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[3.73.0](https://github.com/farena-ai/noetrel/releases/tag/v3.73.0)** | **Eine klare Wand zwischen Menschen in Gruppenchats** — In Haushalts-Gruppenchats und verknüpften Discord- oder Telegram-Räumen lädt eine Antwort an jemand anderen keine Erinnerungen, Pläne oder Beziehung der eigenen Person; bei deren eigenen Zügen bleibt das aus dem Raum. |
 | **[3.72.0](https://github.com/farena-ai/noetrel/releases/tag/v3.72.0)** | **Früher im Chat gepostete Dateien** — Eine früher in einem Discord-Kanal gepostete Datei wird gefunden und gelesen, wenn jemand danach fragt (die letzten 100 Nachrichten, 14 Tage), als Inhalt der postenden Person und nie behalten; eine klare Antwort, wenn keine gefunden wird. |
 | **[3.71.0](https://github.com/farena-ai/noetrel/releases/tag/v3.71.0)** | **Dateien, die in Chaträumen geteilt werden** — PDFs, Dokumente und lange Texte anderer in Discord und Telegram für diese Antwort gelesen und nie behalten; Videos als Einzelbilder und Worte; klare Hinweise, wenn eine Datei nicht lesbar ist; Bilder anderer bei Neuinstallationen an. |
 | **[3.70.0](https://github.com/farena-ai/noetrel/releases/tag/v3.70.0)** | **Gruppenchats im Haushalt, Gruppen-Videoanrufe** — Haushalts-Gruppenchats zwischen Personen (kindersicher, wenn ein Kind dabei ist), Web-Werkzeuge für Mitglieder standardmäßig aus und Importe für Mitglieder; Gruppen-Videoanrufe, kürzere Pausen, Telegram-Sprachnachrichten in Räumen; wie ausdrucksvoll die Stimme ist; Chat von rechts nach links; Börsenkalender 2027; Barrierefreiheit überarbeitet. |
-| **[3.69.0](https://github.com/farena-ai/noetrel/releases/tag/v3.69.0)** | **Sprachräume, eine Stimme mit Gefühl** — Sprachräume in Gruppenchats, mit Unterbrechen; ausdrucksvolle Stimme in Anrufen (OpenAI, ElevenLabs, Grok); Arabisch, Persisch, Urdu und Hebräisch in PDFs; feste Antwortform für ihre Prüfungen; ihre Worte zwischen den Schritten mit Claude; eine Suche in Unsere Momente; eine Korrektur für private Chats; Langzeittests. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara weiß, mit wem du verbunden bist, und Namen folgen Umbenennungen](docs/MESSAGES.md)** — Wissen über verbundene Freunde (Namen, Ungelesene, Zeiten, Anfragearten; nie der Text; Schalter in den Nachrichten-Einstellungen); eine Namenssuche für alle Freundes-Werkzeuge; signierte Umbenennungen mit „früher“ für 30 Tage; Umbenennen in den Optionen des Chats. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Einstellungen und die neuen Fenster öffnen sich wieder](docs/MONEY.md)** — Einstellungen, Gesundheit, Familie und alle Fenster nach Geld öffnen sich wieder; ein Test prüft jetzt, dass jedes Fenster der Seite geschlossen ist. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Frühere 2.6x-Releases</b>: 3.68.0 zurück bis 2.61.5</summary>
+<summary><b>Frühere 2.6x-Releases</b>: 3.69.0 zurück bis 2.61.5</summary>
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[3.69.0](https://github.com/farena-ai/noetrel/releases/tag/v3.69.0)** | **Sprachräume, eine Stimme mit Gefühl** — Sprachräume in Gruppenchats, mit Unterbrechen; ausdrucksvolle Stimme in Anrufen (OpenAI, ElevenLabs, Grok); Arabisch, Persisch, Urdu und Hebräisch in PDFs; feste Antwortform für ihre Prüfungen; ihre Worte zwischen den Schritten mit Claude; eine Suche in Unsere Momente; eine Korrektur für private Chats; Langzeittests. |
 | **[3.68.0](https://github.com/farena-ai/noetrel/releases/tag/v3.68.0)** | **Besorgungen bis zum Ende, Projekte auf einem Server** — Besorgungen bis zum Ende, jede Nachricht bestätigt; Vorschau, Worktrees und Delegieren bei Projekten auf einem Server; Aufbewahrung und Teilen im Business-Modus (standardmäßig aus); Fortschrittszeilen; Inhalt für Word und EPUB; npm nie global; 15 weitere Börsen; schnellere kleine Modelle auf dem Prozessor. |
 | **[3.67.0](https://github.com/farena-ai/noetrel/releases/tag/v3.67.0)** | **Krisenhilfe für dein Land, er und sie überall** — Krisenhilfe in sechs Sprachen mit der Nummer deines Landes (geprüft), erneut, wenn die Gefahr zurückkommt; er/they in jeder Sprache; Fehler in deiner Sprache; überall Noetrel; Hände auf dem Linux-Desktop; ein einzelner Termin einer wiederkehrenden Aufgabe; schnellere Programmier-Antworten. |
 | **[3.66.0](https://github.com/farena-ai/noetrel/releases/tag/v3.66.0)** | **Stärkeres Programmieren, Überwachungen und Serientermine** — Programmieren: Prüfmodell übernimmt nach 3 Fehlversuchen, erst nachstellen, „Fertig wenn“-Punkte, Bibliotheksangaben; Dateien und Ordner aus dem Chat überwachen; ein einzelner Serientermin; Ordner per SSH und Windows-Server; Live-Neuladen in Vorschauen; Börsenzeiten; Fehler in deiner Sprache. |

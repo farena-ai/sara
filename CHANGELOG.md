@@ -5,6 +5,9 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.73.0 (2026-12-01): A clear wall between people in group chats
+- Fixed: a companion answering someone else in a group chat no longer has her own person's memories, plans or relationship in mind, so no one can ask her what her person does with her. This covers household group chats and Discord or Telegram rooms linked to a group chat; on her own person's turns she keeps those things out of the room unless they bring them up there.
+
 ## 3.72.0 (2026-12-01): Files posted earlier in the chat
 - Fixed: asking her about a file someone posted earlier in a Discord channel ("read the PDF Scott posted") works: she finds it in the channel's recent messages (or the message you reply to), reads it for that answer as the poster's content and never keeps it. When none is found she says so instead of saying she tried.
 

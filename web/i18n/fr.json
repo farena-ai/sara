@@ -24332,11 +24332,6 @@
 "Untick a subscription to take its ring out of the top bar; the others stay. Every signed-in subscription shows until you change this here.": "Décochez un abonnement pour retirer son anneau de la barre du haut ; les autres restent. Chaque abonnement connecté s'affiche tant que vous ne changez rien ici.",
 "A small ring for each signed-in subscription (ChatGPT, Claude, Grok, Ollama Cloud). Numbers come from replies she already gets, never an extra model call; until then the ring is gray and links to the provider's usage page.": "Un petit anneau par abonnement connecté (ChatGPT, Claude, Grok, Ollama Cloud). Les chiffres viennent des réponses qu'elle reçoit déjà, jamais d'un appel de modèle en plus ; d'ici là l'anneau est gris et mène à la page d'utilisation.",
 "The meters to hide are a list of provider ids.": "Les jauges à masquer sont une liste d'identifiants de fournisseur.",
-  "A meter for every subscription, stocks in dollars": "Une jauge pour chaque abonnement, la bourse en dollars",
-  "The stocks ticker can show each price's change as a percent (as before), in dollars or both, like +1.23 (+0.85%).": "Le bandeau boursier peut afficher la variation de chaque cours en pourcentage (comme avant), en dollars ou les deux, par exemple +1.23 (+0.85%).",
-  "Every signed-in subscription (ChatGPT plan, Claude, Grok, Ollama Cloud) now has its meter in the top bar from the start.": "Chaque abonnement connecté (forfait ChatGPT, Claude, Grok, Ollama Cloud) a maintenant sa jauge dans la barre du haut dès le départ.",
-  "Settings → Models & usage → Subscriptions → \"Show in the top bar\": one checkbox per signed-in subscription, all on until you change them.": "Réglages → Modèles et utilisation → Abonnements → « Afficher dans la barre du haut » : une case par abonnement connecté, toutes cochées jusqu’à ce que vous les changiez.",
-  "Each reply writes one line to the server log (the first time, and again when it changes) naming the usage fields it carried, never their values or any token.": "Chaque réponse écrit une ligne dans le journal du serveur (la première fois, puis quand cela change) nommant les champs d’utilisation qu’elle contenait, jamais leurs valeurs ni aucun jeton.",
   "A meter for every subscription": "Une jauge pour chaque abonnement",
   "Sign in to the subscriptions you use, then look at the top bar.": "Connectez-vous aux abonnements que vous utilisez, puis regardez la barre du haut.",
   "Open Settings, Models & usage, Subscriptions and untick one under Show in the top bar.": "Ouvrez Réglages, Modèles et utilisation, Abonnements et décochez-en un sous Afficher dans la barre du haut.",
@@ -25216,5 +25211,7 @@
   "Then write her name and ask her to review it.": "Puis écrivez son nom et demandez de le relire.",
   "She answers about what the PDF says, and it does not appear in her Library.": "La réponse porte sur le contenu du PDF, et il n’apparaît pas dans la Bibliothèque.",
   "Files posted earlier in the chat": "Les fichiers publiés plus tôt dans la discussion",
-  "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.": "Demander un fichier publié plus tôt dans un salon Discord (« lis le PDF que Scott a posté ») fonctionne : il est retrouvé dans les messages récents du salon."
+  "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.": "Demander un fichier publié plus tôt dans un salon Discord (« lis le PDF que Scott a posté ») fonctionne : il est retrouvé dans les messages récents du salon.",
+  "A clear wall between people in group chats": "Un mur clair entre les personnes dans les discussions de groupe",
+  "A companion answering someone else in a group chat no longer has her own person's memories, plans or relationship in mind.": "En répondant à quelqu’un d’autre dans une discussion de groupe, un compagnon n’a plus en tête les souvenirs, projets ni la relation de sa propre personne."
 }

@@ -27,7 +27,7 @@ set -Eeuo pipefail
 
 # Filled in at release by scripts/update-packaging.ts (the release's version and the SHA256 of its
 # get-sara.sh from SHA256SUMS).
-SARA_VERSION="3.71.0"
+SARA_VERSION="3.72.0"
 GET_SARA_SHA256="e6f35f50d0b007b88dd3e36d9946c56459ecefe007b2e2c9c3dd1eb290302c2e"
 
 APP="Noetrel"

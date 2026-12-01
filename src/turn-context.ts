@@ -435,6 +435,11 @@ export interface StepSystemInput {
 export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOptions, x: StepSystemInput): string {
   const { store } = app;
   const { s, now, safetyNotes, tools, turnTools, workNow, projectText, recipesText, skillsCatalog, injection, peopleText, memCfg, lastTime, recalled, libraryText, innerState, gapHours, peopleGate, appSafe, nudge, adultOn, pickupNote, mentionText, text, replaySystem } = x;
+  // A group chat with other people in it (a household room, a linked Discord or Telegram room), answering
+  // someone else's line: nothing private of her own person is in her instructions (no memories, people,
+  // recalled lines, library, plans, dates or bond), the same wall as a chat with another person.
+  const othersLine = Boolean(opts.group && opts.partnerAuthor && !opts.partnerAuthor.owner);
+  const priv = !conv.partner && !othersLine;
   return opts.replay ? replaySystem : buildSystemPrompt(app.persona, {
     now,
     timeZone: s.timeZone,
@@ -454,25 +459,25 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
     project: projectText,
     recipes: recipesText,
     skills: skillsCatalog?.text,
-    memories: injection?.text,
-    people: peopleText,
-    memory: !conv.partner && (!opts.outside || opts.outside.memory === 'shared') && memCfg.enabled && Boolean(app.memory),
-    lastTime,
-    recalled,
-    library: libraryText,
+    memories: othersLine ? undefined : injection?.text,
+    people: othersLine ? undefined : peopleText,
+    memory: priv && (!opts.outside || opts.outside.memory === 'shared') && memCfg.enabled && Boolean(app.memory),
+    lastTime: othersLine ? undefined : lastTime,
+    recalled: othersLine ? undefined : recalled,
+    library: othersLine ? undefined : libraryText,
     day: innerState ? app.life?.get(localDate(now.toISOString(), s.timeZone)) : undefined,
     inner: innerState ? describeInner(innerState, now, s.timeZone, s.ownerName?.trim() || 'the owner', { shiftMin: dayShiftMin(s, now), gapHours, daysKnown: daysKnown(store, now, s.timeZone), away: awayLine(app.persona.away), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }) : undefined,
     // His upcoming reminders stay out of work rooms (others read her replies there) and private/partner turns.
-    agenda: !opts.outside && !isWorkChannel(conv.channel) && !workNow && !conv.partner && app.planner && tools.some((t) => t.spec.name === 'todo' || t.spec.name === 'remind') ? app.planner.agenda(now, s.timeZone) : undefined,
+    agenda: !opts.outside && !isWorkChannel(conv.channel) && !workNow && priv && app.planner && tools.some((t) => t.spec.name === 'todo' || t.spec.name === 'remind') ? app.planner.agenda(now, s.timeZone) : undefined,
     // Phase 12: dates that matter to the owner (never in chats with other people) and her own threads.
-    dates: !conv.partner && !opts.outside && app.memory && memCfg.enabled ? joinNotes(datesNote(app.memory, localDate(now.toISOString(), s.timeZone), undefined, appSafe), peopleGate ? undefined : birthdaysNote(app.people, localDate(now.toISOString(), s.timeZone))) : undefined,
+    dates: priv && !opts.outside && app.memory && memCfg.enabled ? joinNotes(datesNote(app.memory, localDate(now.toISOString(), s.timeZone), undefined, appSafe), peopleGate ? undefined : birthdaysNote(app.people, localDate(now.toISOString(), s.timeZone))) : undefined,
     threads: innerState ? threadsNote(app.life) : undefined,
     stayYourself: nudge ? nudge.note || 'it sounded generic, not like you' : undefined,
-    ...(opts.outside || workNow || companionOffIn(app) ? {} : bondContext(app, innerState?.closeness)),
+    ...(opts.outside || workNow || othersLine || companionOffIn(app) ? {} : bondContext(app, innerState?.closeness)),
     ...(opts.group ? { adultOn } : {}),
     partner: Boolean(conv.partner),
     // Phase 37: an activity you're doing together in this conversation (games, journaling…).
-    together: conv.partner || opts.outside || workNow || companionOffIn(app) ? undefined : activityNote(app.together?.activity(conv.id), s.ownerName?.trim() || 'the owner'),
+    together: !priv || opts.outside || workNow || companionOffIn(app) ? undefined : activityNote(app.together?.activity(conv.id), s.ownerName?.trim() || 'the owner'),
     pickup: pickupNote,
     // Phase 119: a reminder he asked for that came up in this message (his own chats only).
     mentions: mentionText,
