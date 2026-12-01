@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.71.0, [Arquivos compartilhados em salas de chat](https://github.com/farena-ai/noetrel/releases/tag/v3.71.0). Pessoas nas suas salas do Discord e do Telegram podem compartilhar PDFs, documentos, textos longos e vídeos, lidos para aquela resposta sem serem guardados. [Veja as novidades](#novidades)
+> **Status:** 3.72.0, [Arquivos postados antes no chat](https://github.com/farena-ai/noetrel/releases/tag/v3.72.0). Pergunte por um arquivo que alguém postou antes num canal do Discord ("leia o PDF que o Scott postou") e ele é encontrado e lido. [Veja as novidades](#novidades)
 >
 > Instalador Windows: sem assinatura ([guia do SmartScreen](docs/INSTALL.md)). O processo de publicação do macOS exige downloads assinados e notarizados; cada compilação é verificada separadamente. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [app web na tela inicial](docs/PHONE.md).
 
@@ -167,20 +167,21 @@ Versões recentes · 6 de novembro de 2026. [Histórico completo](CHANGELOG.md) 
 
 | Versão | O que muda para você |
 |---|---|
+| **[3.72.0](https://github.com/farena-ai/noetrel/releases/tag/v3.72.0)** | **Arquivos postados antes no chat** — Um arquivo postado antes num canal do Discord é encontrado e lido quando alguém pergunta por ele (as últimas 100 mensagens, 14 dias), como conteúdo de quem postou e nunca guardado; uma resposta clara quando não é encontrado. |
 | **[3.71.0](https://github.com/farena-ai/noetrel/releases/tag/v3.71.0)** | **Arquivos compartilhados em salas de chat** — PDFs, documentos e textos longos de outras pessoas no Discord e no Telegram lidos para aquela resposta e nunca guardados; vídeos como quadros e falas; avisos claros quando um arquivo não pode ser lido; fotos de outras pessoas ligadas em instalações novas. |
 | **[3.70.0](https://github.com/farena-ai/noetrel/releases/tag/v3.70.0)** | **Chats em grupo da casa, videochamadas em grupo** — Chats em grupo da casa entre pessoas (seguros para crianças quando há uma), ferramentas web para membros desligadas por padrão e importações de membros; videochamadas em grupo, pausas menores, mensagens de voz do Telegram em salas; quanta expressão a voz tem; chat da direita para a esquerda; calendários das bolsas de 2027; revisão de acessibilidade. |
 | **[3.69.0](https://github.com/farena-ai/noetrel/releases/tag/v3.69.0)** | **Salas de voz, uma voz com sentimento** — Salas de voz em chats em grupo, com interrupção; voz expressiva nas chamadas (OpenAI, ElevenLabs, Grok); árabe, persa, urdu e hebraico em PDF; formato fixo para as verificações; as palavras dela entre etapas no Claude; uma busca em Nossos momentos; uma correção em chats privados; testes de longa duração. |
-| **[3.68.0](https://github.com/farena-ai/noetrel/releases/tag/v3.68.0)** | **Tarefas até o fim, projetos num servidor** — Tarefas que vão até o fim com cada mensagem aprovada; prévia, worktrees e delegar em projetos num servidor; retenção e compartilhamento no modo empresa (desligados por padrão); linhas de progresso; sumário de Word e EPUB; npm nunca global; mais 15 bolsas; modelos pequenos mais rápidos no processador. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[A Sara sabe com quem você está vinculado, e os nomes acompanham as mudanças](docs/MESSAGES.md)** — Saber dos amigos vinculados (nomes, não lidas, horários, tipos de pedido; nunca o texto; botão nas Configurações de mensagens); uma busca de amigo por nome para todas as ferramentas; mudanças de nome assinadas com "antes" por 30 dias; Renomear nas Opções da conversa. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Configurações e as novas janelas voltam a abrir](docs/MONEY.md)** — Configurações, Saúde, Família e todas as janelas depois de Dinheiro voltam a abrir; um teste agora verifica se cada janela da página está fechada. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Versões 2.6x anteriores</b>: da 3.67.0 até a 2.61.5</summary>
+<summary><b>Versões 2.6x anteriores</b>: da 3.68.0 até a 2.61.5</summary>
 
 | Versão | O que muda para você |
 |---|---|
+| **[3.68.0](https://github.com/farena-ai/noetrel/releases/tag/v3.68.0)** | **Tarefas até o fim, projetos num servidor** — Tarefas que vão até o fim com cada mensagem aprovada; prévia, worktrees e delegar em projetos num servidor; retenção e compartilhamento no modo empresa (desligados por padrão); linhas de progresso; sumário de Word e EPUB; npm nunca global; mais 15 bolsas; modelos pequenos mais rápidos no processador. |
 | **[3.67.0](https://github.com/farena-ai/noetrel/releases/tag/v3.67.0)** | **Ajuda em crise para o seu país, ele e elu em tudo** — Ajuda em crise em seis idiomas com a linha do seu país (números conferidos), de novo se o perigo voltar; ele/elu em todos os idiomas; erros no seu idioma; Noetrel em todo lugar; mãos no desktop Linux; uma única vez de uma tarefa repetida; respostas de código mais rápidas. |
 | **[3.66.0](https://github.com/farena-ai/noetrel/releases/tag/v3.66.0)** | **Programação mais sólida, vigilâncias e eventos repetidos** — Programação: o modelo de revisão assume após 3 tentativas falhas, reproduzir primeiro, pontos "Pronto quando", dados das bibliotecas; vigiar arquivos e pastas pelo chat; uma única vez de um evento repetido; pastas por SSH e servidores Windows; recarga ao vivo; horários da bolsa; erros no seu idioma. |
 | **[3.65.0](https://github.com/farena-ai/noetrel/releases/tag/v3.65.0)** | **Um medidor para cada assinatura, ações em dólares** — Um medidor na barra superior para cada assinatura conectada (ChatGPT, Claude, Grok, Ollama Cloud), com o motivo e um link de uso quando um serviço não informa nada, e uma opção "Mostrar na barra superior" para cada uma; o ticker de ações mostra a variação em porcentagem, dólares ou ambos. |

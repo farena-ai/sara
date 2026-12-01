@@ -5,6 +5,9 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.72.0 (2026-12-01): Files posted earlier in the chat
+- Fixed: asking her about a file someone posted earlier in a Discord channel ("read the PDF Scott posted") works: she finds it in the channel's recent messages (or the message you reply to), reads it for that answer as the poster's content and never keeps it. When none is found she says so instead of saying she tried.
+
 ## 3.71.0 (2026-12-01): Files people share in chat rooms
 - Fixed: people in your Discord and Telegram rooms can share PDFs, documents, long pastes and videos and she reads them. Someone else's file is read for that answer only and never kept in her library or memory; your own documents still go to her library.
 - New: Discord's message.txt (what Discord makes of a long paste) is read as the message itself, and "@her review it" right after posting a file uses that file.

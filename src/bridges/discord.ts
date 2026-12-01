@@ -23,7 +23,7 @@ import { debugLine } from '../log.ts';
 import type { AppContext, ChatEvent } from '../chat.ts';
 import type { HubEvent } from '../events.ts';
 import { disclosureText, MINOR_BLOCK_REPLY } from '../safety.ts';
-import { isPaste, isVideo, RecentFiles, takeSharedFiles, withShared, type ChatFile, type Shared } from './chat-files.ts';
+import { asksAboutFile, EARLIER_MAX_AGE_MS, EARLIER_MESSAGES, isPaste, isVideo, pickEarlier, RecentFiles, takeSharedFiles, withShared, type ChatFile, type EarlierCandidate, type Shared } from './chat-files.ts';
 import { speechOf } from '../speech.ts';
 import { isSafetyText, paceLikeTyping, typedParts, typingPaced } from './pace.ts';
 import { identityOf } from '../persona.ts';
@@ -814,6 +814,29 @@ export class DiscordBridge {
     return [...own, ...back.filter((a) => !(a.content_type ?? '').startsWith('audio/'))];
   }
 
+  /**
+   * T200: "read the PDF Scott posted": the files of an earlier message in this channel that a
+   * question means (someone else's message it replies to, else the last messages of the channel,
+   * fetched again so the signed links are fresh). Never her own posts or bots'. Read once, as theirs.
+   */
+  async #earlierFiles(msg: DMessage, question: string): Promise<{ author: DUser; files: DAttachment[] } | undefined> {
+    const usable = (a: DAttachment) => !(a.content_type ?? '').startsWith('audio/') && !(a.content_type ?? '').startsWith('image/');
+    const ref = msg.referenced_message;
+    if (ref?.id && ref.author && ref.author.id !== this.#me?.id && !ref.author.bot && ref.attachments?.some(usable)) {
+      // The referenced copy in the event can carry an old link: fetch the message again.
+      const fresh = await this.#rest<DMessage>('GET', `/channels/${msg.channel_id}/messages/${ref.id}`).catch(() => undefined);
+      return { author: ref.author, files: (fresh?.attachments ?? ref.attachments).filter(usable) };
+    }
+    const list = await this.#rest<DMessage[]>('GET', `/channels/${msg.channel_id}/messages?limit=${EARLIER_MESSAGES}&before=${msg.id}`).catch(() => undefined);
+    if (!Array.isArray(list)) return undefined;
+    const cands: EarlierCandidate<{ author: DUser; att: DAttachment }>[] = list
+      .filter((m) => m?.author && m.author.id !== this.#me?.id && !m.author.bot && !m.webhook_id && m.attachments?.some(usable))
+      .map((m) => ({ authorId: m.author.id, authorName: m.author.global_name || m.author.username, at: Date.parse(m.timestamp ?? '') || 0, files: m.attachments!.filter(usable).map((a) => ({ name: a.filename ?? 'file', item: { author: m.author, att: a } })) }));
+    const pick = pickEarlier(question, cands, this.#app.now().getTime());
+    if (!pick) return undefined;
+    return { author: pick.files[0].item.author, files: pick.files.map((f) => f.item.att) };
+  }
+
   /** T199: an attachment, downloaded when it is used (the CDN link is signed and expires). */
   #chatFile(a: DAttachment): ChatFile {
     return {
@@ -1350,6 +1373,31 @@ export class DiscordBridge {
       if (shared.blocked) return void (await this.send(msg.channel_id, MINOR_BLOCK_REPLY));
       for (const l of shared.lines) await this.send(msg.channel_id, say(this.#app, lang, l));
       if (shared.readOnce) extra = { ...extra, readOnce: shared.readOnce };
+    }
+    // T200: no file here, but the message asks about one ("read the PDF Scott posted"): an earlier one in this channel.
+    if (!isBot && !isDm && !all.length && !pictures.length && asksAboutFile(heard || text)) {
+      const found = await this.#earlierFiles(msg, heard || text).catch(() => undefined);
+      if (!found?.files.length) {
+        const none = `[Note from the app: if this message asks about a file shared in this chat, none was found in the channel's last ${EARLIER_MESSAGES} messages from the last ${EARLIER_MAX_AGE_MS / 86_400_000} days. You have no tool that opens a chat app's attachment, so don't say you tried or will try; say you can't find it and ask them to post it again.]`;
+        extra = { ...extra, readOnce: [extra.readOnce, none].filter(Boolean).join('\n\n') };
+      }
+      if (found?.files.length) {
+        const theirs = found.author.id !== msg.author.id;
+        const ownerFile = theirs ? isDiscordOwner(cfg, found.author.id) : isOwner;
+        const poster = (found.author.global_name || found.author.username).replace(/[[\]]/g, '') || 'someone';
+        const lang = isOwner ? ownerLanguage(this.#app) : this.#otherLang(msg.author.id, msg.guild_id);
+        const earlier = await takeSharedFiles(this.#app, { who: ownerFile ? 'owner' : 'person', name: poster, othersPhotos: ownerFile || othersPhotosOn(this.#app, 'discord', msg.channel_id) }, found.files.map((a) => this.#chatFile(a)));
+        if (earlier.blocked) return void (await this.send(msg.channel_id, MINOR_BLOCK_REPLY));
+        for (const l of earlier.lines) await this.send(msg.channel_id, say(this.#app, lang, l));
+        // Their file's words are theirs even when the owner asks: always read once, fenced, never stored as his message.
+        const own = !theirs && ownerFile ? earlier.said : '';
+        const note = `[Note from the app: ${theirs ? `this message asks about a file ${poster} posted earlier in this channel` : 'this message asks about a file they posted earlier in this channel'}: ${found.files.map((a) => `"${a.filename ?? 'file'}"`).join(', ')}. What could be read of it follows.]`;
+        const once = [note, earlier.readOnce, theirs && ownerFile ? earlier.said : ''].filter(Boolean).join('\n\n');
+        extra = { ...extra, readOnce: [extra.readOnce, once].filter(Boolean).join('\n\n') };
+        // Pictures from the file (video frames, scanned pages) only when the poster is trusted like the one asking
+        // (someone else's pictures must go through the describe-first path of their own message).
+        shared = { said: [shared?.said, own].filter(Boolean).join('\n'), readOnce: extra.readOnce ?? '', frames: [...(shared?.frames ?? []), ...(ownerFile === isOwner ? earlier.frames : [])], lines: [] };
+      }
     }
     if (pictures.length || shared?.frames.length) {
       const lang = isOwner ? ownerLanguage(this.#app) : this.#otherLang(msg.author.id, msg.guild_id);

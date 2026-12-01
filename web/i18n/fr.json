@@ -24310,9 +24310,6 @@
 "deepest, slowest": "le plus approfondi, le plus lent",
 "Deeper thinking uses more tokens, so a reply costs more.": "Une réflexion plus approfondie utilise plus de jetons : une réponse coûte donc plus cher.",
 "Deeper thinking uses more of your plan's limit (what is left shows at the top).": "Une réflexion plus approfondie consomme davantage la limite de votre abonnement (ce qui reste s'affiche en haut).",
-  "A thinking switch next to the model": "Un réglage de réflexion à côté du modèle",
-  "A thinking switch next to the model in the message box (in the + menu on phones).": "Un réglage de réflexion à côté du modèle dans la zone de message (dans le menu + sur téléphone).",
-  "The thinking level now reaches every service in its own way (OpenAI and xAI keys, OpenRouter and older Claude models never got it before).": "Le niveau de réflexion parvient maintenant à chaque service à sa façon (les clés OpenAI et xAI, OpenRouter et les anciens modèles Claude ne le recevaient jamais).",
   "Pick how hard she thinks": "Choisissez à quel point elle réfléchit",
   "In a chat, choose a Claude, ChatGPT or Grok model next to the message box.": "Dans une discussion, choisissez un modèle Claude, ChatGPT ou Grok à côté de la zone de message.",
   "Use the thinking switch beside it, then ask something.": "Utilisez le réglage de réflexion juste à côté, puis posez une question.",
@@ -25217,5 +25214,7 @@
   "A PDF from someone else in Discord": "Un PDF de quelqu’un d’autre sur Discord",
   "From another account in a server channel she is in, post a PDF.": "Depuis un autre compte, publiez un PDF dans un salon du serveur où elle se trouve.",
   "Then write her name and ask her to review it.": "Puis écrivez son nom et demandez de le relire.",
-  "She answers about what the PDF says, and it does not appear in her Library.": "La réponse porte sur le contenu du PDF, et il n’apparaît pas dans la Bibliothèque."
+  "She answers about what the PDF says, and it does not appear in her Library.": "La réponse porte sur le contenu du PDF, et il n’apparaît pas dans la Bibliothèque.",
+  "Files posted earlier in the chat": "Les fichiers publiés plus tôt dans la discussion",
+  "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.": "Demander un fichier publié plus tôt dans un salon Discord (« lis le PDF que Scott a posté ») fonctionne : il est retrouvé dans les messages récents du salon."
 }

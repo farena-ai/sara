@@ -24310,9 +24310,6 @@
 "deepest, slowest": "am gründlichsten, am langsamsten",
 "Deeper thinking uses more tokens, so a reply costs more.": "Gründlicheres Nachdenken braucht mehr Tokens, eine Antwort kostet also mehr.",
 "Deeper thinking uses more of your plan's limit (what is left shows at the top).": "Gründlicheres Nachdenken verbraucht mehr vom Limit deines Abos (was übrig ist, steht oben).",
-  "A thinking switch next to the model": "Ein Denk-Schalter neben dem Modell",
-  "A thinking switch next to the model in the message box (in the + menu on phones).": "Ein Denk-Schalter neben dem Modell im Nachrichtenfeld (am Handy im +-Menü).",
-  "The thinking level now reaches every service in its own way (OpenAI and xAI keys, OpenRouter and older Claude models never got it before).": "Die Denkstufe erreicht jetzt jeden Dienst auf seine Art (OpenAI- und xAI-Schlüssel, OpenRouter und ältere Claude-Modelle bekamen sie vorher nie).",
   "Pick how hard she thinks": "Wähle, wie gründlich {p, select, she {sie} he {er} other {Sara}} nachdenkt",
   "In a chat, choose a Claude, ChatGPT or Grok model next to the message box.": "Wähle in einem Chat neben dem Nachrichtenfeld ein Claude-, ChatGPT- oder Grok-Modell.",
   "Use the thinking switch beside it, then ask something.": "Nutze den Denk-Schalter daneben und frag dann etwas.",
@@ -25217,5 +25214,7 @@
   "A PDF from someone else in Discord": "Ein PDF von jemand anderem in Discord",
   "From another account in a server channel she is in, post a PDF.": "Poste von einem anderen Konto aus ein PDF in einem Serverkanal, in dem der Bot ist.",
   "Then write her name and ask her to review it.": "Schreib dann den Namen und bitte darum, es durchzusehen.",
-  "She answers about what the PDF says, and it does not appear in her Library.": "Die Antwort geht auf den Inhalt des PDFs ein, und es erscheint nicht in der Bibliothek."
+  "She answers about what the PDF says, and it does not appear in her Library.": "Die Antwort geht auf den Inhalt des PDFs ein, und es erscheint nicht in der Bibliothek.",
+  "Files posted earlier in the chat": "Früher im Chat gepostete Dateien",
+  "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.": "Nach einer Datei zu fragen, die jemand früher in einem Discord-Kanal gepostet hat („lies das PDF, das Scott gepostet hat“), funktioniert: Sie wird in den letzten Nachrichten des Kanals gefunden."
 }

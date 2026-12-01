@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 3.71.0, [Archivos compartidos en salas de chat](https://github.com/farena-ai/noetrel/releases/tag/v3.71.0). Las personas de tus salas de Discord y Telegram pueden compartir PDF, documentos, textos largos y vídeos, y se leen para esa respuesta sin guardarlos. [Ver novedades](#novedades)
+> **Estado:** 3.72.0, [Archivos publicados antes en el chat](https://github.com/farena-ai/noetrel/releases/tag/v3.72.0). Pregunta por un archivo que alguien publicó antes en un canal de Discord ("lee el PDF que publicó Scott") y se encuentra y se lee. [Ver novedades](#novedades)
 >
 > Instalador Windows: sin firma ([guía de SmartScreen](docs/INSTALL.md)). El proceso de publicación de macOS exige descargas firmadas y notarizadas; cada compilación se verifica por separado. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [app web en la pantalla de inicio](docs/PHONE.md).
 
@@ -167,20 +167,21 @@ Versiones recientes · 6 de noviembre de 2026. [Historial completo](CHANGELOG.md
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[3.72.0](https://github.com/farena-ai/noetrel/releases/tag/v3.72.0)** | **Archivos publicados antes en el chat** — Un archivo publicado antes en un canal de Discord se encuentra y se lee cuando alguien pregunta por él (los últimos 100 mensajes, 14 días), como contenido de quien lo publicó y sin guardarlo; una respuesta clara cuando no se encuentra. |
 | **[3.71.0](https://github.com/farena-ai/noetrel/releases/tag/v3.71.0)** | **Archivos compartidos en salas de chat** — PDF, documentos y textos largos de otras personas en Discord y Telegram leídos para esa respuesta y nunca guardados; vídeos como fotogramas y palabras; avisos claros cuando un archivo no se puede leer; fotos de otras personas activadas en instalaciones nuevas. |
 | **[3.70.0](https://github.com/farena-ai/noetrel/releases/tag/v3.70.0)** | **Chats de grupo en casa, videollamadas de grupo** — Chats de grupo del hogar entre personas (seguros para niños si hay uno), herramientas web para miembros desactivadas por defecto e importaciones de miembros; videollamadas de grupo, pausas más cortas, notas de voz de Telegram en salas; cuánta expresión tiene la voz; chat de derecha a izquierda; calendarios bursátiles de 2027; repaso de accesibilidad. |
 | **[3.69.0](https://github.com/farena-ai/noetrel/releases/tag/v3.69.0)** | **Salas de voz, una voz con sentimiento** — Salas de voz en chats de grupo, con interrupción; voz expresiva en llamadas (OpenAI, ElevenLabs, Grok); árabe, persa, urdu y hebreo en PDF; formato fijo para sus comprobaciones; sus palabras entre pasos con Claude; un buscador en Nuestros momentos; un arreglo en chats privados; pruebas de larga duración. |
-| **[3.68.0](https://github.com/farena-ai/noetrel/releases/tag/v3.68.0)** | **Recados hasta el final, proyectos en un servidor** — Recados que llegan al final con cada mensaje aprobado; vista previa, worktrees y delegar en proyectos en un servidor; retención y compartir en empresa (desactivado por defecto); líneas de progreso; índice de Word y EPUB; npm nunca global; 15 mercados más; modelos pequeños más rápidos en el procesador. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara sabe con quién estás enlazado, y los nombres siguen los cambios](docs/MESSAGES.md)** — Saber de amigos enlazados (nombres, no leídos, horas, tipos de petición; nunca el texto; interruptor en Ajustes de mensajes); una búsqueda de amigo por nombre para todas las herramientas; cambios de nombre firmados con «antes» durante 30 días; Renombrar en las Opciones del chat. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Ajustes y las ventanas nuevas vuelven a abrirse](docs/MONEY.md)** — Ajustes, Salud, Familia y todas las ventanas después de Dinero vuelven a abrirse; una prueba comprueba ahora que todas las ventanas de la página están cerradas. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Versiones 2.6x anteriores</b>: de la 3.67.0 a la 2.61.5</summary>
+<summary><b>Versiones 2.6x anteriores</b>: de la 3.68.0 a la 2.61.5</summary>
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[3.68.0](https://github.com/farena-ai/noetrel/releases/tag/v3.68.0)** | **Recados hasta el final, proyectos en un servidor** — Recados que llegan al final con cada mensaje aprobado; vista previa, worktrees y delegar en proyectos en un servidor; retención y compartir en empresa (desactivado por defecto); líneas de progreso; índice de Word y EPUB; npm nunca global; 15 mercados más; modelos pequeños más rápidos en el procesador. |
 | **[3.67.0](https://github.com/farena-ai/noetrel/releases/tag/v3.67.0)** | **Ayuda en crisis para tu país, él y elle en todo** — Ayuda en crisis en seis idiomas con la línea de tu país (números comprobados), que vuelve si el peligro vuelve; él/elle en todos los idiomas; errores en tu idioma; Noetrel en todas partes; manos en escritorio Linux; una sola vez de una tarea repetida; turnos de código más rápidos. |
 | **[3.66.0](https://github.com/farena-ai/noetrel/releases/tag/v3.66.0)** | **Programación más sólida, vigilancias y eventos repetidos** — Programación: el modelo de revisión toma el relevo tras 3 intentos fallidos, reproducir primero, puntos «Listo cuando», datos de bibliotecas; vigilar archivos y carpetas desde el chat; una sola vez de un evento repetido; carpetas por SSH y servidores Windows; recarga en vivo; horarios de bolsa; errores en tu idioma. |
 | **[3.65.0](https://github.com/farena-ai/noetrel/releases/tag/v3.65.0)** | **Un medidor para cada suscripción, acciones en dólares** — Un medidor en la barra superior para cada suscripción con sesión iniciada (ChatGPT, Claude, Grok, Ollama Cloud), con el motivo y un enlace de uso cuando un servicio no informa nada, y una opción «Mostrar en la barra superior» para cada una; el ticker de acciones muestra el cambio en porcentaje, dólares o ambos. |

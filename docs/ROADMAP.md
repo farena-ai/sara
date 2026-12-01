@@ -108,6 +108,11 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Files posted earlier in the chat, in 3.72
+
+Ask her about a file someone posted earlier in a Discord channel ("read the PDF Scott posted") and she finds it and
+reads it, as that person's content, without keeping it.
+
 ## Files people share in chat rooms, in 3.71
 
 People in your Discord and Telegram rooms can share PDFs, documents, long pastes and videos, and she reads them for that
