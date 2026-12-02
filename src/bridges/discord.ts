@@ -50,6 +50,7 @@ import { firstDelivery } from './inbound-once.ts';
 import { turnTimer, type TurnTimer, type TurnTimings } from './turn-timing.ts';
 import { decideAnyCompanion } from '../group-round.ts';
 import type { GroupRoom } from '../group.ts';
+import { forServer, guestLookup, inviteUrl, looksLikeQuestion, refusedReason, refusedWhere, REFUSED_QUIET_MS, serverOf, serverRoleNote, type DiscordServer } from './discord-servers.ts';
 
 export interface DiscordSettings {
   enabled: boolean;
@@ -76,7 +77,23 @@ export interface DiscordSettings {
   botTurnLimit?: number;
   /** At most this many bot-triggered replies per channel in any 60 minutes. */
   botHourlyCap?: number;
+  /** T205: servers with their own setup (src/bridges/discord-servers.ts); a server not listed follows the switches above. */
+  servers?: DiscordServer[];
+  /** T205: servers the Safety check's "Only me" closed (its Undo opens them again). */
+  closedServers?: string[];
 }
+
+/** T205: what GUILD_CREATE says about a server (the parts the Servers list uses). */
+export interface GuildInfo {
+  id: string;
+  name?: string;
+  unavailable?: boolean;
+  channels?: { id?: string; name?: string; type?: number }[];
+  threads?: { id?: string; parent_id?: string | null }[];
+}
+
+/** Text, announcement and forum channels (where people write to her). */
+const TEXT_CHANNEL_TYPES: ReadonlySet<number> = new Set([0, 5, 15]);
 
 export const DEFAULT_DISCORD: DiscordSettings = { enabled: false, allowServers: false, mirror: false, ownerUserIds: [], ownerWorkInServers: false, nsfwChannelIds: [], answerName: false, answerEveryone: false, answerBots: false, botAllowList: [], botTurnLimit: 2, botHourlyCap: 20 };
 
@@ -253,6 +270,12 @@ export class DiscordBridge {
   readonly #chanInfo = new Map<string, { name?: string; guildId?: string }>();
   readonly #guildNames = new Map<string, { name?: string; at: number }>();
   readonly #dmChannel = new Map<string, string>();
+  /** T205: the servers her bot is in (from GUILD_CREATE), with their text channels, for Settings → Discord → Servers. */
+  readonly #guilds = new Map<string, { name: string; channels: { id: string; name: string }[] }>();
+  /** T205: a thread's channel, so a server's channel list covers its threads. */
+  readonly #threadParent = new Map<string, string>();
+  /** T205: when the owner was last told Discord refused her message in a channel (one notice per channel in 6 hours). */
+  readonly #refusedAt = new Map<string, number>();
   /** Phase 47 loop guard per channel (in memory; kept across reconnects, reset on restart of Sara). */
   readonly #botGuard = new Map<string, { replies: number; told: boolean; times: number[] }>();
   /** Phase 107: the application id from READY (the command menu and interaction edits need it). */
@@ -364,11 +387,11 @@ export class DiscordBridge {
     const lane = /^\/channels\/(\d+)/.exec(path)?.[1];
     if (lane && res.headers.get('x-ratelimit-remaining') === '0') this.sendq.pause(`dc:${lane}`, Math.ceil(Number(res.headers.get('x-ratelimit-reset-after') ?? 1) * 1000));
     if (res.status === 204) return undefined as T;
-    const j = (await res.json().catch(() => ({}))) as T & { message?: string; retry_after?: number };
+    const j = (await res.json().catch(() => ({}))) as T & { message?: string; retry_after?: number; code?: number };
     if (res.status === 429) throw new RateLimited(Math.ceil(Number(j.retry_after ?? res.headers.get('retry-after') ?? 1) * 1000), `Discord ${method}: too many requests`);
     if (!res.ok) {
       if (method !== 'POST' || !/^\/channels\/[^/]+\/messages$/.test(path)) throw new Error(`Discord ${method} ${path.split('/').slice(0, 3).join('/')}: ${j.message ?? res.status}`);
-      if (res.status >= 400 && res.status < 500) throw new DeliveryRejected();
+      if (res.status >= 400 && res.status < 500) throw new DeliveryRejected({ status: res.status, ...(typeof j.code === 'number' ? { code: j.code } : {}), ...(j.message ? { text: String(j.message).slice(0, 200) } : {}) });
       throw new DeliveryUncertain();
     }
     return j;
@@ -383,14 +406,49 @@ export class DiscordBridge {
   #sendNative<T>(channelId: string, body: Record<string, unknown>, priority: Priority = PRIO_REPLY): Promise<T | undefined> {
     return sendDelivery(this.#app, this.sendq, `dc:${channelId}`, priority,
       { bridge: 'discord', operation: 'message', destination: channelId, review: { text: String(body.content ?? '') } },
-      nonce => this.#rest<T>('POST', `/channels/${channelId}/messages`, { ...body, nonce, enforce_nonce: true }));
+      nonce => this.#rest<T>('POST', `/channels/${channelId}/messages`, { ...body, nonce, enforce_nonce: true })).catch((err: unknown) => this.#refused(channelId, err));
   }
 
   #sendUpload<T>(channelId: string, form: FormData): Promise<T | undefined> {
     const payload = JSON.parse(String(form.get('payload_json') ?? '{}')) as Record<string, unknown>;
     return sendDelivery(this.#app, this.sendq, `dc:${channelId}`, PRIO_FILE,
       { bridge: 'discord', operation: 'message', destination: channelId, review: formReview(form, String(payload.content ?? '')) },
-      nonce => { form.set('payload_json', JSON.stringify({ ...payload, nonce, enforce_nonce: true })); return this.#multipart<T>(`/channels/${channelId}/messages`, form); });
+      nonce => { form.set('payload_json', JSON.stringify({ ...payload, nonce, enforce_nonce: true })); return this.#multipart<T>(`/channels/${channelId}/messages`, form); }).catch((err: unknown) => this.#refused(channelId, err));
+  }
+
+  /**
+   * T205: Discord refused one of her messages in a server channel (a missing permission, a channel she
+   * can't see, a locked thread). Before, she believed she had answered and nobody knew. Now the reason
+   * is logged, and the owner hears it once per channel in 6 hours (his DM with the bot and a phone
+   * notice), with what to change. The error still goes up, as before.
+   */
+  #refused(channelId: string, err: unknown): never {
+    const why = err instanceof DeliveryRejected ? err.why : undefined;
+    if (why) {
+      const info = this.#chanInfo.get(channelId);
+      const guildId = info?.guildId;
+      const where = refusedWhere(info?.name, (guildId && (this.#guilds.get(guildId)?.name || this.#guildNames.get(guildId)?.name)) || undefined);
+      console.warn(`discord: Discord refused her message in channel ${channelId}${where ? ` (${where})` : ''}: ${why.status}${why.code ? ` ${why.code}` : ''} ${why.text ?? ''}`.trim());
+      const cfg = discordSettings(this.#app);
+      const ownerDm = cfg.ownerUserId ? this.#dmChannel.get(cfg.ownerUserId) : undefined;
+      const now = this.#clock.now();
+      const last = this.#refusedAt.get(channelId) ?? 0;
+      if (guildId && channelId !== ownerDm && now - last > REFUSED_QUIET_MS) {
+        this.#refusedAt.set(channelId, now);
+        const line = this.#tr(en("Discord didn't let me post my reply in {where}: {why}"), { where: where || this.#tr(en('a server channel')), why: this.#tr(refusedReason(why)) });
+        void this.#tellOwner(line).catch(() => undefined);
+        void this.#app.push?.notifyOwner(this.#tr(en("{name} couldn't post in Discord"), { name: this.#app.persona.name }), line, '', `discord-refused-${channelId}`).catch(() => undefined);
+      }
+    }
+    throw err;
+  }
+
+  /** T205: a line to the owner's DM with her bot (straight to Discord: a refusal here is not reported again). */
+  async #tellOwner(text: string): Promise<void> {
+    const owner = discordSettings(this.#app).ownerUserId;
+    if (!owner) return;
+    const dm = this.#dmChannel.get(owner) ?? (await this.#rest<{ id?: string }>('POST', '/users/@me/channels', { recipient_id: owner }))?.id;
+    if (dm) await this.#rest('POST', `/channels/${dm}/messages`, { content: text.slice(0, MAX_LEN), allowed_mentions: { parse: [] } });
   }
 
   async restart(): Promise<void> {
@@ -532,8 +590,12 @@ export class DiscordBridge {
     // Phase 110 (CH4, §7.3): edits and deletes in a room she keeps up with (covered by GUILD_MESSAGES).
     else if (p.op === 0 && p.t === 'MESSAGE_UPDATE') this.handleUpdate(p.d as Partial<DMessage> & { id: string; channel_id: string });
     else if (p.op === 0 && p.t === 'MESSAGE_DELETE') this.handleDelete(p.d as { id: string; channel_id: string });
-    else if (p.op === 0 && p.t === 'GUILD_CREATE') this.#noteLocale(undefined, (p.d as { id?: string }).id, (p.d as { preferred_locale?: string }).preferred_locale);
-    else if (p.op === 0 && p.t === 'GUILD_DELETE') this.#leftGuild((p.d as { id: string; unavailable?: boolean }));
+    else if (p.op === 0 && p.t === 'GUILD_CREATE') {
+      this.#noteLocale(undefined, (p.d as { id?: string }).id, (p.d as { preferred_locale?: string }).preferred_locale);
+      this.noteGuild(p.d as GuildInfo);
+    } else if (p.op === 0 && p.t === 'GUILD_DELETE') this.#leftGuild((p.d as { id: string; unavailable?: boolean }));
+    else if (p.op === 0 && (p.t === 'THREAD_CREATE' || p.t === 'THREAD_UPDATE')) this.#noteThread(p.d as { id?: string; parent_id?: string | null });
+    else if (p.op === 0 && (p.t === 'CHANNEL_CREATE' || p.t === 'CHANNEL_UPDATE')) this.#noteChannel(p.d as { id?: string; guild_id?: string; name?: string; type?: number });
     // C24 / T78: someone joined or left a server with a channel linked to a group chat (sent with the Server Members intent, asked for while a channel is linked).
     else if (p.op === 0 && p.t === 'GUILD_MEMBER_REMOVE') await this.memberLeft(p.d as { guild_id: string; user: DUser });
     else if (p.op === 0 && p.t === 'GUILD_MEMBER_ADD') await this.memberJoined(p.d as { guild_id: string; user: DUser });
@@ -581,7 +643,7 @@ export class DiscordBridge {
       const cb = (body: Record<string, unknown>) => this.#rest('POST', `/interactions/${i.id}/${i.token}/callback`, body);
       if (!who || !isDiscordOwner(discordSettings(this.#app), who.id)) return void (await cb({ type: 4, data: { content: say(this.#app, askerLanguage(i.locale), en('Only the owner can answer that.')), flags: 64 } }));
       const channelId = i.channel_id ?? i.channel?.id ?? '';
-      const at = this.#placeOf(who.id, i.guild_id);
+      const at = this.#placeOf(who.id, i.guild_id, channelId);
       const conv = planGoTarget(this.#app, i.data.custom_id);
       const ok = Boolean(channelId && (at.place === 'owner-dm' || at.place === 'work-room') && conv && conv.channelKey === channelId);
       if (!ok) return void (await cb({ type: 7, data: { content: this.#tr(en('No longer waiting')), components: [] } }));
@@ -612,8 +674,8 @@ export class DiscordBridge {
   }
 
   /** Phase 107: where a command was used and by whom (the server decides; menus are only a display). */
-  #placeOf(userId: string, guildId: string | undefined): { place: Place; fromOwner: boolean; ownerWork: boolean; reachable: boolean } {
-    const cfg = discordSettings(this.#app);
+  #placeOf(userId: string, guildId: string | undefined, channelId?: string): { place: Place; fromOwner: boolean; ownerWork: boolean; reachable: boolean } {
+    const cfg = forServer(discordSettings(this.#app), guildId, channelId ?? '', channelId ? this.#threadParent.get(channelId) : undefined);
     const fromOwner = isDiscordOwner(cfg, userId);
     const isDm = !guildId;
     const ownerWork = !isDm && fromOwner && cfg.ownerWorkInServers === true;
@@ -667,7 +729,7 @@ export class DiscordBridge {
     const name = String(i.data?.name ?? '');
     const callback = (body: unknown) => this.#rest('POST', `/interactions/${i.id}/${i.token}/callback`, body);
     if (!who || !channelId || !isCommandName(name)) return void (await callback({ type: 4, data: { content: say(app, askerLanguage(i.locale), en('I don\'t know that command.')), flags: 64 } }));
-    const at = this.#placeOf(who.id, i.guild_id);
+    const at = this.#placeOf(who.id, i.guild_id, channelId);
     const lang = at.fromOwner ? ownerLanguage(app) : askerLanguage(i.locale);
     const asker: Asker = who.bot ? 'bot' : at.fromOwner ? 'owner' : 'person';
     const opt = (n: string) => String(i.data?.options?.find((o) => o.name === n)?.value ?? '');
@@ -898,6 +960,7 @@ export class DiscordBridge {
   /** GUILD_DELETE without `unavailable`: she was removed from the server; keep-up stops in its channels. */
   #leftGuild(d: { id: string; unavailable?: boolean }): void {
     if (d.unavailable) return;
+    this.#guilds.delete(d.id);
     for (const [ch, info] of this.#chanInfo) {
       if (info.guildId !== d.id) continue;
       const r = keepRoomByKey(this.#app, 'discord', ch);
@@ -1269,7 +1332,8 @@ export class DiscordBridge {
     if (msg.guild_id && linkedElsewhere(this.#app, 'discord', msg.channel_id)) return;
     // Phase 110 (CH4): in a room she keeps up with, every line is logged first (before the bot guard and the called check).
     this.#passive(msg);
-    const cfg = discordSettings(this.#app);
+    // T205: a server with its own setup (answer there or not, triggers, channels) on top of the main switches.
+    const cfg = forServer(discordSettings(this.#app), msg.guild_id, msg.channel_id, this.#threadParent.get(msg.channel_id));
     const isDm = !msg.guild_id;
     const isBot = Boolean(msg.author.bot || msg.webhook_id);
     // T199: a person's files, kept (links only) for the next message of theirs that calls her.
@@ -1458,6 +1522,7 @@ export class DiscordBridge {
     const content = isDm ? said : `[${name}]: ${said.replace(new RegExp(`<@!?${this.#me?.id}>`, 'g'), `@${this.#app.persona.name}`)}`;
     const voice = speechOf(this.#app).replyWithVoice(Boolean(heard));
     if (isBot && !(await this.#takeBotTurn(msg.channel_id, cfg))) return;
+    if (!isDm) extra = await this.#serverExtra(msg, cfg, extra, { isOwner, isBot, asked: heard || text });
     const where = { place: (isOwnerDm ? 'owner-dm' : ownerWork ? 'work-room' : 'room') as Place, lang: isOwner ? ownerLanguage(this.#app) : this.#otherLang(msg.author.id, msg.guild_id), userId: msg.author.id, name, msgId: msg.id, replyTo: msg.message_reference?.message_id ?? msg.referenced_message?.id ?? null, timer: turnTimer(o.receivedAt) };
     const line = await this.#enqueue(conv, msg.channel_id, content, isOwner, voice, docs, where, extra, isBot ? 'queue' : undefined);
     if (line) await this.send(msg.channel_id, line);
@@ -1544,6 +1609,51 @@ export class DiscordBridge {
     g.replies++;
     g.times.push(now);
     return true;
+  }
+
+  /**
+   * T205: this server's own setup for the turn: the owner's role note (everyone's turns here), and for
+   * someone else's question, one read-only web lookup when the owner turned it on for this server.
+   */
+  async #serverExtra(msg: DMessage, cfg: DiscordSettings, extra: TurnExtra, o: { isOwner: boolean; isBot: boolean; asked: string }): Promise<TurnExtra> {
+    const s = serverOf(cfg, msg.guild_id);
+    if (!s) return extra;
+    const name = (msg.guild_id && this.#guilds.get(msg.guild_id)?.name) || s.name;
+    let out = s.role ? { ...extra, serverRole: serverRoleNote(s.role, name) } : extra;
+    if (s.webLookups && !o.isOwner && !o.isBot && looksLikeQuestion(o.asked)) {
+      const found = await guestLookup(this.#app, o.asked).catch(() => undefined);
+      if (found) out = { ...out, readOnce: [out.readOnce, found].filter(Boolean).join('\n\n') };
+    }
+    return out;
+  }
+
+  /** T205: a server her bot is in (GUILD_CREATE): its name, text channels and threads. Public for tests. */
+  noteGuild(d: GuildInfo): void {
+    if (!d?.id || d.unavailable) return;
+    const channels = (d.channels ?? []).filter((c) => c.id && TEXT_CHANNEL_TYPES.has(c.type ?? -1)).map((c) => ({ id: c.id!, name: String(c.name ?? '') }));
+    this.#guilds.set(d.id, { name: String(d.name ?? ''), channels });
+    for (const t of d.threads ?? []) this.#noteThread(t);
+  }
+
+  #noteThread(d: { id?: string; parent_id?: string | null }): void {
+    if (!d?.id || !d.parent_id) return;
+    this.#threadParent.set(d.id, d.parent_id);
+    if (this.#threadParent.size > 5000) this.#threadParent.delete(this.#threadParent.keys().next().value!);
+  }
+
+  #noteChannel(d: { id?: string; guild_id?: string; name?: string; type?: number }): void {
+    const g = d?.guild_id ? this.#guilds.get(d.guild_id) : undefined;
+    if (!g || !d.id || !TEXT_CHANNEL_TYPES.has(d.type ?? -1)) return;
+    const i = g.channels.findIndex((c) => c.id === d.id);
+    const row = { id: d.id, name: String(d.name ?? '') };
+    if (i >= 0) g.channels[i] = row;
+    else g.channels.push(row);
+  }
+
+  /** T205: the servers her bot is in now (names and text channels) and the link that adds it to another. */
+  servers(): { guilds: { id: string; name: string; channels: { id: string; name: string }[] }[]; invite: string | null } {
+    const guilds = [...this.#guilds].map(([id, g]) => ({ id, name: g.name, channels: [...g.channels].sort((a, b) => a.name.localeCompare(b.name)) })).sort((a, b) => a.name.localeCompare(b.name));
+    return { guilds, invite: inviteUrl(this.#appId) };
   }
 
   /** In a server: @mention, a reply to her, and (when switched on) her name or @everyone / @here. */

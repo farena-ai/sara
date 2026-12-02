@@ -5696,7 +5696,7 @@
       </div>
         </section>
         <section class="settings-page" data-page="co-discord" data-group="Connections" data-title="Discord" data-tile="chat" data-owner-only hidden>
-      <p class="muted small page-lead">At <strong>discord.com/developers</strong>: New Application → Bot → Reset Token (paste it here) and turn on <em>Message Content Intent</em>. Invite it with OAuth2 → URL Generator (scope <code>bot</code>; Send Messages, Read Message History). Then link yourself.</p>
+      <p class="muted small page-lead">At <strong>discord.com/developers</strong>: New Application → Bot → Reset Token (paste it here) and turn on <em>Message Content Intent</em>. Then link yourself, and add her to servers from <strong>Servers</strong> below.</p>
       <!-- Phase 114 (PL1c, S11): a status chip in the head, the settings in titled cards. -->
       <div class="kit-card">
       <div class="card-head"><h3>Connection</h3><span id="dc-chip" class="status-chip" role="status">Not set up</span></div>
@@ -5714,6 +5714,18 @@
       <label class="row"><input id="dc-work" type="checkbox"> Owners can use her tools in server channels too</label>
       <label class="row"><input id="dc-name" type="checkbox"> Answer when her name is said in a server (no @ needed)</label>
       <label class="row"><input id="dc-everyone" type="checkbox"> Answer @everyone and @here</label>
+      </div>
+      <!-- T205: one bot in many servers, each with its own setup (web/discord-servers.js). -->
+      <div class="kit-card">
+      <h3>Servers <button type="button" class="tip" data-tip="Her bot can be in as many servers as you like. Open a server to give it its own setup: answer there or not, which channels, and her role there. A server without its own setup follows the switches above.">?</button></h3>
+      <p class="cmd-menu-row"><a id="dc-invite" class="button ghost" target="_blank" rel="noopener noreferrer" hidden>Add her to another server</a> <span id="dc-invite-none" class="muted small">Connect the bot to get the invite link.</span></p>
+      <ol class="muted small dcs-steps">
+        <li>Open the link and pick the server (you need Manage Server there).</li>
+        <li>The server shows up below within a minute. Open it to give it its own setup.</li>
+        <li>Want her in some channels only? Tick them, or limit her with the channel's permissions in Discord.</li>
+      </ol>
+      <p id="dc-server-empty" class="muted small" hidden></p>
+      <div id="dc-server-list" class="room-list"></div>
       </div>
       <div class="kit-card">
       <h3>Other bots</h3>

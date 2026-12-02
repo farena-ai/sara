@@ -1486,6 +1486,8 @@ export interface TurnOptions {
   clientNote?: { app: string; text: string };
   /** 2.35.1: in a shared channel, the room's recent lines for the owner's turn (src/bridges/room.ts); context only, never stored here. */
   roomNote?: string;
+  /** T205: the owner's role note for the chat-app server this turn happens in (an instruction section, never stored). */
+  serverRole?: string;
   /**
    * Phase 110 (CH4, §7.5): "the room right now" in a room she keeps up with (src/bridges/now.ts).
    * The owner's work turns get it through roomNoteSection in place of the raw lines; partner turns
@@ -2291,6 +2293,8 @@ function scopeSafetyNotes(app: AppContext, conv: Conversation, text: string, opt
     const kid = app.member?.child?.() ?? opts.kidSafe;
     if (kid) safetyNotes.push(kidNote(kid, app.member?.record()?.name ?? 'them', app.member?.child?.() ? kidLeft(app.member.id, kid) : undefined)); // W5.4: wind-down
   }
+  // T205: what the owner set her role to be in this server (adds to the notes above, never replaces them).
+  if (opts.serverRole) safetyNotes.push(opts.serverRole);
   if (opts.group) safetyNotes.push(opts.group.note);
   // N5b: car mode: two spoken sentences, nothing to read, her newest messages ready to read aloud.
   if (opts.car && !conv.partner) safetyNotes.push(carNote(app.settings.get().ownerName?.trim() || 'the owner', carUnread(app), carErrandLines(app)));

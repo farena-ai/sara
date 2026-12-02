@@ -7,6 +7,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { alexaModel } from '../alexa.ts';
 import { botHourlyCapOf, botTurnLimitOf, cleanBotList, discordSettings } from '../bridges/discord.ts';
+import { cleanServers } from '../bridges/discord-servers.ts';
 import { APP_NAMES, botVaultOf, TOKEN_TAKEN, tokenUsedBy } from '../bridges/own-bots.ts';
 import { cleanDiscordIds, cleanTelegramIds } from '../bridges/rules.ts';
 import { telegramSettings } from '../bridges/telegram.ts';
@@ -348,6 +349,9 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
           botAllowList: s.botAllowList ?? [],
           botTurnLimit: botTurnLimitOf(s),
           botHourlyCap: botHourlyCapOf(s),
+          // T205: each server's own setup, the servers her bot is in now, and the link that adds it to another.
+          servers: s.servers ?? [],
+          ...(dc.servers?.() ?? { guilds: [], invite: null }),
           // Adult channels are part of Adult mode: only while it's on, and never in the phone and desktop apps.
           ...(fromPhoneApp(req) || !adultModeOn(app.settings.get()) ? {} : { nsfwChannelIds: s.nsfwChannelIds ?? [] }),
           hasToken: Boolean(app.vault.get(botVaultOf(app, 'discord'))),
@@ -372,7 +376,9 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
           t ? app.vault.set(key, t) : app.vault.delete(key);
         }
         const cur = discordSettings(app);
-        const before = JSON.stringify(app.settings.get().discord ?? null);
+        // T205: a change to the servers list is read per message: it never reconnects the bot.
+        const botPart = () => JSON.stringify({ ...(app.settings.get().discord ?? {}), servers: undefined });
+        const before = botPart();
         app.settings.update({
           discord: {
             ...cur,
@@ -389,10 +395,11 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
             ...(body.botHourlyCap !== undefined ? { botHourlyCap: botHourlyCapOf({ ...cur, botHourlyCap: Number(body.botHourlyCap) }) } : {}),
             ...(body.nsfwChannelIds !== undefined && !fromPhoneApp(req) && adultModeOn(app.settings.get()) ? { nsfwChannelIds: cleanDiscordIds(body.nsfwChannelIds) } : {}),
             ...(body.unlink === true ? { ownerUserId: undefined } : {}),
+            ...(body.servers !== undefined ? { servers: cleanServers(body.servers) } : {}),
           },
         });
         // H1: only a change to the bot's own settings reconnects it (autosave elsewhere must not drop the gateway).
-        if (tokenChanged || JSON.stringify(app.settings.get().discord ?? null) !== before) await dc.restart();
+        if (tokenChanged || botPart() !== before) await dc.restart();
         return send(res, 200, await view());
       }
       if (c === 'link' && method === 'POST') {

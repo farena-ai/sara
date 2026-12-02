@@ -28,6 +28,7 @@ import { autoSave, initDialogs, markDirty, onSave, runSave, saved } from './dial
 import { isDocFile, loadLibrarySettings, openArchives, openLibrary, saveLibrarySettings, uploadDoc, waitRead } from './library.js';
 import { loadPhotoFolder } from './photo-folder.js';
 import { initRooms, loadRoomList, openRoom } from './rooms.js';
+import { collectServers as collectDiscordServers, renderServers as renderDiscordServers } from './discord-servers.js';
 import { initProjectMap, resetProjectMap } from './codemap.js';
 import { initWorkspaceView, loadCoAuthor } from './workspace-view.js';
 import { fillHostRows, initWorkspaceHost, loadWorkspaceHosts, runsOnWords, saveHostRows } from './workspace-host.js';
@@ -6753,6 +6754,8 @@ function renderDiscord(dc) {
   $('#dc-bots-more').hidden = !dc.answerBots;
   $('#dc-nsfw').closest('label').hidden = !dc.nsfwChannelIds;
   $('#dc-nsfw').value = (dc.nsfwChannelIds ?? []).join(', ');
+  // T205: the servers her bot is in, each with its own setup.
+  renderDiscordServers(dc);
 }
 async function loadDiscord() {
   try {
@@ -6775,6 +6778,7 @@ async function saveDiscord(extra = {}) {
     botTurnLimit: Number($('#dc-bot-turns').value),
     botHourlyCap: Number($('#dc-bot-cap').value),
     ...($('#dc-nsfw').closest('label').hidden ? {} : { nsfwChannelIds: $('#dc-nsfw').value }),
+    ...(collectDiscordServers() ? { servers: collectDiscordServers() } : {}),
     ...extra,
   };
   if ($('#dc-token').value.trim()) body.token = $('#dc-token').value.trim();

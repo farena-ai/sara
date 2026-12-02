@@ -24,7 +24,7 @@
 
 **Update:** on a Linux server `sudo noetrel update` (backs up first, rolls back if it doesn't answer) · Docker: `sudo git pull && sudo docker compose up -d --build` · Windows and Mac apps: Settings → Privacy & system → Updates · Android: Google Play. [Upgrading](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.74.0, [Grok and ChatGPT meters](https://github.com/farena-ai/noetrel/releases/tag/v3.74.0). The Grok and ChatGPT meters show how much you have used through Noetrel and turn red when your plan's limit is reached. [See what changed](#whats-new)
+> **Status:** 3.75.0, [One Discord bot in many servers](https://github.com/farena-ai/noetrel/releases/tag/v3.75.0). Add her bot to more Discord servers with one link and give each its own setup: who she answers, which channels and her role there. [See what changed](#whats-new)
 >
 > Windows installer: unsigned ([SmartScreen guidance](docs/INSTALL.md)). The macOS release process requires signed and notarized downloads; each build is qualified separately. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [home-screen web app](docs/PHONE.md).
 
@@ -164,20 +164,21 @@ Recent releases · 6 November 2026. [Full changelog](CHANGELOG.md) · [All downl
 
 | Release | What changed for you |
 |---|---|
+| **[3.75.0](https://github.com/farena-ai/noetrel/releases/tag/v3.75.0)** | **One Discord bot in many servers** — Discord servers list with an invite link; per server: answer people, name and @everyone triggers, channels, a role note and optional web lookups for people's questions (off by default). |
 | **[3.74.0](https://github.com/farena-ai/noetrel/releases/tag/v3.74.0)** | **Grok and ChatGPT meters** — Grok and ChatGPT meters show usage through Noetrel (5 hours and a week) and a clear "Limit reached"; no made-up percent; the phone ring no longer hides them. |
 | **[3.73.0](https://github.com/farena-ai/noetrel/releases/tag/v3.73.0)** | **A clear wall between people in group chats** — In household group chats and linked Discord or Telegram rooms, answering someone else loads none of her person's memories, plans or relationship; on her person's own turns she keeps them out of the room. |
 | **[3.72.0](https://github.com/farena-ai/noetrel/releases/tag/v3.72.0)** | **Files posted earlier in the chat** — A file posted earlier in a Discord channel found and read when someone asks about it (the last 100 messages, 14 days), as the poster's content and never kept; a plain answer when none is found. |
-| **[3.71.0](https://github.com/farena-ai/noetrel/releases/tag/v3.71.0)** | **Files people share in chat rooms** — Others' PDFs, documents and long pastes in Discord and Telegram read for that answer and never kept; videos as frames and words; plain notes when a file can't be read; others' pictures on for new installs. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara knows who you're linked with, and names follow renames](docs/MESSAGES.md)** — Linked friends awareness (names, unread counts, times, request kinds; never message text; switch in Messages settings); one friend-name lookup for all friend tools; signed rename events with "formerly" names for 30 days; Rename in a chat's Options. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Settings and the new windows open again](docs/MONEY.md)** — Settings, Health, Family and every window after Money open again; a test now checks every window in the page is closed. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Earlier 2.6x releases</b>: 3.70.0 back to 2.61.5</summary>
+<summary><b>Earlier 2.6x releases</b>: 3.71.0 back to 2.61.5</summary>
 
 | Release | What changed for you |
 |---|---|
+| **[3.71.0](https://github.com/farena-ai/noetrel/releases/tag/v3.71.0)** | **Files people share in chat rooms** — Others' PDFs, documents and long pastes in Discord and Telegram read for that answer and never kept; videos as frames and words; plain notes when a file can't be read; others' pictures on for new installs. |
 | **[3.70.0](https://github.com/farena-ai/noetrel/releases/tag/v3.70.0)** | **Household group chats, group video calls** — Household group chats across people (kid-safe with a child), member web tools off by default and member imports; group video calls, shorter pauses, Telegram voice notes in rooms; how expressive her voice is; right-to-left chat; 2027 market calendars; accessibility pass. |
 | **[3.69.0](https://github.com/farena-ai/noetrel/releases/tag/v3.69.0)** | **Voice rooms, a voice with feeling** — Voice rooms in group chats with barge-in; expressive voice on calls (OpenAI, ElevenLabs, Grok); Arabic, Persian, Urdu and Hebrew in PDFs; answer shapes for her checks; her words between steps on Claude; a Find box in Our moments; a private-chat fix; long-run checks. |
 | **[3.68.0](https://github.com/farena-ai/noetrel/releases/tag/v3.68.0)** | **Errands to the end, projects on a server** — Errands that run to the end with each message approved; previews, worktrees and delegate on projects on a server; business retention and sharing (off by default); progress lines; Word and EPUB contents; npm installs never global; 15 more markets; faster small models on a processor. |

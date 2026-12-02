@@ -4,7 +4,12 @@ import { RateLimited, type Priority, type SendQueue } from './sendq.ts';
 
 /** Only a definite remote refusal permits a fallback. */
 export class DeliveryRejected extends Error {
-  constructor() { super('Platform rejected the message'); }
+  /** T205: what the platform said, when it said why (HTTP status, its own error code and text). */
+  readonly why?: { status: number; code?: number; text?: string };
+  constructor(why?: { status: number; code?: number; text?: string }) {
+    super(why ? `Platform rejected the message (${why.status}${why.code ? ` ${why.code}` : ''}${why.text ? `: ${why.text}` : ''})` : 'Platform rejected the message');
+    if (why) this.why = why;
+  }
 }
 export class DeliveryUncertain extends Error {
   constructor() { super('Message outcome is unknown; review it before sending again'); }

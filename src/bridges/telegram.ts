@@ -81,6 +81,8 @@ export interface TurnExtra {
   planChat?: true;
   /** T199: a shared file's text for this turn only (never stored), src/bridges/chat-files.ts. */
   readOnce?: string;
+  /** T205: the owner's role note for the Discord server this turn happens in (src/bridges/discord-servers.ts). */
+  serverRole?: string;
 }
 
 export const DEFAULT_TELEGRAM: TelegramSettings = { enabled: false, allowOthers: false, mirror: true, ownerUserIds: [], ownerWorkInGroups: false, nsfwChatIds: [], answerName: false, answerEveryone: false };
