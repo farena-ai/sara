@@ -5,6 +5,9 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.75.1 (2026-12-02): The Discord servers list fills
+- Fixed: Settings → Discord → Servers stayed empty: her bot never asked Discord which servers it is in. Now every server she's in shows up there, and new ones within a minute of adding her
+
 ## 3.75.0 (2026-12-02): One Discord bot in many servers
 - New: Settings → Discord → Servers: add her bot to more servers with one link, and give each server its own setup: answer people there or not, her name and @everyone, which channels, and her role there (for example the helper in your game guild's server). A server without its own setup works as before
 - Fixed: when Discord refuses her reply in a server (a missing permission, a channel she can't see, a locked thread), you are told in your DM with her bot and on your phone, with what to change, instead of her believing she answered (once per channel in 6 hours)

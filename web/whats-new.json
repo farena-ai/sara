@@ -2,6 +2,18 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.75.1",
+   "date": "2026-12-02",
+   "title": "The Discord servers list fills",
+   "items": [
+    {
+     "id": "3-75-1-settings-discord-servers-stayed-empty",
+     "kind": "fixed",
+     "text": "Settings → Discord → Servers stayed empty: her bot never asked Discord which servers it is in."
+    }
+   ]
+  },
+  {
    "version": "3.75.0",
    "date": "2026-12-02",
    "title": "One Discord bot in many servers",
@@ -204,49 +216,6 @@
      "id": "3-69-0-our-moments-has-a-find",
      "kind": "new",
      "text": "Our moments has a Find box over the captions: type a word and only the photos whose caption (or what was said with it, the place or the day) has it stay on the page."
-    }
-   ]
-  },
-  {
-   "version": "3.68.0",
-   "date": "2026-11-30",
-   "title": "Errands to the end, projects on a server",
-   "items": [
-    {
-     "id": "3-68-0-errands-run-to-the-end",
-     "kind": "new",
-     "text": "Errands run to the end, from finding someone to a booked time or a price comparison, and every message she sends asks you first."
-    },
-    {
-     "id": "3-68-0-business-workspaces-can-have-retention",
-     "kind": "new",
-     "text": "Business workspaces can have retention rules for chats, documents and the activity log, with a preview and a 7-day wait before anything goes.",
-     "link": "#view=business",
-     "owner": true,
-     "try": [
-      "business-retention"
-     ]
-    },
-    {
-     "id": "3-68-0-task-worktrees-work-in-a",
-     "kind": "new",
-     "text": "Task worktrees work in a project on a server: she starts, works in, merges or discards the worktree there, and says plainly when that server has no git."
-    },
-    {
-     "id": "3-68-0-a-long-copy-to-or",
-     "kind": "new",
-     "text": "A long copy to or from a server shows how far it is (\"45 MB of 120 MB (37%)\") on her step in the chat."
-    },
-    {
-     "id": "3-68-0-word-documents-and-epub-e-books",
-     "kind": "new",
-     "text": "Word documents and EPUB e-books in the Library have a contents, like long PDFs: the book's own table of contents or the document's headings, made on your device.",
-     "link": "#view=library"
-    },
-    {
-     "id": "3-68-0-install-it-for-me-for",
-     "kind": "new",
-     "text": "Install it for me for npm packages. When a project is missing a package or a tool server's npm package should be there, she offers one install."
     }
    ]
   }

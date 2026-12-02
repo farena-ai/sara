@@ -346,3 +346,41 @@ test('t205: the reasons a refusal can have, in plain words', () => {
   assert.equal(refusedWhere(undefined, 'Hounds'), 'Hounds');
   assert.equal(refusedWhere('#general', undefined), '#general');
 });
+
+// ------------------------------------------------------------------ through the real gateway (3.75 fix)
+
+test('t205 fix: the bot asks Discord for server events, so a server it joins shows up in the Servers list', async (t) => {
+  const { dir, cleanup } = tempDir();
+  const app: TestApp = makeApp(dir, { now: new Date('2026-12-02T12:00:00Z') });
+  const rest = await fakeDiscord();
+  app.settings.update({ discord: { enabled: true, allowServers: false, mirror: false, ownerUserId: '100' } } as never);
+  app.vault.set(DISCORD_VAULT, TOKEN);
+  const frames: string[] = [];
+  let sock: GatewaySocket | undefined;
+  const bridge = new DiscordBridge(app, { api: rest.url, connect: () => (sock = { send: (d) => void frames.push(d), close: () => undefined, onmessage: null, onclose: null }) });
+  await bridge.restart();
+  t.after(() => {
+    bridge.stop();
+    rest.close();
+    app.store.close();
+    cleanup();
+  });
+  const gateway = async (p: unknown) => {
+    await sock!.onmessage!(JSON.stringify(p));
+    await new Promise((r) => setTimeout(r, 10));
+  };
+  await gateway({ op: 10, d: { heartbeat_interval: 3_600_000 }, s: null, t: null });
+  const identify = JSON.parse(frames.find((f) => JSON.parse(f).op === 2)!) as { d: { intents: number } };
+  assert.equal(identify.d.intents & 1, 1, 'GUILDS: without it Discord never says which servers she is in');
+  await gateway({ op: 0, s: 1, t: 'READY', d: { user: ME, application: { id: '123456789012345678' }, guilds: [{ id: '111111', unavailable: true }] } });
+  // Discord then sends each server, and later any server she is added to.
+  await gateway({ op: 0, s: 2, t: 'GUILD_CREATE', d: { id: '111111', name: 'Hounds of Oblivion', channels: [{ id: '500001', name: 'general', type: 0 }, { id: '500002', name: 'Raid voice', type: 2 }], threads: [{ id: '600001', parent_id: '500001' }] } });
+  await gateway({ op: 0, s: 3, t: 'GUILD_CREATE', d: { id: '222222', name: 'HoG', channels: [{ id: '700001', name: 'lounge', type: 0 }] } });
+  assert.deepEqual(bridge.servers().guilds.map((g) => [g.name, g.channels.map((c) => c.name)]), [['HoG', ['lounge']], ['Hounds of Oblivion', ['general']]]);
+  assert.match(bridge.servers().invite!, /client_id=123456789012345678/);
+  // A channel made later, and being removed from a server.
+  await gateway({ op: 0, s: 4, t: 'CHANNEL_CREATE', d: { id: '500003', guild_id: '111111', name: 'help', type: 0 } });
+  assert.deepEqual(bridge.servers().guilds.find((g) => g.id === '111111')!.channels.map((c) => c.name), ['general', 'help']);
+  await gateway({ op: 0, s: 5, t: 'GUILD_DELETE', d: { id: '222222' } });
+  assert.deepEqual(bridge.servers().guilds.map((g) => g.name), ['Hounds of Oblivion']);
+});

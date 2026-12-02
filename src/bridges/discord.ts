@@ -127,8 +127,10 @@ export function isDiscordOwner(cfg: DiscordSettings, userId: string | undefined)
 }
 export const DISCORD_VAULT = 'bridge:discord';
 const MAX_LEN = 1900;
-// GUILD_MESSAGES | DIRECT_MESSAGES | MESSAGE_CONTENT (privileged: enable it in the developer portal)
-export const DISCORD_INTENTS = (1 << 9) | (1 << 12) | (1 << 15);
+// GUILDS | GUILD_MESSAGES | DIRECT_MESSAGES | MESSAGE_CONTENT (privileged: enable it in the developer portal).
+// T205 fix: GUILDS (not privileged) brings GUILD_CREATE / GUILD_DELETE and channel and thread events: without it
+// the bot never learned which servers it is in (Settings → Discord → Servers stayed empty).
+export const DISCORD_INTENTS = (1 << 0) | (1 << 9) | (1 << 12) | (1 << 15);
 /** T78: GUILD_MEMBERS (privileged: "Server Members Intent"), asked for only while a channel is linked to a group chat. */
 export const DISCORD_MEMBERS_INTENT = 1 << 1;
 /** T78: a linked channel's webhook (its id and token: a secret, like the bot token), in the vault. */

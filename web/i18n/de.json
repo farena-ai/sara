@@ -25104,13 +25104,6 @@
 "A shared chat can be viewed or commented on, not edited.": "Eine geteilte Unterhaltung kann angesehen oder kommentiert, aber nicht bearbeitet werden.",
 "Guests can only be given view access.": "Gäste können nur Lesezugriff bekommen.",
 "This document changed since you opened it. Reload it, then make your change again.": "Dieses Dokument hat sich geändert, seit du es geöffnet hast. Lade es neu und mach deine Änderung dann noch einmal.",
-  "Errands to the end, projects on a server": "Besorgungen bis zum Ende, Projekte auf einem Server",
-  "Errands run to the end, from finding someone to a booked time or a price comparison, and every message she sends asks you first.": "Besorgungen laufen bis zum Ende, vom Finden einer Person bis zum gebuchten Termin oder Preisvergleich, und jede Nachricht wird dir vor dem Senden vorgelegt.",
-  "Business workspaces can have retention rules for chats, documents and the activity log, with a preview and a 7-day wait before anything goes.": "Business-Bereiche können Aufbewahrungsregeln für Chats, Dokumente und das Aktivitätsprotokoll haben, mit Vorschau und 7 Tagen Wartezeit, bevor etwas gelöscht wird.",
-  "Task worktrees work in a project on a server: she starts, works in, merges or discards the worktree there, and says plainly when that server has no git.": "Aufgaben-Worktrees funktionieren in einem Projekt auf einem Server: Sie werden dort angelegt, genutzt, zusammengeführt oder verworfen, mit klarem Hinweis, wenn dort kein git ist.",
-  "A long copy to or from a server shows how far it is (\"45 MB of 120 MB (37%)\") on her step in the chat.": "Eine lange Kopie zu oder von einem Server zeigt den Fortschritt („45 MB von 120 MB (37 %)“) bei diesem Schritt im Chat.",
-  "Word documents and EPUB e-books in the Library have a contents, like long PDFs: the book's own table of contents or the document's headings, made on your device.": "Word-Dokumente und EPUB-Bücher in der Bibliothek haben ein Inhaltsverzeichnis wie lange PDFs: das des Buchs oder die Überschriften des Dokuments, auf deinem Gerät erstellt.",
-  "Install it for me for npm packages. When a project is missing a package or a tool server's npm package should be there, she offers one install.": "Installier es für mich bei npm-Paketen: Fehlt einem Projekt ein Paket oder einem Werkzeugserver sein npm-Paket, wird eine einzige Installation angeboten.",
   "A plan, an email shown word for word before it goes, the answers read back and a final summary with the prices.": "Ein Plan, eine E-Mail Wort für Wort vor dem Senden, die gelesenen Antworten und eine Zusammenfassung mit den Preisen.",
   "An errand to the end": "Eine Besorgung bis zum Ende",
   "Approve or change the email when it asks.": "Bestätige oder ändere die E-Mail, wenn danach gefragt wird.",
@@ -25256,5 +25249,7 @@
 "Discord didn't let me post my reply in {where}: {why}": "Discord hat mich meine Antwort in {where} nicht posten lassen: {why}",
 "a server channel": "einem Serverkanal",
 "{name} couldn't post in Discord": "{name} konnte in Discord nicht posten",
-  "When Discord refuses her reply in a server (a missing permission, a channel she can't see, a locked thread), you are told in your DM with her bot and on your phone.": "Wenn Discord eine Antwort in einem Server ablehnt (fehlende Berechtigung, ein nicht sichtbarer Kanal, ein gesperrter Thread), erfährst du es per Direktnachricht vom Bot und auf dem Telefon."
+  "When Discord refuses her reply in a server (a missing permission, a channel she can't see, a locked thread), you are told in your DM with her bot and on your phone.": "Wenn Discord eine Antwort in einem Server ablehnt (fehlende Berechtigung, ein nicht sichtbarer Kanal, ein gesperrter Thread), erfährst du es per Direktnachricht vom Bot und auf dem Telefon.",
+  "The Discord servers list fills": "Die Liste der Discord-Server füllt sich",
+  "Settings → Discord → Servers stayed empty: her bot never asked Discord which servers it is in.": "Einstellungen → Discord → Server blieb leer: Der Bot fragte Discord nie, in welchen Servern er ist."
 }

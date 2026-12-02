@@ -25104,13 +25104,6 @@
 "A shared chat can be viewed or commented on, not edited.": "Une discussion partagée peut être vue ou commentée, pas modifiée.",
 "Guests can only be given view access.": "Les invités ne peuvent avoir qu’un accès en lecture.",
 "This document changed since you opened it. Reload it, then make your change again.": "Ce document a changé depuis que vous l’avez ouvert. Rechargez-le, puis refaites votre modification.",
-  "Errands to the end, projects on a server": "Des courses menées au bout, des projets sur un serveur",
-  "Errands run to the end, from finding someone to a booked time or a price comparison, and every message she sends asks you first.": "Les courses vont jusqu’au bout, de trouver quelqu’un à un rendez-vous réservé ou une comparaison de prix, et chaque message vous est demandé avant d’être envoyé.",
-  "Business workspaces can have retention rules for chats, documents and the activity log, with a preview and a 7-day wait before anything goes.": "Les espaces d’entreprise peuvent avoir des règles de conservation pour les chats, documents et le journal d’activité, avec un aperçu et 7 jours d’attente avant toute suppression.",
-  "Task worktrees work in a project on a server: she starts, works in, merges or discards the worktree there, and says plainly when that server has no git.": "Les worktrees de tâches marchent dans un projet sur un serveur : créés, utilisés, fusionnés ou abandonnés là-bas, avec un message clair si ce serveur n’a pas git.",
-  "A long copy to or from a server shows how far it is (\"45 MB of 120 MB (37%)\") on her step in the chat.": "Une longue copie vers ou depuis un serveur montre où elle en est (« 45 Mo sur 120 Mo (37 %) ») sur cette étape du chat.",
-  "Word documents and EPUB e-books in the Library have a contents, like long PDFs: the book's own table of contents or the document's headings, made on your device.": "Les documents Word et les livres EPUB de la Bibliothèque ont un sommaire, comme les longs PDF : la table des matières du livre ou les titres du document, faite sur votre appareil.",
-  "Install it for me for npm packages. When a project is missing a package or a tool server's npm package should be there, she offers one install.": "Installe-le pour moi pour les paquets npm. Quand un projet manque d’un paquet ou qu’un serveur d’outils attend son paquet npm, une seule installation est proposée.",
   "A plan, an email shown word for word before it goes, the answers read back and a final summary with the prices.": "Un plan, un e-mail montré mot pour mot avant l’envoi, les réponses relues et un résumé final avec les prix.",
   "An errand to the end": "Une course jusqu’au bout",
   "Approve or change the email when it asks.": "Approuvez ou modifiez l’e-mail quand c’est demandé.",
@@ -25256,5 +25249,7 @@
 "Discord didn't let me post my reply in {where}: {why}": "Discord ne m'a pas laissé publier ma réponse dans {where} : {why}",
 "a server channel": "un salon de serveur",
 "{name} couldn't post in Discord": "{name} n'a pas pu publier sur Discord",
-  "When Discord refuses her reply in a server (a missing permission, a channel she can't see, a locked thread), you are told in your DM with her bot and on your phone.": "Quand Discord refuse une réponse dans un serveur (permission manquante, salon invisible, fil verrouillé), vous êtes prévenu en message privé par le bot et sur votre téléphone."
+  "When Discord refuses her reply in a server (a missing permission, a channel she can't see, a locked thread), you are told in your DM with her bot and on your phone.": "Quand Discord refuse une réponse dans un serveur (permission manquante, salon invisible, fil verrouillé), vous êtes prévenu en message privé par le bot et sur votre téléphone.",
+  "The Discord servers list fills": "La liste des serveurs Discord se remplit",
+  "Settings → Discord → Servers stayed empty: her bot never asked Discord which servers it is in.": "Réglages → Discord → Serveurs restait vide : le bot ne demandait jamais à Discord dans quels serveurs il se trouve."
 }

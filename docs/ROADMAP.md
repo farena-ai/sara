@@ -108,6 +108,10 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## The Discord servers list, in 3.75.1
+
+Settings, Discord, Servers now lists every server her bot is in.
+
 ## One Discord bot in many servers, in 3.75
 
 Add her bot to more Discord servers with one link and give each its own setup: whether she answers people there, which

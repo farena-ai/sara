@@ -25103,13 +25103,6 @@
 "A shared chat can be viewed or commented on, not edited.": "Una chat condivisa si può vedere o commentare, non modificare.",
 "Guests can only be given view access.": "Agli ospiti si può dare solo l’accesso in lettura.",
 "This document changed since you opened it. Reload it, then make your change again.": "Questo documento è cambiato da quando l’hai aperto. Ricaricalo e rifai la modifica.",
-  "Errands to the end, projects on a server": "Commissioni fino in fondo, progetti su un server",
-  "Errands run to the end, from finding someone to a booked time or a price comparison, and every message she sends asks you first.": "Le commissioni arrivano fino in fondo, dal trovare qualcuno a un appuntamento prenotato o un confronto di prezzi, e ogni messaggio ti viene chiesto prima di partire.",
-  "Business workspaces can have retention rules for chats, documents and the activity log, with a preview and a 7-day wait before anything goes.": "Gli spazi aziendali possono avere regole di conservazione per chat, documenti e registro attività, con anteprima e 7 giorni di attesa prima di eliminare qualcosa.",
-  "Task worktrees work in a project on a server: she starts, works in, merges or discards the worktree there, and says plainly when that server has no git.": "I worktree delle attività funzionano in un progetto su un server: creati, usati, uniti o scartati lì, con un avviso chiaro se quel server non ha git.",
-  "A long copy to or from a server shows how far it is (\"45 MB of 120 MB (37%)\") on her step in the chat.": "Una copia lunga verso o da un server mostra a che punto è («45 MB di 120 MB (37%)») su quel passo della chat.",
-  "Word documents and EPUB e-books in the Library have a contents, like long PDFs: the book's own table of contents or the document's headings, made on your device.": "I documenti Word e i libri EPUB nella Biblioteca hanno un indice, come i PDF lunghi: l’indice del libro o i titoli del documento, creato sul tuo dispositivo.",
-  "Install it for me for npm packages. When a project is missing a package or a tool server's npm package should be there, she offers one install.": "Installalo per me per i pacchetti npm. Quando a un progetto manca un pacchetto o a un server di strumenti il suo pacchetto npm, viene proposta una sola installazione.",
   "A plan, an email shown word for word before it goes, the answers read back and a final summary with the prices.": "Un piano, un’email mostrata parola per parola prima dell’invio, le risposte lette e un riepilogo finale con i prezzi.",
   "An errand to the end": "Una commissione fino in fondo",
   "Approve or change the email when it asks.": "Approva o modifica l’email quando viene chiesto.",
@@ -25255,5 +25248,7 @@
 "Discord didn't let me post my reply in {where}: {why}": "Discord non mi ha lasciato pubblicare la risposta in {where}: {why}",
 "a server channel": "un canale del server",
 "{name} couldn't post in Discord": "{name} non ha potuto pubblicare su Discord",
-  "When Discord refuses her reply in a server (a missing permission, a channel she can't see, a locked thread), you are told in your DM with her bot and on your phone.": "Quando Discord rifiuta una risposta in un server (un permesso mancante, un canale non visibile, una discussione bloccata), te lo dice il bot in privato e sul telefono."
+  "When Discord refuses her reply in a server (a missing permission, a channel she can't see, a locked thread), you are told in your DM with her bot and on your phone.": "Quando Discord rifiuta una risposta in un server (un permesso mancante, un canale non visibile, una discussione bloccata), te lo dice il bot in privato e sul telefono.",
+  "The Discord servers list fills": "L’elenco dei server Discord si riempie",
+  "Settings → Discord → Servers stayed empty: her bot never asked Discord which servers it is in.": "Impostazioni → Discord → Server restava vuoto: il bot non chiedeva mai a Discord in quali server si trova."
 }

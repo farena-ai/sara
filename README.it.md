@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 3.75.0, [Un bot Discord in tanti server](https://github.com/farena-ai/noetrel/releases/tag/v3.75.0). Aggiungi il bot ad altri server Discord con un link e dai a ciascuno la sua configurazione: a chi rispondere, quali canali e il ruolo lì. [Scopri le novità](#novità)
+> **Stato:** 3.75.1, [L’elenco dei server Discord si riempie](https://github.com/farena-ai/noetrel/releases/tag/v3.75.1). Impostazioni, Discord, Server ora elenca tutti i server in cui si trova il bot, per configurarli uno a uno. [Scopri le novità](#novità)
 >
 > Installer Windows: non firmato ([guida SmartScreen](docs/INSTALL.md)). Il processo di rilascio macOS richiede download firmati e autenticati da Apple; ogni build viene verificata separatamente. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [app web nella schermata Home](docs/PHONE.md).
 
@@ -167,20 +167,21 @@ Versioni recenti · 6 novembre 2026. [Registro completo](CHANGELOG.md) · [Tutti
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[3.75.1](https://github.com/farena-ai/noetrel/releases/tag/v3.75.1)** | **L’elenco dei server Discord si riempie** — Impostazioni, Discord, Server elenca tutti i server in cui si trova il bot (ora il bot chiede a Discord i suoi server). |
 | **[3.75.0](https://github.com/farena-ai/noetrel/releases/tag/v3.75.0)** | **Un bot Discord in tanti server** — Elenco dei server Discord con link d’invito; per server: rispondere alle persone, nome e @everyone, canali, una nota sul ruolo e ricerche web facoltative per le domande delle persone (spente di default). |
 | **[3.74.0](https://github.com/farena-ai/noetrel/releases/tag/v3.74.0)** | **Indicatori di Grok e ChatGPT** — Gli indicatori di Grok e ChatGPT mostrano l’uso tramite Noetrel (5 ore e una settimana) e un chiaro "Limite raggiunto"; nessuna percentuale inventata; l’anello del telefono non li nasconde più. |
 | **[3.73.0](https://github.com/farena-ai/noetrel/releases/tag/v3.73.0)** | **Un muro chiaro tra le persone nelle chat di gruppo** — Nelle chat di gruppo della casa e nelle stanze collegate Discord o Telegram, rispondere a qualcun altro non carica ricordi, piani né relazione della propria persona; nei turni della propria persona li tiene fuori dalla stanza. |
-| **[3.72.0](https://github.com/farena-ai/noetrel/releases/tag/v3.72.0)** | **File pubblicati prima nella chat** — Un file pubblicato prima in un canale Discord viene trovato e letto quando qualcuno lo chiede (gli ultimi 100 messaggi, 14 giorni), come contenuto di chi l’ha pubblicato e mai conservato; una risposta chiara quando non si trova. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara sa con chi sei collegato, e i nomi seguono i cambi](docs/MESSAGES.md)** — Conoscenza degli amici collegati (nomi, non letti, orari, tipi di richiesta; mai il testo; interruttore nelle Impostazioni messaggi); una ricerca per nome per tutti gli strumenti degli amici; cambi di nome firmati con "prima" per 30 giorni; Rinomina nelle Opzioni della chat. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Impostazioni e le nuove finestre si riaprono](docs/MONEY.md)** — Impostazioni, Salute, Famiglia e tutte le finestre dopo Denaro si riaprono; un test ora controlla che ogni finestra della pagina sia chiusa. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Versioni 2.6x precedenti</b>: dalla 3.71.0 alla 2.61.5</summary>
+<summary><b>Versioni 2.6x precedenti</b>: dalla 3.72.0 alla 2.61.5</summary>
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[3.72.0](https://github.com/farena-ai/noetrel/releases/tag/v3.72.0)** | **File pubblicati prima nella chat** — Un file pubblicato prima in un canale Discord viene trovato e letto quando qualcuno lo chiede (gli ultimi 100 messaggi, 14 giorni), come contenuto di chi l’ha pubblicato e mai conservato; una risposta chiara quando non si trova. |
 | **[3.71.0](https://github.com/farena-ai/noetrel/releases/tag/v3.71.0)** | **File condivisi nelle stanze di chat** — PDF, documenti e testi lunghi di altre persone su Discord e Telegram letti per quella risposta e mai conservati; video come fotogrammi e parole; avvisi chiari quando un file non si può leggere; foto degli altri attive sulle nuove installazioni. |
 | **[3.70.0](https://github.com/farena-ai/noetrel/releases/tag/v3.70.0)** | **Chat di gruppo in casa, videochiamate di gruppo** — Chat di gruppo della casa tra persone (sicure per i bambini se ce n’è uno), strumenti web per i membri spenti di default e importazioni dei membri; videochiamate di gruppo, pause più brevi, messaggi vocali Telegram nelle stanze; quanto è espressiva la voce; chat da destra a sinistra; calendari di borsa 2027; revisione dell’accessibilità. |
 | **[3.69.0](https://github.com/farena-ai/noetrel/releases/tag/v3.69.0)** | **Stanze vocali, una voce che sente** — Stanze vocali nelle chat di gruppo, con interruzione; voce espressiva nelle chiamate (OpenAI, ElevenLabs, Grok); arabo, persiano, urdu ed ebraico nei PDF; formato fisso per i suoi controlli; le sue parole tra i passi con Claude; una ricerca in I nostri momenti; una correzione per le chat private; test di lunga durata. |
