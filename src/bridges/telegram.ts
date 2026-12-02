@@ -1,4 +1,6 @@
 import { sendDelivery, formReview, DeliveryRejected, DeliveryUncertain } from './delivery.ts';
+import { forGroup, groupOf } from './telegram-groups.ts';
+import { placeExtra } from './place-setup.ts';
 import { answerFromChat, fill as fillSaid } from '../device-approval.ts';
 import { notMeFromChat } from '../recovery.ts';
 import { PRIO_EDIT, type Priority } from './sendq.ts';
@@ -64,6 +66,10 @@ export interface TelegramSettings {
   answerName?: boolean;
   /** Answer @all / @everyone in a group. */
   answerEveryone?: boolean;
+  /** T206: groups with their own setup (src/bridges/telegram-groups.ts); a group not listed follows the switches above. */
+  groups?: import('./telegram-groups.ts').TelegramGroup[];
+  /** T206: groups the Safety check's "Only me" closed (its Undo opens them again). */
+  closedGroups?: string[];
 }
 
 /** Phase 115: what a chat-app turn adds to the turn options (pictures, where it came from). */
@@ -507,7 +513,7 @@ export class TelegramBridge {
 
   /** Handles one update (public for tests). `queued`: return once the turn is queued, not when it's done. */
   async handle(u: TgUpdate, o: { queued?: boolean } = {}): Promise<void> {
-    const cfg = telegramSettings(this.#app);
+    let cfg = telegramSettings(this.#app);
     if (u.callback_query) {
       const q = u.callback_query;
       // Phase 107: a /model pick (owner only, checked again here).
@@ -578,6 +584,8 @@ export class TelegramBridge {
       return;
     }
     const msg = u.message;
+    // T206: a group with its own setup (answer there or not, her name, @all) on top of the main switches.
+    if (msg && msg.chat.type !== 'private') cfg = forGroup(cfg, msg.chat.id);
     // T87: a group linked to a group chat through another companion's bot is that bot's: hers stays quiet there.
     if (msg && msg.chat.type !== 'private' && linkedElsewhere(this.#app, 'telegram', String(msg.chat.id))) return;
     // Phase 110: in a group she keeps up with, every line is logged first (bots too, marked).
@@ -722,6 +730,8 @@ export class TelegramBridge {
    */
   async #enqueue(msg: TgMessage, conv: Conversation, content: string, isOwner: boolean, voice: boolean, docs: SharedDoc[], place: Place, fromOwner: boolean, extra: TurnExtra, queued: boolean, explicit?: 'steer' | 'queue' | 'interrupt'): Promise<string> {
     const app = this.#app;
+    // T206: the group's own setup: the owner's role and knowledge note, and a lookup for someone's question.
+    if (place === 'room' || place === 'work-room') extra = await placeExtra(app, groupOf(telegramSettings(app), msg.chat.id), 'Telegram group', msg.chat.title, extra, { isOwner, isBot: Boolean(msg.from?.is_bot), asked: (msg.text ?? msg.caption ?? '').trim() });
     // 2026-11-28: who wrote it, for her exclusivity (src/exclusivity.ts); decided per message author.
     if (!isOwner && msg.from) extra = { ...extra, partnerAuthor: { platform: 'telegram', id: String(msg.from.id), name: msg.from.first_name || msg.from.username || '', ...(fromOwner ? { owner: true } : {}) } };
     // T178: the owner's photos and documents also reach a live call running now (src/live-files.ts).

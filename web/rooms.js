@@ -61,7 +61,7 @@ function summaryWords(s) {
 }
 
 /** One row per room: name, last activity, state chip. */
-function roomRow(r) {
+export function roomRow(r) {
   const b = el('button', 'room-card room-row');
   b.type = 'button';
   const st = stateOf(r);

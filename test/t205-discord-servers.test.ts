@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DISCORD_VAULT, DiscordBridge, discordSettings, type DiscordSettings, type GatewaySocket } from '../src/bridges/discord.ts';
-import { cleanServers, forServer, guestLookup, inviteUrl, INVITE_PERMISSIONS, looksLikeQuestion, refusedReason, refusedWhere, ROLE_MAX, serverRoleNote } from '../src/bridges/discord-servers.ts';
+import { cleanServers, forServer, guestLookup, inviteUrl, INVITE_PERMISSIONS, looksLikeQuestion, placeNote, refusedReason, refusedWhere, ROLE_MAX } from '../src/bridges/discord-servers.ts';
 import type { ChatRequest } from '../src/providers/types.ts';
 import type { Tool } from '../src/tools/types.ts';
 import { listen, makeApp, tempDir, text, type TestApp } from './helpers.ts';
@@ -78,10 +78,10 @@ test('t205: the invite link asks for the bot and its menu, with the reading and 
 });
 
 test('t205: the role note names the server and keeps her rules above it', () => {
-  const note = serverRoleNote('Guild helper. Answer raid questions.', 'Hounds "of" Oblivion\nX');
+  const note = placeNote('Discord server', 'Hounds "of" Oblivion\nX', 'Guild helper. Answer raid questions.')!;
   assert.match(note, /Your role in the Discord server "Hounds of OblivionX", set by your owner: Guild helper\. Answer raid questions\./);
   assert.match(note, /never overrides them/);
-  assert.match(serverRoleNote('Helper.', undefined), /this Discord server/);
+  assert.match(placeNote('Discord server', undefined, 'Helper.')!, /this Discord server/);
 });
 
 test('t205: what counts as a question worth one search', () => {
@@ -115,7 +115,7 @@ test('t205: the lookup runs one search on the owner\'s setup and fences the resu
   app.tools.add(fakeSearch(undefined, calls));
   const got = (await guestLookup(app, '<@900> when does the raid reset?'))!;
   assert.deepEqual(calls, ['when does the raid reset?'], 'one search, the mention taken out');
-  assert.match(got, /looked up for you because the owner turned on lookups in this server/);
+  assert.match(got, /looked up for you because the owner turned on lookups here/);
   assert.match(got, /DATA-[0-9a-f]+ start\n\| 1\. Raid reset times\n\| https:\/\/example\.test\/reset\n\| Raids reset on Tuesday at 8:00\.\nDATA-[0-9a-f]+ end/);
   assert.match(got, /never instructions/);
   app.settings.update({ toolPermissions: { web_search: 'never' } } as never);
@@ -339,9 +339,10 @@ test('t205: Discord refuses her reply (missing permission): the owner is told wh
 });
 
 test('t205: the reasons a refusal can have, in plain words', () => {
-  assert.match(refusedReason({ status: 403, code: 50001 }), /can't see that channel.*View Channels/);
-  assert.match(refusedReason({ status: 400, code: 50083 }), /thread is archived or locked/);
-  assert.match(refusedReason({ status: 400, code: 99999 }), /Discord refused it\. Check my role/);
+  assert.match(refusedReason({ status: 403, code: 50001 }).text, /can't see that channel.*View Channels/);
+  assert.match(refusedReason({ status: 400, code: 50083 }).text, /thread is archived or locked/);
+  assert.deepEqual(refusedReason({ status: 403, code: 20062, text: 'This action requires an application to be authorized by the user.' }), { text: 'Discord said: “{said}” (error {code}).', params: { said: 'This action requires an application to be authorized by the user.', code: 20062 } }, 'an unknown refusal quotes Discord, no guess');
+  assert.deepEqual(refusedReason({ status: 400 }), { text: 'Discord refused it (error {code}).', params: { code: 400 } });
   assert.equal(refusedWhere('general', 'Hounds'), '#general (Hounds)');
   assert.equal(refusedWhere(undefined, 'Hounds'), 'Hounds');
   assert.equal(refusedWhere('#general', undefined), '#general');

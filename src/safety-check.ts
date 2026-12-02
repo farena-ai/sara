@@ -129,7 +129,7 @@ export interface Change {
   after: unknown;
 }
 const RANK: Record<Permission, number> = { auto: 0, ask: 1, never: 2 };
-const OFF_ONLY = /^(telegram\.allowOthers|telegram\.ownerWorkInGroups|discord\.allowServers|discord\.serversOpen|discord\.answerBots|discord\.ownerWorkInServers|shellNetwork)$/;
+const OFF_ONLY = /^(telegram\.allowOthers|telegram\.groupsOpen|telegram\.ownerWorkInGroups|discord\.allowServers|discord\.serversOpen|discord\.answerBots|discord\.ownerWorkInServers|shellNetwork)$/;
 /** Nothing a fix may ever touch, whatever the direction. */
 const FORBIDDEN = /^(adultMode|privateLocal|hub|providers|prices|safetyClassifier|claimJudge|routes|access|safety\b|safety\.|disclosure|defaultProviderId|defaultModel)/;
 /** Each key's only allowed direction. Anything else (or the other way round) throws before writing. */
@@ -189,10 +189,24 @@ function serversOpenTo(dc: Settings['discord'], open: boolean): Settings['discor
   return { ...cur, servers: list.map((x) => (back.has(x.id) && x.answer === 'off' ? { ...x, answer: 'on' as const } : x)), closedServers: [] };
 }
 
+/** T206: "Only me" for Telegram groups set to answer people; Undo opens the same ones again (kept in `closedGroups`). */
+function groupsOpenTo(tg: Settings['telegram'], open: boolean): Settings['telegram'] {
+  const cur = tg ?? ({} as NonNullable<Settings['telegram']>);
+  const list = cur.groups ?? [];
+  if (!open) {
+    const ids = list.filter((x) => x.answer === 'on').map((x) => x.id);
+    return { ...cur, groups: list.map((x) => (x.answer === 'on' ? { ...x, answer: 'off' as const } : x)), closedGroups: [...new Set([...(cur.closedGroups ?? []), ...ids])] };
+  }
+  const back = new Set(cur.closedGroups ?? []);
+  return { ...cur, groups: list.map((x) => (back.has(x.id) && x.answer === 'off' ? { ...x, answer: 'on' as const } : x)), closedGroups: [] };
+}
+
 function readKey(d: SafetyDeps, key: string): unknown {
   const s = d.app.settings.get();
   const [a, b] = key.split('.');
   if (a === 'toolPermissions') return d.app.tools.permission(key.slice('toolPermissions.'.length), s.toolPermissions);
+  // T206: the same for Telegram groups set to answer people.
+  if (key === 'telegram.groupsOpen') return (s.telegram?.groups ?? []).some((x) => x.answer === 'on');
   if (a === 'telegram') return (s.telegram as Record<string, unknown> | undefined)?.[b] === true;
   // T205: servers set to answer people whatever the main switch says (one key for all of them).
   if (key === 'discord.serversOpen') return (s.discord?.servers ?? []).some((x) => x.answer === 'on');
@@ -208,6 +222,7 @@ function writeKey(d: SafetyDeps, key: string, value: unknown): void {
   const s = app.settings.get();
   const [a, b] = key.split('.');
   if (a === 'toolPermissions') app.settings.update({ toolPermissions: { ...(s.toolPermissions ?? {}), [key.slice('toolPermissions.'.length)]: value as Permission } });
+  else if (key === 'telegram.groupsOpen') app.settings.update({ telegram: groupsOpenTo(s.telegram, value === true) as Settings['telegram'] });
   else if (a === 'telegram') app.settings.update({ telegram: { ...(s.telegram ?? {}), [b]: value } as Settings['telegram'] });
   else if (key === 'discord.serversOpen') app.settings.update({ discord: serversOpenTo(s.discord, value === true) as Settings['discord'] });
   else if (a === 'discord') app.settings.update({ discord: { ...(s.discord ?? {}), [b]: value } as Settings['discord'] });
@@ -457,7 +472,7 @@ export async function runSafetyCheck(d: SafetyDeps, by: 'page' | 'cli' | 'weekly
   // S12 bridges
   const tg = (s.telegram ?? {}) as Record<string, unknown>;
   const dc = (s.discord ?? {}) as Record<string, unknown>;
-  const open = tg.allowOthers === true || dc.allowServers === true || (Array.isArray(dc.servers) && dc.servers.some((x: { answer?: string }) => x?.answer === 'on'));
+  const open = tg.allowOthers === true || dc.allowServers === true || (Array.isArray(dc.servers) && dc.servers.some((x: { answer?: string }) => x?.answer === 'on')) || (Array.isArray(tg.groups) && tg.groups.some((x: { answer?: string }) => x?.answer === 'on'));
   const bots = dc.answerBots === true && !(Array.isArray(dc.botAllowList) && dc.botAllowList.length);
   const groups = tg.ownerWorkInGroups === true || dc.ownerWorkInServers === true;
   const nsfw = (Array.isArray(tg.nsfwChatIds) && tg.nsfwChatIds.length > 0) || (Array.isArray(dc.nsfwChannelIds) && dc.nsfwChannelIds.length > 0);
@@ -554,7 +569,7 @@ function buildChanges(d: SafetyDeps, check: SafetyCheck, fixId: string, body: { 
       return app.tools.list().filter((t: Tool) => app.tools.permission(t.spec.name, s.toolPermissions) === 'auto' && ((t.runsCommands && sbNone) || (t.defaultPermission !== 'auto' && app.tools.defaultFor(t) !== 'auto'))).map((t) => c(`toolPermissions.${t.spec.name}`, 'ask'));
     }
     case 'bridges/only-me':
-      return [...(readKey(d, 'telegram.allowOthers') ? [c('telegram.allowOthers', false)] : []), ...(readKey(d, 'discord.allowServers') ? [c('discord.allowServers', false)] : []), ...(readKey(d, 'discord.serversOpen') ? [c('discord.serversOpen', false)] : [])];
+      return [...(readKey(d, 'telegram.allowOthers') ? [c('telegram.allowOthers', false)] : []), ...(readKey(d, 'discord.allowServers') ? [c('discord.allowServers', false)] : []), ...(readKey(d, 'discord.serversOpen') ? [c('discord.serversOpen', false)] : []), ...(readKey(d, 'telegram.groupsOpen') ? [c('telegram.groupsOpen', false)] : [])];
     case 'bridges/no-bots':
       return [c('discord.answerBots', false)];
     case 'bridges/no-group-tools':

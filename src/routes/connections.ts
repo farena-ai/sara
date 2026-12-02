@@ -11,6 +11,8 @@ import { cleanServers } from '../bridges/discord-servers.ts';
 import { APP_NAMES, botVaultOf, TOKEN_TAKEN, tokenUsedBy } from '../bridges/own-bots.ts';
 import { cleanDiscordIds, cleanTelegramIds } from '../bridges/rules.ts';
 import { telegramSettings } from '../bridges/telegram.ts';
+import { cleanGroups, groupInviteUrl } from '../bridges/telegram-groups.ts';
+import { listRooms } from '../bridges/keepup.ts';
 import { chatsSettings, COMMAND_WORDS, commandTable } from '../bridges/commands.ts';
 import { conversationFiles, expireShared, mediaCounts, mediaSettings, progressSettings, QUOTAS, roomFlags, setRoomFlag, sharedFile } from '../bridges/media.ts';
 import { TEST_PICTURE } from '../bridges/test-picture.ts';
@@ -402,6 +404,22 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
         if (tokenChanged || botPart() !== before) await dc.restart();
         return send(res, 200, await view());
       }
+      // T206: Settings → Discord → Servers: where she can post in a server, and a test message in one channel.
+      if (c === 'servers' && /^\d{5,25}$/.test(parts[3] ?? '') && parts[4] === 'check' && method === 'POST') {
+        if (!dc.status().running) throw new HttpError(400, 'Turn Discord on and save a bot token first.');
+        try {
+          return send(res, 200, await dc.checkServer(parts[3]!));
+        } catch (err) {
+          throw new HttpError(502, "Discord didn't answer: {error}", { params: { error: (err as Error).message } });
+        }
+      }
+      if (c === 'servers' && /^\d{5,25}$/.test(parts[3] ?? '') && parts[4] === 'test' && method === 'POST') {
+        if (!dc.status().running) throw new HttpError(400, 'Turn Discord on and save a bot token first.');
+        const body = await readJson(req);
+        const channelId = String(body.channelId ?? '');
+        if (!/^\d{5,25}$/.test(channelId)) throw new HttpError(400, 'Which channel?');
+        return send(res, 200, await dc.testPost(parts[3]!, channelId).catch((err: Error) => ({ ok: false, why: err.message })));
+      }
       if (c === 'link' && method === 'POST') {
         const st = dc.status();
         if (!st.running) throw new HttpError(400, st.error ? `Discord isn't connected: ${st.error}` : 'Turn Discord on and save a bot token first.');
@@ -426,6 +444,10 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
           answerName: s.answerName === true,
           answerEveryone: s.answerEveryone === true,
           ...(fromPhoneApp(req) || !adultModeOn(app.settings.get()) ? {} : { nsfwChatIds: s.nsfwChatIds ?? [] }),
+          // T206: each group's own setup, the groups she has been in (Telegram can't list them; her rooms can), and the add-to-group link.
+          groups: s.groups ?? [],
+          seenGroups: listRooms(app).filter((r) => r.bridge === 'telegram' && r.pausedReason !== 'left').map((r) => ({ id: r.key, name: r.title })),
+          invite: groupInviteUrl(tg.status().bot),
           hasToken: Boolean(app.vault.get(botVaultOf(app, 'telegram'))),
           // T87: whose bot this is (each companion has her own).
           companion: app.persona.name,
@@ -448,7 +470,9 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
           t ? app.vault.set(key, t) : app.vault.delete(key);
         }
         const cur = telegramSettings(app);
-        const before = JSON.stringify(app.settings.get().telegram ?? null);
+        // T206: a change to the groups list is read per message: it never restarts the bot.
+        const botPart = () => JSON.stringify({ ...(app.settings.get().telegram ?? {}), groups: undefined });
+        const before = botPart();
         app.settings.update({
           telegram: {
             ...cur,
@@ -461,9 +485,10 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
             ...(body.answerEveryone !== undefined ? { answerEveryone: Boolean(body.answerEveryone) } : {}),
             ...(body.nsfwChatIds !== undefined && !fromPhoneApp(req) && adultModeOn(app.settings.get()) ? { nsfwChatIds: cleanTelegramIds(body.nsfwChatIds).filter((n) => n < 0) } : {}),
             ...(body.unlink === true ? { ownerChatId: undefined } : {}),
+            ...(body.groups !== undefined ? { groups: cleanGroups(body.groups) } : {}),
           },
         });
-        if (tokenChanged || JSON.stringify(app.settings.get().telegram ?? null) !== before) await tg.restart();
+        if (tokenChanged || botPart() !== before) await tg.restart();
         return send(res, 200, await view());
       }
       if (c === 'link' && method === 'POST') {

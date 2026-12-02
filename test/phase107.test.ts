@@ -404,7 +404,7 @@ test('discord: one bulk overwrite per hash, with localisations and contexts', as
   const cmds = puts[0].body as { name: string; contexts: number[]; name_localizations: Record<string, string>; description_localizations: Record<string, string>; default_member_permissions: unknown; options?: { name: string; autocomplete?: boolean }[] }[];
   // Phase 116: /steer, /queue and /btw follow the seven, each with a required text option.
   // Phase 119: /continue joined the menus (RECALL §5.4). Phase 123: /compact next to /new (LEAN §11 Q8).
-  assert.deepEqual(cmds.map((c) => c.name), ['new', 'compact', 'reset', 'stop', 'status', 'help', 'model', 'remember', 'continue', 'steer', 'queue', 'btw', 'plan']);
+  assert.deepEqual(cmds.map((c) => c.name), ['new', 'compact', 'reset', 'stop', 'status', 'help', 'model', 'remember', 'continue', 'steer', 'queue', 'btw', 'plan', 'ask']);
   for (const c of cmds) {
     assert.deepEqual(c.contexts, [0, 1]);
     assert.equal(c.default_member_permissions, null);

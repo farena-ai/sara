@@ -5663,6 +5663,18 @@
       <label class="row"><input id="tg-everyone" type="checkbox"> Answer @all and @everyone in a group</label>
       <label class="web-adult" hidden>Adult groups (group IDs) <input id="tg-nsfw" placeholder="e.g. -1001234567890" spellcheck="false"></label>
       </div>
+      <!-- T206: one bot in many groups, each with its own setup (web/telegram-groups.js, web/place-setup.js). -->
+      <div class="kit-card">
+      <h3>Groups <button type="button" class="tip" data-tip="Her bot can be in as many groups as you like. Open a group to give it its own setup: answer there or not, her role, what she should know there. A group without its own setup follows the switches above.">?</button></h3>
+      <p class="cmd-menu-row"><a id="tg-invite" class="button ghost" target="_blank" rel="noopener noreferrer" hidden>Add her to a group</a> <span id="tg-invite-none" class="muted small">Connect the bot to get the link.</span></p>
+      <ol class="muted small dcs-steps">
+        <li>Open the link and pick the group (you need to be able to add members there).</li>
+        <li>Say hello to her there with an @mention. The group shows up below after that.</li>
+        <li>To let her see messages that don't @mention her, turn privacy mode off in @BotFather (/setprivacy), or make her a group admin.</li>
+      </ol>
+      <p id="tg-group-empty" class="muted small" hidden></p>
+      <div id="tg-group-list" class="room-list"></div>
+      </div>
       <div class="kit-card">
       <h3>Commands <button type="button" class="tip" data-tip="Commands like /new, /stop and /status work in every Telegram chat with her. The list shows who may use each one here; Sara checks it again every time, whatever the menu shows.">?</button></h3>
       <label class="row"><input id="tg-cmd-native" type="checkbox"> Show commands in the app menu</label>

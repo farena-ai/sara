@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.75.1, [Die Liste der Discord-Server füllt sich](https://github.com/farena-ai/noetrel/releases/tag/v3.75.1). Einstellungen, Discord, Server zeigt jetzt jeden Server, in dem der Bot ist, damit jeder eine eigene Einrichtung bekommt. [Was ist neu?](#was-ist-neu)
+> **Status:** 3.76.0, [Server und Gruppen, stärker](https://github.com/farena-ai/noetrel/releases/tag/v3.76.0). Prüfe, wo sie posten kann, stoppe ihre Antworten in einem Kanal direkt aus dem Hinweis, Notizen pro Server oder Gruppe, /ask und Telegram-Gruppen wie Discord-Server eingerichtet. [Was ist neu?](#was-ist-neu)
 >
 > Windows-Installer: unsigniert ([SmartScreen-Hilfe](docs/INSTALL.md)). Der macOS-Release-Prozess verlangt signierte und notarisierte Downloads; jeder Build wird gesondert geprüft. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [Web-App auf dem Home-Bildschirm](docs/PHONE.md).
 
@@ -167,20 +167,21 @@ Aktuelle Releases · 6. November 2026. [Vollständiges Änderungsprotokoll](CHAN
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[3.76.0](https://github.com/farena-ai/noetrel/releases/tag/v3.76.0)** | **Server und Gruppen, stärker** — Discord: ihre Berechtigungen pro Kanal prüfen und eine Testnachricht senden; „Dort nicht mehr antworten“ in Ablehnungshinweisen; eine Notiz „was sie wissen sollte“ pro Server oder Gruppe; /ask; Telegram-Gruppen bekommen eine eigene Einrichtung. |
 | **[3.75.1](https://github.com/farena-ai/noetrel/releases/tag/v3.75.1)** | **Die Liste der Discord-Server füllt sich** — Einstellungen, Discord, Server zeigt jeden Server, in dem der Bot ist (der Bot fragt Discord jetzt nach seinen Servern). |
 | **[3.75.0](https://github.com/farena-ai/noetrel/releases/tag/v3.75.0)** | **Ein Discord-Bot in vielen Servern** — Liste der Discord-Server mit Einladungslink; pro Server: Menschen antworten, Name und @everyone, Kanäle, eine Rollennotiz und optionale Websuchen für Fragen von Menschen (standardmäßig aus). |
 | **[3.74.0](https://github.com/farena-ai/noetrel/releases/tag/v3.74.0)** | **Anzeigen für Grok und ChatGPT** — Anzeigen für Grok und ChatGPT zeigen die Nutzung über Noetrel (5 Stunden und eine Woche) und ein klares „Limit erreicht“; keine erfundenen Prozente; der Ring am Telefon verdeckt sie nicht mehr. |
-| **[3.73.0](https://github.com/farena-ai/noetrel/releases/tag/v3.73.0)** | **Eine klare Wand zwischen Menschen in Gruppenchats** — In Haushalts-Gruppenchats und verknüpften Discord- oder Telegram-Räumen lädt eine Antwort an jemand anderen keine Erinnerungen, Pläne oder Beziehung der eigenen Person; bei deren eigenen Zügen bleibt das aus dem Raum. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara weiß, mit wem du verbunden bist, und Namen folgen Umbenennungen](docs/MESSAGES.md)** — Wissen über verbundene Freunde (Namen, Ungelesene, Zeiten, Anfragearten; nie der Text; Schalter in den Nachrichten-Einstellungen); eine Namenssuche für alle Freundes-Werkzeuge; signierte Umbenennungen mit „früher“ für 30 Tage; Umbenennen in den Optionen des Chats. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Einstellungen und die neuen Fenster öffnen sich wieder](docs/MONEY.md)** — Einstellungen, Gesundheit, Familie und alle Fenster nach Geld öffnen sich wieder; ein Test prüft jetzt, dass jedes Fenster der Seite geschlossen ist. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Frühere 2.6x-Releases</b>: 3.72.0 zurück bis 2.61.5</summary>
+<summary><b>Frühere 2.6x-Releases</b>: 3.73.0 zurück bis 2.61.5</summary>
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[3.73.0](https://github.com/farena-ai/noetrel/releases/tag/v3.73.0)** | **Eine klare Wand zwischen Menschen in Gruppenchats** — In Haushalts-Gruppenchats und verknüpften Discord- oder Telegram-Räumen lädt eine Antwort an jemand anderen keine Erinnerungen, Pläne oder Beziehung der eigenen Person; bei deren eigenen Zügen bleibt das aus dem Raum. |
 | **[3.72.0](https://github.com/farena-ai/noetrel/releases/tag/v3.72.0)** | **Früher im Chat gepostete Dateien** — Eine früher in einem Discord-Kanal gepostete Datei wird gefunden und gelesen, wenn jemand danach fragt (die letzten 100 Nachrichten, 14 Tage), als Inhalt der postenden Person und nie behalten; eine klare Antwort, wenn keine gefunden wird. |
 | **[3.71.0](https://github.com/farena-ai/noetrel/releases/tag/v3.71.0)** | **Dateien, die in Chaträumen geteilt werden** — PDFs, Dokumente und lange Texte anderer in Discord und Telegram für diese Antwort gelesen und nie behalten; Videos als Einzelbilder und Worte; klare Hinweise, wenn eine Datei nicht lesbar ist; Bilder anderer bei Neuinstallationen an. |
 | **[3.70.0](https://github.com/farena-ai/noetrel/releases/tag/v3.70.0)** | **Gruppenchats im Haushalt, Gruppen-Videoanrufe** — Haushalts-Gruppenchats zwischen Personen (kindersicher, wenn ein Kind dabei ist), Web-Werkzeuge für Mitglieder standardmäßig aus und Importe für Mitglieder; Gruppen-Videoanrufe, kürzere Pausen, Telegram-Sprachnachrichten in Räumen; wie ausdrucksvoll die Stimme ist; Chat von rechts nach links; Börsenkalender 2027; Barrierefreiheit überarbeitet. |

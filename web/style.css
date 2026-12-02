@@ -2036,6 +2036,15 @@ button.conv-see-more, button.conv-show-less { min-height: 44px; padding: 0 var(-
 .dcs-chan-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--s-1) var(--s-3); max-height: 240px; overflow: auto; }
 .dcs-chan-list label.row { min-height: 36px; display: flex; align-items: center; gap: var(--s-1); overflow-wrap: anywhere; }
 .dcs-steps { margin: 0 0 var(--s-2); padding-inline-start: 1.2em; display: grid; gap: var(--s-05); }
+/* T206: where she can post, and the regulars. */
+.dcs-check { display: grid; gap: var(--s-1); }
+.dcs-check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
+.dcs-check-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); padding: var(--s-1) var(--s-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.dcs-check-row .ghost { min-height: 36px; margin-inline-start: auto; }
+.dcs-ok { color: var(--accent); }
+.dcs-bad { color: var(--danger); }
+.dcs-regulars { display: grid; gap: var(--s-1); }
+.dcs-regulars p { margin: 0; }
 @media (max-width: 600px) {
   .room-dialog { width: 100vw; max-width: 100vw; margin: 0; border-radius: 0; max-height: 100dvh; padding-top: var(--safe-t); }
   .room-row { padding: var(--s-2); }

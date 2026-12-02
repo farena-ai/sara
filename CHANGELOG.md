@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.76.0 (2026-12-02): Servers and groups, stronger
+- New: Settings → Discord → Servers: "Check where she can post" reads her permissions in each channel from Discord, and "Send a test message" tries for real, so a channel that refuses her shows up before anyone asks her there
+- New: when Discord refuses her reply, the notice in your DM has a "Stop answering there" button; and a refusal with no known reason now quotes Discord's own words instead of guessing
+- New: each server or group can have a note of what she should know there (schedules, rules, who to ask), next to her role, so she answers people with your facts
+- New: in Discord, people can ask her with /ask, without typing an @mention
+- New: Settings → Telegram → Groups: each group gets its own setup like a Discord server (answer there or not, her name, her role, what she should know, web lookups), with a link that adds her to a group
+- New: each server and group shows the channels she has talked in, so you can let her keep up with one and get to know the regulars
+
 ## 3.75.1 (2026-12-02): The Discord servers list fills
 - Fixed: Settings → Discord → Servers stayed empty: her bot never asked Discord which servers it is in. Now every server she's in shows up there, and new ones within a minute of adding her
 

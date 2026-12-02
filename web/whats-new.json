@@ -2,6 +2,43 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.76.0",
+   "date": "2026-12-02",
+   "title": "Servers and groups, stronger",
+   "items": [
+    {
+     "id": "3-76-0-settings-discord-servers-check-where",
+     "kind": "new",
+     "text": "Settings → Discord → Servers: \"Check where she can post\" reads her permissions in each channel from Discord, and \"Send a test message\" tries for real."
+    },
+    {
+     "id": "3-76-0-when-discord-refuses-her-reply",
+     "kind": "new",
+     "text": "When Discord refuses her reply, the notice in your DM has a \"Stop answering there\" button."
+    },
+    {
+     "id": "3-76-0-each-server-or-group-can",
+     "kind": "new",
+     "text": "Each server or group can have a note of what she should know there (schedules, rules, who to ask), next to her role, so she answers people with your facts"
+    },
+    {
+     "id": "3-76-0-in-discord-people-can-ask",
+     "kind": "new",
+     "text": "In Discord, people can ask her with /ask, without typing an @mention"
+    },
+    {
+     "id": "3-76-0-settings-telegram-groups-each-group",
+     "kind": "new",
+     "text": "Settings → Telegram → Groups: each group gets its own setup like a Discord server (answer there or not, her name, her role, what she should know, web lookups)."
+    },
+    {
+     "id": "3-76-0-each-server-and-group-shows",
+     "kind": "new",
+     "text": "Each server and group shows the channels she has talked in, so you can let her keep up with one and get to know the regulars"
+    }
+   ]
+  },
+  {
    "version": "3.75.1",
    "date": "2026-12-02",
    "title": "The Discord servers list fills",
@@ -170,52 +207,6 @@
      "id": "3-70-0-send-a-voice-note-to",
      "kind": "new",
      "text": "Send a voice note to a Telegram group linked to a group chat and the companions answer with voice notes, each in her own voice (where voice notes are on for that bot)."
-    }
-   ]
-  },
-  {
-   "version": "3.69.0",
-   "date": "2026-11-30",
-   "title": "Voice rooms, a voice with feeling",
-   "items": [
-    {
-     "id": "3-69-0-on-calls-her-voice-carries",
-     "kind": "new",
-     "text": "On calls her voice carries the feeling of what she says: warm when she cares, excited for good news, softer for something sad, a laugh when it is funny.",
-     "try": [
-      "expressive-call"
-     ]
-    },
-    {
-     "id": "3-69-0-call-a-group-chat-the",
-     "kind": "new",
-     "text": "Call a group chat. The phone button on a group chat starts a hands-free call with the room: you talk, and the companions who answer.",
-     "link": "#view=settings:her-voice",
-     "try": [
-      "voice-room",
-      "expressive-call"
-     ]
-    },
-    {
-     "id": "3-69-0-pdfs-of-research-reports-and",
-     "kind": "new",
-     "text": "PDFs of research reports and documents draw Arabic, Persian and Urdu with joined letters, right to left, with English words.",
-     "link": "#view=library"
-    },
-    {
-     "id": "3-69-0-with-claude-on-an-api",
-     "kind": "new",
-     "text": "With Claude on an API key, the newest Claude models (Opus 5.5, Sonnet 5.5, Fable) show her short notes between steps again during a long job, as the older models did."
-    },
-    {
-     "id": "3-69-0-the-double-check-of-her-claims",
-     "kind": "new",
-     "text": "The double-check of her claims, the in-character check and the threat review ask Claude on a key and models on your own Ollama for answers in a fixed shape."
-    },
-    {
-     "id": "3-69-0-our-moments-has-a-find",
-     "kind": "new",
-     "text": "Our moments has a Find box over the captions: type a word and only the photos whose caption (or what was said with it, the place or the day) has it stay on the page."
     }
    ]
   }

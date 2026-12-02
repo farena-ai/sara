@@ -50,7 +50,8 @@ import { firstDelivery } from './inbound-once.ts';
 import { turnTimer, type TurnTimer, type TurnTimings } from './turn-timing.ts';
 import { decideAnyCompanion } from '../group-round.ts';
 import type { GroupRoom } from '../group.ts';
-import { forServer, guestLookup, inviteUrl, looksLikeQuestion, refusedReason, refusedWhere, REFUSED_QUIET_MS, serverOf, serverRoleNote, type DiscordServer } from './discord-servers.ts';
+import { channelAccess, forServer, inviteUrl, refusedReason, refusedWhere, REFUSED_QUIET_MS, serverOf, skipChannel, type DiscordServer, type Overwrite, type PermName } from './discord-servers.ts';
+import { placeExtra } from './place-setup.ts';
 
 export interface DiscordSettings {
   enabled: boolean;
@@ -94,6 +95,9 @@ export interface GuildInfo {
 
 /** Text, announcement and forum channels (where people write to her). */
 const TEXT_CHANNEL_TYPES: ReadonlySet<number> = new Set([0, 5, 15]);
+
+/** T206: the /ask command's description (localised like the others). */
+const ASK_DESCRIPTION = en('Ask her something here');
 
 export const DEFAULT_DISCORD: DiscordSettings = { enabled: false, allowServers: false, mirror: false, ownerUserIds: [], ownerWorkInServers: false, nsfwChannelIds: [], answerName: false, answerEveryone: false, answerBots: false, botAllowList: [], botTurnLimit: 2, botHourlyCap: 20 };
 
@@ -278,6 +282,8 @@ export class DiscordBridge {
   readonly #threadParent = new Map<string, string>();
   /** T205: when the owner was last told Discord refused her message in a channel (one notice per channel in 6 hours). */
   readonly #refusedAt = new Map<string, number>();
+  /** T206: the last refusal Discord gave in each channel (shown by the settings page's check). */
+  readonly #refusedWhy = new Map<string, { at: string; status: number; code?: number; text?: string }>();
   /** Phase 47 loop guard per channel (in memory; kept across reconnects, reset on restart of Sara). */
   readonly #botGuard = new Map<string, { replies: number; told: boolean; times: number[] }>();
   /** Phase 107: the application id from READY (the command menu and interaction edits need it). */
@@ -352,6 +358,8 @@ export class DiscordBridge {
       BUSY_COMMANDS.map((n) => ({ type: 1, name: n, name_localizations: {}, description: say(app, 'en', DESCRIPTIONS[n]).slice(0, 100), description_localizations: loc(DESCRIPTIONS[n]), contexts: [0, 1], default_member_permissions: null, options: [opt('text', n === 'btw' ? en('Your side question') : en('What to tell her'), 3, { required: true, max_length: 2000 })] })) as never[],
       // T178 (G3): /plan <what to do>, or /plan go (owner only like /steer; checked again when used).
       [{ type: 1, name: 'plan', name_localizations: {}, description: say(app, 'en', DESCRIPTIONS.plan).slice(0, 100), description_localizations: loc(DESCRIPTIONS.plan), contexts: [0, 1], default_member_permissions: null, options: [opt('text', en('What to plan, or go to run the plan'), 3, { required: true, max_length: 2000 })] }] as never[],
+      // T206: /ask <question>: the same as @mentioning her with it (no @ to type in a busy server).
+      [{ type: 1, name: 'ask', name_localizations: {}, description: say(app, 'en', ASK_DESCRIPTION).slice(0, 100), description_localizations: loc(ASK_DESCRIPTION), contexts: [0, 1], default_member_permissions: null, options: [opt('question', en('Your question'), 3, { required: true, max_length: 1800 })] }] as never[],
     );
   }
 
@@ -435,10 +443,13 @@ export class DiscordBridge {
       const ownerDm = cfg.ownerUserId ? this.#dmChannel.get(cfg.ownerUserId) : undefined;
       const now = this.#clock.now();
       const last = this.#refusedAt.get(channelId) ?? 0;
+      this.#refusedWhy.set(channelId, { at: new Date(now).toISOString(), status: why.status, ...(why.code ? { code: why.code } : {}), ...(why.text ? { text: why.text } : {}) });
       if (guildId && channelId !== ownerDm && now - last > REFUSED_QUIET_MS) {
         this.#refusedAt.set(channelId, now);
-        const line = this.#tr(en("Discord didn't let me post my reply in {where}: {why}"), { where: where || this.#tr(en('a server channel')), why: this.#tr(refusedReason(why)) });
-        void this.#tellOwner(line).catch(() => undefined);
+        const reason = refusedReason(why);
+        const line = this.#tr(en("Discord didn't let me post my reply in {where}: {why}"), { where: where || this.#tr(en('a server channel')), why: this.#tr(reason.text, reason.params) });
+        // T206: one tap and she stops trying there (the channel joins the server's skip list).
+        void this.#tellOwner(line, [{ type: 1, components: [{ type: 2, style: 2, label: this.#tr(en('Stop answering there')), custom_id: `rs:${guildId}:${channelId}` }] }]).catch(() => undefined);
         void this.#app.push?.notifyOwner(this.#tr(en("{name} couldn't post in Discord"), { name: this.#app.persona.name }), line, '', `discord-refused-${channelId}`).catch(() => undefined);
       }
     }
@@ -446,11 +457,82 @@ export class DiscordBridge {
   }
 
   /** T205: a line to the owner's DM with her bot (straight to Discord: a refusal here is not reported again). */
-  async #tellOwner(text: string): Promise<void> {
+  async #tellOwner(text: string, components?: unknown[]): Promise<void> {
     const owner = discordSettings(this.#app).ownerUserId;
     if (!owner) return;
     const dm = this.#dmChannel.get(owner) ?? (await this.#rest<{ id?: string }>('POST', '/users/@me/channels', { recipient_id: owner }))?.id;
-    if (dm) await this.#rest('POST', `/channels/${dm}/messages`, { content: text.slice(0, MAX_LEN), allowed_mentions: { parse: [] } });
+    if (dm) await this.#rest('POST', `/channels/${dm}/messages`, { content: text.slice(0, MAX_LEN), allowed_mentions: { parse: [] }, ...(components ? { components } : {}) });
+  }
+
+  /**
+   * T206: /ask <question> is the same as @mentioning her with it. The question is shown in the channel
+   * (the interaction's answer), then it runs through handleMessage like any message that calls her,
+   * with every rule of that place (servers she doesn't answer in, channels she skips, bots).
+   */
+  async #onAsk(i: DInteraction, who: DUser, channelId: string): Promise<void> {
+    const cb = (body: Record<string, unknown>) => this.#rest('POST', `/interactions/${i.id}/${i.token}/callback`, body);
+    const question = String(i.data?.options?.find((o) => o.name === 'question')?.value ?? '').trim();
+    const at = this.#placeOf(who.id, i.guild_id, channelId);
+    const lang = at.fromOwner ? ownerLanguage(this.#app) : askerLanguage(i.locale);
+    if (!at.reachable || who.bot) return void (await cb({ type: 4, data: { content: say(this.#app, lang, en("I don't answer here.")), flags: 64 } }));
+    if (!question) return void (await cb({ type: 4, data: { content: say(this.#app, lang, en('Add your question after /ask.')), flags: 64 } }));
+    await cb({ type: 4, data: { content: `> ${question.replace(/\s*\n\s*/g, ' ').slice(0, 1800)}`, allowed_mentions: { parse: [] } } });
+    const me = this.#me;
+    const content = me && i.guild_id ? `<@${me.id}> ${question}` : question;
+    await this.handleMessage({ id: i.id, channel_id: channelId, ...(i.guild_id ? { guild_id: i.guild_id } : {}), author: who, content, ...(me && i.guild_id ? { mentions: [me] } : {}) } as DMessage);
+  }
+
+  /** T206: the owner's "Stop answering there" under a refusal notice (owner only): she skips that channel from now on. */
+  async #onSkipButton(i: DInteraction, guildId: string, channelId: string): Promise<void> {
+    const who = i.user ?? i.member?.user;
+    const cb = (body: Record<string, unknown>) => this.#rest('POST', `/interactions/${i.id}/${i.token}/callback`, body);
+    if (!who || !isDiscordOwner(discordSettings(this.#app), who.id)) return void (await cb({ type: 4, data: { content: say(this.#app, askerLanguage(i.locale), en('Only the owner can answer that.')), flags: 64 } }));
+    const cfg = discordSettings(this.#app);
+    const guild = this.#guilds.get(guildId);
+    this.#app.settings.update({ discord: { ...cfg, servers: skipChannel(cfg, guildId, channelId, guild?.name || undefined) } });
+    const where = refusedWhere(this.#chanInfo.get(channelId)?.name ?? guild?.channels.find((c) => c.id === channelId)?.name, guild?.name);
+    const done = this.#tr(en("OK: I won't answer in {where} any more. Turn it back on in Settings → Discord → Servers."), { where: where || this.#tr(en('that channel')) });
+    // The notice stays, without its button (pressed once); the answer follows it.
+    await cb({ type: 7, data: { components: [] } });
+    await this.#tellOwner(done).catch(() => undefined);
+  }
+
+  /**
+   * T206: where she can post in a server, read from Discord now (her roles, the server's roles, each
+   * channel's overwrites), with the last refusal Discord gave in each channel. For the settings page.
+   */
+  async checkServer(guildId: string): Promise<{ channels: { id: string; name: string; canPost: boolean; missing: PermName[]; refused?: { at: string; status: number; code?: number; text?: string } }[] }> {
+    const me = this.#me?.id;
+    if (!me) throw new Error(en('Discord is not connected.'));
+    const [guild, member, chans] = await Promise.all([
+      this.#rest<{ owner_id?: string; roles?: { id: string; permissions: string }[] }>('GET', `/guilds/${guildId}`),
+      this.#rest<{ roles?: string[] }>('GET', `/guilds/${guildId}/members/${me}`),
+      this.#rest<{ id: string; name?: string; type?: number; permission_overwrites?: Overwrite[] }[]>('GET', `/guilds/${guildId}/channels`),
+    ]);
+    const channels = (Array.isArray(chans) ? chans : [])
+      .filter((c) => TEXT_CHANNEL_TYPES.has(c.type ?? -1))
+      .map((c) => {
+        const a = channelAccess({ guildId, ...(guild?.owner_id ? { ownerId: guild.owner_id } : {}), botId: me, botRoles: member?.roles ?? [], roles: guild?.roles ?? [], overwrites: c.permission_overwrites ?? [] });
+        const refused = this.#refusedWhy.get(c.id);
+        return { id: c.id, name: String(c.name ?? ''), ...a, ...(refused ? { refused } : {}) };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { channels };
+  }
+
+  /** T206: a short test message in one channel (the owner's button): what Discord said, in plain words. */
+  async testPost(guildId: string, channelId: string): Promise<{ ok: boolean; why?: string }> {
+    const g = this.#guilds.get(guildId);
+    if (g && !g.channels.some((c) => c.id === channelId)) throw new Error(en('That channel is not in this server.'));
+    try {
+      await this.#rest('POST', `/channels/${channelId}/messages`, { content: this.#tr(en('Test from {brand}: I can post here.')), allowed_mentions: { parse: [] } });
+      this.#refusedWhy.delete(channelId);
+      return { ok: true };
+    } catch (err) {
+      const why = err instanceof DeliveryRejected ? err.why : undefined;
+      const reason = why ? refusedReason(why) : { text: en('Discord did not answer.') };
+      return { ok: false, why: this.#tr(reason.text, reason.params) };
+    }
   }
 
   async restart(): Promise<void> {
@@ -614,6 +696,8 @@ export class DiscordBridge {
     if (i.type === 2) return this.#onCommand(i);
     if (i.type === 4) return this.#onAutocomplete(i);
     if (i.data?.custom_id?.startsWith('md:')) return this.#onModelPick(i);
+    const rs = i.data?.custom_id?.match(/^rs:(\d{5,25}):(\d{5,25})$/);
+    if (rs) return this.#onSkipButton(i, rs[1]!, rs[2]!);
     const who = i.user ?? i.member?.user;
     // Phase 115 (BR1): the progress message's Stop (the same as /stop; owner only, checked here).
     const st = i.data?.custom_id?.match(/^st:([\w-]+)$/);
@@ -730,6 +814,7 @@ export class DiscordBridge {
     const channelId = i.channel_id ?? i.channel?.id ?? '';
     const name = String(i.data?.name ?? '');
     const callback = (body: unknown) => this.#rest('POST', `/interactions/${i.id}/${i.token}/callback`, body);
+    if (name === 'ask' && who && channelId) return this.#onAsk(i, who, channelId);
     if (!who || !channelId || !isCommandName(name)) return void (await callback({ type: 4, data: { content: say(app, askerLanguage(i.locale), en('I don\'t know that command.')), flags: 64 } }));
     const at = this.#placeOf(who.id, i.guild_id, channelId);
     const lang = at.fromOwner ? ownerLanguage(app) : askerLanguage(i.locale);
@@ -1618,16 +1703,10 @@ export class DiscordBridge {
    * someone else's question, one read-only web lookup when the owner turned it on for this server.
    */
   async #serverExtra(msg: DMessage, cfg: DiscordSettings, extra: TurnExtra, o: { isOwner: boolean; isBot: boolean; asked: string }): Promise<TurnExtra> {
-    const s = serverOf(cfg, msg.guild_id);
-    if (!s) return extra;
-    const name = (msg.guild_id && this.#guilds.get(msg.guild_id)?.name) || s.name;
-    let out = s.role ? { ...extra, serverRole: serverRoleNote(s.role, name) } : extra;
-    if (s.webLookups && !o.isOwner && !o.isBot && looksLikeQuestion(o.asked)) {
-      const found = await guestLookup(this.#app, o.asked).catch(() => undefined);
-      if (found) out = { ...out, readOnce: [out.readOnce, found].filter(Boolean).join('\n\n') };
-    }
-    return out;
+    const name = (msg.guild_id && this.#guilds.get(msg.guild_id)?.name) || undefined;
+    return placeExtra(this.#app, serverOf(cfg, msg.guild_id), 'Discord server', name, extra, o);
   }
+
 
   /** T205: a server her bot is in (GUILD_CREATE): its name, text channels and threads. Public for tests. */
   noteGuild(d: GuildInfo): void {

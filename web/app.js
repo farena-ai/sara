@@ -29,6 +29,7 @@ import { isDocFile, loadLibrarySettings, openArchives, openLibrary, saveLibraryS
 import { loadPhotoFolder } from './photo-folder.js';
 import { initRooms, loadRoomList, openRoom } from './rooms.js';
 import { collectServers as collectDiscordServers, renderServers as renderDiscordServers } from './discord-servers.js';
+import { collectGroups as collectTelegramGroups, renderGroups as renderTelegramGroups } from './telegram-groups.js';
 import { initProjectMap, resetProjectMap } from './codemap.js';
 import { initWorkspaceView, loadCoAuthor } from './workspace-view.js';
 import { fillHostRows, initWorkspaceHost, loadWorkspaceHosts, runsOnWords, saveHostRows } from './workspace-host.js';
@@ -6686,6 +6687,8 @@ function renderTelegram(tg) {
   $('#tg-everyone').checked = Boolean(tg.answerEveryone);
   $('#tg-nsfw').closest('label').hidden = !tg.nsfwChatIds;
   $('#tg-nsfw').value = (tg.nsfwChatIds ?? []).join(', ');
+  // T206: the groups she is in, each with its own setup.
+  renderTelegramGroups(tg);
   // PL2a (N5): the setup card and its steps above the options.
   renderTelegramSetup(tg, { reload: loadTelegram });
 }
@@ -6706,6 +6709,7 @@ async function saveTelegram(extra = {}) {
     answerName: $('#tg-name').checked,
     answerEveryone: $('#tg-everyone').checked,
     ...($('#tg-nsfw').closest('label').hidden ? {} : { nsfwChatIds: $('#tg-nsfw').value }),
+    ...(collectTelegramGroups() ? { groups: collectTelegramGroups() } : {}),
     ...extra,
   };
   if ($('#tg-token').value.trim()) body.token = $('#tg-token').value.trim();
