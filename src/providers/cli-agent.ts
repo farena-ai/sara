@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { refuseFrom, wireEffort } from '../thinking-levels.ts';
 import { fitGrokPrompt, GROK_SEARCH_RULE, grokSearchEnv, grokToolArgs, grokToolHint, refusedDenyList, urlsIn } from '../grok-search.ts';
 import { ProviderError, type ChatMessage, type ChatRequest, type Provider, type ProviderConfig, type StreamEvent, type ToolSpec } from './types.ts';
-import { noteUsageFields, parseClaudeRateLimit, reportQuota, usageKeyPaths } from '../quota.ts';
+import { cliLimitReached, noteUsageFields, parseClaudeRateLimit, reportLimit, reportQuota, reportReply, usageKeyPaths } from '../quota.ts';
 import { en } from '../i18n.ts';
 
 const BRIDGE = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'agent-bridge.ts');
@@ -582,8 +582,15 @@ export class CliAgentProvider implements Provider {
         if (e.is_error && grok && refusedDenyList(said)) this.#noDisallow = true;
         const st = s.stats;
         s.push({ type: 'agent_steps', steps: Number(e.num_turns) || st.steps, searchTool: st.searchTool, useTool: st.useTool, saraCalls: st.saraCalls, selfSearches: st.selfSearches, builtins: [...st.builtins], ms: Number(e.duration_ms) || Date.now() - st.t0 });
-        if (e.is_error) s.push({ type: 'fail', message: friendly(this.config.label, [String(e.result ?? ''), ...((e.errors as string[]) ?? [])].join(' ').trim() || stderr) });
-        else s.push({ type: 'end' });
+        if (e.is_error) {
+          if (grok) noteGrokLimit(this.config.id, `${said} ${stderr}`);
+          s.push({ type: 'fail', message: friendly(this.config.label, [String(e.result ?? ''), ...((e.errors as string[]) ?? [])].join(' ').trim() || stderr) });
+        } else {
+          // T202: one more reply through Noetrel on this subscription (tokens when the program said).
+          const u = e.usage as { input_tokens?: unknown; output_tokens?: unknown } | undefined;
+          reportReply(this.config.id, (Number(u?.input_tokens) || 0) + (Number(u?.output_tokens) || 0));
+          s.push({ type: 'end' });
+        }
       }
     });
     proc.on('close', (code) => {
@@ -593,6 +600,7 @@ export class CliAgentProvider implements Provider {
         refuseFrom(this.config.id, req.model, effort, stderr);
         s.effortRefused = true;
       }
+      if (!sawResult && grok) noteGrokLimit(this.config.id, stderr);
       if (!sawResult && !s.ended) s.push({ type: 'fail', message: friendly(this.config.label, stderr || `exited with code ${code}`) });
     });
     return s;
@@ -703,6 +711,12 @@ function trailingToolResults(messages: ChatMessage[]): Map<string, string> {
     else break;
   }
   return out;
+}
+
+/** T202: the Grok program said its usage pool is used up: the meter shows it (a reset time only when its words give one). */
+function noteGrokLimit(providerId: string, text: string): void {
+  const hit = cliLimitReached(text);
+  if (hit) reportLimit(providerId, 'reached', hit.resetsAt);
 }
 
 export function friendly(label: string, raw: string): string {

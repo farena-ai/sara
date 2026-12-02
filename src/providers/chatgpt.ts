@@ -8,7 +8,7 @@ import { sseEvents } from '../sse.ts';
 import { USAGE_URL, type ChatGptAuth } from '../subscriptions/chatgpt.ts';
 import { parseToolArguments, ProviderError, type ChatMessage, type ChatRequest, type Provider, type ProviderConfig, type StreamEvent } from './types.ts';
 import { en } from '../i18n.ts';
-import { noteUsageFields, parseCodexEvent, parseCodexHeaders, reportQuota, usageHeaderNames } from '../quota.ts';
+import { noteUsageFields, parseCodexEvent, parseCodexHeaders, reportLimit, reportQuota, reportReply, usageHeaderNames } from '../quota.ts';
 import { refuseFrom, refusedThinking, wireEffort } from '../thinking-levels.ts';
 
 export const CHATGPT_API = 'https://api.openai.com/v1';
@@ -53,6 +53,16 @@ const FRIENDLY: Record<string, string> = {
   subscription_sharing_usage_unavailable: `ChatGPT plan usage isn't available right now. Manage usage: ${USAGE_URL}`,
   subscription_sharing_user_not_eligible: en('This ChatGPT account or workspace is not eligible to use its plan in other apps.'),
 };
+
+/**
+ * T202: the plan's limit as OpenAI's Sign in with ChatGPT docs describe it (errors and recovery): 429
+ * subscription_sharing_usage_limit_exceeded (also inside response.failed) means reached, with no reset
+ * time to infer; 503 subscription_sharing_usage_unavailable means usage couldn't be checked.
+ */
+function noteChatGptLimit(providerId: string, code: string): void {
+  if (code === 'subscription_sharing_usage_limit_exceeded') reportLimit(providerId, 'reached');
+  else if (code === 'subscription_sharing_usage_unavailable') reportLimit(providerId, 'unavailable');
+}
 
 export class ChatGptProvider implements Provider {
   readonly config: ProviderConfig;
@@ -120,6 +130,7 @@ export class ChatGptProvider implements Provider {
       } catch {
         /* not JSON */
       }
+      noteChatGptLimit(this.config.id, code);
       throw new ProviderError(FRIENDLY[code] ?? `ChatGPT returned HTTP ${res.status}: ${message}`, res.status);
     }
     // T131: the plan's limit windows, when the reply carries them (read off this reply: no extra call).
@@ -155,18 +166,22 @@ export class ChatGptProvider implements Provider {
           break;
         case 'response.failed': {
           const code = j.response?.error?.code ?? '';
+          noteChatGptLimit(this.config.id, code);
           throw new ProviderError(FRIENDLY[code] ?? `ChatGPT: ${j.response?.error?.message ?? code ?? 'response failed'}`, code.includes('limit') ? 429 : undefined);
         }
         case 'error':
           throw new ProviderError(`ChatGPT: ${(j as { message?: string }).message ?? 'stream error'}`);
         case 'response.incomplete':
           // Ran out of room or was cut short; what arrived so far stands.
+          reportReply(this.config.id, (j.response?.usage?.input_tokens ?? 0) + (j.response?.usage?.output_tokens ?? 0));
           return;
         case 'response.completed': {
           completed = true;
           noteUsageFields(this.config.id, 'chatgpt', usageFields);
           // Phase 52: the plan's token counts (billed to the subscription: shown as $0).
           const u = j.response?.usage;
+          // T202: one more reply through Noetrel on this plan (and a reached limit is over).
+          reportReply(this.config.id, (u?.input_tokens ?? 0) + (u?.output_tokens ?? 0));
           if (u && (u.input_tokens !== undefined || u.output_tokens !== undefined)) yield { type: 'usage', input: u.input_tokens ?? 0, output: u.output_tokens ?? 0, ...(u.input_tokens_details?.cached_tokens ? { cached: u.input_tokens_details.cached_tokens } : {}) };
           return;
         }

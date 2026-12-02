@@ -2,7 +2,7 @@
   "name": "sara-vscode",
   "displayName": "Noetrel",
   "description": "Noetrel, the self-hosted home of your AI companion and coding partner, in VS Code: the same memory and personality, with the open file and selection as context.",
-  "version": "1.73.0",
+  "version": "1.74.0",
   "publisher": "sara-local",
   "private": true,
   "license": "MIT",

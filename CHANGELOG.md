@@ -5,6 +5,12 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.74.0 (2026-12-01): Grok and ChatGPT meters
+- Fixed: the Grok and ChatGPT meters in the top bar no longer look empty. Neither one tells apps how much of your plan is left (their replies carry no such numbers, and OpenAI publishes none for apps), so instead of a made-up percent the meter shows what went through this app: replies in the last 5 hours ("3 used in 5 h"), with replies and tokens for the last 5 hours and the week in the details, and Manage usage (ChatGPT) or See usage at Grok for the real limit. Claude shows the same counts while it reports no numbers.
+- New: when ChatGPT or Grok says your plan's limit is reached, its meter turns red with "Limit reached", when it happened and the usage link (a reset time only when Grok gives one; ChatGPT never says). It clears with the next reply that works. When ChatGPT can't check usage, the details say so without stopping anything.
+- Fixed: on a phone the single ring no longer hides ChatGPT and Grok: it shows a reached limit first, else the lowest percent left, else the replies used, and opens every subscription's meter.
+- Fixed: automatic backups no longer fail on a server where a container tool keeps its storage in the data folder (the data folder is often the service's home). Other programs' rebuildable folders there (Podman's containers, caches) are left out, anything the service itself can't read is skipped and counted in the log, and a backup that still fails says why instead of only BACKUP_FAILED.
+
 ## 3.73.0 (2026-12-01): A clear wall between people in group chats
 - Fixed: a companion answering someone else in a group chat no longer has her own person's memories, plans or relationship in mind, so no one can ask her what her person does with her. This covers household group chats and Discord or Telegram rooms linked to a group chat; on her own person's turns she keeps those things out of the room unless they bring them up there.
 

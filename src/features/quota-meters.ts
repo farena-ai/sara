@@ -48,7 +48,8 @@ export const quotaMeters: Feature = {
   ],
   inheritKeys: ['quotaMeters', 'quotaHidden'],
   // The latest readings are a cache that the next reply refills: not worth a place in a backup.
-  backupSkip: [/^quota-meters\.json$/],
+  // T202: nor the week of reply counts next to them.
+  backupSkip: [/^quota-meters\.json$/, /^quota-used\.json$/],
   // A household member sees the meters of the subscriptions the owner shares with them (the route filters).
   memberRoutes: ['quota'],
 };

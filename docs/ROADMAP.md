@@ -108,6 +108,11 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Grok and ChatGPT meters, in 3.74
+
+The Grok and ChatGPT meters in the top bar show how much you've used through Noetrel and turn red when your plan's limit
+is reached. Neither service tells apps how much is left, so there is no made-up percent.
+
 ## A clear wall between people in group chats, in 3.73
 
 In a group chat with other people, a companion answering someone else has nothing private of her own person in mind,

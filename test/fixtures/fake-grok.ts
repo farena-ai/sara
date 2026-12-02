@@ -70,6 +70,14 @@ if (process.env.FAKE_GROK_SIGNED_OUT === '1') {
   process.stderr.write(`Error: ${words}\n`);
   process.exit(1);
 }
+// T202: FAKE_GROK_LIMIT=<words> answers like a CLI whose usage pool is used up (an error result with
+// those words, the same on stderr, exit code 1).
+if (process.env.FAKE_GROK_LIMIT) {
+  init([...tools, 'search_tool', 'use_tool'], { model: opt('-m') ?? 'grok-4.6' });
+  out({ type: 'result', subtype: 'error_during_execution', is_error: true, duration_ms: 0, num_turns: 0, errors: [process.env.FAKE_GROK_LIMIT], session_id: '' });
+  process.stderr.write(`Error: ${process.env.FAKE_GROK_LIMIT}\n`);
+  process.exit(1);
+}
 // T132: FAKE_GROK_NO_EFFORT=result answers a --reasoning-effort the model does not take with an error
 // result (like a refused request); =stderr stops on it before any output (like an unknown value);
 // FAKE_GROK_NO_EFFORT_MODEL limits that to one model.
@@ -95,7 +103,10 @@ const assistant = (content: unknown[]) => {
 };
 const finish = () => {
   log();
-  out({ type: 'result', subtype: 'success', is_error: false, result: 'ok', num_turns: turns, duration_ms: 1234 });
+  // T202: FAKE_GROK_USAGE=1 adds what the owner's server log showed real results carry: token counts
+  // and modelUsage.<model>.costUSD, never anything about the pool.
+  const usage = process.env.FAKE_GROK_USAGE === '1' ? { usage: { input_tokens: 1200, output_tokens: 300, cache_read_input_tokens: 800 }, modelUsage: { [opt('-m') ?? 'grok-4.6']: { inputTokens: 1200, outputTokens: 300, costUSD: 0.0042 } }, total_cost_usd: 0.0042 } : {};
+  out({ type: 'result', subtype: 'success', is_error: false, result: 'ok', num_turns: turns, duration_ms: 1234, ...usage });
 };
 
 init([...tools, 'search_tool', 'use_tool'], { model: opt('-m') ?? 'grok-4.6', mcp: [{ name: 'sara', status: 'connected' }] });

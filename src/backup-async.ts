@@ -4,6 +4,8 @@ import type { BackupManifest, BackupSettings } from './backup.ts';
 
 type BackupOptions = { saraVersion?: string; includeWorkspaces?: boolean; now?: Date };
 type Task = { kind: 'manual'; outFile: string; opts: BackupOptions } | { kind: 'auto'; cfg: BackupSettings; now: Date; version: string };
+/** A failed backup's reason in the log, from the error code only (never a path). */
+const BACKUP_REASONS: Record<string, string> = { EACCES: "a file or folder in the data folder can't be read by this service (EACCES)", EPERM: 'not permitted (EPERM)', ENOSPC: 'the disk is full (ENOSPC)', EIO: 'a disk read or write error (EIO)', EMFILE: 'too many open files (EMFILE)' };
 const queues = new Map<string, Promise<unknown>>();
 const jobs = new Set<Promise<unknown>>();
 let closing = false;
@@ -32,11 +34,11 @@ function runWorker<T>(dataDir: string, task: Task): Promise<T> {
     return new Promise((resolve, reject) => {
         // Workers use Node's native TypeScript support, without parent test/watch/eval flags.
         const worker = new Worker(new URL('./backup-worker.ts', import.meta.url), { workerData: { dataDir, task }, execArgv: [] });
-        let result: { ok: boolean; value?: T } | undefined;
+        let result: { ok: boolean; value?: T; code?: string } | undefined;
         let invalid = false;
         worker.on('message', (message: unknown) => {
             if (result || !message || typeof message !== 'object' || !('ok' in message)) { invalid = true; return; }
-            const m = message as { ok: unknown; value?: unknown };
+            const m = message as { ok: unknown; value?: unknown; code?: unknown };
             const value = m.value;
             const valid = task.kind === 'auto'
                 ? value === undefined || (typeof value === 'string' && /^sara-[\w-]+-auto\.tar\.gz$/.test(value))
@@ -47,12 +49,12 @@ function runWorker<T>(dataDir: string, task: Task): Promise<T> {
                     && 'saraVersion' in value && typeof value.saraVersion === 'string'
                     && 'includesWorkspaces' in value && typeof value.includesWorkspaces === 'boolean';
             if (typeof m.ok !== 'boolean' || (m.ok && !valid)) invalid = true;
-            result = { ok: m.ok === true, value: value as T };
+            result = { ok: m.ok === true, value: value as T, ...(typeof m.code === 'string' && /^E[A-Z]{2,15}$/.test(m.code) ? { code: m.code } : {}) };
         });
         worker.once('error', () => { invalid = true; });
         // Settle only after exit, so the next job cannot overlap temp files or cleanup.
         worker.once('exit', code => {
-            if (code !== 0 || invalid || !result?.ok) reject(new Error('BACKUP_FAILED'));
+            if (code !== 0 || invalid || !result?.ok) reject(new Error(result?.code ? `BACKUP_FAILED (${BACKUP_REASONS[result.code] ?? result.code})` : 'BACKUP_FAILED'));
             else resolve(result.value as T);
         });
     });

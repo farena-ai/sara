@@ -19,7 +19,15 @@
 // `grok usage` prints a session's token counts, not the pool.
 // Pure parsers (tested with recorded shapes in test/t131-quota.test.ts) and a small board that keeps
 // the latest reading per provider, saved to <data>/quota-meters.json so a restart keeps it.
+// T202 (owner report: "Grok and ChatGPT still do not show"): neither ever reports what is left (the
+// server log shows ChatGPT's replies carry only x-codex-safety-* / turn-state headers, Grok's only
+// token counts and cost; OpenAI's Sign in with ChatGPT docs name no usage header or endpoint). So the
+// board also counts what went through Noetrel (replies and tokens per provider, 10-minute buckets,
+// seven days at most) and remembers a reached limit (ChatGPT's 429
+// subscription_sharing_usage_limit_exceeded, Grok's "usage limit" error) until the next good reply.
+// Saved next to the readings in <data>/quota-used.json. Never a guessed percent, never a model call.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 /** One limit window: how much of it is used (0 to 100) and when it starts again. */
 export interface QuotaWindow {
@@ -223,13 +231,38 @@ export const liveWindows = (r: QuotaReading, now: number): QuotaWindow[] => r.wi
 const ORDER = ['five_hour', 'primary', 'session', 'plan', 'seven_day', 'seven_day_sonnet', 'seven_day_opus', 'secondary', 'weekly', 'period'];
 const byWindow = (a: QuotaWindow, b: QuotaWindow) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99);
 
+/** T202: how long a counting bucket is, and how far back the counts go. */
+export const USED_BUCKET_MS = 10 * 60_000;
+export const FIVE_HOURS_MS = 5 * 3600_000;
+export const WEEK_MS = 7 * 86400_000;
+/** Replies and tokens through Noetrel in a span. */
+export interface UsedCount {
+  replies: number;
+  tokens: number;
+}
+/**
+ * T202: a limit the provider said is reached (ChatGPT 429, Grok's usage-limit error), or that it
+ * could not check usage (ChatGPT 503). Gone with the next good reply; a reset time only when the
+ * provider gave one (ChatGPT never does: its docs say not to infer one).
+ */
+export interface QuotaLimit {
+  state: 'reached' | 'unavailable';
+  at: number;
+  resetsAt?: number;
+}
+type Bucket = [at: number, replies: number, tokens: number];
+
 export class QuotaBoard {
   readonly #readings = new Map<string, QuotaReading>();
+  readonly #used = new Map<string, Bucket[]>();
+  readonly #limits = new Map<string, QuotaLimit>();
   #file: string | undefined;
+  #usedFile: string | undefined;
 
-  /** Keeps the readings in this file (read now, written on each change). */
+  /** Keeps the readings in this file (read now, written on each change); the counts go next to it. */
   persistTo(file: string): this {
     this.#file = file;
+    this.#usedFile = join(dirname(file), 'quota-used.json');
     try {
       if (existsSync(file)) {
         const saved = JSON.parse(readFileSync(file, 'utf8')) as QuotaReading[];
@@ -238,7 +271,66 @@ export class QuotaBoard {
     } catch {
       /* a damaged file: start empty */
     }
+    try {
+      if (existsSync(this.#usedFile)) {
+        const saved = JSON.parse(readFileSync(this.#usedFile, 'utf8')) as { used?: Record<string, unknown>; limits?: Record<string, unknown> };
+        for (const [id, list] of Object.entries(saved.used ?? {})) {
+          const rows = Array.isArray(list) ? list.filter((b): b is Bucket => Array.isArray(b) && b.length === 3 && b.every((x) => typeof x === 'number' && Number.isFinite(x) && x >= 0)) : [];
+          if (rows.length) this.#used.set(id, rows.slice(-Math.ceil(WEEK_MS / USED_BUCKET_MS)));
+        }
+        for (const [id, l] of Object.entries(saved.limits ?? {})) {
+          const x = l as QuotaLimit;
+          if (x && (x.state === 'reached' || x.state === 'unavailable') && typeof x.at === 'number') this.#limits.set(id, { state: x.state, at: x.at, ...(typeof x.resetsAt === 'number' ? { resetsAt: x.resetsAt } : {}) });
+        }
+      }
+    } catch {
+      /* a damaged file: start counting again */
+    }
     return this;
+  }
+
+  /** T202: a good reply came through Noetrel (its tokens when the provider gave them); a reached limit is over. */
+  noteReply(providerId: string, tokens: number, now = Date.now()): void {
+    const at = Math.floor(now / USED_BUCKET_MS) * USED_BUCKET_MS;
+    const list = (this.#used.get(providerId) ?? []).filter((b) => b[0] > now - WEEK_MS);
+    const last = list.at(-1);
+    const k = Number.isFinite(tokens) && tokens > 0 ? Math.round(tokens) : 0;
+    if (last && last[0] === at) {
+      last[1]++;
+      last[2] += k;
+    } else list.push([at, 1, k]);
+    this.#used.set(providerId, list);
+    this.#limits.delete(providerId);
+    this.#saveUsed();
+  }
+
+  /** T202: replies and tokens through Noetrel in the last `span` ms (10-minute steps). */
+  used(providerId: string, span: number, now = Date.now()): UsedCount {
+    const from = Math.floor((now - span) / USED_BUCKET_MS) * USED_BUCKET_MS;
+    let replies = 0;
+    let tokens = 0;
+    for (const [at, r, k] of this.#used.get(providerId) ?? []) {
+      if (at < from || at > now) continue;
+      replies += r;
+      tokens += k;
+    }
+    return { replies, tokens };
+  }
+
+  /** T202: the provider said its limit is reached (or that it could not check usage). */
+  noteLimit(providerId: string, state: QuotaLimit['state'], now = Date.now(), resetsAt?: number): void {
+    // "Couldn't be checked" never hides a reached limit that is still there.
+    if (state === 'unavailable' && this.#limits.get(providerId)?.state === 'reached') return;
+    this.#limits.set(providerId, { state, at: now, ...(resetsAt !== undefined && resetsAt > now ? { resetsAt } : {}) });
+    this.#saveUsed();
+  }
+
+  /** T202: a reached limit still standing (gone after its reset time, when it had one, or after a week). */
+  limit(providerId: string, now = Date.now()): QuotaLimit | undefined {
+    const l = this.#limits.get(providerId);
+    if (!l) return undefined;
+    if ((l.resetsAt !== undefined && l.resetsAt <= now) || now - l.at > WEEK_MS) return undefined;
+    return l;
   }
 
   /**
@@ -259,9 +351,20 @@ export class QuotaBoard {
     return this.#readings.get(providerId);
   }
 
-  /** Forgets a provider (signed out). */
+  /** Forgets a provider (signed out: a new sign-in may be someone else's plan). */
   forget(providerId: string): void {
     if (this.#readings.delete(providerId)) this.#save();
+    const a = this.#used.delete(providerId);
+    if (this.#limits.delete(providerId) || a) this.#saveUsed();
+  }
+
+  #saveUsed(): void {
+    if (!this.#usedFile) return;
+    try {
+      writeFileSync(this.#usedFile, JSON.stringify({ used: Object.fromEntries(this.#used), limits: Object.fromEntries(this.#limits) }), { mode: 0o600 });
+    } catch {
+      /* a convenience, like the readings */
+    }
   }
 
   all(): QuotaReading[] {
@@ -289,6 +392,36 @@ export function quotaBoard(): QuotaBoard | undefined {
 /** From a provider: windows it just reported (ignored when empty or when no board is set). */
 export function reportQuota(providerId: string, kind: QuotaKind, windows: QuotaWindow[], source: QuotaSource): void {
   if (windows.length) board?.note(providerId, kind, windows, source);
+}
+/** T202, from a provider: a good reply finished (tokens in + out when it said). */
+export function reportReply(providerId: string, tokens = 0): void {
+  board?.noteReply(providerId, tokens);
+}
+/** T202, from a provider: its limit is reached / its usage couldn't be checked. */
+export function reportLimit(providerId: string, state: QuotaLimit['state'], resetsAt?: number): void {
+  board?.noteLimit(providerId, state, Date.now(), resetsAt);
+}
+
+/**
+ * T202: whether a subscription program's error says its usage pool is used up, and when it starts
+ * again if (and only if) the words say so. A short per-minute "rate limit" alone is not a used-up pool.
+ */
+export function cliLimitReached(text: string, now = Date.now()): { resetsAt?: number } | undefined {
+  const s = String(text ?? '').replace(/\s+/g, ' ');
+  if (!/usage limit|limit (has been )?reached|reached (your|the) (usage |weekly |daily |monthly )?limit|quota (exceeded|reached)|out of (credits|usage)|used up|\b429\b/i.test(s)) return undefined;
+  const iso = /\b(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))/.exec(s);
+  if (iso) {
+    const at = Date.parse(iso[1]!);
+    if (Number.isFinite(at) && at > now) return { resetsAt: at };
+  }
+  const rel = /\b(?:in|after)\s+(\d+(?:\.\d+)?)\s*(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d)\b/i.exec(s);
+  if (rel && /reset|again|retry|available|wait/i.test(s)) {
+    const n = Number(rel[1]);
+    const u = rel[2]!.toLowerCase();
+    const ms = u.startsWith('s') ? 1000 : u.startsWith('m') ? 60_000 : u.startsWith('h') ? 3600_000 : 86400_000;
+    if (n > 0 && n * ms <= 31 * 86400_000) return { resetsAt: now + Math.round(n * ms) };
+  }
+  return {};
 }
 
 // ---------------------------------------------------------------------------------------------

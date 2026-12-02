@@ -2,6 +2,33 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.74.0",
+   "date": "2026-12-01",
+   "title": "Grok and ChatGPT meters",
+   "items": [
+    {
+     "id": "3-74-0-when-chatgpt-or-grok-says",
+     "kind": "new",
+     "text": "When ChatGPT or Grok says your plan's limit is reached, its meter turns red with \"Limit reached\", when it happened and the usage link."
+    },
+    {
+     "id": "3-74-0-the-grok-and-chatgpt-meters",
+     "kind": "fixed",
+     "text": "The Grok and ChatGPT meters in the top bar no longer look empty."
+    },
+    {
+     "id": "3-74-0-on-a-phone-the-single",
+     "kind": "fixed",
+     "text": "On a phone the single ring no longer hides ChatGPT and Grok: it shows a reached limit first, else the lowest percent left, else the replies used."
+    },
+    {
+     "id": "3-74-0-automatic-backups-no-longer-fail",
+     "kind": "fixed",
+     "text": "Automatic backups no longer fail on a server where a container tool keeps its storage in the data folder (the data folder is often the service's home)."
+    }
+   ]
+  },
+  {
    "version": "3.73.0",
    "date": "2026-12-01",
    "title": "A clear wall between people in group chats",
@@ -240,49 +267,6 @@
      "text": "Bringing in a Claude Code, Codex or Cursor session again adds the messages it got since the last time to the same chat.",
      "link": "#view=msgs",
      "owner": true
-    }
-   ]
-  },
-  {
-   "version": "3.66.0",
-   "date": "2026-11-30",
-   "title": "Stronger coding, watches and calendar repeats",
-   "items": [
-    {
-     "id": "3-66-0-in-a-coding-reply-when",
-     "kind": "new",
-     "text": "In a coding reply, when the same test, build or syntax check fails 3 times in a row, the Review model you set (Which model does what → Reviewing) takes the next try.",
-     "try": [
-      "escalate-review"
-     ]
-    },
-    {
-     "id": "3-66-0-in-a-coding-chat-a",
-     "kind": "new",
-     "text": "In a coding chat, a bug fix in a project with tests starts by showing the bug with a failing test, then fixes it."
-    },
-    {
-     "id": "3-66-0-ask-her-in-a-chat",
-     "kind": "new",
-     "text": "Ask her in a chat to watch a file or a folder: \"tell me when the build log says ERROR\" or \"tell me when a new file lands in Downloads/invoices\"."
-    },
-    {
-     "id": "3-66-0-in-the-calendar-moving-changing",
-     "kind": "new",
-     "text": "In the Calendar, moving, changing or deleting a repeating event asks: only this one, this and later ones, or all of them.",
-     "try": [
-      "calendar-one-time"
-     ]
-    },
-    {
-     "id": "3-66-0-copies-over-ssh-take-whole",
-     "kind": "new",
-     "text": "Copies over SSH take whole folders too, names with spaces or any letters, and files up to 2 GB."
-    },
-    {
-     "id": "3-66-0-hot-reload-works-in-app",
-     "kind": "new",
-     "text": "Hot reload works in app previews: the dev server's live connection (Vite, Next.js, webpack) passes through the preview."
     }
    ]
   }

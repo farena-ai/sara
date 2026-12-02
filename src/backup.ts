@@ -3,7 +3,7 @@
 // workspaces. Undo snapshots and temp files are left out. Zero dependencies: a small ustar/pax
 // writer and reader on top of node:zlib.
 import { BRAND } from './identity.ts';
-import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { accessSync, chmodSync, closeSync, constants as fsConstants, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, join, posix, relative, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -151,8 +151,25 @@ const sideDbOf = (rel: string, full: string): string | undefined => {
   return isSqliteFile(base) ? m[1] : undefined;
 };
 const FEATURE_BACKUP_SKIP = featureBackupSkip();
+/**
+ * The data folder is often the service user's home too (HOME=SARA_DATA): what other programs keep
+ * there is rebuilt by them, never hers. Rootless Podman's container storage (.local/share/containers)
+ * also holds overlay work folders that even their owner can't read, which made every backup fail.
+ */
+const HOME_REBUILDABLE = /^(\.local\/share\/containers|\.cache|\.npm|\.config\/containers)$/;
+/** Folders and files the service itself can't read were skipped (not hers: she could never read them either). */
+export const backupSkipped = { unreadable: [] as string[] };
+const cantRead = (err: unknown) => ['EACCES', 'EPERM'].includes((err as NodeJS.ErrnoException)?.code ?? '');
 function walk(root: string, dir: string, out: FileRef[], sideDbs?: Set<string>): void {
-  for (const name of readdirSync(dir)) {
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch (err) {
+    if (dir === root || !cantRead(err)) throw err;
+    backupSkipped.unreadable.push(relative(root, dir).split(sep).join('/'));
+    return;
+  }
+  for (const name of names) {
     const full = join(dir, name);
     const rel = relative(root, full).split(sep).join('/');
     if (dir === root && (SKIP_TOP.has(name) || isRestoreLeftover(name))) continue;
@@ -168,8 +185,16 @@ function walk(root: string, dir: string, out: FileRef[], sideDbs?: Set<string>):
     if (!st) continue;
     if (st.isDirectory()) {
       if (REBUILDABLE.has(name) && /(^|\/)workspaces\//.test(rel)) continue;
+      if (HOME_REBUILDABLE.test(rel)) continue;
       walk(root, full, out, sideDbs);
     } else if (st.isFile()) {
+      try {
+        accessSync(full, fsConstants.R_OK);
+      } catch (err) {
+        if (!cantRead(err)) throw err;
+        backupSkipped.unreadable.push(rel);
+        continue;
+      }
       const side = sideDbs ? sideDbOf(rel, full) : undefined;
       if (side) sideDbs!.add(side);
       else out.push({ path: rel, full, mode: st.mode });
@@ -190,7 +215,10 @@ export function createBackup(dataDir: string, outFile: string, opts: { saraVersi
   const includeWorkspaces = opts.includeWorkspaces ?? true;
   const refs: FileRef[] = [];
   const sideDbs = new Set<string>();
+  backupSkipped.unreadable = [];
   walk(dataDir, dataDir, refs, sideDbs);
+  // Only how many and in which top folder (file names stay out of the log, like the worker's errors).
+  if (backupSkipped.unreadable.length) console.warn(`Backup: skipped ${backupSkipped.unreadable.length} item(s) this service can't read (in ${[...new Set(backupSkipped.unreadable.map((p) => p.split('/')[0]))].join(', ')}).`);
   const files = refs.filter((e) => includeWorkspaces || !/(^|\/)workspaces\//.test(e.path));
   sideDbs.delete('sara.db');
   const dbs = ['sara.db'];

@@ -519,6 +519,11 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 :where(:root:not([data-palette="classic"])) .qm-muted { color: var(--text-3); }
 :where(:root:not([data-palette="classic"])) .qm-ring.muted .qm-track { stroke: var(--line); stroke-dasharray: 2.2 2.2; }
 :where(:root:not([data-palette="classic"])) .qm-ring.muted .qm-arc { display: none; }
+/* T202: replies used here (no percent from the provider): a solid quiet ring; a reached limit: the ring in danger. */
+:where(:root:not([data-palette="classic"])) .qm-ring.none .qm-arc { display: none; }
+:where(:root:not([data-palette="classic"])) .qm-ring.used .qm-track { stroke: color-mix(in srgb, var(--text-3) 55%, transparent); }
+:where(:root:not([data-palette="classic"])) .qm-ring.low.none .qm-track { stroke: var(--danger); }
+:where(:root:not([data-palette="classic"])) .qm-used .qm-pct { color: var(--text-2); }
 .sub-quota-pick:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); margin: var(--s-1) 0 0 26px; }
 .sub-quota-pick > label, .sub-quota-list > label { margin: 0; }
 .sub-quota-list { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); }

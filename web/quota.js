@@ -9,6 +9,10 @@
 // one checkbox per subscription takes that one out (renderQuotaChoices, settings.quotaHidden).
 // The pure helpers (windowName, resetWords, levelOf, quotaView, ringDash) are tested in Node
 // (test/t131-quota.test.ts).
+// T202: ChatGPT and Grok never say what is left, so their meters show what went through Noetrel
+// ("3 used in 5 h": replies, never a made-up percent), "Limit reached" when the provider said so (until
+// the next good reply), and "Usage couldn't be checked" for ChatGPT's 503. Phones: one ring that is
+// the reached limit, else the lowest known percent, else the replies used, and opens every meter.
 import { t } from './naming.js';
 
 const POLL_MS = 60_000;
@@ -93,7 +97,39 @@ export function quotaView(data, now = Date.now(), locale = undefined) {
               : m.kind === 'ollama-cloud'
                 ? t('Waiting for Ollama to report usage')
                 : t('Waiting for the first reply to report usage');
-        return { key: m.providerId, kind: m.kind, name, left: null, level: 'muted', lines: [], note, updated: '', manage: usage, manageLabel: t('See usage at {provider}', { provider: name }) };
+        const base = { key: m.providerId, kind: m.kind, name, left: null, level: 'muted', label: '', big: '', lines: [], note, updated: '', manage: usage, manageLabel: t('See usage at {provider}', { provider: name }), used5: 0, limit: '' };
+        if (!m.used && !m.limit) return base;
+        // T202: what went through Noetrel, and a limit the provider said is reached.
+        const lines = [];
+        const fmt = (n) => Number(n || 0).toLocaleString(locale);
+        const reached = m.limit?.state === 'reached';
+        if (reached) {
+          lines.push(t('Reached {when}', { when: ago(now - m.limit.at) }));
+          const again = resetWords(m.limit.resetsAt, now, locale);
+          lines.push(again ? t('Starts again {when}', { when: again }) : t("{provider} doesn't say when it starts again", { provider: name }));
+        } else if (m.limit?.state === 'unavailable') lines.push(t("Usage couldn't be checked {when}", { when: ago(now - m.limit.at) }));
+        const h5 = m.used?.fiveHours ?? { replies: 0, tokens: 0 };
+        const wk = m.used?.week ?? { replies: 0, tokens: 0 };
+        if (m.used) {
+          const replies = (n) => (n === 1 ? t('1 reply') : t('{n} replies', { n: fmt(n) }));
+          const tokens = (n) => t('{n} tokens', { n: fmt(n) });
+          lines.push(h5.tokens > 0 ? t('Used here in the last 5 hours: {replies}, {tokens}', { replies: replies(h5.replies), tokens: tokens(h5.tokens) }) : t('Used here in the last 5 hours: {replies}', { replies: replies(h5.replies) }));
+          lines.push(wk.tokens > 0 ? t('This week: {replies}, {tokens}', { replies: replies(wk.replies), tokens: tokens(wk.tokens) }) : t('This week: {replies}', { replies: replies(wk.replies) }));
+        }
+        const label = reached ? t('Limit reached') : h5.replies > 0 ? t('{n} used in 5 h', { n: fmt(h5.replies) }) : wk.replies > 0 ? t('{n} used this week', { n: fmt(wk.replies) }) : '';
+        return {
+          ...base,
+          level: reached ? 'low' : m.used ? 'used' : 'muted',
+          label,
+          big: label,
+          lines,
+          // ChatGPT and Grok: the honest reason there is no percent; Claude keeps its own words.
+          note: m.kind === 'claude' ? note : t("{provider} doesn't share your plan's limit with apps", { provider: name }),
+          // OpenAI's guidelines name the ChatGPT link "Manage usage".
+          manageLabel: m.kind === 'chatgpt' ? t('Manage usage') : base.manageLabel,
+          used5: h5.replies,
+          limit: m.limit?.state ?? '',
+        };
       }
       const left = Math.min(...m.windows.map((w) => Number(w.left)));
       const lines = m.windows.map((w) => {
@@ -107,6 +143,8 @@ export function quotaView(data, now = Date.now(), locale = undefined) {
         name,
         left,
         level: levelOf(left),
+        label: `${left}%`,
+        big: t('{n}% left', { n: left }),
         lines,
         note: '',
         updated: t('Updated {when}, from {provider}', { when: ago(now - m.updatedAt), provider: name }),
@@ -120,6 +158,23 @@ export function quotaView(data, now = Date.now(), locale = undefined) {
 /** T134: the meter with the least left among those with numbers (none while none has any). */
 export const lowestKnown = (view) => view.filter((v) => v.left !== null).reduce((a, b) => (!a || b.left < a.left ? b : a), null);
 
+/**
+ * T202, phones: the one ring for all meters. A reached limit first (it stops her now), else the lowest
+ * known percent (as before), else the replies used here in the last five hours, else a muted ring.
+ */
+export function phoneView(view) {
+  const hit = view.find((v) => v.limit === 'reached');
+  if (hit) return { level: 'low', left: null, label: t('Limit reached'), aria: t('{provider}: limit reached', { provider: hit.name }) };
+  const low = lowestKnown(view);
+  if (low) return { level: low.level, left: low.left, label: `${low.left}%`, aria: t('Subscriptions: {n}% left at the lowest', { n: low.left }) };
+  const used = view.reduce((a, v) => a + (Number(v.used5) || 0), 0);
+  if (used > 0) {
+    const label = t('{n} used in 5 h', { n: used.toLocaleString() });
+    return { level: 'used', left: null, label, aria: `${t('What is left of your subscriptions')}: ${label}` };
+  }
+  return { level: 'muted', left: null, label: '', aria: t('What is left of your subscriptions') };
+}
+
 /** The ring's stroke-dasharray for a percent left on a circle of radius r. */
 export function ringDash(left, r = 7) {
   const c = 2 * Math.PI * r;
@@ -131,7 +186,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 function ring(left, level) {
   const s = document.createElementNS(SVG, 'svg');
   s.setAttribute('viewBox', '0 0 18 18');
-  s.setAttribute('class', `qm-ring ${level}`);
+  s.setAttribute('class', `qm-ring ${level}${left === null || left === undefined ? ' none' : ''}`);
   s.setAttribute('aria-hidden', 'true');
   const track = document.createElementNS(SVG, 'circle');
   const arc = document.createElementNS(SVG, 'circle');
@@ -176,23 +231,23 @@ function render() {
     b.dataset.provider = v.key;
     b.setAttribute('aria-haspopup', 'dialog');
     b.setAttribute('aria-expanded', 'false');
-    b.setAttribute('aria-label', known ? t('{provider}: {n}% left', { provider: v.name, n: v.left }) : `${v.name}: ${v.note}`);
-    b.title = [`${v.name}`, ...(known ? [...v.lines, v.updated] : [v.note])].join('\n');
+    b.setAttribute('aria-label', known ? t('{provider}: {n}% left', { provider: v.name, n: v.left }) : [`${v.name}:`, v.label, v.note].filter(Boolean).join(' '));
+    b.title = [`${v.name}`, ...(known ? [...v.lines, v.updated] : [...v.lines, v.note])].filter(Boolean).join('\n');
     b.append(ring(v.left, v.level), el('span', 'qm-name', v.name));
-    if (known) b.append(el('span', 'qm-pct num', `${v.left}%`));
+    if (v.label) b.append(el('span', 'qm-pct num', v.label));
     b.addEventListener('click', () => togglePop(b));
     host.append(b);
   }
-  // Phones: one ring, the lowest known (muted while none is known), for all of them.
-  const low = lowestKnown(view);
-  const one = el('button', `qm qm-one qm-${low ? low.level : 'muted'}`);
+  // Phones: one ring for all of them (T202: phoneView), which opens every meter.
+  const ph = phoneView(view);
+  const one = el('button', `qm qm-one qm-${ph.level}`);
   one.type = 'button';
   one.setAttribute('aria-haspopup', 'dialog');
   one.setAttribute('aria-expanded', 'false');
-  one.setAttribute('aria-label', low ? t('Subscriptions: {n}% left at the lowest', { n: low.left }) : t('What is left of your subscriptions'));
-  one.title = t('What is left of your subscriptions');
-  one.append(ring(low ? low.left : null, low ? low.level : 'muted'));
-  if (low) one.append(el('span', 'qm-pct num', `${low.left}%`));
+  one.setAttribute('aria-label', ph.aria);
+  one.title = [t('What is left of your subscriptions'), ...view.map((v) => [v.name, v.label].filter(Boolean).join(': '))].join('\n');
+  one.append(ring(ph.left, ph.level));
+  if (ph.label) one.append(el('span', 'qm-pct num', ph.label));
   one.addEventListener('click', () => togglePop(one));
   host.append(one);
   if (ui.open) fillPop();
@@ -206,12 +261,15 @@ function fillPop() {
     const sec = el('section', `qm-sec qm-${v.level}`);
     const top = el('div', 'qm-top');
     top.append(ring(v.left, v.level), el('strong', '', v.name));
-    if (v.left !== null) {
-      top.append(el('span', 'qm-big num', t('{n}% left', { n: v.left })));
+    if (v.big) top.append(el('span', 'qm-big num', v.big));
+    sec.append(top);
+    if (v.lines.length) {
       const ul = el('ul', 'qm-lines');
       for (const line of v.lines) ul.append(el('li', '', line));
-      sec.append(top, ul, el('p', 'qm-upd muted small', v.updated));
-    } else sec.append(top, el('p', 'qm-upd muted small', v.note));
+      sec.append(ul);
+    }
+    if (v.left !== null) sec.append(el('p', 'qm-upd muted small', v.updated));
+    else if (v.note) sec.append(el('p', 'qm-upd muted small', v.note));
     if (v.manage) {
       const a = el('a', 'small', v.manageLabel);
       a.href = v.manage;

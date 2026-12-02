@@ -6,7 +6,10 @@
 //   waiting     nothing reported yet (no reply since the start, or Ollama not asked yet)
 //   quiet       replies came, but carried no numbers (Claude reports only near a limit)
 //   unreported  the provider never reports what is left (Grok)
-// and `usageUrl` is the provider's own usage page. `choices` lists them all for Settings (each can be
+// and `usageUrl` is the provider's own usage page.
+// T202: a meter without numbers also carries `used` (replies and tokens through Noetrel in the last
+// five hours and seven days, counted by the board) and, for ChatGPT and Grok, `limit` when the
+// provider said its limit is reached (or, ChatGPT 503, that usage couldn't be checked). `choices` lists them all for Settings (each can be
 // taken out of the top bar: settings.quotaHidden); `meters` only the ones shown.
 // The owner sees all of theirs; a household member only those of the providers the owner shares with
 // them; a hosted friend only their own Ollama Cloud key; the demo nothing. Asking costs no model call:
@@ -18,7 +21,7 @@ import { netFetch } from '../net-guard.ts';
 import type { ProviderConfig } from '../providers/types.ts';
 import { quotaHiddenIds, quotaMetersOn } from '../features/quota-meters.ts';
 import { USAGE_URL } from '../subscriptions/chatgpt.ts';
-import { isOllamaCloud, lastHeard, liveWindows, ollamaBalanceUrl, parseOllamaBalance, percentLeft, quotaBoard, type QuotaBoard, type QuotaKind, type QuotaReading } from '../quota.ts';
+import { FIVE_HOURS_MS, isOllamaCloud, lastHeard, liveWindows, ollamaBalanceUrl, parseOllamaBalance, percentLeft, quotaBoard, WEEK_MS, type QuotaBoard, type QuotaKind, type QuotaLimit, type QuotaReading, type UsedCount } from '../quota.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 
 /** How often Ollama Cloud's balance is asked (its limit is 10 a minute; the meters need far less). */
@@ -53,14 +56,21 @@ export interface QuotaMeter {
   updatedAt?: number;
   source?: QuotaReading['source'];
   purchasedUsd?: number;
+  /** T202: through Noetrel, when the meter has no numbers (subscriptions only). */
+  used?: { fiveHours: UsedCount; week: UsedCount };
+  /** T202: the provider said its limit is reached / usage couldn't be checked. */
+  limit?: QuotaLimit;
 }
 
-const meterOf = (p: ProviderConfig, kind: QuotaKind, r: QuotaReading | undefined, now: number, heardAt: number | undefined): QuotaMeter => {
+const meterOf = (p: ProviderConfig, kind: QuotaKind, r: QuotaReading | undefined, now: number, heardAt: number | undefined, board?: QuotaBoard): QuotaMeter => {
   const ws = r ? liveWindows(r, now) : [];
   const base = { providerId: p.id, kind, label: p.label, usageUrl: USAGE_PAGES[kind] };
   if (!r || !ws.length) {
     const state: MeterState = kind === 'grok' ? 'unreported' : kind !== 'ollama-cloud' && heardAt !== undefined ? 'quiet' : 'waiting';
-    return { ...base, state, windows: [] };
+    if (!board || kind === 'ollama-cloud') return { ...base, state, windows: [] };
+    const week = board.used(p.id, WEEK_MS, now);
+    const limit = board.limit(p.id, now);
+    return { ...base, state, windows: [], ...(week.replies ? { used: { fiveHours: board.used(p.id, FIVE_HOURS_MS, now), week } } : {}), ...(limit ? { limit } : {}) };
   }
   return {
     ...base,
@@ -120,7 +130,7 @@ export function createQuotaRoutes(ctx: RouteCtx, opts: { fetch?: typeof fetch } 
       choices.push({ providerId: p.id, kind, label: p.label, shown });
       if (!show || !shown) return;
       if (apiKey) await askOllama(board, boardKey, apiKey, now, fetcher);
-      meters.push(meterOf(p, kind, board.get(boardKey), now, lastHeard(p.id)));
+      meters.push(meterOf(p, kind, board.get(boardKey), now, lastHeard(p.id), board));
     };
     for (const p of s.providers ?? []) {
       if (shared && !shared.has(p.id)) continue;
