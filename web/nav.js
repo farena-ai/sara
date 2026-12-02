@@ -35,20 +35,29 @@ export function pinsFrom(raw) {
  * T95: a device that saved its own pins before the Calendar existed gets it pinned once, under Planner
  * (the owner wants it there by default); unpinning it afterwards sticks.
  */
-export function withNewPins(raw, seen) {
+export function withNewPins(raw, seen, place = 'calendar') {
   const pins = pinsFrom(raw);
   if (raw === null || raw === undefined || seen) return { pins, changed: false };
-  return pins.includes('calendar') ? { pins, changed: false } : { pins: DESTS.filter((d) => d === 'calendar' || pins.includes(d)), changed: true };
+  return pins.includes(place) ? { pins, changed: false } : { pins: DESTS.filter((d) => d === place || pins.includes(d)), changed: true };
 }
-const SEEN_KEY = 'sara.navSeen.calendar';
+/** T95 Calendar, T207 Board (owner, 2026-12-02): places pinned once on devices with saved pins. */
+export const PIN_ONCE = ['calendar', 'board'];
+const seenKey = (place) => `sara.navSeen.${place}`;
 function readPins() {
-  const raw = localStorage.getItem(KEY);
-  const r = withNewPins(raw, localStorage.getItem(SEEN_KEY));
-  if (raw !== null && !localStorage.getItem(SEEN_KEY)) {
-    localStorage.setItem(SEEN_KEY, '1');
-    if (r.changed) localStorage.setItem(KEY, JSON.stringify(r.pins));
+  let raw = localStorage.getItem(KEY);
+  let pins = pinsFrom(raw);
+  for (const place of PIN_ONCE) {
+    const r = withNewPins(raw, localStorage.getItem(seenKey(place)), place);
+    if (raw !== null && !localStorage.getItem(seenKey(place))) {
+      localStorage.setItem(seenKey(place), '1');
+      if (r.changed) {
+        raw = JSON.stringify(r.pins);
+        localStorage.setItem(KEY, raw);
+      }
+    }
+    pins = r.pins;
   }
-  return r.pins;
+  return pins;
 }
 
 function svg(path) {
@@ -187,11 +196,17 @@ export function initNav() {
   }
   // The place whose window is open is marked in the list.
   const mark = () => {
-    for (const [dest, id] of Object.entries(DIALOG)) document.querySelector(`#open-${dest}`)?.classList.toggle('is-open', Boolean(document.getElementById(id)?.open));
+    for (const [dest, id] of Object.entries(DIALOG)) {
+      const d = document.getElementById(id);
+      // T207: the Board is the Planner on its Board tab (the window is wide then): one of the two is lit.
+      const board = Boolean(d?.classList.contains('bd-wide'));
+      const open = Boolean(d?.open) && (id !== 'planner' || (dest === 'board') === board);
+      document.querySelector(`#open-${dest}`)?.classList.toggle('is-open', open);
+    }
   };
-  for (const id of Object.values(DIALOG)) {
+  for (const id of new Set(Object.values(DIALOG))) {
     const d = document.getElementById(id);
-    if (d) new MutationObserver(mark).observe(d, { attributes: true, attributeFilter: ['open'] });
+    if (d) new MutationObserver(mark).observe(d, { attributes: true, attributeFilter: ['open', 'class'] });
   }
 }
 

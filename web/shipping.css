@@ -1,0 +1,24 @@
+/* T207 B: shipping panels (web/shipping.js): CI, packages, release, deploy, uptime, and the chat card. */
+.ship-panels { display: grid; gap: 12px; }
+.ship-card { border: 1px solid var(--hairline); border-radius: var(--r-card); padding: 12px 14px; }
+.ship-card-h { margin: 0 0 8px; }
+.ship-row, .ship-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 6px 0; }
+.ship-field { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-small); }
+.ship-check { margin: 4px 0; }
+.ship-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.ship-item { border-top: 1px solid var(--hairline); padding-top: 8px; overflow-wrap: anywhere; }
+.ship-chip { display: inline-block; font-size: var(--fs-small); padding: 0 8px; border-radius: var(--r-pill); background: var(--accent-soft); }
+.ship-ok, .ship-fixed { background: var(--success-soft); }
+.ship-failed, .ship-open, .ship-sev-critical, .ship-sev-high { background: var(--warn-soft); }
+.ship-sev-critical { font-weight: 600; }
+.ship-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--hairline-strong); }
+.ship-dot.ship-up { background: var(--success); }
+.ship-dot.ship-down { background: var(--warn); }
+.ship-pre { max-height: 260px; overflow: auto; white-space: pre-wrap; font-size: var(--fs-small); margin: 6px 0 0; }
+.ship-notes, .ship-cmds { width: 100%; min-width: 0; font-family: inherit; }
+.ship-cmds { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.ship-form { display: grid; gap: 6px; margin-top: 10px; }
+.ship-approval { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; margin-top: 8px; }
+.ship-notice .ship-pre { max-height: 160px; }
+.ship-recipe { margin-bottom: 8px; }
+.ship-recipe[open] { display: grid; gap: 6px; }

@@ -7,6 +7,8 @@
 //                          JSON, otherwise a 303 to the chat (a plain share-target navigation).
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { audit } from '../audit-trail.ts';
+import { addCapture, sortSoon } from '../day-flow/capture.ts';
+import { dayFlowOf } from '../day-flow/settings.ts';
 import { HttpError, readJson, readRaw, send } from '../http.ts';
 import { trOwner } from '../i18n.ts';
 import { SUPPORTED } from '../library/read.ts';
@@ -159,6 +161,8 @@ export interface ShareResult {
   prefill: string;
   docs: { id: number; name: string }[];
   skipped: string[];
+  /** T207 C: the capture it became (Settings → Your day → Shared from your phone: the capture inbox). */
+  captured?: number;
 }
 
 /**
@@ -207,6 +211,15 @@ export async function readShare(req: IncomingMessage): Promise<SharedInput> {
 /** Files into the Library (kept), a new chat "Shared with Sara" and the ready message for it. */
 export function shareInto(app: RouteCtx['app'], input: SharedInput, who: string, role: 'owner' | 'member', channel: 'phone' | 'shortcuts'): ShareResult {
   const { fields, files } = input;
+  // T207 C (item 11): words and links shared from the phone go to the capture inbox when the person
+  // chose that (Settings → Your day → Shared from your phone); files still go to a chat.
+  if (!files.length && dayFlowOf(app.settings.get()).capture.shareTo === 'capture') {
+    const text = [fields.title, fields.text, fields.url].map((x) => String(x ?? '').trim()).filter((x, i, all) => x && all.indexOf(x) === i).join('\n');
+    const cap = addCapture(app, text, 'phone');
+    sortSoon(app, cap.id);
+    audit({ action: `${channel}.share`, who, role, channel, outcome: 'ok', keys: ['capture'] });
+    return { conversationId: '', url: '/#view=capture', prefill: '', docs: [], skipped: [], captured: cap.id };
+  }
   const lib = app.library;
   const docs: { id: number; name: string }[] = [];
   const skipped: string[] = [];

@@ -10,6 +10,8 @@ function menus() {
   B.contextMenus.removeAll(() => {
     B.contextMenus.create({ id: 'sara-ask-selection', title: t('menuAskSel'), contexts: ['selection'] });
     B.contextMenus.create({ id: 'sara-save-page', title: t('menuSave'), contexts: ['page'] });
+    // T207 (18): keep the page's address in Read later (she reads and sums it up on the server).
+    B.contextMenus.create({ id: 'sara-later-page', title: t('menuLater'), contexts: ['page', 'link'] });
   });
 }
 B.runtime.onInstalled.addListener(menus);
@@ -57,7 +59,8 @@ B.contextMenus?.onClicked.addListener(async (info, tab) => {
   if (!tab?.id) return;
   const conf = await loadConf();
   if (isOff(conf.offSites, tab.url)) return; // switched off on this site: the menu does nothing here
-  const pending = { mode: info.menuItemId === 'sara-save-page' ? 'save' : 'ask', selection: String(info.selectionText ?? '').slice(0, 4000), tabId: tab.id, at: Date.now() };
+  const mode = info.menuItemId === 'sara-save-page' ? 'save' : info.menuItemId === 'sara-later-page' ? 'later' : 'ask';
+  const pending = { mode, selection: String(info.selectionText ?? '').slice(0, 4000), link: mode === 'later' ? String(info.linkUrl ?? '').slice(0, 2000) : '', tabId: tab.id, at: Date.now() };
   await (B.storage.session ?? B.storage.local).set({ pending });
   try {
     await B.action.openPopup();

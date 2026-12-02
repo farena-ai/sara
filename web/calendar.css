@@ -31,6 +31,9 @@ html.cal-open #chat > :not(#calendar) { visibility: hidden; }
 .k-trip { --k: var(--lbl-green); }
 .k-family { --k: var(--lbl-teal); }
 .k-holiday { --k: color-mix(in srgb, var(--lbl-green) 55%, var(--lbl-yellow)); }
+.k-block { --k: color-mix(in srgb, var(--lbl-blue) 50%, var(--lbl-teal)); }
+/* T207 C: a Plan my day block still in draft is dashed until it is accepted. */
+.cal-item.k-block.is-draft { border-style: dashed; background: color-mix(in srgb, var(--k) 6%, transparent); }
 
 /* ---------- The header ---------- */
 .cal-head { position: relative; display: grid; gap: 10px; }

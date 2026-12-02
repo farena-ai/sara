@@ -33,10 +33,10 @@ let saveTimer = 0;
 /** Tile and section names (the sheet, the menus and what is announced). */
 export function tileTitle(id) {
   const words = {
-    'td-calendar': t('Your day'), 'td-weather': t('Weather'), 'td-dates': t('Coming up'), 'td-needs': t('Needs you'), 'td-mail': t('Mail'),
+    'td-calendar': t('Your day'), 'td-dayflow': t('Focus and plan'), 'td-weather': t('Weather'), 'td-dates': t('Coming up'), 'td-needs': t('Needs you'), 'td-mail': t('Mail'),
     'td-memories': t('She remembered'), 'td-otd': t('Moments'), 'td-plans': t('Her plans'), 'td-rooms': t('Rooms'), 'td-jobs': t('Running now'),
     'td-board': t('On the board'), 'td-projects': t('Coding projects'), 'td-usage': t('Usage today'), 'td-business': t('Money and replies'), 'td-money': t('Money'), 'td-home': t('Home'), 'td-models': t('Model changes'),
-    'td-hooks': t('From your webhooks'), 'td-watching': t('Watching'), 'td-stocks': t('Stocks'), 'td-automations': t('Automations'), 'td-inbox': t('From your inbox'), 'td-teams': t('My teams'), 'td-shared': t('Shared with you'), 'td-worktime': t('Clients and hours'), 'td-errands': t('Errands'), 'td-goals': t('Goals'), 'td-study': t('Study'), 'td-people': t('People'), 'td-family': t('Family'), 'td-agenda': t('Planner'), 'td-meetings': t('Meetings'), 'td-trips': t('Trips'), 'td-setup': t('Add to your day'),
+    'td-hooks': t('From your webhooks'), 'td-watching': t('Watching'), 'td-stocks': t('Stocks'), 'td-automations': t('Automations'), 'td-inbox': t('From your inbox'), 'td-teams': t('My teams'), 'td-shared': t('Shared with you'), 'td-worktime': t('Clients and hours'), 'td-devlog': t('Dev log'), 'td-errands': t('Errands'), 'td-goals': t('Goals'), 'td-study': t('Study'), 'td-habits': t('Habits'), 'td-later': t('Read later'), 'td-people': t('People'), 'td-family': t('Family'), 'td-agenda': t('Planner'), 'td-meetings': t('Meetings'), 'td-trips': t('Trips'), 'td-setup': t('Add to your day'),
   };
   return words[id] ?? id;
 }
@@ -69,6 +69,9 @@ export function tileTip(id) {
     'td-automations': t('Shown only when an automation failed, waits for your OK, or runs today.'),
     'td-errands': t('Goals she is taking care of, the ones waiting on you first. Shows while an errand is open.'),
     'td-study': t('Study cards due today, per set. Shows while cards are due.'),
+    'td-habits': t('Your habits: tick off today’s, see this week and your streaks. Shows once you start a habit.'),
+    'td-later': t('Links you saved to read later, with her short summary. Shows while one waits.'),
+    'td-dayflow': t('Start a focus block, switch do not disturb, see your capture inbox, plan your day and open the evening wrap-up.'),
     'td-goals': t('Your goals over days: progress, the next step and any new plan she proposes. Shows while a goal is active.'),
     'td-people': t('People who need you: replies they wait for, promises you made, dates and friends to get in touch with. Shows while someone needs you.'),
     'td-meetings': t('Action items from your meetings due this week, and follow-up emails waiting for you. Shows only then.'),
@@ -77,6 +80,7 @@ export function tileTip(id) {
     'td-inbox': t('Bills, receipts, packages, trips and appointments she found in your new email, each with Accept. Shows when there is something.'),
     'td-shared': t('Items on shared household lists given to you, and lists waiting for you to accept. Shows once someone shares a list with you.'),
     'td-worktime': t('Your running timer (with Stop), hours this week and your clients by stage. Shows once you track time or add a client.'),
+    'td-devlog': t('Yesterday in your coding projects (commits, to-dos done, test runs), what is next today and what is blocked. Shows when something happened or waits.'),
     'td-teams': t('The teams you follow: the next game, the last result and a live score, from ESPN. Shows once you follow a team.'),
     'td-agenda': t('Your to-dos for today as a list. They also show on Your day and in Needs you.'),
     'td-setup': t('Things you could add to Today, like the weather or your calendar.'),

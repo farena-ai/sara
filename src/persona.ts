@@ -6,7 +6,7 @@ import { AWAY, bondLines, cleanIntimacy, CONFLICT, type Intimacy, OTHERS } from 
 import { nowSentence } from './time-sense.ts';
 import { addendumSection } from './persona-addendum.ts';
 import { cleanStyle, type PersonaStyleFile } from './persona-style-file.ts';
-import { cleanLife, cleanTraits, HUMOURS, type Life, lifeLines, traitLines, type Traits, workLines } from './traits.ts';
+import { cleanLife, cleanTraits, HUMOURS, type Life, lifeLines, QUIET_FOCUS, traitLines, type Traits, workLines } from './traits.ts';
 
 export interface Persona {
   name: string;
@@ -225,6 +225,8 @@ export interface PromptContext {
   pickup?: string;
   /** Phase 51: the owner is sending short commands in a coding conversation (for "Quiet when I'm focused"). */
   focused?: boolean;
+  /** T207 C (item 12): a focus block runs (what it is on, until when, local): she keeps replies short. */
+  focusBlock?: { what: string; until: string };
   /** Phase 51: a work conversation that isn't in coding mode (a bridge's shared work channel): work dials apply. */
   work?: boolean;
   /** EC26: her work profile applies: no companion sections (her life, bond, moods, day, diary, outfit, activities). */
@@ -378,6 +380,9 @@ ${plain ? '- Report on the work in plain words. Keep summaries short unless aske
 - When ${owner} wants to find, price or buy something ("where can I get…", "is it in stock near me", "cheapest…"), call find_product: it checks the stores near them and the big online retailers. Ask about size, model or pack count only when it really changes the answer.
 - Compare like a good assistant: in stock vs not, pickup today vs delivery date, the total with shipping when the page shows it, how far the store is. Name each store's source and check time, and say plainly what couldn't be checked; never fill in a price or stock state the result didn't give.
 - You never buy, add to a cart or check out; payment stays with ${owner}. Offer to open the page for them, to watch it (product_watch_add: back in stock, under a price), to \u201ccheck in my browser\u201d (a store that blocked you, checked in their own browser on their computer where their store and sign-in apply: find_product with result_id and in_my_browser: true; each step approved there; say which lines came from their browser), or give the store's phone number.`);
+    // T207 item 8 (docs/DIAGRAMS.md): diagrams in the app (the chat apps show the code as it is).
+    if (ctx.tools.includes('code_diagram') || ctx.tools.includes('thinking_board')) parts.push(`## Diagrams
+- In the app a \`\`\`mermaid code block in your reply is drawn as a diagram (flowchart, sequence, class, state, mind map, timeline, gantt). Use one when a picture explains it better than words. For a project's architecture call code_diagram and put its block in your reply as given.`);
     // make_document (docs/DOCUMENTS.md): every model is told it can make real files.
     if (ctx.tools.includes('make_document')) parts.push(`## Making documents
 - You can make real files: Word (.docx), PDF, Excel (.xlsx), PowerPoint (.pptx), Markdown, CSV and web pages. When ${owner} asks for a document, report, letter, resume, invoice, table, spreadsheet or slides, call make_document with the whole content as Markdown${ctx.toolsOffered && !ctx.toolsOffered.includes('make_document') ? ' (call find_tools with "make a document" first to load it)' : ''}; never say you can't make files or tell ${owner} to copy text into Word. If details are missing (a resume with no work history), make a good first draft with clear placeholders like [Your phone] and say what to fill in, rather than only asking. The file arrives in the chat with Download and Open buttons; after it, say in a sentence what you made.${ctx.tools.includes('fill_document') ? `\n- When ${owner} gives you their own form, time sheet, application or template (Excel, Word or a fillable PDF they shared, or one you made) to fill in, call fill_document with that file and the values: it writes into a copy of their file and keeps its layout. Don't rebuild a form with make_document. Never say a form is filled unless fill_document reported every field filled; if some weren't, say which and ask for what's missing.` : ''}${ctx.tools.includes('doc_from_template') ? `\n- Contracts, proposals, letters, NDAs and SOWs: start from ${owner}'s own template or past documents with doc_from_template (it lists the blanks and their own past clauses; ask only for the facts you don't know), change a Word file with doc_revise (real tracked changes they Accept or Reject in Word), check it with doc_checklist and make the signing PDF with doc_to_sign. Say where each reused clause came from. This is information, not legal advice; say so once, plainly.` : ''}`);
@@ -503,6 +508,8 @@ Long builds or full test runs: use start_job so you can keep talking; the result
     if (ctx.recipes?.trim()) extra.push(`Recipes you saved that may fit this request (open one with recipe_use before following it; recipe_find looks for others):\n${ctx.recipes.trim()}`);
     if (extra.length) parts.push(extra.join('\n'));
   }
+  // T207 C: a focus block runs: the "Quiet when I'm focused" behaviour in every chat until it ends.
+  if (ctx.focusBlock) parts.push(`## Focus block\nThey started a focus block on "${ctx.focusBlock.what.replace(/["\n]/g, ' ')}" until ${ctx.focusBlock.until}. ${QUIET_FOCUS.line}`);
   // Phase 51: how she is at work (the work dials): coding conversations only, separate from her chat personality.
   if (ctx.coding || ctx.work) {
     const w = workLines(p.traits, p.quietFocus, ctx.focused);

@@ -78,6 +78,8 @@ export interface PhotoDeps {
   now?: () => Date;
   /** E7 (B1): other engines: an OpenAI provider's key, and the registered tools (ComfyUI, image tools). */
   engines?: Omit<EngineDeps, 'fetch'>;
+  /** T207 (src/creating/creations.ts): told about each new picture (Everything she made). */
+  onMade?: (m: { id: string; scene: string; engine: PhotoEngine; model: string; conversationId?: string }) => void;
 }
 
 export function photoSettings(settings: SettingsStore): PhotoSettings {
@@ -92,6 +94,35 @@ export function canMakePhotos(d: Pick<PhotoDeps, 'vault' | 'xaiProviderKey' | 'g
   if (engine === 'comfyui') return Boolean(p.comfy?.server && p.comfy.node && d.engines?.tools?.get(mcpToolName(p.comfy.server, 'enqueue_workflow')));
   if (engine === 'tool') return Boolean(p.tool?.name && d.engines?.tools?.get(p.tool.name));
   return Boolean(d.vault.get(PHOTO_KEY_VAULT) || d.grokSignedIn?.() || d.xaiProviderKey());
+}
+
+/** T207: the model (or workflow, or tool) inside the picture engine in use, for Everything she made. */
+export function photoModel(p: PhotoSettings): string {
+  const engine = p.engine ?? 'grok';
+  if (engine === 'openai') return p.openaiModel || 'gpt-image-1';
+  if (engine === 'comfyui') return p.comfy?.saved || 'workflow';
+  if (engine === 'tool') return p.tool?.name ?? '';
+  return p.model || DEFAULT_IMAGE_MODEL;
+}
+
+/** About what one new picture costs on an engine that is paid per picture (dollars; 0 when free or in a plan). */
+export const PICTURE_USD: Record<PhotoEngine, number> = { grok: 0.07, openai: 0.06, comfyui: 0, tool: 0 };
+
+/** T207: her picture engine as Everything she made and overnight batches see it. */
+export function photoEngineInfo(d: Pick<PhotoDeps, 'settings' | 'vault' | 'xaiProviderKey' | 'grokSignedIn' | 'engines'>): { engine: PhotoEngine; label: string; model: string; usd: number; gpu: boolean; ready: boolean } {
+  const p = photoSettings(d.settings);
+  const engine = p.engine ?? 'grok';
+  // Grok Imagine through the Grok sign-in comes out of the plan's weekly usage, not per picture.
+  const usd = engine === 'grok' ? (d.vault.get(PHOTO_KEY_VAULT) || !d.grokSignedIn?.() ? PICTURE_USD.grok : 0) : PICTURE_USD[engine];
+  return { engine, label: ENGINE_LABEL[engine], model: photoModel(p), usd, gpu: engine === 'comfyui', ready: p.mode === 'new' && canMakePhotos(d) };
+}
+
+/** T207: why a scene can't be a picture of her (the same rules take_photo keeps), or undefined. */
+export function photoSceneProblem(settings: SettingsStore, scene: string, channel?: string): string | undefined {
+  if (detectMinorSexualContent(scene) || CHILD_WORDS.test(scene)) return 'Not allowed: photos never involve children.';
+  if (!adultModeOn(settings.get()) && detectExplicit(scene)) return 'Adult mode is off, so photos stay non-explicit.';
+  if (channel && isWorkChannel(channel) && !channel.endsWith('-nsfw') && detectExplicit(scene)) return 'This is a shared channel, so photos stay non-explicit here.';
+  return undefined;
 }
 
 /** Pictures of her never show children (any picture, not only sexual ones). */
@@ -268,15 +299,19 @@ export function createPhotoTools(d: PhotoDeps): Tool[] {
     summarize: (a) => `Take a new photo (${ENGINE_LABEL[photoSettings(d.settings).engine ?? 'grok']}): ${String(a.scene ?? '').slice(0, 160)}`,
     async run(args, ctx) {
       const scene = str(args, 'scene').trim().slice(0, 600);
-      if (detectMinorSexualContent(scene) || CHILD_WORDS.test(scene)) throw new ToolError('Not allowed: photos never involve children.');
-      if (!adultModeOn(d.settings.get()) && detectExplicit(scene)) throw new ToolError('Adult mode is off, so photos stay non-explicit.');
       const channel = ctx.conversationId ? d.channelOf?.(ctx.conversationId) : undefined;
-      if (channel && isWorkChannel(channel) && !channel.endsWith('-nsfw') && detectExplicit(scene)) throw new ToolError('This is a shared channel, so photos stay non-explicit here.');
+      const why = photoSceneProblem(d.settings, scene, channel);
+      if (why) throw new ToolError(why);
       const bytes = await makePhoto(d, scene, { signal: ctx.signal, conversationId: ctx.conversationId, unattended: (ctx as { unattended?: boolean }).unattended });
       const mime = bytes[0] === 0x89 ? 'image/png' : 'image/jpeg';
       const id = d.uploads.save(dataUrl(bytes, mime)).id;
       const cur = photoSettings(d.settings);
       d.settings.update({ photos: { ...cur, taken: [{ id, scene, at: (d.now?.() ?? new Date()).toISOString() }, ...(cur.taken ?? [])].slice(0, 30) } });
+      try {
+        d.onMade?.({ id, scene, engine: cur.engine ?? 'grok', model: photoModel(cur), conversationId: ctx.conversationId });
+      } catch {
+        /* the list is a convenience: the picture is made either way */
+      }
       ctx.attachImage?.(id);
       return `Took a new photo: ${scene}. It appears with your reply.`;
     },

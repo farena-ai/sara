@@ -16,6 +16,10 @@ import { closeMeetings, openMeetings } from './meetings.js';
 import { showDocStudio } from './doc-studio.js';
 import { handleIt } from './handle-it.js';
 import { contentsItem } from './lib-contents.js';
+import { diagramBlock, drawDiagrams, mermaidBlocks } from './diagrams.js';
+
+/** T207 item 8: the diagrams already drawn for the open document. */
+const drawnCodes = new Set();
 
 const $ = (sel) => document.querySelector(sel);
 function el(tag, cls, text) {
@@ -318,6 +322,7 @@ async function showPage(d, page) {
   const r = await api(`/library/${d.id}/passages?page=${page}&limit=40`).catch(() => ({ passages: [] }));
   textFrom = Infinity; // "Show more" goes on from the start view only
   $('#lib-doc-text').replaceChildren();
+  drawnCodes.clear();
   showText(r.passages);
   $('#lib-doc-more').hidden = true;
   $('#lib-doc-page-row').hidden = false;
@@ -336,6 +341,7 @@ async function showSection(d, sections, n) {
   const r = await api(`/library/${d.id}/passages?from=${sec.pos}&limit=40`).catch(() => ({ passages: [] }));
   textFrom = Infinity; // "Show more" goes on from the start view only
   $('#lib-doc-text').replaceChildren();
+  drawnCodes.clear();
   showText(r.passages);
   $('#lib-doc-more').hidden = true;
   $('#lib-doc-page-row').hidden = false;
@@ -428,6 +434,7 @@ async function openDoc(id, { quiet = false, page = 0 } = {}) {
     textFrom = 0;
     $('#lib-doc-page-row').hidden = true;
     $('#lib-doc-text').replaceChildren();
+    drawnCodes.clear();
     showText(r.passages);
     // T175: "s4" is section 4 of a Word document or e-book; a number is a page.
     const sec = /^s(\d+)$/.exec(String(page));
@@ -450,6 +457,14 @@ function showText(passages) {
     para.dir = 'auto';
     para.dataset.place = p.place;
     $('#lib-doc-text').append(para);
+    // T207 item 8: a ```mermaid block in a note is drawn under its passage (once: passages overlap).
+    for (const code of mermaidBlocks(p.text)) {
+      if (drawnCodes.has(code)) continue;
+      drawnCodes.add(code);
+      const block = diagramBlock(code);
+      $('#lib-doc-text').append(block);
+      drawDiagrams(block.parentElement);
+    }
   }
   textFrom += passages.length;
   $('#lib-doc-more').hidden = passages.length < 40 || !Number.isFinite(textFrom);

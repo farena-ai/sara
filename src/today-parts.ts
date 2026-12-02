@@ -46,6 +46,8 @@ export interface PartDeps {
   /** Every companion's app, for Usage today (the same merge GET /api/usage makes). */
   companions?: () => AppContext[];
   fetch?: FetchLike;
+  /** T207: git in a project's workspace for the dev log tile (tests stand in). */
+  git?: import('./project-home.ts').GitReader;
   /** `git log -1` in a folder (tests stand in). */
   gitLast?: (dir: string) => Promise<{ at: string; subject: string } | undefined>;
 }
@@ -467,9 +469,24 @@ const shared: Loader = (c) => {
 /** N7: the running timer, this week's hours, the client pipeline (only once used). */
 const worktime: Loader = (c) => (c.demo ? undefined : workTile(c.app));
 
+/** T207 (item 2): the dev log tile (cached 10 minutes; git runs once per project). */
+const DEVLOG_MS = 10 * 60_000;
+function devlog(deps: PartDeps): Loader {
+  return async (c) => {
+    if (!owner(c) || c.app.offRecord) return undefined;
+    const st = todayState(c.app);
+    const hit = st.cache.get('devlog');
+    if (hit && c.now.getTime() - hit.at < DEVLOG_MS && !c.fresh) return hit.value;
+    const { devLog, devLogTile } = await import('./dev-log.ts');
+    const tile = devLogTile(await devLog(c.app, { words: false, ...(deps.git ? { git: deps.git } : {}) }));
+    st.cache.set('devlog', { key: 'devlog', at: c.now.getTime(), started: c.now.getTime(), value: tile });
+    return tile;
+  };
+}
+
 /** Every loader this module adds to buildToday (src/routes/planner.ts passes the route's own). */
 export function todayLoaders(deps: PartDeps = {}): Partial<Record<TodayPartName, Loader>> {
-  return { memories, moments, work, usage: usage(deps), home: home(deps), projects: projects(deps), needs: needs(deps), away: away(), rooms: rooms(), business: businessPart, money: moneyPart, shared, worktime };
+  return { memories, moments, work, usage: usage(deps), home: home(deps), projects: projects(deps), needs: needs(deps), away: away(), rooms: rooms(), business: businessPart, money: moneyPart, shared, worktime, devlog: devlog(deps) };
 }
 
 export { dayBounds };

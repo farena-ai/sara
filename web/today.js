@@ -48,6 +48,9 @@ export const TILES = [
   { id: 'td-calendar', section: 'day', sizes: ['M', 'L'], size: 'L' },
   { id: 'td-weather', section: 'day', sizes: ['S', 'M'], size: 'S' },
   { id: 'td-dates', section: 'day', sizes: ['S', 'M'], size: 'S' },
+  // T207 (15): Habits (today's ticks, the week, streaks); shown once a habit exists.
+  { id: 'td-habits', section: 'day', sizes: ['S', 'M'], size: 'S' },
+  { id: 'td-dayflow', section: 'day', sizes: ['S', 'M'], size: 'M' },
   { id: 'td-stocks', section: 'day', sizes: ['M', 'L'], size: 'M', hidden: true },
   { id: 'td-needs', section: 'needs', sizes: ['M', 'L'], size: 'L' },
   { id: 'td-mail', section: 'needs', sizes: ['M', 'L'], size: 'L' },
@@ -65,11 +68,14 @@ export const TILES = [
   { id: 'td-memories', section: 'her', sizes: ['S', 'M'], size: 'S' },
   { id: 'td-otd', section: 'her', sizes: ['M', 'L'], size: 'L' },
   { id: 'td-plans', section: 'her', sizes: ['S', 'M'], size: 'S' },
+  // T207 (18): Read later (saved links with her summary); shown while one waits.
+  { id: 'td-later', section: 'her', sizes: ['S', 'M'], size: 'S' },
   { id: 'td-rooms', section: 'her', sizes: ['S', 'M', 'L'], size: 'M', hidden: true, ownerOnly: true },
   { id: 'td-jobs', section: 'work', sizes: ['S', 'M'], size: 'S' },
   { id: 'td-board', section: 'work', sizes: ['S', 'M'], size: 'S' },
   { id: 'td-worktime', section: 'work', sizes: ['S', 'M'], size: 'S' },
   { id: 'td-projects', section: 'work', sizes: ['S', 'M'], size: 'S', ownerOnly: true },
+  { id: 'td-devlog', section: 'work', sizes: ['S', 'M'], size: 'M', ownerOnly: true },
   { id: 'td-usage', section: 'work', sizes: ['S', 'M'], size: 'S', ownerOnly: true },
   { id: 'td-home', section: 'more', sizes: ['M', 'L'], size: 'L', ownerOnly: true },
   { id: 'td-models', section: 'more', sizes: ['S', 'M'], size: 'S' },
@@ -605,7 +611,7 @@ const num = (n) => Number(n ?? 0).toLocaleString(locale());
 const kTok = (n) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n));
 
 /** 2.8: each tile's small line icon (web/icons.js), beside its title. */
-const TILE_ICON = { 'td-study': 'todo', 'td-plans': 'calendar', 'td-board': 'todo', 'td-hooks': 'reminder', 'td-watching': 'reminder', 'td-stocks': 'gauge', 'td-automations': 'reminder', 'td-inbox': 'mail', 'td-weather': 'weather', 'td-calendar': 'calendar', 'td-agenda': 'planner', 'td-memories': 'memory', 'td-otd': 'moments', 'td-jobs': 'job', 'td-home': 'home', 'td-mail': 'mail', 'td-dates': 'heart', 'td-models': 'sparkle', 'td-setup': 'plus', 'td-needs': 'warn', 'td-projects': 'terminal', 'td-usage': 'gauge', 'td-rooms': 'group', 'td-business': 'todo', 'td-money': 'gauge', 'td-teams': 'flag', 'td-shared': 'group', 'td-worktime': 'gauge', 'td-errands': 'todo', 'td-goals': 'flag', 'td-people': 'heart', 'td-meetings': 'todo', 'td-trips': 'calendar', 'td-family': 'group' };
+const TILE_ICON = { 'td-dayflow': 'target', 'td-study': 'todo', 'td-habits': 'target', 'td-later': 'book', 'td-plans': 'calendar', 'td-board': 'todo', 'td-hooks': 'reminder', 'td-watching': 'reminder', 'td-stocks': 'gauge', 'td-automations': 'reminder', 'td-inbox': 'mail', 'td-weather': 'weather', 'td-calendar': 'calendar', 'td-agenda': 'planner', 'td-memories': 'memory', 'td-otd': 'moments', 'td-jobs': 'job', 'td-home': 'home', 'td-mail': 'mail', 'td-dates': 'heart', 'td-models': 'sparkle', 'td-setup': 'plus', 'td-needs': 'warn', 'td-projects': 'terminal', 'td-devlog': 'terminal', 'td-usage': 'gauge', 'td-rooms': 'group', 'td-business': 'todo', 'td-money': 'gauge', 'td-teams': 'flag', 'td-shared': 'group', 'td-worktime': 'gauge', 'td-errands': 'todo', 'td-goals': 'flag', 'td-people': 'heart', 'td-meetings': 'todo', 'td-trips': 'calendar', 'td-family': 'group' };
 function tileIcon(id) {
   const svg = icon(TILE_ICON[id] ?? '');
   if (!svg) return [];
@@ -1309,6 +1315,31 @@ export function renderProjects(part) {
       const facts = [x.last ? freshAgo(x.last.at) : '', x.tests === 'ok' ? t('tests passed') : x.tests === 'failed' ? t('tests failed') : '', typeof x.prs === 'number' ? t('Open PRs: {n}', { n: x.prs }) : ''].filter(Boolean).join(' · ');
       b.append(raw(el('span', 'td-proj-name', x.workspace)), el('span', `muted small td-proj-facts${x.tests === 'failed' ? ' bad' : ''}`, facts));
       if (x.last?.subject && sizeOf('td-projects') !== 'S') b.append(raw(el('span', 'td-proj-subj muted small', x.last.subject)));
+      return b;
+    }),
+  );
+}
+/** T207 (item 2): the Dev log tile: per project, yesterday's commits and done to-dos, next today, blocked. */
+export function renderDevlog(part) {
+  const tile = $('#td-devlog');
+  if (!tile) return;
+  const items = part?.projects ?? [];
+  tile.hidden = !items.length;
+  if (!items.length) return;
+  tileHead(tile, t('Dev log'));
+  tile.querySelector('.td-body').replaceChildren(
+    ...items.slice(0, sizeOf('td-devlog') === 'S' ? 2 : 4).map((x) => {
+      const b = btn('today-item td-proj', '', async () => {
+        closeToday({ focus: false });
+        await ctx.openProject?.(x.id);
+      });
+      const did = [x.commits ? t('{n} commits', { n: x.commits }) : '', x.done ? t('{n} to-dos done', { n: x.done }) : '', x.failed ? t('{n} test runs, {bad} failed', { n: x.tests, bad: x.failed }) : x.tests ? t('{n} test runs, all passed', { n: x.tests }) : ''].filter(Boolean).join(' · ');
+      b.append(raw(el('span', 'td-proj-name', x.name)), el('span', `muted small td-proj-facts${x.blocked ? ' bad' : ''}`, [did || t('nothing recorded'), x.blocked ? t('{n} blocked', { n: x.blocked }) : ''].filter(Boolean).join(' · ')));
+      if (x.next && sizeOf('td-devlog') !== 'S') {
+        const next = el('span', 'td-proj-subj muted small', `${t('Next today')}: `);
+        next.append(raw(el('span', '', x.next)));
+        b.append(next);
+      }
       return b;
     }),
   );
@@ -2129,6 +2160,7 @@ export function renderToday(d, { fmtDue, inDaysWords }) {
   if (has('work')) draw('td-jobs', () => renderWork(d.work));
   if (has('board')) draw('td-board', () => renderBoardTile(d.board));
   if (has('projects')) draw('td-projects', () => renderProjects(d.projects));
+  if (has('devlog')) draw('td-devlog', () => renderDevlog(d.devlog));
   if (has('usage')) draw('td-usage', () => renderUsage(d.usage));
   if (has('business')) draw('td-business', () => renderBusiness(d.business));
   if (has('money')) draw('td-money', () => renderMoney(d.money));
@@ -2146,10 +2178,14 @@ export function renderToday(d, { fmtDue, inDaysWords }) {
   if (has('errands')) draw('td-errands', () => ctx.renderErrands?.(d.errands, tileHead));
   if (has('goals')) draw('td-goals', () => ctx.renderGoals?.(d.goals, tileHead));
   if (has('study')) draw('td-study', () => ctx.renderStudy?.(d.study, tileHead));
+  if (has('habits')) draw('td-habits', () => ctx.renderHabits?.(d.habits, tileHead));
+  if (has('later')) draw('td-later', () => ctx.renderLater?.(d.later, tileHead));
   if (has('people')) draw('td-people', () => ctx.renderPeopleDue?.(d.people, tileHead));
   if (has('meetings')) draw('td-meetings', () => ctx.renderMeetings?.(d.meetings, tileHead));
   if (has('trips')) draw('td-trips', () => ctx.renderTrips?.(d.trips, tileHead));
   if (has('family')) draw('td-family', () => ctx.renderFamily?.(d.family, tileHead));
+  // T207 C: Focus and plan (web/day-flow.js keeps it current from /api/day; not on the demo).
+  if (full && !ctx.demo()) draw('td-dayflow', () => ctx.renderDayFlow?.(tileHead));
   draw('td-setup', () => renderSetup(setupItems({ weather: d.weather ?? (has('weather') ? { setUp: false } : undefined), calendar: d.calendar, mail: d.mail === undefined && has('mail') && !ctx.member() ? null : d.mail, home: d.home?.connected === false ? 'not-connected' : home, projects: d.projects, member: ctx.member(), demo: ctx.demo(), hidden: prefs?.setupHidden ?? [] }), prefs));
   if (has('away')) renderAway(d.away);
   Object.assign(lastEmpty, empty);

@@ -293,7 +293,7 @@ test('114a.7 the app uses the dial module; work dials on Coding projects; humour
   assert.doesNotMatch(app, /TIP_EXAMPLES|Low: \$\{d\.examples\[0\]\}/, 'the Low/Middle/High wall left the ? tip');
   assert.match(html, /<div id="pj-work-dials" class="dials"><\/div>/, 'P10: the work dials on Coding projects');
   assert.match(html, /<input id="pj-work-quiet" type="checkbox"> Quiet when I'm focused/);
-  assert.match(app, /if \(pick === 'ab-projects'\) void Promise\.all\(\[[^\]]*loadProjectDials\(\)\]\)/);
+  assert.match(app, /if \(pick === 'ab-projects'\) void Promise\.all\(\[[^\]]*loadProjectDials\(\)[^\]]*\]\)/);
   assert.match(html, /<p class="dial-sofar"><span class="dial-sofar-title">Your Sara so far<\/span> <span id="st-sofar"/);
   for (const id of ['st-humour-say', 'wz-humour-say', 'work-quiet-say', 'pj-work-quiet-say']) assert.match(html, new RegExp(`id="${id}"`));
   // P2: 13 px ends right under the track and a 16 px gap before the next dial; reduced motion respected.

@@ -3,6 +3,7 @@
 //     GET  /api/ext/state          who she is and the owner's switches (the popup shows them)
 //     POST /api/ext/ask            {mode: ask|summarize, question, url, title, selection, text} → {reply, url, conversationId}
 //     POST /api/ext/save           {url, title, text, selection} → the Library document {id, name, url}
+//     POST /api/ext/later          T207 {url, title} → kept in Read later {id, site, url} (she reads the page herself)
 //     POST /api/ext/fill           {url, title, fields:[{ref, label, name, id, placeholder, autocomplete, type, never}]}
 //                                  → {fills, skipped, unmatched} for the popup's approval card (nothing is filled here)
 //     POST /api/ext/teach          D1 {name, why, title, url, steps} → {id, name, url}: the steps you showed it,
@@ -114,6 +115,21 @@ export function createExtensionRoutes(ctx: RouteCtx): { api: (req: IncomingMessa
       }
       audit({ action: 'extension.save', who: who(), role: role(), channel: EXT_CHANNEL, outcome: 'ok' });
       return send(res, 200, { id: doc.id, name: doc.name, url: `${origin(req)}/#view=library:${doc.id}` });
+    }
+    // T207 (18): "Read later" from the popup or the right-click menu: the page's address (she reads it herself).
+    if (b === 'later' && method === 'POST') {
+      ready(deviceId, 'share');
+      const body = await readJson(req, 64 * 1024);
+      const { LaterError, laterFor } = await import('../read-later.ts');
+      let item;
+      try {
+        item = laterFor(app).save(body.url, { title: body.title, via: 'extension' });
+      } catch (err) {
+        if (err instanceof LaterError) throw new HttpError(err.status, err.message);
+        throw err;
+      }
+      audit({ action: 'extension.later', who: who(), role: role(), channel: EXT_CHANNEL, outcome: 'ok' });
+      return send(res, 200, { id: item.id, site: item.site, url: `${origin(req)}/#view=later` });
     }
     if (b === 'fill' && method === 'POST') {
       ready(deviceId, 'widget');

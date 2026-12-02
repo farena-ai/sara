@@ -18,8 +18,9 @@ import { planOf } from './family-plan.ts';
 import { moneyStore } from './money/store.ts';
 import { nextDue } from './money/core.ts';
 import { en } from './i18n.ts';
+import { blocksBetween } from './day-flow/plan.ts';
 
-export const CAL_KINDS = ['event', 'task', 'reminder', 'bill', 'date', 'leave', 'plan', 'package', 'trip', 'family'] as const;
+export const CAL_KINDS = ['event', 'task', 'reminder', 'bill', 'date', 'leave', 'plan', 'package', 'trip', 'family', 'block'] as const;
 export type CalKind = (typeof CAL_KINDS)[number];
 /** The longest range one answer covers (a year and a bit: the agenda's search and the .ics export). */
 export const CAL_MAX_DAYS = 400;
@@ -346,6 +347,18 @@ export async function buildCalendar(app: AppContext, opts: { from?: string; to?:
       }
     } catch {
       /* agenda off */
+    }
+  }
+
+  // T207 C (item 13): Plan my day's time blocks (drafts until accepted; dragged like events).
+  if (!demo) {
+    try {
+      for (const b of blocksBetween(app, start.toISOString(), end.toISOString())) {
+        const done = b.taskId !== null && app.planner?.task(b.taskId)?.status === 'done';
+        items.push({ id: `block:${b.id}`, kind: 'block', title: b.title, start: b.start, end: b.end, allDay: false, source: en('Plan my day'), ref: b.id, can: { move: true, remove: true }, status: b.state, ...(done ? { done: true } : {}), ...(b.guessed ? { notes: String(b.estMin) } : {}) });
+      }
+    } catch {
+      /* no day plan */
     }
   }
 

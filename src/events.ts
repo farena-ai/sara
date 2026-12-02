@@ -41,6 +41,8 @@ export type HubEvent = (
   | { type: 'agenda' }
   /** Phase 111 (TD1): a part of Today changed (mail organised, a switch pressed…): open pages reload that part. */
   | { type: 'today'; part: string }
+  /** T207 C: Your day moved on (a capture, a focus block, do not disturb, the day plan, the wrap-up). Never what was written. */
+  | { type: 'day'; what: 'capture' | 'focus' | 'dnd' | 'plan' | 'wrap' }
   // Phase 104 (move-in): a bundle's upload, check, read or import moved on (src/movein/index.ts).
   | { type: 'movein'; id: string; state: string; line: string }
   /** Phase 52: device-code sign-in requests waiting for the owner. */

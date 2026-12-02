@@ -57,19 +57,19 @@ test('128b.1 N29/SETTINGS3: every page id in SETTINGS_ORDER is in exactly one gr
   // Rail entries per group: the pages that stand alone (+ Apps and services in Connections).
   const entries = (g: string) => byGroup.get(g)!.filter(entry).length + (g === 'Connections' ? 1 : 0);
   for (const g of GROUPS) assert.ok(entries(g) <= 10, `${g}: ${entries(g)} entries`);
-  assert.deepEqual(GROUPS.map(entries), [9, 9, 5, 5, 10, 7, 7], '52 entries (desktop-app counts; only the desktop app shows it; T130 adds Tickers)');
+  assert.deepEqual(GROUPS.map(entries), [9, 10, 5, 5, 10, 7, 7], '53 entries (desktop-app counts; only the desktop app shows it; T130 adds Tickers, T207 Your day)');
   const want: Record<string, string[]> = {
     Sara: ['her-character', 'her-relationship', 'her-look', 'her-pictures', 'her-voice', 'her-hey', 'her-calls', 'her-companions', 'her-work'],
-    You: ['you-about', 'you-appearance', 'you-briefing', 'you-leave-by', /* T130 */ 'you-tickers', 'ab-when', 'you-automations', 'you-details', 'you-upkeep', 'you-business', 'you-knows', 'you-adult'],
+    You: ['you-about', 'you-appearance', 'you-briefing', 'you-leave-by', /* T130 */ 'you-tickers', 'ab-when', 'you-automations', /* T207 */ 'you-day', 'you-details', 'you-upkeep', 'you-business', 'you-knows', 'you-adult'],
     'Models & usage': ['models-default', 'models-routes', 'models-providers', 'models-subs', 'models-local', 'dh-usage', 'ab-budgets'],
-    Connections: ['dh-devices', 'co-phone', 'co-shortcuts', 'desktop-app', 'co-computer', 'co-telegram', 'co-discord', 'co-whatsapp', 'co-signal', 'co-imessage', 'co-matrix', 'co-slack', 'co-teams', 'co-email', 'co-pickup', 'co-continuity', 'ab-mail', 'ab-google', 'ab-home', 'ab-github', 'co-spotify', 'co-tailscale', 'ab-search', 'ab-data', 'co-apps', 'co-agents', 'co-hooks'],
-    'Skills & tools': ['ab-store', 'ab-skills', 'ab-plugins', 'ab-mcp', 'ab-tools', 'ab-library', 'ab-recipes', 'ab-projects', 'ab-precise', 'ab-persist', 'ab-ssh'],
+    Connections: ['dh-devices', 'co-phone', 'co-shortcuts', 'desktop-app', 'co-computer', 'co-telegram', 'co-discord', 'co-whatsapp', 'co-signal', 'co-imessage', 'co-matrix', 'co-slack', 'co-teams', 'co-email', 'co-pickup', 'co-continuity', 'ab-mail', 'ab-google', 'ab-home', 'ab-github', 'co-spotify', 'co-tailscale', /* T207 */ 'co-todoist', 'co-notion', 'co-obsidian', 'co-linear', 'ab-search', 'ab-data', 'co-apps', 'co-agents', 'co-hooks'],
+    'Skills & tools': ['ab-store', 'ab-skills', 'ab-plugins', 'ab-mcp', 'ab-tools', 'ab-library', 'ab-recipes', 'ab-projects', 'ab-shipping', 'ab-precise', 'ab-persist', 'ab-ssh'],
     'Privacy & system': ['dh-safety', 'dh-privacy', 'dh-backups', 'dh-data', 'her-import', 'dh-movein', 'dh-health', 'dh-quality', 'dh-recovery', 'dh-operations', 'dh-updates', 'dh-reports', 'dh-timeline'],
   };
   for (const [g, ids] of Object.entries(want)) assert.deepEqual([...byGroup.get(g)!].sort(), [...ids].sort(), g);
   // The 11 merges: each host is a real page of the same group and the same audience (owner/member flags).
   const hosts = Object.fromEntries(sections.flatMap((s) => { const m = /data-host="([\w-]+)"/.exec(head(s.id)); return m ? [[s.id, m[1]]] : []; }));
-  assert.deepEqual(Object.keys(hosts).sort(), ['ab-budgets', 'ab-when', 'co-continuity', 'co-shortcuts', 'dh-movein', 'dh-operations', 'dh-quality', 'dh-recovery', 'dh-timeline', 'her-import', 'models-subs', 'you-leave-by', 'you-upkeep']);
+  assert.deepEqual(Object.keys(hosts).sort(), ['ab-budgets', 'ab-when', 'co-continuity', 'co-shortcuts', 'dh-movein', 'dh-operations', 'dh-quality', 'dh-recovery', 'dh-timeline', 'her-import', 'models-subs', 'you-leave-by', 'you-upkeep', /* T207 B */ 'ab-shipping'].sort());
   const flags = (id: string) => ['data-owner-only', 'data-member-only'].filter((f) => head(id).includes(f)).join();
   for (const [id, host] of Object.entries(hosts)) {
     assert.equal(sections.find((s) => s.id === id)!.group, sections.find((s) => s.id === host)!.group, `${id} → ${host}: same group`);

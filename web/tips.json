@@ -2371,6 +2371,22 @@
       "Tailscale: reach her from your phone anywhere, privately. Install and update Tailscale here, and give each companion her own Tailscale device with her own address and sign-in.",
       "phone"
     ],
+    "co-todoist": [
+      "Todoist: keep your Todoist tasks and one Planner project in step, both ways. The first sync shows what would change and waits for your OK.",
+      "planner"
+    ],
+    "co-notion": [
+      "Notion: keep a Notion database of to-dos and one Planner project in step, both ways. The first sync shows what would change and waits for your OK.",
+      "planner"
+    ],
+    "co-obsidian": [
+      "Obsidian: keep the checkboxes in your vault's notes and one Planner project in step, both ways. The first sync shows what would change and waits for your OK.",
+      "planner"
+    ],
+    "co-linear": [
+      "Linear: keep the issues assigned to you and one Planner project in step, both ways. The first sync shows what would change and waits for your OK.",
+      "planner"
+    ],
     "ab-home": [
       "Home Assistant: she can see your lights, sensors and thermostat, and change things after you approve.",
       "home"
@@ -2385,6 +2401,10 @@
     ],
     "ab-projects": [
       "What she knows about each coding project: commands, layout, rules and her notes. Add a note to teach her something for next time.",
+      "coding"
+    ],
+    "ab-shipping": [
+      "Getting a project out: CI runs on GitHub, package checks and updates, releases, deploys to your servers and uptime checks. Anything that pushes, publishes or runs on a server waits for your OK.",
       "coding"
     ],
     "ab-budgets": [
@@ -2402,6 +2422,10 @@
     "you-automations": [
       "Everything that runs on its own, in one place: make one from your own words or a starter, preview it, try it without doing anything, switch it on or off and see its history.",
       "automations"
+    ],
+    "you-day": [
+      "Quick capture, focus blocks, plan my day, the evening wrap-up and do not disturb: how thoughts are sorted, your working hours and when things wait.",
+      "planner"
     ],
     "ab-when": [
       "Reminders that wait for a person or a topic to come up in your own messages (“when Dan comes up, remind me he owes me $20”): how often, how many a day, and when they end.",

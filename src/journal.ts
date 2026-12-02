@@ -210,6 +210,10 @@ function spaceDir(app: AppContext): string {
 export function journalFor(app: AppContext): JournalBook {
   return JournalBook.open(spaceDir(app));
 }
+/** T207 (17): the space has a journal already (reading the day opens none that isn't there). */
+export function journalExists(app: AppContext): boolean {
+  return existsSync(join(spaceDir(app), 'journal', 'journal.db'));
+}
 
 /** Prefs (per person): keep the recording next time. */
 export interface JournalPrefs {

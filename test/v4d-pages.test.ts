@@ -93,7 +93,7 @@ test('V4d Today: every card type is still on the page, rendered and restyled', (
   const today = read('web', 'today.js');
   const css = read('web', 'v4-pages.css');
   const tiles = [...today.matchAll(/\{ id: '(td-[a-z]+)', section:/g)].map((m) => m[1]);
-  assert.equal(tiles.length, 34, 'the 34 Today tiles (P2 Stocks, E6 Money and replies, E3 Money, E4 My teams, N2 Automations, N3 From your inbox, N7 Shared with you and Clients and hours, R3 Errands, S3 Goals, S4 People, S2 Meetings, S6 Trips, U4.23 Study, R8 Family)');
+  assert.equal(tiles.length, 38, 'the 38 Today tiles (P2 Stocks, E6 Money and replies, E3 Money, E4 My teams, N2 Automations, N3 From your inbox, N7 Shared with you and Clients and hours, R3 Errands, S3 Goals, S4 People, S2 Meetings, S6 Trips, U4.23 Study, R8 Family, T207 Habits and Read later)');
   for (const id of tiles) {
     assert.match(html, new RegExp(`<section class="today-card td-tile[^"]*" id="${id}"`), `${id} is on the page`);
     assert.match(today, new RegExp(`draw\\('${id}', `), `${id} is drawn by renderToday`);
@@ -112,7 +112,8 @@ test('V4d places: Planner, Library, Evals, every place under More and Settings g
   const css = read('web', 'v4-pages.css');
   const dests = (await navModule()).DESTS as string[];
   // T95: Calendar is a view over the chat like Today (web/calendar.css), not a window.
-  const pages = dests.filter((d) => d !== 'today' && d !== 'calendar' && d !== 'addons');
+  // T207: the Board is the Planner window on its Board tab.
+  const pages = dests.filter((d) => d !== 'today' && d !== 'calendar' && d !== 'board' && d !== 'addons');
   assert.ok(pages.length >= 9);
   const html = read('web', 'index.html');
   for (const p of pages) {

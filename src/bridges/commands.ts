@@ -29,7 +29,7 @@ import { leanSettings as leanSettingsOf } from '../lean.ts';
 import { compactAllowed as compactAllowedOf, getFold as getFoldSync, undoFold as undoFoldSync } from '../compact.ts';
 import { webSearchOff } from '../web-search-auto.ts';
 
-export type CommandName = 'new' | 'reset' | 'stop' | 'status' | 'help' | 'model' | 'remember' | 'start' | 'settings' | 'bug' | 'idea' | 'progress' | 'steer' | 'now' | 'queue' | 'btw' | 'goal' | 'loop' | 'when' | 'continue' | 'problems' | 'compact' | 'tools' | 'learn' | 'saver' | 'plan';
+export type CommandName = 'new' | 'reset' | 'stop' | 'status' | 'help' | 'model' | 'remember' | 'start' | 'settings' | 'bug' | 'idea' | 'progress' | 'steer' | 'now' | 'queue' | 'btw' | 'goal' | 'loop' | 'when' | 'continue' | 'problems' | 'compact' | 'tools' | 'learn' | 'saver' | 'plan' | 'standup' | 'habit' | 'later' | 'capture' | 'focus' | 'dnd' | 'wrap';
 /** Where the line was written: his DM, someone else's DM, a shared room, a room where he works with her. */
 export type Place = 'owner-dm' | 'partner-dm' | 'room' | 'work-room';
 /** Who wrote it (decided by the bridge from the platform user id, never by a name). */
@@ -46,9 +46,11 @@ export const BUSY_COMMANDS = ['steer', 'queue', 'btw'] as const;
 // Phase 118 (PERSIST §4.10, §5.8): /goal and /loop, typed, owner only, never in someone else's chat.
 export const PERSIST_COMMANDS = ['goal', 'loop'] as const;
 /** Phase 119: owner-only commands that don't exist for anyone else (their line stays a normal message). */
-export const OWNER_ONLY_COMMANDS: ReadonlySet<CommandName> = new Set(['when', 'continue', 'problems', 'learn', 'saver', 'plan']);
+// T207 C: /capture (and a line starting with "+ "), /focus, /dnd and /wrap, typed, owner only.
+export const DAY_COMMANDS = ['capture', 'focus', 'dnd', 'wrap'] as const;
+export const OWNER_ONLY_COMMANDS: ReadonlySet<CommandName> = new Set(['when', 'continue', 'problems', 'learn', 'saver', 'plan', 'standup', 'habit', 'later', ...DAY_COMMANDS]);
 // Interrupt now: /now <text> stops what she is writing at once (typed, owner only; not in the menus).
-const ALL: readonly CommandName[] = [...MENU_COMMANDS, 'start', 'settings', 'bug', 'idea', 'progress', ...BUSY_COMMANDS, 'now', ...PERSIST_COMMANDS, 'when', 'problems', 'tools', 'learn', 'saver', 'plan'];
+const ALL: readonly CommandName[] = [...MENU_COMMANDS, 'start', 'settings', 'bug', 'idea', 'progress', ...BUSY_COMMANDS, 'now', ...PERSIST_COMMANDS, 'when', 'problems', 'tools', 'learn', 'saver', 'plan', 'standup', 'habit', 'later', ...DAY_COMMANDS];
 export const isCommandName = (s: string): s is CommandName => (ALL as readonly string[]).includes(s);
 
 /** One line per command (menus and /help). The owner's /status says more than the one others get. */
@@ -79,6 +81,14 @@ export const DESCRIPTIONS: Record<CommandName, string> = {
   learn: en('Learn a topic or a website, with sources (add daily, weekly or monthly to keep it fresh)'),
   saver: en('Token Saver: shorter replies and cheaper calls (on, off, auto)'),
   plan: en('Plan first: read and plan only; /plan go runs the plan'),
+  standup: en('The dev log of your coding projects: yesterday, next today, what is blocked'),
+  // T207 (15, 18): typed, the owner's own.
+  habit: en('Your habits today; /habit <name> ticks one off (undo <name> takes it back)'),
+  later: en('Save a link to read later; /later alone lists what waits'),
+  capture: en('Keep a thought for later in your capture inbox (or start a message with + )'),
+  focus: en('Start a focus block (/focus 50 the report), see it, or /focus stop'),
+  dnd: en('Do not disturb: /dnd 1h, /dnd morning, /dnd off'),
+  wrap: en('The evening wrap-up: tomorrow, later or drop for each open to-do'),
 };
 /** /status as others see it (no model, no budget). */
 export const PUBLIC_STATUS = en('How full this chat is');
@@ -159,6 +169,10 @@ export const APP_MENU: readonly { name: CommandName; args?: boolean; own?: boole
   { name: 'when', args: true, own: true },
   { name: 'learn', args: true, own: true },
   { name: 'saver', args: true, own: true },
+  { name: 'capture', args: true, own: true },
+  { name: 'focus', args: true, own: true },
+  { name: 'dnd', args: true, own: true },
+  { name: 'wrap', args: true, own: true },
   { name: 'continue', own: true },
   { name: 'btw', args: true, member: true },
   { name: 'queue', args: true, member: true },
@@ -171,6 +185,7 @@ export const APP_MENU: readonly { name: CommandName; args?: boolean; own?: boole
   { name: 'model', args: true, own: true },
   { name: 'remember', args: true, own: true },
   { name: 'problems', own: true },
+  { name: 'standup', args: true, own: true },
   { name: 'help', member: true },
   { name: 'bug', args: true, member: true },
   { name: 'idea', args: true, member: true },
@@ -219,6 +234,9 @@ export function parseCommand(text: string, o: { herName: string; botUsername?: s
       addressed = true;
     }
   }
+  // T207 C: "+ a thought" is /capture a thought (a plus, a space, then words).
+  const plus = /^\+\s+(\S[\s\S]*)$/.exec(t);
+  if (plus && /\p{L}/u.test(plus[1])) return { name: 'capture', args: plus[1].trim(), form: 'typed' };
   const m = TYPED.exec(t);
   if (m) {
     const name = m[1].toLowerCase();
@@ -439,6 +457,84 @@ export async function runCommand(c: CommandContext): Promise<CommandReply> {
       return saverCommand(c);
     case 'plan':
       return planCommand(c, conv);
+    case 'habit':
+      return habitCommand(c);
+    case 'later':
+      return laterCommand(c);
+    case 'standup':
+      return standupCommand(c);
+    case 'capture':
+    case 'focus':
+    case 'dnd':
+    case 'wrap':
+      return dayCommand(c);
+  }
+}
+
+/** T207 (item 2): /standup [project] in his own chat or a room he works in: the dev log, built from his records (no model call). */
+async function standupCommand(c: CommandContext): Promise<CommandReply> {
+  const { app } = c;
+  const tr = (text: string, params?: Record<string, unknown>) => say(app, c.lang, text, params);
+  if (c.place === 'partner-dm' || c.place === 'room') return { text: tr('Only the person who runs me can use that here.'), refused: true };
+  const { devLog, devLogText } = await import('../dev-log.ts');
+  const { findProject } = await import('../tools/project-home.ts');
+  const arg = c.cmd.args.trim();
+  try {
+    const p = arg ? findProject(app, arg) : undefined;
+    return { text: devLogText(await devLog(app, { ...(p ? { projectId: p.id } : {}), words: false })), ownerOnly: c.place === 'work-room' };
+  } catch (err) {
+    return { text: (err as Error).message, ownerOnly: true };
+  }
+}
+
+/**
+ * T207 C (docs/YOUR_DAY.md): Your day from any chat. /capture <text> (or "+ text") keeps a thought;
+ * /focus [minutes] [what] starts a block, /focus alone shows it, /focus stop ends it; /dnd 30m|1h|2h|4h|
+ * morning|on|off; /wrap shows the evening wrap-up and takes "1 tomorrow 2 later 3 drop" or "note …".
+ */
+async function dayCommand(c: CommandContext): Promise<CommandReply> {
+  const { app } = c;
+  const tr = (text: string, params?: Record<string, unknown>) => say(app, c.lang, text, params);
+  const args = c.cmd.args.trim();
+  const src = c.bridge === 'telegram' || c.bridge === 'discord' ? c.bridge : 'chat';
+  try {
+    if (c.cmd.name === 'capture') {
+      if (!args) return { text: tr('Write the thought after /capture, or start a message with + and a space.') };
+      const { addCapture, sortSoon } = await import('../day-flow/capture.ts');
+      const cap = addCapture(app, args, src);
+      sortSoon(app, cap.id);
+      return { text: tr('Captured. It waits in your capture inbox.') };
+    }
+    if (c.cmd.name === 'focus') {
+      const f = await import('../day-flow/focus.ts');
+      if (/^(stop|end|done|off|halt|stopp|para|parar|arrete|arreter|ferma|fine)$/i.test(fold(args))) {
+        const b = f.stopFocus(app);
+        return { text: b ? tr('Focus block ended. What got done? Tell me and I’ll put it in your journal.') : tr('No focus block is running.') };
+      }
+      if (!args) {
+        const b = f.currentFocus(app);
+        if (!b) return { text: tr('No focus block is running. Send /focus 25 and what you are on to start one.') };
+        return { text: tr('Focus on “{what}”: {n} min left.', { what: b.what, n: Math.max(0, Math.round((Date.parse(b.endsAt) - app.now().getTime()) / 60_000)) }) };
+      }
+      const m = /^(\d{1,3})\s*(?:(?:m|min|mins|minutes?)(?![a-z]))?\s*([\s\S]*)$/i.exec(args);
+      const b = f.startFocus(app, { minutes: m ? Number(m[1]) : undefined, what: m ? m[2] : args });
+      return { text: tr('Focus block started: “{what}” for {n} min. Do not disturb is on until it ends.', { what: b.what, n: b.minutes }) };
+    }
+    if (c.cmd.name === 'dnd') {
+      const { dndNow, setDnd } = await import('../day-flow/dnd.ts');
+      const a = fold(args);
+      const len = !a ? undefined : /^(off|aus|apagado|desactivar|non|desligado|spento|0)$/.test(a) ? false : /^(on|an|si|oui|ja|sim)$/.test(a) ? 60 : /^(morning|morgen|manana|matin|manha|mattina)$/.test(a) ? 'morning' : /^(\d{1,3})\s*(h|hr|hrs|hours?|std|stunden?|horas?|heures?|ore)$/.exec(a) ? Number(/^(\d{1,3})/.exec(a)![1]) * 60 : /^(\d{1,4})\s*(m|min|mins|minutes?|minuten|minutos|minuti)?$/.exec(a) ? Number(/^(\d{1,4})/.exec(a)![1]) : undefined;
+      if (args && len === undefined) return { text: tr('Send /dnd 30m, /dnd 1h, /dnd morning or /dnd off.') };
+      const st = len === undefined ? dndNow(app) : setDnd(app, len as number | 'morning' | false);
+      const { dndSync } = await import('../day-flow/tick.ts');
+      dndSync(app);
+      if (!st.on) return { text: tr('Do not disturb is off.') };
+      return { text: st.until ? tr('Do not disturb is on until {time}. Approvals still come, silently.', { time: new Intl.DateTimeFormat(c.lang === 'pt-BR' ? 'pt-BR' : c.lang, { timeZone: app.settings.get().timeZone || undefined, hour: 'numeric', minute: '2-digit' }).format(new Date(st.until)) }) : tr('Do not disturb is on until you turn it off. Approvals still come, silently.') };
+    }
+    const { wrapCommand } = await import('../day-flow/wrap.ts');
+    return { text: wrapCommand(app, args) };
+  } catch (err) {
+    return { text: tr((err as Error).message), refused: true };
   }
 }
 
@@ -463,6 +559,49 @@ async function planCommand(c: CommandContext, conv: Conversation | undefined): P
   }
   const said = await c.adapter.plan('first', args);
   return { text: [tr('Plan first: I only read and look, then write the plan. Send /plan go to run it.'), said].filter(Boolean).join('\n') };
+}
+
+/** T207 (15): /habit lists today's habits; /habit <name> ticks one off; /habit undo <name> takes it back. No model. */
+async function habitCommand(c: CommandContext): Promise<CommandReply> {
+  const { app } = c;
+  const tr = (text: string, params?: Record<string, unknown>) => say(app, c.lang, text, params);
+  const { habitsFor, habitLine } = await import('../habits.ts');
+  const book = habitsFor(app);
+  let args = c.cmd.args.trim();
+  if (!args) {
+    const all = book.all();
+    if (!all.length) return { text: tr('No habits yet. Start one on the Habits page, or tell me in a message.') };
+    return { text: [tr('Your habits today:'), ...all.map(habitLine)].join('\n') };
+  }
+  const undo = /^(undo|deshacer|annuler|ruckgangig|desfazer|annulla)\s+/i.exec(fold(args));
+  if (undo) args = args.slice(undo[0].length).trim();
+  const h = book.find(args);
+  if (!h) return { text: tr('I don’t see a habit called “{name}”. Send /habit to see them.', { name: args.slice(0, 80) }) };
+  const s = book.check(h.id, { done: !undo, via: c.bridge });
+  if (undo) return { text: tr('Took the tick back: {name}.', { name: h.name }) };
+  return { text: s.streak > 1 ? tr('Ticked off: {name}. That is {n} in a row, nice.', { name: h.name, n: s.streak }) : tr('Ticked off: {name}. Nice.', { name: h.name }) };
+}
+
+/** T207 (18): /later <link> keeps it in Read later (she reads and sums it up); /later alone lists what waits. No model in the reply. */
+async function laterCommand(c: CommandContext): Promise<CommandReply> {
+  const { app } = c;
+  const tr = (text: string, params?: Record<string, unknown>) => say(app, c.lang, text, params);
+  const { laterFor, linkIn } = await import('../read-later.ts');
+  const list = laterFor(app);
+  const args = c.cmd.args.trim();
+  if (!args) {
+    const items = list.list({ status: 'new', limit: 10 });
+    if (!items.length) return { text: tr('Nothing waiting in Read later.') };
+    return { text: [tr('Waiting in Read later:'), ...items.map((x) => `- ${x.title || x.site}: ${x.url}`)].join('\n') };
+  }
+  const url = linkIn(args);
+  if (!url) return { text: tr('Send /later and a link, for example: /later https://example.com/article') };
+  try {
+    const it = list.save(url, { note: args.replace(url, '').trim(), via: c.bridge.startsWith('plugin') ? 'app' : c.bridge });
+    return { text: tr('Saved to Read later: {site}. I’ll read it and write a short summary.', { site: it.site }) };
+  } catch (err) {
+    return { text: tr((err as Error).message), refused: true };
+  }
 }
 
 /** C8 (docs/COSTS.md): /saver shows Token Saver; /saver on|off|auto sets it (the owner only). */

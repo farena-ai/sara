@@ -56,6 +56,10 @@
   <link rel="stylesheet" href="/offline-view.css">
   <link rel="stylesheet" href="/get-started.css">
   <link rel="stylesheet" href="/tickers.css">
+  <link rel="stylesheet" href="/keeping-track.css">
+  <link rel="stylesheet" href="/shipping.css">
+  <link rel="stylesheet" href="/create.css">
+  <link rel="stylesheet" href="/day-flow.css">
   <link rel="stylesheet" href="/refresh.css">
   <link rel="stylesheet" href="/settings3.css">
   <script type="module" src="/app.js"></script>
@@ -230,13 +234,21 @@
       <button id="v4-word" class="v4-word" type="button" title="Her page: her day, mood, character (Alt+H)"><span class="v4-orb" data-orb-size="18"></span><span class="v4-word-name">Sara</span></button>
       <div id="v4-chips" class="v4-chips" role="list" aria-label="Running now"></div>
       <span class="v4-grow"></span>
+      <!-- T207 C: Your day in the header (web/day-flow.js): the focus timer while one runs, quick capture (Alt+Q), focus, do not disturb. -->
+      <button id="day-focus-chip" class="v4-chip day-focus-chip" type="button" hidden title="Your focus block: add time, stop it, or say what got done"><i class="ic" data-icon="target"></i><span id="day-focus-left" class="day-focus-left"></span></button>
+      <button id="day-capture-btn" class="v4-icon day-capture-btn" type="button" title="Capture a thought (Alt+Q)" aria-label="Capture a thought"><i class="ic" data-icon="note"></i><span id="day-capture-count" class="day-count" hidden></span></button>
+      <button id="day-focus-btn" class="v4-icon" type="button" title="Start a focus block" aria-label="Start a focus block"><i class="ic" data-icon="target"></i></button>
+      <button id="day-dnd-btn" class="v4-icon day-dnd-btn" type="button" aria-pressed="false" title="Do not disturb" aria-label="Do not disturb"><i class="ic" data-icon="moon"></i></button>
       <!-- T131 (web/quota.js): what is left of each signed-in subscription; empty and hidden when none reports. -->
       <div id="quota-meters" class="qm-strip" role="group" aria-label="What is left of your subscriptions" hidden></div>
+      <!-- T207 (19): the one "what's next" button (web/whats-next.js) and its card. -->
+      <button id="next-btn" class="v4-icon next-btn" type="button" aria-controls="next-pop" aria-expanded="false" title="What’s next: the one most useful thing to do now" aria-label="What’s next"><i class="ic" data-icon="compass"></i></button>
       <button id="v4-cmd" class="v4-cmd" type="button" title="Jump to any page, setting, chat or project, or ask her (Ctrl+K)"><i class="ic" data-icon="search"></i><span class="v4-cmd-text">Ask or do anything…</span><kbd>Ctrl K</kbd></button>
       <button id="v4-glance-btn" class="v4-icon" type="button" aria-controls="v4-glance" aria-pressed="false" title="At a glance: spend, workers, memory and today" aria-label="At a glance"><i class="ic" data-icon="panel"></i></button>
       <button id="v4-settings" class="v4-icon" type="button" title="Settings (Ctrl+,)" aria-label="Settings"><i class="ic" data-icon="settings"></i></button>
     </header>
     <div id="quota-pop" class="qm-pop" role="dialog" aria-label="What is left of your subscriptions" hidden></div>
+    <div id="next-pop" class="next-pop" role="dialog" aria-label="What’s next" hidden></div>
     <div id="other-note" class="other-note" role="status" hidden><span id="other-note-text"></span> <button id="other-note-go" type="button" class="small"></button> <button id="other-note-x" type="button" class="ghost small" aria-label="Dismiss"><i class="ic" data-icon="close"></i></button></div>
     <aside id="sidebar">
       <div class="side-head">
@@ -265,8 +277,11 @@
           <div class="side-dest" data-dest="today"><button class="side-go" id="open-today" type="button" title="Today (Alt+T)"><i class="ic" data-icon="today"></i><span>Today</span></button></div>
           <div class="side-dest" data-dest="planner"><button class="side-go" id="open-planner" type="button" title="Planner: to-dos, reminders, notes (Alt+P)"><i class="ic" data-icon="planner"></i><span>Planner</span></button></div>
           <div class="side-dest" data-dest="calendar"><button class="side-go" id="open-calendar" type="button" title="Calendar: everything coming up, by month, week and day (Alt+C)"><i class="ic" data-icon="calendar"></i><span>Calendar</span></button></div>
+          <div class="side-dest" data-dest="board"><button class="side-go" id="open-board" type="button" title="Board: your to-dos as cards in columns, one board per project (Alt+K)"><i class="ic" data-icon="board"></i><span>Board</span></button></div>
+          <div class="side-dest" data-dest="create"><button class="side-go" id="open-create" type="button" title="Create: creative projects, everything she made, overnight pictures, thinking boards and writing"><i class="ic" data-icon="sparkle"></i><span>Create</span></button></div>
           <div class="side-dest" data-dest="errands"><button class="side-go" id="open-errands" type="button" title="Errands: goals she takes care of from start to finish, and what she needs from you"><i class="ic" data-icon="todo"></i><span>Errands</span></button></div>
           <div class="side-dest" data-dest="goals"><button class="side-go" id="open-goals" type="button" title="Goals: bigger things you want done over days or weeks, with milestones, progress and a weekly summary"><i class="ic" data-icon="flag"></i><span>Goals</span></button></div>
+          <div class="side-dest" data-dest="habits"><button class="side-go" id="open-habits" type="button" title="Habits: small things you do often, ticked off each day, with streaks"><i class="ic" data-icon="target"></i><span>Habits</span></button></div>
           <div class="side-dest" data-dest="trips"><button class="side-go" id="open-trips" type="button" title="Trips: bookings from your email as one timeline, flight alerts and packing lists"><i class="ic" data-icon="calendar"></i><span>Trips</span></button></div>
           <div class="side-dest" data-dest="money"><button class="side-go" id="open-money" type="button" title="Money: spending by category, budgets, bills, subscriptions and net worth from your bank exports (tracking only)"><i class="ic" data-icon="gauge"></i><span>Money</span></button></div>
           <div class="side-dest" data-dest="bizpack"><button class="side-go" id="open-bizpack" type="button" title="Business: clients, time, invoices and quotes, expenses, a page for each client and a bookkeeping export"><i class="ic" data-icon="job"></i><span>Business</span></button></div>
@@ -275,6 +290,7 @@
           <div class="side-dest" data-dest="msgs" data-owner-only><button class="side-go" id="open-msgs" type="button" data-owner-only title="Messages: private chats with the owners of linked servers (Sara never reads them)"><i class="ic" data-icon="chat"></i><span>Messages</span><i id="msgs-dot" class="side-dot side-count" hidden></i></button></div>
           <div class="side-dest" data-dest="memory"><button class="side-go" id="open-memory" type="button" title="What she remembers (Alt+M)"><i class="ic" data-icon="memory"></i><span>Memory</span></button></div>
           <div class="side-dest" data-dest="library"><button class="side-go" id="open-library" type="button" title="Library: documents she keeps and knows (Alt+L)"><i class="ic" data-icon="library"></i><span>Library</span></button></div>
+          <div class="side-dest" data-dest="later"><button class="side-go" id="open-later" type="button" title="Read later: links you saved, with her short summary"><i class="ic" data-icon="book"></i><span>Read later</span></button></div>
           <div class="side-dest" data-dest="scrapbook"><button class="side-go" id="open-scrapbook" type="button" title="Scrapbook (Alt+B)"><i class="ic" data-icon="scrapbook"></i><span>Scrapbook</span></button></div>
           <div class="side-dest" data-dest="moments"><button class="side-go" id="open-moments" type="button" title="Our moments: your photo album with her captions"><i class="ic" data-icon="moments"></i><span>Moments</span></button></div>
           <div class="side-dest" data-dest="story"><button class="side-go" id="open-story" type="button" title="Your story: your time together, in order (Alt+Y)"><i class="ic" data-icon="story"></i><span>Your story</span></button></div>
@@ -579,6 +595,8 @@
           </header>
           <!-- 3.3.0: her own trouble (AI service down, key rejected, a mailbox signed out): a banner with one Fix it, first on every screen. -->
           <div id="td-trouble" class="td-trouble" role="status" hidden></div>
+          <!-- T207 (19): what's next, one thing with why (web/whats-next.js). -->
+          <section id="td-whatsnext" class="td-whatsnext" aria-label="What’s next" hidden></section>
           <!-- T70 (F11): until the recovery codes are saved (web/token-recovery.js). -->
           <div id="td-recovery" class="td-recovery" role="note" hidden>
             <p class="small"><strong>Save your recovery codes.</strong> If you ever lose your owner token, one of them gets you back in from the sign-in page, without the server.</p>
@@ -589,6 +607,7 @@
           <section id="td-now" class="td-nowcard" aria-labelledby="td-now-h" hidden>
             <div class="td-now-head"><h2 id="td-now-h" class="td-now-h">Now</h2><span id="td-now-date" class="td-now-date"></span></div>
             <ul id="td-now-list" class="td-now-list"></ul>
+            <div id="td-now-next" class="td-now-next" hidden></div>
             <div id="td-now-acts" class="td-now-acts"></div>
           </section>
           <!-- Phase 128 (PL2b, POLISH2 N27): Next steps, once Getting started is done (web/next-steps.js). -->
@@ -622,6 +641,8 @@
                 <section class="today-card td-tile" id="td-calendar" tabindex="0" aria-labelledby="td-calendar-h"><div class="td-tile-head"><h3 id="td-calendar-h" aria-hidden="true">Your day</h3></div><div class="today-list"></div></section>
                 <section class="today-card td-tile" id="td-weather" hidden tabindex="0" aria-labelledby="td-weather-h"><div class="td-tile-head"><h3 id="td-weather-h">Weather</h3></div><div class="td-body"></div></section>
                 <section class="today-card td-tile" id="td-dates" hidden tabindex="0" aria-labelledby="td-dates-h"><div class="td-tile-head"><h3 id="td-dates-h">Coming up</h3></div><div class="today-list"></div></section>
+                <section class="today-card td-tile td-habits" id="td-habits" hidden tabindex="0" aria-labelledby="td-habits-h"><div class="td-tile-head"><h3 id="td-habits-h">Habits</h3></div><div class="td-body"></div></section>
+                <section class="today-card td-tile td-dayflow" id="td-dayflow" hidden tabindex="0" aria-labelledby="td-dayflow-h"><div class="td-tile-head"><h3 id="td-dayflow-h">Focus and plan</h3></div><div class="td-body"></div></section>
                 <section class="today-card td-tile td-stocks" id="td-stocks" hidden tabindex="0" aria-labelledby="td-stocks-h"><div class="td-tile-head"><h3 id="td-stocks-h">Stocks</h3></div><div class="td-body"></div></section>
               </div>
             </section>
@@ -649,6 +670,7 @@
                 <section class="today-card td-tile td-warm" id="td-memories" hidden tabindex="0" aria-labelledby="td-memories-h"><div class="td-tile-head"><h3 id="td-memories-h">She remembered</h3></div><div class="td-body"></div></section>
                 <section class="today-card td-tile" id="td-otd" hidden tabindex="0" aria-labelledby="td-otd-title"><div class="td-tile-head"><h3 id="td-otd-title">On this day</h3></div><div class="today-otd"></div><button id="td-otd-open" type="button" class="td-link">Open our moments</button></section>
                 <section class="today-card td-tile td-plans" id="td-plans" hidden tabindex="0" aria-labelledby="td-plans-h"><div class="td-tile-head"><h3 id="td-plans-h">Her plans</h3></div><div class="td-body"></div></section>
+                <section class="today-card td-tile td-later" id="td-later" hidden tabindex="0" aria-labelledby="td-later-h"><div class="td-tile-head"><h3 id="td-later-h">Read later</h3></div><div class="td-body"></div></section>
                 <section class="today-card td-tile" id="td-rooms" hidden tabindex="0" aria-labelledby="td-rooms-h"><div class="td-tile-head"><h3 id="td-rooms-h">Rooms</h3></div><div class="td-body"></div></section>
               </div>
             </section>
@@ -659,6 +681,7 @@
                 <section class="today-card td-tile" id="td-board" hidden tabindex="0" aria-labelledby="td-board-h"><div class="td-tile-head"><h3 id="td-board-h">On the board</h3></div><div class="td-body"></div></section>
                 <section class="today-card td-tile" id="td-worktime" hidden tabindex="0" aria-labelledby="td-worktime-h"><div class="td-tile-head"><h3 id="td-worktime-h">Clients and hours</h3></div><div class="td-body"></div></section>
                 <section class="today-card td-tile td-code" id="td-projects" hidden tabindex="0" aria-labelledby="td-projects-h"><div class="td-tile-head"><h3 id="td-projects-h">Coding projects</h3></div><div class="td-body"></div></section>
+                <section class="today-card td-tile td-code" id="td-devlog" hidden tabindex="0" aria-labelledby="td-devlog-h"><div class="td-tile-head"><h3 id="td-devlog-h">Dev log</h3></div><div class="td-body"></div></section>
                 <section class="today-card td-tile" id="td-usage" hidden tabindex="0" aria-labelledby="td-usage-h"><div class="td-tile-head"><h3 id="td-usage-h">Usage today</h3></div><div class="td-body"></div></section>
               </div>
             </section>
@@ -718,6 +741,7 @@
               <span id="cal-status" class="muted small cal-status" role="status"></span>
               <span class="cal-top-end">
                 <label class="cal-search-wrap"><i class="ic" data-icon="search"></i><input id="cal-search" type="search" placeholder="Search the calendar" aria-label="Search the calendar" autocomplete="off"></label>
+                <button id="cal-plan-day" type="button" class="ghost small cal-plan-day" title="Plan my day: lay today’s to-dos around your events as time blocks"><i class="ic" data-icon="calendar"></i><span>Plan my day</span></button>
                 <button id="cal-add" type="button" class="small cal-add" title="Add an event, a to-do, a reminder or a bill (N)"><i class="ic" data-icon="plus"></i><span>Add</span></button>
                 <button id="cal-more" type="button" class="ghost small cal-icon" aria-haspopup="true" aria-expanded="false" aria-controls="cal-more-menu" title="More: export, print, refresh" aria-label="More"><i class="ic" data-icon="dots"></i></button>
                 <span id="cal-more-menu" class="cal-menu" role="menu" hidden>
@@ -1548,7 +1572,7 @@
     <form method="dialog" class="settings-body">
       <h2 class="page-title">Planner</h2>
       <p class="muted small page-sub">Your to-dos, reminders and notes. Sara can add, check off and look these up when you ask her; reminders pop up in chat at the time you set.</p>
-      <p class="actions-left"><button id="review-now" type="button" class="ghost small"><i class="ic" data-icon="calendar"></i>Review my week</button> <span id="review-status" class="muted small" role="status"></span></p>
+      <p class="actions-left"><button id="review-now" type="button" class="ghost small"><i class="ic" data-icon="calendar"></i>Review my week</button> <button id="week-plan-open" type="button" class="ghost small"><i class="ic" data-icon="target"></i>Plan next week</button> <span id="review-status" class="muted small" role="status"></span></p>
       <div class="tabs" role="tablist">
         <button type="button" class="tab active" data-tab="tasks">To-do</button>
         <button type="button" class="tab" data-tab="board">Board</button>
@@ -1843,6 +1867,72 @@
       <div id="er-list" class="er-list"></div>
     </form>
   </dialog>
+  <!-- T207 (15): Habits (web/habits.js) -->
+  <dialog id="habits" aria-label="Habits">
+    <form method="dialog" class="settings-body habits">
+      <h2>Habits</h2>
+      <p class="muted small">Small things you want to do often. Tick them off here, on Today, in a chat with her, or with /habit in Telegram and Discord. A streak counts days in a row, or weeks that reached their number.</p>
+      <div class="add-row hb-new" data-nodirty>
+        <span class="hb-tipwrap"><button type="button" class="tip" data-tip="Every day, or a number of times a week. A missed day never shows as a failure: the streak simply starts again.">?</button></span>
+        <input id="hb-name" maxlength="80" placeholder="A habit to keep (read 20 minutes, a walk, water…)" aria-label="A habit to keep">
+        <select id="hb-rhythm" aria-label="How often"><option value="7">Every day</option><option value="6">6 times a week</option><option value="5">5 times a week</option><option value="4">4 times a week</option><option value="3">3 times a week</option><option value="2">2 times a week</option><option value="1">Once a week</option></select>
+        <button id="hb-add" type="button" class="small">Add</button>
+      </div>
+      <p id="hb-status" class="muted small" role="status"></p>
+      <div id="hb-list" class="hb-list"></div>
+      <h3>Gentle check-in <button type="button" class="tip" data-tip="Once a day at this time she asks, kindly, about what is still open. Nothing comes when everything is ticked off. Quiet hours hold the phone notice.">?</button></h3>
+      <div class="hb-prefs" data-nodirty>
+        <label class="row"><input id="hb-checkin" type="checkbox"> <span>Ask me about what is still open</span></label>
+        <label class="row"><span>At</span> <input id="hb-at" type="time" value="20:00"></label>
+      </div>
+    </form>
+  </dialog>
+  <!-- T207 (18): Read later (web/read-later.js) -->
+  <dialog id="later" aria-label="Read later">
+    <form method="dialog" class="settings-body later">
+      <h2>Read later</h2>
+      <p class="muted small">Links you saved from a chat, your phone’s share button, the browser extension, or /later in Telegram and Discord. She reads each page and writes a short summary. Page text is from others: she only sums it up.</p>
+      <div class="add-row lt-new" data-nodirty>
+        <span class="lt-tipwrap"><button type="button" class="tip" data-tip="Paste a web address. She reads the page with the same safe reader she uses for the web and writes two or three sentences about it.">?</button></span>
+        <input id="lt-url" type="url" maxlength="2000" placeholder="https://…" aria-label="A link to read later">
+        <button id="lt-add" type="button" class="small">Save</button>
+      </div>
+      <div class="lt-tabs" role="group" aria-label="Show">
+        <button type="button" class="ghost small lt-tab" data-lt="new" aria-pressed="true">New</button>
+        <button type="button" class="ghost small lt-tab" data-lt="read" aria-pressed="false">Read</button>
+        <button type="button" class="ghost small lt-tab" data-lt="archived" aria-pressed="false">Archived</button>
+      </div>
+      <p id="lt-status" class="muted small" role="status"></p>
+      <div id="lt-list" class="lt-list"></div>
+    </form>
+  </dialog>
+  <!-- T207 (17): what happened on a day (web/day-recall.js) -->
+  <dialog id="day-recall" class="day-recall" aria-labelledby="dr-title">
+    <form method="dialog" class="settings-body">
+      <h2 id="dr-title">What happened this day</h2>
+      <p class="muted small">Your conversations, calendar, finished to-dos, code changes, moments and journal for one day. Only you see the journal here; she never reads it.</p>
+      <div class="add-row dr-pick" data-nodirty>
+        <span class="dr-tipwrap"><button type="button" class="tip" data-tip="Pick any day up to today, or step a day back and forward. You can also ask her in a chat, like “what did I do last Tuesday?”.">?</button></span>
+        <button id="dr-prev" type="button" class="ghost small">The day before</button>
+        <input id="dr-day" type="date" aria-label="Day">
+        <button id="dr-next" type="button" class="ghost small">The day after</button>
+      </div>
+      <p id="dr-day-status" class="muted small" role="status"></p>
+      <div id="dr-body" class="dr-body"></div>
+      <p class="actions-left"><button type="submit" class="ghost small" aria-label="Close"><i class="ic" data-icon="close"></i></button></p>
+    </form>
+  </dialog>
+  <!-- T207 (16): next week's top three (web/week-plan.js) -->
+  <dialog id="week-plan" class="week-plan" aria-labelledby="wp-title">
+    <form method="dialog" class="settings-body">
+      <h2 id="wp-title">Plan next week</h2>
+      <p class="muted small">Pick the three things that matter most next week and give each a day. To-dos get that due date, a goal’s step its new date, and you can put one on your calendar too.</p>
+      <p id="wp-week" class="muted small"></p>
+      <div id="wp-list" class="wp-list"></div>
+      <p id="wp-status" class="muted small" role="status"></p>
+      <p class="actions-left"><button id="wp-save" type="button" class="small">Keep these three</button> <button type="submit" class="ghost small">Not now</button></p>
+    </form>
+  </dialog>
   <!-- S3 (docs/GOALS.md): Goals over days (milestones, progress, a new plan when something slips, history) -->
   <dialog id="goals" aria-label="Goals">
     <form method="dialog" class="settings-body goals">
@@ -1856,6 +1946,79 @@
       </div>
       <p id="gl-status" class="muted small" role="status"></p>
       <div id="gl-list" class="gl-list"></div>
+    </form>
+  </dialog>
+  <!-- T207 group E (docs/CREATING.md): Create (web/create.js, create-think.js, create-write.js; src/routes/creating.ts) -->
+  <dialog id="create" aria-label="Create">
+    <form method="dialog" class="settings-body create">
+      <h2>Create</h2>
+      <p class="muted small">Your creative projects, everything she made, pictures made overnight, thinking boards and writing. Anything that costs money or uses your GPU asks for your OK first.</p>
+      <div id="cr-tabs" class="cr-tabs" role="tablist" aria-label="Create">
+        <button type="button" role="tab" id="cr-tab-projects" data-cr-tab="projects" aria-controls="cr-projects" aria-selected="true">Projects</button>
+        <button type="button" role="tab" id="cr-tab-made" data-cr-tab="made" aria-controls="cr-made" aria-selected="false" tabindex="-1">Everything she made</button>
+        <button type="button" role="tab" id="cr-tab-overnight" data-cr-tab="overnight" aria-controls="cr-overnight" aria-selected="false" tabindex="-1">Overnight</button>
+        <button type="button" role="tab" id="cr-tab-thinking" data-cr-tab="thinking" aria-controls="cr-thinking" aria-selected="false" tabindex="-1">Thinking</button>
+        <button type="button" role="tab" id="cr-tab-writing" data-cr-tab="writing" aria-controls="cr-writing" aria-selected="false" tabindex="-1">Writing</button>
+      </div>
+      <p id="cr-status" class="muted small" role="status"></p>
+      <section id="cr-projects" role="tabpanel" aria-labelledby="cr-tab-projects">
+        <div id="cr-p-new" class="add-row" data-nodirty>
+          <span><button type="button" class="tip" data-tip="A creative project is a board of its own with three columns: Idea, Draft and Finished. Each piece is a card you move along, with versions of it: pictures she made or files you add. It shows on the Board too.">?</button></span>
+          <input id="cr-p-name" maxlength="80" placeholder="A new project (an album, a comic, a novel…)" aria-label="Project name">
+          <select id="cr-p-kind" aria-label="Kind"><option value="music">Music</option><option value="art" selected>Art</option><option value="writing">Writing</option><option value="video">Video</option></select>
+          <button id="cr-p-add" type="button" class="small">Start</button>
+        </div>
+        <div id="cr-p-list" class="cr-cards"></div>
+      </section>
+      <section id="cr-made" role="tabpanel" aria-labelledby="cr-tab-made" hidden>
+        <div class="add-row cr-filters" data-nodirty>
+          <span><button type="button" class="tip" data-tip="Every picture, edit, clip and document she made, with the words, engine, model, seed and date. Make another like this uses the same engine; when it costs money or GPU time it asks for your OK first.">?</button></span>
+          <input id="cr-m-q" type="search" placeholder="Find words in what she made" aria-label="Find words in what she made">
+          <select id="cr-m-kind" aria-label="Kind"><option value="">Everything</option><option value="picture">Pictures</option><option value="video">Clips</option><option value="document">Documents</option></select>
+          <select id="cr-m-engine" aria-label="Engine"><option value="">Any engine</option></select>
+          <select id="cr-m-state" aria-label="Show"><option value="">Kept</option><option value="favourite">Favourites</option><option value="discarded">Discarded</option></select>
+        </div>
+        <p id="cr-m-count" class="muted small"></p>
+        <div id="cr-m-list" class="cr-grid"></div>
+        <p><button id="cr-m-more" type="button" class="ghost small" hidden>Show more</button></p>
+      </section>
+      <section id="cr-overnight" role="tabpanel" aria-labelledby="cr-tab-overnight" hidden>
+        <h3>Pick from last night <button type="button" class="tip" data-tip="Pictures made overnight wait here. Favourite and Keep put them in Everything she made; Discard hides them.">?</button></h3>
+        <div id="cr-o-pick"></div>
+        <h3>Make more by morning <button type="button" class="tip" data-tip="She makes them one at a time in your quiet hours (Settings → Her life), and stops at the count or the limit, whichever comes first. It starts only after you press Allow in the Creating chat.">?</button></h3>
+        <p id="cr-o-engine" class="muted small"></p>
+        <div class="cr-o-form" data-nodirty>
+          <label class="cr-o-row"><span>Like <button type="button" class="tip" data-tip="One of her pictures to make variations of, or new words for a picture of her.">?</button></span> <select id="cr-o-what" aria-label="Make variations of"><option value="">New words (below)</option></select></label>
+          <label id="cr-o-prompt-row" class="cr-o-row"><span>Words <button type="button" class="tip" data-tip="What the pictures show, the way you would ask her for one in chat.">?</button></span> <input id="cr-o-prompt" maxlength="1200" placeholder="On a rooftop at dusk, city lights behind her" aria-label="What the pictures show"></label>
+          <label class="cr-o-row"><span>How many <button type="button" class="tip" data-tip="Up to 50. A picture that fails is counted and she goes on; three failures in a row stop the batch.">?</button></span> <input id="cr-o-count" type="number" min="1" max="50" value="20" aria-label="How many"></label>
+          <label class="cr-o-row"><span>Spend at most ($) <button type="button" class="tip" data-tip="For engines paid per picture (Grok Imagine with a key, OpenAI images). Empty: the count times the price. She stops before going over it.">?</button></span> <input id="cr-o-usd" type="number" min="0" max="25" step="0.5" placeholder="Auto" aria-label="Spend at most, in dollars"></label>
+          <label class="cr-o-row"><span>GPU time at most (minutes) <button type="button" class="tip" data-tip="For ComfyUI on your own computer: the time it may spend making them. Empty: 120 minutes.">?</button></span> <input id="cr-o-min" type="number" min="5" max="600" step="5" placeholder="120" aria-label="GPU time at most, in minutes"></label>
+          <label class="cr-o-row"><input id="cr-o-now" type="checkbox"> Start now instead of in my quiet hours <button type="button" class="tip" data-tip="On: she starts as soon as you allow it. Off: she waits for your quiet hours, so your GPU and plan are free while you are up.">?</button></label>
+          <p id="cr-o-plan" class="muted small" role="status"></p>
+          <p><button id="cr-o-go" type="button">Ask for my OK</button></p>
+        </div>
+        <h3>Batches</h3>
+        <ul id="cr-o-list" class="cr-batches"></ul>
+      </section>
+      <section id="cr-thinking" role="tabpanel" aria-labelledby="cr-tab-thinking" hidden>
+        <div id="cr-t-new-row" class="add-row" data-nodirty>
+          <span><button type="button" class="tip" data-tip="A mind map: ideas and the links between them. She can add and link ideas when you talk it through in chat. Turn it into to-dos, a goal or a board when it is ready.">?</button></span>
+          <input id="cr-t-title" maxlength="80" placeholder="A new thinking board (what is it about?)" aria-label="Thinking board name">
+          <button id="cr-t-new" type="button" class="small">Start</button>
+        </div>
+        <div id="cr-t-body"></div>
+      </section>
+      <section id="cr-writing" role="tabpanel" aria-labelledby="cr-tab-writing" hidden>
+        <div id="cr-w-new-row" class="add-row" data-nodirty>
+          <span><button type="button" class="tip" data-tip="A book, a thesis or a long story in chapters, with an outline, a word goal and words a day. She reads it and leaves notes in the margin when you ask. Export it to Word, PDF or Markdown.">?</button></span>
+          <input id="cr-w-title" maxlength="120" placeholder="A new writing project" aria-label="Writing project name">
+          <input id="cr-w-goal" type="number" min="0" max="2000000" placeholder="Word goal" aria-label="Word goal">
+          <input id="cr-w-daily" type="number" min="0" max="50000" placeholder="Words a day" aria-label="Words a day">
+          <button id="cr-w-new" type="button" class="small">Start</button>
+        </div>
+        <div id="cr-w-body"></div>
+      </section>
+      <div class="cr-foot"></div>
     </form>
   </dialog>
   <!-- S6 (docs/TRAVEL.md): Trips (bookings from email as one timeline, flight alerts, packing lists) -->
@@ -2756,10 +2919,47 @@
         <button id="pp-edit" type="button" class="ghost small">Edit</button>
       </div>
       <div class="tabs pp-tabs" role="tablist">
+        <button type="button" class="tab" data-pp-tab="home" role="tab" id="pp-home-tab" hidden>At a glance</button>
         <button type="button" class="tab active" data-pp-tab="overview" role="tab">Overview</button>
         <button type="button" class="tab" data-pp-tab="map" role="tab" id="pp-map-tab">Map</button>
         <button type="button" class="tab" data-pp-tab="workspace" role="tab" id="pp-work-tab">Workspace</button>
       </div>
+      <!-- T207 (item 1): the project home (web/project-home.js): status, next step, to-dos, checks, git, what runs, dev log, time. -->
+      <section id="pp-home" class="phm" hidden>
+        <div class="phm-head"><p id="phm-status" class="phm-status" role="status"></p><button id="phm-refresh" type="button" class="ghost small">Refresh</button><button type="button" class="tip" data-tip="This project at a glance: what is open, what she is doing, the latest checks and commits, and the next step. Read from the board, her checks and the workspace's git; nothing here changes your code.">?</button></div>
+        <div class="phm-grid">
+          <section class="phm-card phm-next-card">
+            <h3>Next step <button type="button" class="tip" data-tip="The one thing to do next on this project. She suggests one when she works here; write your own any time and she sees it. Leave it empty and Save to clear it.">?</button></h3>
+            <p id="phm-next" class="phm-next"></p>
+            <div class="add-row"><input id="phm-next-input" maxlength="300" aria-label="Next step" placeholder="e.g. Finish the login page"><button id="phm-next-save" type="button">Save</button></div>
+          </section>
+          <section class="phm-card">
+            <h3>Open to-dos <button id="phm-board" type="button" class="ghost small">Board</button></h3>
+            <div id="phm-todos" class="pp-list"></div>
+          </section>
+          <section class="phm-card">
+            <h3>Working now</h3>
+            <div id="phm-now" class="pp-list"></div>
+          </section>
+          <section class="phm-card">
+            <h3>Checks and tests <button type="button" class="tip" data-tip="The latest result of each check (type errors, lint) and goal test in this workspace, newest first. A red one is failing now.">?</button></h3>
+            <div id="phm-checks" class="pp-list"></div>
+          </section>
+          <section class="phm-card">
+            <h3>Branches and commits <button type="button" class="tip" data-tip="The current branch, other recent branches and the latest commits of this workspace's git repository. Read only.">?</button></h3>
+            <div id="phm-git"></div>
+          </section>
+          <section class="phm-card">
+            <h3>Dev log <button type="button" class="tip" data-tip="Yesterday on this project (commits, finished jobs, test runs, to-dos done), what is next today and what is blocked. Type /standup in any chat for all projects.">?</button></h3>
+            <div id="phm-devlog"></div>
+          </section>
+          <section class="phm-card">
+            <h3>Time this week <button type="button" class="tip" data-tip="Time on this project in your time tracking. Automatic entries come from your coding chats here (turn it on in Settings, Coding projects). Change or remove any entry; a removed one does not come back.">?</button></h3>
+            <div id="phm-time"></div>
+          </section>
+          <div id="phm-more" class="phm-more"></div>
+        </div>
+      </section>
       <!-- C13: the Workspace view (web/workspace-view.js): files, editor, terminal, chat, task worktrees. -->
       <section id="pp-work" class="wv" hidden>
         <div class="wv-bar">
@@ -2853,6 +3053,10 @@
     <form method="dialog" class="settings-body">
       <h2>New project from a starter <button type="button" class="tip" data-tip="A small, tested template (Telegram bot, landing page, REST API, command-line tool) copied into a new folder in this project's workspace. Its tests run as a background job, then she customizes it with you in the new conversation.">?</button></h2>
       <div id="starter-list" class="starter-list" role="radiogroup" aria-label="Starters"></div>
+      <div id="starter-mine-box" hidden>
+        <h3>From my projects <button type="button" class="tip" data-tip="Copy one of your own projects into a new workspace, renamed. Left out: .git, dependencies, build output, .env and other secret files, and big files. You get a new project with a coding chat.">?</button></h3>
+        <div id="starter-mine" class="starter-list" role="radiogroup" aria-label="From my projects"></div>
+      </div>
       <label>Folder name <input id="starter-name" maxlength="64" placeholder="e.g. weather-bot" autocomplete="off"></label>
       <p id="starter-status" class="small" role="status"></p>
       <div class="actions">
@@ -4363,6 +4567,39 @@
       <p class="small ap-sync-row"><button id="ap-sync" type="button" class="ghost">Use on all my devices</button> <span id="ap-sync-state" class="muted small" role="status"></span></p>
         </section>
         <!-- T130 (owner request): the news, stocks and sports tickers (web/ticker-settings.js, src/tickers.ts). -->
+        <section class="settings-page" data-page="you-day" data-group="You" data-title="Your day" hidden>
+      <p class="muted small">Quick capture, focus blocks, do not disturb, Plan my day and the evening wrap-up. The header has capture (Alt+Q), focus and do not disturb; Today has the Focus and plan tile.</p>
+      <div id="dy-set" class="dy-set" data-nodirty data-noauto>
+      <div class="ap-group" role="group" aria-labelledby="dy-g-cap">
+        <div class="ap-group-h"><h3 id="dy-g-cap">Capture <button type="button" class="tip" data-tip="Where your quick thoughts go and how they are sorted. She guesses with your quick model when there is one, else from the words.">?</button></h3></div>
+        <label>Sorting <select id="dy-cap-sort"><option value="confirm">She suggests, I tap to file (default)</option><option value="auto">She files them for me</option><option value="off">I sort them myself</option></select></label>
+        <label>Shared from your phone goes to <select id="dy-cap-share"><option value="chat">A new chat (default)</option><option value="capture">The capture inbox</option></select></label>
+        <p class="muted small">On Telegram or Discord, start a message with + and a space, or send /capture.</p>
+      </div>
+      <div class="ap-group" role="group" aria-labelledby="dy-g-focus">
+        <div class="ap-group-h"><h3 id="dy-g-focus">Focus blocks <button type="button" class="tip" data-tip="The length a new block starts with, and whether she keeps her replies short while one runs (the same as Quiet when I’m focused, in every chat).">?</button></h3></div>
+        <label>Usual length <select id="dy-focus-min"><option value="25">25 minutes (default)</option><option value="50">50 minutes</option><option value="90">90 minutes</option></select></label>
+        <label class="row"><input id="dy-focus-short" type="checkbox"> Short replies while I focus</label>
+      </div>
+      <div class="ap-group" role="group" aria-labelledby="dy-g-dnd">
+        <div class="ap-group-h"><h3 id="dy-g-dnd">Do not disturb <button type="button" class="tip" data-tip="Besides the switch in the header: turn it on by itself during a focus block, and during busy events in your calendar (checked every few minutes). Turning it off ends it for that block or event.">?</button></h3></div>
+        <label class="row"><input id="dy-dnd-focus" type="checkbox"> During focus blocks</label>
+        <label class="row"><input id="dy-dnd-cal" type="checkbox"> During busy calendar events</label>
+      </div>
+      <div class="ap-group" role="group" aria-labelledby="dy-g-plan">
+        <div class="ap-group-h"><h3 id="dy-g-plan">Plan my day <button type="button" class="tip" data-tip="The hours she plans in (Your day’s work hours win when you set them) and her guess for a to-do without an estimate.">?</button></h3></div>
+        <div class="dy-row"><label>Working from <input id="dy-plan-from" type="time" value="09:00"></label><label>to <input id="dy-plan-to" type="time" value="17:00"></label></div>
+        <label>A to-do takes about <select id="dy-plan-est"><option value="15">15 minutes</option><option value="30">30 minutes (default)</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">90 minutes</option></select></label>
+      </div>
+      <div class="ap-group" role="group" aria-labelledby="dy-g-wrap">
+        <div class="ap-group-h"><h3 id="dy-g-wrap">Evening wrap-up <button type="button" class="tip" data-tip="Once a day at this time: what got done, Tomorrow, Later or Drop for each open to-do, and one line for your journal. About two minutes. Do not disturb makes it wait.">?</button></h3></div>
+        <label class="row"><input id="dy-wrap-on" type="checkbox"> Send me an evening wrap-up</label>
+        <label>At <input id="dy-wrap-at" type="time" value="20:00"></label>
+        <label class="row"><input id="dy-wrap-apps" type="checkbox"> Also on Telegram and Discord (when connected)</label>
+      </div>
+      </div>
+      <p id="dy-status" class="muted small" role="status"></p>
+        </section>
         <section class="settings-page" data-page="you-tickers" data-group="You" data-title="Tickers" hidden>
       <p class="muted small">Slim lines of headlines, prices and scores along the bottom of the chat, Today and Calendar. Each is off until you turn it on, and nothing is fetched while it is off. Each companion keeps her own choices.</p>
       <p id="tk-private" class="small callout-warn" role="note" hidden>“Nothing leaves this computer” is on, so the tickers can’t fetch anything. They show a paused line until you turn it off.</p>
@@ -4921,6 +5158,16 @@
       <div id="pj-work-dials" class="dials"></div>
       <label class="row"><input id="pj-work-quiet" type="checkbox"> Quiet when I'm focused</label>
       <p id="pj-work-quiet-say" class="dial-say small" hidden></p>
+      <!-- T207 (items 2 and 9): the dev log each morning and automatic project time (web/project-home.js). -->
+      <div id="phm-settings" data-nodirty data-noauto>
+        <h3>Dev log and project time</h3>
+        <label class="row"><input id="phm-devlog-morning" type="checkbox"> Send me the dev log each morning <button type="button" class="tip" data-tip="Each morning she sends what happened yesterday in your coding projects, what is next today and what is blocked. Built from your records. Off until you turn it on.">?</button></label>
+        <label>At <input id="phm-devlog-time" type="time"> <button type="button" class="tip" data-tip="When the morning dev log arrives (your time zone). If the server was off at that time, that day's log is skipped.">?</button></label>
+        <label class="row"><input id="phm-devlog-words" type="checkbox"> Let her sum it up in a few sentences <button type="button" class="tip" data-tip="Her own model writes a short summary on top of the facts. This is one small model call each time, on her background model. The facts stay below as they are.">?</button></label>
+        <label class="row"><input id="phm-auto-time" type="checkbox"> Count my time in coding chats as project time <button type="button" class="tip" data-tip="Time you spend in a project's coding chats becomes entries in your time tracking, marked automatic. Off by default because it adds to time sheets and invoices. Only chats after you turn it on count.">?</button></label>
+        <div class="add-row"><button id="phm-devlog-send" type="button" class="ghost small">Send the dev log now</button></div>
+        <p id="phm-settings-status" class="muted small" role="status"></p>
+      </div>
       <div class="add-row"><label>Workspace <select id="pj-ws"></select></label><button id="pj-refresh" type="button" class="ghost">Look again</button><button id="pj-redteam" type="button" class="ghost">Before you ship</button></div>
       <div id="pj-list" class="pj-list"></div>
       <!-- Phase 116 (BR2 §5.8): the loop guard, read-only (fixed in v1). -->
@@ -5061,6 +5308,14 @@
         <div id="ndg-kinds" class="ndg-kinds"></div>
         <div id="ndg-held" class="ndg-held"></div>
       </div>
+        </section>
+        <!-- T207 B: shipping a coding project (web/shipping.js): CI, packages, release, deploy, uptime. -->
+        <section class="settings-page" data-page="ab-shipping" data-group="Skills & tools" data-title="Shipping code" data-host="ab-projects" data-owner-only hidden>
+      <p class="muted small page-lead">Getting a project out and keeping it up: its CI runs on GitHub, its packages, releases, deploys to your servers and checks that your sites answer. Anything that pushes, publishes, deploys or runs a command on a server waits for your OK.</p>
+      <div class="add-row"><label>Project <select id="ship-project"></select> <button type="button" class="tip" data-tip="One of your coding projects (workspaces). Each has its own CI watch, package checks, release recipe and deploy targets.">?</button></label></div>
+      <div id="ship-panels" class="ship-panels" data-nodirty data-noauto></div>
+      <h3>History <button type="button" class="tip" data-tip="Everything shipping did for this project, newest first, with its output: CI failures, package checks and updates, releases, deploys, rollbacks and problems the checks found.">?</button></h3>
+      <div id="ship-history" class="ship-history-box"></div>
         </section>
         <!-- Phase 120 (PRECISE §4.14, §5.10): checks after her edits and @-references (web/refs.js). -->
         <section class="settings-page" data-page="ab-precise" data-group="Skills & tools" data-title="Check her edits" data-owner-only hidden>
@@ -5916,6 +6171,83 @@
       <div id="ts-box" class="rch-host" data-nodirty data-noauto></div>
       <h3 id="reach-away-h" hidden>Use {brand} away from home <button type="button" class="tip" data-tip="Reach {brand} from your phone when you are out, with Tailscale: a free app that links your own devices privately. Three steps; Sara checks each one.">?</button></h3>
       <div id="reach-away" class="rch-host" data-nodirty data-noauto hidden></div>
+        </section>
+        <!-- T207 item 25: two-way to-do sync (web/todo-sync.js, src/todo-sync.ts). One page per service. -->
+        <section class="settings-page" data-page="co-todoist" data-group="Connections" data-title="Todoist" data-tile="accounts" data-owner-only hidden>
+      <p class="muted small page-lead">Keep your Todoist tasks and your to-dos in the Planner in step, both ways. Your Todoist tasks come into one Planner project, and new to-dos in that project go to Todoist.</p>
+      <details class="tsync-setup" data-noauto open>
+        <summary>Set it up (about 2 minutes, once)</summary>
+        <ol class="small setup-steps">
+          <li>In Todoist, open Settings, then Integrations, then Developer. <a href="https://app.todoist.com/app/settings/integrations/developer" target="_blank" rel="noopener">Open it</a></li>
+          <li>Copy your API token and paste it below.</li>
+          <li>Press Check and save, then Show what would change. Nothing is written until you press OK.</li>
+        </ol>
+      </details>
+      <div class="tsync-fields" data-nodirty data-noauto>
+      <label>API token <button type="button" class="tip" data-tip="Your own key for this service. It is kept encrypted in {brand}'s vault on this computer, sent only to that service, and never shown again.">?</button> <input id="tsync-todoist-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste to change"></label>
+      <label>Planner project <button type="button" class="tip" data-tip="The Planner project these to-dos live in. New to-dos in it go to the service too. To-dos in your other projects stay in {brand} only.">?</button> <input id="tsync-todoist-project" list="tsync-projects" maxlength="80"></label>
+      <label>Check for changes <button type="button" class="tip" data-tip="How often she syncs once you have pressed OK. Every 10 minutes is a good start; she never syncs before your OK.">?</button> <select id="tsync-todoist-every"><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option></select></label>
+      </div>
+      <div id="tsync-todoist" class="tsync-box" data-service="todoist" data-nodirty data-noauto></div>
+        </section>
+        <section class="settings-page" data-page="co-notion" data-group="Connections" data-title="Notion" data-tile="accounts" data-owner-only hidden>
+      <p class="muted small page-lead">Keep a Notion database of to-dos and your to-dos in the Planner in step, both ways. Its pages come into one Planner project, and new to-dos in that project become pages in the database.</p>
+      <details class="tsync-setup" data-noauto open>
+        <summary>Set it up (about 5 minutes, once)</summary>
+        <ol class="small setup-steps">
+          <li>Make a new internal integration in Notion (any name, for example {brand}). <a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener">Open it</a></li>
+          <li>Copy its Internal Integration Secret and paste it below.</li>
+          <li>Open your to-do database in Notion, press the three dots, then Connections, and add the integration.</li>
+          <li>Copy the database's link (Share, then Copy link) and paste it below.</li>
+          <li>Press Check and save, then Show what would change. Nothing is written until you press OK.</li>
+        </ol>
+      </details>
+      <div class="tsync-fields" data-nodirty data-noauto>
+      <label>Integration secret <button type="button" class="tip" data-tip="Your own key for this service. It is kept encrypted in {brand}'s vault on this computer, sent only to that service, and never shown again.">?</button> <input id="tsync-notion-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste to change"></label>
+      <label>Database link <button type="button" class="tip" data-tip="The link of the Notion database with your to-dos. She uses its title column, the first checkbox or status column for done, a date column for the due date and a Notes text column if there is one.">?</button> <input id="tsync-notion-target" autocomplete="off" spellcheck="false" placeholder="https://www.notion.so/…"></label>
+      <label>Planner project <button type="button" class="tip" data-tip="The Planner project these to-dos live in. New to-dos in it go to the service too. To-dos in your other projects stay in {brand} only.">?</button> <input id="tsync-notion-project" list="tsync-projects" maxlength="80"></label>
+      <label>Check for changes <button type="button" class="tip" data-tip="How often she syncs once you have pressed OK. Every 10 minutes is a good start; she never syncs before your OK.">?</button> <select id="tsync-notion-every"><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option></select></label>
+      </div>
+      <div id="tsync-notion" class="tsync-box" data-service="notion" data-nodirty data-noauto></div>
+        </section>
+        <section class="settings-page" data-page="co-obsidian" data-group="Connections" data-title="Obsidian" data-tile="accounts" data-owner-only hidden>
+      <p class="muted small page-lead">Keep the checkboxes in your Obsidian notes and your to-dos in the Planner in step, both ways. Lines like "- [ ] Buy milk" come into one Planner project, and new to-dos in that project are added to a note. The vault must be on the computer {brand} runs on.</p>
+      <details class="tsync-setup" data-noauto open>
+        <summary>Set it up (about 2 minutes, once)</summary>
+        <ol class="small setup-steps">
+          <li>Find your vault folder: in Obsidian, right-click any note and choose Show in system explorer (or Reveal in Finder).</li>
+          <li>Paste the full path of the vault folder below.</li>
+          <li>Pick the note where new to-dos from {brand} go.</li>
+          <li>Press Check and save, then Show what would change. Nothing is written until you press OK.</li>
+        </ol>
+      </details>
+      <div class="tsync-fields" data-nodirty data-noauto>
+      <label>Vault folder <button type="button" class="tip" data-tip="The full path of your Obsidian vault on this computer. She reads task lines in every note and adds a small tag (^nt-…) to each line she syncs, so she can find it again.">?</button> <input id="tsync-obsidian-target" autocomplete="off" spellcheck="false" placeholder="C:/Users/Alex/Documents/MyVault"></label>
+      <label>Note for new to-dos <button type="button" class="tip" data-tip="New to-dos from the Planner are added to this note in the vault. It is made if it doesn't exist. A folder in the name is fine, for example Inbox/Tasks.md.">?</button> <input id="tsync-obsidian-file" autocomplete="off" spellcheck="false" maxlength="200"></label>
+      <label>Planner project <button type="button" class="tip" data-tip="The Planner project these to-dos live in. New to-dos in it go to the service too. To-dos in your other projects stay in {brand} only.">?</button> <input id="tsync-obsidian-project" list="tsync-projects" maxlength="80"></label>
+      <label>Check for changes <button type="button" class="tip" data-tip="How often she syncs once you have pressed OK. Every 10 minutes is a good start; she never syncs before your OK.">?</button> <select id="tsync-obsidian-every"><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option></select></label>
+      </div>
+      <div id="tsync-obsidian" class="tsync-box" data-service="obsidian" data-nodirty data-noauto></div>
+        </section>
+        <section class="settings-page" data-page="co-linear" data-group="Connections" data-title="Linear" data-tile="accounts" data-owner-only hidden>
+      <p class="muted small page-lead">Keep the Linear issues assigned to you and your to-dos in the Planner in step, both ways. Your issues come into one Planner project, and new to-dos in that project become issues assigned to you.</p>
+      <details class="tsync-setup" data-noauto open>
+        <summary>Set it up (about 3 minutes, once)</summary>
+        <ol class="small setup-steps">
+          <li>In Linear, open Settings, then Security and access, then Personal API keys. <a href="https://linear.app/settings/account/security" target="_blank" rel="noopener">Open it</a></li>
+          <li>Make a new key (any name, for example {brand}) that may read and write, copy it and paste it below.</li>
+          <li>Press Check and save, then pick the team new issues go to.</li>
+          <li>Press Show what would change. Nothing is written until you press OK.</li>
+        </ol>
+      </details>
+      <div class="tsync-fields" data-nodirty data-noauto>
+      <label>API key <button type="button" class="tip" data-tip="Your own key for this service. It is kept encrypted in {brand}'s vault on this computer, sent only to that service, and never shown again.">?</button> <input id="tsync-linear-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste to change"></label>
+      <label>Team for new issues <button type="button" class="tip" data-tip="New to-dos from the Planner become issues in this team, assigned to you. Issues from every team that are assigned to you come in.">?</button> <select id="tsync-linear-target"><option value="">The first team</option></select></label>
+      <label>Planner project <button type="button" class="tip" data-tip="The Planner project these to-dos live in. New to-dos in it go to the service too. To-dos in your other projects stay in {brand} only.">?</button> <input id="tsync-linear-project" list="tsync-projects" maxlength="80"></label>
+      <label>Check for changes <button type="button" class="tip" data-tip="How often she syncs once you have pressed OK. Every 10 minutes is a good start; she never syncs before your OK.">?</button> <select id="tsync-linear-every"><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option></select></label>
+      </div>
+      <div id="tsync-linear" class="tsync-box" data-service="linear" data-nodirty data-noauto></div>
+      <datalist id="tsync-projects"></datalist>
         </section>
         <section class="settings-page" data-page="co-apps" data-group="Connections" data-title="Other apps" data-tile="dev" hidden>
       <p class="muted small page-lead">Talk to her from other apps, with her own memory and personality: chat apps like SillyTavern and Open WebUI (they speak the OpenAI way), and MCP apps like Claude Code, Cursor and Claude Desktop (they can use her memory, planner, library and notes). Give each app its own API key. Her safety rules and the AI notice always apply.</p>
@@ -6994,6 +7326,75 @@
     </div>
   </dialog>
   <!-- V1.2 (docs/WAITING.md): Waiting on you, one queue (web/waiting.js) -->
+  <!-- T207 C: Your day's windows (web/day-flow.js): capture, focus, do not disturb, plan my day, the evening wrap-up. -->
+  <dialog id="day-capture-dlg" class="small-dialog day-dlg" aria-labelledby="day-cap-title">
+    <div class="settings-body day-sheet" data-nodirty>
+      <h2 id="day-cap-title">Capture</h2>
+      <h3 class="day-h">A thought for later <button type="button" class="tip" data-tip="Type it and press Enter. It waits in your capture inbox; she sorts it into a to-do, a note, an idea or an event, and you file it with one tap. Alt+Q opens this anywhere.">?</button></h3>
+      <div class="day-cap-row"><textarea id="day-cap-text" rows="2" maxlength="2000" placeholder="What’s on your mind?" aria-label="What’s on your mind?"></textarea><button id="day-cap-save" type="button">Capture</button></div>
+      <p id="day-cap-status" class="muted small" role="status"></p>
+      <div class="day-cap-head"><h3 id="day-cap-inbox-h">Capture inbox</h3><button id="day-cap-all" type="button" class="ghost small" hidden>File all as suggested</button></div>
+      <ul id="day-cap-list" class="day-list" aria-labelledby="day-cap-inbox-h"></ul>
+    </div>
+  </dialog>
+  <dialog id="day-focus-dlg" class="small-dialog day-dlg" aria-labelledby="day-focus-title">
+    <div class="settings-body day-sheet" data-nodirty>
+      <h2 id="day-focus-title">Focus</h2>
+      <div id="day-focus-run" class="day-focus-run" hidden>
+        <p class="day-timer"><span id="day-focus-what" class="day-focus-what" data-raw></span> <strong id="day-focus-time" class="day-focus-time"></strong></p>
+        <p class="actions-left"><button id="day-focus-more" type="button" class="ghost small">5 more minutes</button> <button id="day-focus-stop" type="button" class="small">Stop</button></p>
+      </div>
+      <div id="day-focus-new" class="day-focus-new">
+        <h3 class="day-h">Start a focus block <button type="button" class="tip" data-tip="A timer for focused work. While it runs, do not disturb is on and she keeps her replies short. At the end she asks what got done and puts it in your journal; with a project, the time goes into time tracking.">?</button></h3>
+        <label>What are you on? <input id="day-focus-input" maxlength="200" autocomplete="off" placeholder="The report"></label>
+        <label>How long <select id="day-focus-len"><option value="25">25 minutes</option><option value="50">50 minutes</option><option value="90">90 minutes</option><option value="custom">Other length</option></select></label>
+        <label id="day-focus-custom-row" hidden>Minutes <input id="day-focus-custom" type="number" min="5" max="240" step="5" value="45"> <button type="button" class="tip" data-tip="Any length from 5 to 240 minutes.">?</button></label>
+        <label>Project (for time tracking) <select id="day-focus-project"><option value="">None</option></select> <button type="button" class="tip" data-tip="Pick a Planner project and the block’s time goes into time tracking for it when the block ends.">?</button></label>
+        <p class="actions-left"><button id="day-focus-start" type="button">Start</button></p>
+      </div>
+      <div id="day-focus-wait" class="day-focus-wait" hidden>
+        <h3 class="day-h">What got done? <button type="button" class="tip" data-tip="A line or two about what you did in the block. It goes into your journal (private, only you see it). Skip leaves the journal alone; a project still gets its time.">?</button></h3>
+        <ul id="day-focus-wait-list" class="day-list"></ul>
+      </div>
+      <p id="day-focus-status" class="muted small" role="status"></p>
+    </div>
+  </dialog>
+  <dialog id="day-dnd-dlg" class="small-dialog day-dlg" aria-labelledby="day-dnd-title">
+    <div class="settings-body day-sheet" data-nodirty>
+      <h2 id="day-dnd-title">Do not disturb</h2>
+      <p id="day-dnd-state" class="day-dnd-state" role="status"></p>
+      <p class="muted small">Holds notifications on this and your other devices, her messages first, Telegram and Discord pings and her voice. Approvals still come, without a sound. When it ends, one summary says what waited.</p>
+      <div id="day-dnd-picks" class="day-picks" role="group" aria-label="Turn it on for">
+        <button type="button" class="ghost small" data-dnd="30">30 minutes</button><button type="button" class="ghost small" data-dnd="60">1 hour</button><button type="button" class="ghost small" data-dnd="120">2 hours</button><button type="button" class="ghost small" data-dnd="240">4 hours</button><button type="button" class="ghost small" data-dnd="morning">Until the morning</button><button type="button" class="ghost small" data-dnd="off">Until I turn it off</button>
+      </div>
+      <p class="actions-left"><button id="day-dnd-offbtn" type="button" class="small" hidden>Turn it off</button> <button id="day-dnd-settings" type="button" class="ghost small">Settings</button></p>
+    </div>
+  </dialog>
+  <dialog id="day-plan-dlg" class="small-dialog day-dlg" aria-labelledby="day-plan-title">
+    <div class="settings-body day-sheet" data-nodirty>
+      <h2 id="day-plan-title">Plan my day</h2>
+      <p class="muted small">She lays today’s to-dos around your events, inside your working hours. Drag a block in the Calendar’s day view to move it, then Accept.</p>
+      <h3 class="day-h">Today’s blocks <button type="button" class="tip" data-tip="Each to-do gets a block as long as its estimate. Pick an estimate to change it (she guessed the ones marked with a ~). Re-plan when something ran over: the past stays, the rest is laid out again from now.">?</button></h3>
+      <ul id="day-plan-list" class="day-list"></ul>
+      <p id="day-plan-unplaced" class="muted small" hidden></p>
+      <label id="day-plan-google-row" class="row" hidden><input id="day-plan-google" type="checkbox"> Also add them to Google Calendar (you OK it first) <button type="button" class="tip" data-tip="After Accept, one approval card asks before anything is written to Google Calendar. Without it the blocks stay here, in this Calendar only.">?</button></label>
+      <p class="actions-left"><button id="day-plan-go" type="button">Plan my day</button> <button id="day-plan-accept" type="button" hidden>Accept</button> <button id="day-plan-clear" type="button" class="ghost small" hidden>Clear the draft</button> <button id="day-plan-cal" type="button" class="ghost small">Open the day in Calendar</button></p>
+      <p id="day-plan-status" class="muted small" role="status"></p>
+    </div>
+  </dialog>
+  <dialog id="day-wrap-dlg" class="small-dialog day-dlg" aria-labelledby="day-wrap-title">
+    <div class="settings-body day-sheet" data-nodirty>
+      <h2 id="day-wrap-title">Evening wrap-up</h2>
+      <h3 id="day-wrap-done-h" class="day-h">Done today</h3>
+      <ul id="day-wrap-done" class="day-list day-done" aria-labelledby="day-wrap-done-h"></ul>
+      <h3 id="day-wrap-open-h" class="day-h">Still open</h3>
+      <ul id="day-wrap-open" class="day-list" aria-labelledby="day-wrap-open-h"></ul>
+      <h3 class="day-h">One line for your journal <button type="button" class="tip" data-tip="How the day was, in a line. It goes into your journal (Library, Journal), which only you see.">?</button></h3>
+      <div class="day-cap-row"><input id="day-wrap-line" maxlength="1000" autocomplete="off" aria-label="One line for your journal" placeholder="A calm day. The gate can wait."><button id="day-wrap-save" type="button">Save</button></div>
+      <p class="actions-left"><button id="day-wrap-finish" type="button" class="ghost small">Done for tonight</button></p>
+      <p id="day-wrap-status" class="muted small" role="status"></p>
+    </div>
+  </dialog>
   <dialog id="waiting" class="small-dialog" aria-labelledby="wq-title">
     <div class="settings-body wq-sheet">
       <h2 id="wq-title">Waiting on you</h2>

@@ -1,0 +1,67 @@
+/* T207 (D, keeping track): Habits, Read later, What happened this day, What's next, Plan next week. */
+
+/* Habits */
+#habits .hb-new, #later .lt-new, #day-recall .dr-pick { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+#habits .hb-new #hb-name, #later .lt-new #lt-url { flex: 1 1 12em; width: auto; min-width: 0; }
+#habits .hb-new #hb-rhythm, #day-recall .dr-pick #dr-day { flex: 0 0 auto; width: auto; }
+#habits .hb-list, #later .lt-list { display: grid; gap: var(--s-25); margin-top: var(--s-3); }
+.hb-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-1) var(--s-3); align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: var(--s-25) var(--s-3); background: var(--surface-2); }
+.hb-main { display: grid; gap: 2px; min-width: 0; }
+.hb-name { color: var(--text-1); overflow-wrap: anywhere; }
+.hb-side { display: grid; justify-items: end; gap: 2px; }
+.hb-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s-15); }
+.hb-tick { display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; border: 2px solid var(--line); border-radius: 50%; background: none; color: var(--accent-text); font-weight: 700; }
+.hb-tick.is-done { border-color: var(--accent-solid); background: var(--accent-soft); }
+.hb-tick:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 2px; }
+.hb-week { display: inline-flex; gap: 3px; }
+.hb-dot { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--text-3) 25%, transparent); }
+.hb-dot.is-on { background: var(--accent-solid); }
+.hb-streak { color: var(--text-2); }
+.hb-prefs { display: grid; gap: var(--s-15); }
+.hb-tile, .lt-tile { display: grid; gap: var(--s-15); margin: 0 0 var(--s-2); padding: 0; list-style: none; }
+.hb-tile-item { display: flex; align-items: center; gap: var(--s-2); }
+.hb-tile-item .hb-tick { width: 26px; height: 26px; }
+.hb-tile-words { display: grid; min-width: 0; }
+.hb-tile-name { color: var(--text-1); overflow-wrap: anywhere; }
+
+/* Read later */
+.lt-tabs { display: flex; flex-wrap: wrap; gap: var(--s-15); margin-top: var(--s-3); }
+#later .lt-tab[aria-pressed="true"] { background: var(--accent-soft); color: var(--text-1); }
+.lt-card { display: grid; gap: var(--s-1); border: 1px solid var(--line); border-radius: 12px; padding: var(--s-25) var(--s-3); background: var(--surface-2); }
+.lt-card.is-archived { opacity: .8; }
+.lt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-2); }
+.lt-title { font-weight: 650; color: var(--text-1); overflow-wrap: anywhere; }
+.lt-summary, .lt-note, .lt-failed { margin: 0; overflow-wrap: anywhere; }
+.lt-tile-item { display: grid; gap: 2px; }
+.lt-tile-title { overflow-wrap: anywhere; }
+.lt-tile-sum { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.later-offer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0 var(--s-3) var(--s-2); padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+
+/* What happened this day */
+#day-recall .dr-body { display: grid; gap: var(--s-3); margin-top: var(--s-3); }
+.dr-sec h3 { margin: 0 0 var(--s-15); }
+.dr-list { display: grid; gap: var(--s-15); margin: 0; padding: 0; list-style: none; }
+.dr-item { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.dr-main { color: var(--text-1); }
+
+/* What's next: the header card, Today and the phone's Now card */
+.next-pop { position: fixed; top: 48px; right: var(--s-3); z-index: 40; width: min(360px, calc(100vw - 2 * var(--s-3))); padding: var(--s-3); border: 1px solid var(--line); border-radius: 14px; background: var(--surface-1); box-shadow: var(--shadow-1); }
+.wn-item { display: grid; gap: var(--s-1); justify-items: start; }
+.wn-item p { margin: 0; }
+.wn-title { font-weight: 650; color: var(--text-1); overflow-wrap: anywhere; }
+.wn-why { color: var(--text-2); }
+.wn-more { margin-top: var(--s-2); }
+.wn-after { display: grid; gap: var(--s-1); margin: var(--s-15) 0 0; padding: 0; list-style: none; }
+.td-whatsnext { margin: 0 0 var(--s-3); }
+.td-now-next { margin: var(--s-2) 0; padding-top: var(--s-2); border-top: 1px solid var(--line); }
+
+/* Plan next week */
+#week-plan .wp-list { display: grid; gap: var(--s-2); margin-top: var(--s-2); }
+.wp-cand { border: 1px solid var(--line); border-radius: 12px; padding: var(--s-2) var(--s-3); background: var(--surface-2); display: grid; gap: var(--s-15); }
+.wp-cand.is-picked { border-color: var(--accent-solid); }
+#week-plan label.wp-pick { display: flex; align-items: flex-start; gap: var(--s-2); cursor: pointer; }
+#week-plan .wp-pick input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
+.wp-words { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.wp-when { display: flex; flex-wrap: wrap; gap: var(--s-15); padding-left: calc(18px + var(--s-2)); }
+.wp-when select, .wp-when input { width: auto; min-width: 0; flex: 0 1 auto; }
+.wp-card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: var(--s-1) 0 var(--s-2); padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }

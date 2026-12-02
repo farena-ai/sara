@@ -32,6 +32,8 @@ import { collectServers as collectDiscordServers, renderServers as renderDiscord
 import { collectGroups as collectTelegramGroups, renderGroups as renderTelegramGroups } from './telegram-groups.js';
 import { initProjectMap, resetProjectMap } from './codemap.js';
 import { initWorkspaceView, loadCoAuthor } from './workspace-view.js';
+// T207: the project home (the project page's Home tab), its dev log and time, From my projects (web/project-home.js).
+import { fillFromMine as fillStarterMine, initProjectHome, loadProjectHomeSettings, makeFromMine as makeStarterFromMine } from './project-home.js';
 import { fillHostRows, initWorkspaceHost, loadWorkspaceHosts, runsOnWords, saveHostRows } from './workspace-host.js';
 import { initSkills, loadSkills, skillApproval } from './skills.js';
 import { initLearning, learnCard, loadLearning } from './learned-skills.js';
@@ -71,6 +73,7 @@ import { initGiftPrefs, loadGiftPrefs } from './gifts.js';
 import { initScan, openScan } from './scan.js';
 import { initJournal, openJournal } from './journal.js';
 import { initRecords, openRecords } from './records.js';
+import { drawDiagrams as drawMdDiagrams } from './diagrams.js';
 import { initMyApps, openMyApps } from './my-apps.js';
 import { initBriefingAudio, loadBriefingAudio } from './briefing-audio.js';
 import { initMediaStudio, loadMediaSettings } from './media-studio.js';
@@ -83,6 +86,7 @@ import { openSimpleHome } from './simple-home.js'; // V5.4
 import { initPhoneCalls, loadPhoneCalls } from './phone-calls.js';
 import { initNtfy, loadNtfy } from './ntfy.js';
 import { initTickers, startTickers } from './tickers.js';
+import { dayFlowEvent, dayFlowQuiet, initDayFlow, loadDayFlowSettings, openCapture as openDayCapture, openDnd as openDayDnd, openFocus as openDayFocus, openPlan as openDayPlan, openWrap as openDayWrap, renderDayTile } from './day-flow.js';
 import { initTickerSettings, loadTickerSettings } from './ticker-settings.js';
 import { initFamily, loadFamily, loadPlanSettings, openFamily, renderFamilyTile } from './family.js';
 import { initMessages, messagesChanged, messagesReconnected, openMessages, refreshMessagesBadge } from './messages.js';
@@ -126,6 +130,10 @@ import { DEVICES_PAGE, devicesPath } from './devices-path.js';
 import { checkRecoveryNotice, initRecovery, loadRecoverySettings, paintLoginWhy, paintTodayNudge, recoverFromLink } from './token-recovery.js';
 import { initReach, reachLine, renderPhoneConnect } from './reach.js';
 import { renderTailscale, tailscaleFact, tsPageFor } from './tailscale.js';
+// T207 item 25: the to-do sync pages (Todoist, Notion, Obsidian, Linear).
+import { renderTodoSync as renderTodoSyncPage, todoSyncFacts as todoSyncTileFacts, SYNC_PAGES as TODO_SYNC_PAGES } from './todo-sync.js';
+// T207: the four to-do sync pages (a function, so the settings code reads it without the map).
+const isTodoSyncPage = (page) => Object.hasOwn(TODO_SYNC_PAGES, page);
 import { STORY_RANGE_KEY, storyRange } from './story-range.js';
 import { initLane, loadLane } from './memory-lane.js';
 import { addToMomentsButton, initMoments, loadMoments, openMoments, renderTodayMoments, renderTodayPhotos } from './moments.js';
@@ -139,6 +147,7 @@ import { compactNotice, dimFolded, initLean, loadLean, paintSheet } from './lean
 import { initPersist, loadPersistSettings, loadRepeats, openGoalCard, openLoopCard, persistEvent, persistMessage, persistOpen, savePersistSettings } from './persist.js';
 import { initRoutines, loadRoutines, openRoutinesAt, setRoutinesOpener, todayRoutineCards } from './routines.js';
 import { initWatches, watchNotice } from './watches.js';
+import { initShipping, loadShippingSettings, shipNotice } from './shipping.js';
 import { initDataSources, liveWatchNotice, loadDataSources, renderWatchingTile, saveDataSources } from './data-sources.js';
 import { initStocks, renderStocksTile } from './stocks.js';
 import { crewNotice, initCrews, loadCrews } from './crews.js';
@@ -268,6 +277,12 @@ import { enterSend, enterSendsOn, setEnterSends } from './enter-send.js';
 import { PAUSE, partBreaks, startPause, TYPING_KEY, typingOn } from './human-typing.js';
 import { Drafts, busy, extraShortcut, menuKeys, msgWhen } from './paper-cuts.js';
 import { viewMap } from './features.js';
+// T207 (D, keeping track): habits, Read later, any day, what's next, next week's top three (names prefixed: no clashes).
+import { initHabits as initHabitsPage, openHabits as openHabitsPage, renderHabitsTile as renderHabitsTodayTile } from './habits.js';
+import { initReadLater as initReadLaterPage, offerFromShare as offerLaterFromShare, openLater as openLaterPage, renderLaterTile as renderLaterTodayTile } from './read-later.js';
+import { initDayRecall as initDayRecallView, openDayRecall as openDayRecallView } from './day-recall.js';
+import { initWhatsNext as initWhatsNextButton, paintWhatsNext as paintWhatsNextCard } from './whats-next.js';
+import { initWeekPlan as initWeekPlanStep, weekPlanCard as weekPlanChatCard } from './week-plan.js';
 // T166: the Calendar's module once it has loaded (see loadCalendar).
 let calendarMod = null;
 let calendarLoad = null;
@@ -2130,6 +2145,8 @@ initToday({
   openSettings: (page) => openSettings(page),
   ask: askInChat,
   openCard: (boardId, ref) => openCardOnBoard(boardId, ref),
+  // T207 (item 2): the Dev log tile opens a project's home.
+  openProject: (id) => openProjectPage(id),
   openWaiting: () => (closeToday({ focus: false }), void openWaiting()),
   // Phase 103: Today's "Her plans" tile (web/agenda.js).
   renderPlans: (plans, head) => renderPlansTile(plans, head),
@@ -2139,10 +2156,14 @@ initToday({
   renderErrands: (part, head) => renderErrandsTile(part, head),
   renderGoals: (part, head) => renderGoalsTile(part, head),
   renderStudy: (part, head) => renderStudyTile(part, head),
+  renderHabits: (part, head) => renderHabitsTodayTile(part, head),
+  renderLater: (part, head) => renderLaterTodayTile(part, head),
   renderPeopleDue: (part, head) => renderPeopleDueTile(part, head, () => (peopleShowAttention(), openMemory({ tab: 'people' }))),
   renderMeetings: (part, head) => renderMeetingsTile(part, head),
   renderTrips: (part, head) => renderTripsTile(part, head),
   renderFamily: (part, head) => renderFamilyTile(part, head),
+  // T207 C: Focus and plan (web/day-flow.js).
+  renderDayFlow: (head) => renderDayTile(head),
   renderInbox: (part, head) => renderInboxTile(part, head, dateCard),
   renderPhotos: renderTodayPhotos,
   // Phase 111 (TD1): the tiles that moved here from loadToday, and the layout (web/today-layout.js).
@@ -2227,6 +2248,8 @@ function setReply(div, raw, { partial = false } = {}) {
   if (partial) return streamBlocks(body, raw, md);
   body._sb = null;
   body.replaceChildren(md(raw));
+  // T207 item 8: ```mermaid blocks become diagrams (Mermaid loads the first time one is shown).
+  drawMdDiagrams(body);
 }
 
 // While streaming, re-render at most once per frame.
@@ -2705,6 +2728,9 @@ function renderMessages(messages, opts = {}) {
     } else if (m.role === 'notice' && m.kind === 'watch') {
       // E4: a watched file's new matching line (or a paused watch), labelled as the app's (web/watches.js).
       els.push(watchNotice(m));
+    } else if (m.role === 'notice' && m.kind === 'ship') {
+      // T207 B: a red CI run, a site down, new log errors… with Ask her to fix it (web/shipping.js).
+      els.push(shipNotice(m));
     } else if (m.role === 'notice' && m.kind === 'crew') {
       // EC12: a crew run's card (web/crews.js): its status, cards, receipts and the report file.
       els.push(crewNotice(m));
@@ -2802,6 +2828,8 @@ function renderMessages(messages, opts = {}) {
       if (m.role === 'assistant' && m.meta?.prReview?.id && !isMember()) { const pc = renderCard({ kind: 'pr-review', id: m.meta.prReview.id }); if (pc) els.push(pc); }
       // N1: the weekly review's "How she did" card (owner only).
       if (m.role === 'assistant' && m.meta?.quality && !isMember()) els.push(qualityCard(m.meta.quality));
+      // T207 (16): one more step under the weekly review: next week's top three (web/week-plan.js).
+      if (m.role === 'assistant' && m.meta?.weeklyReview && !document.body.classList.contains('demo')) els.push(weekPlanChatCard());
       // W1.5: her weekly check-in card (web/her-week.js).
       if (m.role === 'assistant' && m.meta?.herWeek) els.push(herWeekCard(m.meta.herWeek, api, m.id));
       // Phase 81: her security pass over the files this turn changed (when it has finished).
@@ -2997,7 +3025,7 @@ function commandNotice(m) {
 // Phase 113: /bug and /idea open the report sheet (the server answers with what to fill in).
 // Phase 123: /compact and /tools.
 // Phase 128 (PL2b): /problems from the / menu too.
-const CHAT_COMMAND = /^\/(new|reset|stop|status|help|model|remember|bug|idea|when|continue|compact|tools|problems|learn|saver)(?:\s[\s\S]*)?$/i;
+const CHAT_COMMAND = /^\/(new|reset|stop|status|help|model|remember|bug|idea|when|continue|compact|tools|problems|learn|saver|standup|capture|focus|dnd|wrap)(?:\s[\s\S]*)?$/i;
 /** C6: "learn about X" / "keep up with X" is /learn X (the server reads it the same way: learnAsk in src/learn.ts). */
 const LEARN_ASK = /^\s*(?:(?:hey\s+\w+,?\s+)?(?:please\s+|can you\s+|could you\s+|would you\s+)?)(?:learn(?: all| everything)? about|keep up(?: to date)? (?:with|on)|study up on|read up on)\s+(.{2,200}?)\s*[.!?]*\s*$/i;
 async function runChatCommand(text) {
@@ -4524,6 +4552,7 @@ const TOOL_WORDS = {
   web_fetch: 'Open a public web page and read it.',
   web_search: 'Search the web.',
   todo: 'Your to-do list and projects.',
+  todo_sync: 'Sync your to-dos with Todoist, Notion, Obsidian or Linear (the first sync asks you).',
   note: 'Notes she keeps for you.',
   remind: 'Reminders at a time or a place.',
   scrapbook: 'Your shared scrapbook of moments and inside jokes.',
@@ -4644,7 +4673,7 @@ const TOOL_NAME = {
   team_task: 'Lead a team on a big job', team_status: 'Check on the team', work_on_issue: 'Work a GitHub issue with the team',
   web_search: 'Search the web', web_fetch: 'Open web pages',
   preview_start: 'Show you an app she runs', preview_stop: 'Close a preview', browser_open: 'Open a page in her test browser', browser_screenshot: 'Screenshot her test browser', browser_click: 'Click in her test browser', browser_type: 'Type in her test browser', browser_read: 'Read her test browser', browser_check: 'Check a page works',
-  todo: 'To-dos', note: 'Notes', remind: 'Reminders', shared_list: 'Shared lists',
+  todo: 'To-dos', todo_sync: 'Sync to-dos', note: 'Notes', remind: 'Reminders', shared_list: 'Shared lists',
   recall: 'Look back at past chats', remember_fact: 'Remember on command (/remember)', library: 'Read your documents', recipe_save: 'Save a recipe', recipe_find: 'Find a recipe', recipe_use: 'Follow a recipe',
   skill_use: 'Use a skill', skill_read: 'Read a skill\'s file', skill_find: 'Find a skill', skill_run: 'Run a skill\'s script', skill_save: 'Save a skill', skill_update: 'Change a skill',
   scrapbook: 'Scrapbook', moments: 'Our moments', share_photo: 'Send her pictures', take_photo: 'Make a new picture', change_outfit: 'Change her outfit',
@@ -4664,7 +4693,7 @@ const TOOL_NAME = {
   agenda_add: 'Added to her plans', agenda_goal: 'Suggest a goal', agenda_list: 'Look at her plans',
 };
 const TOOL_GROUP_OF = {
-  todo: 'plan', note: 'plan', remind: 'plan', shared_list: 'plan',
+  todo: 'plan', todo_sync: 'plan', note: 'plan', remind: 'plan', shared_list: 'plan',
   board_list: 'plan', card_add: 'plan', card_move: 'plan', card_comment: 'plan', card_ask: 'plan', card_assign: 'plan',
   agenda_add: 'plan', agenda_goal: 'plan', agenda_list: 'plan',
   recall: 'memory', remember_fact: 'memory', library: 'memory', recipe_save: 'memory', recipe_find: 'memory', recipe_use: 'memory',
@@ -8370,6 +8399,7 @@ function startEvents() {
       if (ev.message.meta?.call) b.classList.add('missed-call');
       if (ev.message.role === 'notice' && ev.message.content.startsWith('agenda:')) append(agendaNotice(ev.message));
       else if (ev.message.role === 'notice' && ev.message.content.startsWith('watch:')) append(watchNotice({ ...ev.message, content: ev.message.content.slice(6) }));
+      else if (ev.message.role === 'notice' && ev.message.content.startsWith('ship:')) append(shipNotice({ ...ev.message, content: ev.message.content.slice(5) }));
       else if (ev.message.role === 'notice' && ev.message.content.startsWith('livewatch:')) append(liveWatchNotice(ev.message));
       else if (ev.message.role === 'notice' && ev.message.content.startsWith('crew:')) append(crewNotice({ ...ev.message, content: ev.message.content.slice(5) }));
       else if (ev.message.role === 'notice' && ev.message.content.startsWith('teamrun:')) append(teamRunNotice({ ...ev.message, content: ev.message.content.slice(8) }));
@@ -8449,6 +8479,8 @@ function startEvents() {
     if (part === 'family' && $('#family')?.open) void loadFamily();
   });
   es.addEventListener('job', () => todayPartChanged('work'));
+  // T207 C: Your day moved on (capture, focus, do not disturb, the plan, the wrap-up).
+  es.addEventListener('day', (e) => dayFlowEvent(JSON.parse(e.data)));
   es.addEventListener('planner', () => {
     todayPartChanged('day');
     if ($('#planner').open) loadPlanner();
@@ -8806,6 +8838,8 @@ $('#cmp-planner').addEventListener('change', async () => {
 });
 
 function notify(title, body, conversationId = '') {
+  // T207 C: do not disturb holds the page's own notifications too (the server keeps them for the summary).
+  if (dayFlowQuiet()) return;
   // Phase 33: in the desktop app, the app shows it (only when its window isn't in front).
   if (window.SaraDesktop) return void window.SaraDesktop.notify(title, body, conversationId);
   if (localStorage.getItem('sara.notify') !== '1' || !('Notification' in window) || Notification.permission !== 'granted') return;
@@ -8851,6 +8885,13 @@ async function openPlanner() {
   if (plannerView() === 'board') document.querySelector('#planner .tab[data-tab="board"]')?.click();
 }
 $('#open-planner').addEventListener('click', openPlanner);
+// T207: the Board has its own place in the sidebar (under Calendar): the Planner, opened on its Board tab.
+async function openBoard() {
+  rememberView('board');
+  await openPlanner();
+  document.querySelector('#planner .tab[data-tab="board"]')?.click();
+}
+$('#open-board').addEventListener('click', () => void openBoard());
 
 for (const t of document.querySelectorAll('#planner .tab')) {
   t.addEventListener('click', () => {
@@ -10222,6 +10263,7 @@ function showSettingsTab(page, opts = {}) {
   // 3.3.0: reach Sara from the phone and away from home (web/reach.js).
   // T89: Tailscale (and Use Sara away from home) is a tile of Apps and services now (web/tailscale.js).
   if (pick === 'co-tailscale') void renderTailscale($('#ts-box'), { away: $('#reach-away'), awayHead: $('#reach-away-h') });
+  if (isTodoSyncPage(pick)) void renderTodoSyncPage(pick);
   if (pick === 'dh-devices') showOfflineSettings();
   // U4.25: the browser extension's switches (web/browser-ext.js).
   if (pick === 'dh-devices' && typeof loadBrowserExt === 'function') void loadBrowserExt();
@@ -10231,6 +10273,8 @@ function showSettingsTab(page, opts = {}) {
   if ((pick === 'co-phone' || pick === 'co-discord') && !isMember()) void loadPhoneCalls();
   if (pick === 'co-phone' && !isMember()) void loadNtfy(); // T119: ntfy, her own topic
   if (pick === 'you-tickers') void loadTickerSettings(); // T130: the tickers
+  if (pick === 'ab-projects' && !isMember()) void loadShippingSettings(); // T207 B: Shipping code, a section of Coding projects
+  if (pick === 'you-day') void loadDayFlowSettings(); // T207 C: Your day
   if (pick === 'dh-safety') void loadSafetyCheck();
   // U4.27: Shared by friends (web/market.js), under Get more.
   if (pick === 'ab-store' && typeof loadMarket === 'function') void loadMarket();
@@ -10310,7 +10354,7 @@ function showSettingsTab(page, opts = {}) {
   if (pick === 'you-knows' && typeof loadHealthSettings === 'function') void loadHealthSettings();
   if (pick === 'co-pickup') void loadPickupSettings();
   if (shown.has('co-continuity')) void Promise.all([loadSessionContinuitySettings(), loadSceneSettings()]);
-  if (pick === 'ab-projects') void Promise.all([loadSandboxGate(), loadSecPass(), loadThreatModel(), loadRedTeam(), loadCodeProjects(), loadProjectDials()]);
+  if (pick === 'ab-projects') void Promise.all([loadSandboxGate(), loadSecPass(), loadThreatModel(), loadRedTeam(), loadCodeProjects(), loadProjectDials(), loadProjectHomeSettings()]);
   if (pick === 'ab-ssh') void loadSsh();
   if (pick === 'ab-library') void loadLibrarySettings();
   if (pick === 'ab-library' && typeof loadPhotoFolder === 'function') void loadPhotoFolder();
@@ -10440,7 +10484,7 @@ function showServices(opts = {}) {
 async function refreshServiceFacts() {
   if (isMember()) return false;
   const get = (p) => api(p).catch(() => null);
-  const [tg, dc, gh, gg, ha, sp, ws, ds, ml, ag, hk, oa, wh, ts] = await Promise.all(['/bridges/telegram', '/bridges/discord', '/github', '/google', '/home', '/spotify', '/search', '/data-sources', '/mail/accounts', '/agents', '/hooks', '/other-apps', '/plugins/where', '/tailscale?quick=1'].map(get));
+  const [tg, dc, gh, gg, ha, sp, ws, ds, ml, ag, hk, oa, wh, ts, tsy] = await Promise.all(['/bridges/telegram', '/bridges/discord', '/github', '/google', '/home', '/spotify', '/search', '/data-sources', '/mail/accounts', '/agents', '/hooks', '/other-apps', '/plugins/where', '/tailscale?quick=1', '/todo-sync'].map(get));
   const on = (line = t('Connected')) => ({ state: 'on', line });
   const warn = (line) => ({ state: 'warn', line });
   const bridge = (b) => (!b ? null : b.error && b.hasToken ? warn(t('Can’t connect')) : b.running || (b.enabled && b.hasToken) ? on(b.bot?.username ? `${t('Connected')} · @${b.bot.username}` : t('Connected')) : null);
@@ -10458,6 +10502,7 @@ async function refreshServiceFacts() {
     'co-hooks': hk?.hooks?.length ? on(`${t('On')} · ${hk.hooks.length}`) : null,
     'co-apps': oa?.keys?.length ? on(`${t('On')} · ${oa.keys.length}`) : null,
     'co-tailscale': tailscaleFact(ts, t),
+    ...todoSyncTileFacts(tsy),
   };
   // V1.3: the plugin chat apps (Matrix, iMessage, …) from the picker's state.
   for (const a of wh?.apps ?? []) if (a.plugin && a.installed) next[a.page] = a.linked && a.running ? on() : warn(t('Started'));
@@ -11232,7 +11277,7 @@ async function openToday() {
   closeCalendar({ focus: false });
   const first = !todayOpen();
   if (first) showToday();
-  await Promise.all([loadToday(), loadChecklist(), paintTryCards(), paintGetStarted(), document.body.classList.contains('demo') ? null : paintTodayNudge()]);
+  await Promise.all([loadToday(), loadChecklist(), paintTryCards(), paintGetStarted(), document.body.classList.contains('demo') ? null : paintTodayNudge(), document.body.classList.contains('demo') ? null : paintWhatsNextCard()]);
 }
 $('#open-today').addEventListener('click', openToday);
 // Phase 111: back from Today, the conversation underneath catches up with what happened meanwhile.
@@ -11264,7 +11309,7 @@ $('#td-ask').addEventListener('click', async () => {
 });
 
 // ---------- keyboard shortcuts (Phase 15) ----------
-const SHORTCUTS = { KeyT: openToday, KeyP: () => $('#open-planner').click(), KeyC: () => void openCalendar(), KeyM: () => $('#open-memory').click(), KeyL: () => $('#open-library').click(), KeyB: () => $('#open-scrapbook').click(), KeyY: () => $('#open-story').click(), KeyH: () => void openSara(), KeyN: () => $('#new-chat').click() };
+const SHORTCUTS = { KeyT: openToday, KeyP: () => $('#open-planner').click(), KeyC: () => void openCalendar(), KeyK: () => $('#open-board').click(), KeyM: () => $('#open-memory').click(), KeyL: () => $('#open-library').click(), KeyB: () => $('#open-scrapbook').click(), KeyY: () => $('#open-story').click(), KeyH: () => void openSara(), KeyN: () => $('#new-chat').click() };
 document.addEventListener('keydown', (e) => {
   // Today is a view, not a window: the shortcuts work on it too.
   if (document.querySelector('dialog[open]:not(#today)')) return;
@@ -11294,7 +11339,7 @@ document.addEventListener('keydown', (e) => {
 
 // Links that open a view: /#view=today|planner|memory|scrapbook|her|settings[:page] (Phase 19).
 window.saraCompanionCount = () => state.companions?.companions.length ?? 1;
-const VIEWS = { today: openToday, planner: () => $('#open-planner').click(), calendar: () => void openCalendar(), memory: () => $('#open-memory').click(), library: () => $('#open-library').click(), scrapbook: () => $('#open-scrapbook').click(), moments: () => $('#open-moments').click(), errands: () => $('#open-errands').click(), goals: () => $('#open-goals').click(), study: () => void openStudy(), scan: () => void openScan(), journal: () => void openJournal(), apps: () => void openMyApps(), meetings: () => void openMeetingsView(), family: () => $('#open-family').click(), messages: () => $('#open-msgs').click(), msgs: () => $('#open-msgs').click(), story: () => $('#open-story').click(), her: () => void openSara(), team: () => $('#open-team').click(), evals: () => $('#open-evals').click(), help: () => $('#open-help').click(), trips: () => $('#open-trips').click(), money: () => $('#open-money').click(), business: () => $('#open-bizpack').click(), bizpack: () => $('#open-bizpack').click(), health: () => $('#open-health').click(), simple: () => void openSimpleHome(), addons: () => $('#open-addons').click(), try: () => void openTryThese(), 'whats-new': () => void openWhatsNew(), shared: () => void openSettings('co-phone'), waiting: () => void openWaiting(), records: () => void openRecords() };
+const VIEWS = { today: openToday, planner: () => $('#open-planner').click(), calendar: () => void openCalendar(), board: () => $('#open-board').click(), memory: () => $('#open-memory').click(), library: () => $('#open-library').click(), scrapbook: () => $('#open-scrapbook').click(), moments: () => $('#open-moments').click(), errands: () => $('#open-errands').click(), goals: () => $('#open-goals').click(), study: () => void openStudy(), scan: () => void openScan(), journal: () => void openJournal(), apps: () => void openMyApps(), meetings: () => void openMeetingsView(), family: () => $('#open-family').click(), messages: () => $('#open-msgs').click(), msgs: () => $('#open-msgs').click(), story: () => $('#open-story').click(), her: () => void openSara(), team: () => $('#open-team').click(), evals: () => $('#open-evals').click(), help: () => $('#open-help').click(), trips: () => $('#open-trips').click(), money: () => $('#open-money').click(), business: () => $('#open-bizpack').click(), bizpack: () => $('#open-bizpack').click(), health: () => $('#open-health').click(), simple: () => void openSimpleHome(), addons: () => $('#open-addons').click(), try: () => void openTryThese(), 'whats-new': () => void openWhatsNew(), shared: () => void openSettings('co-phone'), waiting: () => void openWaiting(), records: () => void openRecords(), habits: () => void openHabitsPage(), later: () => void openLaterPage(), day: () => void openDayRecallView(), create: () => void openCreatePlace(), capture: () => void openDayCapture(), focus: () => void openDayFocus(), dnd: () => void openDayDnd(), 'plan-day': () => void openDayPlan(), wrapup: () => void openDayWrap() };
 function openViewFromHash() {
   const v = /#view=([\w:-]+)/.exec(location.hash)?.[1];
   if (!v || !$('#main') || $('#main').hidden) return false;
@@ -11308,14 +11353,30 @@ function openViewFromHash() {
   // T89: old links to Use Sara away from home (Devices and sign-in) open the Tailscale page.
   else if (v.startsWith('settings')) void openSettings(tsPageFor(v.split(':')[1], showId), { howto: howtoQ }).then(() => showId && setTimeout(() => showMe(`#${showId}`), 350));
   // Phase 74: her citations open a document at a page (/#view=library:<id>:<page>); T175: or a section (…:s<n>).
+  else if (/^create:[a-z]+$/.test(v)) void openCreatePlace(v.split(':')[1]);
   else if (/^library:\d+/.test(v)) {
     const [, id, page] = v.split(':');
     closeOpenDialogs();
     void openLibrary(Number(id), /^s\d+$/.test(page ?? '') ? page : Number(page) || 0);
+  } else if (/^project(:\d+)?$/.test(v)) {
+    // T207 (item 1): /#view=project:<id> opens that project's home; /#view=project the latest coding project's.
+    const id = Number(v.split(':')[1]) || (state.projects ?? []).filter((p) => !p.builtin && p.workspace).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0]?.id;
+    closeOpenDialogs();
+    if (id) void openProjectPage(id);
+  } else if (/^day:\d{4}-\d{2}-\d{2}$/.test(v)) {
+    // T207 (17): /#view=day:<YYYY-MM-DD> opens what happened that day.
+    closeOpenDialogs();
+    void openDayRecallView(v.slice(4));
   } else VIEWS[v]?.();
   return true;
 }
 window.addEventListener('hashchange', openViewFromHash);
+// T207 (D): keeping track. The pages refresh Today's tiles after a change.
+initHabitsPage({ closeSidebar, onChange: () => todayOpen() && void loadToday() });
+initReadLaterPage({ closeSidebar, onChange: () => todayOpen() && void loadToday() });
+initDayRecallView({ openConversation: (id) => void openConversation(id), openMoments: () => void openMoments() });
+initWhatsNextButton({ openConversation: (id) => void openConversation(id), openView: (v) => VIEWS[v]?.(), closeToday: () => todayOpen() && closeToday({ focus: false }) });
+initWeekPlanStep();
 
 // PL2d: the Help window's tours and the tour offer live in tours.js.
 initTours({ openSettings, showSettingsTab, openToday, isMember, openTeam, el, state, firstRun });
@@ -12074,6 +12135,7 @@ function taskRow(tk) {
 initProjectMap(() => pageProject?.workspace ?? null);
 // C13: the project page's Workspace tab and Settings → GitHub → Her commits (web/workspace-view.js).
 initWorkspaceView({ api, el, workspace: () => pageProject?.workspace ?? null, projectId: () => pageProject?.id ?? null });
+initProjectHome({ api, el, project: () => pageProject, openConversation: (id) => openConversation(id), openBoard: () => $('#open-board').click(), close: () => $('#project-page').close() });
 initWorkspaceHost({ api, demo: () => document.body.classList.contains('demo'), member: isMember });
 initSkills();
 initPlugins();
@@ -12107,6 +12169,8 @@ initPhoneHelper({ api });
 // E1: Settings → Data sources, the Watching tile and the live-watch chat card (web/data-sources.js).
 initDataSources({ api, el, openSettings: (page) => void openSettings(page) });
 initStocks({ api, el });
+// T207 B: shipping a project (web/shipping.js): the Settings page and the chat card.
+initShipping({ openSettings: (page) => void openSettings(page) });
 initWatches({
   api,
   el,
@@ -12314,6 +12378,8 @@ $('#pp-starter').addEventListener('click', async () => {
     }),
   );
   $('#starter-name').value = '';
+  // T207 (item 10): From my projects, the owner's own workspaces as templates.
+  void fillStarterMine(pageProject?.workspace ?? null);
   $('#starter-dialog').showModal();
   $('#starter-name').focus();
 });
@@ -12322,6 +12388,19 @@ $('#starter-go').addEventListener('click', async () => {
   const projectName = $('#starter-name').value.trim();
   if (!name || !projectName) return void ($('#starter-status').textContent = t('Pick a starter and name the folder.'));
   $('#starter-go').disabled = true;
+  if (name.startsWith('mine:')) {
+    try {
+      const id = await makeStarterFromMine(name.slice(5), projectName);
+      $('#starter-dialog').close();
+      $('#project-page').close();
+      await loadConversations();
+      if (id) await openConversation(id);
+    } catch (err) {
+      $('#starter-status').textContent = err.message;
+    }
+    $('#starter-go').disabled = false;
+    return;
+  }
   try {
     const r = await api('/starters', { method: 'POST', body: { name, projectName, workspace: pageProject?.workspace || 'main', ...(pageProject ? { projectId: pageProject.id } : {}) } });
     $('#starter-dialog').close();
@@ -13822,6 +13901,8 @@ initPhoneCalls({ api });
 initNtfy({ api });
 // T130: the news, stocks and sports tickers (off until turned on in Settings → You → Tickers).
 initTickers({ api });
+// T207 C: Your day (header capture, focus and do not disturb; their windows; Settings → You → Your day).
+initDayFlow({ openSettings: (page) => void openSettings(page), openCalendar: (o) => openCalendar(o), calendarChanged: () => calendarChanged(), todayChanged: () => todayPartChanged('day') });
 initTickerSettings({ api });
 initWorkApps({ api, el });
 initErrands({
@@ -13917,6 +13998,40 @@ function calendarChanged() {
 $('#open-calendar').addEventListener('click', () => {
   closeSidebar();
   void openCalendar();
+});
+// T207 group E (docs/CREATING.md): Create (web/create.js), loaded the first time it opens.
+let createLoad = null;
+function loadCreate() {
+  createLoad ??= import('./create.js').then((m) => {
+    m.initCreate({ api, openBoard: (id) => void openBoardAt(id) });
+    return m;
+  }, (err) => {
+    createLoad = null;
+    throw err;
+  });
+  return createLoad;
+}
+async function openCreatePlace(tab) {
+  return (await loadCreate()).openCreate(tab);
+}
+/** Opens Planner → Board on one board (a creative project's). */
+async function openBoardAt(id) {
+  await openBoard();
+  for (let i = 0; i < 40; i++) {
+    const pick = $('#bd-board');
+    if (pick && [...pick.options].some((o) => o.value === String(id))) {
+      if (pick.value !== String(id)) {
+        pick.value = String(id);
+        pick.dispatchEvent(new Event('change'));
+      }
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+$('#open-create').addEventListener('click', () => {
+  closeSidebar();
+  void openCreatePlace();
 });
 // S6 (docs/TRAVEL.md): the Trips page.
 initTrips({ api, el });
@@ -17350,4 +17465,6 @@ async function applySharedDraft({ draft, docs }) {
   $('#input').value = draft;
   autosize();
   $('#input').focus();
+  // T207 (18): a shared link can go to Read later instead (nothing saved until Save).
+  if (!docs.length) offerLaterFromShare(draft);
 }

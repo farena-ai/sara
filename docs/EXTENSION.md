@@ -12,6 +12,8 @@ Noetrel server** and nothing else. On the page you are on:
   field by field; untick or change any, then **Approve and fill**. Nothing is typed before you approve,
   and the form is never sent: you check it and press its button yourself.
 - **Right-click** selected text → *Ask Sara about "…"*; right-click a page → *Save this page to Sara's Library*.
+- **Read later** (T207): the popup's button, or right-click a page or link → *Read this page later*. Only the address and title are sent;
+  Sara reads the page herself and sums it up on the Read later page ([Keeping track](KEEPING_TRACK.md)).
 - **Off on this site**: a switch in the popup; on that site nothing is read or sent (the menu does nothing there).
 
 - **Watch me do this** (teach by showing): do a task once in this tab while Sara watches; she keeps

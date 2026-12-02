@@ -146,7 +146,7 @@ async function showMain() {
   const pending = (await (B.storage.session ?? B.storage.local).get('pending')).pending;
   if (pending && pending.tabId === tab?.id && Date.now() - pending.at < 60_000) {
     await (B.storage.session ?? B.storage.local).remove('pending');
-    if (!$('#actions').hidden) pending.mode === 'save' ? await save() : await ask('ask', pending.selection);
+    if (!$('#actions').hidden) pending.mode === 'save' ? await save() : pending.mode === 'later' ? await later(pending.link) : await ask('ask', pending.selection);
   }
 }
 
@@ -183,6 +183,26 @@ async function save() {
     $('#reply').textContent = t('saved', [r.name]);
     $('#cont').href = r.url;
     $('#cont').textContent = t('openLibrary');
+    $('#out').hidden = false;
+    say('');
+  } catch (err) {
+    say(errorText(err), true);
+  } finally {
+    busy(false);
+  }
+}
+
+// T207 (18): Read later: only the address and title go to Sara; she reads the page herself.
+async function later(link = '') {
+  busy(true);
+  say(t('saving'));
+  try {
+    const url = link || tab?.url || '';
+    const r = await saraCall(conf, '/api/ext/later', { url, title: link ? '' : tab?.title ?? '' });
+    $('#notice').hidden = true;
+    $('#reply').textContent = t('laterSaved', [r.site]);
+    $('#cont').href = r.url;
+    $('#cont').textContent = t('openLater');
     $('#out').hidden = false;
     say('');
   } catch (err) {
@@ -434,6 +454,7 @@ async function start() {
   $('#ask').addEventListener('click', () => void ask('ask'));
   $('#summarize').addEventListener('click', () => void ask('summarize'));
   $('#save').addEventListener('click', () => void save());
+  $('#later').addEventListener('click', () => void later());
   $('#fill').addEventListener('click', () => void fill());
   $('#fill-ok').addEventListener('click', () => void approveFill());
   $('#teach').addEventListener('click', () => void teachStart());

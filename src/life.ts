@@ -30,6 +30,7 @@ import { usageScope } from './usage.ts';
 import { ownerEvidenceConversation, ownerEventMemory, pendingOwnerEvents } from './owner-evidence.ts';
 import { maybeOwnPhoto, type OwnPhotoResult } from './own-photos.ts';
 import { dayNote, dayShiftMin, sleepQuietHours, theirMorning } from './my-day.ts';
+import { dndOn } from './day-flow/dnd.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export interface ProactiveSettings {
@@ -65,6 +66,8 @@ export function inQuiet(h: number, start: number, end: number): boolean {
 
 /** Phase 118 (P6): the owner's quiet hours for her messages, now, in his time zone (loops use it). */
 export function quietNow(app: AppContext, now: Date = app.now()): boolean {
+  // T207 C (item 26): do not disturb counts as quiet hours everywhere these are checked.
+  if (dndOn(app, now)) return true;
   const p = proactiveSettings(app);
   return inQuiet(zonedParts(now, app.settings.get().timeZone).h, p.quietStart, p.quietEnd);
 }
@@ -340,6 +343,8 @@ export class LifeWorker {
     if (now.getTime() < this.#holdUntil) return { skipped: 'hold' };
     const h = zonedParts(now, tz).h;
     if (inQuiet(h, cfg.quietStart, cfg.quietEnd)) return { skipped: 'quiet hours' };
+    // T207 C: do not disturb holds her messages first (the ones that make no sense later are dropped).
+    if (dndOn(app, now)) return { skipped: 'do not disturb' };
     const state = this.#inner.get(now);
     const today = localDate(now.toISOString(), tz);
     const sentToday = state.proactiveDay === today ? state.proactiveCount : 0;

@@ -1,0 +1,43 @@
+/* T207 C: Your day (web/day-flow.js): the header controls, their windows, Today's tile, the settings page. */
+.day-capture-btn { position: relative; }
+.day-count { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 600; line-height: 15px; text-align: center; }
+.day-focus-chip { gap: var(--s-1, 4px); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); font-variant-numeric: tabular-nums; }
+.day-focus-chip.is-waiting { color: var(--text-2); }
+.day-dnd-btn.is-on { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+.day-sheet { display: grid; gap: var(--s-2, 8px); }
+.day-sheet h3.day-h { margin: var(--s-2, 8px) 0 0; font-size: 14px; }
+.day-cap-row { display: flex; gap: var(--s-2, 8px); align-items: flex-start; }
+.day-cap-row textarea, .day-cap-row input { flex: 1; min-width: 0; }
+.day-cap-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2, 8px); }
+.day-cap-head h3 { margin: var(--s-2, 8px) 0 0; font-size: 14px; }
+.day-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2, 8px); }
+.day-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2, 8px); padding: var(--s-2, 8px); border: 1px solid var(--line); border-radius: var(--r-3, 10px); background: var(--surface-2); }
+.day-item.is-chosen { opacity: 0.7; }
+.day-item-main { flex: 1 1 220px; min-width: 0; }
+.day-item-main p { margin: 0; }
+.day-item-text { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.day-item-acts { display: flex; flex-wrap: wrap; gap: var(--s-1, 4px); align-items: center; }
+.day-done-text { width: 100%; }
+.day-pill { padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text-2); font-size: 12px; }
+.day-block { border-left: 3px solid color-mix(in srgb, var(--lbl-blue) 50%, var(--lbl-teal)); }
+.day-block.is-draft { border-style: dashed; border-left-style: solid; }
+.day-block-when { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 13px; }
+.day-x { margin-left: auto; }
+.day-timer { display: flex; align-items: baseline; gap: var(--s-3, 12px); margin: 0; }
+.day-focus-time { font-size: 28px; font-variant-numeric: tabular-nums; }
+.day-focus-what { color: var(--text-2); }
+.day-picks { display: flex; flex-wrap: wrap; gap: var(--s-1, 4px); }
+.day-dnd-state { margin: 0; font-weight: 500; }
+.day-done-item { padding: 2px 0; }
+
+.td-dayflow .td-body { display: grid; gap: var(--s-2, 8px); }
+.day-tile-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1, 4px) var(--s-2, 8px); }
+.day-tile-time { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--accent); }
+.day-tile-switch { gap: var(--s-1, 4px); }
+
+.dy-row { display: flex; flex-wrap: wrap; gap: var(--s-3, 12px); }
+@media (max-width: 600px) {
+  .day-cap-row { flex-direction: column; align-items: stretch; }
+  .day-focus-chip .day-focus-left { font-size: 11px; }
+}

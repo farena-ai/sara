@@ -80,16 +80,16 @@ const WAS_S3 = new Set(['Her', 'Models', 'Chat apps', 'Add-ons', 'Coding', 'Data
 // A merged page follows its host; tile pages follow the group's own pages in tile order.
 const SETTINGS_ORDER = [
   'her-character', 'her-relationship', 'her-look', 'her-pictures', 'her-voice', 'her-hey', 'her-calls', 'her-companions', 'her-work',
-  'you-about', 'you-appearance', 'you-briefing', 'you-leave-by', 'you-tickers', 'ab-when', 'you-automations', 'you-details', 'you-upkeep', 'you-business', 'you-knows', 'you-adult',
+  'you-about', 'you-appearance', 'you-briefing', 'you-leave-by', 'you-tickers', 'ab-when', 'you-automations', 'you-day', 'you-details', 'you-upkeep', 'you-business', 'you-knows', 'you-adult',
   'models-default', 'models-routes', 'models-providers', 'models-subs', 'models-local', 'dh-usage', 'ab-budgets',
   // Connections: the tiles of Apps and services first (search breaks ties in this order; T89: "tailscale"
   // finds its own page first), then the group's own pages. 3.0.3: Devices and sign-in
   // (where codes for a new phone or computer are made) sits right before Phone; its id stays dh-devices.
   'co-telegram', 'co-discord', 'co-whatsapp', 'co-signal', 'co-imessage', 'co-matrix', 'co-slack', 'co-teams', 'co-email', 'co-pickup', 'co-continuity',
-  'ab-mail', 'ab-google', 'ab-home', 'ab-github', 'co-spotify', 'co-tailscale', 'ab-search', 'ab-data', 'co-apps', 'co-agents', 'co-hooks',
+  'ab-mail', 'ab-google', 'ab-home', 'ab-github', 'co-spotify', 'co-tailscale', 'co-todoist', 'co-notion', 'co-obsidian', 'co-linear', 'ab-search', 'ab-data', 'co-apps', 'co-agents', 'co-hooks',
   'dh-devices', 'co-phone', 'co-shortcuts', 'desktop-app', 'co-computer',
   'ab-store', 'ab-skills', 'ab-plugins', 'ab-mcp', 'ab-tools', 'ab-library', 'ab-recipes',
-  'ab-projects', 'ab-precise', 'ab-persist', 'ab-ssh',
+  'ab-projects', 'ab-shipping', 'ab-precise', 'ab-persist', 'ab-ssh',
   'dh-safety', 'dh-privacy', 'dh-backups', 'dh-data', 'her-import', 'dh-movein', 'dh-health', 'dh-quality', 'dh-recovery', 'dh-operations', 'dh-updates', 'dh-reports', 'dh-timeline',
   'household', 'dh-policy', 'dh-audit', 'dh-retention', 'dh-trust', 'dh-usage-report', 'dh-shares', 'account',
 ];

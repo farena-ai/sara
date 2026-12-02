@@ -38,7 +38,7 @@ test('V3 slice 1: the places lead the sidebar outside Sara Classic (DOM order = 
   // D3: read as values (the features' places are added from web/features.js).
   const navM = await navModule();
   assert.equal(navM.DESTS.at(-1), 'addons', 'Add-ons is a place');
-  assert.deepEqual(navM.DEFAULT_PINS, ['today', 'planner', 'calendar', 'library', 'addons', 'moments']);
+  assert.deepEqual(navM.DEFAULT_PINS, ['today', 'planner', 'calendar', 'board', 'library', 'addons', 'moments']);
   // placeRail moves the nodes (not CSS order) and puts everything back for Sara Classic.
   assert.match(nav, /export function placeRail\(on = document\.documentElement\.dataset\.palette !== 'classic'\)/);
   assert.match(nav, /if \(nav\.nextElementSibling !== convs\) convs\.before\(nav\);/);

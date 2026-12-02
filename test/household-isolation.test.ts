@@ -260,7 +260,7 @@ function routeFamilies(): Map<string, Set<string>> {
   return fam;
 }
 /** Owner-only route families (a member gets 403 ownerOnly). Every family must be in one of the two lists. */
-const OWNER_ONLY = ['family-screen', 'mcp-oauth', 'workspace-hosts', 'wsview', 'repair', 'records', 'friend-time', 'sso', 'market', 'shared-projects', 'phone-calls', 'quality', 'worktrees', 'coding-depth', 'device-approvals', 'device-approval', 'audit', 'data-rights', 'readiness', 'isolation', 'secrets', 'lean', 'pickup', 'backups', 'update', 'doctor', 'logs', 'status', 'health', 'access', 'private-local', 'local-models', 'subscriptions', 'mcp', 'bridges', 'chats', 'github', 'github-watch', 'google', 'spotify', 'home', 'ssh', 'workspaces', 'jobs', 'previews', 'team', 'team-runs', 'codemap', 'code-projects', 'starters', 'recipes', 'model-jobs', 'tools', 'search', 'desktop-apps', 'claim', 'demo', 'public', 'login', 'telegram', 'discord', 'budgets', 'sandbox', 'security-pass', 'findings', 'threat-model', 'evals', 'redteam',
+const OWNER_ONLY = [/* T207 */ 'project-home', 'devlog', 'project-templates', 'shipping', 'todo-sync', 'creations', 'batches', 'family-screen', 'mcp-oauth', 'workspace-hosts', 'wsview', 'repair', 'records', 'friend-time', 'sso', 'market', 'shared-projects', 'phone-calls', 'quality', 'worktrees', 'coding-depth', 'device-approvals', 'device-approval', 'audit', 'data-rights', 'readiness', 'isolation', 'secrets', 'lean', 'pickup', 'backups', 'update', 'doctor', 'logs', 'status', 'health', 'access', 'private-local', 'local-models', 'subscriptions', 'mcp', 'bridges', 'chats', 'github', 'github-watch', 'google', 'spotify', 'home', 'ssh', 'workspaces', 'jobs', 'previews', 'team', 'team-runs', 'codemap', 'code-projects', 'starters', 'recipes', 'model-jobs', 'tools', 'search', 'desktop-apps', 'claim', 'demo', 'public', 'login', 'telegram', 'discord', 'budgets', 'sandbox', 'security-pass', 'findings', 'threat-model', 'evals', 'redteam',
   // Phase 98 (ST3): plugins: install, enable, settings, update, rollback, remove, log, calls (owner only).
   'plugins',
   // Phase 102 (ST7): webhooks: list, make, change, rotate, test, log, enable, remove (owner only).
@@ -287,7 +287,9 @@ const OWNER_ONLY = ['family-screen', 'mcp-oauth', 'workspace-hosts', 'wsview', '
   // U4.28: picture editing and short video with ComfyUI (the owner's ComfyUI and tool server).
   'media',
   // U5.34: the server dashboard (this server and linked servers with a help pass).
-  'dashboard'];
+  'dashboard',
+  // T207 (docs/CREATING.md): everything she made and overnight batches use the owner's picture engines.
+  'creations', 'batches'];
 /**
  * Owner-only paths inside a member family (Phase 83: time-travel in `runs`; a member's run view
  * stays read-only). Each must answer a member 403 ownerOnly.

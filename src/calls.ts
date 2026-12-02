@@ -6,6 +6,7 @@
 // The owner decides what may call: reminders (all, or only the ones asked as "call me"), long tasks
 // finishing, the morning briefing; quiet hours and a daily limit apply to all of them except a call
 // the owner asked for at a set time. One ring at a time, and never during a call.
+import { dndOn } from './day-flow/dnd.ts';
 import type { AppContext } from './chat.ts';
 import { localDate } from './memory-worker.ts';
 import { sleepQuiet } from './my-day.ts';
@@ -196,6 +197,8 @@ export class CallBroker {
     if (this.#ring?.state === 'ringing') return { skipped: 'She is already ringing.' };
     if (this.#inCall()) return { skipped: 'You are on a call.' };
     if (input.kind !== 'test' && input.kind !== 'scheduled' && inQuietHours(rules, now, tz)) return { skipped: 'Quiet hours.' };
+    // T207 C: do not disturb holds her calls the same way (a call the person scheduled still rings).
+    if (input.kind !== 'test' && input.kind !== 'scheduled' && dndOn(this.#app, now)) return { skipped: 'Do not disturb is on.' };
     const day = localDate(now, tz);
     if (this.#today.day !== day) this.#today = { day, count: 0 };
     if (input.kind !== 'test' && this.#today.count >= rules.maxPerDay) return { skipped: `She already called ${rules.maxPerDay} times today.` };

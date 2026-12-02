@@ -16,6 +16,7 @@ import { writeFileAtomic } from './fs-util.ts';
 import { join } from 'node:path';
 import { FOR_SPEAKER, spokenText } from './spoken.ts';
 import { callRules, inQuietHours } from './calls.ts';
+import { dndOn } from './day-flow/dnd.ts';
 import { dayNote, morningWindowFor, myDayOf } from './my-day.ts';
 import { bondContext, type AppContext } from './chat.ts';
 import { appLanguage, en, trOwner } from './i18n.ts';
@@ -306,6 +307,8 @@ export class PresenceWorker {
       const last = f.last[kind] ? Date.parse(f.last[kind]!) : 0;
       if (now.getTime() - last < p.gapHours * 3_600_000) return note({ kind, fired: false, why: 'rate limit' });
       if (inQuietHours(callRules(app), now, app.settings.get().timeZone)) return note({ kind, fired: false, why: 'quiet hours' });
+      // T207 C: do not disturb holds her spoken reactions too.
+      if (dndOn(app, now)) return note({ kind, fired: false, why: 'do not disturb' });
     }
     const speaker = p.how !== 'message' && p.speaker ? p.speaker : undefined;
     const message = p.how !== 'speaker' || !speaker;

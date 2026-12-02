@@ -96,6 +96,10 @@ export interface Today {
   goals?: ReturnType<import('./long-goals.ts').LongGoals['todayTile']>;
   /** U4.23: study cards due today (none due: no tile). */
   study?: ReturnType<import('./study.ts').Study['todayTile']>;
+  /** T207 (15): habits with today's tick, the week and streaks (only once a habit exists). */
+  habits?: ReturnType<import('./habits.ts').HabitBook['todayTile']>;
+  /** T207 (18): Read later: unread saved links (only while one waits). */
+  later?: ReturnType<import('./read-later.ts').ReadLater['todayTile']>;
   /** S4: people who need you (waiting replies, promises, dates, keep in touch; none: no tile). */
   people?: ReturnType<import('./people-ties.ts').PeopleTies['todayTile']>;
   /** S2: action items due this week and follow-up emails waiting (none: no tile). */
@@ -116,6 +120,8 @@ export interface Today {
   worktime?: NonNullable<ReturnType<typeof import('./tools/work.ts').workTile>>;
   /** E3: portfolio value and today's move, bills due this week, spending this month; only once used. */
   money?: import('./money/core.ts').MoneyTile;
+  /** T207 (item 2): the dev log of the coding projects (yesterday, next today, blocked); owner only. */
+  devlog?: import('./dev-log.ts').DevLogTile;
   /** TD1: this companion's layout preferences. */
   layout?: TodayPrefs & { seenAt: string | null };
   /** TD1: every part that was built, with when it was read. */
@@ -123,7 +129,7 @@ export interface Today {
 }
 
 /** Every part `GET /api/today?parts=` knows. */
-export const TODAY_PARTS = ['day', 'coming', 'mail', 'her', 'board', 'hooks', 'plans', 'models', 'weather', 'home', 'memories', 'moments', 'work', 'usage', 'projects', 'needs', 'away', 'rooms', 'business', 'watching', 'automations', 'inbox', 'money', 'teams', 'shared', 'worktime', 'errands', 'goals', 'study', 'people', 'family', 'meetings', 'trips', 'stocks', 'layout'] as const;
+export const TODAY_PARTS = ['day', 'coming', 'mail', 'her', 'board', 'hooks', 'plans', 'models', 'weather', 'home', 'memories', 'moments', 'work', 'usage', 'projects', 'needs', 'away', 'rooms', 'business', 'watching', 'automations', 'inbox', 'money', 'teams', 'shared', 'worktime', 'errands', 'goals', 'study', 'people', 'family', 'meetings', 'trips', 'stocks', 'devlog', 'habits', 'later', 'layout'] as const;
 export type TodayPartName = (typeof TODAY_PARTS)[number];
 
 const CACHE_MS = 2 * 60_000;
@@ -597,6 +603,18 @@ export async function buildToday(app: AppContext, opts: { fresh?: boolean; parts
       const tile = demo ? undefined : app.study?.todayTile();
       if (tile) out.study = tile;
       meta('study');
+    },
+    habits: async () => {
+      // T207 (15): a tile only once a habit exists.
+      const tile = demo ? undefined : (await import('./habits.ts')).habitsFor(app).todayTile();
+      if (tile) out.habits = tile;
+      meta('habits');
+    },
+    later: async () => {
+      // T207 (18): a tile only while a saved link waits to be read.
+      const tile = demo ? undefined : (await import('./read-later.ts')).laterFor(app).todayTile();
+      if (tile) out.later = tile;
+      meta('later');
     },
     people: () => {
       // S4: a tile only while someone needs you (birthdays stay on the Dates tile).

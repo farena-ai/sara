@@ -12,6 +12,7 @@ import { icon } from './icons.js';
 import * as L from './calendar-logic.js';
 import * as Hol from './calendar-holidays.js';
 import { dateChip } from './date-chip.js';
+import { openDayRecall } from './day-recall.js';
 
 let ctx = null;
 const st = { view: 'month', anchor: '', data: null, results: null, q: '', hidden: new Set(), agendaDays: 30, focusDay: '', undo: null, drag: null, seq: 0, wide: true };
@@ -59,10 +60,10 @@ const weekStart = () => L.weekStartFor(locale());
 
 /** The legend's names (literal t() calls, so the extractor finds them). */
 function kindWords() {
-  return { event: t('Events'), task: t('To-dos'), reminder: t('Reminders'), bill: t('Bills'), date: t('Birthdays and dates'), holiday: t('Holidays'), leave: t('Leave by'), plan: t('Her plans'), package: t('Packages'), trip: t('Trips'), family: t('Family') };
+  return { event: t('Events'), task: t('To-dos'), reminder: t('Reminders'), bill: t('Bills'), date: t('Birthdays and dates'), holiday: t('Holidays'), leave: t('Leave by'), plan: t('Her plans'), package: t('Packages'), trip: t('Trips'), family: t('Family'), block: t('Plan my day') };
 }
 function kindOne(k) {
-  return { event: t('Event'), task: t('To-do'), reminder: t('Reminder'), bill: t('Bill'), date: t('Birthday or date'), holiday: t('Holiday'), leave: t('Leave by'), plan: t('Her plan'), package: t('Package'), trip: t('Trip'), family: t('Family event'), 'all day': t('all day') }[k] ?? k;
+  return { event: t('Event'), task: t('To-do'), reminder: t('Reminder'), bill: t('Bill'), date: t('Birthday or date'), holiday: t('Holiday'), leave: t('Leave by'), plan: t('Her plan'), package: t('Package'), trip: t('Trip'), family: t('Family event'), block: t('Time block'), 'all day': t('all day') }[k] ?? k;
 }
 const fmt = (o) => {
   try {
@@ -287,7 +288,7 @@ function renderTrouble() {
 // ---------- one item ----------
 
 function chip(x, { time = true, bar = false } = {}) {
-  const b = btn(`cal-item k-${x.kind}${bar ? ' cal-bar' : ''}${x.done ? ' is-done' : ''}${x.overdue ? ' is-late' : ''}${st.clash?.has(x.id) ? ' is-clash' : ''}${x.series ? ' is-series' : ''}`, '', (e) => {
+  const b = btn(`cal-item k-${x.kind}${bar ? ' cal-bar' : ''}${x.done ? ' is-done' : ''}${x.overdue ? ' is-late' : ''}${st.clash?.has(x.id) ? ' is-clash' : ''}${x.series ? ' is-series' : ''}${x.kind === 'block' && x.status === 'draft' ? ' is-draft' : ''}`, '', (e) => {
     e.stopPropagation();
     openItem(x);
   });
@@ -838,6 +839,10 @@ function openItem(x) {
   if (x.years) fact(t('Years'), String(x.years), false);
   fact(t('Where'), x.location);
   if (x.kind === 'leave' && x.notes) fact(t('Travel time'), t('{n} min', { n: x.notes }), false);
+  else if (x.kind === 'block') {
+    if (x.notes) fact(t('Her guess'), t('{n} min', { n: x.notes }), false);
+    if (x.status === 'draft') fact(t('Plan'), t('A draft: open Plan my day to accept it.'), false);
+  }
   else if (x.kind === 'package') fact(t('Tracking'), x.notes);
   else fact(t('Notes'), x.notes);
   if (st.clash?.has(x.id)) fact(t('Heads up'), t('Overlaps another event'), false);
@@ -931,6 +936,11 @@ function openDay(day) {
     setView('day', day);
   }));
   if (list.length) acts.append(btn('ghost small', t('Ask her about this day'), () => askAbout(list, dayWords(day, { weekday: 'long', month: 'long', day: 'numeric' }))));
+  // T207 (17): what happened that day (conversations, to-dos done, code, moments, the journal); days up to today.
+  if (day <= todayDay()) acts.append(btn('ghost small', t('What happened this day'), () => {
+    closeSheet();
+    void openDayRecall(day);
+  }));
   box.append(acts);
   openSheet(dayWords(day, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }), box);
 }
@@ -1141,6 +1151,7 @@ function removeCall(x, scope = 'one') {
   if (x.kind === 'reminder') return ctx.api(`/reminders/${x.ref}${one}`, { method: 'DELETE' });
   if (x.kind === 'bill') return ctx.api(`/money/bills/${x.ref}`, { method: 'DELETE' });
   if (x.kind === 'plan') return ctx.api(`/agenda/items/${x.ref}`, { method: 'PUT', body: { cancel: true } });
+  if (x.kind === 'block') return ctx.api(`/day/plan/blocks/${x.ref}`, { method: 'DELETE' });
   return Promise.reject(new Error(t('This can’t be changed here.')));
 }
 
@@ -1181,6 +1192,8 @@ function moveCall(x, m, scope = 'one') {
   if (x.kind === 'reminder') return ctx.api(`/reminders/${x.ref}`, { method: 'PATCH', body: { when: m.start, ...one } });
   if (x.kind === 'bill') return ctx.api(`/money/bills/${x.ref}`, { method: 'PATCH', body: { due: m.start.slice(0, 10) } });
   if (x.kind === 'plan') return ctx.api(`/agenda/items/${x.ref}`, { method: 'PUT', body: { dueAt: L.fromWall(m.start, tz()) } });
+  // T207 C: a Plan my day block (wall times; the server reads them in the zone).
+  if (x.kind === 'block') return ctx.api(`/day/plan/blocks/${x.ref}`, { method: 'PATCH', body: { start: m.start, ...(m.end ? { end: m.end } : {}) } });
   return Promise.reject(new Error(t('This can’t be changed here.')));
 }
 async function undoMove() {

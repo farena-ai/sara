@@ -2,7 +2,7 @@
 
 <!-- Generated from web/howto.json by node scripts/gen-guide.ts. Edit howto.json, not this file. -->
 
-Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 266 of
+Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 300 of
 them in one place. In the app, open the box and press **Show me** to see the control it talks about. New here? Start with
 [Start here](START_HERE.md); writing code with her? [For coders](FOR_CODERS.md).
 
@@ -47,6 +47,12 @@ them in one place. In the app, open the box and press **Show me** to see the con
 1. Press Add a routine, or open Planner → Routines.
 2. Pick a card, answer its questions, look at the preview, then press Turn on.
 
+**How do I start a focus block?**
+
+1. Press a length on the Focus and plan tile, or the target button in the top bar.
+2. Do not disturb is on until it ends.
+3. At the end, say what got done: it goes into your journal.
+
 ### Planner
 
 **How do I add a to-do?**
@@ -62,6 +68,12 @@ them in one place. In the app, open the box and press **Show me** to see the con
 **How do I review my week?**
 
 1. Press Review my week.
+
+**How do I lay out my day as time blocks?**
+
+1. Open Calendar and press Plan my day.
+2. She places today’s to-dos around your events.
+3. Drag a block to move it, then press Accept.
 
 ### Calendar
 
@@ -89,6 +101,32 @@ them in one place. In the app, open the box and press **Show me** to see the con
 1. Connect it in Settings → Email and calendar.
 2. Calendars added by link show too, but they are read only.
 3. Another companion shows her own calendars and the ones you share with her (Share with).
+
+### Create
+
+**How do I start a creative project?**
+
+1. Open Create → Projects, give it a name, pick music, art, writing or video, and press Start.
+2. Add pieces and move them from Idea to Draft to Finished.
+3. Open Versions on a piece to add something she made or a file of your own.
+
+**How do I have her make many pictures overnight?**
+
+1. Open Create → Overnight, pick one of her pictures or write new words.
+2. Set how many and the most to spend (or GPU minutes), then press Ask for my OK.
+3. Press Allow in the Creating chat; in the morning, pick favourites on the same tab.
+
+**How do I make a mind map?**
+
+1. Open Create → Thinking, name the board and press Start.
+2. Add ideas; pick one first to link the new one to it. Drag them around, or use the arrow keys.
+3. Use Turn into to make to-dos, a goal or a board from it.
+
+**How do I write a book with her help?**
+
+1. Open Create → Writing, give it a name and a word goal, and press Start.
+2. Write in the chapter; it saves on its own. Add chapters on the left.
+3. Ask her in chat to read a chapter and leave notes in the margin; export to Word or PDF under Goals and export.
 
 ### Planner → Reminders
 
@@ -171,6 +209,26 @@ them in one place. In the app, open the box and press **Show me** to see the con
 3. Only the words are kept unless you tick Keep the recording.
 4. Earlier years' entries for today show under On this day.
 
+### Read later
+
+**How do I save a link for later?**
+
+1. Paste it here and press Save.
+2. Or say “save this for later” in a chat with the link.
+3. Or share it from your phone, use the browser extension, or send /later and the link in Telegram or Discord.
+
+**How do I clear what I have read?**
+
+1. Press Mark read, or Archive to keep it out of the way.
+2. Read and Archived above show them again.
+3. Remove deletes a link for good.
+
+**Where does the summary come from?**
+
+1. She reads the page with the same safe reader she uses for the web.
+2. Then she writes two or three sentences about it.
+3. If the page cannot be read, the link stays and you can press Read again.
+
 ### Scrapbook
 
 **How do I pin a message?**
@@ -241,6 +299,26 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Each variant is scored next to your settings.
 2. A winner is named only when the evidence says so.
+
+### Habits
+
+**How do I start a habit?**
+
+1. Type it in A habit to keep and pick how often: every day, or a number of times a week.
+2. Press Add.
+3. Or tell her in a chat, like “I want to read every day”.
+
+**How do I tick a habit off?**
+
+1. Press the round button next to it, here or on the Habits tile on Today.
+2. Or tell her you did it, or send /habit and its name in Telegram or Discord.
+3. Pressed by mistake? Press it again to take the tick back.
+
+**Can she remind me in the evening?**
+
+1. Turn on Ask me about what is still open under Gentle check-in.
+2. Pick the time.
+3. She asks once a day, only when something is still open.
 
 ## Settings → Sara
 
@@ -462,6 +540,31 @@ them in one place. In the app, open the box and press **Show me** to see the con
 1. Switch on Weekly review and pick the day and time.
 2. She looks back at your week in chat.
 
+### Your day
+
+**How do I choose how my captured thoughts are sorted?**
+
+1. Under Capture, pick Sorting.
+2. She suggests and you tap to file, she files them for you, or you sort them yourself.
+3. Shared from your phone can go to the capture inbox too.
+
+**How do I get an evening wrap-up?**
+
+1. Under Evening wrap-up, switch on Send me an evening wrap-up.
+2. Pick the time.
+3. At that time she asks about each open to-do: Tomorrow, Later or Drop, and one line for your journal.
+
+**How do I make do not disturb follow my calendar?**
+
+1. Under Do not disturb, switch on During busy calendar events.
+2. It turns on by itself while an event is going on, and off when it ends.
+
+**How do I capture a thought quickly?**
+
+1. Press the note button in the top bar, or Alt+Q.
+2. Type it and press Enter.
+3. It waits in your capture inbox until you file it.
+
 ### Tickers
 
 **How do I turn on the news, stocks or sports ticker?**
@@ -513,6 +616,12 @@ them in one place. In the app, open the box and press **Show me** to see the con
 2. Write your business rules and add your website's address.
 3. Turn it on and paste the line it shows into your website.
 4. Booking requests from the chat wait for your OK under Booking page.
+
+**How do I track time per project without a timer?**
+
+1. Switch on Count my time in coding chats as project time.
+2. Work in the project's coding chats as usual.
+3. See and fix the entries under Time this week on the project's page.
 
 ### What Sara knows
 
@@ -845,6 +954,87 @@ them in one place. In the app, open the box and press **Show me** to see the con
 1. Tick Let her control playback.
 2. Press Connect again.
 3. Ask her to play, pause or queue a song.
+
+### Todoist
+
+**How do I sync my Todoist tasks?**
+
+1. Copy your API token from Todoist (Settings, Integrations, Developer).
+2. Paste it here and press Check and save.
+3. Press Show what would change, then OK, start syncing.
+
+**How do I stop syncing?**
+
+1. Press Stop syncing on this page.
+2. Both sides stay as they are; nothing is deleted.
+3. To start again, press Show what would change and then OK.
+
+**What happens when both sides changed?**
+
+1. The newest change wins.
+2. The other version is kept in the to-do's history on the board.
+3. A to-do deleted on one side stays on the other.
+
+### Notion
+
+**How do I sync a Notion database?**
+
+1. Make an internal integration in Notion and copy its secret.
+2. Add the integration to your database (the three dots, then Connections).
+3. Paste the secret and the database link here and press Check and save.
+4. Press Show what would change, then OK, start syncing.
+
+**How do I stop syncing?**
+
+1. Press Stop syncing on this page.
+2. Both sides stay as they are; nothing is deleted.
+3. To start again, press Show what would change and then OK.
+
+**What happens when both sides changed?**
+
+1. The newest change wins.
+2. The other version is kept in the to-do's history on the board.
+3. A to-do deleted on one side stays on the other.
+
+### Obsidian
+
+**How do I sync the checkboxes in my Obsidian notes?**
+
+1. Paste the full path of your vault folder here.
+2. Pick the note for new to-dos and press Check and save.
+3. Press Show what would change, then OK, start syncing.
+
+**How do I stop syncing?**
+
+1. Press Stop syncing on this page.
+2. Both sides stay as they are; nothing is deleted.
+3. To start again, press Show what would change and then OK.
+
+**What happens when both sides changed?**
+
+1. The newest change wins.
+2. The other version is kept in the to-do's history on the board.
+3. A to-do deleted on one side stays on the other.
+
+### Linear
+
+**How do I sync my Linear issues?**
+
+1. Make a personal API key in Linear (Settings, Security and access).
+2. Paste it here and press Check and save.
+3. Pick the team for new issues, then press Show what would change and OK.
+
+**How do I stop syncing?**
+
+1. Press Stop syncing on this page.
+2. Both sides stay as they are; nothing is deleted.
+3. To start again, press Show what would change and then OK.
+
+**What happens when both sides changed?**
+
+1. The newest change wins.
+2. The other version is kept in the to-do's history on the board.
+3. A to-do deleted on one side stays on the other.
 
 ### Pick up across apps
 
@@ -1309,6 +1499,38 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Press Before you ship.
 2. Read the results in Findings.
+
+**How do I start a new project from one of mine?**
+
+1. Open a project's page and press New project from a starter.
+2. Pick your project under From my projects and give the copy a name.
+3. Press Make it: you get a new project with a coding chat.
+
+### Shipping code
+
+**How do I hear when my CI fails?**
+
+1. Under Shipping code, pick the project.
+2. Under CI, switch on Watch CI for this project.
+3. A red run shows up in the project's Shipping chat with Ask her to fix it.
+
+**How do I deploy to my server?**
+
+1. Pick the project, then under Deploy press Add a target.
+2. Pick the server, type the commands, a health check address and a rollback.
+3. Press Deploy and allow it on the card.
+
+**How do I know when my site is down?**
+
+1. Under Uptime checks, type the address and pick how often.
+2. Press Add the check.
+3. You get a notice when it stops answering and when it is back.
+
+**How do I get a daily dev log of my projects?**
+
+1. Switch on Send me the dev log each morning and pick the time.
+2. Or type /standup in any chat to see it now.
+3. Each project's page shows its own log under At a glance.
 
 ### Keep going and repeats
 

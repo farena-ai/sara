@@ -1,0 +1,99 @@
+/* T207 group E (docs/CREATING.md): the Create window (web/create.js), its thinking board and writing
+   desk, and Mermaid diagrams in the chat and the Library (web/diagrams.js). Theme tokens only. */
+
+#create { width: min(1100px, 96vw); }
+#create .settings-body { max-width: none; }
+.cr-tabs { display: flex; flex-wrap: wrap; gap: var(--s-1); margin: var(--s-2) 0; border-bottom: 1px solid var(--line); }
+.cr-tabs [role="tab"] { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--text-2); padding: var(--s-15) var(--s-3); cursor: pointer; }
+.cr-tabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--accent-solid); color: var(--text-1); font-weight: 600; }
+.cr-tabs [role="tab"]:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: -2px; }
+#cr-status.error, #cr-o-plan.error { color: var(--danger); }
+
+.cr-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-2); margin: var(--s-2) 0; }
+.cr-card { display: grid; gap: var(--s-1); text-align: left; padding: var(--s-3); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1); color: var(--text-1); cursor: pointer; }
+.cr-card:hover, .cr-card:focus-visible { border-color: var(--accent-solid); }
+.cr-card progress, .cr-w-progress + progress { width: 100%; }
+.cr-kind { justify-self: start; padding: 0 var(--s-15); border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); }
+.cr-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: var(--s-2) 0; }
+.cr-head h3 { margin: 0; }
+.cr-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+.cr-acts .on { color: var(--accent-text); }
+
+/* Projects: three stages side by side (stacked on narrow screens). */
+.cr-stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+@media (max-width: 760px) { .cr-stages { grid-template-columns: 1fr; } }
+.cr-stage { display: grid; align-content: start; gap: var(--s-2); padding: var(--s-2); border-radius: 12px; background: var(--surface-2); }
+.cr-stage h4 { margin: 0; }
+.cr-piece { display: grid; gap: var(--s-1); padding: var(--s-2); border: 1px solid var(--line); border-radius: 10px; background: var(--surface-1); }
+.cr-moves { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.cr-vlist { margin: var(--s-1) 0; padding-left: var(--s-4); display: grid; gap: var(--s-1); }
+.cr-vlist li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+.cr-vadd { flex-wrap: wrap; }
+.cr-vadd select, .cr-vadd input:not([type="file"]) { min-width: 0; flex: 1 1 140px; }
+.cr-file { max-width: 100%; }
+
+/* Everything she made, and the morning pick. */
+.cr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s-2); margin: var(--s-2) 0; }
+.cr-made { display: grid; align-content: start; gap: var(--s-1); padding: var(--s-2); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1); }
+.cr-thumb { width: 100%; max-height: 220px; object-fit: contain; border-radius: 8px; background: var(--surface-2); }
+.cr-vlist .cr-thumb { width: 56px; height: 56px; object-fit: cover; }
+.cr-thumb-kind { display: grid; place-items: center; min-height: 90px; color: var(--text-3); }
+.cr-prompt { margin: 0; overflow-wrap: anywhere; }
+.cr-filters { flex-wrap: wrap; }
+.cr-filters input[type="search"] { flex: 1 1 220px; }
+.cr-pickset { margin: var(--s-2) 0; }
+.cr-o-form { display: grid; gap: var(--s-2); max-width: 640px; }
+.cr-o-row { display: grid; grid-template-columns: minmax(160px, 220px) 1fr; align-items: center; gap: var(--s-2); }
+.cr-o-row:has(input[type="checkbox"]) { display: flex; }
+@media (max-width: 560px) { .cr-o-row { grid-template-columns: 1fr; } }
+.cr-o-row[hidden] { display: none; }
+.cr-batches { padding-left: var(--s-4); display: grid; gap: var(--s-1); }
+
+/* Thinking board: the map scrolls in its own box; ideas are rounded boxes, links are lines. */
+.cr-map { display: block; width: 100%; height: min(62vh, 640px); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-0); touch-action: none; user-select: none; }
+.cr-map .tl { stroke: var(--text-3); stroke-width: 2; }
+.cr-map .tl-label { fill: var(--text-2); font-size: 13px; }
+.cr-map .tn { cursor: grab; outline: none; }
+.cr-map .tn rect { fill: var(--surface-1); stroke: var(--line); stroke-width: 2; }
+.cr-map .tn text { fill: var(--text-1); font-size: 15px; pointer-events: none; }
+.cr-map .tn.by-her rect { stroke-dasharray: 6 4; }
+.cr-map .tn.on rect { stroke: var(--accent-solid); stroke-width: 3; }
+.cr-map .tn.linking rect { stroke: var(--accent-solid); stroke-dasharray: 3 3; }
+.cr-map .tn:focus-visible rect { stroke: var(--focus, var(--accent-solid)); stroke-width: 4; }
+.cr-map .tn-c-red rect { fill: var(--lbl-red); }
+.cr-map .tn-c-orange rect { fill: var(--lbl-orange); }
+.cr-map .tn-c-yellow rect { fill: var(--lbl-yellow); }
+.cr-map .tn-c-green rect { fill: var(--lbl-green); }
+.cr-map .tn-c-teal rect { fill: var(--lbl-teal); }
+.cr-map .tn-c-blue rect { fill: var(--lbl-blue); }
+.cr-map .tn-c-purple rect { fill: var(--lbl-purple); }
+.cr-map .tn-c-pink rect { fill: var(--lbl-pink); }
+.cr-map .tn-c-gray rect { fill: var(--lbl-gray); }
+.cr-t-bar, .cr-t-turn { flex-wrap: wrap; }
+.cr-t-bar input { flex: 1 1 220px; }
+.cr-t-bar .on { color: var(--accent-text); border-color: var(--accent-solid); }
+.cr-t-name { font-weight: 600; flex: 1 1 200px; }
+.cr-t-outline ul { padding-left: var(--s-4); }
+
+/* Writing: chapters | the chapter | notes in the margin. */
+.cr-w-cols { display: grid; grid-template-columns: minmax(150px, 210px) minmax(0, 1fr) minmax(180px, 250px); gap: var(--s-3); align-items: start; margin-top: var(--s-2); }
+@media (max-width: 900px) { .cr-w-cols { grid-template-columns: 1fr; } }
+.cr-w-chapters ol { margin: 0 0 var(--s-2); padding-left: var(--s-4); display: grid; gap: var(--s-1); }
+.cr-w-chapters li.on > button { font-weight: 700; color: var(--text-1); }
+.cr-w-main { display: grid; gap: var(--s-2); }
+.cr-w-ctitle { font-size: 1.1em; font-weight: 600; }
+.cr-w-text { min-height: 48vh; resize: vertical; line-height: 1.6; font-size: 1.02em; }
+.cr-w-margin { display: grid; gap: var(--s-2); }
+.cr-w-margin h4 { margin: 0; }
+.cr-note { display: grid; gap: var(--s-05); padding: var(--s-2); border-left: 3px solid var(--line); border-radius: 6px; background: var(--surface-2); }
+.cr-note.by-her { border-left-color: var(--accent-solid); }
+.cr-note.done { opacity: .6; }
+.cr-note p { margin: 0; overflow-wrap: anywhere; }
+.cr-quote { text-align: left; font-style: italic; }
+.cr-note-add { display: grid; gap: var(--s-1); }
+.cr-w-goals .add-row { flex-wrap: wrap; }
+
+/* Mermaid diagrams (chat and Library): the picture, with its code folded underneath. */
+.md-diagram { margin: 0; padding: var(--s-2); background: var(--surface-1); border-bottom: 1px solid var(--line); text-align: center; }
+.md-diagram-img { max-width: 100%; height: auto; }
+.code-block[data-mermaid] .code-head { gap: var(--s-1); }

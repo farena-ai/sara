@@ -47,6 +47,7 @@ import { describeInner } from './inner.ts';
 import { isWorkChannel } from './safety.ts';
 import { languageLine, talkLanguage } from './i18n.ts';
 import { ownerFocused } from './traits.ts';
+import { currentFocus, focusShortNow } from './day-flow/focus.ts';
 import { threadsNote } from './life.ts';
 import type { SteerState } from './turn-steps.ts';
 import { planMode, workPlanNotes } from './work-plan.ts';
@@ -440,6 +441,7 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
   // recalled lines, library, plans, dates or bond), the same wall as a chat with another person.
   const othersLine = Boolean(opts.group && opts.partnerAuthor && !opts.partnerAuthor.owner);
   const priv = !conv.partner && !othersLine;
+  const focusNow = priv && focusShortNow(app) ? currentFocus(app) : undefined;
   return opts.replay ? replaySystem : buildSystemPrompt(app.persona, {
     now,
     timeZone: s.timeZone,
@@ -454,6 +456,8 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
     // Phase 51: short commands in a coding conversation (for "Quiet when I'm focused").
     work: isWorkChannel(conv.channel) || workNow,
     atWork: workNow,
+    // T207 C: a running focus block keeps her short in every chat (Settings → Your day).
+    ...(focusNow && !othersLine ? { focusBlock: { what: focusNow.what, until: new Intl.DateTimeFormat('en-GB', { timeZone: s.timeZone || undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(focusNow.endsAt)) } } : {}),
     focused: (conv.mode === 'coding' || isWorkChannel(conv.channel) || workNow) && app.persona.quietFocus === true ? ownerFocused(store.messagesPage(conv.id, { limit: 12 }).messages.filter((m) => m.role === 'user' && !m.meta?.importedFrom).map((m) => m.content)) : undefined,
     // Phase 40: what she knows about the projects in this workspace (coding conversations).
     project: projectText,

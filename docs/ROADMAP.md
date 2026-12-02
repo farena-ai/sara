@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Things get easier, in 3.77
+
+Habits, focus blocks, Plan my day and an evening wrap-up; quick capture from anywhere; Read later; What's next; sync
+with Todoist, Notion, Obsidian or Linear; creative projects, mind maps and writing projects; diagrams in chat; and for
+coding projects, CI watching, package upkeep, releases, deploys and uptime checks, each step after your OK.
+
 ## Servers and groups, stronger, in 3.76
 
 Check where her bot can post in each Discord server, stop her answering in a channel from the refusal notice, give each

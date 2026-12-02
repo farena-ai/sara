@@ -914,16 +914,20 @@ async function assign(c, to) {
 const WHAT = {
   created: () => t('added it'), moved: () => t('moved it'), edited: () => t('changed it'), assigned: () => t('assigned it'), started: () => t('started on it'),
   asked: () => t('asked'), answered: () => t('answered'), receipt: () => t('finished, with receipts'), done: () => t('marked it done'), failed: () => t('stopped'), comment: () => t('commented'),
+  // T207: the to-do sync. A conflict keeps the version that lost in the detail.
+  synced: () => t('synced it'),
 };
+/** T207: who a sync change came from ('sync:todoist' → Todoist). */
+const syncWho = { todoist: 'Todoist', notion: 'Notion', obsidian: 'Obsidian', linear: 'Linear' };
 async function loadActivity(c) {
   try {
     const { activity } = await api(`/tasks/${encodeURIComponent(c.ref)}/activity`);
-    const who = (w) => (w === 'me' ? t('You') : w === 'sara' ? (st.workers.find((x) => x.id === 'sara')?.name ?? currentIdentity().name) : w.startsWith('member:') ? (w.slice(7) === st.view.me ? t('You') : (st.view.board.members?.find((m) => m.person === w.slice(7))?.name ?? t('Someone'))) : w.startsWith('helper:') ? (st.workers.find((x) => x.id === w)?.name ?? t('A helper')) : w);
+    const who = (w) => (w === 'me' ? t('You') : w === 'sara' ? (st.workers.find((x) => x.id === 'sara')?.name ?? currentIdentity().name) : w.startsWith('member:') ? (w.slice(7) === st.view.me ? t('You') : (st.view.board.members?.find((m) => m.person === w.slice(7))?.name ?? t('Someone'))) : w.startsWith('helper:') ? (st.workers.find((x) => x.id === w)?.name ?? t('A helper')) : w.startsWith('sync:') ? (syncWho[w.slice(5)] ?? w.slice(5)) : w);
     $('#cd-activity').replaceChildren(
       ...(activity.length
         ? activity.slice(-40).reverse().map((a) => {
             const li = el('li');
-            const extra = a.what === 'moved' && a.detail.to ? ` → ${COLUMN_WORDS[a.detail.to] ? COLUMN_WORDS[a.detail.to]() : a.detail.to}` : a.what === 'comment' || a.what === 'answered' ? `: ${a.detail.text ?? (a.detail.approval === 'allow' ? t('Allow') : a.detail.approval === 'deny' ? t('Deny') : '')}` : a.what === 'asked' ? `: ${a.detail.question ?? a.detail.approval ?? a.detail.budget ?? ''}` : '';
+            const extra = a.what === 'moved' && a.detail.to ? ` → ${COLUMN_WORDS[a.detail.to] ? COLUMN_WORDS[a.detail.to]() : a.detail.to}` : a.what === 'comment' || a.what === 'answered' ? `: ${a.detail.text ?? (a.detail.approval === 'allow' ? t('Allow') : a.detail.approval === 'deny' ? t('Deny') : '')}` : a.what === 'asked' ? `: ${a.detail.question ?? a.detail.approval ?? a.detail.budget ?? ''}` : a.what === 'synced' && a.detail.kept ? `: ${t('kept the other version: {title}', { title: a.detail.kept.title ?? '' })}` : '';
             li.append(el('strong', '', who(a.who)), el('span', '', ` ${(WHAT[a.what] ?? (() => a.what))()}${extra}`), el('time', 'muted small', new Date(a.at).toLocaleString()));
             return li;
           })

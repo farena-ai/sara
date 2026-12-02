@@ -24,7 +24,7 @@
 
 **Update:** on a Linux server `sudo noetrel update` (backs up first, rolls back if it doesn't answer) · Docker: `sudo git pull && sudo docker compose up -d --build` · Windows and Mac apps: Settings → Privacy & system → Updates · Android: Google Play. [Upgrading](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.76.0, [Servers and groups, stronger](https://github.com/farena-ai/noetrel/releases/tag/v3.76.0). Check where she can post, stop her answering in a channel from the notice, notes per server or group, /ask, and Telegram groups set up like Discord servers. [See what changed](#whats-new)
+> **Status:** 3.77.0, [Things get easier](https://github.com/farena-ai/noetrel/releases/tag/v3.77.0). Habits, focus blocks, Plan my day, quick capture, Read later, What's next, task sync, creative projects and coding helpers. [See what changed](#whats-new)
 >
 > Windows installer: unsigned ([SmartScreen guidance](docs/INSTALL.md)). The macOS release process requires signed and notarized downloads; each build is qualified separately. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [home-screen web app](docs/PHONE.md).
 
@@ -164,20 +164,21 @@ Recent releases · 6 November 2026. [Full changelog](CHANGELOG.md) · [All downl
 
 | Release | What changed for you |
 |---|---|
+| **[3.77.0](https://github.com/farena-ai/noetrel/releases/tag/v3.77.0)** | **Things get easier** — All 26 "make things easier" items: habits, focus, day and week planning, capture, Read later, What's next, Todoist/Notion/Obsidian/Linear sync, Create projects, mind maps, writing, diagrams, CI, upkeep, releases, deploys, uptime, do not disturb; Board under Calendar. |
 | **[3.76.0](https://github.com/farena-ai/noetrel/releases/tag/v3.76.0)** | **Servers and groups, stronger** — Discord: check her permissions per channel and send a test message; "Stop answering there" on refusal notices; a "what she should know" note per server or group; /ask; Telegram groups get per-group setup. |
 | **[3.75.1](https://github.com/farena-ai/noetrel/releases/tag/v3.75.1)** | **The Discord servers list fills** — Settings, Discord, Servers lists every server her bot is in (the bot now asks Discord for its servers). |
 | **[3.75.0](https://github.com/farena-ai/noetrel/releases/tag/v3.75.0)** | **One Discord bot in many servers** — Discord servers list with an invite link; per server: answer people, name and @everyone triggers, channels, a role note and optional web lookups for people's questions (off by default). |
-| **[3.74.0](https://github.com/farena-ai/noetrel/releases/tag/v3.74.0)** | **Grok and ChatGPT meters** — Grok and ChatGPT meters show usage through Noetrel (5 hours and a week) and a clear "Limit reached"; no made-up percent; the phone ring no longer hides them. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara knows who you're linked with, and names follow renames](docs/MESSAGES.md)** — Linked friends awareness (names, unread counts, times, request kinds; never message text; switch in Messages settings); one friend-name lookup for all friend tools; signed rename events with "formerly" names for 30 days; Rename in a chat's Options. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Settings and the new windows open again](docs/MONEY.md)** — Settings, Health, Family and every window after Money open again; a test now checks every window in the page is closed. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Earlier 2.6x releases</b>: 3.73.0 back to 2.61.5</summary>
+<summary><b>Earlier 2.6x releases</b>: 3.74.0 back to 2.61.5</summary>
 
 | Release | What changed for you |
 |---|---|
+| **[3.74.0](https://github.com/farena-ai/noetrel/releases/tag/v3.74.0)** | **Grok and ChatGPT meters** — Grok and ChatGPT meters show usage through Noetrel (5 hours and a week) and a clear "Limit reached"; no made-up percent; the phone ring no longer hides them. |
 | **[3.73.0](https://github.com/farena-ai/noetrel/releases/tag/v3.73.0)** | **A clear wall between people in group chats** — In household group chats and linked Discord or Telegram rooms, answering someone else loads none of her person's memories, plans or relationship; on her person's own turns she keeps them out of the room. |
 | **[3.72.0](https://github.com/farena-ai/noetrel/releases/tag/v3.72.0)** | **Files posted earlier in the chat** — A file posted earlier in a Discord channel found and read when someone asks about it (the last 100 messages, 14 days), as the poster's content and never kept; a plain answer when none is found. |
 | **[3.71.0](https://github.com/farena-ai/noetrel/releases/tag/v3.71.0)** | **Files people share in chat rooms** — Others' PDFs, documents and long pastes in Discord and Telegram read for that answer and never kept; videos as frames and words; plain notes when a file can't be read; others' pictures on for new installs. |

@@ -4,19 +4,30 @@
 // web/features.js by `node scripts/gen-features.ts` (test/d3-features.test.ts checks it is current).
 import type { Settings } from '../settings.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from '../routes/context.ts';
+import { board } from './board.ts';
 import { calendar } from './calendar.ts';
+import { dayRecall } from './day-recall.ts';
+import { creating } from './creating.ts';
 import { grokWebSearch } from './grok-web-search.ts';
+import { habits } from './habits.ts';
 import { lookFirst } from './look-first.ts';
 import { ntfy } from './ntfy.ts';
+import { projectHome } from './project-home.ts';
 import { quotaMeters } from './quota-meters.ts';
+import { readLater } from './read-later.ts';
 import { readTogether } from './read-together.ts';
+import { shipping } from './shipping.ts';
 import { tailscale } from './tailscale.ts';
 import { tickers } from './tickers.ts';
+import { todoSync } from './todo-sync.ts';
+import { yourDay } from './your-day.ts';
 import type { Feature, FeaturePage, FeatureView } from './types.ts';
+import { weekPlan } from './week-plan.ts';
+import { whatsNext } from './whats-next.ts';
 
 export type { Feature } from './types.ts';
 
-export const FEATURES: readonly Feature[] = [tailscale, calendar, readTogether, lookFirst, grokWebSearch, ntfy, quotaMeters, tickers];
+export const FEATURES: readonly Feature[] = [tailscale, calendar, board, readTogether, lookFirst, grokWebSearch, ntfy, quotaMeters, tickers, projectHome, todoSync, habits, weekPlan, dayRecall, readLater, whatsNext, shipping, creating, yourDay];
 
 /** `base` with each item placed right after the entry it names (an unknown one goes last). */
 export function insertAfter<T>(base: readonly T[], items: readonly { item: T; after: T }[]): T[] {

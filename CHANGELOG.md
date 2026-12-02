@@ -5,6 +5,30 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.77.0 (2026-12-02): Things get easier
+- New: two-way sync between your Planner to-dos and Todoist, Notion, Obsidian or Linear (Settings → Connections, one page each with numbered setup steps). The first sync shows what would change and writes nothing until you press OK; then it runs every 5 to 60 minutes. When both sides changed, the newest change wins and the other version is kept in the to-do's history. Stop syncing leaves both sides as they are. She can sync or stop it when you ask in chat (the first sync asks you first)
+- New: Habits: things you want to do every day or a few times a week, ticked off on Today, the Habits page, in a chat or with /habit in Telegram and Discord, with streaks and an optional gentle evening check-in (never guilt)
+- New: Plan next week: after the weekly look back, pick next week's top three from your goals, board cards and to-dos and give each a day; to-dos get that due date, and one tap puts it on your calendar too
+- New: What happened this day: ask her "what did I do last Tuesday?" or open a day in the Calendar to see that day's conversations, calendar, finished to-dos, code changes, moments and your journal (the journal only you see)
+- New: Read later: save links from a chat, your phone's share button, the browser extension or /later in Telegram and Discord; she reads each page and sums it up, with a Today tile while something waits
+- New: What's next: one button in the top bar, on Today and on the phone's Now card with the single most useful thing to do now and why; one tap starts it
+- New: Shipping code (Settings → Coding projects): watch a project's GitHub Actions runs; a red run tells you with the failing log and an "Ask her to fix it" button that opens a coding chat with it
+- New: package upkeep per project: out-of-date packages and known security problems with their severity, checked now or every week, and "Update on a branch and run the tests" after your OK
+- New: release helper per project: a saved recipe, the next version and notes drafted from the commits since the last tag, the changelog, commit and tag here, and publishing (push, GitHub release) only after your OK
+- New: deploy targets per project: one of your SSH servers, the commands, a health check and a rollback; every deploy and rollback after your OK, kept with its output
+- New: uptime checks for your sites (every 5 minutes or more) and, after your OK, new error lines in a log on your server; a problem comes with "Start a fix"
+- New: Create → Projects: creative projects (music, art, writing, video) with pieces that move from idea to draft to finished, and versions of each piece (pictures she made or your own files). Each project is a board of its own, so it shows on the Board too; she can run them from chat
+- New: Create → Everything she made: every picture, edit, clip and document she made in one searchable list with its words, engine, model, seed and date, favourites, and "Make another like this" through the same engine (with your OK when it costs money or GPU time)
+- New: Create → Overnight: "make 20 variations by morning". A count and a dollar or GPU-minute limit, made one at a time in your quiet hours after your OK, and a morning page to pick favourites, keep or discard
+- New: Create → Thinking: mind maps you drag around (or move with the keyboard); she adds and links ideas from chat, and "Turn into" makes Planner to-dos, a goal with milestones or a board of cards
+- New: Create → Writing: writing projects in chapters with an outline, a word goal, words a day and progress, her notes in the margin tied to your words, and export to Word, PDF or Markdown
+- New: diagrams: a Mermaid diagram she writes is drawn in the chat (and in Markdown notes in the Library), and she can draw a project's architecture from its code map. Mermaid comes with the app and loads only when a diagram is shown; nothing is fetched
+- New: quick capture: the note button in the top bar or Alt+Q, "+ " or /capture on Telegram and Discord, "+ " in the desktop quick-ask window, and (if you choose) your phone's Share all land in one capture inbox; she sorts each thought into a to-do, note, idea or event for a one-tap OK
+- New: focus blocks (25, 50, 90 minutes or your own length): a timer in the top bar and on Today, do not disturb while it runs, short replies from her, and at the end what got done goes into your journal and, for a project, into time tracking
+- New: Plan my day: she lays today's to-dos around your calendar events inside your working hours as time blocks you can drag in the Calendar, then Accept (Google Calendar only after you OK it); Re-plan when something runs over
+- New: the evening wrap-up (opt-in, at your time): what got done, Tomorrow / Later / Drop for each open to-do in one tap, and one line for your journal, in the app and on Telegram or Discord
+- New: do not disturb everywhere: one switch (top bar, Today, /dnd, or ask her) for 30 minutes to the morning; it also follows focus blocks and, if you like, busy calendar events; it holds notifications, her own messages, chat app pings and her voice, approvals still come silently, and one summary says what waited
+
 ## 3.76.0 (2026-12-02): Servers and groups, stronger
 - New: Settings → Discord → Servers: "Check where she can post" reads her permissions in each channel from Discord, and "Send a test message" tries for real, so a channel that refuses her shows up before anyone asks her there
 - New: when Discord refuses her reply, the notice in your DM has a "Stop answering there" button; and a refusal with no known reason now quotes Discord's own words instead of guessing
@@ -12,6 +36,10 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 - New: in Discord, people can ask her with /ask, without typing an @mention
 - New: Settings → Telegram → Groups: each group gets its own setup like a Discord server (answer there or not, her name, her role, what she should know, web lookups), with a link that adds her to a group
 - New: each server and group shows the channels she has talked in, so you can let her keep up with one and get to know the regulars
+- New: a home for each coding project (the project page's At a glance tab, a #view=project link and Ctrl K): what is open on its board, what she is doing now, the latest checks and tests, branches and recent commits, and the next step, which she suggests and you can change
+- New: a daily dev log of your coding projects: yesterday's commits, finished jobs, test runs and to-dos done, what is next today and what is blocked. On each project's page, as a Today tile, with /standup in any chat, and each morning if you turn it on
+- New: time per project without a timer: turn it on and the time you spend in a project's coding chats lands in your time tracking, marked automatic, and you can change or remove any entry (off by default)
+- New: start a new project from one of your own: "From my projects" next to the starters copies it into a new workspace, renamed, without git history, dependencies, build output or secret files
 
 ## 3.75.1 (2026-12-02): The Discord servers list fills
 - Fixed: Settings → Discord → Servers stayed empty: her bot never asked Discord which servers it is in. Now every server she's in shows up there, and new ones within a minute of adding her

@@ -582,6 +582,16 @@ html.offering #ask,html.offering #foot,html.offering #out,html.offering #ctx,htm
     const text = q.value.trim();
     if (!text && !ctx.text && !pics.length) return;
     if (blocked() || busy) return;
+    // T207 C: "+ a thought" is quick capture: it goes to the capture inbox (/api/day/captures), not to her.
+    const plus = /^\+\s+(\S[\s\S]*)$/.exec(text);
+    if (plus && !pics.length) {
+      q.value = '';
+      fit();
+      api('/day/captures', { method: 'POST', body: { text: plus[1], source: 'desktop' } })
+        .then(() => add('a', esc(t('Captured. It waits in your capture inbox.'))))
+        .catch((err) => add('a', esc(err.message || t('Something went wrong.'))));
+      return;
+    }
     q.value = '';
     const m = withContext(text);
     fit();

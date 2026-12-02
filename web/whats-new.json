@@ -2,6 +2,46 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.77.0",
+   "date": "2026-12-02",
+   "title": "Things get easier",
+   "items": [
+    {
+     "id": "3-77-0-two-way-sync-between-your-planner",
+     "kind": "new",
+     "text": "Two-way sync between your Planner to-dos and Todoist, Notion, Obsidian or Linear (Settings → Connections, one page each with numbered setup steps)."
+    },
+    {
+     "id": "3-77-0-habits-things-you-want-to",
+     "kind": "new",
+     "text": "Habits: things you want to do every day or a few times a week, ticked off on Today, the Habits page, in a chat or with /habit in Telegram and Discord."
+    },
+    {
+     "id": "3-77-0-plan-next-week-after-the",
+     "kind": "new",
+     "text": "Plan next week: after the weekly look back, pick next week's top three from your goals, board cards and to-dos and give each a day; to-dos get that due date."
+    },
+    {
+     "id": "3-77-0-what-happened-this-day-ask",
+     "kind": "new",
+     "text": "What happened this day: ask her \"what did I do last Tuesday?\" or open a day in the Calendar to see that day's conversations, calendar, finished to-dos, code changes.",
+     "link": "#view=settings:dh-updates",
+     "owner": true
+    },
+    {
+     "id": "3-77-0-read-later-save-links-from",
+     "kind": "new",
+     "text": "Read later: save links from a chat, your phone's share button, the browser extension or /later in Telegram and Discord; she reads each page and sums it up.",
+     "link": "#view=settings:dh-devices"
+    },
+    {
+     "id": "3-77-0-whats-next-one-button-in",
+     "kind": "new",
+     "text": "What's next: one button in the top bar, on Today and on the phone's Now card with the single most useful thing to do now and why; one tap starts it"
+    }
+   ]
+  },
+  {
    "version": "3.76.0",
    "date": "2026-12-02",
    "title": "Servers and groups, stronger",
@@ -158,55 +198,6 @@
      "id": "3-71-0-when-a-shared-file-cant",
      "kind": "fixed",
      "text": "When a shared file can't be read (too big, a scan with no text, an unknown kind), she says so plainly instead of saying she will go and open it."
-    }
-   ]
-  },
-  {
-   "version": "3.70.0",
-   "date": "2026-12-01",
-   "title": "Household group chats, group video calls",
-   "items": [
-    {
-     "id": "3-70-0-group-chats-with-other-people",
-     "kind": "new",
-     "text": "Group chats with other people on your server.",
-     "try": [
-      "household-room"
-     ]
-    },
-    {
-     "id": "3-70-0-settings-household-tools-for-household",
-     "kind": "new",
-     "text": "Settings → Household → Tools for household members can give members your web search and reading web pages, for everyone or one person.",
-     "try": [
-      "household-room"
-     ]
-    },
-    {
-     "id": "3-70-0-household-members-can-bring-their",
-     "kind": "new",
-     "text": "Household members can bring their own chat history (ChatGPT and Claude exports, other companion apps) into their own space; it never reaches anyone else's."
-    },
-    {
-     "id": "3-70-0-shorter-pauses-on-a-group",
-     "kind": "new",
-     "text": "Shorter pauses on a group call: the next companion gets her answer ready while the one before is still talking, so she starts as soon as the other stops.",
-     "try": [
-      "room-video"
-     ]
-    },
-    {
-     "id": "3-70-0-video-call-with-a-group",
-     "kind": "new",
-     "text": "Video call with a group chat: every companion's face on the call screen, whoever is talking lit up, each face following what she says.",
-     "try": [
-      "room-video"
-     ]
-    },
-    {
-     "id": "3-70-0-send-a-voice-note-to",
-     "kind": "new",
-     "text": "Send a voice note to a Telegram group linked to a group chat and the companions answer with voice notes, each in her own voice (where voice notes are on for that bot)."
     }
    ]
   }

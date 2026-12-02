@@ -40,6 +40,12 @@ image keep working.
 | The model providers you connect (Ollama, OpenAI, Anthropic, xAI, OpenRouter, …) | Her thinking, voice and pictures | Each provider's own terms. Subscription sign-ins are used only where the provider allows it |
 | Telegram, Discord, Google (Gmail, Calendar), GitHub, Home Assistant, Apple Push | Only when you connect them | Each service's own terms |
 
+## Copied into this repository (web/vendor)
+
+| Piece | Used for | Where | License |
+|---|---|---|---|
+| [Mermaid](https://github.com/mermaid-js/mermaid) 12.3.0 (its own browser build) | Drawing diagrams in the chat and the Library (T207, docs/DIAGRAMS.md); loaded only when a diagram is shown | `web/vendor/mermaid/` (copied by `scripts/build-mermaid-vendor.mjs`, licence next to it) | MIT |
+
 ## Data in this repository
 
 - `src/photo-places.ts` (photo library place names, V4.1): city names and positions from

@@ -28,8 +28,8 @@ export const EVERYTHING = 0;
 export const VIRTUAL_COLUMN: Record<Exclude<ColumnRole, 'other'>, number> = { todo: -1, doing: -2, waiting: -3, done: -4 };
 const STEP = 1024;
 
-export type Who = string; // me | sara | helper:<id> | peer:<id> | webhook:<id> | member:<id>
-export type ActivityWhat = 'created' | 'moved' | 'edited' | 'assigned' | 'started' | 'asked' | 'answered' | 'receipt' | 'done' | 'failed' | 'comment';
+export type Who = string; // me | sara | helper:<id> | peer:<id> | webhook:<id> | member:<id> | sync:<service> (T207 to-do sync)
+export type ActivityWhat = 'created' | 'moved' | 'edited' | 'assigned' | 'started' | 'asked' | 'answered' | 'receipt' | 'done' | 'failed' | 'comment' | 'synced';
 
 export interface Board {
   id: number;

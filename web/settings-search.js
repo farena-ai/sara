@@ -50,7 +50,7 @@ export const SETTINGS_KEYWORDS = {
   'co-pickup': ['continue', 'pick up', 'pickup', 'other app', 'carry on', 'switch apps'],
   'ab-store': ['store', 'sara store', 'add-on store', 'addon store', 'shop', 'get more', 'add-ons', 'addons', 'takedown', 'pulled', 'submit yours', 'my add-ons', 'tool servers', 'marketplace'],
   'ab-library': ['documents', 'document', 'pdf', 'files she knows', 'knowledge'],
-  'ab-projects': ['projects', 'project', 'workspace', 'workspaces', 'repository'],
+  'ab-projects': ['projects', 'project', 'workspace', 'workspaces', 'repository', 'dev log', 'standup', 'stand-up', 'project time'],
   'ab-skills': ['recipes', 'skill', 'skills', 'learned skills'],
   'ab-plugins': ['plugin', 'plugins', 'sdk', 'comes with sara'],
   'ab-mcp': ['mcp', 'tool server', 'tool servers', 'model context protocol'],

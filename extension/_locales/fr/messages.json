@@ -238,5 +238,17 @@
  },
  "teachSecret": {
   "message": "« $1 » : tu le tapes toi-même (pas enregistré)"
+ },
+ "laterPage": {
+  "message": "Lire plus tard"
+ },
+ "menuLater": {
+  "message": "Lire cette page plus tard"
+ },
+ "laterSaved": {
+  "message": "Gardé dans Lire plus tard ($1). Sara va la lire et écrire un court résumé."
+ },
+ "openLater": {
+  "message": "Ouvrir Lire plus tard"
  }
 }

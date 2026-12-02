@@ -38,6 +38,8 @@ export const ICONS = {
   back: '<path d="M19 12H5.5M11 5.5L4.5 12l6.5 6.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   pin: '<path d="M9 3.5h6l-1 5.5 4 4H6l4-4-1-5.5zM12 13v7.5"/>',
+  // T207: the Board (three columns of cards).
+  board: '<rect x="3.5" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="11" rx="1.5"/><rect x="15.5" y="4" width="5" height="7" rx="1.5"/>',
   switch: '<path d="M4 8h14.5M15 4.5L18.5 8 15 11.5M20 16H5.5M9 12.5L5.5 16 9 19.5"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2"/>',
   server: '<rect x="3.5" y="4" width="17" height="6.5" rx="2"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="2"/><path d="M7 7.25h.01M7 16.75h.01M11 7.25h6M11 16.75h6"/>',

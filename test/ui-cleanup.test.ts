@@ -143,7 +143,7 @@ test('sidebar: every place keeps its button id, More holds the rest, her and Set
   const navM = await navModule();
   assert.deepEqual(dests, navM.DESTS, 'nav.js lists every place in the page');
   // V3 (docs/ops/V3_DESIGN.md §2): Add-ons became a place, pinned on new devices.
-  assert.deepEqual(navM.DEFAULT_PINS, ['today', 'planner', 'calendar', 'library', 'addons', 'moments']);
+  assert.deepEqual(navM.DEFAULT_PINS, ['today', 'planner', 'calendar', 'board', 'library', 'addons', 'moments']);
   // The More button says what it does; icon-only buttons have names.
   assert.match(html, /id="side-more"[^>]*aria-expanded="false"[^>]*aria-controls="side-more-menu"/);
   assert.match(html, /id="open-help"[^>]*aria-label="Help"/);
@@ -156,7 +156,7 @@ test('sidebar: every place keeps its button id, More holds the rest, her and Set
 
 test('settings: groups and order cover every page; page ids unchanged', async () => {
   const pages = [...html.matchAll(/class="settings-page[^"]*" data-page="([\w-]+)" data-group="([^"]+)"/g)].map((m) => ({ page: m[1], group: m[2] }));
-  assert.equal(pages.length, 87); // T130 adds Tickers; T89 adds Tailscale (a tile of Apps and services); V5.1 adds Action timeline (a section of Reports); V2.6 adds Car and house upkeep (a section of My details); R4 adds iPhone Shortcuts; N6 adds What Sara knows; N4 adds My details; N2 adds Automations; N1 adds How she did; E1 adds Data sources; E6 adds Business details; M1 adds Email and calendar; C14 adds Spotify; EC26 adds At work; EC25 adds Trust report; EC17 adds Retention and legal hold; EC7 adds Microsoft Teams; EC1 adds Slack; R1A adds Session continuity; Q4 Operations and Q3 Recovery remain accounted for below; V1 adds Appearance; EC4/EC5 add Audit trail and Policy; EC11/EC15 add Shared links and Usage reports.
+  assert.equal(pages.length, 93); // T207 C adds Your day (a page of You); T207 B adds Shipping code (a section of Coding projects); T207 adds Todoist, Notion, Obsidian and Linear (tiles of Apps and services); T130 adds Tickers; T89 adds Tailscale (a tile of Apps and services); V5.1 adds Action timeline (a section of Reports); V2.6 adds Car and house upkeep (a section of My details); R4 adds iPhone Shortcuts; N6 adds What Sara knows; N4 adds My details; N2 adds Automations; N1 adds How she did; E1 adds Data sources; E6 adds Business details; M1 adds Email and calendar; C14 adds Spotify; EC26 adds At work; EC25 adds Trust report; EC17 adds Retention and legal hold; EC7 adds Microsoft Teams; EC1 adds Slack; R1A adds Session continuity; Q4 Operations and Q3 Recovery remain accounted for below; V1 adds Appearance; EC4/EC5 add Audit trail and Policy; EC11/EC15 add Shared links and Usage reports.
   // SETTINGS3: the chat apps are back in Connections (tiles of Apps and services); Data & health became Privacy & system.
   assert.deepEqual(pages.filter(p => p.page === 'co-continuity'), [{ page: 'co-continuity', group: 'Connections' }]);
   assert.deepEqual(pages.filter(p => p.page === 'dh-operations'), [{ page: 'dh-operations', group: 'Privacy & system' }]);

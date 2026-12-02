@@ -1,7 +1,7 @@
 // Safe Markdown for chat replies. parse() turns text into a small tree; toDom() builds real DOM
 // nodes from it with textContent only, so model output can never inject HTML or scripts.
 // Supported: paragraphs, line breaks, # headings, - / * / 1. lists (one nesting level by indent),
-// > quotes, ``` code fences (language label), --- rules, `code`, **bold**, *italic* / _italic_,
+// > quotes, ``` code fences (language label; ```mermaid ones are drawn by web/diagrams.js), --- rules, `code`, **bold**, *italic* / _italic_,
 // ~~strike~~, [links](https://…) and bare https:// links, and | pipe | tables | (V1: a header row,
 // a --- separator row, optional :--: alignment). Anything else stays plain text.
 
@@ -372,6 +372,8 @@ function node(n, doc, opts) {
       }
       const wrap = doc.createElement('div');
       wrap.className = 'code-block';
+      // T207 item 8: a finished ```mermaid block is drawn as a diagram (web/diagrams.js).
+      if (!n.open && String(n.lang).toLowerCase() === 'mermaid') wrap.setAttribute?.('data-mermaid', '1');
       const head = doc.createElement('div');
       head.className = 'code-head';
       const lang = doc.createElement('span');

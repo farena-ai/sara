@@ -238,5 +238,17 @@
  },
  "teachSecret": {
   "message": "“$1”: you type this yourself (not recorded)"
+ },
+ "laterPage": {
+  "message": "Read later"
+ },
+ "menuLater": {
+  "message": "Read this page later"
+ },
+ "laterSaved": {
+  "message": "Kept in Read later ($1). Sara will read it and write a short summary."
+ },
+ "openLater": {
+  "message": "Open Read later"
  }
 }

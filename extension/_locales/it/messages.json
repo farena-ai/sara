@@ -238,5 +238,17 @@
  },
  "teachSecret": {
   "message": "«$1»: lo scrivi tu (non registrato)"
+ },
+ "laterPage": {
+  "message": "Leggi dopo"
+ },
+ "menuLater": {
+  "message": "Leggi questa pagina dopo"
+ },
+ "laterSaved": {
+  "message": "Salvato in Leggi dopo ($1). Sara lo leggerà e scriverà un breve riassunto."
+ },
+ "openLater": {
+  "message": "Apri Leggi dopo"
  }
 }

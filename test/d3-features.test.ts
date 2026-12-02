@@ -19,6 +19,7 @@ import { NEXT, type RouteCtx } from '../src/routes/context.ts';
 import { createSaraServer } from '../src/server.ts';
 import { SettingsStore, type Settings } from '../src/settings.ts';
 import { createReadingPointTool } from '../src/tools/reading-point.ts';
+import { createShippingTools } from '../src/shipping/tools.ts';
 import { makeApp, ROOT, tempDir, type TestApp } from './helpers.ts';
 import { navModule } from './web-nav.ts';
 
@@ -26,13 +27,13 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const web = async (f: string): Promise<Any> => import(pathToFileURL(join(ROOT, 'web', f)).href);
 
 // ---- The lists as they were written out by hand in 3.57.0 ----
-const OLD_VIEW_TITLES = { chat: 'Chat', today: 'Today', planner: 'Planner', calendar: 'Calendar', 'planner-reminders': 'Planner → Reminders', 'planner-repeats': 'Planner → Repeats', 'planner-routines': 'Planner → Routines', memory: 'Memory', library: 'Library', scrapbook: 'Scrapbook', moments: 'Our moments', story: 'Your story', team: 'Team', findings: 'Findings', evals: 'Evals' };
+const OLD_VIEW_TITLES = { chat: 'Chat', today: 'Today', planner: 'Planner', calendar: 'Calendar', board: 'Board', /* T207 */ create: 'Create', 'planner-reminders': 'Planner → Reminders', 'planner-repeats': 'Planner → Repeats', 'planner-routines': 'Planner → Routines', memory: 'Memory', library: 'Library', /* T207 */ later: 'Read later', scrapbook: 'Scrapbook', moments: 'Our moments', story: 'Your story', team: 'Team', findings: 'Findings', evals: 'Evals', /* T207 */ habits: 'Habits' };
 const OLD_COMPANION_KEYS = ['persona', 'voice', 'adultMode', 'memory', 'proactive', 'calls', 'briefing', 'weeklyReview', 'leaveBy', 'disclosureAcceptedAt', 'photos', 'wardrobe', 'faceLock', 'companionModel', 'story', 'moments', 'presence', 'skillLearning', 'plugins', 'agenda', 'usePath', 'companion', 'workProfile', 'appearance', 'exclusivity', 'aliveAuto', 'discord', 'telegram', 'chats', 'ownProviders', 'home', 'phoneCalls', /* T119 */ 'ntfy', 'tickers'];
 const OLD_INHERIT_KEYS = ['routes', 'defaultModel', 'defaultProviderId', 'defaultFallbacks', 'autoJobs', 'fallbackAfterSec', 'modelAutoSwitch', 'thinking', 'lookFirst', 'precise', 'toolPermissions', 'mcpPolicy', /* T131 */ 'quotaMeters', /* T134 */ 'quotaHidden'];
 const OLD_OWNER_SETTINGS = ['providers', 'prices', 'mcpServers', 'search', 'offsite', 'backup', 'discord', 'telegram', 'chats', 'home', 'githubWatch', 'helpers', 'teamLimits', 'jobBudget', 'turnBudgets', 'longRuns', 'sandboxGate', 'securityPass', 'threatModel', 'redteam', 'computerUse', 'evalSchedule', 'shellNetwork', 'isolation', 'egress', 'modelLists', 'modelAutoSwitch', 'safetyClassifier', 'claimJudge', 'toolPermissions', 'mcpPolicy', 'alexa', 'presence', 'libraryLimits', 'plugins', 'a2a', 'hooks', 'safetyCheck', 'lean', 'store', 'wakeServer'];
-const OLD_DESTS = ['today', 'planner', 'calendar', 'errands', 'goals', 'trips', 'money', 'bizpack', 'health', 'family', 'msgs', 'memory', 'library', 'scrapbook', 'moments', 'story', 'team', 'findings', 'evals', 'addons'];
-const OLD_DEFAULT_PINS = ['today', 'planner', 'calendar', 'library', 'addons', 'moments'];
-const OLD_VIEW_HOWTO = { today: '#today .td-hero', planner: '#planner', calendar: '#calendar .cal-foot', 'planner-reminders': '#planner .tab-panel[data-panel="reminders"]', 'planner-repeats': '#planner .tab-panel[data-panel="repeats"]', 'planner-routines': '#planner .tab-panel[data-panel="routines"]', memory: '#memory', library: '#lib-home', scrapbook: '#scrapbook', moments: '#moments', story: '#story', team: '#team', findings: '#findings', evals: '#evals' };
+const OLD_DESTS = ['today', 'planner', 'calendar', 'board', /* T207 */ 'create', 'errands', 'goals', /* T207 */ 'habits', 'trips', 'money', 'bizpack', 'health', 'family', 'msgs', 'memory', 'library', /* T207 */ 'later', 'scrapbook', 'moments', 'story', 'team', 'findings', 'evals', 'addons'];
+const OLD_DEFAULT_PINS = ['today', 'planner', 'calendar', 'board', 'library', 'addons', 'moments'];
+const OLD_VIEW_HOWTO = { today: '#today .td-hero', planner: '#planner', calendar: '#calendar .cal-foot', 'planner-reminders': '#planner .tab-panel[data-panel="reminders"]', 'planner-repeats': '#planner .tab-panel[data-panel="repeats"]', 'planner-routines': '#planner .tab-panel[data-panel="routines"]', memory: '#memory', library: '#lib-home', /* T207 */ later: '#later', scrapbook: '#scrapbook', moments: '#moments', story: '#story', team: '#team', findings: '#findings', evals: '#evals', /* T207 */ habits: '#habits', /* T207: after the Board, which has none, so last */ create: '#create .cr-foot' };
 const OLD_TAILSCALE_WORDS = ['tailscale', 'tailnet', 'away from home', 'use on my phone outside', 'outside the house', 'from anywhere', 'remote access', 'magicdns', 'vpn', 'her own address'];
 
 test('D3.1 the guide index, companion keys and owner settings read from the registry are the old lists', () => {
@@ -57,9 +58,9 @@ test('D3.2 the web lists made from web/features.js are the old ones; web/feature
   assert.equal(services.tileMark('co-tailscale', 'Tailscale'), 'Ts');
   assert.equal(services.tileMark('co-spotify', 'Spotify'), 'Sp', 'the other tiles keep theirs');
   const f = await web('features.js');
-  assert.deepEqual(f.viewMap('key'), { calendar: 'Alt+C' }, 'Ctrl K shows Alt+C for the Calendar');
-  assert.deepEqual(f.viewMap('icon'), { calendar: 'calendar' });
-  assert.deepEqual(f.viewMap('dialog'), { calendar: 'calendar' });
+  assert.deepEqual(f.viewMap('key'), { calendar: 'Alt+C', board: 'Alt+K' }, 'Ctrl K shows Alt+C for the Calendar, Alt+K for the Board');
+  assert.deepEqual(f.viewMap('icon'), { calendar: 'calendar', board: 'board', habits: 'target', later: 'book', create: 'sparkle' });
+  assert.deepEqual(f.viewMap('dialog'), { calendar: 'calendar', board: 'planner', habits: 'habits', later: 'later', create: 'create' });
   const { ICONS } = await web('icons.js');
   for (const v of f.FEATURE_VIEWS) if (v.icon) assert.ok(v.icon in ICONS, `${v.id}: icon ${v.icon} is in web/icons.js`);
   const onDisk = readFileSync(join(ROOT, 'web', 'features.js'), 'utf8').replace(/\r\n/g, '\n');
@@ -135,7 +136,7 @@ test('D3.7 feature routes: each family goes to its own route file, made once wit
   assert.deepEqual(seen, [['fake'], ['fake2', 'x']]);
   // The real registry: every family belongs to one feature only.
   const fams = FEATURES.flatMap((f) => f.routes?.families ?? []);
-  assert.deepEqual([...fams].sort(), ['calendar', 'ntfy', 'quota', 'read-together', 'tailscale', 'tickers']);
+  assert.deepEqual([...fams].sort(), ['batches', 'calendar', 'creations', 'creative', 'day', 'day-recall', 'devlog', 'habits', 'later', 'next', 'ntfy', 'project-home', 'project-templates', 'quota', 'read-together', 'shipping', 'tailscale', 'thinking', 'tickers', 'todo-sync', 'week-plan', 'writing-projects']);
   assert.equal(new Set(fams).size, fams.length);
 });
 
@@ -170,8 +171,11 @@ test('D3.8 through the server: the moved routes answer as before; an unknown fam
 });
 
 test('D3.9 the tools a feature lists are real tool names', () => {
-  assert.deepEqual(featureTools().sort(), ['calendar_update', 'reading_point']);
+  // T207: the new features' tools.
+  assert.deepEqual(featureTools().sort(), ['calendar_update', 'capture', 'code_diagram', 'creative_project', 'day_recall', 'dev_log', 'do_not_disturb', 'find_creations', 'focus', 'habit_add', 'habit_check', 'habit_list', 'later_list', 'later_mark', 'later_save', 'make_another', 'overnight_batch', 'plan_my_day', 'project_from_mine', 'project_home', 'reading_point', 'ship_check_packages', 'ship_ci_watch', 'ship_deploy', 'ship_release', 'ship_release_draft', 'ship_status', 'ship_update_packages', 'ship_watch_url', 'thinking_board', 'todo_sync', 'week_plan', 'whats_next', 'wrap_up', 'writing_project']);
   assert.equal(createReadingPointTool(() => undefined).spec.name, 'reading_point');
+  // T207 B: the shipping tools the feature lists are the ones it makes.
+  assert.deepEqual(createShippingTools(() => undefined as never).map((t) => t.spec.name).sort(), featureTools().filter((n) => n.startsWith('ship_')).sort());
 });
 
 test('D3.10 insertAfter keeps order, places after the named entry, puts an unknown one last and never twice', () => {

@@ -27,6 +27,8 @@ export interface ApnsPayload {
   /** Page to open, e.g. "/#c=<conversation id>". */
   url: string;
   tag?: string;
+  /** T207 C: no sound (an approval while do not disturb is on). */
+  silent?: boolean;
 }
 
 const SCHEMA = `
@@ -179,7 +181,7 @@ export class ApnsSender {
     if (!k || !devices.length) return out;
     // A message in a conversation gets the Reply action (category SARA_REPLY in the app).
     const conversationId = /#c=([\w-]+)/.exec(p.url)?.[1];
-    const payload = { aps: { alert: { title: p.title, body: p.body }, sound: 'default', 'thread-id': 'sara', 'mutable-content': 1, ...(conversationId ? { category: 'SARA_REPLY' } : {}) }, url: p.url, ...(conversationId ? { conversationId } : {}) };
+    const payload = { aps: { alert: { title: p.title, body: p.body }, ...(p.silent ? {} : { sound: 'default' }), 'thread-id': 'sara', 'mutable-content': 1, ...(conversationId ? { category: 'SARA_REPLY' } : {}) }, url: p.url, ...(conversationId ? { conversationId } : {}) };
     const profiles = this.#profiles();
     const auth = `bearer ${this.#token(k)}`;
     await Promise.all(

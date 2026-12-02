@@ -69,7 +69,7 @@ Each feature has one file, `src/features/<name>.ts`, exporting a typed `Feature`
 | `pages: [{ id, mark, keywords }]` | through `web/features.js`: `web/settings-services.js` `MARK`, `web/settings-search.js` `SETTINGS_KEYWORDS` | the literal entries |
 | `tools` | listed only (the tools are made where the companion's tools are built); a test checks they are real | — |
 
-On the registry now: Calendar (T95), Tailscale (T89), Read together (F7), Look first (T53, a setting
+On the registry now: Calendar (T95), To-do sync (T207, routes, four Settings pages and a tool), Tailscale (T89), Read together (F7), Look first (T53, a setting
 followed by other companions) and Let Grok search the web itself (F12, a setting). Everything else
 still uses the hand-written lists, which stay the base the registry adds to.
 

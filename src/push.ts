@@ -39,6 +39,8 @@ export interface PushPayload {
   companion?: string;
   /** R4: the installed web app's badge number (approvals and inbox cards waiting; 0 clears it). */
   badge?: number;
+  /** T207 C: shown without a sound or buzz (an approval while do not disturb is on). */
+  silent?: boolean;
 }
 
 const SCHEMA = `
@@ -262,8 +264,24 @@ export class PushService {
   /** T119: each note also goes to her own push-only channels (main.ts: ntfy, routed by the chat's companion). */
   onNote?: (title: string, text: string, conversationId: string) => void;
 
+  /**
+   * T207 C (item 26): do not disturb (set by main.ts, src/day-flow/dnd.ts). 'hold': kept for the summary
+   * when it ends, not sent; 'silent': sent without a sound (approvals are never held); 'send': as usual.
+   */
+  hold?: (n: { kind: string; title: string; text: string; conversationId: string; tag: string }) => 'send' | 'hold' | 'silent';
+
+  #holdFor(kind: string, title: string, text: string, conversationId: string, tag: string): 'send' | 'hold' | 'silent' {
+    try {
+      return this.hold?.({ kind, title, text, conversationId, tag }) ?? 'send';
+    } catch {
+      return 'send';
+    }
+  }
+
   /** A note for the owner (approval needed, long job done); text only if previews are on. */
   async notifyOwner(title: string, text: string, conversationId: string, tag: string, act?: ActItem): Promise<void> {
+    const held = this.#holdFor('note', title, text, conversationId, tag);
+    if (held === 'hold') return;
     try {
       this.onNote?.(title, text, conversationId);
     } catch {
@@ -274,7 +292,7 @@ export class PushService {
     // A title written for Sara ("She learned something new") names a renamed companion; the body may
     // quote the owner or her, so it is left as it is.
     const who = this.who?.();
-    await this.sendAll({ title: withBrand(who ? (appLanguage(this.#settings.get()) === 'en' ? personalize(title, who) : swapName(title, who.name)) : title), body, url: `/#c=${conversationId}`, tag, ...this.actFields(act) });
+    await this.sendAll({ title: withBrand(who ? (appLanguage(this.#settings.get()) === 'en' ? personalize(title, who) : swapName(title, who.name)) : title), body, url: `/#c=${conversationId}`, tag, ...this.actFields(act), ...(held === 'silent' ? { silent: true } : {}) });
   }
 
   /** N5b: the buttons and token for one notification (nothing when there's nothing to do from it). */
@@ -294,11 +312,14 @@ export class PushService {
       // Phase 26: she's calling. Where Sara isn't open, a notification; opening it shows the call.
       if (ev.ring.state !== 'ringing') return;
       const reason = redact(ev.ring.reason).replace(/\s+/g, ' ').trim();
+      if (this.#holdFor('ring', this.#tr('{name} is calling', { name: persona }), reason, ev.ring.conversationId, 'ring') === 'hold') return;
       await this.sendAll({ title: `📞 ${this.#tr('{name} is calling', { name: persona })}`, body: this.settings.preview ? reason.slice(0, 180) : this.#tr('Open the app to answer.'), url: `/#c=${ev.ring.conversationId}`, tag: 'ring' });
       return;
     }
     if (ev.type !== 'message' || ev.message.role === 'notice' || isPartner(ev.conversationId)) return;
     const text = redact(ev.message.content).replace(/\s+/g, ' ').trim();
+    // T207 C: do not disturb holds her messages and reminders for the summary when it ends.
+    if (this.#holdFor(ev.reason === 'reminder' ? 'reminder' : 'message', ev.reason === 'reminder' ? this.#tr('You have a reminder.') : persona, text, ev.conversationId, `c${ev.message.id}`) === 'hold') return;
     const body = this.settings.preview ? (text.length > 180 ? `${text.slice(0, 177)}…` : text) : ev.reason === 'reminder' ? this.#tr('You have a reminder.') : this.#tr('{name} sent you a message.', { name: persona });
     // N5b: a reminder can be snoozed for an hour; her messages can be answered from the notification.
     const rid = (ev.message.meta?.reminder as { id?: number } | undefined)?.id;

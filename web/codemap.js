@@ -41,9 +41,11 @@ export function initProjectMap(ws) {
   $('#pm-refresh').addEventListener('click', () => void load(true));
 }
 
-/** The project page opened (again): back to Overview; the Map tab only with a workspace. */
+/** The project page opened (again): T207: its Home with a workspace, else Overview; the Map tab only with a workspace. */
 export function resetProjectMap(ws) {
   $('#pp-map-tab').hidden = !ws;
+  const homeTab = $('#pp-home-tab');
+  if (homeTab) homeTab.hidden = !ws || document.body.classList.contains('member') || document.body.classList.contains('demo');
   const workTab = $('#pp-work-tab');
   if (workTab) workTab.hidden = !ws || document.body.classList.contains('member') || document.body.classList.contains('demo');
   if (cur.ws !== ws) {
@@ -51,7 +53,7 @@ export function resetProjectMap(ws) {
     $('#pm-results').hidden = true;
     $('#pm-q').value = '';
   }
-  selectTab('overview');
+  selectTab(homeTab && !homeTab.hidden ? 'home' : 'overview');
 }
 
 function selectTab(name) {
@@ -60,6 +62,8 @@ function selectTab(name) {
     b.setAttribute('aria-selected', String(b.dataset.ppTab === name));
   }
   $('#pp-overview').hidden = name !== 'overview';
+  const home = $('#pp-home');
+  if (home) home.hidden = name !== 'home';
   $('#pp-map').hidden = name !== 'map';
   // C13: the Workspace tab (web/workspace-view.js) loads when shown.
   const work = $('#pp-work');

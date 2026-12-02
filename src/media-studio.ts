@@ -29,6 +29,7 @@ import { en } from './i18n.ts';
 import { ToolError } from './tools/types.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 import { BRAND } from './identity.ts';
+import { creationsFor } from './creating/creations.ts';
 
 export type EditOp = 'inpaint' | 'outpaint' | 'upscale' | 'background' | 'restyle';
 export const EDIT_OPS: readonly EditOp[] = ['inpaint', 'outpaint', 'upscale', 'background', 'restyle'];
@@ -362,6 +363,8 @@ export interface MediaJob {
   libraryId?: number;
   error?: string;
   prompt?: string;
+  /** T207: the seed it was made with (Everything she made). */
+  seed?: number;
   startedAt: string;
   endedAt?: string;
 }
@@ -614,7 +617,11 @@ export class MediaStudio {
     const sleep = this.#deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
     const io: RunIO = {
       run,
-      seed: () => Math.floor((this.#deps.random ?? Math.random)() * 2 ** 32),
+      seed: () => {
+        const seed = Math.floor((this.#deps.random ?? Math.random)() * 2 ** 32);
+        j.seed = seed;
+        return seed;
+      },
       upload: async (bytes, ext) => {
         mkdirSync(tmp, { recursive: true, mode: 0o700 });
         const name = `sara-${randomBytes(6).toString('hex')}.${ext}`;
@@ -722,6 +729,12 @@ export class MediaStudio {
     if (j.sourceId) {
       const row = this.#db.prepare('SELECT family FROM media_versions WHERE library_id = ? ORDER BY id DESC LIMIT 1').get(j.sourceId) as { family: number } | undefined;
       this.#db.prepare('INSERT INTO media_versions (family, library_id, parent_id, op, note, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(row?.family ?? j.sourceId, doc.id, j.sourceId, j.op, (j.prompt ?? '').slice(0, 300), this.#app.now().toISOString());
+    }
+    // T207: every result is listed in Everything she made, with what it takes to make it again.
+    try {
+      creationsFor(this.#app).record({ kind: isVideo ? 'video' : 'picture', source: 'media', engine: 'comfyui', model: j.op, prompt: j.prompt ?? '', seed: j.seed === undefined ? null : String(j.seed), ref: `library:${doc.id}`, title: base, params: { op: j.op, ...(j.sourceId ? { sourceId: j.sourceId } : {}) } });
+    } catch {
+      /* the list is a convenience */
     }
     this.#app.libraryNudge?.();
     return doc.id;

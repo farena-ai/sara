@@ -13,6 +13,7 @@ import { clip, ToolError } from './tools/types.ts';
 import { workspaceDir, workspacesBase } from './tools/workspace.ts';
 import type { TeamTask } from './team.ts';
 import { worktreeRel } from './worktrees.ts';
+import { projectCiRepos } from './shipping/ci.ts';
 
 export interface GitHubWatch {
   repos: string[];
@@ -143,7 +144,9 @@ export async function checkCi(app: AppContext): Promise<string[]> {
   const seen = { ...(w.ciSeen ?? {}) };
   const failing = { ...(w.ciFailing ?? {}) };
   const said: string[] = [];
-  for (const repo of w.ciRepos ?? []) {
+  // T207 B: a repository a project watches (src/shipping/ci.ts) is that watch's to tell about.
+  const byProject = projectCiRepos(app);
+  for (const repo of (w.ciRepos ?? []).filter((r) => !byProject.has(r.toLowerCase()))) {
     const branch = w.ciBranch?.[repo] || 'main';
     let runs: { id: number; name: string; conclusion: string | null; html_url: string; run_number: number }[];
     try {

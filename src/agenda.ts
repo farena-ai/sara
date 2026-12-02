@@ -16,6 +16,7 @@ import { bondContext, historyFrom, type AppContext } from './chat.ts';
 import { appLanguage, en, languageLine, talkLanguage } from './i18n.ts';
 import { describeInner } from './inner.ts';
 import { dayNote, dayShiftMin, dayWordTimes, followUpMinute, sleepQuietHours } from './my-day.ts';
+import { dndOn } from './day-flow/dnd.ts';
 import { awayLine, CONFLICT } from './bond.ts';
 import { complete, targetConversation, threadsNote } from './life.ts';
 import { selectMemories } from './memory.ts';
@@ -1219,6 +1220,8 @@ export class Agenda {
     const tz = app.settings.get().timeZone;
     const sh = this.#shared();
     if (this.#quiet(zonedParts(now, tz).h)) return 'quiet hours';
+    // T207 C: do not disturb holds her planned messages too.
+    if (dndOn(app, now)) return 'do not disturb';
     if (this.#sentToday() >= sh.maxPerDay) return 'daily limit';
     const lastOwner = app.store.lastOwnerMessageAt();
     if (!lastOwner) return 'never talked';

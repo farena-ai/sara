@@ -542,6 +542,9 @@
   "Her own hearing and voice on this server stay in memory after you talk, so she answers about a second sooner. Off loads them for every sentence and frees the memory.": [
    "sie"
   ],
+  "Her own model writes a short summary on top of the facts. This is one small model call each time, on her background model. The facts stay below as they are.": [
+   "sie"
+  ],
   "Her own ongoing things (a book, a hobby, a little project). They move on a little each week. Some get finished and new ones begin; ones you add are kept.": [
    "sie"
   ],
@@ -1845,6 +1848,9 @@
   "The one line to paste in a terminal on the server (it adds her public key):": [
    "elle"
   ],
+  "The one thing to do next on this project. She suggests one when she works here; write your own any time and she sees it. Leave it empty and Save to clear it.": [
+   "seule"
+  ],
   "The test page is open in Sara’s browser on {name}. It should say All checks passed.": [
    "elle"
   ],
@@ -2073,6 +2079,9 @@
   ],
   "Her old settings arrive as cards you decide one by one with <strong>Confirm</strong> or <strong>Skip</strong>: model providers matched to {brand}'s own list (pick another from the list if the match is wrong), her voice, your time zone. Keys never move: a confirmed provider arrives with an empty key and the report tells you where to paste yours.": [
    "lista"
+  ],
+  "Her own model writes a short summary on top of the facts. This is one small model call each time, on her background model. The facts stay below as they are.": [
+   "llamada"
   ],
   "Her phrase doesn’t wake her during your quiet hours (Settings → Calls from her), on every device. Pressing Talk still works. Off by default.": [
    "despierta"
@@ -2576,6 +2585,9 @@
   "Her login key, made when you pressed Log her in (her password isn't kept). Kept encrypted in Sara's vault.": [
    "criada"
   ],
+  "Her own model writes a short summary on top of the facts. This is one small model call each time, on her background model. The facts stay below as they are.": [
+   "chamada"
+  ],
   "Her picture stays; Make a new look below changes it.": [
    "ela"
   ],
@@ -2934,6 +2946,9 @@
   ],
   "Her map of this workspace: every source file with its functions, classes and imports. It updates by itself when she changes files or a job finishes. She uses the same map with her code tools.": [
    "stessa"
+  ],
+  "Her own model writes a short summary on top of the facts. This is one small model call each time, on her background model. The facts stay below as they are.": [
+   "chiamata"
   ],
   "Her phrase doesn’t wake her during your quiet hours (Settings → Calls from her), on every device. Pressing Talk still works. Off by default.": [
    "sveglia"

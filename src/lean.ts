@@ -127,7 +127,7 @@ const PREFIX_FAMILIES: [RegExp, string, string][] = [
   [/^shell$/, 'shell', 'commands'],
   [/^(web_fetch|web_search|research_start)$/, 'web', 'web'],
   [/^records_report$/, 'records', 'public records'],
-  [/^(todo|note|remind|tasks|add_task|list_tasks|complete_task|update_task|delete_task|add_note|list_notes|read_note|update_note|delete_note)$/, 'planner', 'reminders and notes'],
+  [/^(todo|note|remind|tasks|add_task|list_tasks|complete_task|update_task|delete_task|add_note|list_notes|read_note|update_note|delete_note|todo_sync)$/, 'planner', 'reminders and notes'],
   [/^(recall|search_memory|remember_fact|list_facts|scrapbook|moments|session_context|session_handoff|scene_canon)$/, 'memory', 'memory'],
   [/^ssh_/, 'ssh', 'SSH servers'],
   [/^code_/, 'code', 'code map'],
@@ -139,6 +139,8 @@ const PREFIX_FAMILIES: [RegExp, string, string][] = [
   [/^shared_project_read$/, 'sharedproj', 'shared projects'],
   // V2.10: find a time with a linked friend (busy blocks only cross).
   [/^friend_time$/, 'friendtime', 'finding a time with a friend'],
+  // T207 C: Your day (capture, focus blocks, do not disturb, plan my day, the evening wrap-up).
+  [/^(capture|focus|do_not_disturb|plan_my_day|wrap_up)$/, 'yourday', 'your day: capture, focus, do not disturb'],
   // LINKAWARE: who is linked and who wrote (names, counts, times; never what).
   [/^linked_friends$/, 'linkedfriends', 'linked friends in Messages'],
   // ROADMAP_T: self-repair (check yourself, fix what is broken, learn to do something).
@@ -164,6 +166,8 @@ const PREFIX_FAMILIES: [RegExp, string, string][] = [
   [/^(board_|card_)/, 'board', 'board'],
   [/^(gmail_|mail_|calendar_|calendar$)/, 'google', 'Email and calendar'],
   [/^(github_|work_on_issue$)/, 'github', 'GitHub (built-in)'],
+  // T207 B: shipping a project (CI, packages, releases, deploys, uptime checks).
+  [/^ship_/, 'shipping', 'shipping: CI, packages, releases, deploys, uptime'],
   [/^home_/, 'home', 'Home Assistant'],
   [/^(share_photo|take_photo|change_outfit)$/, 'photos', 'photos'],
   [/^tune_personality$/, 'personality', 'personality'],
@@ -190,6 +194,10 @@ const PREFIX_FAMILIES: [RegExp, string, string][] = [
   [/^goal_(create|status|update)$/, 'goals', 'goals over days'],
   // U4.23: the learning coach (docs/LEARNING.md).
   [/^study_(make|list|quiz|answer)$/, 'study', 'study cards and quizzes'],
+  // T207 (D): habits, Read later, any day, what's next, next week's top three.
+  [/^habit_(list|check|add)$/, 'habits', 'habits and streaks'],
+  [/^later_(save|list|mark)$/, 'later', 'read later'],
+  [/^(day_recall|whats_next|week_plan)$/, 'days', 'your days: what happened, what is next, next week'],
   [/^app_(keep|edit|undo|read|list)$/, 'myapps', 'apps she built for you'],
   // D3: live views in chat (docs/design/LIVE_CANVAS.md).
   [/^canvas_(post|update|list)$/, 'canvas', 'live checklists, tables and charts in the chat'],
@@ -311,6 +319,8 @@ export const FAMILY_WORDS: Readonly<Record<string, readonly string[]>> = {
   photos: ['photo', 'selfie', 'picture', 'foto', 'photo de toi', 'bild'],
   repair: ['fix yourself', 'repair yourself', 'is broken', 's broken', 'not working', 'doesnt work', 'doesn t work', 'stopped working', 'check yourself', 'self repair', 'learn to', 'arreglate', 'no funciona', 'esta roto', 'repare toi', 'ne marche pas', 'ne fonctionne pas', 'reparier dich', 'funktioniert nicht', 'ist kaputt', 'conserte se', 'nao funciona', 'esta quebrado', 'aggiustati', 'non funziona', 'e rotto'],
   linkedfriends: ['reach out', 'reached out', 'wrote', 'write me', 'wrote me', 'written me', 'heard from', 'message from', 'messages from', 'messaged me', 'linked with', 'linked sara', 'who is linked', 'escribio', 'me escribio', 'mensaje de', 'mensajes de', 'vinculad', 'ecrit', 'm a ecrit', 'message de', 'messages de', 'lie avec', 'geschrieben', 'nachricht von', 'nachrichten von', 'verknupft', 'escreveu', 'mensagem de', 'mensagens de', 'vinculad', 'scritto', 'messaggio da', 'messaggi da', 'collegat'],
+  // T207 C: Your day, in six languages (folded, no accents).
+  yourday: ['capture', 'capture this', 'for later', 'capture inbox', 'focus', 'focus block', 'pomodoro', 'do not disturb', 'dnd', 'plan my day', 'time block', 'time blocks', 'wrap up', 'wrap-up', 'evening wrap', 'capturar', 'enfoque', 'no molestar', 'planificar mi dia', 'cierre de la tarde', 'capturer', 'concentration', 'ne pas deranger', 'planifier ma journee', 'bilan du soir', 'notieren', 'fokus', 'nicht storen', 'meinen tag planen', 'abendruckblick', 'foco', 'nao perturbe', 'planejar meu dia', 'fechamento da noite', 'cattura', 'concentrazione', 'non disturbare', 'pianifica la mia giornata', 'riepilogo serale'],
   friendtime: ['find a time', 'a time with', 'time to meet', 'when can we meet', 'free busy', 'schedule with', 'buscar un hora', 'buscar una hora', 'cuando podemos', 'encontrar un hueco', 'trouver un moment', 'trouver un creneau', 'un creneau avec', 'termin finden', 'einen termin mit', 'zeit finden', 'encontrar um horario', 'marcar com', 'trovare un orario', 'trovare un momento'],
   sharedproj: ['shared project', 'shared notes', 'shared files', 'shared to do', 'proyecto compartido', 'notas compartidas', 'projet partage', 'notes partagees', 'geteiltes projekt', 'gemeinsames projekt', 'geteilte notizen', 'projeto compartilhado', 'notas compartilhadas', 'progetto condiviso', 'note condivise'],
   support: ['help pass', 'fix pass', 'have sara fix', 'fix it remotely', 'pase de arreglo', 'pass de réparation', 'reparaturpass', 'passe de conserto', 'pass di riparazione', 'whats wrong with', 'what s wrong with', 'look at his sara', 'look at her sara', 'their sara', 'support link', 'pase de ayuda', 'que le pasa a', 'pass d aide', 'qu est ce qui ne va pas', 'hilfepass', 'was stimmt nicht', 'passe de ajuda', 'o que ha de errado', 'pass di aiuto', 'cosa non va'],
@@ -400,6 +410,25 @@ export const FAMILY_WORDS: Readonly<Record<string, readonly string[]>> = {
     'bau mir eine app', 'erstelle eine app', 'eine app', 'meine apps', 'kleine app',
     'faca um app', 'crie um app', 'um aplicativo', 'meus apps', 'meus aplicativos',
     'fammi una app', 'crea un app', 'un applicazione', 'le mie app', 'mie app'],
+  // T207 (D): habits (six languages, folded).
+  habits: ['habit', 'habits', 'streak', 'streaks', 'every day', 'times a week', 'tick off', 'did my', 'i went for', 'meditate', 'meditation', 'workout', 'my walk', 'drink water',
+    'habito', 'habitos', 'racha', 'cada dia', 'veces por semana',
+    'habitude', 'habitudes', 'serie', 'chaque jour', 'fois par semaine',
+    'gewohnheit', 'gewohnheiten', 'serie', 'jeden tag', 'mal pro woche',
+    'habito', 'habitos', 'sequencia', 'todo dia', 'vezes por semana',
+    'abitudine', 'abitudini', 'serie', 'ogni giorno', 'volte a settimana'],
+  later: ['read later', 'for later', 'save this', 'save this link', 'save the link', 'reading list', 'saved links', 'what did i save',
+    'leer despues', 'para despues', 'guarda este enlace', 'lista de lectura',
+    'lire plus tard', 'pour plus tard', 'garde ce lien', 'liste de lecture',
+    'spater lesen', 'fur spater', 'speicher den link', 'leseliste',
+    'ler depois', 'para depois', 'guarda este link', 'lista de leitura',
+    'leggi dopo', 'per dopo', 'salva questo link', 'lista di lettura'],
+  days: ['what did i do', 'what happened', 'last monday', 'last tuesday', 'last wednesday', 'last thursday', 'last friday', 'last saturday', 'last sunday', 'yesterday', 'that day', 'what next', 'what now', 'whats next', 'what should i do', 'next week', 'top three', 'plan my week', 'plan next week',
+    'que hice', 'que paso', 'ayer', 'que sigue', 'que hago ahora', 'la proxima semana', 'semana que viene',
+    'qu ai je fait', 'que s est il passe', 'hier', 'et maintenant', 'la semaine prochaine',
+    'was habe ich', 'was war', 'gestern', 'was jetzt', 'was als nachstes', 'nachste woche',
+    'o que fiz', 'o que aconteceu', 'ontem', 'e agora', 'proxima semana',
+    'cosa ho fatto', 'cosa e successo', 'ieri', 'e adesso', 'cosa faccio', 'prossima settimana'],
   // U4.23 (docs/LEARNING.md): study sets, flashcards and quizzes.
   study: ['study', 'studying', 'flashcards', 'flash cards', 'flashcard', 'quiz me', 'quiz', 'test me', 'revise', 'revision', 'exam', 'study set', 'cards due', 'learn this', 'memorize',
     'estudiar', 'tarjetas', 'examen', 'repasar', 'cuestionario',

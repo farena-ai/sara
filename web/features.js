@@ -15,6 +15,43 @@ export const FEATURE_VIEWS = [
       "append": true,
       "cls": "cal-howto"
     }
+  },
+  {
+    "id": "board",
+    "after": "calendar",
+    "pin": true,
+    "dialog": "planner",
+    "key": "Alt+K",
+    "icon": "board"
+  },
+  {
+    "id": "habits",
+    "after": "goals",
+    "dialog": "habits",
+    "icon": "target",
+    "howto": {
+      "at": "#habits"
+    }
+  },
+  {
+    "id": "later",
+    "after": "library",
+    "dialog": "later",
+    "icon": "book",
+    "howto": {
+      "at": "#later"
+    }
+  },
+  {
+    "id": "create",
+    "after": "board",
+    "dialog": "create",
+    "icon": "sparkle",
+    "howto": {
+      "at": "#create .cr-foot",
+      "append": true,
+      "cls": "cr-howto"
+    }
   }
 ];
 
@@ -49,6 +86,97 @@ export const FEATURE_PAGES = [
       "sports",
       "favorite team",
       "crawl"
+    ]
+  },
+  {
+    "id": "co-todoist",
+    "mark": "Td",
+    "keywords": [
+      "todoist",
+      "to-do sync",
+      "todo sync",
+      "tasks sync",
+      "sync to-dos",
+      "two-way sync"
+    ]
+  },
+  {
+    "id": "co-notion",
+    "mark": "No",
+    "keywords": [
+      "notion",
+      "notion database",
+      "to-do sync",
+      "tasks sync",
+      "sync to-dos"
+    ]
+  },
+  {
+    "id": "co-obsidian",
+    "mark": "Ob",
+    "keywords": [
+      "obsidian",
+      "vault",
+      "markdown tasks",
+      "checkboxes",
+      "to-do sync",
+      "sync to-dos"
+    ]
+  },
+  {
+    "id": "co-linear",
+    "mark": "Li",
+    "keywords": [
+      "linear",
+      "issues",
+      "assigned issues",
+      "to-do sync",
+      "sync to-dos"
+    ]
+  },
+  {
+    "id": "ab-shipping",
+    "keywords": [
+      "ship",
+      "shipping",
+      "ci",
+      "github actions",
+      "build failed",
+      "packages",
+      "dependencies",
+      "outdated",
+      "vulnerable",
+      "npm audit",
+      "release",
+      "version",
+      "changelog",
+      "tag",
+      "deploy",
+      "rollback",
+      "uptime",
+      "monitor",
+      "down",
+      "health check"
+    ]
+  },
+  {
+    "id": "you-day",
+    "keywords": [
+      "your day",
+      "capture",
+      "quick capture",
+      "inbox",
+      "focus",
+      "pomodoro",
+      "timer",
+      "do not disturb",
+      "dnd",
+      "plan my day",
+      "time blocks",
+      "working hours",
+      "wrap-up",
+      "evening",
+      "journal line"
     ]
   }
 ];

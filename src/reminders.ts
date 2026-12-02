@@ -1,6 +1,7 @@
 // Delivers due reminders into chat. Runs every 15 s; late reminders (server was down) are still
 // delivered, marked late. A conversation in the middle of a turn is skipped until the turn ends, so
 // a reminder never lands between a tool call and its result.
+import { dayTick } from './day-flow/tick.ts';
 import { ownChat } from './home-chat.ts';
 import { alertApps, alertPlace } from './destinations.ts';
 import { legacyTick } from './legacy.ts';
@@ -17,6 +18,11 @@ import { SharedProjects, sharedProjectsOf } from './shared-projects.ts';
 import { nudgeTick, reminderMayGo } from './nudges.ts';
 import { herWeekTick } from './her-week.ts';
 import { coachTick } from './health-coach.ts';
+import { devLogTick } from './dev-log.ts';
+import { projectTimeTick } from './project-time.ts';
+import { todoSyncTick } from './todo-sync.ts';
+import { shippingTick } from './shipping/tick.ts';
+import { batchTick } from './creating/batches.ts';
 
 const LATE_MS = 5 * 60_000;
 
@@ -97,6 +103,11 @@ export class ReminderScheduler {
     tickJob('long goals', () => this.#app.longGoals?.due(now));
     // U4.23: one "cards due" reminder a day at the chosen time.
     tickJob('study', () => this.#app.study?.due(now));
+    // T207 (15, 18): the habits check-in (once a day, opt-in) and Read later pages still waiting to be read.
+    // T207 (15, 18): loaded on the first tick; a server that closed its database meanwhile (shutdown) is skipped.
+    const open = () => (this.#app.store.db as { isOpen?: boolean }).isOpen !== false;
+    tickJob('habits', () => import('./habits.ts').then((m) => (open() ? m.habitsFor(this.#app).due(now) : undefined)));
+    tickJob('read later', () => import('./read-later.ts').then((m) => (open() ? m.laterFor(this.#app).due() : undefined)));
     // S4: last contact, waiting replies and promises from mail, calendars and rooms (at most every 30 minutes).
     tickJob('people ties', () => this.#app.peopleTies?.due(now));
     // V2.7: gift reminders ahead of birthdays and yearly dates on People cards.
@@ -132,6 +143,17 @@ export class ReminderScheduler {
     tickJob('memory tidy', () => this.#app.memoryTidy?.due(now));
     // C12: the working-style night pass (fading, usual hours) on the same tick and quiet hours.
     tickJob('working style', () => this.#app.workingStyle?.due(now));
+    // T207: the dev log each morning (opt-in) and time in coding chats as project time (opt-in).
+    tickJob('dev log', () => devLogTick(this.#app, now));
+    tickJob('project time', () => projectTimeTick(this.#app, now));
+    // T207: the to-do sync with Todoist, Notion, Obsidian and Linear (each at its own interval, only after the owner's OK).
+    tickJob('todo sync', () => todoSyncTick(this.#app, now));
+    // T207 B: CI looks, weekly package checks and uptime checks (nothing when none is set up).
+    tickJob('shipping', () => shippingTick(this.#app, now));
+    // T207 (docs/CREATING.md): overnight batches make one picture per tick in the quiet hours.
+    tickJob('overnight batches', () => batchTick(this.#app, now));
+    // T207 C: Your day (focus blocks ending, do not disturb ending with its summary, the evening wrap-up).
+    tickJob('your day', () => dayTick(this.#app, now));
   }
 
   /** A call (if the owner wants one and it rings), otherwise a chat message and a notification. */

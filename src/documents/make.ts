@@ -15,6 +15,7 @@ import { cleanSpec, DocError, type DocFormat, type DocSpec, fileName, type Image
 import { makeCsv, makeXlsx } from './xlsx.ts';
 import { defineSchema, ensureSchema } from '../db-schema.ts';
 import { enf } from '../i18n.ts';
+import { creationsFor } from '../creating/creations.ts';
 
 export const MAX_PICTURE_BYTES = 8 * 1024 * 1024;
 
@@ -188,7 +189,14 @@ export function keepMade(app: AppContext, m: { spec: DocSpec; data: Buffer; fami
       console.warn(`make_document: saving to the Library failed: ${(err as Error).message}`);
     }
   }
-  return store.add({ ...(family ? { family } : {}), version, format: spec.format, title: spec.title, name, bytes: data.length, spec, libraryId, conversationId: m.conversationId ?? null, createdAt: app.now().toISOString() });
+  const made = store.add({ ...(family ? { family } : {}), version, format: spec.format, title: spec.title, name, bytes: data.length, spec, libraryId, conversationId: m.conversationId ?? null, createdAt: app.now().toISOString() });
+  // T207: listed in Everything she made (src/creating/creations.ts).
+  try {
+    creationsFor(app).record({ kind: 'document', source: 'document', engine: 'documents', model: made.format, prompt: made.title, title: made.title, ref: `made:${made.id}`, conversationId: made.conversationId, createdAt: made.createdAt });
+  } catch {
+    /* the list is a convenience */
+  }
+  return made;
 }
 
 /** A made document's file (from the Library, or made again from its record if the file was removed). */

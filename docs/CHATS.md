@@ -76,6 +76,10 @@ done…** and **+ → Repeat this…**. The table is generated from the same lis
 | `/when` | Reminders for when a person or topic comes up (list, add, forget) | You, in your own chats |
 | `/learn` | Learn a topic or a website, with sources (add daily, weekly or monthly to keep it fresh) | You, in your own chats |
 | `/saver` | Token Saver: shorter replies and cheaper calls (on, off, auto) | You, in your own chats |
+| `/capture` | Keep a thought for later in your capture inbox (or start a message with + ) | You, in your own chats |
+| `/focus` | Start a focus block (/focus 50 the report), see it, or /focus stop | You, in your own chats |
+| `/dnd` | Do not disturb: /dnd 1h, /dnd morning, /dnd off | You, in your own chats |
+| `/wrap` | The evening wrap-up: tomorrow, later or drop for each open to-do | You, in your own chats |
 | `/continue` | Pick up our chat from your other app here | You, in your own chats |
 | `/btw` | A quick side question while she works (not saved) | You and household members |
 | `/queue` | Queue a message for when she has finished | You and household members |
@@ -88,6 +92,7 @@ done…** and **+ → Repeat this…**. The table is generated from the same lis
 | `/model` | Pick the model for this session | You, in your own chats |
 | `/remember` | Save a note in her memory | You, in your own chats |
 | `/problems` | The latest type errors in this chat’s project (check, on, off) | You, in your own chats |
+| `/standup` | The dev log of your coding projects: yesterday, next today, what is blocked | You, in your own chats |
 | `/help` | What you can do here | You and household members |
 | `/bug` | Report a problem to the people who make Noetrel | You and household members |
 | `/idea` | Suggest something to the people who make Noetrel | You and household members |

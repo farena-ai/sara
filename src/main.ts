@@ -31,6 +31,7 @@ import { GoogleAccount, googleApiBase } from './google.ts';
 import { GoogleAccounts } from './google-accounts.ts';
 import { SpotifyAccount, spotifyApiBase } from './spotify.ts';
 import { createSpotifyTools } from './tools/spotify.ts';
+import { createTodoSyncTool } from './tools/todo-sync.ts';
 import { GmailOrganizer } from './gmail-organize.ts';
 import { createGmailOrganizeTools } from './tools/gmail-organize.ts';
 import { createGitHubTools } from './tools/github.ts';
@@ -60,6 +61,11 @@ import { createErrandTools } from './tools/errands.ts';
 import { LongGoals } from './long-goals.ts';
 import { Study } from './study.ts';
 import { createStudyTools } from './tools/study.ts';
+import { createHabitTools } from './tools/habits.ts';
+import { createReadLaterTools } from './tools/read-later.ts';
+import { createDayRecallTools } from './tools/day-recall.ts';
+import { createWhatsNextTools } from './tools/whats-next.ts';
+import { createWeekPlanTools } from './tools/week-plan.ts';
 import { createMyAppsTools } from './tools/my-apps.ts';
 import { createCanvasTools } from './tools/canvas.ts';
 import { myAppSpace } from './my-apps.ts';
@@ -76,6 +82,8 @@ import { bookingFor } from './workapps/booking.ts';
 import { FamilyStore, gateKidTools, kidToolsFor, setFamilyRuntime, type FamilyAccess } from './family.ts';
 import { createFamilyTools, createKidSearchTool } from './tools/family.ts';
 import { inQuiet } from './family-plan.ts';
+import { pushHold } from './day-flow/dnd.ts';
+import { createDayTools } from './day-flow/tools.ts';
 import { dayStartHour, dayWordTimes, sleepQuietHours } from './my-day.ts';
 import { zonedParts } from './planner.ts';
 import { SAFE_SEARCH_PROVIDERS } from './tools/search.ts';
@@ -126,6 +134,7 @@ import { wireNeedsYou } from './needs-you.ts';
 import { createStarterTool } from './starters.ts';
 import { createProjectNoteTool, ProjectKnowledgeStore } from './projectknow.ts';
 import { createProjectCheckpointTool } from './project-checkpoints.ts';
+import { createProjectHomeTools } from './tools/project-home.ts';
 import { createSessionContinuityTools } from './session-continuity-tools.ts';
 import { createSceneCanonTools } from './shared-scenes-tools.ts';
 import { createSettingsGuideTool } from './settingsguide.ts';
@@ -135,6 +144,7 @@ import { findToolsTool } from './lean.ts';
 import { createReviewTools } from './codereview.ts';
 import { createReviewPrTool, prHookListener } from './pr-review.ts';
 import { createIssueTool, IssueWatcher } from './issues.ts';
+import { createShippingTools } from './shipping/tools.ts';
 import { createPlannerTools, PlannerStore, type Reminder } from './planner.ts';
 import { fileChannelChats } from './bridges/rooms.ts';
 import { Goals } from './goals.ts';
@@ -210,7 +220,11 @@ import { BriefingWorker } from './briefing.ts';
 import { clearTodayCache, gmailTodayHook, todayChanged } from './today.ts';
 import { LeaveByWorker } from './leaveby.ts';
 import { ReviewWorker } from './review.ts';
-import { createPhotoTools, DEFAULT_IMAGE_MODEL, lookTextEngine, PHOTO_KEY_VAULT, photoSettings, xaiImageKey } from './photos.ts';
+import { createPhotoTools, DEFAULT_IMAGE_MODEL, lookTextEngine, makePhoto, PHOTO_KEY_VAULT, type PhotoDeps, photoEngineInfo, photoSceneProblem, photoSettings, xaiImageKey } from './photos.ts';
+import { setMakers } from './creating/again.ts';
+import { creationsFor } from './creating/creations.ts';
+import { createCodeDiagramTool } from './creating/diagrams.ts';
+import { createCreatingTools } from './creating/tools.ts';
 import { lookEditEngine, lookEditPrice, lookEngineOf, lookSpend } from './look-engines.ts';
 import { policyResolver } from './tool-policy.ts';
 import { LookBuilder, PLACES } from './look.ts';
@@ -1379,11 +1393,13 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   tools.add(createTuneTool(() => app));
   // Phase 50: the code map tools and her recipes.
   if (!isMember) for (const t of createCodeTools(() => app.codemap)) tools.add(t);
+  // T207 item 8: the project's architecture as a Mermaid diagram from its code map.
+  if (!isMember) tools.add(createCodeDiagramTool(() => app.codemap));
   // Phase 96 (ST1): her skills replace the recipe tools (recipe_save stays as an alias of skill_save;
   // the recipes migrate to skills once, below). Members get text-only skills (no scripts); the demo
   // only the built-ins, to read.
   for (const t of createSkillTools(() => app, { member: isMember, demo: isDemo })) tools.add(t);
-  for (const t0 of createPhotoTools({
+  const photoDeps: PhotoDeps = {
     webDir,
     uploads,
     settings: settingsC,
@@ -1421,7 +1437,12 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
       const builtin = app.look?.fileOrDefault('sara-portrait.jpg');
       return builtin ? readFileSync(builtin) : undefined;
     },
-  })) {
+    // T207: each new picture is listed in Everything she made (src/creating/creations.ts).
+    onMade: (m) => {
+      creationsFor(app).record({ kind: 'picture', source: 'photo', engine: m.engine, model: m.model, prompt: m.scene, ref: m.id, conversationId: m.conversationId ?? null });
+    },
+  };
+  for (const t0 of createPhotoTools(photoDeps)) {
     // Phase 71: pictures from her follow the member's switch (the owner pays for them).
     const t = isMember ? { ...t0, isAvailable: () => (t0.isAvailable?.() ?? true) && space.member!.limits().pictures } : t0;
     tools.add(t);
@@ -1512,6 +1533,18 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     ...(isMember || !sshManager ? {} : { ssh: sshManager }),
   };
   if (space.member) app.member = space.member;
+  // T207 (docs/CREATING.md): "Make another like this" and overnight batches make pictures through her
+  // picture engine, by take_photo's own path and rules (a member's space: only when pictures are on for them).
+  if (!isDemo) {
+    setMakers(app, {
+      picture: {
+        info: () => ({ ...photoEngineInfo(photoDeps), ...(isMember && !space.member!.limits().pictures ? { ready: false } : {}) }),
+        problem: (prompt) => photoSceneProblem(settingsC, prompt),
+        make: async (prompt, o) => ({ bytes: await makePhoto(photoDeps, prompt.slice(0, 600), { signal: o.signal, unattended: true }) }),
+      },
+    });
+    for (const t of createCreatingTools(() => app, { member: isMember })) tools.add(t);
+  }
   // N4: My details. T62: each companion keeps her own (her own database; the first one keeps the existing
   // ones); Settings → You → My details offers to copy the first companion's once (src/routes/my-details.ts).
   app.myDetails = myDetailsFor(store.db);
@@ -1592,6 +1625,8 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     for (const t of createDataTools(() => app)) tools.add(t);
     for (const t of createLiveWatchTools(() => app)) tools.add(t);
     for (const t of createAlertTools(() => app)) tools.add(t);
+    // T207 C: Your day (capture, focus, do not disturb, plan my day, the evening wrap-up).
+    for (const t of createDayTools(() => app)) tools.add(t);
     // E4 (docs/SPORTS.md): followed teams, odds comparison, the bet log and the odds calculator.
     app.sports = new Sports(app, store.db);
     for (const t of createSportsTools(() => app)) tools.add(t);
@@ -1889,12 +1924,16 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     if (sharedPlanner) app.cardWork = space.companions.main.app.cardWork;
     for (const t of createBoardTools(() => app)) tools.add(t);
   }
+  // T207: two-way to-do sync with Todoist, Notion, Obsidian and Linear (owner only; the first sync asks).
+  if (!isMember && !isDemo) tools.add(createTodoSyncTool(() => app));
   // Phase 52: new projects from tested starter templates.
   if (!isMember) tools.add(createStarterTool(() => app));
   // Phase 40: project knowledge, review mode, GitHub issues as tasks (watching is off by default).
   app.projects = new ProjectKnowledgeStore(app, store.db);
   if (!isMember) tools.add(createProjectNoteTool(() => app));
   if (!isMember && !isDemo) tools.add(createProjectCheckpointTool(() => app));
+  // T207: the project home, the daily dev log and starting from one of his own projects (owner only).
+  if (!isMember && !isDemo) for (const t of createProjectHomeTools(() => app)) tools.add(t);
   if (!isMember && !isDemo) for (const t of createSessionContinuityTools()) tools.add(t);
   // R1B2: offered only where the host binds ToolContext.sceneCanon (an eligible owner scene seat).
   if (!isMember && !isDemo) for (const t of createSceneCanonTools()) tools.add(t);
@@ -1924,6 +1963,8 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     // U4.23 (docs/LEARNING.md): the learning coach, each space's own (members and kids too).
     app.study = new Study(app, store.db);
     for (const t of createStudyTools(() => app)) tools.add(t);
+    // T207 (D): keeping track: habits, Read later, any day, what's next, next week's top three; each space's own.
+    for (const make of [createHabitTools, createReadLaterTools, createDayRecallTools, createWhatsNextTools, createWeekPlanTools]) for (const t of make(() => app)) tools.add(t);
     // V3.1 (docs/MY_APPS.md): keeping the small web apps she builds, each space's own.
     for (const t of createMyAppsTools(() => app)) tools.add(t);
     for (const t of createCanvasTools(() => app)) tools.add(t);
@@ -1961,6 +2002,8 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   }
   if (!isMember) for (const t of [...createReviewTools(() => app), createReviewPrTool(() => app)]) tools.add(t);
   if (!isMember) tools.add(createIssueTool(() => app));
+  // T207 B: shipping (CI, packages, releases, deploys, uptime); the owner's only.
+  if (!isMember) for (const t of createShippingTools(() => app)) tools.add(t);
   const issueWatcher = isMember ? undefined : new IssueWatcher(app);
   // Phase 37: things to do together and shared lists.
   app.together = new TogetherStore(store.db, () => app.now());
@@ -2182,6 +2225,8 @@ function notifyFrom(space: Space): void {
     void ntfyOnEvent(c.app, ev, c.app.persona.name, (s) => redactor.redact(s)).catch(() => undefined); // T119: her own ntfy topic
   });
   // T119: her notes for him reach the ntfy topic of the companion whose chat it is (the main one otherwise).
+  // T207 C (item 26): do not disturb holds the person's notifications (approvals go out silently).
+  if (space.push) space.push.hold = (n) => pushHold(space.companions.main.app, n);
   if (space.push) space.push.onNote = (title, text, conv) => void ntfyNote((conv ? space.companions.byConversation(conv) : undefined)?.app ?? space.companions.main.app, title, text, (s) => redactor.redact(s)).catch(() => undefined);
 }
 function buildMemberSpace(member: MemberRecord, dir: string, givenAuth?: OwnerAuth): Space {

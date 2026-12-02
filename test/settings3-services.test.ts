@@ -14,7 +14,7 @@ const hub: any = await import(pathToFileURL(join(ROOT, 'web', 'settings-services
 const tiles = [...html.matchAll(/<section class="settings-page[^"]*" data-page="([\w-]+)" data-group="([^"]+)" data-title="([^"]+)"[^>]*data-tile="(\w+)"/g)].map((m) => ({ dataset: { page: m[1], group: m[2], title: m[3], tile: m[4] } }));
 
 test('S5: every tile page is on the hub once, in its section; tiles are Connections pages', () => {
-  assert.equal(tiles.length, 21);
+  assert.equal(tiles.length, 25); // T207 adds Todoist, Notion, Obsidian and Linear
   const model = hub.servicesModel(tiles);
   assert.deepEqual(model.map((g: { id: string }) => g.id), ['chat', 'accounts', 'sources', 'dev']);
   const on = model.flatMap((g: { tiles: { id: string }[] }) => g.tiles.map((x) => x.id));

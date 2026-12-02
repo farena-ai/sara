@@ -28,6 +28,10 @@ export const TILES: readonly TileDef[] = [
   { id: 'td-calendar', section: 'day', sizes: ['M', 'L'], size: 'L' },
   { id: 'td-weather', section: 'day', sizes: ['S', 'M'], size: 'S' },
   { id: 'td-dates', section: 'day', sizes: ['S', 'M'], size: 'S' },
+  // T207 (15): Habits (today's ticks, the week, streaks); shown once a habit exists.
+  { id: 'td-habits', section: 'day', sizes: ['S', 'M'], size: 'S' },
+  // T207 C: Focus and plan (focus timer, do not disturb, the capture inbox, Plan my day, the wrap-up).
+  { id: 'td-dayflow', section: 'day', sizes: ['S', 'M'], size: 'M' },
   // P2: the Stocks tile (opt-in; shows itself once for someone who already watches stocks).
   { id: 'td-stocks', section: 'day', sizes: ['M', 'L'], size: 'M', hidden: true },
   { id: 'td-needs', section: 'needs', sizes: ['M', 'L'], size: 'L' },
@@ -55,12 +59,16 @@ export const TILES: readonly TileDef[] = [
   { id: 'td-memories', section: 'her', sizes: ['S', 'M'], size: 'S' },
   { id: 'td-otd', section: 'her', sizes: ['M', 'L'], size: 'L' },
   { id: 'td-plans', section: 'her', sizes: ['S', 'M'], size: 'S' },
+  // T207 (18): Read later (saved links with her summary); shown while one waits.
+  { id: 'td-later', section: 'her', sizes: ['S', 'M'], size: 'S' },
   // Owner decision 2026-11-01: the Rooms tile (keep-up rooms' summaries), off until switched on.
   { id: 'td-rooms', section: 'her', sizes: ['S', 'M', 'L'], size: 'M', hidden: true, ownerOnly: true },
   { id: 'td-jobs', section: 'work', sizes: ['S', 'M'], size: 'S' },
   { id: 'td-board', section: 'work', sizes: ['S', 'M'], size: 'S' },
   { id: 'td-worktime', section: 'work', sizes: ['S', 'M'], size: 'S' },
   { id: 'td-projects', section: 'work', sizes: ['S', 'M'], size: 'S', ownerOnly: true },
+  // T207 (item 2): the dev log of the coding projects; shown only when something happened or waits.
+  { id: 'td-devlog', section: 'work', sizes: ['S', 'M'], size: 'M', ownerOnly: true },
   { id: 'td-usage', section: 'work', sizes: ['S', 'M'], size: 'S', ownerOnly: true },
   { id: 'td-home', section: 'more', sizes: ['M', 'L'], size: 'L', ownerOnly: true },
   { id: 'td-models', section: 'more', sizes: ['S', 'M'], size: 'S' },

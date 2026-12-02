@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 3.76.0, [Servidores y grupos, más sólidos](https://github.com/farena-ai/noetrel/releases/tag/v3.76.0). Comprueba dónde puede publicar, deja de responder en un canal desde el aviso, notas por servidor o grupo, /ask y grupos de Telegram configurados como servidores de Discord. [Ver novedades](#novedades)
+> **Estado:** 3.77.0, [Todo más fácil](https://github.com/farena-ai/noetrel/releases/tag/v3.77.0). Hábitos, bloques de concentración, Planificar mi día, captura rápida, Leer después, Qué sigue, sincronización de tareas, proyectos creativos y ayudas para programar. [Ver novedades](#novedades)
 >
 > Instalador Windows: sin firma ([guía de SmartScreen](docs/INSTALL.md)). El proceso de publicación de macOS exige descargas firmadas y notarizadas; cada compilación se verifica por separado. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [app web en la pantalla de inicio](docs/PHONE.md).
 
@@ -167,20 +167,21 @@ Versiones recientes · 6 de noviembre de 2026. [Historial completo](CHANGELOG.md
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[3.77.0](https://github.com/farena-ai/noetrel/releases/tag/v3.77.0)** | **Todo más fácil** — Los 26 puntos para hacerlo todo más fácil: hábitos, concentración, planificar el día y la semana, captura, Leer después, Qué sigue, sincronización con Todoist/Notion/Obsidian/Linear, proyectos de Crear, mapas mentales, escritura, diagramas, CI, mantenimiento, versiones, despliegues, disponibilidad, no molestar; Tablero bajo Calendario. |
 | **[3.76.0](https://github.com/farena-ai/noetrel/releases/tag/v3.76.0)** | **Servidores y grupos, más sólidos** — Discord: comprobar sus permisos por canal y enviar un mensaje de prueba; «Dejar de responder ahí» en los avisos de rechazo; una nota de «lo que debe saber» por servidor o grupo; /ask; los grupos de Telegram tienen su propia configuración. |
 | **[3.75.1](https://github.com/farena-ai/noetrel/releases/tag/v3.75.1)** | **La lista de servidores de Discord se llena** — Ajustes, Discord, Servidores muestra todos los servidores donde está el bot (ahora el bot pide a Discord sus servidores). |
 | **[3.75.0](https://github.com/farena-ai/noetrel/releases/tag/v3.75.0)** | **Un bot de Discord en muchos servidores** — Lista de servidores de Discord con enlace de invitación; por servidor: responder a la gente, nombre y @everyone, canales, una nota de papel y búsquedas web opcionales para las preguntas de la gente (desactivadas por defecto). |
-| **[3.74.0](https://github.com/farena-ai/noetrel/releases/tag/v3.74.0)** | **Medidores de Grok y ChatGPT** — Los medidores de Grok y ChatGPT muestran el uso a través de Noetrel (5 horas y una semana) y un claro "Límite alcanzado"; sin porcentajes inventados; el anillo del teléfono ya no los oculta. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara sabe con quién estás enlazado, y los nombres siguen los cambios](docs/MESSAGES.md)** — Saber de amigos enlazados (nombres, no leídos, horas, tipos de petición; nunca el texto; interruptor en Ajustes de mensajes); una búsqueda de amigo por nombre para todas las herramientas; cambios de nombre firmados con «antes» durante 30 días; Renombrar en las Opciones del chat. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Ajustes y las ventanas nuevas vuelven a abrirse](docs/MONEY.md)** — Ajustes, Salud, Familia y todas las ventanas después de Dinero vuelven a abrirse; una prueba comprueba ahora que todas las ventanas de la página están cerradas. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Versiones 2.6x anteriores</b>: de la 3.73.0 a la 2.61.5</summary>
+<summary><b>Versiones 2.6x anteriores</b>: de la 3.74.0 a la 2.61.5</summary>
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[3.74.0](https://github.com/farena-ai/noetrel/releases/tag/v3.74.0)** | **Medidores de Grok y ChatGPT** — Los medidores de Grok y ChatGPT muestran el uso a través de Noetrel (5 horas y una semana) y un claro "Límite alcanzado"; sin porcentajes inventados; el anillo del teléfono ya no los oculta. |
 | **[3.73.0](https://github.com/farena-ai/noetrel/releases/tag/v3.73.0)** | **Un muro claro entre personas en los chats de grupo** — En los chats de grupo del hogar y las salas vinculadas de Discord o Telegram, responder a otra persona no carga recuerdos, planes ni relación de su persona; en los turnos de su persona los deja fuera de la sala. |
 | **[3.72.0](https://github.com/farena-ai/noetrel/releases/tag/v3.72.0)** | **Archivos publicados antes en el chat** — Un archivo publicado antes en un canal de Discord se encuentra y se lee cuando alguien pregunta por él (los últimos 100 mensajes, 14 días), como contenido de quien lo publicó y sin guardarlo; una respuesta clara cuando no se encuentra. |
 | **[3.71.0](https://github.com/farena-ai/noetrel/releases/tag/v3.71.0)** | **Archivos compartidos en salas de chat** — PDF, documentos y textos largos de otras personas en Discord y Telegram leídos para esa respuesta y nunca guardados; vídeos como fotogramas y palabras; avisos claros cuando un archivo no se puede leer; fotos de otras personas activadas en instalaciones nuevas. |

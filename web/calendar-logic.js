@@ -3,9 +3,9 @@
 // in every browser; all-day items are dates with an exclusive end, timed items are instants.
 
 /** Every kind, in legend order. */
-export const KINDS = ['event', 'task', 'reminder', 'bill', 'date', 'holiday', 'leave', 'plan', 'package', 'trip', 'family'];
+export const KINDS = ['event', 'task', 'reminder', 'bill', 'date', 'holiday', 'leave', 'plan', 'package', 'trip', 'family', 'block'];
 /** The legend's words (English; the view translates them). */
-export const KIND_WORDS = { event: 'Events', task: 'To-dos', reminder: 'Reminders', bill: 'Bills', date: 'Birthdays and dates', holiday: 'Holidays', leave: 'Leave by', plan: 'Her plans', package: 'Packages', trip: 'Trips', family: 'Family' };
+export const KIND_WORDS = { event: 'Events', task: 'To-dos', reminder: 'Reminders', bill: 'Bills', date: 'Birthdays and dates', holiday: 'Holidays', leave: 'Leave by', plan: 'Her plans', package: 'Packages', trip: 'Trips', family: 'Family', block: 'Plan my day' };
 export const VIEWS = ['month', 'week', 'day', 'agenda'];
 /** Below this width the calendar is a phone layout: agenda first, the month as dots. */
 export const PHONE_MAX = 600;
