@@ -15,6 +15,11 @@ Environment=NODE_ENV=production
 Environment=SARA_DATA=/var/lib/sara
 Environment=SARA_HOST=127.0.0.1
 Environment=SARA_PORT=7860
+# T209: developer tools for app projects (deploy/install-devtools.sh): her own Rust (rustup, in her
+# home) comes first on PATH; the .NET SDK sends no telemetry.
+Environment=PATH=/var/lib/sara/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+Environment=DOTNET_NOLOGO=1
 EnvironmentFile=-/etc/sara/sara.env
 ExecStart=@NODE@ --disable-warning=ExperimentalWarning /opt/sara/src/main.ts
 Restart=on-failure

@@ -176,7 +176,8 @@ export class Updater {
     const req = join(this.#o.dataDir, REQUEST);
     // rootapply: "selfcode" is a code change waiting for the root helper, not an update.
     const word = existsSync(req) ? readFileSync(req, 'utf8').trim() : '';
-    if (word && word !== 'selfcode') {
+    // T209: "devtools" asks the helper for the developer tools (src/devtools.ts), not an update either.
+    if (word && word !== 'selfcode' && word !== 'devtools') {
       const what = word === 'update' ? 'update' : 'check';
       const age = now.getTime() - statSync(req).mtimeMs;
       s.pending = what;

@@ -53,7 +53,8 @@ export function withFeatureViews(base: Record<string, string>, views = featureVi
 export const VIEWS_HEADING = 'Chat and the main views';
 /** Settings groups in the order of the Settings menu. */
 // SETTINGS3: 6 groups + Household (test/phase128b checks this equals SETTINGS_GROUPS in web/settings-nav.js).
-export const GROUP_ORDER = ['Sara', 'You', 'Models & usage', 'Connections', 'Skills & tools', 'Privacy & system', 'Household'];
+// T209 C: Projects & building after Skills & tools.
+export const GROUP_ORDER = ['Sara', 'You', 'Models & usage', 'Connections', 'Skills & tools', 'Projects & building', 'Privacy & system', 'Household'];
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

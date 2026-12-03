@@ -155,14 +155,16 @@ test('T207a wiring: the feature, its tools, the tick jobs, the web markup', () =
   assert.match(src('src/reminders.ts'), /tickJob\('dev log', \(\) => devLogTick\(this\.#app, now\)\);/);
   assert.match(src('src/reminders.ts'), /tickJob\('project time', \(\) => projectTimeTick\(this\.#app, now\)\);/);
   const html = src('web/index.html');
-  for (const id of ['pp-home-tab', 'pp-home', 'phm-status', 'phm-next-input', 'phm-todos', 'phm-checks', 'phm-git', 'phm-now', 'phm-devlog', 'phm-time', 'phm-more', 'phm-settings', 'phm-devlog-morning', 'phm-devlog-time', 'phm-auto-time', 'starter-mine-box', 'td-devlog']) assert.match(html, new RegExp(`id="${id}"`), id);
+  for (const id of ['pp-home-tab', 'pp-home', 'phm-status', 'phm-next-input', 'phm-todos', 'phm-checks', 'phm-git', 'phm-devlog', 'phm-time', 'phm-more', 'phm-settings', 'phm-devlog-morning', 'phm-devlog-time', 'phm-auto-time', 'starter-mine-box', 'td-devlog']) assert.match(html, new RegExp(`id="${id}"`), id);
   const home = html.slice(html.indexOf('id="pp-home"'), html.indexOf('<!-- C13: the Workspace view'));
   assert.doesNotMatch(home, /style=/, 'no inline style');
   assert.match(html, /<div id="phm-settings" data-nodirty data-noauto>/, 'the switches save themselves');
   const app = src('web/app.js');
-  assert.match(app, /else if \(\/\^project\(:\\d\+\)\?\$\/\.test\(v\)\)/, '#view=project and #view=project:<id>');
+  // T209 E: #view=project:<id>:<tab> opens one tab of the page.
+  assert.match(app, /else if \(\/\^project\(:\\d\+\(:\[a-z\]\+\)\?\)\?\$\/\.test\(v\)\)/, '#view=project, #view=project:<id> and #view=project:<id>:<tab>');
   assert.match(app, /import \{ fillFromMine as fillStarterMine, initProjectHome, loadProjectHomeSettings, makeFromMine as makeStarterFromMine \} from '\.\/project-home\.js';/);
-  assert.match(src('web/codemap.js'), /selectTab\(homeTab && !homeTab\.hidden \? 'home' : 'overview'\);/, 'a coding project opens on its home');
+  // T209 E: the owner's project opens on the asked tab, else the one remembered for it, else Overview.
+  assert.match(src('web/project-tabs.js'), /selectTab\(pickTab\(page\.shown, want, page\.owner \? remembered\(page\.id\) : '', 'overview'\), \{ keep: !want \}\);/, 'a project opens on its home');
   assert.match(src('web/today.js'), /\{ id: 'td-devlog', section: 'work', sizes: \['S', 'M'\], size: 'M', ownerOnly: true \}/);
   assert.match(src('src/today-layout.ts'), /\{ id: 'td-devlog', section: 'work', sizes: \['S', 'M'\], size: 'M', ownerOnly: true \}/);
 });

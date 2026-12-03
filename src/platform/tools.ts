@@ -16,8 +16,9 @@ import { importProject, tourOf, tourText } from './import.ts';
 import { listSecrets, SecretError, writeEnvExample } from './secrets.ts';
 import { projectStacks } from './stack.ts';
 import { draftListing, privacyToBrief, saveListing, SHOT_SIZES, shotDeps, storeScreenshots, storeText, type ShotSize } from './store-helper.ts';
-import { checkMac, toolchainStatus, toolchainText } from './toolchain.ts';
+import { checkMac, installDevtools, toolchainStatus, toolchainText } from './toolchain.ts';
 import { isProgramId } from '../prereqs/catalog.ts';
+import { projectPageLink } from '../project-page.ts';
 
 export const PLATFORM_TOOLS = ['build_recipes', 'build_run', 'data_model', 'design_system', 'mock_api', 'mock_api_run', 'project_import', 'project_secrets', 'store_helper', 'toolchain_check', 'toolchain_install'] as const;
 
@@ -87,7 +88,7 @@ export function createPlatformTools(getApp: () => AppContext): Tool[] {
     changes: true,
     spec: {
       name: 'toolchain_install',
-      description: "Installs one missing program of the toolchain on this computer (winget on Windows, Homebrew on a Mac, the package manager on Linux), after the owner allows it. program: the id toolchain_check shows (node, python, git, dotnet, rust, jdk, go, androidstudio, ...). Programs with a manual install come back as the steps for the owner. Never asks for or types a password.",
+      description: "Installs one missing program of the toolchain on this computer (winget on Windows, Homebrew on a Mac, the package manager on Linux), after the owner allows it. program: the id toolchain_check shows (node, python, git, dotnet, rust, jdk, go, androidstudio, ...), or devtools for the whole developer tools step of this server (.NET SDK, Rust, the Tauri build packages; on a Linux server the root updater installs them in the background). Programs with a manual install come back as the steps for the owner. Never asks for or types a password.",
       parameters: { type: 'object', properties: { program: { type: 'string' } }, required: ['program'], additionalProperties: false },
     },
     summarize: (a) => `install ${str(a.program)}`,
@@ -95,6 +96,8 @@ export function createPlatformTools(getApp: () => AppContext): Tool[] {
       const app = getApp();
       owner(app);
       const id = str(args.program).trim().toLowerCase();
+      // T209: the whole developer tools step (the owner allowed this tool's card).
+      if (id === 'devtools' || id === 'developer-tools') return await wrap(() => installDevtools(app, 'her'));
       if (!isProgramId(id)) throw new ToolError(`Unknown program "${id}". Use an id from toolchain_check.`);
       const svc = prereqService(app);
       const card = await wrap(() => svc.propose(id, 'her'));
@@ -338,7 +341,7 @@ export function createPlatformTools(getApp: () => AppContext): Tool[] {
       if (action === 'request') {
         const name = str(args.name).trim();
         if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name)) throw new ToolError('Give the name in capitals, like STRIPE_KEY.');
-        return `Ask the owner to add ${name} under Secrets on the project page (${projectLink(p.id)})${str(args.why) ? `: ${str(args.why)}` : ''}. Never ask him to paste the value in the chat.`;
+        return `Ask the owner to add ${name} under Secrets on the project page's Build tab (${projectPageLink(p.id, 'build')})${str(args.why) ? `: ${str(args.why)}` : ''}. Never ask him to paste the value in the chat.`;
       }
       if (action !== 'list') throw new ToolError('action must be list, env_example or request.');
       const s = listSecrets(app, p.id);

@@ -249,6 +249,11 @@ async function loadDocsPermission() {
     }
   });
   host.replaceChildren(g.docs ? el('p', 'small', t('Allowed: she can read your Google Docs and Sheets by link, and changes ask you first.')) : el('p', 'muted small', t('Not allowed yet. Google shows a new permission page; nothing else changes.')), ...(g.docs ? [] : [allow]));
+  // T209 B: sign-ins from before 3.79 lack Drive files (exports as Google Docs, Slides and Sheets): the same button asks again.
+  if (g.docs && g.drive === false) {
+    allow.textContent = t('Allow Drive files');
+    host.append(el('p', 'muted small', t('One more permission: let her put the documents she makes into your Google Drive as Google Docs, Slides and Sheets. She only sees the files she makes there.')), allow);
+  }
 }
 
 async function loadFilesPermission() {

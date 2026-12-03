@@ -57,7 +57,8 @@ test('PL1d: the How do I…? index in the guide lists every entry of howto.json,
   const sections = howtoSections(data, titles());
   assert.equal(sections[0].pages[0].id, 'chat');
   // SETTINGS3 (docs/design/SETTINGS3.md): 6 groups + Household, the first named after her.
-  assert.deepEqual(sections.slice(1).map((s) => s.heading), ['Sara', 'You', 'Models & usage', 'Connections', 'Skills & tools', 'Privacy & system', 'Household']);
+  // T209 C: Projects & building after Skills & tools.
+  assert.deepEqual(sections.slice(1).map((s) => s.heading), ['Sara', 'You', 'Models & usage', 'Connections', 'Skills & tools', 'Projects & building', 'Privacy & system', 'Household']);
 });
 
 test('PL1d: the guide index needs no new translations (titles and questions are keys the app already has)', () => {

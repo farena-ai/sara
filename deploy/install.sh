@@ -17,6 +17,10 @@
 #   sudo /opt/sara-src/deploy/install.sh --instance work [--port N]   # or SARA_INSTANCE=work
 #   /opt/sara-src/deploy/install.sh --dry-run --instance work         # print the plan, change nothing
 #   /opt/sara-src/deploy/install.sh --preflight                       # W2.1: check this server, change nothing
+#   sudo /opt/sara-src/deploy/install.sh --no-dev-tools               # T209: without the developer tools
+# T209: developer tools for app projects (.NET SDK, Rust/Tauri; about 2 GB) come with a fresh install
+# and, once, in the background after an update (deploy/install-devtools.sh). --no-dev-tools (or
+# SARA_DEV_TOOLS=0) leaves them out and is remembered in the settings; --dev-tools turns them back on.
 # Re-running it for an instance that already exists (even one set up by hand) keeps its data,
 # settings and port.
 # Sara uses her own pinned, checksum-verified Node.js in /opt/sara/node, so she never depends on
@@ -37,7 +41,7 @@ NODE_SHA256_x64=eb6728e77c576a35162c122c45ccadf224d89ff00abc8dae46cc2897c6002d7c
 NODE_SHA256_arm64=33c37be234ba8bee041961047b19160f4d7d0f164e8e246f78bdd10feff148b3
 
 # ---- Which instance --------------------------------------------------------------
-INSTANCE="${SARA_INSTANCE:-}" PORT_ARG="" DRY_RUN=0 PREFLIGHT=0
+INSTANCE="${SARA_INSTANCE:-}" PORT_ARG="" DRY_RUN=0 PREFLIGHT=0 DEV_TOOLS="${SARA_DEV_TOOLS:-}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --instance) INSTANCE="${2:-}"; shift 2 || true ;;
@@ -46,11 +50,14 @@ while [[ $# -gt 0 ]]; do
     --port=*) PORT_ARG="${1#*=}"; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --preflight) PREFLIGHT=1; shift ;;
+    --no-dev-tools) DEV_TOOLS=0; shift ;;
+    --dev-tools) DEV_TOOLS=1; shift ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) printf 'Unknown option: %s (install.sh [--instance NAME] [--port N] [--dry-run] [--preflight])\n' "$1" >&2; exit 1 ;;
+    *) printf 'Unknown option: %s (install.sh [--instance NAME] [--port N] [--dry-run] [--preflight] [--no-dev-tools])\n' "$1" >&2; exit 1 ;;
   esac
 done
 INSTANCE="${INSTANCE:-sara}"
+case "$DEV_TOOLS" in ''|0|1) ;; *) printf 'SARA_DEV_TOOLS must be 0 or 1.\n' >&2; exit 1 ;; esac
 # Without --port, SARA_PORT (from get-sara.sh or the caller) still sets the port.
 PORT_WANTED="${PORT_ARG:-${SARA_PORT:-}}"
 # shellcheck source=deploy/lib-instance.sh
@@ -106,6 +113,9 @@ if [[ $DRY_RUN -eq 1 ]]; then
     echo "port_status=free"
   fi
   [[ -f "$SI_ROOT$ENV_FILE" ]] && echo "existing=yes" || echo "existing=no"
+  # T209: the developer tools (the choice given, else the one remembered, else yes).
+  plan_dev="${DEV_TOOLS:-$(si_file_get "$SI_ROOT$ENV_FILE" SARA_DEV_TOOLS)}"
+  [[ "$plan_dev" == 0 ]] && echo "dev_tools=no" || echo "dev_tools=yes"
   exit 0
 fi
 
@@ -284,6 +294,8 @@ mkdir -p "$DATA_DIR" "$ETC_DIR"
 chown "$SI_USER:$SI_GROUP" "$DATA_DIR"
 chmod 700 "$DATA_DIR"
 PROXY_CHANGED=0
+FRESH=0
+[[ -f "$ENV_FILE" ]] || FRESH=1
 if [[ ! -f "$ENV_FILE" ]]; then
   PROXY="${SARA_BEHIND_PROXY:-0}"; [[ "$PROXY" == 1 ]] || PROXY=0
   cat > "$ENV_FILE" <<EOF
@@ -293,6 +305,8 @@ SARA_PORT=${PORT_NEW}
 # 1 when Sara is served over HTTPS through a reverse proxy on this machine.
 SARA_SECURE_COOKIES=${PROXY}
 SARA_TRUST_PROXY=${PROXY}
+# 0 leaves out the developer tools for app projects (.NET, Rust/Tauri); see deploy/install-devtools.sh.
+SARA_DEV_TOOLS=${DEV_TOOLS:-1}
 EOF
   chmod 640 "$ENV_FILE"
 elif [[ -n "${SARA_BEHIND_PROXY:-}" ]]; then
@@ -307,6 +321,11 @@ elif [[ -n "${SARA_BEHIND_PROXY:-}" ]]; then
   else
     log "Proxy settings in $ENV_FILE already match SARA_BEHIND_PROXY=$PROXY."
   fi
+fi
+# T209: --no-dev-tools / --dev-tools on a re-run changes only that line (an update keeps the choice).
+if [[ $FRESH -eq 0 && -n "$DEV_TOOLS" && "$DEV_TOOLS" != "$(env_get SARA_DEV_TOOLS)" ]]; then
+  env_set SARA_DEV_TOOLS "$DEV_TOOLS"
+  log "Set SARA_DEV_TOOLS=$DEV_TOOLS in $ENV_FILE (other settings kept)."
 fi
 if [[ -n "$PORT_ARG" && "$PORT_ARG" != "$(env_get SARA_PORT)" ]]; then
   env_set SARA_PORT "$PORT_ARG"
@@ -359,6 +378,9 @@ fi
 install -m 644 "$SRC_DIR/deploy/lib-access.sh" "$APP_DIR/lib-access.sh"
 install -m 644 "$SRC_DIR/deploy/lib-instance.sh" "$APP_DIR/lib-instance.sh"
 install -m 644 "$SRC_DIR/deploy/lib-selfcode.sh" "$APP_DIR/lib-selfcode.sh"
+# T209: the developer tools step (run below, by `sara devtools` and by the toolchain doctor's button).
+install -m 644 "$SRC_DIR/deploy/lib-devtools.sh" "$APP_DIR/lib-devtools.sh"
+install -m 755 "$SRC_DIR/deploy/install-devtools.sh" "$APP_DIR/install-devtools.sh"
 UPDATES_OK=1
 if [[ -d "$SRC_DIR/.git" ]]; then
   if [[ "$SRC_OWNER" == 0 ]]; then
@@ -422,6 +444,14 @@ done
 curl -fsS "$HEALTH" >/dev/null 2>&1 || die "Sara failed to start. Check: journalctl -u $SVC -n 50"
 
 log "Sara $(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$APP_DIR/package.json" | head -1)$([[ "$INSTANCE" == sara ]] || echo " ($INSTANCE)") is running on ${HOST}:${PORT}"
+# T209: developer tools for app projects, after she is running so they never hold her up. A fresh
+# install does it now (one line per tool); an update starts it once in the background. Either way a
+# failure is only reported (the toolchain doctor shows it), never a failed install.
+if [[ $FRESH -eq 1 ]]; then
+  bash "$APP_DIR/install-devtools.sh" --instance "$INSTANCE" --via install || warn "The developer tools step stopped early; Noetrel works without it (sudo $CMD devtools tries again)."
+else
+  bash "$APP_DIR/install-devtools.sh" --instance "$INSTANCE" --via update --background || true
+fi
 # First start: the server writes the one-time owner token to <data>/first-token.txt (0600, owned
 # by sara; deleted after the first sign-in). Read it as sara, so a planted symlink can't make root
 # print some other file.

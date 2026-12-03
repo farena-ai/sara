@@ -13,7 +13,7 @@
 import { errorLine, normalizeMessage, sigOf, stepFailed } from './triggers.ts';
 import { BRAND } from './identity.ts';
 
-/** Fixed in v1 (shown read-only in Settings → Skills & tools → Keep going and repeats). */
+/** Fixed in v1 (shown read-only in Settings → Projects & building → Keep going and repeats). */
 export const LOOP_REPEATS = 3;
 /** Blocked tries after the first block before tools pause for the turn. */
 export const IGNORE_LIMIT = 3;

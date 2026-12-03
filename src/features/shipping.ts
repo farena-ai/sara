@@ -1,7 +1,7 @@
 // T207 B (owner, 2026-12-02): shipping a coding project: the CI watcher, package upkeep, the release
 // helper, deploy targets and uptime checks (src/shipping/*.ts, src/routes/shipping.ts,
 // web/shipping.js). The owner's only (members, the demo and other apps get 403); everything that acts
-// outside her own data waits for his OK on an approval card. Settings → Skills & tools → Shipping.
+// outside her own data waits for his OK on an approval card. Settings → Projects & building → Shipping code.
 import { lazyRoutes, type Feature } from './types.ts';
 
 export const shipping: Feature = {

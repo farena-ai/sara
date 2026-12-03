@@ -44,7 +44,7 @@ export function saveTarget(app: AppContext, ws: string, body: Record<string, unk
   const name = String(body.name ?? cur?.name ?? '').trim().slice(0, 60);
   if (!name) throw new ShipError('Give the target a name (like “web box”).');
   const server = app.ssh.find(String(body.server ?? cur?.server ?? ''));
-  if (!server) throw new ShipError('Pick one of your SSH servers (Settings → Skills & tools → Servers over SSH).');
+  if (!server) throw new ShipError('Pick one of your SSH servers (Settings → Projects & building → Servers over SSH).');
   const commands = body.commands === undefined && cur ? cur.commands : commandList(body.commands);
   const health = body.healthUrl === undefined ? (cur?.healthUrl ?? '') : String(body.healthUrl ?? '').trim();
   if (health) {

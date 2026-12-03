@@ -8,6 +8,7 @@ import { GITHUB_VAULT } from './tools/coding.ts';
 import { DEFAULT_VOICE, VOICE_VAULT } from './voice.ts';
 import { routinesFor, ROUTINES_DIR } from './routines.ts';
 import { BRAND } from './identity.ts';
+import { en } from './i18n.ts';
 
 /** Phase 121: any routine on (read from the engines: a briefing, a review, a repeating reminder, a watched repo, a repeat). */
 function anyRoutineOn(app: AppContext): boolean {
@@ -75,8 +76,8 @@ export function checklist(app: AppContext, input: ChecklistInput): { hidden: boo
     { id: 'phone', label: 'Put her on your phone', hint: 'Install the app or add her to your home screen, and get notifications.', done: input.pushDevices > 0 || input.devices.some((d) => new RegExp(`Sara app|${BRAND} app|iPhone|Android`, "i").test(d)), open: 'settings:co-phone' },
     { id: 'voice', label: 'Pick her voice', hint: 'For voice notes, read-aloud and calls.', done: voiceWorks(app), open: 'settings:her-voice' },
     // Phase 121 (BEGIN §4.9): the morning step became *Turn on a routine* (id kept; a briefing still ticks it).
-    { id: 'morning', label: 'Turn on a routine', hint: 'A morning briefing, a weekly review, a reminder…', done: Boolean(s.briefing?.enabled) || anyRoutineOn(app), open: 'routines' },
-    { id: 'backup', label: 'Keep a copy somewhere else', hint: 'An encrypted backup off this server, in case the server is lost, or run the safety check-up.', done: Boolean(s.offsite?.kind && s.offsite.kind !== 'off'), open: 'settings:dh-backups' },
+    { id: 'morning', label: en('Turn on a routine'), hint: en('A morning briefing, a weekly review, a reminder…'), done: Boolean(s.briefing?.enabled) || anyRoutineOn(app), open: 'routines' },
+    { id: 'backup', label: 'Keep a copy somewhere else', hint: en('An encrypted backup off this server, in case the server is lost, or run the safety check-up.'), done: Boolean(s.offsite?.kind && s.offsite.kind !== 'off'), open: 'settings:dh-backups' },
     // Phase 114 (PL1b): the coder path's steps.
     { id: 'project', label: 'Open a project', hint: 'Point a conversation at a project folder and switch it to coding.', done: coded, open: 'settings:ab-projects' },
     { id: 'tools', label: 'Choose how she runs code', hint: 'Tools and approvals: a sandbox for commands, and what she must ask you first.', done: Object.keys(s.toolPermissions ?? {}).length > 0 || s.sandboxGate !== undefined, open: 'settings:ab-tools' },

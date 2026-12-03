@@ -2,6 +2,7 @@
 // and communities. Sara is not involved: nothing here calls a model, and a message reaches her only
 // when the owner presses "Ask Sara about this" (it opens a new chat with the text in the box, unsent).
 import { t } from './naming.js';
+import { emptyState } from './tidy.js';
 import { enterSend } from './enter-send.js';
 import { initSupport, loadSupport, supportRows, supportStrip } from './support.js';
 import { addNotice, countText, desktopBadge, noticeCount, noticeTitle, parseShown, pendingNotices, remember, withCount } from './msg-notice.js';
@@ -493,6 +494,11 @@ function paintChat() {
   box.replaceChildren();
   $('#msgs')?.classList.toggle('msgs-in-chat', Boolean(view));
   if (!view) {
+    // T209 F: with no chats at all, the big pane says how to start one (not "Pick a chat." beside an empty list).
+    if (list && !list.chats?.length && !list.requests?.length) {
+      box.append(emptyState({ icon: 'chat', text: t('Your chats show up here once you link a server or join a community.'), action: { label: t('Link a server'), run: () => $('#msgs-link')?.click() } }));
+      return;
+    }
     box.append(el('p', 'muted small msgs-empty', t('Pick a chat.')));
     return;
   }

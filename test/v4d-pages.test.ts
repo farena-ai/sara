@@ -113,7 +113,8 @@ test('V4d places: Planner, Library, Evals, every place under More and Settings g
   const dests = (await navModule()).DESTS as string[];
   // T95: Calendar is a view over the chat like Today (web/calendar.css), not a window.
   // T207: the Board is the Planner window on its Board tab.
-  const pages = dests.filter((d) => d !== 'today' && d !== 'calendar' && d !== 'board' && d !== 'addons');
+  // T209 D: Projects opens All places with your projects (a list in the sidebar, not a window).
+  const pages = dests.filter((d) => d !== 'today' && d !== 'calendar' && d !== 'board' && d !== 'addons' && d !== 'projects');
   assert.ok(pages.length >= 9);
   const html = read('web', 'index.html');
   for (const p of pages) {

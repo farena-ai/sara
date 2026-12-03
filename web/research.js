@@ -7,6 +7,7 @@ import { parse, toDom } from './markdown.js';
 import { serverText, t } from './naming.js';
 import { activeRuns, budgetBits, capLine, progressBits, runButtons, statusLine, topicLine, working } from './research-card.js';
 import { humanizeButton } from './humanize.js';
+import { showLibSection } from './lib-sections.js';
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 1500;
@@ -76,9 +77,7 @@ function stopPolling() {
 
 /** Opens the Research view inside the Library window. */
 export async function openResearch(id = null) {
-  $('#lib-home').hidden = true;
-  $('#lib-doc').hidden = true;
-  $('#lib-research').hidden = false;
+  showLibSection('lib-research');
   runId = id;
   draft = null;
   await render();

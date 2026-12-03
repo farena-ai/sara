@@ -10,7 +10,8 @@
 //  - Replies to a question on a shared project page (src/project-share.ts) come in too.
 //  - Each item gets triage suggestions: the kind, how urgent, the brief lines it touches (must have,
 //    nice to have, not doing, done means), a likely duplicate, and what to do with it.
-// Email-in is not built: no mail path here can take mail for a project without new account setup.
+//  - T209 B: mail to the project's own address once she has an email address of her own
+//    (src/project-feedback-mail.ts, source "email"): the same inbox and the same review flow.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AppContext } from './chat.ts';
 import { en, enf } from './i18n.ts';
@@ -26,7 +27,7 @@ export const DAILY_CAP = 50;
 export const FEEDBACK_MAX = 4000;
 export type FeedbackKind = 'bug' | 'request' | 'question' | 'praise' | 'other';
 export const FEEDBACK_KINDS: readonly FeedbackKind[] = ['bug', 'request', 'question', 'praise', 'other'];
-export type FeedbackSource = 'form' | 'api' | 'github' | 'page';
+export type FeedbackSource = 'form' | 'api' | 'github' | 'page' | 'email';
 
 export interface Triage {
   kind: FeedbackKind;
@@ -171,7 +172,7 @@ export function addFeedback(app: AppContext, projectId: number, i: { source: Fee
   const text = scrubForShare(String(i.text ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim(), app.redactor).text.slice(0, FEEDBACK_MAX);
   if (text.length < 3) throw new EaseError(en('Write a few words first.'));
   const given = FEEDBACK_KINDS.includes(i.kind as FeedbackKind) ? (i.kind as FeedbackKind) : undefined;
-  const contact = oneLine(i.contact, 120) || null;
+  const contact = oneLine(i.contact, 160) || null;
   let page: string | null = null;
   if (i.page) {
     try {
@@ -181,8 +182,9 @@ export function addFeedback(app: AppContext, projectId: number, i: { source: Fee
       page = null;
     }
   }
-  const pub = i.source === 'form' || i.source === 'api' || i.source === 'page';
-  if (pub && !takeDay(app, projectId)) throw new EaseError(en('This project has had enough feedback for today. Try again tomorrow.'), 429);
+  const pub = i.source === 'form' || i.source === 'api' || i.source === 'page' || i.source === 'email';
+  // Email has its own day (src/project-feedback-mail.ts), so a busy form never stops mail or the other way round.
+  if (pub && i.source !== 'email' && !takeDay(app, projectId)) throw new EaseError(en('This project has had enough feedback for today. Try again tomorrow.'), 429);
   const t = triage(app, projectId, text, given);
   const db = easeDb(app);
   if (i.ref) {

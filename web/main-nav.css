@@ -1,0 +1,90 @@
+/* T209 D (docs/design/T209_MAIN.md): the main screen's frame. The sidebar's sections (Plan, Make, Life,
+   Chat), All places (the searchable launcher), + New with its menu, and the Simple or Expert switch.
+   Theme tokens only; works in Sara Classic and the rail layout, light and dark, and at phone width. */
+
+/* ---------- Simple or Expert (web/ui-level.js): expert-only things hide in Simple ---------- */
+html[data-level="simple"] [data-expert] { display: none !important; }
+
+/* The sections name themselves now: the old "Go to" heading rests. */
+#sidebar #side-go-h { display: none; }
+
+/* ---------- + New and its menu ---------- */
+.new-split { display: inline-flex; align-items: center; gap: var(--s-05); margin-left: auto; }
+.new-more { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; background: transparent; border: 1px solid var(--border); border-radius: var(--r-pill, 999px); color: var(--muted); }
+.new-more svg { width: 16px; height: 16px; transition: transform .15s; }
+.new-more:hover, .new-more:focus-visible, .new-more[aria-expanded="true"] { background: var(--panel-2); color: var(--text); }
+.new-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (min-width: 761px) { #sidebar { position: relative; } }
+.new-menu {
+  position: absolute; top: 56px; left: var(--s-2); right: var(--s-2); z-index: 40; display: grid; gap: 1px; padding: var(--s-1);
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-2);
+}
+.new-menu .pop-item { display: flex; align-items: center; gap: var(--s-25); min-height: 44px; }
+.new-menu .pop-item svg { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.new-menu .pop-item:focus-visible { background: var(--panel-2); }
+.new-menu .nm-text { display: grid; min-width: 0; line-height: 1.3; }
+.new-menu .nm-text .muted { white-space: normal; }
+.new-menu .nm-key { margin-left: auto; white-space: nowrap; font: 500 11px/1 var(--font-mono, monospace); color: var(--text-3, var(--muted)); padding: var(--s-1) var(--s-15); border: 1px solid var(--border); border-radius: 4px; }
+
+/* ---------- The sections ---------- */
+.side-sec { display: grid; gap: 1px; min-width: 0; }
+.side-pinned > .side-sec + .side-sec { margin-top: var(--s-1); }
+.side-sec-head { margin: 0; font: inherit; }
+.side-sec-btn {
+  display: flex; align-items: center; gap: var(--s-1); width: 100%; min-height: 26px; padding: var(--s-05) var(--s-25);
+  background: none; border: 0; border-radius: 6px; color: var(--text-3, var(--muted)); cursor: pointer; text-align: left;
+  font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+}
+.side-sec-btn:hover, .side-sec-btn:focus-visible { color: var(--text); background: var(--panel-2); }
+.side-sec-chev { width: 12px; height: 12px; margin-left: auto; opacity: 0; transition: transform .15s, opacity .15s; }
+.side-sec-btn:hover .side-sec-chev, .side-sec-btn:focus-visible .side-sec-chev, .side-sec.folded .side-sec-chev { opacity: .8; }
+.side-sec.folded .side-sec-chev { transform: rotate(-90deg); }
+.side-sec-list { display: grid; gap: 1px; }
+.side-sec.folded > .side-sec-list, .side-sec-list:empty { display: none; }
+.side-sec-chat { padding: var(--s-1) var(--s-2) 0; }
+#sidebar.chat-folded #conversations, #sidebar.chat-folded #tag-filter { display: none !important; }
+
+/* In the rail the places lead: they scroll on their own so the conversations always keep room. */
+#sidebar.rail .side-nav { flex: 0 1 auto; min-height: 0; max-height: 62vh; overflow-y: auto; }
+#sidebar.rail:not(.chat-folded) #conversations { min-height: 120px; }
+
+/* ---------- All places (the launcher) ---------- */
+#sidebar.rail #pl-title { display: block; margin: var(--s-05) var(--s-2) var(--s-1); }
+#sidebar.rail #side-more-menu[data-mode="places"] #pl-title { display: none; }
+/* While All places is open in the rail it takes the sections' room (they are all in it anyway). */
+#sidebar.rail .side-nav.more-open > #side-pinned { display: none; }
+.pl-search { padding: 0 var(--s-1) var(--s-1); }
+.pl-search input { width: 100%; }
+.pl-found { display: grid; gap: 1px; }
+.pl-found:empty { display: none; }
+.pl-sec-h { margin: var(--s-2) var(--s-2) var(--s-05); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3, var(--muted)); }
+.pl-extra { position: relative; display: flex; align-items: center; border-radius: 9px; min-width: 0; }
+.pl-miss { display: none !important; }
+.pl-line { display: none; }
+.side-more-menu .side-go { flex-wrap: wrap; row-gap: 0; }
+.side-more-menu .pl-line {
+  display: block; flex-basis: 100%; min-width: 0; padding-left: calc(18px + var(--s-25)); margin-top: -2px;
+  font-size: 12px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.side-more-menu .side-go:hover .pl-line, .side-more-menu .side-go:focus-visible .pl-line { color: var(--text-2, var(--text)); }
+.side-more-menu[data-mode="projects"] .side-more-note:not(#pl-none) { display: none; }
+#open-projects[aria-expanded="true"] { background: var(--panel-2); color: var(--text); }
+
+/* ---------- Simple or Expert in the footer ---------- */
+.side-level-row { display: flex; padding: var(--s-1) var(--s-2) 0; }
+.side-level {
+  flex: none; display: inline-flex; align-items: center; gap: var(--s-1); height: 30px; padding: 0 var(--s-2);
+  background: transparent; border: 1px solid var(--border); border-radius: var(--r-pill, 999px); color: var(--muted); font-size: 12px; font-weight: 600;
+}
+.side-level svg { width: 15px; height: 15px; }
+.side-level:hover, .side-level:focus-visible { background: var(--panel-2); color: var(--text); }
+.side-level[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+
+@media (pointer: coarse) {
+  .new-more { width: 44px; height: 44px; }
+  .side-sec-btn { min-height: 36px; }
+  .side-level { height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-more svg, .side-sec-chev { transition: none; }
+}

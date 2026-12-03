@@ -308,6 +308,16 @@
  ],
  "you-appearance": [
   {
+   "id": "level",
+   "q": "How do I switch between Simple and Expert?",
+   "steps": [
+    "Pick Simple or Expert under Simple or Expert at the top of this page.",
+    "Simple hides the developer places and advanced panels; Expert shows everything.",
+    "It is saved for all your devices; projects follow it unless they pick their own view."
+   ],
+   "show": "#ap-level"
+  },
+  {
    "id": "palette",
    "q": "How do I change the colors of the app?",
    "steps": [
@@ -949,6 +959,15 @@
     "Under Your accounts, press Remove next to it."
    ],
    "show": "#g-accounts"
+  },
+  {
+   "id": "gslides",
+   "q": "How do I make Google Slides or Sheets from a document?",
+   "steps": [
+    "Press Allow Docs and Sheets, or Allow Drive files if it shows.",
+    "Open the document’s project, then Export, and press Google Slides or Google Sheet.",
+    "Say OK: the link to the new file shows when it is ready."
+   ]
   }
  ],
  "ab-mail": [
@@ -1220,16 +1239,6 @@
    "start": "project"
   },
   {
-   "id": "sandbox",
-   "q": "How do I make her try commands safely?",
-   "steps": [
-    "Switch on Try commands in a sandbox first.",
-    "Pick the size and time limits.",
-    "Nothing is applied until you choose."
-   ],
-   "show": "#sbx-recheck"
-  },
-  {
    "id": "ship",
    "q": "How do I check before I ship?",
    "steps": [
@@ -1239,12 +1248,21 @@
    "show": "#pj-redteam"
   },
   {
-   "id": "frommine",
-   "q": "How do I start a new project from one of mine?",
+   "id": "pagetabs",
+   "q": "How do I find things on a project's page?",
    "steps": [
-    "Open a project's page and press New project from a starter.",
-    "Pick your project under From my projects and give the copy a name.",
-    "Press Make it: you get a new project with a coding chat."
+    "Overview shows how it stands, the next step and the budget.",
+    "Plan has the brief and the plan; Build or Write is where the work happens.",
+    "Ship puts it out; People shares it and collects feedback."
+   ]
+  },
+  {
+   "id": "pagelink",
+   "q": "How do I open a project's page at one tab?",
+   "steps": [
+    "Use a link like /#project/12/build (the project's number, then the tab).",
+    "Or ask her: \"link me to the budget of the shop\".",
+    "Each project opens on the tab you used last there."
    ]
   }
  ],
@@ -1278,16 +1296,49 @@
     "You get a notice when it stops answering and when it is back."
    ],
    "show": "#ship-panels"
-  },
+  }
+ ],
+ "pj-defaults": [
   {
    "id": "standup",
    "q": "How do I get a daily dev log of my projects?",
    "steps": [
     "Switch on Send me the dev log each morning and pick the time.",
     "Or type /standup in any chat to see it now.",
-    "Each project's page shows its own log under At a glance."
+    "Each project's page shows its own log on its Overview tab."
    ],
    "show": "#phm-devlog-morning"
+  },
+  {
+   "id": "simple",
+   "q": "How do I make new projects open in the Simple view?",
+   "steps": [
+    "Under Project view and budgets, set New projects show to Simple view.",
+    "Projects you already have keep their own view; change one on its page."
+   ],
+   "show": "#pe-default-view"
+  }
+ ],
+ "pj-safety": [
+  {
+   "id": "sandbox",
+   "q": "How do I make her try commands safely?",
+   "steps": [
+    "Switch on Try commands in a sandbox first.",
+    "Pick the size and time limits.",
+    "Nothing is applied until you choose."
+   ],
+   "show": "#sbx-recheck"
+  },
+  {
+   "id": "security",
+   "q": "How do I get a security check after each coding turn?",
+   "steps": [
+    "Under Security pass, pick After coding turns.",
+    "After a coding turn that changed files, she lists what she found.",
+    "Press Open findings to see them all."
+   ],
+   "show": "#sec-open"
   }
  ],
  "ab-budgets": [
@@ -1699,6 +1750,15 @@
    "steps": [
     "Your mail didn't pass your provider's sender check.",
     "Press Check my sender in Email settings and send her a mail."
+   ]
+  },
+  {
+   "id": "feedback",
+   "q": "How do people send feedback on a project by email?",
+   "steps": [
+    "Once she has her address, each project gets its own. Open a project’s page.",
+    "The Feedback card shows the address under Feedback by email: press Copy.",
+    "Their mails land in the project’s feedback inbox, never in a chat with her."
    ]
   }
  ],
@@ -2673,7 +2733,7 @@
    "id": "limits",
    "q": "How do I change how much repeats may spend?",
    "steps": [
-    "Open Settings → Skills & tools → Keep going and repeats.",
+    "Open Settings → Projects & building → Keep going and repeats.",
     "Pick Careful, Normal or Long jobs."
    ]
   }
@@ -2826,6 +2886,14 @@
     "Open the task.",
     "Press Stop next to the helper, or stop the whole task."
    ]
+  },
+  {
+   "id": "compact",
+   "q": "How do I fit more rows on the screen?",
+   "steps": [
+    "Press Compact next to the title.",
+    "It is the same switch as Settings, Appearance, Layout, so the whole app gets tighter."
+   ]
   }
  ],
  "findings": [
@@ -2861,6 +2929,14 @@
    "steps": [
     "Each variant is scored next to your settings.",
     "A winner is named only when the evidence says so."
+   ]
+  },
+  {
+   "id": "keys",
+   "q": "How do I get around with the keyboard?",
+   "steps": [
+    "Press ? anywhere outside a text box to see every shortcut.",
+    "Alt+V opens Evals, Alt+I Findings and Alt+G Team."
    ]
   }
  ],

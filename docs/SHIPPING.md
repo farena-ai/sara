@@ -1,6 +1,6 @@
 # Shipping code
 
-Settings → Skills & tools → Coding projects → **Shipping code**. Pick a project (one of your
+Settings → Projects & building → **Shipping code**. Pick a project (one of your
 workspaces) and you get five cards. Each is off or empty until you set it up. Anything that pushes,
 publishes, deploys, updates packages or runs a command on a server waits for your OK: a card in the
 project's own *Shipping: <project>* chat, with Allow and Deny on the page too.

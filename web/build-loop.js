@@ -9,16 +9,13 @@ function doctorLine(text) {
   const p = el('p', 'small bl-doctor', text);
   const go = el('button', 'ghost small', t('Open the toolchain'));
   go.type = 'button';
-  go.addEventListener('click', () => {
-    const tc = document.querySelector('#phm-platform .plf-toolchain');
-    if (!tc) return;
-    tc.open = true;
-    tc.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  });
+  // T209 E: the toolchain is on the Build tab; showProjectCard opens its tab first.
+  go.addEventListener('click', () => void showProjectCard('#phm-platform .plf-toolchain', 'build'));
   p.append(' ', go);
   return p;
 }
 import { serverText, t } from './naming.js';
+import { showProjectCard } from './project-tabs.js';
 
 const $ = (s) => document.querySelector(s);
 /** What the project home lends this module (project, openConversation, close). */
@@ -325,7 +322,7 @@ async function testsCard(box, p, live) {
   const c = await api(`/build/${p.id}/coverage`);
   box.replaceChildren(head(t('Tests from done means'), t('She writes a test for each "done means" item of the brief in the project\'s own test framework, marks it with the item, and runs them. Here you see which items have a passing test.')));
   if (!c.total) {
-    box.append(el('p', 'muted small', t('No done-means items yet. Add them on the Brief tab.')));
+    box.append(el('p', 'muted small', t('No done-means items yet. Add them on the Plan tab.')));
     return;
   }
   box.append(el('p', 'small', t('{covered} of {total} items have a test, {passing} pass.', { covered: c.covered, total: c.total, passing: c.passing })));

@@ -71,7 +71,7 @@ import { workspaceDir, workspacesBase } from './tools/workspace.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
 // ------------------------------------------------------------------------------------------------
-// Settings (Settings → Skills & tools → Coding projects → Red-team before shipping)
+// Settings (Settings → Projects & building → Code safety checks → Red-team before shipping)
 // ------------------------------------------------------------------------------------------------
 
 export type ShipMode = 'off' | 'ask' | 'always';

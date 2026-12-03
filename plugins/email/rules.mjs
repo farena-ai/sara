@@ -152,6 +152,29 @@ export function toHer(h, herAddress) {
   return all.includes(herAddress) || direct.includes(herAddress);
 }
 
+/**
+ * T209 B: a mail for a project's feedback inbox: sent to her+p<tag>@her-domain (a plus address), or
+ * to her own address with [p:<tag>] in the subject. Returns every recipient address (Sara decides
+ * which project, if any), or null for any other mail.
+ */
+export function feedbackTo(h, herAddress, subject) {
+  if (!herAddress) return null;
+  const at = herAddress.lastIndexOf('@');
+  if (at < 1) return null;
+  const local = herAddress.slice(0, at);
+  const domain = herAddress.slice(at + 1);
+  const all = [...h.all('to'), ...h.all('cc')].flatMap(parseAddresses).map((a) => a.address);
+  const direct = [...h.all('delivered-to'), ...h.all('x-original-to')].map((x) => x.trim().replace(/^<|>$/g, '').toLowerCase());
+  const to = [...new Set([...all, ...direct])].slice(0, 20);
+  const plus = to.some((a) => {
+    const m = /^(.+)\+p([a-z0-9]{6})@(.+)$/.exec(a);
+    return Boolean(m && m[1] === local && m[3] === domain);
+  });
+  if (plus) return to;
+  if (to.includes(herAddress) && /\[p:[a-z0-9]{6}\]/i.test(String(subject ?? ''))) return to;
+  return null;
+}
+
 // ------------------------------------------------------------------ threads (§5.6)
 
 /**

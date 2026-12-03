@@ -1,16 +1,20 @@
 // T207 (owner, 2026-12-02): the project home (item 1) as the project page's Home tab, the daily dev
 // log (item 2) on it, this week's project time (item 9) with edit and remove, the dev log and time
-// switches on Settings → Coding projects, and "From my projects" (item 10) in the starter window.
+// switches on Settings → Project defaults, and "From my projects" (item 10) in the starter window.
 // The facts come from /api/project-home, /api/devlog and /api/project-templates (src/routes/project-home.ts).
 // T207: the shipping panels (web/shipping.js) go in #phm-more (loadShipping).
 // T208: every project of the owner has a home (code-only cards hide without a workspace) and a Brief tab
 // (web/project-brief.js, loaded when the tab opens).
+// T209 E: the home is split into tabs (web/project-tabs.js): each tab is drawn the first time it shows,
+// into the fixed slots of web/index.html (loadProjectHome(tab)).
 import { mountIntentPanels } from './intent.js';
 import { locale, t } from './naming.js';
 import { mountDocPanel } from './doc-project.js';
 import { blMountBuildLoop } from './build-loop.js';
 import { mountPlanning } from './project-plan.js';
 import { renderPlatformPanels } from './platform.js';
+import { HOME_TABS } from './project-tabs-core.js';
+import { currentTab, loadAsks, loadBriefSummary, pageGeneration } from './project-tabs.js';
 
 const $ = (s) => document.querySelector(s);
 const ctx = { api: null, el: null, project: () => null, openConversation: null, openBoard: null, close: null };
@@ -59,12 +63,70 @@ const raw = (n) => {
 };
 
 let loading = 0;
+/** T209 E: what is drawn for the open page: the project, the page opening (resetProjectTabs) and the tabs done. */
+const drawn = { id: 0, gen: -1, tabs: new Set() };
 
-/** Loads and draws the Home tab of the open project. */
-export async function loadProjectHome() {
+/**
+ * T209 E: draws one tab of the open project's home, the first time it is shown after the page opened (or
+ * on Refresh with `again`). Each card has its own fixed slot in web/index.html, so the order never depends
+ * on which request answers first. Overview: health, right now, budget, the brief in short, next step,
+ * to-dos, dev log, time. Plan: the brief, intent panels, the plan. Build: the build loop, checks, git,
+ * the platform cards. Write: the document. Ship: shipping code, builds, app stores, website. People:
+ * what waits on you, share, sign-off, feedback, weekly report.
+ */
+export async function loadProjectHome(tab = 'overview', again = false) {
   const p = ctx.project();
   const box = $('#pp-home');
   if (!p || !box) return;
+  const gen = pageGeneration();
+  if (again || drawn.id !== p.id || drawn.gen !== gen) Object.assign(drawn, { id: p.id, gen, tabs: new Set() });
+  if (drawn.tabs.has(tab)) return;
+  drawn.tabs.add(tab);
+  // T208: every project has a home; the code-only cards (checks, git) hide without a workspace.
+  for (const c of box.querySelectorAll('.phm-code')) c.hidden = !p.workspace;
+  const ease = () => {
+    if (drawn.tabs.has('ease')) return;
+    drawn.tabs.add('ease');
+    void import('./project-ease.js').then((m) => m.mountProjectEase(p)).catch(() => {}); // T208 F: web/project-ease.js
+  };
+  const facts = () => {
+    if (drawn.tabs.has('facts')) return;
+    drawn.tabs.add('facts');
+    void loadFacts(p);
+  };
+  const platform = () => {
+    if (drawn.tabs.has('platform')) return;
+    drawn.tabs.add('platform');
+    void renderPlatformPanels($('#phm-platform'), p, { ship: $('#phm-platform-ship') });
+  };
+  if (tab === 'overview') {
+    facts();
+    ease();
+    void loadBriefSummary(p);
+    void loadDevlog(p.id);
+    void loadTime(p.id);
+  } else if (tab === 'plan') {
+    void loadBrief();
+    void mountIntentPanels(box, p); // T208 A: Shape it, check-in, assumptions, questions (web/intent.js)
+    void mountPlanning(box, p);
+  } else if (tab === 'build') {
+    facts();
+    void blMountBuildLoop(p, ctx);
+    platform();
+  } else if (tab === 'write') {
+    mountDocPanel(box, p);
+  } else if (tab === 'ship') {
+    void loadShipping(p);
+    platform();
+    ease();
+  } else if (tab === 'people') {
+    ease();
+    void loadAsks(p);
+  }
+}
+
+/** The facts of /api/project-home (status line, next step, to-dos, checks, git), shared by Overview and Build. */
+async function loadFacts(p) {
   const seq = ++loading;
   $('#phm-status').textContent = t('Loading…');
   let h;
@@ -75,60 +137,23 @@ export async function loadProjectHome() {
     return;
   }
   if (seq !== loading || ctx.project()?.id !== p.id) return;
-  // T208: every project has a home; the code-only cards (checks, git) hide without a workspace.
-  for (const c of box.querySelectorAll('.phm-code')) c.hidden = !p.workspace;
   $('#phm-status').textContent = statusWords(h.status, Boolean(h.git));
   $('#phm-status').dataset.state = h.status.state;
   renderNext(h.next);
   renderTodos(h.todos);
   renderChecks(h.checks);
   renderGit(h.git);
-  renderNow(h.now);
-  void loadDevlog(p.id, seq);
-  void loadTime(p.id, seq);
-  void loadShipping(p, seq);
-  void mountIntentPanels(box, p); // T208 A: Shape it, check-in, assumptions, questions (web/intent.js)
-  void mountPlanning(box, p);
-  mountDocPanel(box, p);
-  void blMountBuildLoop(p, ctx);
-  void renderPlatformPanels($('#phm-platform'), p);
-  void import('./project-ease.js').then((m) => m.mountProjectEase(p)).catch(() => {}); // T208 F: web/project-ease.js
 }
 
-/**
- * T207: the shipping panels of this project's workspace (web/shipping.js: CI, packages, release, deploy,
- * uptime), loaded when the page opens. A project without a workspace, or a household member (the routes
- * answer 403), shows none.
- */
-async function loadShipping(p, seq) {
-  const more = $('#phm-more');
-  if (!more) return;
-  more.replaceChildren();
-  if (!p.workspace) return;
-  let mod;
-  try {
-    mod = await import('./shipping.js');
-  } catch {
-    return;
-  }
-  if (seq !== loading || ctx.project()?.id !== p.id) return;
-  const head = document.createElement('h3');
-  head.className = 'phm-ship-h';
-  head.textContent = t('Shipping code');
-  more.append(head);
-  for (const fn of [mod.renderCiPanel, mod.renderPackagesPanel, mod.renderReleasePanel, mod.renderDeployPanel, mod.renderUptimePanel]) {
-    const box = document.createElement('section');
-    box.className = 'phm-card phm-ship';
-    more.append(box);
-    try {
-      await fn(box, p.workspace);
-    } catch {
-      box.remove();
-    }
-  }
+/** Refresh: the tabs drawn so far are drawn again, starting with the one in front. */
+function refreshHome() {
+  const shown = [...drawn.tabs].filter((x) => !['ease', 'facts', 'platform'].includes(x));
+  const front = currentTab();
+  drawn.tabs = new Set();
+  for (const tab of [front, ...shown.filter((x) => x !== front)]) void loadProjectHome(tab);
 }
 
-/** T208: the Brief tab of the open project (web/project-brief.js). */
+/** T208: the brief of the open project (web/project-brief.js), at the top of the Plan tab (T209 E). */
 async function loadBrief() {
   const p = ctx.project();
   const box = $('#pp-brief');
@@ -208,21 +233,6 @@ function renderGit(g) {
   box.replaceChildren(...out);
 }
 
-function renderNow(list) {
-  const box = $('#phm-now');
-  if (!list.length) return void box.replaceChildren(empty(t('She is not working on this project right now.')));
-  const kinds = { job: t('Job'), run: t('Working'), turn: t('Replying'), card: t('Board card') };
-  box.replaceChildren(
-    ...list.map((n) => {
-      const row = node('div', 'pp-item phm-now-row');
-      row.append(node('small', 'muted', `${kinds[n.kind] ?? n.kind}: `), raw(node('span', '', n.label || t('Untitled'))));
-      if (n.since) row.append(node('small', 'muted', ` · ${agoWords(n.since)}`));
-      if (n.conversationId) row.append(' ', button(t('Open'), 'ghost small', () => { ctx.close(); void ctx.openConversation(n.conversationId); }));
-      return row;
-    }),
-  );
-}
-
 /** One project's dev log (or the combined one) as cards: yesterday, next today, blocked. */
 export function devlogNodes(log, { names = false } = {}) {
   const out = [];
@@ -267,11 +277,11 @@ export function devlogNodes(log, { names = false } = {}) {
   return out;
 }
 
-async function loadDevlog(id, seq) {
+async function loadDevlog(id) {
   const box = $('#phm-devlog');
   try {
     const log = await ctx.api(`/project-home/${id}/devlog`);
-    if (seq !== loading) return;
+    if (ctx.project()?.id !== id) return;
     box.replaceChildren(...devlogNodes(log));
   } catch (err) {
     box.replaceChildren(empty(err.message));
@@ -281,7 +291,7 @@ async function loadDevlog(id, seq) {
 const hours = (h) => t('{h} h', { h: new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }).format(h) });
 const clock = (iso) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
-async function loadTime(id, seq) {
+async function loadTime(id) {
   const box = $('#phm-time');
   let w;
   try {
@@ -289,9 +299,9 @@ async function loadTime(id, seq) {
   } catch (err) {
     return void box.replaceChildren(empty(err.message));
   }
-  if (seq !== loading) return;
+  if (ctx.project()?.id !== id) return;
   const out = [node('p', 'small', `${t('This week')}: ${hours(w.hours)}`)];
-  if (!w.auto) out.push(node('p', 'muted small', t('Automatic time is off. Turn it on in Settings → Coding projects.')));
+  if (!w.auto) out.push(node('p', 'muted small', t('Automatic time is off. Turn it on in Settings → Project defaults.')));
   const ul = node('ul', 'phm-time-list');
   for (const e of w.entries) {
     const li = node('li', 'small phm-entry');
@@ -320,7 +330,7 @@ async function editEntry(id, e) {
   } catch (err) {
     alert(err.message);
   }
-  void loadTime(id, loading);
+  void loadTime(id);
 }
 
 async function removeEntry(id, e) {
@@ -330,7 +340,7 @@ async function removeEntry(id, e) {
   } catch (err) {
     alert(err.message);
   }
-  void loadTime(id, loading);
+  void loadTime(id);
 }
 
 async function saveNext() {
@@ -344,9 +354,9 @@ async function saveNext() {
   }
 }
 
-// ---------------------------------------------------------------- Settings → Coding projects
+// ---------------------------------------------------------------- Settings → Project defaults
 
-/** Settings → Coding projects opened: the switches as saved. */
+/** Settings → Project defaults opened: the switches as saved. */
 export async function loadProjectHomeSettings() {
   try {
     const s = await ctx.api('/project-home/settings');
@@ -404,10 +414,12 @@ export async function makeFromMine(workspace, name) {
 
 export function initProjectHome(o) {
   Object.assign(ctx, o);
+  // T209 E: a tab of the home opened (web/project-tabs.js): draw it the first time.
   document.addEventListener('pp-tab', (e) => {
-    if (e.detail === 'home') void loadProjectHome();
-    if (e.detail === 'brief') void loadBrief();
+    if (HOME_TABS.includes(e.detail)) void loadProjectHome(e.detail);
   });
+  // The header's main action changed a tab's facts: it is drawn again when it shows next.
+  document.addEventListener('pp-refresh', (e) => drawn.tabs.delete(e.detail));
   $('#phm-next-save')?.addEventListener('click', () => void saveNext());
   $('#phm-next-input')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -419,7 +431,7 @@ export function initProjectHome(o) {
     ctx.close();
     ctx.openBoard();
   });
-  $('#phm-refresh')?.addEventListener('click', () => void loadProjectHome());
+  $('#phm-refresh')?.addEventListener('click', () => refreshHome());
   if ($('#phm-settings')) {
     $('#phm-devlog-morning').addEventListener('change', (e) => void saveSettings({ devlogMorning: e.target.checked }));
     $('#phm-devlog-time').addEventListener('change', (e) => void saveSettings({ devlogTime: e.target.value }));

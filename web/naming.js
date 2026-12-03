@@ -260,6 +260,8 @@ export async function setLanguage(code) {
   }
   ensureObserver();
   applyAll();
+  // T209 F: text built from several words (a date chip's "Due date: No date") is made again in the new language.
+  if (typeof CustomEvent === 'function') document.dispatchEvent?.(new CustomEvent('sara-language', { detail: next }));
   return next;
 }
 

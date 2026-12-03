@@ -94,7 +94,13 @@ export function renderPage(d: PageData, lang: Lang, base: string, stamp: string,
     if (s.comments.length) out.push(`<h3>${esc(tr('Comments', lang))}</h3>${s.comments.map((c) => `<p class="pp-comment"><strong>${esc(c.name)}</strong>${c.verdict ? ` · ${c.verdict === 'approve' ? esc(tr('Approved', lang)) : esc(tr('Changes asked', lang))}` : ''}: ${esc(c.text)}</p>`).join('')}`);
     out.push(`<form method="post" action="${base}" class="pp-form">${hidden('comment', `<input type="hidden" name="s" value="${s.id}">`)}${field('name', tr('Your name (optional)', lang), 60)}${field('text', tr('Your comment', lang), 2000, true)}<div class="pp-verdict"><label><input type="radio" name="verdict" value="" checked> ${esc(tr('Just a comment', lang))}</label><label><input type="radio" name="verdict" value="approve"> ${esc(tr('Approve', lang))}</label><label><input type="radio" name="verdict" value="changes"> ${esc(tr('Ask for changes', lang))}</label></div><button type="submit">${esc(tr('Send', lang))}</button></form></section>`);
   }
-  if (!d.brief && !d.done.length && !d.doing.length && !d.questions.length && !d.signoffs.length) out.push(`<p class="sh-gone">${esc(tr('Nothing to show yet.', lang))}</p>`);
+  if (d.feedbackEmail) {
+    const m = d.feedbackEmail;
+    const a = `<a href="mailto:${esc(m.address)}${m.subjectTag ? `?subject=${encodeURIComponent(m.subjectTag)}` : ''}" rel="nofollow">${esc(m.address)}</a>`;
+    const words = m.subjectTag ? tr('Write to {address} with {tag} in the subject.', lang, { tag: m.subjectTag }) : tr('Write to {address}.', lang);
+    out.push(`<section class="sh-msg pp-mail"><h2>${esc(tr('Feedback by email', lang))}</h2><p>${esc(words).replace('{address}', () => a)}</p></section>`);
+  }
+  if (!d.brief && !d.done.length && !d.doing.length && !d.questions.length && !d.signoffs.length && !d.feedbackEmail) out.push(`<p class="sh-gone">${esc(tr('Nothing to show yet.', lang))}</p>`);
   return shell(lang, d.title, out.join(''));
 }
 

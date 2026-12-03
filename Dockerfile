@@ -30,6 +30,30 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --no-create-home --shell /usr/sbin/nologin sara-tools
 
+# T209: the optional developer image for app projects (.NET SDK, Rust/Tauri; about 2 GB more).
+# Off by default, so the normal image stays as small as it was:
+#   SARA_DEV_TOOLS=1 docker compose build      (or: docker build --build-arg SARA_DEV_TOOLS=1 .)
+# The .NET SDK (current LTS) goes to /usr/share/dotnet, Rust (rustup, stable, minimal profile) to
+# /usr/local/rustup and /usr/local/cargo, writable by her tools user like the official Rust image.
+ARG SARA_DEV_TOOLS=0
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:$PATH \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1
+RUN if [ "$SARA_DEV_TOOLS" = 1 ]; then \
+      apt-get update \
+   && apt-get install -y --no-install-recommends wget file build-essential libssl-dev libicu-dev \
+        libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev \
+   && curl -fsSL --retry 3 https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
+   && bash /tmp/dotnet-install.sh --channel LTS --install-dir /usr/share/dotnet --no-path \
+   && ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
+   && curl -fsSL --retry 3 --proto '=https' --tlsv1.2 https://sh.rustup.rs -o /tmp/rustup-init.sh \
+   && sh /tmp/rustup-init.sh -y --profile minimal --default-toolchain stable --no-modify-path \
+   && chmod -R a+w /usr/local/rustup /usr/local/cargo \
+   && rm -rf /tmp/dotnet-install.sh /tmp/rustup-init.sh /var/lib/apt/lists/*; \
+    fi
+
 WORKDIR /app
 ENV NODE_ENV=production \
     SARA_DATA=/data \

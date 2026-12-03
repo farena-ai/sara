@@ -188,6 +188,7 @@ si_render_unit() {
     -e "s|^WorkingDirectory=/opt/sara$|WorkingDirectory=/opt/$n|" \
     -e "s|^Environment=SARA_DATA=/var/lib/sara$|Environment=SARA_DATA=/var/lib/$n|" \
     -e "s|^Environment=SARA_PORT=7860$|Environment=SARA_PORT=$port|" \
+    -e "s|^Environment=PATH=/var/lib/sara/|Environment=PATH=/var/lib/$n/|" \
     -e "s|^EnvironmentFile=-/etc/sara/sara.env$|EnvironmentFile=-/etc/$n/$n.env|" \
     -e "s| /opt/sara/src/main.ts$| /opt/$n/src/main.ts|" \
     -e "s|^# drop-in: systemctl edit sara$|# drop-in: systemctl edit $n|" \

@@ -14,6 +14,7 @@ import { Call, Mic, Speaker } from './voice.js';
 import { serverText, t } from './naming.js';
 import { closeResearch } from './research.js';
 import { closeCaptions, fillLangs, openCaptions } from './captions.js';
+import { showLibSection } from './lib-sections.js';
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 2000;
@@ -103,9 +104,7 @@ function leaveRoom() {
 /** Opens Meetings inside the Library window. */
 export async function openMeetings() {
   closeResearch();
-  $('#lib-home').hidden = true;
-  $('#lib-doc').hidden = true;
-  $('#lib-meetings').hidden = false;
+  showLibSection('lib-meetings');
   meetingId = null;
   await render();
 }

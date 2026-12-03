@@ -4,6 +4,7 @@
 // confidence per match, the link and date seen for every fact, "Not found" sections, Find more
 // sources and Download PDF. Below it, the places-to-search list he can edit. Polls while it works.
 import { serverText, t } from './naming.js';
+import { showLibSection } from './lib-sections.js';
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 1500;
@@ -86,11 +87,7 @@ const link = (href, text) => {
 export function openRecords(id = null) {
   const lib = $('#library');
   if (lib && !lib.open) lib.showModal();
-  for (const sel of ['#lib-home', '#lib-doc', '#lib-research', '#lib-topics', '#lib-meetings', '#lib-study', '#lib-media', '#lib-scan', '#lib-journal', '#lib-apps']) {
-    const n = $(sel);
-    if (n) n.hidden = true;
-  }
-  $('#lib-records').hidden = false;
+  showLibSection('lib-records');
   current = id;
   status('');
   void render();

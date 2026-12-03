@@ -145,6 +145,7 @@ import { createProjectPlanTools } from './tools/project-plan.ts';
 import { joinT208 } from './t208-wiring.ts';
 import { createPlatformTools } from './platform/tools.ts';
 import { createProjectEaseTools } from './tools/project-ease.ts';
+import { createUiLevelTool } from './tools/ui-level.ts';
 import { createSessionContinuityTools } from './session-continuity-tools.ts';
 import { createSceneCanonTools } from './shared-scenes-tools.ts';
 import { createSettingsGuideTool } from './settingsguide.ts';
@@ -1963,6 +1964,8 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   if (!isMember && !isDemo) for (const t of createPlatformTools(() => app)) tools.add(t);
   // T208 F: status, view, budget, website, feedback, share pages, sign-off and the weekly report (owner only).
   if (!isMember && !isDemo) for (const t of createProjectEaseTools(() => app)) tools.add(t);
+  // T209 D: Simple or Expert for the whole app (owner only).
+  if (!isMember && !isDemo) tools.add(createUiLevelTool(() => app));
   if (!isMember && !isDemo) for (const t of createSessionContinuityTools()) tools.add(t);
   // R1B2: offered only where the host binds ToolContext.sceneCanon (an eligible owner scene seat).
   if (!isMember && !isDemo) for (const t of createSceneCanonTools()) tools.add(t);

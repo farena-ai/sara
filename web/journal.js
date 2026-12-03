@@ -4,6 +4,7 @@
 // (that one may use a cloud speech service). "On this day" shows the same day in earlier years.
 import { locale, serverText, t } from './naming.js';
 import { Mic } from './voice.js';
+import { showLibSection } from './lib-sections.js';
 
 const $ = (s) => document.querySelector(s);
 const MOODS = ['great', 'good', 'okay', 'low', 'rough'];
@@ -270,11 +271,7 @@ async function saveTyped() {
 export function openJournal() {
   const lib = $('#library');
   if (lib && !lib.open) lib.showModal();
-  for (const id of ['#lib-home', '#lib-doc', '#lib-research', '#lib-topics', '#lib-meetings', '#lib-study', '#lib-media', '#lib-scan']) {
-    const n = $(id);
-    if (n) n.hidden = true;
-  }
-  $('#lib-journal').hidden = false;
+  showLibSection('lib-journal');
   status('');
   void load();
 }

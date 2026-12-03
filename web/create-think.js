@@ -4,6 +4,7 @@
 // N adds an idea linked to it, Delete removes it. She adds and links ideas from the chat (her
 // thinking_board tool); "Turn into" makes Planner to-dos, a goal or a board of cards from it.
 import { t } from './naming.js';
+import { emptyState } from './tidy.js';
 
 const $ = (s) => document.querySelector(s);
 const NS = 'http://www.w3.org/2000/svg';
@@ -57,7 +58,7 @@ async function listBoards() {
     return ctx.say(err.message, true);
   }
   box.replaceChildren();
-  if (!r.boards.length) return box.append(ctx.el('p', 'muted small', t('No thinking boards yet. Start one above, or ask her: “make a mind map of my garden ideas”.')));
+  if (!r.boards.length) return box.append(emptyState({ icon: 'board', text: t('No thinking boards yet. Start one above, or ask her: “make a mind map of my garden ideas”.') }));
   const list = ctx.el('div', 'cr-cards');
   for (const b of r.boards) {
     const card = ctx.el('button', 'cr-card');

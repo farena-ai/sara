@@ -142,7 +142,7 @@
   "<strong>Shared lists</strong>: a playlist, a reading list and a watch list you both add to. Tell her about a song or show and she can add it; she suggests her own too.": [
    "ihr"
   ],
-  "<strong>She learns each project:</strong> how to build, test and lint it, its layout, its own rules (AGENTS.md, CONTRIBUTING) and the notes she keeps (decisions, conventions, commands). See and edit them in <em>Settings → Skills &amp; tools → Coding projects</em>.": [
+  "<strong>She learns each project:</strong> how to build, test and lint it, its layout, its own rules (AGENTS.md, CONTRIBUTING) and the notes she keeps (decisions, conventions, commands). See and edit them in <em>Settings → Projects &amp; building → Coding projects</em>.": [
    "sie"
   ],
   "<strong>Show what was sent to the model</strong> on a step loads exactly what she was given: her instructions (kept once, by fingerprint) and the conversation as it stood. Secrets are hidden before anything is kept.": [

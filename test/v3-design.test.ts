@@ -38,7 +38,7 @@ test('V3 slice 1: the places lead the sidebar outside Sara Classic (DOM order = 
   // D3: read as values (the features' places are added from web/features.js).
   const navM = await navModule();
   assert.equal(navM.DESTS.at(-1), 'addons', 'Add-ons is a place');
-  assert.deepEqual(navM.DEFAULT_PINS, ['today', 'planner', 'calendar', 'board', 'library', 'addons', 'moments']);
+  assert.deepEqual(navM.DEFAULT_PINS, ['today', 'planner', 'calendar', 'board', 'projects', 'create', 'library', 'addons', 'memory', 'moments']); // T209 D
   // placeRail moves the nodes (not CSS order) and puts everything back for Sara Classic.
   assert.match(nav, /export function placeRail\(on = document\.documentElement\.dataset\.palette !== 'classic'\)/);
   assert.match(nav, /if \(nav\.nextElementSibling !== convs\) convs\.before\(nav\);/);
@@ -67,7 +67,7 @@ test('V3 slice 2: Settings home lists every page under its group (1 click), with
   const listed = model.flatMap((g: { pages: { dataset: { page: string } }[] }) => g.pages.map((p) => p.dataset.page));
   assert.deepEqual([...listed].sort(), PAGES.map((p) => p.id).sort(), 'every page once');
   // SETTINGS3: 6 groups + Household.
-  assert.deepEqual(model.map((g: { group: string }) => g.group), ['Sara', 'You', 'Models & usage', 'Connections', 'Skills & tools', 'Privacy & system', 'Household']);
+  assert.deepEqual(model.map((g: { group: string }) => g.group), ['Sara', 'You', 'Models & usage', 'Connections', 'Skills & tools', 'Projects & building', 'Privacy & system', 'Household']);
   // Crumbs: Settings › group › page; Settings and the group are buttons back to the home. SETTINGS3: a tile
   // page sits under Apps and services, a merged page under its host.
   assert.deepEqual(nav.crumbsFor({ dataset: { page: 'you-appearance', group: 'You', title: 'Appearance' } }), [{ label: 'Settings', to: 'home' }, { label: 'You', to: 'home:You' }, { label: 'Appearance', to: '' }]);

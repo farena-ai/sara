@@ -136,18 +136,18 @@ test('T208core wiring: the feature, her tools (owner only), the turn section, th
   assert.match(src('src/turn-context.ts'), /brief: briefSection\(app, conv, \{ othersLine, outside: Boolean\(opts\.outside\) \}\),/);
   assert.match(src('src/persona.ts'), /if \(ctx\.brief\?\.trim\(\) && !ctx\.partner\) live\.push\(`## The project's brief\\n/);
   const html = src('web/index.html');
-  for (const id of ['pp-home-tab', 'pp-brief-tab', 'pp-brief']) assert.match(html, new RegExp(`id="${id}"`), id);
+  // T209 E: the brief is at the top of the Plan tab (#pp-plan-tab, panel #phm-tab-plan).
+  for (const id of ['pp-home-tab', 'pp-plan-tab', 'pp-brief']) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.match(html, /<div id="phm-tab-plan"[^>]*>\s*<!--[^>]*-->\s*<section id="pp-brief" class="pb"><\/section>/);
   assert.match(html, /<section class="phm-card phm-code">\s*<h3>Checks and tests/);
-  assert.match(html, /<section class="phm-card phm-code">\s*<h3>Branches and commits/);
-  const codemap = src('web/codemap.js');
-  assert.match(codemap, /const ownerPage = !o\.builtin && !document\.body\.classList\.contains\('member'\) && !document\.body\.classList\.contains\('demo'\);/);
-  assert.match(codemap, /if \(homeTab\) homeTab\.hidden = !ownerPage;/, 'every project of the owner has a home, with or without a workspace');
-  assert.match(codemap, /if \(briefTab\) briefTab\.hidden = !ownerPage;/);
-  assert.match(codemap, /if \(brief\) brief\.hidden = name !== 'brief';/);
-  assert.match(src('web/app.js'), /resetProjectMap\(d\.project\.workspace, \{ builtin \}\);/);
+  assert.match(html, /<section class="phm-card phm-code" data-expert>\s*<h3>Branches and commits/);
+  const tabs = src('web/project-tabs.js');
+  assert.match(tabs, /page\.owner = Boolean\(p\) && !o\.builtin && !member && !body\.contains\('demo'\);/);
+  assert.match(src('web/project-tabs-core.js'), /if \(owner\) \{\n\s+out\.push\('overview', 'plan'\);/, 'every project of the owner has a home and a Plan tab, with or without a workspace');
+  assert.match(src('web/app.js'), /resetProjectMap\(d\.project\.workspace, \{ builtin, project: d\.project, tab \}\);/);
   const home = src('web/project-home.js');
   assert.match(home, /for \(const c of box\.querySelectorAll\('\.phm-code'\)\) c\.hidden = !p\.workspace;/);
-  assert.match(home, /if \(e\.detail === 'brief'\) void loadBrief\(\);/);
+  assert.match(home, /\} else if \(tab === 'plan'\) \{\n\s+void loadBrief\(\);/);
   // The panel module says what it offers (web/naming.js needs the browser, so read as text).
   const js = src('web/project-brief.js');
   assert.match(js, /^export async function renderBriefPanel\(el, projectId\) \{$/m);

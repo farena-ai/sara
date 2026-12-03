@@ -5,6 +5,8 @@
 // import. Kid mode: the hint comes before the answer. Each person's own sets (their own space).
 import { initLangLearn } from './lang-learn.js';
 import { serverText, t } from './naming.js';
+import { showLibSection } from './lib-sections.js';
+import { emptyState } from './tidy.js';
 
 const $ = (s) => document.querySelector(s);
 let kid = false;
@@ -52,11 +54,7 @@ const bar = (pct) => {
 export async function openStudy(setId = null) {
   const lib = $('#library');
   if (lib && !lib.open) lib.showModal();
-  for (const id of ['#lib-home', '#lib-doc', '#lib-research', '#lib-topics', '#lib-meetings']) {
-    const n = $(id);
-    if (n) n.hidden = true;
-  }
-  $('#lib-study').hidden = false;
+  showLibSection('lib-study');
   mode = setId ? { view: 'study', set: setId } : { view: 'home', set: null };
   await render();
 }
@@ -148,7 +146,7 @@ function setList(sets) {
   const box = el('div', 'sy-sets');
   box.append(el('h3', '', t('Your study sets')));
   if (!sets.length) {
-    box.append(el('p', 'muted small', t('No study sets yet. Make one above, or ask her: “quiz me on chapter 3”.')));
+    box.append(emptyState({ icon: 'book', text: t('No study sets yet. Make one above, or ask her: “quiz me on chapter 3”.') }));
     return box;
   }
   for (const s of sets) {

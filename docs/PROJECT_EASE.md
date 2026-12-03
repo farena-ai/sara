@@ -6,7 +6,9 @@ tools for them exist only in the owner's own space.
 
 ## Where it is
 
-Open a project's page, tab **At a glance**.
+Open a project's page ([PROJECT_PAGE.md](PROJECT_PAGE.md)): the health line, Simple / Expert, Right now,
+Budget and Sign-off are on **Overview**; the website is on **Ship**; share, feedback and the weekly
+report are on **People**.
 
 - At the top: the **health line**, **Simple / Expert**, **Right now**, **Budget** and, when there are
   any, **Sign-off**.
@@ -14,7 +16,7 @@ Open a project's page, tab **At a glance**.
   **Weekly report**.
 - In the sidebar: a small dot next to a project that needs a look (amber) or waits on you (red).
 - In **Waiting on you**: a project's blocking questions, answered sign-offs and used-up budgets.
-- In **Settings → Coding projects → Project view and budgets**: the view new projects show and what a
+- In **Settings → Project defaults → Project view and budgets**: the view new projects show and what a
   budget does at 100%.
 
 ## The parts
@@ -96,7 +98,9 @@ and a suggestion (make it a to-do, reply, say no, same as an earlier one). Nothi
 unless you press **Make it a to-do**, or turn on **Put new reports on the board right away**.
 Spam is dropped quietly (the hidden field, a form sent too fast, more than three links), and a project
 takes at most 50 reports a day. **Bring in GitHub issues** adds the issues she already reads from the
-project's repository (Shipping code's CI repository), once each. Email in is not part of this yet.
+project's repository (Shipping code's CI repository), once each. Once she has her own email address,
+feedback can also come in by email to the project's own address: see
+[PROJECT_FEEDBACK_EMAIL.md](PROJECT_FEEDBACK_EMAIL.md).
 
 ### Weekly report (46)
 
@@ -106,6 +110,13 @@ the week, open questions and risks, hours and budget. A client never gets commit
 questions. Change the text, then **Copy** it or **Send** it by email (through your connected mailbox),
 Telegram or Discord (your own chat). Sending waits for your OK on a card in the project's Updates chat;
 a sent report stays as sent.
+
+**Report language**: the headings and fixed words of the report (Done, In progress, Open questions,
+Best regards and so on) are written in English, German, Spanish, French, Portuguese (Brazil) or Italian.
+The default is in Settings → Projects → **Report language** (English unless you pick another, so
+nothing changes for installs from before). A project can pick its own in the Weekly report card
+(**Same as Settings** goes back to the default). To-do titles, commits, decisions and the brief stay as
+they were written. Each kept report remembers its language; the email subject follows it too.
 
 ### Website (42)
 
@@ -131,11 +142,14 @@ the brief. Blocked projects also show on the phone's Now card through What's nex
 - "Make the garden site simple": `project_view`.
 - "Give it a budget of 10 hours a week": `project_budget` (asks you first).
 - "Make a website for it": `project_site`.
-- "What feedback came in?", "put #12 on the board": `project_feedback`.
+- "What feedback came in?", "put #12 on the board": `project_feedback`. "What is the feedback
+  address of the garden site?", "turn off feedback by email for it": `project_feedback` (`email`,
+  `email_on`, `email_off`).
 - "Share the progress with Sam", "ask Sam to sign off the home page": `project_share_make` (asks you
   first; the link is in the card's result). `project_share` lists and stops links.
 - "Write this week's report for my boss" and "send it to boss@example.com": `project_report`,
-  `project_report_send` (asks you first).
+  `project_report_send` (asks you first). "Write it in German" (`language` for one report), "always
+  write the garden site's reports in Spanish" (`project_report` action `language`).
 
 ## For developers
 
@@ -153,4 +167,9 @@ the brief. Blocked projects also show on the phone's Now card through What's nex
   `question` (`src/phone-actions.ts`, answered in `src/routes/phone.ts`).
 - Web: `web/project-ease.js` (mounted from `web/project-home.js`), `web/project-ease.css`,
   `web/project-public.css`, the project rows in `web/waiting.js`.
-- Tests: `test/t208f-status.test.ts`, `test/t208f-public.test.ts`, `test/t208f-routes.test.ts`.
+- Report language (T209 B): `reportText(facts, reader, owner, lang)` in `src/project-report.ts`; every
+  label goes through `tr(en('…'), lang)`. The Settings default is `reportLang` in `project-ease.json`;
+  the per-project choice and each report's language are in schema `project-report-lang`. Routes:
+  `GET …/reports` returns `lang` and `langs`, `PUT …/reports/lang {lang|null}`.
+- Tests: `test/t208f-status.test.ts`, `test/t208f-public.test.ts`, `test/t208f-routes.test.ts`,
+  `test/t209b-report-lang.test.ts`, `test/t209b-feedback-mail.test.ts`.

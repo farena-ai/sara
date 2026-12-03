@@ -248,7 +248,7 @@ export const PROGRAMS: readonly Program[] = [
       paths: { win32: ['{ProgramFiles}\\dotnet\\dotnet.exe'], darwin: ['/usr/local/share/dotnet/dotnet', '/opt/homebrew/bin/dotnet'], linux: ['/usr/bin/dotnet', '/usr/lib/dotnet/dotnet', '{HOME}/.dotnet/dotnet'] },
       version: { args: ['--version'], re: /(\d+\.\d+\.\d+)/, min: '8.0.0' },
     },
-    winget: 'Microsoft.DotNet.SDK.8',
+    winget: 'Microsoft.DotNet.SDK.10', // T209: the current LTS (.NET 8 support ended 2026-11)
     brew: { name: 'dotnet-sdk', cask: true },
     linux: { apt: apt('dotnet-sdk-8.0'), dnf: dnf('dotnet-sdk-8.0'), pacman: pacman('dotnet-sdk') },
   },

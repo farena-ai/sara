@@ -5,6 +5,11 @@ tool servers need **Google Chrome**, MarkItDown and Qdrant need **uv**, GitHub's
 **Docker**, the npm-based ones need **Node.js**, Blender's needs **Blender** (and uv). Sara shows what
 is missing and can install it for you with this system's normal installer.
 
+Developer tools for app projects (the .NET SDK, Rust and the Tauri build packages) are a separate
+step: on Linux they come with the install and the update, and a project's Toolchain card installs
+them on request ([INSTALL.md](INSTALL.md#developer-tools-for-app-projects)). The .NET SDK entry is
+the current LTS (winget `Microsoft.DotNet.SDK.10`).
+
 ## Where you see it
 
 - **On the tool server's card** (Settings → Skills & tools → Get more → an item → Get): *It needs: node

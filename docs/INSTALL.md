@@ -84,7 +84,10 @@ installers were last run on is in [INSTALL_MATRIX.md](INSTALL_MATRIX.md).
 3. **Voice on this server?** [n] downloads local speech recognition and voices (about 650 MB), so
    speech never leaves the server. (x86_64 only: on arm64 the question is skipped and cloud voices
    work in Settings → Sara → Voice. Also skipped when local voice is already installed.)
-4. **Port** [7860], then a summary and **Go ahead?** [Y].
+4. **Install developer tools for app projects (.NET, Rust/Tauri, about 2 GB)?** [Y] so .NET, Rust
+   and Tauri projects build from the start (see [Developer tools](#developer-tools-for-app-projects)).
+   The answer is remembered: updates keep it.
+5. **Port** [7860], then a summary and **Go ahead?** [Y].
 
 At the end it prints your **one-time owner token** and the address to open. Keep the token in a
 password manager.
@@ -101,7 +104,7 @@ address takes Noetrel's site out of Caddy (Caddy stays installed).
 
 **No questions** (scripts, automation): `--yes` takes every suggestion, and these options set
 answers: `--access tailscale|local|domain|lan`, `--domain NAME`, `--email ADDRESS`, `--port N`,
-`--sandbox` / `--no-sandbox`, `--voice` / `--no-voice`, `--source PATH`. For example:
+`--sandbox` / `--no-sandbox`, `--voice` / `--no-voice`, `--dev-tools` / `--no-dev-tools`, `--source PATH`. For example:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/farena-ai/noetrel/main/deploy/get-sara.sh | sudo bash -s -- --yes --access domain --domain sara.example.com --email you@example.com
@@ -531,6 +534,47 @@ her own previews (and public sites when web tools are on). Previews need "Allow 
 shell commands" on (her dev server must share the server's network to be reachable). Set
 `SARA_BROWSER=/path/to/chrome` to use another Chromium-family browser.
 
+## Developer tools for app projects
+
+So a .NET, Rust or Tauri project builds "from the go", a Linux install also sets up:
+
+- the **.NET SDK** (the current LTS, with Microsoft's `dotnet-install.sh`) in `/opt/dotnet`, linked as
+  `/usr/local/bin/dotnet`, with telemetry off (`DOTNET_CLI_TELEMETRY_OPTOUT=1` in the service);
+- **Rust** through rustup (stable, minimal profile) for Noetrel's own service user, in its home
+  (`/var/lib/sara/.cargo`, first on the service's PATH; left out of backups, it is reinstalled);
+- the **Tauri Linux build packages** (apt: `libwebkit2gtk-4.1-dev build-essential curl wget file
+  libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`; the same set for dnf and pacman;
+  other package managers get a link to the Tauri prerequisites);
+- and it checks that `npm` and `npx` run next to Noetrel's Node.js (Expo and Electron starters).
+
+About 2 GB on disk. It needs about 3 GB free; with less it skips with one clear line. What is already
+there is skipped, each tool logs one line, and a failure never fails the install: Noetrel starts
+anyway and the project's **Toolchain** card shows what is missing.
+
+- **Fresh install:** right after Noetrel starts. `--no-dev-tools` (or the installer's question, or
+  `SARA_DEV_TOOLS=0`) leaves them out; the choice is kept in `/etc/sara/sara.env` as `SARA_DEV_TOOLS`.
+- **Update:** the first update that brings this step installs them once, in the background (its own
+  service, `journalctl -u sara-devtools`), honouring the same choice and disk check. The update and
+  the restart never wait for it. The Toolchain card then says *Installed with the update*, or why not.
+- **Later:** the Toolchain card's **Install developer tools** (an approval card first) or
+  `sudo noetrel devtools` does it now, also after an opt-out (and turns the choice back on).
+
+**Docker:** the normal image stays small. Build the developer image with the tools inside:
+`SARA_DEV_TOOLS=1 docker compose build` then `docker compose up -d` (or `docker build --build-arg
+SARA_DEV_TOOLS=1 .`).
+
+**Windows and macOS:** Setup doesn't install them yet. The Toolchain card's **Install developer
+tools** installs the .NET SDK and Rust with the program installer (winget, Homebrew) after the card.
+By hand on Windows:
+
+```powershell
+winget install --id Microsoft.DotNet.SDK.10 --exact
+winget install --id Rustlang.Rustup --exact
+```
+
+Tauri on Windows also needs the Visual Studio C++ build tools (the Toolchain card shows the line) and
+WebView2, which comes with Windows 10 and 11.
+
 ## Demo server (optional)
 
 A second, public copy of Noetrel for people to try (and for app-store review). It runs the same code
@@ -676,6 +720,9 @@ in [SECURITY.md](../SECURITY.md#supported-versions).
 To go back by hand: `sudo noetrel restore /var/lib/sara/backups/<the backup from before the update>`
 restores the data; `cd /opt/sara-src && sudo git checkout <older tag> && sudo ./deploy/install.sh`
 restores the code.
+
+Developer tools for app projects come with the first update that has them, once and in the
+background ([Developer tools](#developer-tools-for-app-projects)).
 
 **Docker:** `cd /opt/sara-src && sudo git pull && sudo docker compose up -d --build`. Take a backup
 first (`sudo docker compose exec sara node src/main.ts --backup`), see the Docker section above.

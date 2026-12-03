@@ -6,6 +6,7 @@
 import { serverText, t } from './naming.js';
 import { jobText, openLibrary } from './library.js';
 import { findPageQuad, levels, outSize, rotateRgba, skewAngle, toGray, warpQuad } from './scan-math.js';
+import { showLibSection } from './lib-sections.js';
 
 const $ = (s) => document.querySelector(s);
 /** The longest side a page is kept at (pixels) and sent as (JPEG). */
@@ -427,11 +428,7 @@ async function refresh(id) {
 export function openScan() {
   const lib = $('#library');
   if (lib && !lib.open) lib.showModal();
-  for (const id of ['#lib-home', '#lib-doc', '#lib-research', '#lib-topics', '#lib-meetings', '#lib-study', '#lib-media']) {
-    const n = $(id);
-    if (n) n.hidden = true;
-  }
-  $('#lib-scan').hidden = false;
+  showLibSection('lib-scan');
   $('#scan-result').hidden = true;
   drawPages();
 }

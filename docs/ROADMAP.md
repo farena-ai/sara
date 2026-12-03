@@ -108,6 +108,12 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## A tidier app and tools to build with, in 3.79
+
+The sidebar in sections with All places and one + New, Simple or Expert for the whole app, project pages in tabs and
+Settings → Projects & building. On Linux servers the .NET, Rust and Tauri tools come with the install (you can opt
+out); project feedback by email, a report language, and exports to Google Docs, Slides and Sheets after your OK.
+
 ## Projects, from idea to done, in 3.78
 
 Start a project with a short chat that fills its brief, then a plan, progress and a health line on the project page.

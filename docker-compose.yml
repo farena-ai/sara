@@ -10,7 +10,12 @@
 # next to this one.
 services:
   sara:
-    build: .
+    build:
+      context: .
+      # T209: SARA_DEV_TOOLS=1 (in .env or the shell) builds the developer image for app projects
+      # (.NET SDK, Rust/Tauri; about 2 GB more). Default 0: the normal, small image.
+      args:
+        SARA_DEV_TOOLS: "${SARA_DEV_TOOLS:-0}"
     image: sara:latest
     restart: unless-stopped
     ports:

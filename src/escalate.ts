@@ -13,7 +13,7 @@
 //   spend limit when it is paid per use. Once a turn; if it fails too, the turn's own chain is next.
 //
 // No model call of its own: with no failures it costs nothing. Setting: precise.checks.escalate
-// (Settings → Skills & tools → Check her edits). Missing reads as off: a first start writes it on
+// (Settings → Projects & building → Check her edits). Missing reads as off: a first start writes it on
 // (migrateEscalate, src/main.ts); an existing install is never changed by an update.
 import { spendLimitHit } from './auto-route.ts';
 import { resolveChain, type AppContext, type ChatEvent, type ModelChoice } from './chat.ts';

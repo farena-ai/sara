@@ -2,7 +2,7 @@
   "manifest": 1,
   "id": "email",
   "name": "Email",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Give her an email address of her own: write to her and she answers in the thread.",
   "author": "The Sara team",
   "license": "MIT",

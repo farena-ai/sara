@@ -2,6 +2,7 @@
 // (src/my-apps.ts): open, look at it here, Undo the last change, go back to any version, share a
 // read-only link, rename or delete. Apps run sandboxed, never with the Sara session.
 import { locale, serverText, t } from './naming.js';
+import { showLibSection } from './lib-sections.js';
 
 const $ = (s) => document.querySelector(s);
 const OTHERS = ['#lib-home', '#lib-doc', '#lib-research', '#lib-topics', '#lib-meetings', '#lib-study', '#lib-media', '#lib-scan', '#lib-journal'];
@@ -240,11 +241,7 @@ async function load() {
 export function openMyApps() {
   const lib = $('#library');
   if (lib && !lib.open) lib.showModal();
-  for (const id of OTHERS) {
-    const n = $(id);
-    if (n) n.hidden = true;
-  }
-  $('#lib-apps').hidden = false;
+  showLibSection('lib-apps');
   status('');
   void load();
 }

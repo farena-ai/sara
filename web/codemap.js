@@ -2,6 +2,7 @@
 // and how many functions/classes each file has), a file's names with line numbers and what it
 // imports / what imports it, and a search box (names, words, or meaning). Read only.
 import { serverText, t } from './naming.js';
+import { initProjectTabs, resetProjectTabs } from './project-tabs.js';
 
 const $ = (sel) => document.querySelector(sel);
 function el(tag, cls, text) {
@@ -27,10 +28,15 @@ let cur = { ws: null, files: [] };
 let getWs = () => null;
 let poll = null;
 
-/** Wires the tabs, search and refresh once; `ws` returns the open project's workspace. */
+/** Wires the search and refresh once; `ws` returns the open project's workspace. T209 E: the tabs are web/project-tabs.js. */
 export function initProjectMap(ws) {
   getWs = ws;
-  for (const b of document.querySelectorAll('[data-pp-tab]')) b.addEventListener('click', () => selectTab(b.dataset.ppTab));
+  initProjectTabs();
+  // The Map tab opened: map the workspace the first time.
+  document.addEventListener('pp-tab', (e) => {
+    const w = getWs();
+    if (e.detail === 'map' && w && cur.ws !== w) void load(false);
+  });
   $('#pm-find').addEventListener('click', () => void find());
   $('#pm-q').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -42,44 +48,17 @@ export function initProjectMap(ws) {
 }
 
 /**
- * The project page opened (again): T207: its Home first; T208: every project of the owner has a Home and
- * a Brief (a channel's project, a household member and the demo have neither); the Map and Workspace
- * tabs only with a workspace.
+ * The project page opened (again). T209 E: web/project-tabs.js picks the tabs (every project of the owner
+ * has Overview, Plan, Build or Write, Ship and People; a channel's project, a household member and the
+ * demo have Chats and files; Map and Workspace need a workspace) and opens the asked, remembered or first one.
  */
 export function resetProjectMap(ws, o = {}) {
-  $('#pp-map-tab').hidden = !ws;
-  const ownerPage = !o.builtin && !document.body.classList.contains('member') && !document.body.classList.contains('demo');
-  const homeTab = $('#pp-home-tab');
-  if (homeTab) homeTab.hidden = !ownerPage;
-  const briefTab = $('#pp-brief-tab');
-  if (briefTab) briefTab.hidden = !ownerPage;
-  const workTab = $('#pp-work-tab');
-  if (workTab) workTab.hidden = !ws || document.body.classList.contains('member') || document.body.classList.contains('demo');
   if (cur.ws !== ws) {
     cur = { ws: null, files: [] };
     $('#pm-results').hidden = true;
     $('#pm-q').value = '';
   }
-  selectTab(homeTab && !homeTab.hidden ? 'home' : 'overview');
-}
-
-function selectTab(name) {
-  for (const b of document.querySelectorAll('[data-pp-tab]')) {
-    b.classList.toggle('active', b.dataset.ppTab === name);
-    b.setAttribute('aria-selected', String(b.dataset.ppTab === name));
-  }
-  $('#pp-overview').hidden = name !== 'overview';
-  const home = $('#pp-home');
-  if (home) home.hidden = name !== 'home';
-  const brief = $('#pp-brief');
-  if (brief) brief.hidden = name !== 'brief';
-  $('#pp-map').hidden = name !== 'map';
-  // C13: the Workspace tab (web/workspace-view.js) loads when shown.
-  const work = $('#pp-work');
-  if (work) work.hidden = name !== 'workspace';
-  if (name !== 'overview') document.dispatchEvent(new CustomEvent('pp-tab', { detail: name }));
-  const ws = getWs();
-  if (name === 'map' && ws && cur.ws !== ws) void load(false);
+  resetProjectTabs(o.project ?? null, { builtin: o.builtin, tab: o.tab });
 }
 
 async function load(refresh) {

@@ -180,7 +180,9 @@ test('t208d wiring: the feature, her owner-only tools, the turn section, deletin
   assert.match(html, /<link rel="stylesheet" href="\/platform\.css">/);
   const home = readFileSync(join(ROOT, 'web', 'project-home.js'), 'utf8');
   assert.match(home, /import \{ renderPlatformPanels \} from '\.\/platform\.js';/);
-  assert.match(home, /void renderPlatformPanels\(\$\('#phm-platform'\), p\);/);
+  // T209 E: builds and installers and the app stores go on the Ship tab.
+  assert.match(home, /void renderPlatformPanels\(\$\('#phm-platform'\), p, \{ ship: \$\('#phm-platform-ship'\) \}\);/);
+  assert.match(html, /<div id="phm-platform-ship" class="phm-more"><\/div>/);
   const js = readFileSync(join(ROOT, 'web', 'platform.js'), 'utf8');
   assert.ok(!/style=|\.style\./.test(js), 'no inline styles');
   assert.ok(!/innerHTML/.test(js), 'server text is set as text');

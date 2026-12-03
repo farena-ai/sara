@@ -11,7 +11,7 @@ const web = (f: string) => readFileSync(join(ROOT, 'web', f), 'utf8');
 
 async function navModule() {
   const stub = 'const t = (s) => s;';
-  const src = web('nav.js').replace(/^import \{[^}]*\} from '\.\/naming\.js';$/m, stub).replace(/from '\.\/(icons|features)\.js';/g, (_m, f) => `from '${pathToFileURL(join(ROOT, 'web', `${f}.js`)).href}';`);
+  const src = web('nav.js').replace(/^import \{[^}]*\} from '\.\/naming\.js';$/m, stub).replace(/from '\.\/(icons|features|ui-level)\.js';/g, (_m, f) => `from '${pathToFileURL(join(ROOT, 'web', `${f}.js`)).href}';`);
   return import(`data:text/javascript;base64,${Buffer.from(src).toString('base64')}`);
 }
 
@@ -19,7 +19,7 @@ test('T207.1 the Board is a place right under Calendar, pinned by default', asyn
   const nav = await navModule();
   assert.deepEqual(nav.DESTS.slice(0, 4), ['today', 'planner', 'calendar', 'board']);
   assert.deepEqual(nav.DEFAULT_PINS.slice(0, 4), ['today', 'planner', 'calendar', 'board']);
-  assert.deepEqual(nav.PIN_ONCE, ['calendar', 'board']);
+  assert.deepEqual(nav.PIN_ONCE, ['calendar', 'board', 'projects']); // T209 D: Projects too
 });
 
 test('T207.2 a device with saved pins gets the Board once; unpinning it afterwards sticks', async () => {

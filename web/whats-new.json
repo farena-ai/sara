@@ -2,8 +2,46 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.79.0",
+   "date": "2026-12-03",
+   "title": "A tidier app and tools to build with",
+   "items": [
+    {
+     "id": "3-79-0-developer-tools-for-app-projects",
+     "kind": "new",
+     "text": "Developer tools for app projects come with the install on Linux servers and, once, in the background with the next update: the current LTS of the dotnet SDK."
+    },
+    {
+     "id": "3-79-0-the-toolchain-card-shows-the",
+     "kind": "new",
+     "text": "The Toolchain card shows the developer tools of the server (\"installed with the update\", or why not, one line per tool) and has Install developer tools."
+    },
+    {
+     "id": "3-79-0-a-developer-docker-image-with",
+     "kind": "new",
+     "text": "A developer Docker image with the same tools (SARA_DEV_TOOLS=1 docker compose build); the normal image stays as small as before"
+    },
+    {
+     "id": "3-79-0-the-project-page-in-tabs",
+     "kind": "new",
+     "text": "The project page in tabs: Overview (health, right now, budget, the brief in short, next step, to-dos, dev log, time), Plan (the brief, Shape it, the plan), Build."
+    },
+    {
+     "id": "3-79-0-the-project-page-remembers-its",
+     "kind": "new",
+     "text": "The project page remembers its tab per project, and a link like /#project/12/build opens one tab (ask her for one: \"link me to the budget of the shop\")"
+    },
+    {
+     "id": "3-79-0-a-compact-header-on-the",
+     "kind": "new",
+     "text": "A compact header on the project page: its kind, a health dot, the main action (Build next card, or Write next section for documents) and Share",
+     "link": "#view=library"
+    }
+   ]
+  },
+  {
    "version": "3.78.0",
-   "date": "2026-12-02",
+   "date": "2026-12-03",
    "title": "Projects, from idea to done",
    "items": [
     {
@@ -189,20 +227,6 @@
      "id": "3-73-0-a-companion-answering-someone-else",
      "kind": "fixed",
      "text": "A companion answering someone else in a group chat no longer has her own person's memories, plans or relationship in mind."
-    }
-   ]
-  },
-  {
-   "version": "3.72.0",
-   "date": "2026-12-01",
-   "title": "Files posted earlier in the chat",
-   "items": [
-    {
-     "id": "3-72-0-asking-her-about-a-file",
-     "kind": "fixed",
-     "text": "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.",
-     "link": "#view=msgs",
-     "owner": true
     }
    ]
   }

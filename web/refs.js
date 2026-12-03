@@ -322,7 +322,7 @@ export function checksCard(card, conversationId) {
   return w;
 }
 
-// ------------------------------------------------------------------ Settings → Skills & tools → Check her edits
+// ------------------------------------------------------------------ Settings → Projects & building → Check her edits
 
 const IDS = { 'pc-escalate': ['checks', 'escalate'], 'pc-on': ['checks', 'on'], 'pc-wait': ['checks', 'waitS'], 'pc-timeout': ['checks', 'timeoutS'], 'pc-shown': ['checks', 'shown'], 'pc-warnings': ['checks', 'warnings'], 'pc-nudges': ['checks', 'nudges'], 'pc-strong': ['checks', 'strongReview'], 'pc-repro': ['checks', 'reproFirst'], 'pc-criteria': ['checks', 'criteria'], 'pc-claims': ['checks', 'claims'], 'pref-on': ['refs', 'on'], 'pref-chars': ['refs', 'perRefChars'], 'pref-urls': ['refs', 'urls'], 'pref-older': ['refs', 'olderAs'], 'pc-docs': ['checks', 'docsFirst'] };
 const CHOICE = { 'pc-wait': 'waitS', 'pc-timeout': 'timeoutS', 'pc-shown': 'shown', 'pc-nudges': 'nudges', 'pref-chars': 'perRefChars' };

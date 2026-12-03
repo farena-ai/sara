@@ -236,25 +236,25 @@ export interface Settings {
   longRuns?: Partial<import('./long-runs.ts').LongRunsSettings>;
   turnBudgets?: Partial<Omit<import('./budget.ts').TurnBudgetSettings, 'coding' | 'chat'>> & { coding?: Partial<import('./budget.ts').TurnLimits>; chat?: Partial<import('./budget.ts').TurnLimits> };
   /**
-   * Phase 80: "Try commands in a sandbox first" (Settings → Skills & tools → Coding projects): off, only
+   * Phase 80: "Try commands in a sandbox first" (Settings → Projects & building → Code safety checks): off, only
    * risky commands (default) or every command; network for tries, the size and time limits, and the
    * Docker image used on Windows when Docker is present.
    */
   sandboxGate?: Partial<import('./sandbox-run.ts').SandboxGateSettings>;
   /**
-   * Phase 81: the security pass (Settings → Skills & tools → Coding projects): after coding turns /
+   * Phase 81: the security pass (Settings → Projects & building → Code safety checks): after coding turns /
    * only when asked / off, the Reviewing model's second look, live advisories from OSV.dev (off by
    * default), the pass's token budget and the fix loop's test run.
    */
   securityPass?: Partial<import('./security/pass.ts').SecuritySettings>;
   /**
-   * Phase 82: the threat model after coding turns (Settings → Skills & tools → Coding projects): Off /
+   * Phase 82: the threat model after coding turns (Settings → Projects & building → Code safety checks): Off /
    * Report only / Report and offer the fix pass (default). Uses the security pass's reviewer switch
    * and budget.
    */
   threatModel?: Partial<import('./security/threats.ts').ThreatSettings>;
   /**
-   * Phase 86: red-team mode (Settings → Skills & tools → Coding projects): before a push / PR / release
+   * Phase 86: red-team mode (Settings → Projects & building → Code safety checks): before a push / PR / release
    * (Off / Ask me (default) / Always), attacker scripts per run, its own token budget and time limit.
    */
   redteam?: Partial<import('./redteam.ts').RedTeamSettings>;

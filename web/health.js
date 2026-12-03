@@ -6,6 +6,7 @@
 import { initCare, loadCare } from './care.js';
 import { renderCoach } from './health-coach.js';
 import { t } from './naming.js';
+import { friendlyFile } from './file-pick.js';
 import { initSimpleHome } from './simple-home.js';
 
 /** @type {{ api: (path: string, o?: object) => Promise<any>, el: (tag: string, cls?: string, text?: string) => HTMLElement, showSettingsTab?: (page: string) => void } | null} */
@@ -52,6 +53,7 @@ export function initHealth(c) {
   ctx = c;
   initCare(c); // V5.4
   initSimpleHome(c);
+  friendlyFile($('#hl-import-file'), t);
   $('#hl-quick-go')?.addEventListener('click', () => void quickAdd());
   $('#hl-quick')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -264,6 +266,7 @@ async function importFile() {
     if (!res.ok) return say(r.error ?? t('That did not work. Try again.'));
     say(r.added || r.updated ? t('Imported from {source}: {added} new, {updated} updated.', { source: SOURCE_WORDS()[r.source] ?? r.source, added: r.added, updated: r.updated }) : t('Nothing new: everything in this file is already in Health.'));
     box.value = '';
+    box.dispatchEvent(new Event('change'));
     await loadHealth();
   } catch (err) {
     say(err?.message ?? String(err));

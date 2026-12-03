@@ -8,6 +8,7 @@
 // words (titles, feedback, report text) are never translated (data-raw).
 import { agoWords } from './project-home.js';
 import { serverText, t } from './naming.js';
+import { onLevel } from './ui-level.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -103,6 +104,8 @@ const VIA_WORDS = () => ({ email: t('Email'), telegram: t('Telegram'), discord: 
 const FB_KIND_WORDS = () => ({ bug: t('Bug'), request: t('Request'), question: t('Question'), praise: t('Praise'), other: t('Other') });
 const SUGGEST_WORDS = () => ({ card: t('Suggests: make it a to-do'), reply: t('Suggests: reply'), decline: t('Suggests: say no (the brief says not doing)'), merge: t('Suggests: same as an earlier one') });
 const SIGNOFF_WORDS = () => ({ waiting: t('Waiting for an answer'), approved: t('Signed off'), changes: t('Changes asked for') });
+/** T209 B: the app's languages, each in its own words (never translated). */
+const langNames = { en: 'English', de: 'Deutsch', es: 'Español', fr: 'Français', 'pt-BR': 'Português (Brasil)', it: 'Italiano' };
 const STEP_KINDS = () => ({ turn: t('Replying'), job: t('Job'), team: t('Team'), card: t('Board card') });
 
 /** A health line in words (the server sends an en() key and its values). */
@@ -121,7 +124,7 @@ export function initProjectEase(o) {
   Object.assign(ctx, o);
 }
 
-/** The Home tab of project `p` opened (web/project-home.js loadProjectHome). */
+/** Overview, Ship or People of project `p` opened (web/project-home.js loadProjectHome). */
 export async function mountProjectEase(p) {
   const top = $('#pe-top');
   const more = $('#pe-more');
@@ -146,6 +149,8 @@ export async function mountProjectEase(p) {
 function drawTop(p, d) {
   const top = $('#pe-top');
   const home = $('#pp-home');
+  // T209 E: the page's header shows the same health as a dot (web/project-tabs.js).
+  document.dispatchEvent(new CustomEvent('pe-health', { detail: { id: p.id, level: d.health.level, line: healthLine(d.health) } }));
   home?.classList.toggle('pe-simple', d.view === 'simple');
   const row = node('div', 'pe-health');
   const dot = node('span', `pe-dot pe-${d.health.level}`);
@@ -316,9 +321,12 @@ function drawMore(p, d) {
   );
   const grid = node('div', 'pe-grid');
   more.append(grid);
+  // T209 E: the website has its own slot on the Ship tab (#pe-site); the rest is the People tab.
+  const site = $('#pe-site');
+  site?.replaceChildren();
   for (const [fn, cls] of [[siteCard, 'pe-site pe-expert'], [shareCard, 'pe-share'], [feedbackCard, 'pe-feedback'], [reportCard, 'pe-report']]) {
     const c = card(cls);
-    grid.append(c);
+    (fn === siteCard && site ? site : grid).append(c);
     void fn(c, p, d).catch((err) => c.replaceChildren(empty(err.message)));
   }
 }
@@ -424,7 +432,8 @@ async function shareCard(c, p) {
   const list = node('div', 'pp-list pe-links');
   c.append(list, say);
   const listShares = async () => {
-    const now = r.shares === undefined ? await api(`/project-ease/${p.id}/shares`) : r;
+    // T209 E: a copy, so clearing r.shares (the next call asks again) does not empty this one.
+    const now = r.shares === undefined ? await api(`/project-ease/${p.id}/shares`) : { ...r };
     r.shares = undefined;
     list.replaceChildren(...(now.shares.length ? [] : [empty(t('No live links.'))]));
     for (const s of now.shares) {
@@ -537,7 +546,7 @@ async function feedbackCard(c, p) {
     acts.append(field(t('Ends after'), exp), button(t('Turn the form on'), 'small', () => void formOn(p, c, made, say, false, exp.value)));
     c.append(empty(t('The form is off.')), acts);
   }
-  c.append(made);
+  c.append(made, mailPart(c, p, r.mail, say));
   const gh = node('div', 'pe-acts');
   gh.append(button(t('Bring in GitHub issues'), 'ghost small', async () => {
     try {
@@ -557,6 +566,58 @@ async function feedbackCard(c, p) {
   filter.addEventListener('change', () => void drawInbox());
   c.append(gh, field(t('Show'), filter), list, say);
   await drawInbox();
+}
+
+/** T209 B: opens a Settings page (web/app.js listens), closing the project page first. */
+function openSettingsPage(page) {
+  ctx.close?.();
+  document.dispatchEvent(new CustomEvent('sara:open-settings', { detail: page }));
+}
+
+/** T209 B: feedback by email, once she has an email address of her own (src/project-feedback-mail.ts). */
+function mailPart(c, p, m, say) {
+  const box = node('div', 'pe-mail');
+  if (!m) return box;
+  if (!m.available || m.needsUpdate) {
+    const line = node('p', 'muted small');
+    line.append(m.available ? t('Feedback by email needs the newer Email add-on.') : t('Feedback by email starts when Sara has her own email address.'), ' ', button(m.available ? t('Update it') : t('Set up her email'), 'ghost small', () => openSettingsPage(m.setupPage)));
+    box.append(line);
+    return box;
+  }
+  const on = check(t('Feedback by email'), m.on);
+  on.box.append(' ', tipButton(t('On by itself once she has her own email address. Mail to this project’s address lands here like a form report, with its attachments. She never answers it unless you turn on the thank-you.')));
+  on.input.addEventListener('change', () => void putMail({ on: on.input.checked }));
+  box.append(on.box);
+  if (m.on && m.address) {
+    const where = node('p', 'small pe-mail-to');
+    const said = node('small', 'muted');
+    where.append(t('People write to:'), ' ', raw(node('code', 'pe-code', m.address)), ' ', button(t('Copy'), 'ghost small', () => void copyText(m.address, said)));
+    if (m.subjectTag) where.append(' ', t('with this in the subject:'), ' ', raw(node('code', 'pe-code', m.subjectTag)));
+    where.append(' ', said);
+    box.append(where, node('p', 'muted small', t('Today: {n} of {cap} emails.', { n: m.today, cap: m.cap })));
+    const ack = check(t('Send a short thank-you'), m.ack);
+    ack.box.append(' ', tipButton(t('Off: nobody gets an answer. On: a one-line thank-you goes back, only to senders whose mail provider checked their address.')));
+    ack.input.addEventListener('change', () => void putMail({ ack: ack.input.checked }));
+    const acts = node('div', 'pe-acts');
+    acts.append(button(t('New address'), 'ghost small', async () => {
+      try {
+        await api(`/project-ease/${p.id}/feedback/mail/new`, { method: 'POST', body: {} });
+        await feedbackCard(c, p);
+      } catch (err) {
+        say.textContent = err.message;
+      }
+    }), tipButton(t('Gives this project a new feedback address. Mail to the old one is no longer taken, for example after spam.')));
+    box.append(ack.box, acts);
+  }
+  async function putMail(body) {
+    try {
+      await api(`/project-ease/${p.id}/feedback/mail`, { method: 'PUT', body });
+      await feedbackCard(c, p);
+    } catch (err) {
+      say.textContent = err.message;
+    }
+  }
+  return box;
 }
 
 async function formOn(p, c, made, say, autoCards, expires) {
@@ -580,7 +641,23 @@ function feedbackRow(p, it, redraw, say) {
   if (it.triage.urgency === 'high') top.append(node('span', 'pe-urgent', ` · ${t('Urgent')}`));
   top.append(node('span', 'muted', ` · ${agoWords(it.at)}`));
   if (it.source === 'github' && it.ref) top.append(raw(node('span', 'muted', ` · ${it.ref.replace(/^gh:/, '')}`)));
+  if (it.source === 'email') {
+    top.append(node('span', 'muted', ` · ${t('by email')}`));
+    if (it.contact) top.append(raw(node('span', 'muted', ` · ${it.contact}`)));
+  }
   row.append(top, raw(node('p', 'pe-fb-text', it.text)));
+  if (it.files?.length) {
+    const files = node('p', 'small pe-fb-files');
+    files.append(node('span', 'muted', `${t('Attachments')}: `));
+    for (const f of it.files) {
+      const a = raw(node('a', '', f.name));
+      a.href = `/api/project-ease/${p.id}/feedback/${it.id}/files/${f.id}`;
+      a.setAttribute('download', f.name);
+      a.rel = 'noopener';
+      files.append(a, ' ');
+    }
+    row.append(files);
+  }
   for (const m of it.triage.matches.slice(0, 2)) row.append(raw(node('p', 'muted small', `${t('In the brief')}: ${m.text}`)));
   row.append(node('p', 'muted small', SUGGEST_WORDS()[it.triage.suggest] ?? ''));
   if (it.status === 'new') {
@@ -616,6 +693,19 @@ async function reportCard(c, p) {
   const reader = select(r.readers.map((x) => [x, READER_WORDS()[x] ?? x]), 'me', t('Who it is for'));
   const acts = node('div', 'pe-acts');
   const box = node('div', 'pe-rep');
+  // T209 B: this project's report language (empty: the one in Settings).
+  const langs = r.langs ?? [];
+  const lang = select([['', t('Same as Settings ({lang})', { lang: langNames[r.lang?.fallback] ?? 'English' })], ...langs.map((x) => [x, langNames[x] ?? x])], r.lang?.own ? r.lang.lang : '', t('Report language'));
+  for (const o of lang.options) if (o.value) o.dataset.raw = '';
+  lang.addEventListener('change', async () => {
+    try {
+      await api(`/project-ease/${p.id}/reports/lang`, { method: 'PUT', body: { lang: lang.value || null } });
+      say.textContent = t('Saved.');
+    } catch (err) {
+      say.textContent = err.message;
+    }
+  });
+  if (langs.length) acts.append(field(t('Report language'), lang));
   acts.append(field(t('Who it is for'), reader), button(t('Write this week’s report'), 'small', async () => {
     try {
       const x = await api(`/project-ease/${p.id}/reports`, { method: 'POST', body: { reader: reader.value } });
@@ -749,6 +839,8 @@ async function refreshDots() {
 }
 
 const views = new Map();
+// T209 D: a project without its own view follows the app-wide level: a switch makes the next look fresh.
+onLevel(() => views.clear());
 /** 48: a project chat opened: in the simple view her tool steps hide (Expert on the project page shows them). */
 export async function projectChatView(conv) {
   document.body.classList.remove('pe-simple-chat', 'pe-details');
@@ -766,18 +858,21 @@ export async function projectChatView(conv) {
   document.body.classList.toggle('pe-simple-chat', v === 'simple');
 }
 
-// ------------------------------------------------------------------ Settings → Coding projects
+// ------------------------------------------------------------------ Settings → Project defaults
 
 /** The defaults for every project: the view new projects show and what happens at 100% of a budget. */
 export async function loadProjectEaseSettings() {
   const view = $('#pe-default-view');
   const at = $('#pe-at-limit');
+  const lang = $('#pe-report-lang');
   const say = $('#pe-settings-status');
   if (!view || !at) return;
   try {
     const d = await api('/project-ease/settings');
-    view.value = d.view;
+    // T209 D: 'app' = projects follow the app-wide Simple or Expert (web/ui-level.js).
+    view.value = d.followsApp ? 'app' : d.view;
     at.value = d.atLimit;
+    if (lang) lang.value = d.reportLang ?? 'en';
     $('#pe-settings').hidden = false;
   } catch (err) {
     // Household members and the demo: not theirs.
@@ -789,7 +884,7 @@ export async function loadProjectEaseSettings() {
   view.dataset.peBound = '1';
   const save = async () => {
     try {
-      await api('/project-ease/settings', { method: 'PUT', body: { view: view.value, atLimit: at.value } });
+      await api('/project-ease/settings', { method: 'PUT', body: { view: view.value, atLimit: at.value, ...(lang ? { reportLang: lang.value } : {}) } });
       if (say) say.textContent = t('Saved.');
       views.clear();
     } catch (err) {
@@ -798,4 +893,5 @@ export async function loadProjectEaseSettings() {
   };
   view.addEventListener('change', () => void save());
   at.addEventListener('change', () => void save());
+  lang?.addEventListener('change', () => void save());
 }

@@ -1,5 +1,5 @@
 // Phase 14: Gmail and Google Calendar through Google's official APIs, signed in with the owner's
-// own Google OAuth client (made once in Google Cloud Console; Settings → Skills & tools → Gmail and Calendar walks through
+// own Google OAuth client (made once in Google Cloud Console; Settings → Connections → Gmail and Calendar walks through
 // it). Nothing goes through anyone else's servers. Tokens live in the encrypted vault and are
 // renewed automatically. Reading is allowed; drafting, sending and adding events ask first.
 import { netFetch } from './net-guard.ts';
@@ -17,7 +17,9 @@ export const GOOGLE_SCOPES = ['https://www.googleapis.com/auth/gmail.readonly', 
  * purpose (Settings → Gmail and Calendar → Allow Docs and Sheets, a new Google consent page). A normal
  * sign-in never asks for it; once allowed, later sign-ins keep asking for it so it isn't dropped.
  */
-export const GOOGLE_DOCS_SCOPES = ['https://www.googleapis.com/auth/documents', 'https://www.googleapis.com/auth/spreadsheets'];
+export const GOOGLE_DOCS_SCOPES = ['https://www.googleapis.com/auth/documents', 'https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive.file'];
+/** Up to this size a Drive upload is one multipart request; larger files go up in a resumable upload (T209 B). */
+const MULTIPART_MAX = 5 * 1024 * 1024;
 /**
  * Test-only: send Gmail/Calendar API calls to a local fake Google instead (SARA_GOOGLE_API_BASE,
  * e.g. http://127.0.0.1:7899). Only loopback addresses are accepted, so it can never point Sara's
@@ -65,6 +67,8 @@ export interface GoogleStatus {
   canOrganize: boolean;
   /** R6: Google Docs and Sheets editing was allowed (the optional extra permission). */
   docs: boolean;
+  /** T209 B: Drive files Sara makes (drive.file), for exports turned into Google Docs, Slides and Sheets. Sign-ins from before 3.79 lack it. */
+  drive?: boolean;
   /** 3.3.0: Google signed Sara out since this server started (her trouble notice: Sign in again). */
   signedOut?: boolean;
 }
@@ -121,6 +125,7 @@ export class GoogleAccount {
       calendar: Boolean(t) && scopes.includes('calendar.events'),
       canOrganize: Boolean(t) && scopes.includes('gmail.modify'),
       docs: Boolean(t) && scopes.includes('auth/documents') && scopes.includes('auth/spreadsheets'),
+      drive: Boolean(t) && (scopes.includes('auth/drive.file') || / https:\/\/www\.googleapis\.com\/auth\/drive( |$)/.test(` ${scopes}`)),
       ...(this.#signedOut && !t ? { signedOut: true } : {}),
     };
   }
@@ -226,6 +231,45 @@ export class GoogleAccount {
       throw new GoogleApiError(`Google: ${j.error?.message ?? r.status}`, r.status);
     }
     return j;
+  }
+
+  /**
+   * T209 B: uploads a file to the owner's Google Drive, turned into Google's own kind on the way
+   * (`convertTo`: application/vnd.google-apps.document, .presentation or .spreadsheet). Up to 5 MB
+   * in one multipart request, else a resumable upload (two requests, the second only to Google's own
+   * upload address). Needs the drive.file permission (only files Sara makes).
+   */
+  async upload(o: { name: string; data: Buffer; mime: string; convertTo?: string; signal?: AbortSignal }): Promise<{ id: string; name?: string; mimeType?: string; webViewLink?: string }> {
+    const access = await this.#access();
+    const UP = 'https://www.googleapis.com/upload/drive/v3/files';
+    const fields = 'id,name,mimeType,webViewLink';
+    const meta = JSON.stringify({ name: o.name, ...(o.convertTo ? { mimeType: o.convertTo } : {}) });
+    const at = (u: string) => (this.#base ? u.replace(/^https:\/\/www\.googleapis\.com/, this.#base) : u);
+    const signal = o.signal ?? AbortSignal.timeout(120_000);
+    const answer = async (r: Response) => {
+      const j = (await r.json().catch(() => ({}))) as { id?: string; name?: string; mimeType?: string; webViewLink?: string; error?: { message?: string } };
+      if (!r.ok || !j.id) {
+        if (r.status === 403 && /insufficient|scope/i.test(j.error?.message ?? '')) throw new GoogleApiError("The Google sign-in didn't allow this. Sign in again and leave all the boxes ticked.", 403);
+        throw new GoogleApiError(`Google Drive: ${j.error?.message ?? r.status}`, r.ok ? 502 : r.status);
+      }
+      return { id: j.id, ...(j.name ? { name: j.name } : {}), ...(j.mimeType ? { mimeType: j.mimeType } : {}), ...(j.webViewLink ? { webViewLink: j.webViewLink } : {}) };
+    };
+    if (o.data.length <= MULTIPART_MAX) {
+      const boundary = `sara${randomBytes(12).toString('hex')}`;
+      const body = Buffer.concat([
+        Buffer.from(`--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\ncontent-type: ${o.mime}\r\n\r\n`),
+        o.data,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]);
+      const r = await this.#fetch(at(`${UP}?uploadType=multipart&fields=${fields}`), { method: 'POST', headers: { authorization: `Bearer ${access}`, 'content-type': `multipart/related; boundary=${boundary}` }, body: new Uint8Array(body), signal });
+      return answer(r);
+    }
+    const start = await this.#fetch(at(`${UP}?uploadType=resumable&fields=${fields}`), { method: 'POST', headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-type': o.mime, 'x-upload-content-length': String(o.data.length) }, body: meta, signal });
+    const where = start.headers.get('location') ?? '';
+    // The upload address must be Google's own (or the local test fake): never send the file anywhere else.
+    const okHost = where.startsWith(`${UP}?`) || Boolean(this.#base && where.startsWith(`${this.#base}/upload/drive/v3/files?`));
+    if (!start.ok || !okHost) throw new GoogleApiError(`Google Drive: ${start.ok ? 'no upload address' : start.status}`, start.ok ? 502 : start.status);
+    return answer(await this.#fetch(where, { method: 'PUT', headers: { authorization: `Bearer ${access}`, 'content-type': o.mime }, body: new Uint8Array(o.data), signal }));
   }
 
   async disconnect(): Promise<void> {

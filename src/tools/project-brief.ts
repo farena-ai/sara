@@ -93,7 +93,7 @@ export function createProjectBriefTools(app: () => AppContext): Tool[] {
         if (!Object.keys(fields).length) throw new ToolError('Give the fields to change.');
         const before = getBrief(a, p.id).version;
         const b = wrap(() => updateBrief(a, p.id, fields, 'her'));
-        return b.version === before ? `Nothing changed in the brief of ${p.name}.` : `Saved the brief of ${p.name} (version ${b.version}): ${Object.keys(fields).join(', ')}. The owner sees it on the project's Brief tab.`;
+        return b.version === before ? `Nothing changed in the brief of ${p.name}.` : `Saved the brief of ${p.name} (version ${b.version}): ${Object.keys(fields).join(', ')}. The owner sees it on the project page's Plan tab.`;
       }
       if (action === 'changes') {
         const sv = args.since_version;

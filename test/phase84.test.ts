@@ -565,7 +565,7 @@ test('routes: create (estimate), confirm to start, live result, apply; owner-onl
 test('the Evals window: owner-only place in the sidebar, tips, translations, no inline styles, ES modules parse, a fresh app cache', () => {
   const web = (f: string) => readFileSync(join(ROOT, 'web', f), 'utf8');
   const html = web('index.html');
-  assert.match(html, /data-dest="evals" data-owner-only><button class="side-go" id="open-evals"/);
+  assert.match(html, /data-dest="evals" data-owner-only data-expert><button class="side-go" id="open-evals"/); // T209 D: expert-only
   assert.match(html, /<dialog id="evals" aria-label="Evals">/);
   for (const id of ['ev-kind', 'ev-count', 'ev-judge', 'ev-conc', 'ev-variants', 'ev-estimate', 'ev-draft', 'ev-list', 'ev-detail', 'ev-monthly', 'ev-mbudget', 'ev-history']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(html, /<select id="ev-monthly"><option value="off">Off<\/option>/, 'monthly re-check: Off first (the default)');

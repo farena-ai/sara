@@ -31,6 +31,7 @@ import { initRooms, loadRoomList, openRoom } from './rooms.js';
 import { collectServers as collectDiscordServers, renderServers as renderDiscordServers } from './discord-servers.js';
 import { collectGroups as collectTelegramGroups, renderGroups as renderTelegramGroups } from './telegram-groups.js';
 import { initProjectMap, resetProjectMap } from './codemap.js';
+import { tabFromHash as projectTabFromHash } from './project-tabs-core.js';
 import { initWorkspaceView, loadCoAuthor } from './workspace-view.js';
 // T207: the project home (the project page's Home tab), its dev log and time, From my projects (web/project-home.js).
 import { fillFromMine as fillStarterMine, initProjectHome, loadProjectHomeSettings, makeFromMine as makeStarterFromMine } from './project-home.js';
@@ -185,7 +186,10 @@ import { initTrustReport } from './trust-report.js';
 import { checksCard, checksChip, initRefs, loadPreciseSettings, refChipsSent, savePreciseSettings } from './refs.js';
 import { OWN_PAGES, paintOwnChoices } from './own-choices.js';
 import { askAside, guardLine, initBusy, refreshPending, renderPending, sayingFold, sendBusy, setBusy, setBusyDefault, steerBubble, typedBusy } from './busy.js';
-import { initNav, placeRail, relabelNav, setMore } from './nav.js';
+import { initNav, placeRail, relabelNav, setMore, setPlaceSources } from './nav.js';
+// T209 D: + New's menu and the Simple or Expert switch (web/main-nav.js, web/ui-level.js).
+import { initMainNav, relabelMainNav } from './main-nav.js';
+import { getLevel as uiLevelNow, initLevel as initUiLevel, setLevel as setUiLevel } from './ui-level.js';
 import { initGetMore, initStore, loadGetMore, loadStorePrivacy } from './store.js';
 import { decorateCompanionRows, initPacks } from './packs.js';
 import { loadWakePage, renderStreamInstall, renderVoiceInstall, wakeEvent } from './wake.js';
@@ -287,6 +291,8 @@ import { initReadLater as initReadLaterPage, offerFromShare as offerLaterFromSha
 import { initDayRecall as initDayRecallView, openDayRecall as openDayRecallView } from './day-recall.js';
 import { initWhatsNext as initWhatsNextButton, paintWhatsNext as paintWhatsNextCard } from './whats-next.js';
 import { initWeekPlan as initWeekPlanStep, weekPlanCard as weekPlanChatCard } from './week-plan.js';
+import { initKeyList as initKeyListHelp } from './key-list.js';
+import { initDensityToggles as initDevDensity } from './density-toggle.js';
 // T166: the Calendar's module once it has loaded (see loadCalendar).
 let calendarMod = null;
 let calendarLoad = null;
@@ -456,6 +462,8 @@ async function boot() {
   // W5.4: a kid's own bar (time left, ask for more time, transcript notice), web/kid-mode.js.
   // T130: the tickers that are on (none by default; never on the demo).
   if (!session.demo) void startTickers();
+  // T209 D: Simple or Expert for the whole app (the owner's, from the server; a member's own stays on the device).
+  void initUiLevel({ api, member: isMember });
   if (session.member?.child) void import('./kid-mode.js').then((m) => m.initKidBar({ api }), () => {});
   // EC24: a helper prompt that was asked before this page opened shows now (owner only).
   if (session.role === 'owner') void loadPhoneHelper();
@@ -1829,6 +1837,25 @@ for (const sel of ['#offrecord-end', '#never-end']) $(sel).addEventListener('cli
 const sidebarUI = initSidebar({ main: $('#main'), sidebar: $('#sidebar'), toggle: $('#toggle-sidebar'), close: $('#close-sidebar'), scrim: $('#sidebar-scrim') });
 // The sidebar's places: pinned ones, the rest under More (web/nav.js).
 initNav();
+// T209 D: + New's menu (Chat, Project, Group chat, Off the record, Never stored) and the Simple or Expert switch.
+initMainNav({ neverStored: () => void newConversation(null, true, true), closeMenus: () => closeMenus() });
+// T209 D: All places lists the Library's own places too; Projects lists every project (web/nav.js).
+setPlaceSources({
+  extras: [
+    { id: 'journal', section: 'life', icon: 'mic', label: () => t('Journal'), line: () => t('A one-minute voice journal, kept in your own sealed book'), run: () => void openJournal() },
+    { id: 'study', section: 'life', icon: 'book', label: () => t('Study'), line: () => t('Flashcards and quizzes from your documents'), run: () => void openStudy() },
+    { id: 'scan', section: 'life', icon: 'camera', label: () => t('Scan pages'), line: () => t('Photograph pages into one PDF in the Library'), run: () => void openScan() },
+    { id: 'apps', section: 'make', icon: 'monitor', label: () => t('My apps'), line: () => t('The small apps she built for you'), run: () => void openMyApps() },
+    { id: 'meetings', section: 'make', icon: 'group', label: () => t('Meetings'), line: () => t('Notes, decisions and action items from a meeting'), run: () => void openMeetingsView(), show: () => !isMember() },
+    { id: 'waiting', section: 'plan', icon: 'reminder', label: () => t('Waiting on you'), line: () => t('Everything that waits on you, in one list'), run: () => void openWaiting() },
+  ],
+  projects: () => (state.projects ?? []).filter((p) => !p.builtin && !p.hidden && p.status === 'active').map((p) => ({ id: p.id, name: p.name, line: p.description ?? '' })),
+  openProject: (id) => {
+    closeSidebar();
+    void openProjectPage(id);
+  },
+  newProject: () => $('#new-project').click(),
+});
 initTidy();
 initSharedProjects({ openProject: (id) => { $('#settings')?.close(); void openProjectPage(id); } }); // U4.26
 // docs/PERFORMANCE.md: html.modal-open while a window is open (the background rests; no page-wide :has()).
@@ -1870,7 +1897,7 @@ initHerPanel({
   },
 });
 /** A control can be used here (not hidden for this person, the demo or this device). */
-const usable = (n) => Boolean(n) && !n.hidden && !n.closest('[hidden]:not(#side-more-menu)') && getComputedStyle(n).display !== 'none' && !(isMember() && n.closest('[data-owner-only]'));
+const usable = (n) => Boolean(n) && !n.hidden && !n.closest('[hidden]:not(#side-more-menu):not(.side-tools)') && getComputedStyle(n).display !== 'none' && !(isMember() && n.closest('[data-owner-only]'));
 /** A place's line under its name: its tooltip without the name or the shortcut again. */
 const placeSub = (btn) => {
   const name = btn.querySelector('span')?.textContent?.trim() ?? '';
@@ -1879,7 +1906,7 @@ const placeSub = (btn) => {
   return rest.toLowerCase() === name.toLowerCase() ? '' : rest.charAt(0).toLocaleUpperCase() + rest.slice(1);
 };
 // D3: a feature's own place brings its shortcut and icon (src/features/<name>.ts `view`; T95: Calendar).
-const placeKey = { ...viewMap('key'), today: 'Alt+T', planner: 'Alt+P', memory: 'Alt+M', library: 'Alt+L', scrapbook: 'Alt+B', story: 'Alt+Y' };
+const placeKey = { ...viewMap('key'), today: 'Alt+T', planner: 'Alt+P', memory: 'Alt+M', library: 'Alt+L', scrapbook: 'Alt+B', story: 'Alt+Y', team: 'Alt+G', findings: 'Alt+I', evals: 'Alt+V' };
 // 2.8: icon names from web/icons.js (the command bar draws them as line icons).
 /** V4a: a setting's current value for the command bar's preview (a list, a box, a switch). */
 function settingPreview(n) {
@@ -1903,7 +1930,7 @@ async function placePreview(dest) {
   if (dest === 'memory' || dest === 'library') return { kv: [[t('Conversations'), state.conversations.filter((c) => !c.archivedAt).length], [t('Projects'), (state.projects ?? []).filter((p) => !p.builtin && !p.hidden).length]] };
   return null;
 }
-const PLACE_ICON = { ...viewMap('icon'), today: 'today', planner: 'planner', memory: 'memory', library: 'library', scrapbook: 'scrapbook', moments: 'moments', story: 'story', team: 'team', addons: 'puzzle', findings: 'shield', evals: 'flask' };
+const PLACE_ICON = { ...viewMap('icon'), projects: 'project', today: 'today', planner: 'planner', memory: 'memory', library: 'library', scrapbook: 'scrapbook', moments: 'moments', story: 'story', team: 'team', addons: 'puzzle', findings: 'shield', evals: 'flask' };
 initCommandBar({
   api,
   places: () => [
@@ -1989,6 +2016,9 @@ initCommandBar({
     if (usable($('#call'))) add('call', 'phone', t('Start a call'), () => $('#call').click(), '', t('voice talk'));
     if (usable($('#video-call-btn'))) add('video', 'video', t('Start a video call'), () => $('#video-call-btn').click());
     for (const c of state.companions?.companions ?? []) if (!c.current) add(`companion:${c.id}`, 'switch', t('Switch to {name}', { name: c.name }), () => switchCompanion(c.id), '', t('switch companion'));
+    // T209 D: Simple or Expert for the whole app.
+    const expertNow = uiLevelNow() === 'expert';
+    add('level', 'sliders', expertNow ? t('Switch to Simple') : t('Switch to Expert'), () => void setUiLevel(expertNow ? 'simple' : 'expert').catch(() => {}), '', t('simple expert beginner advanced developer places show everything'), () => ({ change: { from: expertNow ? t('Expert view') : t('Simple view'), to: expertNow ? t('Simple view') : t('Expert view') }, lines: [t('Simple shows the everyday places; Expert shows everything.')] }));
     const light = document.documentElement.dataset.theme === 'light';
     add('theme', light ? 'moon' : 'sun', light ? t('Switch to Night') : t('Switch to Day'), () => {
       const sel = $('#ap-theme');
@@ -3604,6 +3634,8 @@ async function runStream(path, body, userBubble) {
           if (steps) finishStep(steps, ev);
           // F7: she pointed at a passage of what you read together: the panel scrolls there and marks it.
           if (ev.name === 'reading_point' && ev.status === 'ok') readTogetherPointed();
+          // T209 D: she switched Simple or Expert: the app follows now.
+          if (ev.name === 'app_level' && ev.status === 'ok') void initUiLevel({ api, member: isMember });
           // Phase 75: a result card from the tool's own result (the server's `card`).
           if (ev.card && ev.status === 'ok') {
             if (ev.card.kind === 'plan') runPlan(ensureSteps(), ev.card);
@@ -7529,7 +7561,7 @@ async function saveRuns() {
   await api('/runs/settings', { method: 'PUT', body: { keepDays: Number($('#runs-keep').value) } });
   void loadRuns();
 }
-// ---------- Phase 80: "Try commands in a sandbox first" (Settings → Skills & tools → Coding projects) ----------
+// ---------- Phase 80: "Try commands in a sandbox first" (Settings → Projects & building → Code safety checks) ----------
 async function loadSandboxGate(recheck = false) {
   let r;
   try {
@@ -7570,7 +7602,7 @@ async function saveSandboxGate() {
   await api('/sandbox', { method: 'PUT', body: { mode: $('#sbx-mode').value, network: $('#sbx-network').checked, maxMB: Number($('#sbx-size').value), timeLimitS: Number($('#sbx-time').value) } });
 }
 $('#sbx-recheck').addEventListener('click', () => void loadSandboxGate(true));
-// ---------- Phase 81: the security pass (Settings → Skills & tools → Coding projects) ----------
+// ---------- Phase 81: the security pass (Settings → Projects & building → Code safety checks) ----------
 async function loadSecPass() {
   let r;
   try {
@@ -7595,7 +7627,7 @@ async function saveSecPass() {
   if (!$('#sec-form').dataset.loaded) return;
   await api('/security-pass', { method: 'PUT', body: { mode: $('#sec-mode').value, reviewer: $('#sec-reviewer').checked, advisories: $('#sec-advisories').checked, budgetTokens: Number($('#sec-budget').value), runTests: $('#sec-tests').checked } });
 }
-// ---------- Phase 82: the threat model after coding turns (Settings → Skills & tools → Coding projects) ----------
+// ---------- Phase 82: the threat model after coding turns (Settings → Projects & building → Code safety checks) ----------
 async function loadThreatModel() {
   let r;
   try {
@@ -7612,7 +7644,7 @@ async function saveThreatModel() {
   if (!$('#thr-mode').dataset.loaded) return;
   await api('/threat-model', { method: 'PUT', body: { mode: $('#thr-mode').value } });
 }
-// ---------- Phase 86: red-team mode (Settings → Skills & tools → Coding projects) ----------
+// ---------- Phase 86: red-team mode (Settings → Projects & building → Code safety checks) ----------
 async function loadRedTeam() {
   let r;
   try {
@@ -7672,7 +7704,7 @@ $('#sec-advisories').addEventListener('change', async (e) => {
       return;
     }
   }
-  markSettingsArea('ab-projects');
+  markSettingsArea('pj-safety');
   markDirty($('#settings'));
 });
 $('#sec-open').addEventListener('click', () => {
@@ -10286,8 +10318,8 @@ function showSettingsTab(page, opts = {}) {
   if ((pick === 'co-phone' || pick === 'co-discord') && !isMember()) void loadPhoneCalls();
   if (pick === 'co-phone' && !isMember()) void loadNtfy(); // T119: ntfy, her own topic
   if (pick === 'you-tickers') void loadTickerSettings(); // T130: the tickers
-  if (pick === 'ab-projects' && !isMember()) void intentLoadSettings(); // T208 A: Shaping what you want
-  if (pick === 'ab-projects' && !isMember()) void loadShippingSettings(); // T207 B: Shipping code, a section of Coding projects
+  if (pick === 'pj-defaults' && !isMember()) void intentLoadSettings(); // T208 A: Shaping what you want (T209 C: on Project defaults)
+  if (pick === 'ab-shipping' && !isMember()) void loadShippingSettings(); // T207 B: Shipping code (T209 C: its own page in Projects & building)
   if (pick === 'you-day') void loadDayFlowSettings(); // T207 C: Your day
   if (pick === 'dh-safety') void loadSafetyCheck();
   // U4.27: Shared by friends (web/market.js), under Get more.
@@ -10368,7 +10400,10 @@ function showSettingsTab(page, opts = {}) {
   if (pick === 'you-knows' && typeof loadHealthSettings === 'function') void loadHealthSettings();
   if (pick === 'co-pickup') void loadPickupSettings();
   if (shown.has('co-continuity')) void Promise.all([loadSessionContinuitySettings(), loadSceneSettings()]);
-  if (pick === 'ab-projects') void Promise.all([loadSandboxGate(), loadSecPass(), loadThreatModel(), loadRedTeam(), loadCodeProjects(), loadProjectDials(), loadProjectHomeSettings(), loadPeSettings()]);
+  // T209 C: Coding projects, Project defaults and Code safety checks were one page; each loads its own part.
+  if (pick === 'ab-projects') void Promise.all([loadCodeProjects(), loadProjectDials()]);
+  if (pick === 'pj-defaults') void Promise.all([loadProjectHomeSettings(), loadPeSettings()]);
+  if (pick === 'pj-safety') void Promise.all([loadSandboxGate(), loadSecPass(), loadThreatModel(), loadRedTeam()]);
   if (pick === 'ab-ssh') void loadSsh();
   if (pick === 'ab-library') void loadLibrarySettings();
   if (pick === 'ab-library' && typeof loadPhotoFolder === 'function') void loadPhotoFolder();
@@ -10672,6 +10707,7 @@ async function rerenderAfterLanguage() {
   void loadSlash(true); // PL2b: the / menu's lines in the new language
   renderConvSummary(); // UX 21: the chat header chip ("main folder")
   relabelNav();
+  relabelMainNav();
   if ($('#today').open) await Promise.all([loadToday(), loadChecklist()]).catch(() => {});
   await loadConversations().catch(() => {}); // the list's group headings
   await initVoice().catch(() => {}); // call buttons and the live-call notes
@@ -10811,7 +10847,7 @@ const SETTINGS_SAVERS = {
   'ab-when': [saveWhenSettings],
   'co-pickup': [savePickupSettings],
   'co-continuity': [saveSessionContinuitySettings, saveSceneSettings],
-  'ab-projects': [saveSandboxGate, saveSecPass, saveThreatModel, saveRedTeam],
+  'pj-safety': [saveSandboxGate, saveSecPass, saveThreatModel, saveRedTeam], // T209 C: were on Coding projects
 };
 const settingsChanged = new Set();
 /** Notes which Settings page an edit was made on (programmatic fills call this themselves). */
@@ -11323,7 +11359,7 @@ $('#td-ask').addEventListener('click', async () => {
 });
 
 // ---------- keyboard shortcuts (Phase 15) ----------
-const SHORTCUTS = { KeyT: openToday, KeyP: () => $('#open-planner').click(), KeyC: () => void openCalendar(), KeyK: () => $('#open-board').click(), KeyM: () => $('#open-memory').click(), KeyL: () => $('#open-library').click(), KeyB: () => $('#open-scrapbook').click(), KeyY: () => $('#open-story').click(), KeyH: () => void openSara(), KeyN: () => $('#new-chat').click() };
+const SHORTCUTS = { KeyT: openToday, KeyP: () => $('#open-planner').click(), KeyC: () => void openCalendar(), KeyK: () => $('#open-board').click(), KeyM: () => $('#open-memory').click(), KeyL: () => $('#open-library').click(), KeyB: () => $('#open-scrapbook').click(), KeyY: () => $('#open-story').click(), KeyH: () => void openSara(), KeyN: () => $('#new-chat').click(), KeyG: () => $('#open-team').click(), KeyI: () => $('#open-findings').click(), KeyV: () => $('#open-evals').click() };
 document.addEventListener('keydown', (e) => {
   // Today is a view, not a window: the shortcuts work on it too.
   if (document.querySelector('dialog[open]:not(#today)')) return;
@@ -11353,8 +11389,16 @@ document.addEventListener('keydown', (e) => {
 
 // Links that open a view: /#view=today|planner|memory|scrapbook|her|settings[:page] (Phase 19).
 window.saraCompanionCount = () => state.companions?.companions.length ?? 1;
-const VIEWS = { today: openToday, planner: () => $('#open-planner').click(), calendar: () => void openCalendar(), board: () => $('#open-board').click(), memory: () => $('#open-memory').click(), library: () => $('#open-library').click(), scrapbook: () => $('#open-scrapbook').click(), moments: () => $('#open-moments').click(), errands: () => $('#open-errands').click(), goals: () => $('#open-goals').click(), study: () => void openStudy(), scan: () => void openScan(), journal: () => void openJournal(), apps: () => void openMyApps(), meetings: () => void openMeetingsView(), family: () => $('#open-family').click(), messages: () => $('#open-msgs').click(), msgs: () => $('#open-msgs').click(), story: () => $('#open-story').click(), her: () => void openSara(), team: () => $('#open-team').click(), evals: () => $('#open-evals').click(), help: () => $('#open-help').click(), trips: () => $('#open-trips').click(), money: () => $('#open-money').click(), business: () => $('#open-bizpack').click(), bizpack: () => $('#open-bizpack').click(), health: () => $('#open-health').click(), simple: () => void openSimpleHome(), addons: () => $('#open-addons').click(), try: () => void openTryThese(), 'whats-new': () => void openWhatsNew(), shared: () => void openSettings('co-phone'), waiting: () => void openWaiting(), records: () => void openRecords(), habits: () => void openHabitsPage(), later: () => void openLaterPage(), day: () => void openDayRecallView(), create: () => void openCreatePlace(), capture: () => void openDayCapture(), focus: () => void openDayFocus(), dnd: () => void openDayDnd(), 'plan-day': () => void openDayPlan(), wrapup: () => void openDayWrap() };
+const VIEWS = { today: openToday, planner: () => $('#open-planner').click(), projects: () => $('#open-projects').click(), calendar: () => void openCalendar(), board: () => $('#open-board').click(), findings: () => $('#open-findings').click(), memory: () => $('#open-memory').click(), library: () => $('#open-library').click(), scrapbook: () => $('#open-scrapbook').click(), moments: () => $('#open-moments').click(), errands: () => $('#open-errands').click(), goals: () => $('#open-goals').click(), study: () => void openStudy(), scan: () => void openScan(), journal: () => void openJournal(), apps: () => void openMyApps(), meetings: () => void openMeetingsView(), family: () => $('#open-family').click(), messages: () => $('#open-msgs').click(), msgs: () => $('#open-msgs').click(), story: () => $('#open-story').click(), her: () => void openSara(), team: () => $('#open-team').click(), evals: () => $('#open-evals').click(), help: () => $('#open-help').click(), trips: () => $('#open-trips').click(), money: () => $('#open-money').click(), business: () => $('#open-bizpack').click(), bizpack: () => $('#open-bizpack').click(), health: () => $('#open-health').click(), simple: () => void openSimpleHome(), addons: () => $('#open-addons').click(), try: () => void openTryThese(), 'whats-new': () => void openWhatsNew(), shared: () => void openSettings('co-phone'), waiting: () => void openWaiting(), records: () => void openRecords(), habits: () => void openHabitsPage(), later: () => void openLaterPage(), day: () => void openDayRecallView(), create: () => void openCreatePlace(), capture: () => void openDayCapture(), focus: () => void openDayFocus(), dnd: () => void openDayDnd(), 'plan-day': () => void openDayPlan(), wrapup: () => void openDayWrap() };
 function openViewFromHash() {
+  // T209 E: /#project/<id>/<tab> opens a project's page at a tab.
+  const pt = /^#project\//.test(location.hash) ? projectTabFromHash(location.hash) : null;
+  if (pt) {
+    history.replaceState(null, '', '/');
+    closeOpenDialogs();
+    void openProjectPage(pt.id, pt.tab);
+    return true;
+  }
   const v = /#view=([\w:-]+)/.exec(location.hash)?.[1];
   if (!v || !$('#main') || $('#main').hidden) return false;
   // 2.52.1: her ssh_connect link opens one server's step 3 (/#view=settings:ab-ssh&server=<id>).
@@ -11372,11 +11416,12 @@ function openViewFromHash() {
     const [, id, page] = v.split(':');
     closeOpenDialogs();
     void openLibrary(Number(id), /^s\d+$/.test(page ?? '') ? page : Number(page) || 0);
-  } else if (/^project(:\d+)?$/.test(v)) {
+  } else if (/^project(:\d+(:[a-z]+)?)?$/.test(v)) {
     // T207 (item 1): /#view=project:<id> opens that project's home; /#view=project the latest coding project's.
+    // T209 E: /#view=project:<id>:<tab> opens one tab (web/project-tabs-core.js).
     const id = Number(v.split(':')[1]) || (state.projects ?? []).filter((p) => !p.builtin && p.workspace).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0]?.id;
     closeOpenDialogs();
-    if (id) void openProjectPage(id);
+    if (id) void openProjectPage(id, v.split(':')[2]);
   } else if (/^day:\d{4}-\d{2}-\d{2}$/.test(v)) {
     // T207 (17): /#view=day:<YYYY-MM-DD> opens what happened that day.
     closeOpenDialogs();
@@ -11391,6 +11436,10 @@ initReadLaterPage({ closeSidebar, onChange: () => todayOpen() && void loadToday(
 initDayRecallView({ openConversation: (id) => void openConversation(id), openMoments: () => void openMoments() });
 initWhatsNextButton({ openConversation: (id) => void openConversation(id), openView: (v) => VIEWS[v]?.(), closeToday: () => todayOpen() && closeToday({ focus: false }) });
 initWeekPlanStep();
+// T209 F: every keyboard shortcut in the Help window, and the ? key (web/key-list.js).
+initKeyListHelp({ openHelp: () => $('#help-menu').open || $('#open-help').click(), t });
+// T209 F: a Compact switch on Team, Findings and Evals (the Appearance density, web/density-toggle.js).
+initDevDensity(t);
 
 // PL2d: the Help window's tours and the tour offer live in tours.js.
 initTours({ openSettings, showSettingsTab, openToday, isMember, openTeam, el, state, firstRun });
@@ -12063,14 +12112,14 @@ function renderChannelCard(p) {
   if (!$('#pp-rooms-box').hidden) void loadRoomList($('#pp-rooms'), bridge).then((rooms) => ($('#pp-rooms-box').hidden = !rooms?.length));
 }
 
-async function openProjectPage(id) {
+async function openProjectPage(id, tab) {
   const d = await api(`/projects/${id}?limit=${pageSize(localStorage)}`);
   const builtin = Boolean(d.project.builtin);
   void loadProjectGit(d.project.workspace);
   void loadProjectPreviews(d.project.workspace);
   pageProject = d.project;
-  // Phase 50: Overview first; the Map tab shows her code map of the workspace.
-  resetProjectMap(d.project.workspace, { builtin });
+  // Phase 50: the Map tab shows her code map of the workspace. T209 E: the page's tabs (web/project-tabs.js), at `tab` when a link asks for one.
+  resetProjectMap(d.project.workspace, { builtin, project: d.project, tab });
   $('#pp-title').textContent = d.project.name;
   $('#pp-ws').textContent = builtin ? '' : d.project.workspace ? [t('workspace: {name}', { name: d.project.workspace }), runsOnWords(d.project.workspace)].filter(Boolean).join(' · ') : t('no workspace');
   // Phase 108: a channel project's page: its sessions and the channel card; to-dos and notes only when it has some.
@@ -12151,6 +12200,8 @@ initProjectMap(() => pageProject?.workspace ?? null);
 initWorkspaceView({ api, el, workspace: () => pageProject?.workspace ?? null, projectId: () => pageProject?.id ?? null });
 initProjectHome({ api, el, project: () => pageProject, openConversation: (id) => openConversation(id), openBoard: () => $('#open-board').click(), close: () => $('#project-page').close() });
 initPeEase({ project: () => pageProject, openConversation: (id) => openConversation(id), close: () => $('#project-page').close() });
+// T209 B: a card asks for a Settings page (her email for project feedback, Google for Docs exports).
+document.addEventListener('sara:open-settings', (e) => void openSettings(typeof e.detail === 'string' ? e.detail : undefined));
 initWorkspaceHost({ api, demo: () => document.body.classList.contains('demo'), member: isMember });
 initSkills();
 initPlugins();
@@ -12197,7 +12248,7 @@ intentInit({
     $('#input').dispatchEvent(new Event('input'));
     $('#input').focus();
   },
-  openProjectPage: (id) => openProjectPage(id),
+  openProjectPage: (id, tab) => openProjectPage(id, tab),
   openProjectDialog: () => openProjectDialog(null),
 });
 initWatches({
@@ -14293,7 +14344,7 @@ function renderDialExtras() {
   }
 }
 
-// Phase 114 (P10): the work dials and Quiet when I'm focused again at the top of Skills & tools → Coding projects
+// Phase 114 (P10): the work dials and Quiet when I'm focused again at the top of Projects & building → Coding projects
 // projects (same draft, same save as Sara → Name and personality).
 function buildWorkDialsOnProjects() {
   const box = $('#pj-work-dials');

@@ -3,6 +3,7 @@
 // made), the picture editor (mask brush, extend, upscale, background, restyle with a strength,
 // before/after, versions) and the Settings section under Pictures from her. The owner's only.
 import { serverText, t } from './naming.js';
+import { showLibSection } from './lib-sections.js';
 
 const $ = (s) => document.querySelector(s);
 let caps = null;
@@ -174,11 +175,7 @@ async function loadItems() {
 export async function openMediaView() {
   const lib = $('#library');
   if (lib && !lib.open) await (await import('./library.js')).openLibrary();
-  for (const id of ['#lib-home', '#lib-doc', '#lib-study', '#lib-research', '#lib-learned', '#lib-meetings']) {
-    const s = $(id);
-    if (s) s.hidden = true;
-  }
-  $('#lib-media').hidden = false;
+  showLibSection('lib-media');
   $('#mx-status').textContent = t('Checking ComfyUI…');
   const d = await loadCaps();
   $('#mx-status').textContent = d.error ?? capsText(caps);

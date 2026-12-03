@@ -2,6 +2,7 @@
 // formats (src/creating/doc-formats.ts). Owner only, like the project brief: household members and the
 // demo get 403. :wid is the document's writing project (only one that belongs to a Planner project).
 //   GET    /api/doc-projects/starters                          { starters, templates }
+//   GET    /api/doc-projects/google                            { connected, docs, drive } (T209 B: the Google buttons)
 //   GET    /api/doc-projects/project/:pid                      { doc | null, kind (the brief's), starters, templates }
 //   POST   /api/doc-projects/project/:pid {title, outline, sections}   { doc }  start it
 //   GET    /api/doc-projects/:wid                              { doc }
@@ -25,7 +26,7 @@
 //   POST   /api/doc-projects/:wid/slides · POST /api/doc-projects/:wid/sheet
 //   GET    /api/doc-formats · POST /api/doc-formats {libraryIds, name} · DELETE /api/doc-formats/:id
 import { HttpError, readJson, send, SECURITY_HEADERS } from '../http.ts';
-import { DocProjectError, docProjectsFor } from '../creating/doc-projects.ts';
+import { DocProjectError, docProjectsFor, googleState } from '../creating/doc-projects.ts';
 import { docFormatsFor, FormatError } from '../creating/doc-formats.ts';
 import { writingProjectsFor } from '../creating/writing-projects.ts';
 import { getBrief } from '../project-brief.ts';
@@ -65,6 +66,9 @@ export function createDocProjectRoutes(ctx: RouteCtx): RouteHandler {
         }
         if (b && !c && method === 'DELETE') return send(res, 200, { ok: f.remove(num(b)) });
         throw new HttpError(405, 'Method not allowed');
+      }
+      if (b === 'google' && !c && method === 'GET') {
+        return send(res, 200, { ...googleState(app), page: 'ab-google' });
       }
       if (b === 'starters' && method === 'GET') return send(res, 200, { starters: docs.starters(), templates: docs.templateChoices() });
       if (b === 'project') {

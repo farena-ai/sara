@@ -126,25 +126,26 @@ export function mountDocPanel(home, project) {
   if (!card) {
     card = node('section', 'phm-card phm-doc');
     card.id = 'phm-doc';
-    const grid = home.querySelector('.phm-grid') ?? home;
-    grid.insertBefore(card, grid.querySelector('#phm-more'));
+    (home.querySelector('#phm-tab-write') ?? home).append(card);
   }
   void renderDocPanel(card, project).catch(() => {});
 }
 
 /** The project home's Document card for a Planner project. */
 export async function renderDocPanel(box, project) {
+  box.hidden = false;
   box.replaceChildren(node('h3', '', t('Document')));
   const say = status(box);
   let r;
   try {
     r = await api(`/doc-projects/project/${project.id}`);
   } catch (err) {
-    if (err.status === 403) return box.remove();
+    if (err.status === 403) return void (box.hidden = true);
     return say(err.message, true);
   }
   // A code project, or one whose brief says it is something else, shows no card until a document is started.
-  if (!r.doc && (project.workspace || (r.kind && r.kind !== 'document'))) return box.remove();
+  // T209 E: the card keeps its slot on the Write tab (hidden, not removed).
+  if (!r.doc && (project.workspace || (r.kind && r.kind !== 'document' && r.kind !== 'creative'))) return void (box.hidden = true);
   if (!r.doc) return startCard(box, project, r, say);
   const doc = r.doc;
   const stages = STAGE_WORDS();
@@ -541,7 +542,7 @@ async function exportForm(box, doc) {
     try {
       const r = await api(`/doc-projects/${doc.writingId}/export`, { method: 'POST', body: { format, ...extra } });
       if (r.url) {
-        say(t('Made in Google Docs.'));
+        say(r.google === 'gslides' ? t('Made in Google Slides.') : r.google === 'gsheet' ? t('Made in Google Sheets.') : t('Made in Google Docs.'));
         window.open(r.url, '_blank', 'noopener');
         return;
       }
@@ -556,10 +557,12 @@ async function exportForm(box, doc) {
         return;
       }
       if (d.needsOk) {
-        if (confirm(t('This makes a new Google Doc in your Google account. Go ahead?'))) await run(format, { ...extra, confirm: true });
+        const ask = format === 'gslides' ? t('This makes new Google Slides in your Google Drive. Go ahead?') : format === 'gsheet' ? t('This makes a new Google Sheet in your Google Drive. Go ahead?') : t('This makes a new Google Doc in your Google account. Go ahead?');
+        if (confirm(ask)) await run(format, { ...extra, confirm: true });
         return;
       }
       say(err.message, true);
+      if (d.connect) void drawGoogle();
     }
   };
   const acts = node('div', 'cr-acts');
@@ -577,7 +580,7 @@ async function exportForm(box, doc) {
     }),
   );
   const formats = node('div', 'cr-acts');
-  for (const [f, label] of [['docx', t('Word')], ['pdf', t('PDF')], ['html', t('Web page')], ['md', t('Markdown')], ['pptx', t('Slides')], ['gdoc', t('Google Doc')]]) formats.append(button(label, 'small', () => run(f)));
+  for (const [f, label] of [['docx', t('Word')], ['pdf', t('PDF')], ['html', t('Web page')], ['md', t('Markdown')], ['pptx', t('Slides')]]) formats.append(button(label, 'small', () => run(f)));
   formats.append(button(t('Spreadsheet'), 'small', async () => {
     try {
       const r = await api(`/doc-projects/${doc.writingId}/sheet`, { method: 'POST', body: {} });
@@ -587,7 +590,28 @@ async function exportForm(box, doc) {
       say(err.message, true);
     }
   }), tipButton(t('Checks run first: headings, empty sections, missing pictures and citations. Word uses your template. Slides take each section’s main points; the spreadsheet adds totals as formulas. Google Docs asks first.')));
-  box.prepend(acts, issues, frame, node('h4', '', t('Export')), formats);
+  // T209 B: Google Docs, Slides and Sheets in the owner's Drive (the Word, PowerPoint or Excel export, converted).
+  const google = node('div', 'cr-acts dp-google');
+  const toSettings = () => document.dispatchEvent(new CustomEvent('sara:open-settings', { detail: 'ab-google' }));
+  async function drawGoogle() {
+    let g = { connected: false, docs: false, drive: false };
+    try {
+      g = await api('/doc-projects/google');
+    } catch {
+      /* shown as not connected */
+    }
+    google.replaceChildren();
+    if (!g.connected || !g.docs) {
+      google.append(node('span', 'small muted', g.connected ? t('To make Google Docs, Slides or Sheets, allow Docs and Sheets for Google first.') : t('Google is not connected, so Google Docs, Slides and Sheets are off.')), button(t('Open Connections'), 'ghost small', toSettings));
+      return;
+    }
+    google.append(button(t('Google Doc'), 'small', () => run('gdoc')));
+    if (g.drive) google.append(button(t('Google Slides'), 'small', () => run('gslides')), button(t('Google Sheet'), 'small', () => run('gsheet')));
+    else google.append(node('span', 'small muted', t('For Google Slides and Sheets, sign in to Google again so she may save files to your Drive.')), button(t('Open Connections'), 'ghost small', toSettings));
+    google.append(tipButton(t('Makes the Word, slides or spreadsheet export here, then puts it in your Google Drive as a Google Doc, Slides or Sheet. It asks you first each time.')));
+  }
+  void drawGoogle();
+  box.prepend(acts, issues, frame, node('h4', '', t('Export')), formats, google);
 }
 
 // ------------------------------------------------------------------ suggestions on a section

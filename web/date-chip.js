@@ -31,7 +31,12 @@ export function dateChip(input, t = same, o = {}) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'date-chip-btn';
-  const name = input.getAttribute('aria-label') || input.title || t('Date');
+  // T209 F: the field's name in the app's language, read when the chip changes (a label set or
+  // translated after the chip was made still reads right).
+  const nameOf = () => {
+    const n = input.getAttribute('aria-label') || input.title;
+    return n ? t(n) : t('Date');
+  };
   const clear = document.createElement('button');
   clear.type = 'button';
   clear.className = 'date-chip-clear';
@@ -45,7 +50,7 @@ export function dateChip(input, t = same, o = {}) {
   const sync = () => {
     // T170: the date in the app's language (the page's lang), not the browser's.
     btn.textContent = dateChipLabel(input.value, globalThis.document?.documentElement?.lang || undefined, t, Boolean(o.yearly?.()));
-    btn.setAttribute('aria-label', `${name}: ${btn.textContent}`);
+    btn.setAttribute('aria-label', `${nameOf()}: ${btn.textContent}`);
     wrap.classList.toggle('set', Boolean(input.value));
     clear.hidden = !input.value || o.clear === false;
   };
@@ -65,6 +70,7 @@ export function dateChip(input, t = same, o = {}) {
   });
   input.addEventListener('change', sync);
   input.addEventListener('input', sync);
+  globalThis.document?.addEventListener?.('sara-language', sync);
   sync();
   return { el: wrap, sync };
 }

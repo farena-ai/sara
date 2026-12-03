@@ -1,0 +1,56 @@
+/* T209 F (docs/design/T209_POLISH.md): the rest of the harness, tidied. Colours come from the theme
+   tokens only (web/theme.css); every rule is a look, no control is removed. Loads before refresh.css
+   and settings3.css, which stay last. */
+
+/* The smaller windows (Your day sheets, Waiting on you, What happened this day, Plan next week, Help,
+   Try these, What's new) get the same title as every other place: her accent mark before it. */
+:where(:root:not([data-palette="classic"])) :is(#day-recall, #week-plan, #waiting, #help-menu, #try-these, #whats-new, #day-capture-dlg, #day-focus-dlg, #day-dnd-dlg, #day-plan-dlg, #day-wrap-dlg) .settings-body > h2 {
+  display: flex; align-items: center; gap: var(--s-25); margin: 0 0 var(--s-1); color: var(--text-1);
+  font: 600 var(--page-title-size)/1.25 var(--font-ui); letter-spacing: -.015em;
+}
+:where(:root:not([data-palette="classic"])) :is(#day-recall, #week-plan, #waiting, #help-menu, #try-these, #whats-new, #day-capture-dlg, #day-focus-dlg, #day-dnd-dlg, #day-plan-dlg, #day-wrap-dlg) .settings-body > h2::before {
+  content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-solid);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 0 12px var(--acc-glow);
+}
+:where(:root:not([data-palette="classic"])) :is(#day-recall, #week-plan, #waiting, #help-menu, #try-these, #whats-new, #day-capture-dlg, #day-focus-dlg, #day-dnd-dlg, #day-plan-dlg, #day-wrap-dlg) .settings-body > h2 + p.muted {
+  color: var(--text-2); font-size: 13px; line-height: 1.55;
+}
+
+/* Calendar: the one line under the title (hidden on a phone, where the grid needs the room). */
+#calendar .cal-sub.cal-sub { margin: calc(-1 * var(--s-1)) 0 0; }
+@media (max-width: 700px) {
+  #calendar .cal-sub { display: none; }
+  /* The search box takes the free width instead of cutting its own hint short. */
+  #calendar .cal-top-end { flex-wrap: wrap; }
+  #calendar .cal-search-wrap { flex: 1 1 100%; order: -1; }
+}
+
+/* A file field as the app's own button with the picked file's name (web/file-pick.js). */
+.file-pick-name { margin-inline-start: var(--s-2); overflow-wrap: anywhere; }
+.mn-row .file-pick-btn, .hl-quickrow .file-pick-btn { flex: none; }
+
+/* Help → Keyboard shortcuts (web/key-list.js). */
+.keys-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s-3) var(--s-5); }
+.keys-group h4 { margin: 0 0 var(--s-15); color: var(--text-2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.keys-group dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--s-15) var(--s-3); margin: 0; }
+.keys-group dt { margin: 0; }
+.keys-group dd { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.4; }
+.keys-group kbd {
+  display: inline-block; min-width: 1.6em; padding: 1px var(--s-15); border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 6px; background: var(--surface-2); color: var(--text-1); font: 600 12px/1.5 var(--font-mono, ui-monospace, monospace); text-align: center; white-space: nowrap;
+}
+
+/* The Compact switch on Team, Findings and Evals (web/density-toggle.js). */
+.density-toggle { margin-inline-start: auto; margin-inline-end: 44px; font: 500 12px/1 var(--font-ui); letter-spacing: 0; text-transform: none; }
+.density-toggle::before { content: none; }
+.density-toggle[aria-pressed="true"] { border-color: var(--acc-line, var(--accent-solid)); background: var(--accent-soft); color: var(--text-1); }
+
+/* Compact density reaches the places too (it only tightened the chat before). */
+:root[data-density="compact"] :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #habits, #later, #trips, #create, #money, #bizpack, #health, #family, #msgs) .settings-body {
+  padding: var(--s-4) var(--s-5); gap: var(--s-15);
+}
+:root[data-density="compact"] :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #habits, #later, #trips, #create, #money, #bizpack, #health, #family, #msgs) :is(.item, .lib-item, .rt-row, .fd-row, .ev-row, .mem-item, .story-item, .sb-item) {
+  padding-top: var(--s-15); padding-bottom: var(--s-15);
+}
+:root[data-density="compact"] :is(#planner, #memory, #library, #scrapbook, #moments, #story, #team, #findings, #evals, #errands, #goals, #habits, #later, #trips, #create, #money, #bizpack, #health, #family, #msgs) .empty-state { padding: var(--s-25); }
+:root[data-density="compact"] :is(#team, #findings, #evals) .settings-body h3 { margin-top: var(--s-1); }

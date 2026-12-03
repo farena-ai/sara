@@ -8,8 +8,11 @@ and waits for your OK, and she reads each change back before she says it worked.
 ## Google Docs and Sheets
 
 - **Turn it on:** Settings → Connections → Apps and services → Gmail and Calendar → **Docs and Sheets** → *Allow Docs and
-  Sheets*. Google shows a new permission page (the `documents` and `spreadsheets` permissions). A normal
-  Google sign-in never asks for them; once allowed, later sign-ins keep them.
+  Sheets*. Google shows a new permission page (the `documents`, `spreadsheets` and `drive.file`
+  permissions). A normal Google sign-in never asks for them; once allowed, later sign-ins keep them.
+  `drive.file` lets her put the documents she makes into your Drive as Google Docs, Slides and Sheets
+  (Document projects → Export); she only sees those files. If you allowed Docs and Sheets before 3.79,
+  the card shows **Allow Drive files** once.
 - **Tools:** `gdoc_read`, `gdoc_append`, `gdoc_replace_text` (Docs API `batchUpdate`), `gsheet_read`,
   `gsheet_update_range`, `gsheet_append_rows` (Sheets API). Give her the docs.google.com link or the
   file id.

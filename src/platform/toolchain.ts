@@ -6,6 +6,7 @@
 // Sara can't install is a link and the exact lines to run. `toolchainStatus(app, projectId)` is the
 // export group C's previews use for "you need X first".
 import type { AppContext } from '../chat.ts';
+import { DEVTOOLS_PROGRAMS, devtoolsInfo, DevtoolsError, devtoolsHow, requestDevtools, type DevToolsInfo } from '../devtools.ts';
 import { getBrief } from '../project-brief.ts';
 import type { Program, ProgramId } from '../prereqs/catalog.ts';
 import type { Detection } from '../prereqs/detect.ts';
@@ -63,6 +64,8 @@ export interface ToolchainStatus {
   mac: { server: string | null; last: MacCheck | null };
   /** No toolchain needed (a document or plan project). */
   nothing: boolean;
+  /** T209: the developer tools of this server (installed with Noetrel or the update, or why not). */
+  devtools: DevToolsInfo;
 }
 
 export interface PlatformServers {
@@ -78,7 +81,7 @@ export function setPlatformServers(app: AppContext, patch: Record<string, unknow
   for (const k of ['macServer', 'linuxServer'] as const) {
     if (patch[k] === undefined) continue;
     const v = patch[k] === null || patch[k] === '' ? null : String(patch[k]);
-    if (v && !app.ssh?.find(v)) throw new PlatformError('Pick one of your SSH servers (Settings → Skills & tools → Servers over SSH).');
+    if (v && !app.ssh?.find(v)) throw new PlatformError('Pick one of your SSH servers (Settings → Projects & building → Servers over SSH).');
     cur[k] = v ? app.ssh!.find(v)!.id : null;
   }
   setConfig(app, 0, 'servers', cur);
@@ -231,7 +234,43 @@ export function toolchainStatus(app: AppContext, projectId: number): ToolchainSt
     }
   }
   const missing = items.filter((i) => !i.optional && i.state !== 'ok').map((i) => i.id);
-  return { projectId: p.id, kind: brief?.kind ?? '', stacks: facts.stacks, why: facts.why, platform: os, items, ready: missing.length === 0, missing, mac: { server: servers.macServer, last: macLast }, nothing: !facts.stacks.some((s) => s !== 'document') };
+  return { projectId: p.id, kind: brief?.kind ?? '', stacks: facts.stacks, why: facts.why, platform: os, items, ready: missing.length === 0, missing, mac: { server: servers.macServer, last: macLast }, nothing: !facts.stacks.some((s) => s !== 'document'), devtools: devtoolsInfo(app, app.now()) };
+}
+
+/**
+ * T209: "Install developer tools" after the owner's OK (the caller shows the card first). On a Linux
+ * server the root updater runs deploy/install-devtools.sh in the background; on Windows and macOS the
+ * program installer installs what is missing of the .NET SDK and Rust; elsewhere the owner gets the lines.
+ */
+export async function installDevtools(app: AppContext, who = 'owner'): Promise<string> {
+  const how = devtoolsHow();
+  if (how === 'helper') {
+    try {
+      requestDevtools(app, app.now());
+    } catch (err) {
+      if (err instanceof DevtoolsError) throw new PlatformError(err.message, err.status);
+      throw err;
+    }
+    return 'The developer tools (.NET SDK, Rust, Tauri packages) are installing on the server in the background. The Toolchain card shows the result.';
+  }
+  if (how === 'manual') return `This server installs the developer tools by hand: ${devtoolsInfo(app, app.now()).lines?.join(' ; ')}`;
+  const svc = prereqService(app);
+  const out: string[] = [];
+  for (const id of DEVTOOLS_PROGRAMS) {
+    if (svc.detect(id).found && !svc.detect(id).old) {
+      out.push(`${svc.status([id])[0].name}: already there.`);
+      continue;
+    }
+    const card = svc.propose(id, who);
+    if (!('id' in card)) {
+      out.push(`${card.name}: install by hand${card.manual ? ` (${card.manual.url})` : ''}.`);
+      continue;
+    }
+    const job = svc.approve(card.id, who);
+    const end = await svc.settled(job.id);
+    out.push(`${card.name}: ${!end ? 'installing' : end.state === 'ok' ? 'installed' : `ended ${end.state}`}.`);
+  }
+  return out.join(' ');
 }
 
 /** A plain line for group C's previews: what is missing for these tools, and where to fix it (undefined: nothing missing). */
@@ -249,6 +288,7 @@ export function toolchainText(s: ToolchainStatus, projectName: string): string {
     const how = !i.install ? '' : i.install.kind === 'program' ? ` Install: toolchain_install ${i.install.program} (asks first).` : i.install.kind === 'command' ? ` Run in the project: ${i.install.command}.` : i.install.kind === 'mac' ? ' Check the Mac first (the owner picks it on the Toolchain card).' : ` Manual: ${i.install.url}${i.install.lines ? ` — ${i.install.lines.join(' / ')}` : ''}.`;
     lines.push(`${n + 1}. ${i.name}${i.version ? ` ${i.version}` : ''}: ${i.state}${i.optional ? ' (only for signed releases)' : ''} — ${i.why}.${i.state === 'ok' ? '' : how}`);
   });
+  lines.push(`${s.devtools.line}${s.devtools.how === 'manual' || s.devtools.record?.state === 'running' || s.devtools.pending ? '' : ' Install or repair them: toolchain_install devtools (asks first).'}`);
   return lines.join('\n');
 }
 

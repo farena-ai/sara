@@ -2,7 +2,7 @@
 
 <!-- Generated from web/howto.json by node scripts/gen-guide.ts. Edit howto.json, not this file. -->
 
-Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 300 of
+Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 308 of
 them in one place. In the app, open the box and press **Show me** to see the control it talks about. New here? Start with
 [Start here](START_HERE.md); writing code with her? [For coders](FOR_CODERS.md).
 
@@ -156,7 +156,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 **How do I change how much repeats may spend?**
 
-1. Open Settings → Skills & tools → Keep going and repeats.
+1. Open Settings → Projects & building → Keep going and repeats.
 2. Pick Careful, Normal or Long jobs.
 
 ### Planner → Routines
@@ -276,6 +276,11 @@ them in one place. In the app, open the box and press **Show me** to see the con
 1. Open the task.
 2. Press Stop next to the helper, or stop the whole task.
 
+**How do I fit more rows on the screen?**
+
+1. Press Compact next to the title.
+2. It is the same switch as Settings, Appearance, Layout, so the whole app gets tighter.
+
 ### Findings
 
 **Where do findings come from?**
@@ -299,6 +304,11 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Each variant is scored next to your settings.
 2. A winner is named only when the evidence says so.
+
+**How do I get around with the keyboard?**
+
+1. Press ? anywhere outside a text box to see every shortcut.
+2. Alt+V opens Evals, Alt+I Findings and Alt+G Team.
 
 ### Habits
 
@@ -510,6 +520,12 @@ them in one place. In the app, open the box and press **Show me** to see the con
 2. Pick Talk to me in for her replies.
 
 ### Appearance
+
+**How do I switch between Simple and Expert?**
+
+1. Pick Simple or Expert under Simple or Expert at the top of this page.
+2. Simple hides the developer places and advanced panels; Expert shows everything.
+3. It is saved for all your devices; projects follow it unless they pick their own view.
 
 **How do I change the colors of the app?**
 
@@ -896,6 +912,12 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Under Your accounts, press Remove next to it.
 
+**How do I make Google Slides or Sheets from a document?**
+
+1. Press Allow Docs and Sheets, or Allow Drive files if it shows.
+2. Open the document’s project, then Export, and press Google Slides or Google Sheet.
+3. Say OK: the link to the new file shows when it is ready.
+
 ### Email and calendar
 
 **How do I add an Outlook or Microsoft 365 mailbox?**
@@ -1201,6 +1223,12 @@ them in one place. In the app, open the box and press **Show me** to see the con
 1. Your mail didn't pass your provider's sender check.
 2. Press Check my sender in Email settings and send her a mail.
 
+**How do people send feedback on a project by email?**
+
+1. Once she has her address, each project gets its own. Open a project’s page.
+2. The Feedback card shows the address under Feedback by email: press Copy.
+3. Their mails land in the project’s feedback inbox, never in a chat with her.
+
 ### WhatsApp
 
 **How do I text her on WhatsApp?**
@@ -1481,6 +1509,8 @@ them in one place. In the app, open the box and press **Show me** to see the con
 2. Save, leave the page, reopen it and read back the saved permissions.
 3. Repeat after discovery, reconnect and updates. Server read-only annotations can auto-allow calls and do not enforce external-effect approval or cost limits.
 
+## Settings → Projects & building
+
 ### Coding projects
 
 **How do I point her at my project?**
@@ -1489,22 +1519,22 @@ them in one place. In the app, open the box and press **Show me** to see the con
 2. In a chat, press the conversation chip and switch to coding.
 3. Ask: "Look at my project".
 
-**How do I make her try commands safely?**
-
-1. Switch on Try commands in a sandbox first.
-2. Pick the size and time limits.
-3. Nothing is applied until you choose.
-
 **How do I check before I ship?**
 
 1. Press Before you ship.
 2. Read the results in Findings.
 
-**How do I start a new project from one of mine?**
+**How do I find things on a project's page?**
 
-1. Open a project's page and press New project from a starter.
-2. Pick your project under From my projects and give the copy a name.
-3. Press Make it: you get a new project with a coding chat.
+1. Overview shows how it stands, the next step and the budget.
+2. Plan has the brief and the plan; Build or Write is where the work happens.
+3. Ship puts it out; People shares it and collects feedback.
+
+**How do I open a project's page at one tab?**
+
+1. Use a link like /#project/12/build (the project's number, then the tab).
+2. Or ask her: "link me to the budget of the shop".
+3. Each project opens on the tab you used last there.
 
 ### Shipping code
 
@@ -1526,11 +1556,32 @@ them in one place. In the app, open the box and press **Show me** to see the con
 2. Press Add the check.
 3. You get a notice when it stops answering and when it is back.
 
+### Project defaults
+
 **How do I get a daily dev log of my projects?**
 
 1. Switch on Send me the dev log each morning and pick the time.
 2. Or type /standup in any chat to see it now.
-3. Each project's page shows its own log under At a glance.
+3. Each project's page shows its own log on its Overview tab.
+
+**How do I make new projects open in the Simple view?**
+
+1. Under Project view and budgets, set New projects show to Simple view.
+2. Projects you already have keep their own view; change one on its page.
+
+### Code safety checks
+
+**How do I make her try commands safely?**
+
+1. Switch on Try commands in a sandbox first.
+2. Pick the size and time limits.
+3. Nothing is applied until you choose.
+
+**How do I get a security check after each coding turn?**
+
+1. Under Security pass, pick After coding turns.
+2. After a coding turn that changed files, she lists what she found.
+3. Press Open findings to see them all.
 
 ### Keep going and repeats
 

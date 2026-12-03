@@ -25,7 +25,7 @@ test('prq catalog: every program has an id, a vendor page and a way to detect it
     assert.match(p.url, /^https:\/\//);
     for (const os of ['win32', 'darwin', 'linux'] as const) assert.ok(p.detect.commands.length || p.detect.paths[os]?.length, `${p.id} ${os}`);
   }
-  assert.deepEqual(PROGRAMS.map((p) => p.winget), ['Google.Chrome', 'astral-sh.uv', 'Docker.DockerDesktop', 'OpenJS.NodeJS.LTS', 'Python.Python.3.12', 'BlenderFoundation.Blender', 'Gyan.FFmpeg', 'Git.Git', 'Microsoft.DotNet.SDK.8', 'Rustlang.Rustup', 'EclipseAdoptium.Temurin.21.JDK', 'GoLang.Go', 'Google.AndroidStudio']);
+  assert.deepEqual(PROGRAMS.map((p) => p.winget), ['Google.Chrome', 'astral-sh.uv', 'Docker.DockerDesktop', 'OpenJS.NodeJS.LTS', 'Python.Python.3.12', 'BlenderFoundation.Blender', 'Gyan.FFmpeg', 'Git.Git', 'Microsoft.DotNet.SDK.10', 'Rustlang.Rustup', 'EclipseAdoptium.Temurin.21.JDK', 'GoLang.Go', 'Google.AndroidStudio']);
   assert.equal(isProgramId('chrome; rm -rf /'), false);
   assert.equal(isProgramId('__proto__'), false);
 });

@@ -96,7 +96,7 @@ test('T208F view: expert by default, a project picks its own, the default change
   assert.deepEqual(setView(app, pid, 'simple'), { view: 'simple', own: true });
   assert.throws(() => setView(app, pid, 'fancy'), /Pick simple or expert/);
   saveEaseDefaults(app, { view: 'simple', atLimit: 'stop' });
-  assert.deepEqual(easeDefaults(app), { view: 'simple', atLimit: 'stop' });
+  assert.deepEqual(easeDefaults(app), { view: 'simple', atLimit: 'stop', reportLang: 'en' });
   assert.deepEqual(setView(app, pid, null), { view: 'simple', own: false });
   assert.throws(() => saveEaseDefaults(app, { atLimit: 'never' }), /Pick ask or stop/);
 });

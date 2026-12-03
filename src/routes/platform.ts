@@ -8,6 +8,7 @@
 //   POST   /api/platform/import                       {source, mode copy|link, name}
 //   GET    /api/platform/:pid                         everything of one project
 //   GET    /api/platform/:pid/toolchain
+//   POST   /api/platform/:pid/devtools                T209: install the developer tools (a card first)
 //   POST   /api/platform/:pid/recipes                 {recipe | template} · PUT/DELETE /recipes/:id · POST /recipes/:id/run
 //   GET    /api/platform/:pid/builds/:id              · POST /builds/:id/stop · GET /builds/:id/files/:name
 //   PUT    /api/platform/:pid/design                  · POST /design/write · /design/from-image {picture} · /design/from-references
@@ -29,7 +30,8 @@ import { importProject, tourOf } from '../platform/import.ts';
 import { listSecrets, removeSecret, SecretError, setSecret, writeEnvExample } from '../platform/secrets.ts';
 import { projectStacks } from '../platform/stack.ts';
 import { checklist, draftListing, getListing, LIMITS, privacyToBrief, saveListing, SHOT_SIZES, shotDeps, storeScreenshots, type ShotSize } from '../platform/store-helper.ts';
-import { checkMac, platformServers, setPlatformServers, toolchainStatus } from '../platform/toolchain.ts';
+import { checkMac, installDevtools, platformServers, setPlatformServers, toolchainStatus } from '../platform/toolchain.ts';
+import { devtoolsBusy, devtoolsInfo } from '../devtools.ts';
 import type { Project } from '../planner.ts';
 import { getConfig } from '../platform/db.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
@@ -139,6 +141,24 @@ export function createPlatformRoutes(ctx: RouteCtx): RouteHandler {
     const p = await wrap(() => platformProject(app, Number(b)));
     if (!c && method === 'GET') return send(res, 200, await wrap(() => platformView(app, p)));
     if (c === 'toolchain' && !d && method === 'GET') return send(res, 200, { toolchain: await wrap(() => toolchainStatus(app, p.id)) });
+    // T209: "Install developer tools": the usual card in the project's chat; the install starts after Allow.
+    if (c === 'devtools' && !d && method === 'POST') {
+      await body();
+      const info = devtoolsInfo(app, app.now());
+      if (info.how === 'manual') return send(res, 200, { approvalId: null, devtools: info });
+      const busy = devtoolsBusy(app, app.now());
+      if (busy) throw new HttpError(409, busy);
+      const conv = projectConversation(app, p);
+      const before = new Set(app.approvals.pendingFor(conv));
+      const summary = info.how === 'helper' ? 'Install the developer tools on this server (.NET SDK, Rust, Tauri build packages; about 2 GB, in the background)' : 'Install the developer tools on this computer (.NET SDK and Rust, with the program installer)';
+      try {
+        ctx.requestApproval(conv, 'platform_devtools', summary, { project: p.name, tools: ['.NET SDK', 'Rust', ...(info.how === 'helper' ? ['Tauri build packages'] : [])] }, () => installDevtools(app));
+      } catch (err) {
+        throw new HttpError(409, (err as Error).message);
+      }
+      const approvalId = app.approvals.pendingFor(conv).find((id) => !before.has(id)) ?? null;
+      return send(res, 200, { approvalId, conversationId: conv, devtools: info });
+    }
 
     if (c === 'recipes') {
       if (!d && method === 'POST') {

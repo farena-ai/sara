@@ -4,6 +4,7 @@
 import { serverText, t } from './naming.js';
 import { handleIt } from './handle-it.js';
 import { dateChip } from './date-chip.js';
+import { friendlyFile } from './file-pick.js';
 
 /** @type {{ api: (path: string, o?: object) => Promise<any>, el: (tag: string, cls?: string, text?: string) => HTMLElement } | null} */
 let ctx = null;
@@ -45,6 +46,7 @@ export function initPurchases(c) {
   $('#pu-days')?.addEventListener('change', (e) => void call('/money/purchases/prefs', 'PUT', { days: Number(e.target.value) }, t('Saved.')));
   $('#pu-add')?.addEventListener('click', () => void addByHand());
   $('#pu-photo')?.addEventListener('change', (e) => void addPhoto(e.target));
+  friendlyFile($('#pu-photo'), t);
   addChips = ['#pu-date', '#pu-return'].map((id) => dateChip($(id), t)).filter(Boolean);
 }
 
@@ -72,6 +74,7 @@ async function addPhoto(input) {
     return;
   } finally {
     input.value = '';
+    input.dispatchEvent(new Event('change'));
   }
   say(t('Reading the receipt… It joins this list in a moment.'));
   const mine = ++watching;

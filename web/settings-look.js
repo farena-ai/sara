@@ -31,7 +31,8 @@ export const ADVANCED = {
   'co-apps': 'oa-tools',
   'ab-tools': 'iso-status',
   'ab-mcp': 'prq-installs',
-  'ab-projects': 'lg-line',
+  // T209 C: the loop guard, sandbox and security pass stay in view; the threat model and red team fold.
+  'pj-safety': 'thr-mode',
   'dh-operations': 'mon-box',
   'household': 'hmt-box',
 };
@@ -43,7 +44,7 @@ const advOpen = () => {
     return new Set();
   }
 };
-/** Folds a page's advanced cards into one closed "Advanced" block (after cardify). */
+/** Folds a page's advanced cards into one closed "More options" block (after cardify). */
 export function foldAdvanced(sec, t = (s) => s) {
   const page = sec?.dataset.page;
   if (!(page in ADVANCED) || sec.querySelector(':scope > details.s3-adv')) return;
@@ -57,7 +58,8 @@ export function foldAdvanced(sec, t = (s) => s) {
   fold.open = advOpen().has(page);
   const sum = document.createElement('summary');
   sum.className = 's3-adv-sum';
-  sum.textContent = t('Advanced');
+  // T209 C: the owner's words for the fold ("advanced ones folded under More options").
+  sum.textContent = t('More options');
   cards[startAt].before(fold);
   fold.append(sum, ...cards.slice(startAt));
   fold.addEventListener('toggle', () => {
@@ -70,19 +72,29 @@ export function foldAdvanced(sec, t = (s) => s) {
   });
 }
 
+/**
+ * T209 C: pages whose settings sit in blocks that open with their own heading (<div><h3>…): each block is a
+ * card of its own (Project defaults and Code safety checks were one long card on Coding projects).
+ */
+export const BLOCK_CARDS = new Set(['pj-defaults', 'pj-safety']);
+/** A top-level block that is a card of its own on a BLOCK_CARDS page. Pure, for tests. */
+export const isBlock = (page, n) => BLOCK_CARDS.has(page) && n.tagName === 'DIV' && n.firstElementChild?.tagName === 'H3';
+
 /** Wraps a page's top-level children into cards once (marked data-s3). Safe to call again. */
 export function cardify(sec, t = (s) => s) {
   if (!sec || sec.dataset.s3 || typeof document === 'undefined') return;
   sec.dataset.s3 = '1';
   const kids = [...sec.children].filter((n) => !n.matches('section, .s3-card, .s3-section-head'));
   if (!kids.length) return;
-  const starts = new Set(cardStarts(kids.map((n) => ({ tag: n.tagName, kit: n.matches('.kit-card, [data-card]') }))));
+  const block = (n) => isBlock(sec.dataset.page, n);
+  const starts = new Set(cardStarts(kids.map((n) => ({ tag: n.tagName, kit: n.matches('.kit-card, [data-card]') || block(n) }))));
   let card = null;
   for (const [i, n] of kids.entries()) {
     if (starts.has(i)) {
       card = document.createElement('div');
       card.className = 's3-card';
       if (n.tagName === 'H3') card.classList.add('s3-has-head');
+      if (block(n)) card.classList.add('s3-block');
       n.before(card);
     }
     card.append(n);
@@ -98,7 +110,7 @@ export function cardHeads(secs) {
       const head = sec.querySelector(':scope > .s3-section-head');
       if (head) out.push({ node: head, label: head.textContent.trim() });
     }
-    for (const h of sec.querySelectorAll(':scope > .s3-card > h3:first-child, :scope > details.s3-adv > .s3-card > h3:first-child, :scope > .s3-card > .kit-card > h3:first-child, :scope > .s3-card > .kit-card > .card-head > h3, :scope > details.s3-adv > .s3-card > .kit-card > h3:first-child, :scope > details.s3-adv > .s3-card > .kit-card > .card-head > h3, :scope > .s3-card > .sp-box > h3, :scope > details.s3-adv > .s3-card > .sp-box > h3')) {
+    for (const h of sec.querySelectorAll(':scope > .s3-card.s3-block > div:first-child > h3:first-child, :scope > details.s3-adv > .s3-card.s3-block > div:first-child > h3:first-child, :scope > .s3-card > h3:first-child, :scope > details.s3-adv > .s3-card > h3:first-child, :scope > .s3-card > .kit-card > h3:first-child, :scope > .s3-card > .kit-card > .card-head > h3, :scope > details.s3-adv > .s3-card > .kit-card > h3:first-child, :scope > details.s3-adv > .s3-card > .kit-card > .card-head > h3, :scope > .s3-card > .sp-box > h3, :scope > details.s3-adv > .s3-card > .sp-box > h3')) {
       if (h.closest('[hidden]')) continue;
       const label = [...h.childNodes].filter((n) => n.nodeType === 3 || (n.nodeType === 1 && !n.matches('button, .tip'))).map((n) => n.textContent).join('').trim();
       if (label) out.push({ node: h, label });

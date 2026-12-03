@@ -44,6 +44,9 @@ Options (for installs without questions):
   --port N                 her port on this machine (default 7860)
   --sandbox | --no-sandbox install bubblewrap, a safer shell for her coding tools (default: yes)
   --voice | --no-voice     local voice on this server, about 650 MB download (default: no)
+  --dev-tools | --no-dev-tools
+                           developer tools for app projects: .NET SDK, Rust/Tauri, about 2 GB
+                           (default: yes; remembered, so updates keep the choice)
   --source PATH            install from a local folder or .tar(.gz) instead of downloading
   --preflight              only check this server (disk, memory, port, system, network) and
                            show what to fix; changes nothing, needs no root
@@ -246,7 +249,7 @@ pf_run() {
 # <<< lib-preflight.sh
 
 # ---- Options -----------------------------------------------------------------
-PREFLIGHT=0 YES=0 ACCESS="" PORT="" SANDBOX="" VOICE="" SOURCE=""
+PREFLIGHT=0 YES=0 ACCESS="" PORT="" SANDBOX="" VOICE="" SOURCE="" DEVTOOLS=""
 SARA_DOMAIN="" SARA_EMAIL=""
 need_val() { [[ -n "${2:-}" && "${2:0:2}" != -- ]] || die "$1 needs a value (see --help)."; }
 while [[ $# -gt 0 ]]; do
@@ -265,6 +268,8 @@ while [[ $# -gt 0 ]]; do
     --no-sandbox) SANDBOX=n; shift ;;
     --voice) VOICE=y; shift ;;
     --no-voice) VOICE=n; shift ;;
+    --dev-tools) DEVTOOLS=y; shift ;;
+    --no-dev-tools) DEVTOOLS=n; shift ;;
     --source) need_val "$@"; SOURCE="$2"; shift 2 ;;
     --source=*) SOURCE="${1#*=}"; shift ;;
     --instance) need_val "$@"; INSTANCE="$2"; shift 2 ;;
@@ -506,7 +511,13 @@ elif [[ -z "$VOICE" ]]; then
   elif sa_yes "Voice on this server, so speech never leaves it (downloads about 650 MB)?" n; then VOICE=y; else VOICE=n; fi
 fi
 
-# (d) Port.
+# (d) T209: developer tools for app projects (deploy/install-devtools.sh; the choice is remembered).
+if [[ -z "$DEVTOOLS" ]]; then
+  if [[ "$(sa_env_get SARA_DEV_TOOLS)" == 0 ]]; then DEF_DEV=n; else DEF_DEV=y; fi
+  if sa_yes "Install developer tools for app projects (.NET, Rust/Tauri, about 2 GB)?" "$DEF_DEV"; then DEVTOOLS=y; else DEVTOOLS=n; fi
+fi
+
+# (e) Port.
 while :; do
   if [[ -z "$PORT" ]]; then sa_ask PORT "Port on this machine" "$DEF_PORT"; fi
   if ! sa_valid_port "$PORT"; then
@@ -531,6 +542,7 @@ log "About to install Sara ${VERSION:-}$([[ "$INSTANCE" == sara ]] || echo " as 
 log "  Reach her:      $(sa_mode_label "$ACCESS")$([[ $ACCESS == domain ]] && echo " at https://$SARA_DOMAIN")$([[ $ACCESS == tailscale ]] && echo " at $(sa_ts_url "$(sa_ts_https_port "$PORT")")")"
 log "  Safer shell:    $([[ $SANDBOX == y ]] && echo yes || echo no)"
 log "  Local voice:    $([[ $VOICE == y ]] && echo 'yes (about 650 MB)' || echo no)"
+log "  Developer tools: $([[ $DEVTOOLS == y ]] && echo 'yes (.NET, Rust/Tauri; about 2 GB, after Noetrel starts)' || echo no)"
 log "  Port:           $PORT"
 log "  Files:          program in /opt/$INSTANCE, your data in /var/lib/$INSTANCE, settings in /etc/$INSTANCE"
 [[ "$INSTANCE" == sara ]] || log "  Admin command:  sudo $CMD (service $INSTANCE.service)"
@@ -571,7 +583,7 @@ sa_prepare "$ACCESS"
 log "Installing Sara (about a minute)..."
 INSTANCE_ENV=()
 [[ "$INSTANCE" == sara ]] || INSTANCE_ENV=(SARA_INSTANCE="$INSTANCE")
-env ${INSTANCE_ENV[@]+"${INSTANCE_ENV[@]}"} SARA_PREFLIGHT_DONE=1 SARA_ACCESS="$ACCESS" SARA_ACCESS_CHECKED=1 SARA_PORT="$PORT" SARA_DOMAIN="$SARA_DOMAIN" SARA_EMAIL="$SARA_EMAIL" \
+env ${INSTANCE_ENV[@]+"${INSTANCE_ENV[@]}"} SARA_DEV_TOOLS="$([[ $DEVTOOLS == y ]] && echo 1 || echo 0)" SARA_PREFLIGHT_DONE=1 SARA_ACCESS="$ACCESS" SARA_ACCESS_CHECKED=1 SARA_PORT="$PORT" SARA_DOMAIN="$SARA_DOMAIN" SARA_EMAIL="$SARA_EMAIL" \
   bash "$SRC/deploy/install.sh" || die "The install didn't finish (see above). Fix that and run this again; your data, if any, is untouched."
 
 if [[ "$VOICE" == y ]]; then

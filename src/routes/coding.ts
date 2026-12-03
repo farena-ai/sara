@@ -60,7 +60,7 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
       const quick = s.routes?.quick;
       return send(res, 200, { ...turnBudgetSettings(s), long: { ...longRunsSettings(s), defaults: LONG_RUNS }, choices: { tokens: TOKEN_CHOICES, steps: STEP_CHOICES, usd: USD_CHOICES, minutes: MINUTE_CHOICES }, quickSet: Boolean(quick && s.providers.some((p) => p.id === quick.providerId)), defaults: DEFAULT_TURN_BUDGETS });
     }
-    // Phase 80: "Try commands in a sandbox first" (Settings → Skills & tools → Coding projects). Owner-only
+    // Phase 80: "Try commands in a sandbox first" (Settings → Projects & building → Code safety checks). Owner-only
     // (members follow the owner's: OWNER_SETTINGS); the demo refuses (not in DEMO_READS). `?recheck=1`
     // looks for Docker / WSL2 again.
     if (a === 'sandbox' && !b) {
@@ -73,7 +73,7 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
       const iso = gate.isolation(new URL(req.url ?? '/', 'http://x').searchParams.get('recheck') === '1');
       return send(res, 200, { ...sandboxGateSettings(app.settings.get()), choices: { mode: SANDBOX_GATE_MODES, maxMB: SANDBOX_SIZE_CHOICES, timeLimitS: SANDBOX_TIME_CHOICES }, defaults: DEFAULT_SANDBOX_GATE, isolation: { driver: iso.driver, isolated: iso.isolated, label: iso.label, ...(iso.found ? { found: iso.found } : {}) }, platform: process.platform });
     }
-    // Phase 81 (harness M6): the security pass (Settings → Skills & tools → Coding projects). Owner-only
+    // Phase 81 (harness M6): the security pass (Settings → Projects & building → Code safety checks). Owner-only
     // (members have no coding; OWNER_SETTINGS); the demo refuses (not in DEMO_READS). `?preview=1`
     // lists the packages live advisories would send to OSV.dev (shown before switching them on).
     if (a === 'security-pass' && !b) {
@@ -1034,7 +1034,7 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
             if (conv && !conv.private) {
               const sayParams = { name: srv.name, path: r.keyPath, line: r.publicLine };
               const said = r.passwordSaved
-                ? trOwner('I made my own SSH key for {name} and installed it there. The private key is at {path} on the {brand} server, and the line I added to ~/.ssh/authorized_keys is: {line}. I’ll use the key from now on. You asked me to keep the password, so it is saved encrypted; you can forget it any time in Settings → Skills & tools → Servers over SSH.', app.settings.get(), sayParams, identityOf(app.persona))
+                ? trOwner('I made my own SSH key for {name} and installed it there. The private key is at {path} on the {brand} server, and the line I added to ~/.ssh/authorized_keys is: {line}. I’ll use the key from now on. You asked me to keep the password, so it is saved encrypted; you can forget it any time in Settings → Projects & building → Servers over SSH.', app.settings.get(), sayParams, identityOf(app.persona))
                 : trOwner('I made my own SSH key for {name} and installed it there. The private key is at {path} on the {brand} server, and the line I added to ~/.ssh/authorized_keys is: {line}. I’ll use the key from now on, and I did not keep your password.', app.settings.get(), sayParams, identityOf(app.persona));
               const msg = app.store.addMessage(conv.id, 'assistant', said, { ssh: id });
               app.events?.publish({ type: 'message', conversationId: conv.id, message: msg, reason: 'job' });

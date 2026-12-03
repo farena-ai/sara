@@ -5,7 +5,35 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
-## 3.78.0 (2026-12-02): Projects, from idea to done
+## 3.79.0 (2026-12-03): A tidier app and tools to build with
+- New: developer tools for app projects come with the install on Linux servers and, once, in the background with the next update: the current LTS of the dotnet SDK, Rust through rustup for Noetrel's own user, and the Tauri build packages, so dotnet, Rust and Tauri projects build from the start. About 2 GB; skipped with a clear line when the disk is short; a tool that fails never fails the install or the update. `--no-dev-tools` or the installer's question leaves them out, and the choice is kept
+- New: the Toolchain card shows the developer tools of the server ("installed with the update", or why not, one line per tool) and has Install developer tools (after the approval card), also for servers that opted out; she can do it in chat too (`toolchain_install devtools`), and `sudo noetrel devtools` does it on the server
+- New: a developer Docker image with the same tools (`SARA_DEV_TOOLS=1 docker compose build`); the normal image stays as small as before
+- Changed: the .NET SDK Noetrel installs on Windows is now the current LTS (.NET 10; .NET 8 support ended in November 2026)
+- New: the project page in tabs: Overview (health, right now, budget, the brief in short, next step, to-dos, dev log, time), Plan (the brief, Shape it, the plan), Build (build loop, checks, toolchain and the other platform cards), Ship (shipping code, builds, app stores, website) and People (share, sign-off, feedback, weekly report, what waits on you). A document project shows Write (the document, readers, sources, versions, exports) instead of Build and Ship. Each card has a fixed place, so nothing jumps around while it loads
+- New: the project page remembers its tab per project, and a link like /#project/12/build opens one tab (ask her for one: "link me to the budget of the shop")
+- New: a compact header on the project page: its kind, a health dot, the main action (Build next card, or Write next section for documents) and Share
+- New: Waiting on you on a project's People tab: its blocking questions, sign-offs and a used-up budget, answered right there
+- New: Settings has a Projects & building group: Project defaults, Coding projects, Check her edits, Code safety checks, Keep going and repeats, Shipping code and Servers over SSH, in one place instead of a Coding sub-heading under Skills & tools. The long Coding projects page is now three short ones; every setting keeps its value, and old links still open the right page
+- New: the rarer options at the bottom of a long Settings page fold under More options (it was Advanced), and Code safety checks folds its threat model and red team there. Group lines on the Settings home say what is really inside
+
+- New: Keyboard shortcuts in Help (press ? anywhere outside a text box): every shortcut in one list, and Alt+G Team, Alt+I Findings, Alt+V Evals
+- New: a Compact switch on Team, Findings and Evals (the same as Settings, Appearance, Layout), and Compact now tightens every place, not only the chat
+- Improved: the Library shows one part at a time (Study opened after the Journal showed both); the day sheet has one close button; Evals says what it is once
+- Improved: a clear line under the title of the Calendar, Memory, Capture, Focus and the evening wrap-up, and the same title look on the smaller windows
+- Improved: friendly empty pages in Create, Trips, Study and Messages, and the file fields in Money and Health are the app's own button with the file's name
+- Fixed: /#view=findings opens Findings; date fields and three of Today's first steps were still in English in other languages
+- New: the sidebar in sections: Plan, Make, Life and Chat, each folds away (remembered on each device)
+- New: All places replaces More: every place with one line on what it is for, grouped by section, with a search box and the keyboard (Enter, arrows, Esc)
+- New: Projects in the sidebar: every project in one list, and a new one
+- New: one + New: it starts a chat, and its arrow starts a project, a group chat, Off the record or Never stored
+- New: Simple or Expert for the whole app (bottom of the sidebar, Settings → You → Appearance, or ask her). Simple hides the developer places and advanced panels; project pages follow it unless they pick their own
+- Fixed: pinning or unpinning a place in the sidebar now moves it right away
+- New: project feedback by email. Once she has her own email address, every project's Feedback card shows its own address (her+p…@ with Gmail or Fastmail, else her address with a short tag in the subject). Mail to it lands in the project's feedback inbox like a form report, with its attachments as downloads, and never starts a chat. It turns on by itself, can be switched off per project, takes at most 30 mails a day per project, and answers only if you turn on a short thank-you. The shared project page shows the address while it is on. Needs the Email add-on 1.1.0
+- New: Report language in Settings → Projects: the weekly report's headings and words in English, German, Spanish, French, Portuguese (Brazil) or Italian. English unless you pick another; each project can pick its own in its Weekly report card
+- New: Google Slides and Google Sheets from a document project, next to Google Docs. The Word (with your template), slides or spreadsheet export is put in your Google Drive and turned into Google's own kind, so tables and the look come along; it asks you first each time. If Google is not connected, the buttons say so and open Connections. Google asks once more to let her save files to your Drive (only the files she makes)
+
+## 3.78.0 (2026-12-03): Projects, from idea to done
 - New: a brief for every project (the project page's Project brief tab): what it is, the goal, who it is for, must have, not doing, constraints, the stack, the first version, the writing style, and lists of done means, assumptions, open questions, decisions, glossary, risks and references. Every change is kept with who made it; she reads a short version in the project's chats and keeps it current when you ask. Every project now opens on At a glance, with or without a workspace
 - New: document projects: a Document card on a project's page starts a report, proposal, memo or plan (or a format learned from your own past documents). Each section is a card on the project's board, and its stage (outline, draft, review, final) moves with the card. She drafts a section as suggested changes you accept or reject one by one
 - New: readers and style per document (who reads it, tone, reading level, citations) kept in the project brief, and your own Word file or .dotx template from the Library dresses the Word export with its fonts, colours and page

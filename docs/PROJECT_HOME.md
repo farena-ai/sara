@@ -6,7 +6,9 @@ For every Planner project of yours (T208). The code parts need a workspace (Edit
 
 Open a project's page from its row in the sidebar (the page button), from Ctrl K (type the project's
 name) or with a link: `/#view=project:<id>` (`/#view=project` opens the coding project you used last).
-Every project of yours opens on **At a glance**; **Project brief** is next to it ([PROJECT_BRIEF.md](PROJECT_BRIEF.md)).
+Every project of yours opens on the tab you used last there (first **Overview**); the page's tabs are in
+[PROJECT_PAGE.md](PROJECT_PAGE.md). Status, next step, to-dos, dev log and time are on **Overview**;
+Checks and tests and Branches and commits are on **Build**.
 Without a workspace, Checks and tests, Branches and commits and Shipping code stay hidden:
 
 - **Status line**: working now, cards waiting on you, open to-dos, failing checks, the last commit and
@@ -16,7 +18,8 @@ Without a workspace, Checks and tests, Branches and commits and Shipping code st
   latest project checkpoint shows. Empty and Save clears it.
 - **Open to-dos**: the project's board cards that are not done, Doing and Waiting first. **Board**
   opens the board.
-- **Working now**: running jobs in the workspace, her replies and runs in the project's chats.
+- **Right now** (T208 F, [PROJECT_EASE.md](PROJECT_EASE.md)): running jobs, her replies and runs in the project's chats,
+  with how far along they are. (T209 E folded the older Working now card into it.)
 - **Checks and tests**: the latest result of each check (type errors, lint) and goal test.
 - **Branches and commits**: read from the workspace's own git repository (never a repository the
   workspace happens to sit in), with git's own programs and hooks turned off. Read only.
@@ -32,10 +35,10 @@ runs, to-dos done and moved; what is next today (cards in Doing, due today, the 
 what is blocked (cards waiting on you, failing checks). The facts are built from your own records,
 with no model call.
 
-- On each project's **At a glance**, as the **Dev log** tile on Today (Work section), and with
+- On each project's **Overview** tab, as the **Dev log** tile on Today (Work section), and with
   `/standup` (or `/standup <project>`) in any of your own chats, in the app, Telegram or Discord.
 - Ask her ("standup", "what did we do yesterday on the shop?"): her `dev_log` tool.
-- **Settings → Coding projects → Dev log and project time**: **Send me the dev log each morning**
+- **Settings → Project defaults → Dev log and project time**: **Send me the dev log each morning**
   at a time you pick (off by default). It arrives where your briefing goes. If the server was off at
   that time, that day's log is skipped. **Let her sum it up in a few sentences** adds a short summary
   written by her background model (one small call each time); the facts stay below it.

@@ -401,7 +401,7 @@ function startRepeatFromPlanner() {
   box.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-// ------------------------------------------------------------------ Settings → Skills & tools → Keep going and repeats
+// ------------------------------------------------------------------ Settings → Projects & building → Keep going and repeats
 
 const IDS = {
   'ps-g-on': ['goals', 'on'], 'ps-g-rounds': ['goals', 'rounds'], 'ps-g-minutes': ['goals', 'minutes'], 'ps-g-tokens': ['goals', 'tokens'], 'ps-g-usd': ['goals', 'usd'], 'ps-g-stuck': ['goals', 'stuckAfter'], 'ps-g-check': ['goals', 'checkMinutes'], 'ps-g-reviewer': ['goals', 'reviewer'],

@@ -64,6 +64,9 @@
   <link rel="stylesheet" href="/day-flow.css">
   <link rel="stylesheet" href="/build-loop.css">
   <link rel="stylesheet" href="/project-ease.css">
+  <link rel="stylesheet" href="/project-tabs.css">
+  <link rel="stylesheet" href="/t209-polish.css">
+  <link rel="stylesheet" href="/main-nav.css">
   <link rel="stylesheet" href="/refresh.css">
   <link rel="stylesheet" href="/settings3.css">
   <script type="module" src="/app.js"></script>
@@ -259,30 +262,52 @@
         <button id="brand-today" class="brand" type="button" title="Today (Alt+T)"><img class="avatar" src="/sara-avatar.jpg" alt=""><span class="v4-orb v4-orb-face" data-orb-size="30"></span><span class="brand-name">Sara</span></button>
         <button id="companion-switch" type="button" class="ghost small" hidden aria-haspopup="menu" aria-expanded="false" title="Talk to another companion"><i class="ic" data-icon="switch"></i></button>
         <div id="companion-menu" class="companion-menu" role="menu" hidden></div>
-        <button id="new-chat" title="New conversation (not in a project)">+ New</button>
+        <!-- T209 D: one + New: the button starts a chat, its arrow opens the rest (web/main-nav.js). -->
+        <div class="new-split" role="group" aria-label="Start something new"><button id="new-chat" title="New conversation (not in a project)">+ New</button><button id="new-menu-btn" type="button" class="new-more" aria-haspopup="menu" aria-expanded="false" aria-controls="new-menu" title="More to start: a project, a group chat, a private chat" aria-label="More to start"><i class="ic" data-icon="chevron-down"></i></button></div>
         <button id="close-sidebar" type="button" class="ghost small" aria-label="Close the list"><i class="ic" data-icon="close"></i></button>
       </div>
-      <div class="side-tools">
+      <div id="new-menu" class="new-menu" role="menu" aria-label="Start something new" hidden>
+        <button type="button" role="menuitem" class="pop-item" data-new="chat"><i class="ic" data-icon="chat"></i><span class="nm-text"><strong>Chat</strong><span class="muted small">A new conversation with her</span></span><kbd class="nm-key">Alt N</kbd></button>
+        <button type="button" role="menuitem" class="pop-item" data-new="project"><i class="ic" data-icon="project"></i><span class="nm-text"><strong>Project</strong><span class="muted small">Plan it with her: the brief, the plan and the build</span></span></button>
+        <button type="button" role="menuitem" class="pop-item" data-new="group"><i class="ic" data-icon="group"></i><span class="nm-text"><strong>Group chat</strong><span class="muted small">Two to four of your companions together</span></span></button>
+        <button type="button" role="menuitem" class="pop-item" data-new="offrecord"><i class="ic" data-icon="offrecord"></i><span class="nm-text"><strong>Off the record</strong><span class="muted small">No memory, gone when you close it</span></span></button>
+        <button type="button" role="menuitem" class="pop-item" data-new="never"><i class="ic" data-icon="lock"></i><span class="nm-text"><strong>Never stored</strong><span class="muted small">Nothing written anywhere, not even a log line</span></span></button>
+      </div>
+      <!-- T209 D: the old row of new-buttons stays for the code that clicks them; + New's menu replaces it on screen. -->
+      <div class="side-tools" hidden>
         <button id="new-project" type="button" class="ghost small" title="Group conversations, to-dos and notes for one project">+ Project</button>
         <button id="new-offrecord" type="button" class="ghost small" title="A conversation that is never saved: no memory, not in backups, gone when you close it"><i class="ic" data-icon="offrecord"></i>Off the record</button><button id="new-offrecord-more" type="button" class="ghost small" aria-haspopup="menu" aria-label="More private chats" title="More private chats: Never stored">⌄</button>
         <button id="new-group" type="button" class="ghost small" title="A group chat with two to four of your companions" hidden><i class="ic" data-icon="group"></i>Group</button>
       </div>
       <div class="side-search"><input id="conv-search" type="search" placeholder="Search everything" autocomplete="off" aria-label="Search conversations, memories, notes, to-dos and files"><button id="side-cmd" type="button" class="side-cmd" title="Jump to any page, setting, chat or project (Ctrl+K)" aria-label="Jump to anything"><kbd>Ctrl K</kbd></button></div>
+      <!-- T209 D: the Chat section: its heading folds the conversations away (web/nav.js); Messages goes here when pinned. -->
+      <div id="side-chat" class="side-sec side-sec-chat" data-sec="chat">
+        <h3 class="side-sec-head"><button id="side-sec-chat-h" type="button" class="side-sec-btn" aria-expanded="true" aria-controls="conversations side-sec-chat" title="Fold or open this section"><span>Chat</span><i class="ic side-sec-chev" data-icon="chevron-down"></i></button></h3>
+        <div id="side-sec-chat" class="side-sec-list"></div>
+      </div>
       <div id="tag-filter" class="tag-filter" hidden></div>
       <nav id="conversations"></nav>
       <!-- Sidebar navigation: pinned places, the rest under More (web/nav.js), her and Settings/Help below -->
       <nav id="side-nav" class="side-nav" aria-label="Sara">
         <h3 id="side-go-h" class="side-sec-h side-go-h">Go to</h3>
-        <div id="side-pinned" class="side-pinned"></div>
-        <button id="side-more" type="button" class="side-more" aria-haspopup="true" aria-expanded="false" aria-controls="side-more-menu" title="More places: memory, scrapbook, your story…"><i class="ic" data-icon="more"></i><span>More</span><i id="more-dot" class="side-dot" hidden></i><i class="ic side-chev" data-icon="chevron-right"></i></button>
-        <div id="side-more-menu" class="side-more-menu" role="group" aria-label="More places" hidden>
-          <p class="side-more-head">More places</p>
+        <!-- T209 D: pinned places in sections (Plan, Make, Life); each folds away (web/nav.js SECTIONS). -->
+        <div id="side-pinned" class="side-pinned">
+          <section class="side-sec" data-sec="plan"><h3 class="side-sec-head"><button id="side-sec-plan-h" type="button" class="side-sec-btn" aria-expanded="true" aria-controls="side-sec-plan" title="Fold or open this section"><span>Plan</span><i class="ic side-sec-chev" data-icon="chevron-down"></i></button></h3><div id="side-sec-plan" class="side-sec-list"></div></section>
+          <section class="side-sec" data-sec="make"><h3 class="side-sec-head"><button id="side-sec-make-h" type="button" class="side-sec-btn" aria-expanded="true" aria-controls="side-sec-make" title="Fold or open this section"><span>Making</span><i class="ic side-sec-chev" data-icon="chevron-down"></i></button></h3><div id="side-sec-make" class="side-sec-list"></div></section>
+          <section class="side-sec" data-sec="life"><h3 class="side-sec-head"><button id="side-sec-life-h" type="button" class="side-sec-btn" aria-expanded="true" aria-controls="side-sec-life" title="Fold or open this section"><span>Life</span><i class="ic side-sec-chev" data-icon="chevron-down"></i></button></h3><div id="side-sec-life" class="side-sec-list"></div></section>
+        </div>
+        <button id="side-more" type="button" class="side-more" aria-haspopup="true" aria-expanded="false" aria-controls="side-more-menu" title="All places: every place with a line on what it is for, and a search"><i class="ic" data-icon="more"></i><span>All places</span><i id="more-dot" class="side-dot" hidden></i><i class="ic side-chev" data-icon="chevron-right"></i></button>
+        <div id="side-more-menu" class="side-more-menu" role="group" aria-labelledby="pl-title" hidden>
+          <p id="pl-title" class="side-more-head">All places</p>
+          <div class="pl-search"><input id="pl-q" type="search" placeholder="Find a place" autocomplete="off" spellcheck="false" aria-label="Find a place" aria-controls="side-more-list pl-found"></div>
+          <div id="pl-found" class="pl-found"></div>
           <div id="side-more-list" class="side-more-list">
           <div class="side-dest" data-dest="today"><button class="side-go" id="open-today" type="button" title="Today (Alt+T)"><i class="ic" data-icon="today"></i><span>Today</span></button></div>
           <div class="side-dest" data-dest="planner"><button class="side-go" id="open-planner" type="button" title="Planner: to-dos, reminders, notes (Alt+P)"><i class="ic" data-icon="planner"></i><span>Planner</span></button></div>
           <div class="side-dest" data-dest="calendar"><button class="side-go" id="open-calendar" type="button" title="Calendar: everything coming up, by month, week and day (Alt+C)"><i class="ic" data-icon="calendar"></i><span>Calendar</span></button></div>
           <div class="side-dest" data-dest="board"><button class="side-go" id="open-board" type="button" title="Board: your to-dos as cards in columns, one board per project (Alt+K)"><i class="ic" data-icon="board"></i><span>Board</span></button></div>
           <div class="side-dest" data-dest="create"><button class="side-go" id="open-create" type="button" title="Create: creative projects, everything she made, overnight pictures, thinking boards and writing"><i class="ic" data-icon="sparkle"></i><span>Create</span></button></div>
+          <div class="side-dest" data-dest="projects"><button class="side-go" id="open-projects" type="button" title="Projects: every project you have, its page, and a new one"><i class="ic" data-icon="project"></i><span>Projects</span></button></div>
           <div class="side-dest" data-dest="errands"><button class="side-go" id="open-errands" type="button" title="Errands: goals she takes care of from start to finish, and what she needs from you"><i class="ic" data-icon="todo"></i><span>Errands</span></button></div>
           <div class="side-dest" data-dest="goals"><button class="side-go" id="open-goals" type="button" title="Goals: bigger things you want done over days or weeks, with milestones, progress and a weekly summary"><i class="ic" data-icon="flag"></i><span>Goals</span></button></div>
           <div class="side-dest" data-dest="habits"><button class="side-go" id="open-habits" type="button" title="Habits: small things you do often, ticked off each day, with streaks"><i class="ic" data-icon="target"></i><span>Habits</span></button></div>
@@ -298,13 +323,18 @@
           <div class="side-dest" data-dest="scrapbook"><button class="side-go" id="open-scrapbook" type="button" title="Scrapbook (Alt+B)"><i class="ic" data-icon="scrapbook"></i><span>Scrapbook</span></button></div>
           <div class="side-dest" data-dest="moments"><button class="side-go" id="open-moments" type="button" title="Our moments: your photo album with her captions"><i class="ic" data-icon="moments"></i><span>Moments</span></button></div>
           <div class="side-dest" data-dest="story"><button class="side-go" id="open-story" type="button" title="Your story: your time together, in order (Alt+Y)"><i class="ic" data-icon="story"></i><span>Your story</span></button></div>
-          <div class="side-dest" data-dest="team" data-owner-only><button class="side-go" id="open-team" type="button" data-owner-only title="Team: helpers she leads on bigger jobs"><i class="ic" data-icon="team"></i><span>Team</span><i id="team-dot" class="side-dot" hidden></i></button></div>
-          <div class="side-dest" data-dest="findings" data-owner-only><button class="side-go" id="open-findings" type="button" data-owner-only title="Findings: what her security pass found in your code, and fixes on their own branch"><i class="ic" data-icon="shield"></i><span>Findings</span></button></div>
-          <div class="side-dest" data-dest="evals" data-owner-only><button class="side-go" id="open-evals" type="button" data-owner-only title="Evals: try other settings on your own past tasks and see which does better"><i class="ic" data-icon="flask"></i><span>Evals</span></button></div>
+          <div class="side-dest" data-dest="team" data-owner-only data-expert><button class="side-go" id="open-team" type="button" data-owner-only title="Team: helpers she leads on bigger jobs"><i class="ic" data-icon="team"></i><span>Team</span><i id="team-dot" class="side-dot" hidden></i></button></div>
+          <div class="side-dest" data-dest="findings" data-owner-only data-expert><button class="side-go" id="open-findings" type="button" data-owner-only title="Findings: what her security pass found in your code, and fixes on their own branch"><i class="ic" data-icon="shield"></i><span>Findings</span></button></div>
+          <div class="side-dest" data-dest="evals" data-owner-only data-expert><button class="side-go" id="open-evals" type="button" data-owner-only title="Evals: try other settings on your own past tasks and see which does better"><i class="ic" data-icon="flask"></i><span>Evals</span></button></div>
           <div class="side-dest" data-dest="addons" data-owner-only><button class="side-go" id="open-addons" type="button" data-owner-only title="Add-ons: the store, skills, plugins and tools"><i class="ic" data-icon="puzzle"></i><span>Add-ons</span></button></div>
           </div>
+          <p id="pl-none" class="muted small side-more-note" hidden>No place by that name. Try other words, or Ctrl K to search everything.</p>
           <p id="side-more-empty" class="muted small side-more-note" hidden>Everything is pinned to your sidebar.</p>
           <p class="muted small side-more-note">Use the pin to keep a place in your sidebar. Pins are saved on this device.</p>
+        </div>
+        <!-- T209 D: Simple or Expert for the whole app (web/main-nav.js); its own row so her face keeps its room. -->
+        <div class="side-level-row">
+          <button id="level-btn" type="button" class="side-level" aria-pressed="false" title="Simple shows the everyday places; Expert shows everything, with the developer places. Click to switch."><i class="ic" data-icon="sliders"></i><span id="level-word">Simple view</span></button>
         </div>
         <div class="side-foot-row">
           <button id="open-sara" type="button" title="Her page: her day, mood, character (Alt+H)"><img class="side-face avatar" src="/sara-avatar.jpg" alt=""><span class="v4-orb side-orb" data-orb-size="28"></span><span class="side-her">Sara</span></button>
@@ -756,6 +786,7 @@
                 </span>
               </span>
             </div>
+            <p id="cal-sub" class="muted small page-sub cal-sub">Your events, to-dos, reminders, bills and dates by day. Press N to add one, or ? for every shortcut.</p>
             <div class="cal-bar">
               <span class="cal-nav">
                 <button id="cal-prev" type="button" class="ghost small cal-icon" title="Previous (Page Up)" aria-label="Previous"><i class="ic" data-icon="back"></i></button>
@@ -1089,6 +1120,8 @@
         <button id="help-suggest" type="button" class="pick-card"><strong>Suggest something</strong><span class="muted small">An idea or a feature you'd like.</span></button>
         <button id="help-mine" type="button" class="pick-card"><strong>My reports</strong><span class="muted small">What you sent, its status and our replies.</span></button>
       </div>
+      <h3 id="hm-keys-h" tabindex="-1">Keyboard shortcuts <button type="button" class="tip" data-tip="Press ? anywhere outside a text box to open this list. On a Mac, Ctrl is ⌘ and Alt is ⌥. Ctrl K finds any place, setting or action by name.">?</button></h3>
+      <div id="hm-keys" class="keys-list"></div>
       <h3>The guide</h3>
       <p><a href="/help" target="_blank" rel="noopener">Read the whole guide ↗</a></p>
     </div>
@@ -1925,7 +1958,6 @@
       </div>
       <p id="dr-day-status" class="muted small" role="status"></p>
       <div id="dr-body" class="dr-body"></div>
-      <p class="actions-left"><button type="submit" class="ghost small" aria-label="Close"><i class="ic" data-icon="close"></i></button></p>
     </form>
   </dialog>
   <!-- T207 (16): next week's top three (web/week-plan.js) -->
@@ -2422,7 +2454,6 @@
       <h2>Evals</h2>
       <p class="muted small">Try other settings on your own past tasks: each task is replayed with your settings now and with each variant, in throwaway copies, then scored in the open. A winner is named only when the evidence says so.</p>
       <section class="ev-new" data-nodirty>
-        <p class="muted small tab-sub">An eval replays your own past tasks with other settings and scores both, so you see which works better.</p>
         <h3>Try other settings <button type="button" class="tip" data-tip="Pick which of your past tasks to use and up to three variants. Nothing runs until you have seen the estimate and the ceiling and said yes.">?</button></h3>
         <div class="ev-picks">
           <label class="ev-field"><span>Tasks from</span> <button type="button" class="tip" data-tip="Coding conversations are graded by your project's tests when it has them. Off-the-record chats are never used; private ones only when every model is on this computer.">?</button> <select id="ev-kind"><option value="coding">Coding conversations</option><option value="everyday">Everyday chats</option><option value="both">Coding and everyday</option></select></label>
@@ -2814,6 +2845,7 @@
   <dialog id="memory">
     <form method="dialog" class="settings-body">
       <h2>What Sara remembers</h2>
+      <p class="muted small">What she knows about you and the people in your life. Correct or forget anything here.</p>
       <div class="tabs mem-tabs" role="tablist">
         <button type="button" class="tab active" data-tab="notes" role="tab" aria-selected="true">Notes</button>
         <button type="button" class="tab" data-tab="people" role="tab" aria-selected="false">People <span id="ppl-tab-count" class="ppl-tab-count" hidden></span></button>
@@ -2919,62 +2951,109 @@
 
   <dialog id="project-page">
     <form method="dialog" class="settings-body project-page">
+      <!-- T209 E: a compact header (web/project-tabs.js): name, kind, health, the main action and Share. -->
       <div class="pp-head">
         <h2 id="pp-title">Project</h2>
+        <span id="pp-kind" class="chip pp-kind" hidden></span>
+        <span id="pp-health" class="pe-dot pp-health" role="img" hidden></span>
         <span id="pp-ws" class="muted small"></span>
-        <button id="pp-edit" type="button" class="ghost small">Edit</button>
+        <span class="pp-head-acts">
+          <button id="pp-main" type="button" class="small" hidden>Build next card</button>
+          <button id="pp-share" type="button" class="ghost small" hidden>Share</button>
+          <button id="pp-edit" type="button" class="ghost small">Edit</button>
+          <button type="button" class="tip" data-tip="Build next card starts the first open card of the board in its own copy of the code. Write next section drafts the next section of the document as suggestions. Share opens the People tab.">?</button>
+        </span>
       </div>
-      <div class="tabs pp-tabs" role="tablist">
-        <button type="button" class="tab" data-pp-tab="home" role="tab" id="pp-home-tab" hidden>At a glance</button>
-        <button type="button" class="tab" data-pp-tab="brief" role="tab" id="pp-brief-tab" hidden>Project brief</button>
-        <button type="button" class="tab active" data-pp-tab="overview" role="tab">Overview</button>
-        <button type="button" class="tab" data-pp-tab="map" role="tab" id="pp-map-tab">Map</button>
+      <p id="pp-main-status" class="muted small pp-main-status" role="status"></p>
+      <!-- T209 E: the page in tabs. Overview, Plan, Build or Write, Ship and People are panels of #pp-home; the tab is remembered per project and #project/<id>/<tab> opens one. -->
+      <div class="tabs pp-tabs" role="tablist" aria-label="Project page">
+        <button type="button" class="tab" data-pp-tab="overview" role="tab" id="pp-home-tab" hidden>Overview</button>
+        <button type="button" class="tab" data-pp-tab="plan" role="tab" id="pp-plan-tab" hidden>Plan</button>
+        <button type="button" class="tab" data-pp-tab="build" role="tab" id="pp-build-tab" hidden>Build</button>
+        <button type="button" class="tab" data-pp-tab="write" role="tab" id="pp-write-tab" hidden>Write</button>
+        <button type="button" class="tab" data-pp-tab="ship" role="tab" id="pp-ship-tab" hidden>Ship</button>
+        <button type="button" class="tab" data-pp-tab="people" role="tab" id="pp-people-tab" hidden>People</button>
+        <button type="button" class="tab active" data-pp-tab="chats" role="tab" id="pp-chats-tab">Chats and files</button>
+        <button type="button" class="tab" data-pp-tab="map" role="tab" id="pp-map-tab" data-expert>Map</button>
         <button type="button" class="tab" data-pp-tab="workspace" role="tab" id="pp-work-tab">Workspace</button>
       </div>
-      <!-- T207 (item 1): the project home (web/project-home.js): status, next step, to-dos, checks, git, what runs, dev log, time. -->
+      <!-- T207 (item 1): the project home (web/project-home.js); T209 E: one panel per tab, each card in a fixed slot. -->
       <section id="pp-home" class="phm" hidden>
         <div class="phm-head"><p id="phm-status" class="phm-status" role="status"></p><button id="phm-refresh" type="button" class="ghost small">Refresh</button><button type="button" class="tip" data-tip="This project at a glance: what is open, what she is doing, the latest checks and commits, and the next step. Read from the board, her checks and the workspace's git; nothing here changes your code.">?</button></div>
-        <!-- T208 F: health, simple or expert view, right now, budget, sign-off (web/project-ease.js). -->
-        <div id="pe-top" class="pe-top"></div>
-        <div class="phm-grid">
-          <section class="phm-card phm-next-card">
-            <h3>Next step <button type="button" class="tip" data-tip="The one thing to do next on this project. She suggests one when she works here; write your own any time and she sees it. Leave it empty and Save to clear it.">?</button></h3>
-            <p id="phm-next" class="phm-next"></p>
-            <div class="add-row"><input id="phm-next-input" maxlength="300" aria-label="Next step" placeholder="e.g. Finish the login page"><button id="phm-next-save" type="button">Save</button></div>
-          </section>
-          <section class="phm-card">
-            <h3>Open to-dos <button id="phm-board" type="button" class="ghost small">Board</button></h3>
-            <div id="phm-todos" class="pp-list"></div>
-          </section>
-          <section class="phm-card">
-            <h3>Working now</h3>
-            <div id="phm-now" class="pp-list"></div>
-          </section>
-          <section class="phm-card phm-code">
-            <h3>Checks and tests <button type="button" class="tip" data-tip="The latest result of each check (type errors, lint) and goal test in this workspace, newest first. A red one is failing now.">?</button></h3>
-            <div id="phm-checks" class="pp-list"></div>
-          </section>
-          <section class="phm-card phm-code">
-            <h3>Branches and commits <button type="button" class="tip" data-tip="The current branch, other recent branches and the latest commits of this workspace's git repository. Read only.">?</button></h3>
-            <div id="phm-git"></div>
-          </section>
-          <section class="phm-card">
-            <h3>Dev log <button type="button" class="tip" data-tip="Yesterday on this project (commits, finished jobs, test runs, to-dos done), what is next today and what is blocked. Type /standup in any chat for all projects.">?</button></h3>
-            <div id="phm-devlog"></div>
-          </section>
-          <section class="phm-card">
-            <h3>Time this week <button type="button" class="tip" data-tip="Time on this project in your time tracking. Automatic entries come from your coding chats here (turn it on in Settings, Coding projects). Change or remove any entry; a removed one does not come back.">?</button></h3>
-            <div id="phm-time"></div>
-          </section>
-          <div id="phm-more" class="phm-more"></div>
-          <!-- T208 D: toolchain, builds and installers, design system, data and API, secrets, app stores, import (web/platform.js). -->
+        <div id="phm-tab-overview" class="phm-tab" data-phm-tab="overview" role="tabpanel" aria-labelledby="pp-home-tab">
+          <!-- T208 F: health, simple or expert view, right now, budget, sign-off (web/project-ease.js). -->
+          <div id="pe-top" class="pe-top"></div>
+          <div class="phm-grid">
+            <section class="phm-card phm-next-card">
+              <h3>Next step <button type="button" class="tip" data-tip="The one thing to do next on this project. She suggests one when she works here; write your own any time and she sees it. Leave it empty and Save to clear it.">?</button></h3>
+              <p id="phm-next" class="phm-next"></p>
+              <div class="add-row"><input id="phm-next-input" maxlength="300" aria-label="Next step" placeholder="e.g. Finish the login page"><button id="phm-next-save" type="button">Save</button></div>
+            </section>
+            <section class="phm-card phm-brief-card">
+              <h3>The brief in short <button type="button" class="tip" data-tip="What this project is, who it is for and how much of the brief is filled in. The whole brief, Shape it and the plan are on the Plan tab.">?</button></h3>
+              <div id="phm-brief-sum"></div>
+            </section>
+            <section class="phm-card">
+              <h3>Open to-dos <button id="phm-board" type="button" class="ghost small">Board</button></h3>
+              <div id="phm-todos" class="pp-list"></div>
+            </section>
+            <section class="phm-card">
+              <h3>Dev log <button type="button" class="tip" data-tip="Yesterday on this project (commits, finished jobs, test runs, to-dos done), what is next today and what is blocked. Type /standup in any chat for all projects.">?</button></h3>
+              <div id="phm-devlog"></div>
+            </section>
+            <section class="phm-card">
+              <h3>Time this week <button type="button" class="tip" data-tip="Time on this project in your time tracking. Automatic entries come from your coding chats here (turn it on in Settings, Project defaults). Change or remove any entry; a removed one does not come back.">?</button></h3>
+              <div id="phm-time"></div>
+            </section>
+          </div>
+        </div>
+        <div id="phm-tab-plan" class="phm-tab" data-phm-tab="plan" role="tabpanel" aria-labelledby="pp-plan-tab" hidden>
+          <!-- T208: the project brief (web/project-brief.js renderBriefPanel): every field and list, with history. -->
+          <section id="pp-brief" class="pb"></section>
+          <!-- T208 A: Shape it, check-in, assumptions, questions (web/intent.js). -->
+          <div id="phm-intent" class="in-panels"></div>
+          <!-- T208 B: the plan, progress, scope, risks, done means, options, references, stack advisor (web/project-plan.js). -->
+          <section id="phm-plan" class="phm-plan"></section>
+        </div>
+        <div id="phm-tab-build" class="phm-tab phm-code-tab" data-phm-tab="build" role="tabpanel" aria-labelledby="pp-build-tab" hidden>
+          <!-- T208 C: build cards and roles, live preview, tests, crash to fix, quality, what changed (web/build-loop.js). -->
+          <div id="bl-root" class="bl-root"></div>
+          <div class="phm-grid">
+            <section class="phm-card phm-code">
+              <h3>Checks and tests <button type="button" class="tip" data-tip="The latest result of each check (type errors, lint) and goal test in this workspace, newest first. A red one is failing now.">?</button></h3>
+              <div id="phm-checks" class="pp-list"></div>
+            </section>
+            <section class="phm-card phm-code" data-expert>
+              <h3>Branches and commits <button type="button" class="tip" data-tip="The current branch, other recent branches and the latest commits of this workspace's git repository. Read only.">?</button></h3>
+              <div id="phm-git"></div>
+            </section>
+          </div>
+          <!-- T208 D: toolchain, design system, data and API, secrets, import (web/platform.js). -->
           <div id="phm-platform" class="phm-more"></div>
         </div>
-        <!-- T208 F: website, share page and sign-off, feedback, weekly report (web/project-ease.js). -->
-        <div id="pe-more" class="pe-more"></div>
+        <div id="phm-tab-write" class="phm-tab phm-doc-tab" data-phm-tab="write" role="tabpanel" aria-labelledby="pp-write-tab" hidden>
+          <!-- T208 E: the document, readers and style, sources, Read it as, versions, check and export (web/doc-project.js). -->
+          <section id="phm-doc" class="phm-card phm-doc"></section>
+          <p class="muted small phm-write-none">No document here yet. If this project is a document, set its kind in the brief on the Plan tab.</p>
+        </div>
+        <div id="phm-tab-ship" class="phm-tab phm-code-tab" data-phm-tab="ship" role="tabpanel" aria-labelledby="pp-ship-tab" hidden>
+          <!-- T207: shipping code: CI, packages, release, deploy, uptime (web/shipping.js). -->
+          <div id="phm-more" class="phm-more"></div>
+          <!-- T208 D: builds and installers, app stores (web/platform.js). -->
+          <div id="phm-platform-ship" class="phm-more"></div>
+          <!-- T208 F: the project website (web/project-ease.js). -->
+          <div id="pe-site" class="pe-grid pe-site-slot"></div>
+        </div>
+        <div id="phm-tab-people" class="phm-tab" data-phm-tab="people" role="tabpanel" aria-labelledby="pp-people-tab" hidden>
+          <!-- T208 F (52): what waits on you in this project, also on your phone (web/project-tabs.js). -->
+          <section id="phm-asks" class="phm-card phm-asks" hidden>
+            <h3>Waiting on you <button type="button" class="tip" data-tip="Blocking questions, sign-offs and a used-up budget of this project. Answer them here. Blocking questions also come to your phone with a Reply box, and everything shows in Waiting on you.">?</button></h3>
+            <div id="phm-asks-list" class="pp-list"></div>
+          </section>
+          <!-- T208 F: share page and sign-off, feedback, weekly report (web/project-ease.js). -->
+          <div id="pe-more" class="pe-more"></div>
+        </div>
       </section>
-      <!-- T208: the project brief (web/project-brief.js renderBriefPanel): every field and list, with history. -->
-      <section id="pp-brief" class="pb" hidden></section>
       <!-- C13: the Workspace view (web/workspace-view.js): files, editor, terminal, chat, task worktrees. -->
       <section id="pp-work" class="wv" hidden>
         <div class="wv-bar">
@@ -3688,7 +3767,7 @@
         <label class="row"><input id="atw-research" type="checkbox"> Research: web search and reading pages <button type="button" class="tip" data-tip="She can search the web and read pages to answer work questions.">?</button></label>
         <label class="row"><input id="atw-files" type="checkbox"> Files in the work workspace <button type="button" class="tip" data-tip="She reads and writes files only in the work workspace, never in your own.">?</button></label>
         <label class="row">Work workspace <input id="atw-workspace" type="text" maxlength="64" autocomplete="off"> <button type="button" class="tip" data-tip="The folder her work files live in (letters, digits, dots, dashes). Every work chat uses it.">?</button></label>
-        <label class="row"><input id="atw-calendar" type="checkbox"> Calendar <button type="button" class="tip" data-tip="She can read and add events when Google is connected (Settings → Skills & tools → Google).">?</button></label>
+        <label class="row"><input id="atw-calendar" type="checkbox"> Calendar <button type="button" class="tip" data-tip="She can read and add events when Google is connected (Settings → Connections → Gmail and Calendar).">?</button></label>
         <label class="row"><input id="atw-commands" type="checkbox"> Commands <button type="button" class="tip" data-tip="Off by default. On: she can run commands and git in the work workspace, still asking as your approval rules say.">?</button></label>
         <p class="muted small">Always off at work: her moods, pictures on her own, romance and adult content, role-play and her diary.</p>
         <div class="add-row"><button id="atw-save" type="button" class="primary">Save</button></div>
@@ -4467,6 +4546,15 @@
       <!-- V3 (docs/ops/V3_DESIGN.md §4): three groups and a live preview; the same ids and lists underneath. -->
       <div class="ap-layout">
       <div class="ap-main">
+      <!-- T209 D (docs/design/T209_MAIN.md): Simple or Expert for the whole app (web/ui-level.js, web/main-nav.js). -->
+      <div class="ap-group ap-level" role="group" aria-labelledby="ap-g-level">
+        <div class="ap-group-h"><h3 id="ap-g-level">Simple or Expert</h3></div>
+        <label>How much the app shows
+          <select id="ap-level"><option value="simple">Simple: the everyday places</option><option value="expert">Expert: everything, with the developer places</option></select>
+          <button type="button" class="tip" data-tip="Simple hides the developer places (Team, Findings, Evals) and advanced panels. Expert shows everything. It is the same switch as the one at the bottom of the sidebar, on all your devices. Projects follow it unless they pick their own.">?</button>
+        </label>
+        <p id="ap-level-note" class="muted small" role="status"></p>
+      </div>
       <!-- V5.5 (docs/design/V5_ACCESS.md): one switch for easier reading, still motion and a large layout (web/a11y-mode.js). -->
       <div class="ap-group ap-access" role="group" aria-labelledby="ap-g-access">
         <div class="ap-group-h"><h3 id="ap-g-access">Accessibility</h3></div>
@@ -5167,12 +5255,20 @@
       <p id="ca-status" class="muted small" role="status"></p>
       <p id="ca-servers" class="muted small"></p>
         </section>
-        <section class="settings-page" data-page="ab-projects" data-group="Skills & tools" data-title="Coding projects" data-owner-only hidden>
+        <section class="settings-page" data-page="ab-projects" data-group="Projects & building" data-title="Coding projects" data-owner-only hidden>
       <p class="muted small page-lead">What she knows about the code in each workspace: how to build and test it, its layout and rules, and the notes she keeps (decisions, conventions, commands). She looks again by herself every hour; coding conversations and her team use it.</p>
+      <!-- T209 C: the projects first, then how she is while you code (docs/design/T209_SETTINGS.md). -->
+      <h3>Your coding projects <button type="button" class="tip" data-tip="Pick the folder that holds your projects. Each project shows how she builds and tests it, its rules and her notes. Look again reads them now; Before you ship tries to break her work in a throwaway copy.">?</button></h3>
+      <div class="add-row"><label>Workspace <select id="pj-ws"></select></label><button id="pj-refresh" type="button" class="ghost">Look again</button><button id="pj-redteam" type="button" class="ghost">Before you ship</button></div>
+      <div id="pj-list" class="pj-list"></div>
       <h3>How she is while you code <button type="button" class="tip" data-tip="Chatter, celebrating passing tests and teasing about bugs, only in coding conversations. The same dials as Sara → Name and personality; a change here shows there too.">?</button></h3>
       <div id="pj-work-dials" class="dials"></div>
       <label class="row"><input id="pj-work-quiet" type="checkbox"> Quiet when I'm focused</label>
       <p id="pj-work-quiet-say" class="dial-say small" hidden></p>
+        </section>
+        <!-- T209 C: the defaults of every project, code or document (were on Coding projects). -->
+        <section class="settings-page" data-page="pj-defaults" data-group="Projects & building" data-title="Project defaults" data-owner-only hidden>
+      <p class="muted small page-lead">What every project starts with: the dev log and project time, how she checks what you want before big work, the view new projects open in and what happens at a project's budget. Each project can still choose its own on its page.</p>
       <!-- T207 (items 2 and 9): the dev log each morning and automatic project time (web/project-home.js). -->
       <div id="phm-settings" data-nodirty data-noauto>
         <h3>Dev log and project time</h3>
@@ -5196,12 +5292,17 @@
       <!-- T208 F: the defaults for every project (web/project-ease.js initProjectEaseSettings). -->
       <div id="pe-settings" data-nodirty data-noauto>
         <h3>Project view and budgets</h3>
-        <label>New projects show <select id="pe-default-view"><option value="expert">Expert view</option><option value="simple">Simple view</option></select> <button type="button" class="tip" data-tip="Simple shows the goal, progress, questions and previews, with code and her tool steps behind Details. Expert shows everything. Each project can still pick its own on its page.">?</button></label>
+        <label>New projects show <select id="pe-default-view"><option value="app">Follow Simple or Expert for the whole app</option><option value="expert">Expert view</option><option value="simple">Simple view</option></select> <button type="button" class="tip" data-tip="Simple shows the goal, progress, questions and previews, with code and her tool steps behind Details. Expert shows everything. Follow: projects use the app&#39;s own Simple or Expert. Each project can still pick its own on its page.">?</button></label>
         <label>When a project's budget is used up <select id="pe-at-limit"><option value="ask">She asks me to go on</option><option value="stop">She stops</option></select> <button type="button" class="tip" data-tip="What happens at 100% of a project's budget. Ask: she stops and you can press Go on (25% more) on the project page or your phone. Stop: nothing more until you raise it. A project can choose its own.">?</button></label>
+        <label>Report language <button type="button" class="tip" data-tip="The language of each project's weekly report: its headings and words. To-do titles, commits and decisions stay as they were written. English unless you pick another. A project can pick its own on its page.">?</button> <select id="pe-report-lang"><option value="en" data-raw>English</option><option value="de" data-raw>Deutsch</option><option value="es" data-raw>Español</option><option value="fr" data-raw>Français</option><option value="pt-BR" data-raw>Português (Brasil)</option><option value="it" data-raw>Italiano</option></select></label>
         <p id="pe-settings-status" class="muted small" role="status"></p>
       </div>
-      <div class="add-row"><label>Workspace <select id="pj-ws"></select></label><button id="pj-refresh" type="button" class="ghost">Look again</button><button id="pj-redteam" type="button" class="ghost">Before you ship</button></div>
-      <div id="pj-list" class="pj-list"></div>
+      <h3>Developer tools</h3>
+      <p class="muted small">.NET, Rust for Tauri, Node, Xcode and the Android tools are checked for each project on its page, under Toolchain, with what is missing and how to get it.</p>
+        </section>
+        <!-- T209 C: the checks on her code (were on Coding projects): loop guard, sandbox, security pass, threat model, red team. -->
+        <section class="settings-page" data-page="pj-safety" data-group="Projects & building" data-title="Code safety checks" data-owner-only hidden>
+      <p class="muted small page-lead">How carefully she works on your code: commands tried in a throwaway copy first, a security pass and a threat model after coding turns, and a red team before you ship. Nothing here runs a command for real without your OK.</p>
       <!-- Phase 116 (BR2 §5.8): the loop guard, read-only (fixed in v1). -->
       <h3>Loop guard <button type="button" class="tip" data-tip="If the exact same step fails the same way 3 times in one reply, Sara blocks it and makes her try something else or ask you. It can only stop a step, never run one.">?</button></h3>
       <p class="muted small" id="lg-line">On: the same failing step 3 times in one reply is blocked. Always on.</p>
@@ -5342,7 +5443,7 @@
       </div>
         </section>
         <!-- T207 B: shipping a coding project (web/shipping.js): CI, packages, release, deploy, uptime. -->
-        <section class="settings-page" data-page="ab-shipping" data-group="Skills & tools" data-title="Shipping code" data-host="ab-projects" data-owner-only hidden>
+        <section class="settings-page" data-page="ab-shipping" data-group="Projects & building" data-title="Shipping code" data-owner-only hidden>
       <p class="muted small page-lead">Getting a project out and keeping it up: its CI runs on GitHub, its packages, releases, deploys to your servers and checks that your sites answer. Anything that pushes, publishes, deploys or runs a command on a server waits for your OK.</p>
       <div class="add-row"><label>Project <select id="ship-project"></select> <button type="button" class="tip" data-tip="One of your coding projects (workspaces). Each has its own CI watch, package checks, release recipe and deploy targets.">?</button></label></div>
       <div id="ship-panels" class="ship-panels" data-nodirty data-noauto></div>
@@ -5350,7 +5451,7 @@
       <div id="ship-history" class="ship-history-box"></div>
         </section>
         <!-- Phase 120 (PRECISE §4.14, §5.10): checks after her edits and @-references (web/refs.js). -->
-        <section class="settings-page" data-page="ab-precise" data-group="Skills & tools" data-title="Check her edits" data-owner-only hidden>
+        <section class="settings-page" data-page="ab-precise" data-group="Projects & building" data-title="Check her edits" data-owner-only hidden>
       <p class="own-choices small" data-own-choices hidden></p>
       <div id="pc-form">
       <p class="muted small page-lead">After Sara changes a file, your project's own type checker or linter looks at it and she sees the errors before she answers. And in any chat, type @ to attach a file, a few lines, your changes, this branch, the current errors or a web page.</p>
@@ -5387,7 +5488,7 @@
       <p class="muted small">In Telegram or Discord, type @file:src/app.ts:10-25, @diff, @branch, @problem or @url:https://… and she reads it the same way. /help refs lists them.</p>
       </div>
         </section>
-<section class="settings-page" data-page="ab-persist" data-group="Skills & tools" data-title="Keep going and repeats" data-owner-only hidden>
+<section class="settings-page" data-page="ab-persist" data-group="Projects & building" data-title="Keep going and repeats" data-owner-only hidden>
       <div id="ps-form">
       <label class="row"><input id="ps-g-on" type="checkbox"> Let her keep going until it’s done <button type="button" class="tip" data-tip="She works in rounds. After each one {brand} runs the check you picked; if it fails she gets the real error and goes again, until it passes, she’s stuck, or a cap is reached.">?</button></label>
       <label class="row"><input id="ps-l-on" type="checkbox"> Let her repeat things in a chat <button type="button" class="tip" data-tip="She does it again on a timer, in this chat, with its context. She only tells you when something changes. Each check is one short reply within its own small budget.">?</button></label>
@@ -5537,7 +5638,7 @@
       <p id="pr-status" class="muted small" role="status"></p>
       </div>
         </section>
-        <section class="settings-page" data-page="ab-ssh" data-group="Skills & tools" data-title="Servers over SSH" data-owner-only hidden>
+        <section class="settings-page" data-page="ab-ssh" data-group="Projects & building" data-title="Servers over SSH" data-owner-only hidden>
       <!-- 2.52.1 (docs/design/SSH_EASY.md): one "Connect a server" flow: address + user → Sara looks → the easiest way in. -->
       <p class="muted small page-lead">Give Sara the address of a server and the user name. She makes her own key, looks at the server, and picks the easiest way in. She keeps only her key: a password or a cPanel token is used once to install it and then forgotten. Every command she runs there asks you first.</p>
       <p id="ssh-off" class="muted small" role="status" hidden></p>
@@ -7362,6 +7463,7 @@
   <dialog id="day-capture-dlg" class="small-dialog day-dlg" aria-labelledby="day-cap-title">
     <div class="settings-body day-sheet" data-nodirty>
       <h2 id="day-cap-title">Capture</h2>
+      <p class="muted small">Write a thought down now and sort it later. She files each one as a to-do, a note, an idea or an event.</p>
       <h3 class="day-h">A thought for later <button type="button" class="tip" data-tip="Type it and press Enter. It waits in your capture inbox; she sorts it into a to-do, a note, an idea or an event, and you file it with one tap. Alt+Q opens this anywhere.">?</button></h3>
       <div class="day-cap-row"><textarea id="day-cap-text" rows="2" maxlength="2000" placeholder="What’s on your mind?" aria-label="What’s on your mind?"></textarea><button id="day-cap-save" type="button">Capture</button></div>
       <p id="day-cap-status" class="muted small" role="status"></p>
@@ -7372,6 +7474,7 @@
   <dialog id="day-focus-dlg" class="small-dialog day-dlg" aria-labelledby="day-focus-title">
     <div class="settings-body day-sheet" data-nodirty>
       <h2 id="day-focus-title">Focus</h2>
+      <p class="muted small">A timer for one piece of work, with do not disturb on while it runs.</p>
       <div id="day-focus-run" class="day-focus-run" hidden>
         <p class="day-timer"><span id="day-focus-what" class="day-focus-what" data-raw></span> <strong id="day-focus-time" class="day-focus-time"></strong></p>
         <p class="actions-left"><button id="day-focus-more" type="button" class="ghost small">5 more minutes</button> <button id="day-focus-stop" type="button" class="small">Stop</button></p>
@@ -7417,6 +7520,7 @@
   <dialog id="day-wrap-dlg" class="small-dialog day-dlg" aria-labelledby="day-wrap-title">
     <div class="settings-body day-sheet" data-nodirty>
       <h2 id="day-wrap-title">Evening wrap-up</h2>
+      <p class="muted small">Close the day: see what got done, move what is still open, and keep one line for your journal.</p>
       <h3 id="day-wrap-done-h" class="day-h">Done today</h3>
       <ul id="day-wrap-done" class="day-list day-done" aria-labelledby="day-wrap-done-h"></ul>
       <h3 id="day-wrap-open-h" class="day-h">Still open</h3>

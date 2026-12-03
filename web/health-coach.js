@@ -83,7 +83,8 @@ function draw(w) {
     }
     box.append(row);
   }
-  box.append(el('p', 'muted small', t(w.notAdvice)));
+  // T209 F: the window's own banner already says it; repeat it only under real numbers or suggestions.
+  if (w.metrics.length || w.flags.length || w.goals.length) box.append(el('p', 'muted small', t(w.notAdvice)));
   const on = $('#hl-coach-on');
   if (on) on.checked = !!w.checkin;
 }

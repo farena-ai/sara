@@ -50,7 +50,10 @@ export const SETTINGS_KEYWORDS = {
   'co-pickup': ['continue', 'pick up', 'pickup', 'other app', 'carry on', 'switch apps'],
   'ab-store': ['store', 'sara store', 'add-on store', 'addon store', 'shop', 'get more', 'add-ons', 'addons', 'takedown', 'pulled', 'submit yours', 'my add-ons', 'tool servers', 'marketplace'],
   'ab-library': ['documents', 'document', 'pdf', 'files she knows', 'knowledge'],
-  'ab-projects': ['projects', 'project', 'workspace', 'workspaces', 'repository', 'dev log', 'standup', 'stand-up', 'project time'],
+  'ab-projects': ['projects', 'project', 'workspace', 'workspaces', 'repository', 'repo', 'codebase', 'coding dials', 'project notes', 'agents.md'],
+  // T209 C: the two pages that were sections of Coding projects.
+  'pj-defaults': ['project defaults', 'dev log', 'standup', 'stand-up', 'project time', 'time tracking', 'restate', 'vision check-in', 'drift', 'glossary', 'brainstorm', 'simple view', 'expert view', 'project budget', 'weekly report', 'report language', 'toolchain', 'developer tools', 'dev tools', '.net', 'dotnet', 'rust', 'tauri', 'xcode', 'android sdk'],
+  'pj-safety': ['sandbox', 'try commands', 'throwaway copy', 'security', 'security pass', 'vulnerabilities', 'osv', 'threat model', 'threats', 'red team', 'red-team', 'loop guard', 'before you ship', 'code safety'],
   'ab-skills': ['recipes', 'skill', 'skills', 'learned skills'],
   'ab-plugins': ['plugin', 'plugins', 'sdk', 'comes with sara'],
   'ab-mcp': ['mcp', 'tool server', 'tool servers', 'model context protocol'],

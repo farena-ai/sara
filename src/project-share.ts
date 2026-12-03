@@ -10,6 +10,7 @@
 //       board cards; the owner sees the status on the project home and the phone.
 // Off until the owner makes a link; nothing while sharing is off by policy or private local mode is on.
 // The public page is src/routes/project-public.ts (no script, never indexed, rate limited).
+import { mailState } from './project-feedback-mail.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { extname, isAbsolute, relative, resolve } from 'node:path';
@@ -149,6 +150,8 @@ export interface PageData {
   questions: { id: string; text: string; why: string }[];
   signoffs: PageSignoff[];
   expiresAt: string;
+  /** T209 B: the project's feedback address, when feedback by email is on. */
+  feedbackEmail?: { address: string; subjectTag: string | null };
 }
 
 /** Exactly what the page (and the owner's preview) shows: scrubbed, never chats, notes, files or costs. */
@@ -180,6 +183,12 @@ export function pageData(app: AppContext, share: Pick<ProjectShareRow, 'projectI
   }
   const want = new Set(o.questions);
   out.questions = b.questions.filter((q) => q.status === 'open' && want.has(q.id)).map((q) => ({ id: q.id, text: scrub(q.text, 400), why: scrub(q.why, 400) }));
+  try {
+    const mail = mailState(app, p.id);
+    if (mail.on && mail.address) out.feedbackEmail = { address: mail.address, subjectTag: mail.subjectTag };
+  } catch {
+    /* no mail feedback */
+  }
   out.signoffs = signoffsOf(app, p.id, { shareId: share.id, open: true }).map((s) => ({ id: s.id, title: s.title, kind: s.kind, url: s.url, body: s.body, status: s.status, decidedAt: s.decidedAt, comments: s.comments.map((c) => ({ name: c.name, text: c.text, verdict: c.verdict, at: c.at })) }));
   return out;
 }

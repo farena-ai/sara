@@ -259,7 +259,7 @@ export async function setWorkspaceHost(base: string, ws: string, raw: Record<str
   const cfg = cleanHostConfig(raw, (id) => Boolean(ssh?.list().some((s) => s.id === id)) || Boolean(space?.transport));
   if (cfg.kind === 'ssh' && ssh && !space?.transport) {
     const s = ssh.get(cfg.server!);
-    if (!s.key) throw new ToolError(`${s.name} has no key of mine yet: connect it first in Settings → Skills & tools → Servers over SSH.`);
+    if (!s.key) throw new ToolError(`${s.name} has no key of mine yet: connect it first in Settings → Projects & building → Servers over SSH.`);
   }
   const probe = new WorkspaceHost(transportFor(space, cfg), join(space?.wsRoot ?? join(base, 'workspaces'), ws), cfg.dir, ws);
   const c = await probe.check(AbortSignal.timeout(40_000));

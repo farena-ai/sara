@@ -239,7 +239,7 @@ test('command bar wiring: every group, the settings search reused, shortcuts kep
   assert.match(cmdJs, /\/find\?q=\$\{encodeURIComponent/, 'words inside messages through the search API');
   // Ctrl+K moved from the sidebar search to the command bar; the other shortcuts are unchanged.
   assert.doesNotMatch(app, /e\.key\.toLowerCase\(\) === 'k'/);
-  assert.match(app, /const SHORTCUTS = \{ KeyT: openToday, KeyP: .*KeyN: \(\) => \$\('#new-chat'\)\.click\(\) \};/);
+  assert.match(app, /const SHORTCUTS = \{ KeyT: openToday, KeyP: .*KeyN: \(\) => \$\('#new-chat'\)\.click\(\)(,| \};)/);
   assert.match(app, /\(e\.ctrlKey \|\| e\.metaKey\) && e\.key === ','/, 'Ctrl+, still opens Settings');
   assert.match(app, /e\.code === 'Backslash'[\s\S]{0,60}togglePanel\(\)/, 'Ctrl+\\ folds her panel');
   // The tour introduces both.

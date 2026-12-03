@@ -5,9 +5,9 @@ a web app, a phone app, a report or a plan. Everything in it is optional; an emp
 
 ## Where it is
 
-Open a project's page (its row in the sidebar, Ctrl K, or `/#view=project:<id>`) and pick **Project
-brief**, next to **At a glance**. Every project of yours has both tabs now, with or without a
-workspace. Without a workspace the code-only parts (Checks and tests, Branches and commits, the Map
+Open a project's page (its row in the sidebar, Ctrl K, or `/#project/<id>/plan`) and pick the **Plan**
+tab: the brief is at the top ([PROJECT_PAGE.md](PROJECT_PAGE.md)). Every project of yours has it, with or
+without a workspace; **Overview** shows it in short. Without a workspace the code-only parts (Checks and tests, Branches and commits, the Map
 and Workspace tabs, Shipping code) stay hidden. A chat app's project, household members and the demo
 have no brief.
 
@@ -38,7 +38,7 @@ the whole brief and keeps it current with her tools when you ask ("add to the br
 logins yet", "what changed in the brief since last week?"). What she changes is marked as hers.
 
 Planning from the brief (the plan, progress, the first-version cut, risks, done means, options, the
-reference board, the stack advisor and starters) is on the project's At a glance page:
+reference board, the stack advisor and starters) is on the same Plan tab, below the brief:
 [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ## For developers
@@ -129,7 +129,7 @@ partner chat, someone else's line in a group, an outside request, off the record
 the open assumption and question counts.
 
 Web: `web/project-brief.js` exports `renderBriefPanel(el, projectId)` (returns `{ reload }`), plus
-`LIST_DEFS()`, `KIND_WORDS()` and `fieldWords(field)` for other panels. The tab is `#pp-brief-tab`, its
-section `#pp-brief`, loaded by `web/project-home.js` on the `pp-tab` event `brief`.
-`web/codemap.js` `resetProjectMap(ws, { builtin })` shows At a glance and Project brief for every
-project of the owner; cards with class `phm-code` on At a glance hide without a workspace.
+`LIST_DEFS()`, `KIND_WORDS()` and `fieldWords(field)` for other panels. T209 E: the tab is `#pp-plan-tab`,
+the section `#pp-brief` at the top of its panel `#phm-tab-plan`, loaded by `web/project-home.js` on the
+`pp-tab` event `plan`. `web/project-tabs.js` picks the tabs for every project of the owner; cards with
+class `phm-code` hide without a workspace.

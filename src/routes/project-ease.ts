@@ -2,7 +2,7 @@
 // The owner's only: household members and the demo get 403 (ownerOnly). Anything that leaves this
 // server (sending a report) waits for the owner's OK on an approval card in the project's updates chat.
 //   GET    /api/project-ease/settings                    the defaults (view, what to do at 100%)
-//   PUT    /api/project-ease/settings
+//   PUT    /api/project-ease/settings                    (T209 D: view 'app' = follow the app-wide Simple or Expert)
 //   GET    /api/project-ease/health                      one health line per project (the sidebar dots)
 //   GET    /api/project-ease/:id                         the home's part: view, budget, now, health, counts
 //   GET    /api/project-ease/:id/view · PUT {view: simple|expert|null}
@@ -14,19 +14,25 @@
 //   POST   /api/project-ease/:id/feedback/form {expires, autoCards} a new link (shown once) · PUT {autoCards} · DELETE
 //   POST   /api/project-ease/:id/feedback/github {repo?} the GitHub issues she already read
 //   POST   /api/project-ease/:id/feedback/:item/card · …/dismiss
+//   PUT    /api/project-ease/:id/feedback/mail {on, ack} · POST …/feedback/mail/new   (T209 B: feedback by email)
+//   GET    /api/project-ease/:id/feedback/:item/files/:file  an attachment of a feedback mail (a download)
 //   GET    /api/project-ease/:id/shares                  live links, sign-offs, open questions to pick
 //   POST   /api/project-ease/:id/shares/preview {title, options}  exactly what the page would show
 //   POST   /api/project-ease/:id/shares    {title, expires, options} a new link (shown once) · DELETE …/shares/:sid
 //   POST   /api/project-ease/:id/signoffs  {shareId, title, kind, url|body|path} · PATCH …/signoffs/:n {close|seen}
-//   GET    /api/project-ease/:id/reports · POST {reader, week} · PUT …/reports/:r {text} · POST …/reports/:r/send {via, to}
+//   PUT    /api/project-ease/:id/reports/lang {lang|null}   T209 B: this project's report language (null: Settings)
+//   GET    /api/project-ease/:id/reports · POST {reader, week, lang} · PUT …/reports/:r {text} · POST …/reports/:r/send {via, to}
 //   GET    /api/asks                                     what waits on the owner (phone approvals, item 52)
 //   POST   /api/asks/:source/:id           {action, text}
 import { audit } from '../audit-trail.ts';
-import { HttpError, readJson, send } from '../http.ts';
+import { createReadStream } from 'node:fs';
+import { HttpError, readJson, send, SECURITY_HEADERS } from '../http.ts';
 import { answerAsk, listAsks } from '../project-asks.ts';
-import { allHealth, allowMore, budgetStatus, budgetWarn, EaseError, easeDefaults, easeProject, healthOf, projectNowStatus, saveEaseDefaults, setBudget, setView, updatesChat, viewOf } from '../project-ease.ts';
+import { allHealth, allowMore, budgetStatus, budgetWarn, EaseError, easeDefaults, easeProject, healthOf, projectNowStatus, saveEaseDefaults, setBudget, setView, updatesChat, viewFollowsApp, viewOf } from '../project-ease.ts';
 import { dismissFeedback, formState, importGithubIssues, listFeedback, projectRepo, setAutoCards, toCard, turnOffForm, turnOnForm, FORM_EXPIRY } from '../project-feedback.ts';
-import { editReport, makeReport, READERS, reportsOf, sendPlan, VIAS } from '../project-report.ts';
+import { feedbackFilePath, feedbackFiles, mailState, newMailAddress, setMail } from '../project-feedback-mail.ts';
+import { editReport, makeReport, READERS, reportLangOf, reportsOf, sendPlan, setReportLang, VIAS } from '../project-report.ts';
+import { LANGUAGES } from '../i18n.ts';
 import { cleanOptions, createProjectShare, createSignoff, DEFAULT_PAGE_EXPIRY, listProjectShares, PAGE_EXPIRY, pageData, revokeProjectShare, sharingBlocked, signoffsOf, updateSignoff } from '../project-share.ts';
 import { getBrief } from '../project-brief.ts';
 import { buildSite, sitePreview, siteState } from '../project-site.ts';
@@ -70,8 +76,9 @@ export function createProjectEaseRoutes(ctx: RouteCtx): RouteHandler {
     }
 
     if (b === 'settings' && !c) {
-      if (method === 'GET') return send(res, 200, easeDefaults(app));
-      if (method === 'PUT') return send(res, 200, await wrap(async () => saveEaseDefaults(app, await body())));
+      // T209 D: followsApp = projects follow the app-wide Simple or Expert (view 'app' goes back to it).
+      if (method === 'GET') return send(res, 200, { ...easeDefaults(app), followsApp: viewFollowsApp(app) });
+      if (method === 'PUT') return send(res, 200, await wrap(async () => ({ ...saveEaseDefaults(app, await body()), followsApp: viewFollowsApp(app) })));
       throw new HttpError(405, 'Method not allowed');
     }
     if (b === 'health' && !c && method === 'GET') return send(res, 200, { projects: allHealth(app) });
@@ -137,7 +144,9 @@ export function createProjectEaseRoutes(ctx: RouteCtx): RouteHandler {
     if (c === 'feedback') {
       if (!d && method === 'GET') {
         const status = new URL(req.url ?? '/', 'http://x').searchParams.get('status') ?? undefined;
-        return send(res, 200, { form: formState(app, id), items: listFeedback(app, id, { ...(status ? { status } : {}) }), repo: projectRepo(app, id), expiries: Object.keys(FORM_EXPIRY), blocked: sharingBlocked() ?? null });
+        const items = listFeedback(app, id, { ...(status ? { status } : {}) });
+        const files = feedbackFiles(app, id, items.filter((x) => x.source === 'email').map((x) => x.id));
+        return send(res, 200, { form: formState(app, id), mail: mailState(app, id), items: items.map((x) => (files.has(x.id) ? { ...x, files: files.get(x.id) } : x)), repo: projectRepo(app, id), expiries: Object.keys(FORM_EXPIRY), blocked: sharingBlocked() ?? null });
       }
       if (d === 'form') {
         if (method === 'POST') {
@@ -157,6 +166,25 @@ export function createProjectEaseRoutes(ctx: RouteCtx): RouteHandler {
           audit({ action: 'project.feedback.off', target: `project:${id}` });
           return send(res, 200, { form: turnOffForm(app, id) });
         }
+      }
+      if (d === 'mail' && !e && method === 'PUT') {
+        const v = await body();
+        const mail = await wrap(() => setMail(app, id, v));
+        audit({ action: 'project.feedback.mail', target: `project:${id}`, keys: [mail.on ? 'on' : 'off', mail.ack ? 'ack' : 'no-ack'] });
+        return send(res, 200, { mail });
+      }
+      if (d === 'mail' && e === 'new' && method === 'POST') {
+        await body();
+        audit({ action: 'project.feedback.mail.new', target: `project:${id}` });
+        return send(res, 200, { mail: await wrap(() => newMailAddress(app, id)) });
+      }
+      if (d && /^\d+$/.test(d) && e === 'files' && method === 'GET') {
+        const f = feedbackFilePath(app, id, Number(d), Number(parts[5]));
+        if (!f) throw new HttpError(404, 'Not found');
+        // Someone else's file: always a download, never shown in the app's own origin.
+        res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': 'application/octet-stream', 'content-length': String(f.size), 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' });
+        createReadStream(f.path).pipe(res);
+        return;
       }
       if (d === 'github' && !e && method === 'POST') {
         const v = await body();
@@ -211,7 +239,11 @@ export function createProjectEaseRoutes(ctx: RouteCtx): RouteHandler {
 
     // ------------------------------------------------------------ 46: the weekly report
     if (c === 'reports') {
-      if (!d && method === 'GET') return send(res, 200, { reports: reportsOf(app, id), readers: READERS, vias: VIAS });
+      if (!d && method === 'GET') return send(res, 200, { reports: reportsOf(app, id), readers: READERS, vias: VIAS, lang: reportLangOf(app, id), langs: LANGUAGES });
+      if (d === 'lang' && !e && method === 'PUT') {
+        const v = await body();
+        return send(res, 200, { lang: await wrap(() => setReportLang(app, id, v.lang ?? null)) });
+      }
       if (!d && method === 'POST') {
         const v = await body();
         return send(res, 200, { report: await wrap(() => makeReport(app, id, v)) });

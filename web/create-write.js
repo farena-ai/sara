@@ -3,6 +3,7 @@
 // tied to the words it is about: Show selects them), the word goal and words today at the top, and
 // export to Word, PDF or Markdown. Saves on its own a moment after you stop typing (and on Ctrl+S).
 import { t } from './naming.js';
+import { emptyState } from './tidy.js';
 
 const $ = (s) => document.querySelector(s);
 let ctx = null;
@@ -60,7 +61,7 @@ async function listProjects() {
     return ctx.say(err.message, true);
   }
   box.replaceChildren();
-  if (!r.projects.length) return box.append(ctx.el('p', 'muted small', t('No writing projects yet. Start one above: a book, a thesis, a long story.')));
+  if (!r.projects.length) return box.append(emptyState({ icon: 'file-edit', text: t('No writing projects yet. Start one above: a book, a thesis, a long story.') }));
   const list = ctx.el('div', 'cr-cards');
   for (const p of r.projects) {
     const card = ctx.el('button', 'cr-card');

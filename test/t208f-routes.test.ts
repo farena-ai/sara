@@ -98,7 +98,7 @@ test('T208F routes: the owner sees the home part, sets view and budget, makes an
   assert.equal((await call(`/project-ease/${pid}/budget`, 'DELETE')).json.budget, null);
   assert.equal((await call(`/project-ease/${pid}/budget/more`, 'POST', {})).status, 400, 'no budget, nothing to add');
   // Defaults.
-  assert.deepEqual((await call('/project-ease/settings', 'PUT', { atLimit: 'stop' })).json, { view: 'expert', atLimit: 'stop' });
+  assert.deepEqual((await call('/project-ease/settings', 'PUT', { atLimit: 'stop' })).json, { view: 'expert', atLimit: 'stop', reportLang: 'en', followsApp: true }); // T209 D: projects follow the app-wide level
   assert.equal((await call('/project-ease/settings', 'PUT', { view: 'x' })).status, 400);
   // Share link: shown once, then only its id.
   const q = addBriefItem(app, pid, 'questions', { text: 'Which colour?' }, 'owner');

@@ -5,6 +5,7 @@
 // tip). Practice talking opens Talk with Sara in the practice chat, heard and spoken in the language.
 // Local voices and hearing only: never the cloud-capable hearing route or a cloud voice.
 import { serverText, t } from './naming.js';
+import { showLibSection } from './lib-sections.js';
 
 const $ = (s) => document.querySelector(s);
 let data = null;
@@ -53,7 +54,7 @@ export function langName(code) {
 export async function openLangLearn() {
   const lib = $('#library');
   if (lib && !lib.open) lib.showModal();
-  for (const n of document.querySelectorAll('#library section[id^="lib-"]')) n.hidden = n.id !== 'lib-lang';
+  showLibSection('lib-lang');
   step = { kind: 'start', i: 0, shown: false, result: null };
   await load();
 }

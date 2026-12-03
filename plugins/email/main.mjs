@@ -13,7 +13,7 @@ import { Smtp } from './smtp.mjs';
 import { Outbox } from './outbox.mjs';
 import { htmlToText } from './html.mjs';
 import { buildMessage, decodeWords, domainOf, leaves, msgIds, parseAddresses, parseHeaders, parseMime, partText, rfcDate, splitMessage } from './mime.mjs';
-import { baseSubject, capText, commandText, headerSkip, isForwardSubject, loopKey, readAuth, replyReferences, replySubject, splitText, threadOf, toHer, wantsKeep } from './rules.mjs';
+import { baseSubject, capText, commandText, feedbackTo, headerSkip, isForwardSubject, loopKey, readAuth, replyReferences, replySubject, splitText, threadOf, toHer, wantsKeep } from './rules.mjs';
 
 const BRIDGE = 'email';
 const MAX_MAIL = 25 * 1024 * 1024;
@@ -303,9 +303,13 @@ async function handle(uid) {
   if (st.mine.includes(msgId)) return skip('self');
   const why = headerSkip(h, her());
   if (why) return skip(why);
+  const subject = decodeWords(h.get('subject') ?? '').replace(/[\r\n]+/g, ' ').trim();
+  // T209 B: a project's feedback address (her+p<tag>@ or [p:<tag>] in the subject): data for that
+  // project's inbox, never a turn. Sara says on the headers alone whether a project takes it.
+  const fb = feedbackTo(h, her(), subject);
+  if (fb) return feedback(uid, h, hd, msgId, from[0], fb, subject, skip);
   if (!toHer(h, her())) return skip('not-to-her');
   const auth = readAuth(h, addr);
-  const subject = decodeWords(h.get('subject') ?? '').replace(/[\r\n]+/g, ' ').trim();
   const who = await sara.bridgeWho({ bridge: BRIDGE, chatId: addr, fromId: addr, auth: { headers: auth }, subject: baseSubject(subject) }).catch((err) => ({ who: 'none', reason: err.message }));
   if (who.who === 'none') {
     // Sara counted it (a stranger, a failed check); a failed check on his address gets her daily notice.
@@ -379,6 +383,36 @@ async function handle(uid) {
   await finish(uid);
 }
 
+/** T209 B: one mail for a project's feedback inbox. */
+const FEEDBACK_FILE_MAX = 10 * 1024 * 1024;
+const FEEDBACK_FILES_MAX = 20 * 1024 * 1024;
+async function feedback(uid, h, hd, msgId, sender, to, subject, skip) {
+  const addr = sender.address;
+  // Through the SDK's own calls (the shared sara-plugin.mjs stays as it is): bridge.who and bridge.inbound
+  // with `feedback`, which Sara hands to the project's inbox instead of a chat.
+  const ok = await sara.bridgeWho({ bridge: BRIDGE, chatId: addr, fromId: addr, feedback: { phase: 'check', to, subject } }).catch(() => ({ take: false }));
+  if (!ok?.take) return skip(ok?.reason === 'rate' ? 'rate' : 'not-to-her');
+  if ((hd.size ?? 0) > MAX_MAIL) return skip('size');
+  const full = await imap.full(uid);
+  if (!full?.body) return skip('other');
+  const body = readBody(parseMime(full.body));
+  if (body.encrypted && !body.text) return skip('encrypted');
+  const text = capText([body.text, ...body.forwarded].filter(Boolean).join('\n\n-----\n\n')).text;
+  // Up to 5 files, 10 MB each and 20 MB in all (what Sara keeps); larger ones are left out here.
+  let total = 0;
+  const files = body.files.filter((f) => f.data.length <= FEEDBACK_FILE_MAX && (total += f.data.length) <= FEEDBACK_FILES_MAX).slice(0, 5);
+  const r = await sara.sendFile({ bridge: BRIDGE, chatId: addr, from: (sender.name || addr).slice(0, 60), text, files, feedback: { phase: 'add', to, subject, name: sender.name ?? '', messageId: msgId, auth: { headers: readAuth(h, addr) } } }).catch((err) => ({ ok: false, reason: String(err?.message ?? err) }));
+  if (!r?.ok) sara.log(`a feedback mail wasn't taken: ${String(r?.reason ?? '').slice(0, 200)}`, 'warn');
+  if (r?.ok && r.ack) {
+    const rec = mailRecord(h, msgId, addr, sender.name, subject, msgId, '');
+    st.mails[msgId] = rec;
+    index.set(msgId, msgId);
+    queueMail(addr, { text: r.ack, replyTo: msgId, ctx: rec, ack: true });
+  }
+  st.seen.push(msgId);
+  await finish(uid);
+}
+
 function mailRecord(h, msgId, addr, name, subject, thread, fresh) {
   return { id: msgId, from: addr, name: String(name ?? '').slice(0, 80), subject: subject.slice(0, 200), refs: msgIds(h.get('references')).slice(-10), date: h.get('date') ?? '', thread, fresh: String(fresh ?? '').split('\n').slice(0, 30).join('\n').slice(0, 4000), at: now() };
 }
@@ -405,9 +439,10 @@ function quoteBlock(ctx) {
 }
 
 /** Builds one reply and puts it in the outbox (the caps and "never first" are checked here). */
-function queueMail(to, { text, files = [], replyTo, thread, ctx }) {
+function queueMail(to, { text, files = [], replyTo, thread, ctx, ack = false }) {
   const addr = String(to).toLowerCase();
-  if (!st.heard.includes(addr)) {
+  // ack: the short thank-you for project feedback the owner turned on (Sara wrote it; checked senders only).
+  if (!ack && !st.heard.includes(addr)) {
     sara.log(`a mail to ${addr} wasn't sent: she only writes to people whose checked mail she has had`, 'warn');
     return;
   }

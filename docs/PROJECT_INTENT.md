@@ -21,7 +21,7 @@ in the chat with **Looks right** and **Change something**. After Looks right you
 the first step (**Write the first draft** for documents and creative work, **Start building** for the
 rest).
 
-Start or go on with it from the project page (**At a glance**, top card **Shaping what you want**),
+Start or go on with it from the project page (**Plan** tab, card **Shaping what you want** under the brief),
 or ask her in a project chat ("shape this with me"). **Pause** stops the questions; starting again
 goes on where you left off, in the same chat.
 
@@ -35,14 +35,14 @@ The project page links the brief as one page: **Open** (a web page to read or pr
 In a project chat, when you ask for something that seems to go against the brief's **Not doing**, a
 constraint or the goal, she says so in one line and asks: change the brief, or leave it out? She
 checks the words first; only when they match does one small model call decide. Turn it off in
-Settings → Coding projects → **Tell me when a request goes against the brief**.
+Settings → Project defaults → **Tell me when a request goes against the brief**.
 
 ## Restate before big work
 
 Before a big request in a project chat she first shows a card: what she understood, what she will do
 and what she won't. While it waits she only reads, she changes nothing. **Yes, go ahead** sends your
 OK; **Not quite** puts "Not quite:" in the message box for you to finish. What counts as big is in
-Settings → Coding projects → **Restate before big work** (requests of 25, 60 or 120 words or more, or
+Settings → Project defaults → **Restate before big work** (requests of 25, 60 or 120 words or more, or
 a build request with several parts; Off turns it off). Default: 60 words.
 
 ## Assumptions, open questions, decisions, glossary
@@ -56,7 +56,7 @@ a build request with several parts; Off turns it off). Default: 60 words.
   now"), a card offers to add it with **Add** or **No**. The project page lists recent decisions and
   links each one caught in chat back to that chat.
 - **Glossary**: when she keeps using a word the glossary doesn't have, a card asks what it means.
-  Nothing goes in until you press Add. Turn both off in Settings → Coding projects → **Catch
+  Nothing goes in until you press Add. Turn both off in Settings → Project defaults → **Catch
   decisions and new words in chat**.
 
 ## Vision check-in
@@ -66,14 +66,14 @@ after a release of the project's workspace, or every week, two weeks or month wi
 brief, she checks in: here is what changed in the brief, is it still what you want? **Still what I
 want** records the check-in; **Adjust** opens the brief to change. The project page shows it (or
 **Check in now**), the Today tile lists projects due one, and she brings it up in the project's chat
-at a natural moment. Settings → Coding projects → **Vision check-in**.
+at a natural moment. Settings → Project defaults → **Vision check-in**.
 
 ## Brainstorm to brief
 
 After a voice call in a project chat she reads what you said and offers lines for the brief (goal,
 must have, not doing, questions, decisions…) as a card to **Add** or say **No** to. The project page
 has **From a brainstorm**: pick any chat of the project and press **Suggest from this chat**. Needs a
-few lines from you first; one small model call each time. Settings → Coding projects → **Turn
+few lines from you first; one small model call each time. Settings → Project defaults → **Turn
 project calls into brief suggestions**.
 
 ## In chat

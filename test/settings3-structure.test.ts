@@ -44,7 +44,7 @@ function open(id: string) {
 
 test('S2: the 14 merged pages open their host with every section of it, the rail marks the host, the old id is remembered', () => {
   const merged = heads.filter((h) => h.host);
-  assert.equal(merged.length, 14); // T207 B ab-shipping (under Coding projects); V2.6 adds you-upkeep (under My details); V5.1 dh-timeline (under Reports)
+  assert.equal(merged.length, 13); // T209 C: ab-shipping is its own page again (T207 B had it under Coding projects); V2.6 adds you-upkeep (under My details); V5.1 dh-timeline (under Reports)
   for (const m of merged) {
     const r = open(m.page);
     const parts = heads.filter((h) => h.host === m.host).map((h) => h.page);
@@ -73,14 +73,16 @@ test('S2: every tile page opens on its own with Apps and services marked; co-ser
 
 test('S2: names, aliases and translations of the new structure', () => {
   const nav = web('settings-nav.js');
-  // Coding is a sub-heading inside Skills & tools (owner decision 1), the first group is named after her (2).
-  assert.match(nav, /const SETTINGS_SUB = \{ 'ab-projects': 'Coding' \};/);
+  // SETTINGS3 had Coding as a sub-heading inside Skills & tools (owner decision 1); T209 C made it the Projects &
+  // building group, so no sub-heading is left. The first group is named after her (2).
+  assert.match(nav, /const SETTINGS_SUB = \{\};/);
+  assert.match(nav, /\{ name: 'Projects & building', icon:/);
   assert.match(nav, /\{ name: 'Sara', icon:/);
   // Renamed hosts keep their old names as search words.
   const search = web('settings-search.js');
   for (const [id, old] of [['you-briefing', 'morning briefing'], ['models-providers', 'model providers'], ['dh-data', 'export and import']]) assert.match(search, new RegExp(`'${id}': \\[[^\\]]*'${old}'`), id);
   for (const l of ['es', 'fr', 'de', 'pt-BR', 'it']) {
     const d = JSON.parse(web(`i18n/${l}.json`)) as Record<string, string>;
-    for (const k of ['Models & usage', 'Skills & tools', 'Privacy & system', 'Apps and services', 'Briefing and reminders', 'Providers and plans', 'Move in and export', '{old} is gone: its pages are now in {groups}.']) assert.ok(d[k] && d[k] !== k, `${l}: ${k}`);
+    for (const k of ['Models & usage', 'Skills & tools', 'Projects & building', 'Project defaults', 'Code safety checks', 'Privacy & system', 'Apps and services', 'Briefing and reminders', 'Providers and plans', 'Move in and export', '{old} is gone: its pages are now in {groups}.']) assert.ok(d[k] && d[k] !== k, `${l}: ${k}`);
   }
 });

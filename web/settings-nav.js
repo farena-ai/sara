@@ -42,7 +42,7 @@ export const settingsPages = () =>
 
 // Settings groups (UI cleanup): real headers with an icon, opened and closed by a click; only the
 // group of the page on screen is open at first, and the choice is remembered on this device.
-// SETTINGS3 (docs/design/SETTINGS3.md): 6 groups + Household, a two-level rail (the group of the page on
+// SETTINGS3 (docs/design/SETTINGS3.md): 6 groups + Household (T209 C: 7, with Projects & building), a two-level rail (the group of the page on
 // screen shows its pages), 51 entries instead of 82. Page ids never change; a page's group is its
 // data-group in index.html. A merged page (data-host) is a section of its host and has no entry of its
 // own; a tile page (data-tile) is reached from Apps and services (co-services). The first group is named
@@ -53,6 +53,8 @@ const SETTINGS_GROUPS = [
   { name: 'Models & usage', icon: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4' },
   { name: 'Connections', icon: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1' },
   { name: 'Skills & tools', icon: 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z' },
+  // T209 C: the project and coding pages in one group (they were a Coding sub-heading of Skills & tools).
+  { name: 'Projects & building', icon: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z' },
   { name: 'Privacy & system', icon: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4' },
   { name: 'Household', icon: 'M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6' },
 ];
@@ -89,13 +91,14 @@ const SETTINGS_ORDER = [
   'ab-mail', 'ab-google', 'ab-home', 'ab-github', 'co-spotify', 'co-tailscale', 'co-todoist', 'co-notion', 'co-obsidian', 'co-linear', 'ab-search', 'ab-data', 'co-apps', 'co-agents', 'co-hooks',
   'dh-devices', 'co-phone', 'co-shortcuts', 'desktop-app', 'co-computer',
   'ab-store', 'ab-skills', 'ab-plugins', 'ab-mcp', 'ab-tools', 'ab-library', 'ab-recipes',
-  'ab-projects', 'ab-shipping', 'ab-precise', 'ab-persist', 'ab-ssh',
+  // T209 C: Projects & building, the most used first (Project defaults and Code safety checks were sections of Coding projects).
+  'pj-defaults', 'ab-projects', 'ab-precise', 'pj-safety', 'ab-persist', 'ab-shipping', 'ab-ssh',
   'dh-safety', 'dh-privacy', 'dh-backups', 'dh-data', 'her-import', 'dh-movein', 'dh-health', 'dh-quality', 'dh-recovery', 'dh-operations', 'dh-updates', 'dh-reports', 'dh-timeline',
   'household', 'dh-policy', 'dh-audit', 'dh-retention', 'dh-trust', 'dh-usage-report', 'dh-shares', 'account',
 ];
-// A small heading inside a group, before the first of these pages (owner decision: Coding is a
-// sub-heading of Skills & tools, not a group).
-const SETTINGS_SUB = { 'ab-projects': 'Coding' };
+// A small heading inside a group, before the first of these pages. SETTINGS3 had Coding as a sub-heading
+// of Skills & tools; T209 C made it the Projects & building group, so none is needed now.
+const SETTINGS_SUB = {};
 const NS_SVG = 'http://www.w3.org/2000/svg';
 function lineIcon(d, cls = '') {
   const s = document.createElementNS(NS_SVG, 'svg');

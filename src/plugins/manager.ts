@@ -1499,6 +1499,8 @@ export class PluginManager {
       // Phase 117 part B: who is this sender? Asked by the email plugin from the headers alone, so a
       // stranger's body is never downloaded and never reaches a model.
       case 'bridge.who':
+        // T209 B: with `feedback`, the email add-on asks whether a project's feedback address takes this mail.
+        if (msg.feedback && typeof msg.feedback === 'object') return this.#feedbackMail(a, run, { ...(msg.feedback as Record<string, unknown>), type: msg.type, phase: 'check', from: msg.chatId }, deny);
         return this.#bridgeWho(a, run, msg, deny);
       // Phase 117 (P1): the socket broker (src/plugins/net.ts logs its own refusals).
       case 'net.open':
@@ -1822,6 +1824,8 @@ export class PluginManager {
   }
 
   async #bridgeInbound(a: Attached, run: Running, msg: InMessage, deny: (why: string) => never): Promise<Record<string, unknown>> {
+    // T209 B: a project feedback mail (the email add-on's sendFile with `feedback`) goes to the project's inbox, never to a chat.
+    if (msg.feedback && typeof msg.feedback === 'object') return this.#feedbackMail(a, run, { ...(msg.feedback as Record<string, unknown>), type: msg.type, phase: 'add', from: msg.chatId, text: msg.text, files: msg.files }, deny);
     const bridge = String(msg.bridge ?? run.manifest.permissions.bridges[0] ?? '');
     if (!run.manifest.permissions.bridges.includes(bridge)) return deny(`it doesn't provide the bridge "${cut(bridge, 30)}"`);
     const chatId = String(msg.chatId ?? '').trim();
@@ -2415,6 +2419,41 @@ export class PluginManager {
     this.store.kvSet(run.row.id, a.id, key, day);
     void import('../bridges/commands.ts').then(({ ownerLanguage, say }) => run.proc.send({ v: 1, type: 'bridge.send', bridge, chatId, text: say(a.app, ownerLanguage(a.app), UNALIGNED_LINE) }));
     this.#changed();
+  }
+
+  /**
+   * T209 B (src/project-feedback-mail.ts): a mail to a project's feedback address, through the SDK's
+   * own calls so the shared sara-plugin.mjs stays the same. `bridge.who` with `feedback: {to, subject}`
+   * on the headers alone → {take, reason?}; then `bridge.inbound` (the SDK's sendFile) with `feedback:
+   * {to, subject, name, messageId, auth}`, the text and the files sent first as bridge.file → {ok, item,
+   * ack?}. Only an email bridge may ask.
+   * The mail is stored as data in the project's feedback inbox; it never starts a turn.
+   */
+  async #feedbackMail(a: Attached, run: Running, msg: InMessage, deny: (why: string) => never): Promise<Record<string, unknown>> {
+    if (!run.manifest.permissions.bridges.includes('email')) return deny('only an email bridge can hand in feedback mail');
+    const m = await import('../project-feedback-mail.ts');
+    const to = (Array.isArray(msg.to) ? msg.to : []).slice(0, 20).map((x) => String(x ?? '').trim().toLowerCase()).filter((x) => x.length > 2 && x.length <= 200);
+    const subject = cut(String(msg.subject ?? '').replace(/\s+/g, ' '), 300);
+    const from = String(msg.from ?? '').trim().toLowerCase();
+    if (!/^[^\s@<>]{1,64}@[^\s@<>]{1,200}$/.test(from)) return deny('a feedback mail without a sender');
+    if (msg.phase === 'check') return m.checkMail(a.app, { to, subject, from });
+    if (msg.phase !== 'add') return deny('a feedback mail without a phase');
+    const ids = Array.isArray(msg.files) ? msg.files.slice(0, 5).map((f) => String((f as { fileId?: unknown } | null)?.fileId ?? '')).filter(Boolean) : [];
+    const files: { name: string; mime: string; data: Buffer }[] = [];
+    for (const fid of ids) {
+      const f = run.inFiles?.get(fid);
+      run.inFiles?.delete(fid);
+      if (f?.done && f.chatId.toLowerCase() === from) files.push({ name: f.name, mime: f.mime, data: Buffer.concat(f.parts) });
+    }
+    const auth = pickAuth(msg.auth, this.companionSettings(a.id)[run.row.id]?.bridge?.authserv);
+    try {
+      const r = m.addMailFeedback(a.app, { to, subject, from, name: cut(String(msg.name ?? ''), 80), text: String(msg.text ?? '').slice(0, 20_000), ...(typeof msg.messageId === 'string' ? { messageId: msg.messageId } : {}), aligned: auth?.result === 'aligned', files });
+      this.store.log(run.row.id, a.id, 'call', `feedback.mail: project ${r.item.projectId} item ${r.item.id}${r.files ? ` (${r.files} files)` : ''}`);
+      // Not `id`: the channel's reply uses that for the call it answers.
+      return { ok: true, item: r.item.id, ...(r.ack ? { ack: r.ack } : {}) };
+    } catch (err) {
+      return { ok: false, reason: cut((err as Error).message, 200) };
+    }
   }
 
   /**

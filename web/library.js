@@ -17,6 +17,7 @@ import { showDocStudio } from './doc-studio.js';
 import { handleIt } from './handle-it.js';
 import { contentsItem } from './lib-contents.js';
 import { diagramBlock, drawDiagrams, mermaidBlocks } from './diagrams.js';
+import { showLibSection } from './lib-sections.js';
 
 /** T207 item 8: the diagrams already drawn for the open document. */
 const drawnCodes = new Set();
@@ -361,8 +362,7 @@ async function openDoc(id, { quiet = false, page = 0 } = {}) {
   }
   const d = r.doc;
   current = id;
-  $('#lib-home').hidden = true;
-  $('#lib-doc').hidden = false;
+  showLibSection('lib-doc');
   $('#lib-doc-name').textContent = `${KIND_ICON[d.kind] ?? '📄'} ${d.name}`;
   $('#lib-doc-about').textContent = [d.title && d.title !== d.name ? d.title : '', d.summary ?? ''].filter(Boolean).join(' · ');
   $('#lib-doc-state').textContent = `${statusText(d, { withJob: false })}${d.keep ? '' : ` · ${t('shared in one chat only')}`}`;

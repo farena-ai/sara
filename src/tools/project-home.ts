@@ -6,6 +6,7 @@ import type { AppContext } from '../chat.ts';
 import { devLog, devLogText } from '../dev-log.ts';
 import { codingProjects, projectById, projectHome, projectHomeText, setNextStep } from '../project-home.ts';
 import { copyFromProject, copyText } from '../project-copy.ts';
+import { isProjectTab, PROJECT_TAB_HOLDS, PROJECT_TABS, projectPageLink, tabFor } from '../project-page.ts';
 import { str, ToolError, type Tool } from './types.ts';
 
 export const PROJECT_HOME_TOOLS = ['project_home', 'dev_log', 'project_from_mine'] as const;
@@ -29,25 +30,36 @@ export function findProject(app: AppContext, raw: unknown, conversationId?: stri
   throw new ToolError(`Which project? Coding projects: ${codingProjects(app).map((x) => x.name).join(', ') || 'none (a project needs a workspace)'}.`);
 }
 
+/** T209 E: the link to a project's page at a tab (asked by name, or found from what the owner looks for). */
+export function projectLinkText(id: number, name: string, tab: unknown, about: unknown): string {
+  const asked = String(tab ?? '').trim().toLowerCase();
+  const found = isProjectTab(asked) ? asked : tabFor(String(about ?? ''));
+  if (!found) return `${name}'s page: ${projectPageLink(id)} (it opens on the tab used last). Tabs: ${PROJECT_TABS.map((x) => `${x} (${PROJECT_TAB_HOLDS[x]})`).join('; ')}.`;
+  const note = found === 'write' ? ' Only document projects have Write; others open on Overview.' : found === 'build' || found === 'ship' ? ' Document projects have Write instead and open on Overview.' : '';
+  return `${name}'s ${found} tab: ${projectPageLink(id, found)}. It holds: ${PROJECT_TAB_HOLDS[found]}.${note}`;
+}
+
 export function createProjectHomeTools(app: () => AppContext): Tool[] {
   const home: Tool = {
     defaultPermission: 'auto',
     changes: true,
     spec: {
       name: 'project_home',
-      description: 'A coding project\'s home: status, open to-dos (its board cards), latest checks and tests, branches and recent commits, what is running, and the next step. Actions: show (default), set_next (store your suggested next step; the owner sees and can edit it), list (the coding projects). Project: a name or id; default the project of this chat.',
+      description: 'A coding project\'s home: status, open to-dos (its board cards), latest checks and tests, branches and recent commits, what is running, and the next step. Actions: show (default), set_next (store your suggested next step; the owner sees and can edit it), list (the coding projects), link (a link that opens a project\'s page at a tab: overview, plan, build, write, ship, people, chats, map, workspace; give tab, or about = what the owner looks for, like "budget" or "secrets"). Project: a name or id; default the project of this chat.',
       parameters: {
         type: 'object',
         properties: {
-          action: { type: 'string', enum: ['show', 'set_next', 'list'] },
+          action: { type: 'string', enum: ['show', 'set_next', 'list', 'link'] },
           project: { type: 'string', description: 'Project name or id (default: this chat\'s project)' },
           next: { type: 'string', description: 'set_next: the one next step, in a short sentence (empty clears it)' },
+          tab: { type: 'string', enum: [...PROJECT_TABS], description: 'link: the tab to open' },
+          about: { type: 'string', description: 'link: what the owner wants to find on the page (budget, secrets, share, deploy...), when no tab is given' },
         },
         additionalProperties: false,
       },
     },
     isAvailable: () => codingProjects(app()).length > 0,
-    summarize: (a) => (a.action === 'set_next' ? `next step: ${String(a.next ?? '').slice(0, 80)}` : 'project home'),
+    summarize: (a) => (a.action === 'set_next' ? `next step: ${String(a.next ?? '').slice(0, 80)}` : a.action === 'link' ? 'project page link' : 'project home'),
     async run(args, ctx) {
       const a = app();
       const action = String(args.action ?? 'show');
@@ -56,6 +68,7 @@ export function createProjectHomeTools(app: () => AppContext): Tool[] {
         return list.length ? `Coding projects:\n${list.map((p) => `- #${p.id} ${JSON.stringify(p.name)} (workspace ${p.workspace})`).join('\n')}` : 'There are no coding projects yet (a project needs a workspace).';
       }
       const p = findProject(a, args.project, ctx.conversationId);
+      if (action === 'link') return projectLinkText(p.id, p.name, args.tab, args.about);
       if (action === 'set_next') {
         const n = setNextStep(a, p.id, str(args, 'next', false), 'sara');
         return n ? `Saved the next step of ${p.name}: ${JSON.stringify(n.text)}. The owner sees it on the project home and can change it.` : `Cleared the next step of ${p.name}.`;

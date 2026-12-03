@@ -5,6 +5,7 @@
 // nothing here fetches a page or calls a model itself.
 import { parse, toDom } from './markdown.js';
 import { locale, serverText, t } from './naming.js';
+import { showLibSection } from './lib-sections.js';
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 2000;
@@ -78,9 +79,7 @@ function stopPolling() {
 
 /** Opens What she has learned inside the Library window (optionally one topic). */
 export async function openLearned(id = null) {
-  $('#lib-home').hidden = true;
-  $('#lib-doc').hidden = true;
-  $('#lib-topics').hidden = false;
+  showLibSection('lib-topics');
   topicId = id;
   await render();
 }

@@ -4,6 +4,7 @@
 // a how-to-cancel link), net worth from typed balances, categories the person edits. Tracking only:
 // she never logs in to a bank, pays, transfers or cancels anything.
 import { t } from './naming.js';
+import { friendlyFile } from './file-pick.js';
 import { handleIt } from './handle-it.js';
 import { initPurchases, loadPurchases } from './purchases.js';
 import { initTrim, loadTrim, markUnused } from './trim.js';
@@ -50,6 +51,7 @@ export function initMoney(c) {
   ctx = c;
   initPurchases(c);
   initTrim(c);
+  friendlyFile($('#mn-file'), t);
   $('#mn-import-go')?.addEventListener('click', () => void importNow());
   $('#mn-prev')?.addEventListener('click', () => void shiftMonth(-1));
   $('#mn-next')?.addEventListener('click', () => void shiftMonth(1));
@@ -93,6 +95,7 @@ async function importNow(mapping) {
     $('#mn-map').hidden = true;
     pending = null;
     $('#mn-file').value = '';
+    $('#mn-file').dispatchEvent(new Event('change'));
     say(t('{file}: {added} new, {dup} already here.', { file: r.file, added: r.added, dup: r.duplicates }));
     await loadMoney();
   } catch (err) {

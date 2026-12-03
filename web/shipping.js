@@ -1,6 +1,6 @@
 // T207 B: shipping a coding project (src/shipping/*.ts, /api/shipping). Five panels, each a small
 // render function a project page can show (renderCiPanel, renderPackagesPanel, renderReleasePanel,
-// renderDeployPanel, renderUptimePanel), the Settings → Skills & tools → Shipping page that shows
+// renderDeployPanel, renderUptimePanel), the Settings → Projects & building → Shipping code page that shows
 // them for a picked project, and the chat card for a shipping notice (shipNotice). Anything that
 // acts outside her own data waits for the owner's OK: the card in the project's Shipping chat, and
 // Allow / Deny right here. Everything the server sends is set as text, never as markup.
@@ -424,7 +424,7 @@ function targetForm(box, ws, servers, t0, done) {
   const rollback = input(t0?.rollback ?? '', { placeholder: 'cd /srv/app && git checkout HEAD~1 && systemctl restart app' });
   f.append(
     field(t('Name'), name),
-    field(t('Server'), server, t('One of your servers from Settings → Skills & tools → Servers over SSH. She signs in there with her own key.')),
+    field(t('Server'), server, t('One of your servers from Settings → Projects & building → Servers over SSH. She signs in there with her own key.')),
     field(t('Commands, one per line'), commands, t('Run in order on the server. She stops at the first one that fails.')),
     field(t('Health check address'), health, t('After the commands she opens this address. If it doesn’t answer, the deploy counts as failed.')),
     field(t('Rollback command'), rollback, t('What undoes a deploy. The Roll back button runs it, after your OK.')),
@@ -456,7 +456,7 @@ export async function renderDeployPanel(box, ws) {
     return say(c, err.message, true);
   }
   const redraw = () => void renderDeployPanel(box, ws);
-  if (!servers.length) c.append(el('p', 'muted small', t('Add a server first: Settings → Skills & tools → Servers over SSH.')));
+  if (!servers.length) c.append(el('p', 'muted small', t('Add a server first: Settings → Projects & building → Servers over SSH.')));
   const list = el('ul', 'ship-list');
   for (const tg of view.targets) {
     const li = el('li', 'ship-item');
@@ -598,7 +598,7 @@ export async function renderUptimePanel(box, ws = null) {
 
 let picked = '';
 
-/** Settings → Skills & tools → Shipping opened: the project list, then the five panels for the picked one. */
+/** Settings → Projects & building → Shipping code opened: the project list, then the five panels for the picked one. */
 export async function loadShippingSettings() {
   const pick = $('#ship-project');
   const panels = $('#ship-panels');

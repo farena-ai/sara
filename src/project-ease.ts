@@ -1,5 +1,5 @@
 // T208 F (owner, 2026-12-03): ease for every project (docs/PROJECT_EASE.md).
-//   48  Simple or expert view per project (a default in Settings → Coding projects).
+//   48  Simple or expert view per project (a default in Settings → Project defaults).
 //   49  What she is doing now: the current step (work plan, jobs, team runs), a rough time left from
 //       history, and what she waits on from the owner. The page follows the existing live events.
 //   50  A budget per project (hours, dollars, tokens; per week, month or in total): spend summed over
@@ -18,7 +18,7 @@ import type { AppContext, TurnHooks } from './chat.ts';
 import { budgetCheck, type Budget, type ModelCallPlan } from './budget.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 import { localDay } from './family.ts';
-import { en, enf } from './i18n.ts';
+import { en, enf, toLang, type Lang } from './i18n.ts';
 import { dayStartUtc, type Project } from './planner.ts';
 import { briefHistory, briefStats, getBrief, type ProjectBrief } from './project-brief.ts';
 import { nextStepOf, projectById, projectCards, projectConversations } from './project-home.ts';
@@ -26,6 +26,7 @@ import { weekOf } from './project-time.ts';
 import type { Billing } from './usage.ts';
 import { addNextSource, type NextItem } from './whats-next.ts';
 import { timeStoreOf } from './work/time.ts';
+import { savedLevel } from './ui-level.ts';
 import { workPlanOf } from './work-plan.ts';
 
 // ---------------------------------------------------------------- the tables (the whole group)
@@ -86,7 +87,7 @@ export function easeProject(app: AppContext, id: number): Project {
   return p;
 }
 
-// ---------------------------------------------------------------- defaults (Settings → Coding projects)
+// ---------------------------------------------------------------- defaults (Settings → Project defaults)
 
 export type ViewMode = 'simple' | 'expert';
 export type AtLimit = 'ask' | 'stop';
@@ -95,33 +96,56 @@ export interface EaseDefaults {
   view: ViewMode;
   /** 50: what she does when a project's budget is used up, unless the project says otherwise. */
   atLimit: AtLimit;
+  /** T209 B: the language of weekly reports (English unless the owner picks another; a project may pick its own). */
+  reportLang: Lang;
 }
-export const EASE_DEFAULTS: EaseDefaults = { view: 'expert', atLimit: 'ask' };
+export const EASE_DEFAULTS: EaseDefaults = { view: 'expert', atLimit: 'ask', reportLang: 'en' };
 const prefsFile = (app: Pick<AppContext, 'dataDir'>) => join(app.dataDir, 'project-ease.json');
 
-export function easeDefaults(app: Pick<AppContext, 'dataDir'>): EaseDefaults {
-  let s: Partial<EaseDefaults> = {};
+function savedDefaults(app: Pick<AppContext, 'dataDir'>): Partial<EaseDefaults> {
   try {
-    if (existsSync(prefsFile(app))) s = JSON.parse(readFileSync(prefsFile(app), 'utf8')) as Partial<EaseDefaults>;
+    if (existsSync(prefsFile(app))) return JSON.parse(readFileSync(prefsFile(app), 'utf8')) as Partial<EaseDefaults>;
   } catch {
-    s = {};
+    /* a damaged file: the defaults */
   }
-  return { view: s.view === 'simple' ? 'simple' : 'expert', atLimit: s.atLimit === 'stop' ? 'stop' : 'ask' };
+  return {};
 }
-export function saveEaseDefaults(app: Pick<AppContext, 'dataDir'>, patch: Record<string, unknown>): EaseDefaults {
-  const cur = easeDefaults(app);
+/**
+ * T209 D: a project with no view of its own follows the app-wide Simple or Expert (src/ui-level.ts) unless
+ * the owner picked a view for every project in Settings → Coding projects. Before the app-wide level is
+ * decided (the owner's first visit decides it) projects keep the old default, Expert.
+ */
+export function viewFollowsApp(app: Pick<AppContext, 'dataDir'>): boolean {
+  const v = savedDefaults(app).view;
+  return v !== 'simple' && v !== 'expert';
+}
+export function easeDefaults(app: Pick<AppContext, 'dataDir'> & Partial<Pick<AppContext, 'settings'>>): EaseDefaults {
+  const s = savedDefaults(app);
+  const appLevel = app.settings ? savedLevel(app as Pick<AppContext, 'settings'>) : null;
+  const view: ViewMode = s.view === 'simple' || s.view === 'expert' ? s.view : (appLevel ?? 'expert');
+  return { view, atLimit: s.atLimit === 'stop' ? 'stop' : 'ask', reportLang: toLang(s.reportLang) ?? 'en' };
+}
+/** `view: 'app'` goes back to following the app-wide Simple or Expert. */
+export function saveEaseDefaults(app: Pick<AppContext, 'dataDir'> & Partial<Pick<AppContext, 'settings'>>, patch: Record<string, unknown>): EaseDefaults {
+  const cur: Partial<EaseDefaults> = { ...savedDefaults(app) };
   if (patch.view !== undefined) {
-    if (patch.view !== 'simple' && patch.view !== 'expert') throw new EaseError(en('Pick simple or expert.'));
-    cur.view = patch.view;
+    if (patch.view === 'app') delete cur.view;
+    else if (patch.view !== 'simple' && patch.view !== 'expert') throw new EaseError(en('Pick simple or expert.'));
+    else cur.view = patch.view;
   }
   if (patch.atLimit !== undefined) {
     if (patch.atLimit !== 'ask' && patch.atLimit !== 'stop') throw new EaseError(en('Pick ask or stop.'));
     cur.atLimit = patch.atLimit;
   }
+  if (patch.reportLang !== undefined) {
+    const l = toLang(patch.reportLang);
+    if (!l || l !== patch.reportLang) throw new EaseError(en('Pick one of the app’s languages.'));
+    cur.reportLang = l;
+  }
   const tmp = `${prefsFile(app)}.tmp`;
-  writeFileSync(tmp, JSON.stringify(cur, null, 1));
+  writeFileSync(tmp, JSON.stringify({ ...(cur.view ? { view: cur.view } : {}), atLimit: cur.atLimit === 'stop' ? 'stop' : 'ask', ...(cur.reportLang ? { reportLang: toLang(cur.reportLang) ?? 'en' } : {}) }, null, 1));
   renameSync(tmp, prefsFile(app));
-  return cur;
+  return easeDefaults(app);
 }
 
 interface EaseRow {

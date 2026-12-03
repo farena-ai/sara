@@ -3,6 +3,7 @@
 // codes, flight status and rebooking options; Add to calendar and Packing list run only on a tap.
 // The flight status source is off until the person picks one (AirLabs needs their own free key).
 import { t } from './naming.js';
+import { emptyState } from './tidy.js';
 
 /** @type {{ api: (path: string, o?: object) => Promise<any>, el: (tag: string, cls?: string, text?: string) => HTMLElement } | null} */
 let ctx = null;
@@ -216,7 +217,7 @@ function render() {
   if (!list) return;
   const trips = data?.trips ?? [];
   if (!trips.length) {
-    list.replaceChildren(el('p', 'muted small', t('No trips yet. When a booking arrives in a connected mailbox (a flight, hotel, rental car, train or event ticket), it shows up here as a trip.')));
+    list.replaceChildren(emptyState({ icon: 'car', text: t('No trips yet. When a booking arrives in a connected mailbox (a flight, hotel, rental car, train or event ticket), it shows up here as a trip.') }));
     return;
   }
   list.replaceChildren(...trips.map(card));

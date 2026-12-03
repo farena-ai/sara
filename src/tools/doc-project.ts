@@ -3,7 +3,7 @@
 // unless one is named. She never replaces the owner's words: her drafts and edits arrive as
 // suggestions (tracked changes) he accepts or rejects. A Google Docs export asks first.
 import type { AppContext } from '../chat.ts';
-import { DocProjectError, docProjectsFor, DOC_STAGES, EXPORTS, PERSONAS } from '../creating/doc-projects.ts';
+import { DocProjectError, docProjectsFor, DOC_STAGES, EXPORTS, GOOGLE_EXPORTS, PERSONAS } from '../creating/doc-projects.ts';
 import { docFormatsFor, FormatError } from '../creating/doc-formats.ts';
 import { writingProjectsFor } from '../creating/writing-projects.ts';
 import { briefProject } from './project-brief.ts';
@@ -26,10 +26,10 @@ export function createDocProjectTools(app: () => AppContext): Tool[] {
   const tool: Tool = {
     defaultPermission: 'auto',
     changes: true,
-    asksFirst: (a) => a.action === 'export' && a.format === 'gdoc',
+    asksFirst: (a) => a.action === 'export' && (GOOGLE_EXPORTS as readonly unknown[]).includes(a.format),
     spec: {
       name: 'doc_project',
-      description: `A document project (a report, proposal, policy… as a Planner project of kind document): sections with stages (${DOC_STAGES.join(' → ')}) that move their board cards, sources cited as [n], versions, review notes and exports. The audience, tone, reading level and template come from the project brief (project_brief). Actions: show; start (outline: report|proposal|memo|plan|plain or format:<id>, or sections: titles); stage (section, stage); draft (section, ask: you draft it from its outline, the style and the sources; it arrives as a suggestion the owner accepts or rejects); suggest (section, text: your new text for the section, as tracked changes); add_source (url | library_id | text, title); claims (sentences no source backs); read_as (persona: ${PERSONAS.join('|')}, custom: who, section?: notes in the margin); version (label); compare (from, to: version ids or "current"); redline (from, to: a Word file with tracked changes); formats; learn_format (library_ids, name: learn sections, boilerplate and tone from past documents); check (problems before an export); export (format: ${EXPORTS.join('|')}; gdoc asks the owner first); slides; spreadsheet (with formulas). Never invent facts: use [TODO] for what is missing.`,
+      description: `A document project (a report, proposal, policy… as a Planner project of kind document): sections with stages (${DOC_STAGES.join(' → ')}) that move their board cards, sources cited as [n], versions, review notes and exports. The audience, tone, reading level and template come from the project brief (project_brief). Actions: show; start (outline: report|proposal|memo|plan|plain or format:<id>, or sections: titles); stage (section, stage); draft (section, ask: you draft it from its outline, the style and the sources; it arrives as a suggestion the owner accepts or rejects); suggest (section, text: your new text for the section, as tracked changes); add_source (url | library_id | text, title); claims (sentences no source backs); read_as (persona: ${PERSONAS.join('|')}, custom: who, section?: notes in the margin); version (label); compare (from, to: version ids or "current"); redline (from, to: a Word file with tracked changes); formats; learn_format (library_ids, name: learn sections, boilerplate and tone from past documents); check (problems before an export); export (format: ${EXPORTS.join('|')}; gdoc, gslides and gsheet make a Google Doc, Slides or Sheet in the owner's Google Drive and ask the owner first); slides; spreadsheet (with formulas). Never invent facts: use [TODO] for what is missing.`,
       parameters: {
         type: 'object',
         properties: {
@@ -58,7 +58,7 @@ export function createDocProjectTools(app: () => AppContext): Tool[] {
         additionalProperties: false,
       },
     },
-    summarize: (a) => (a.action === 'export' && a.format === 'gdoc' ? 'Make a Google Doc from the document' : `document: ${String(a.action)}${a.section ? ` ${String(a.section).slice(0, 40)}` : ''}`),
+    summarize: (a) => (a.action === 'export' && (GOOGLE_EXPORTS as readonly unknown[]).includes(a.format) ? (a.format === 'gslides' ? 'Make Google Slides from the document' : a.format === 'gsheet' ? 'Make a Google Sheet from the document' : 'Make a Google Doc from the document') : `document: ${String(a.action)}${a.section ? ` ${String(a.section).slice(0, 40)}` : ''}`),
     async run(args, ctx) {
       const a = app();
       const d = docProjectsFor(a);
@@ -133,7 +133,7 @@ export function createDocProjectTools(app: () => AppContext): Tool[] {
           }
           case 'export': {
             const r = await d.export(wid, str(args, 'format', false) || 'docx', { force: args.force === true, confirm: true, by: 'her' });
-            return r.url ? `Google Doc made: ${r.url}` : `${r.name} made${r.template ? ` in the template ${r.template}` : ''}. It is in the Library.${r.issues.length ? ` Notes: ${r.issues.map((i) => `${i.kind} (${i.where})`).join(', ')}.` : ''}`;
+            return r.url ? `${r.google === 'gslides' ? 'Google Slides' : r.google === 'gsheet' ? 'Google Sheet' : 'Google Doc'} made: ${r.url}` : `${r.name} made${r.template ? ` in the template ${r.template}` : ''}. It is in the Library.${r.issues.length ? ` Notes: ${r.issues.map((i) => `${i.kind} (${i.where})`).join(', ')}.` : ''}`;
           }
           case 'slides': {
             const r = d.deck(wid);

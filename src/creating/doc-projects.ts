@@ -47,7 +47,15 @@ export const CITE_STYLES = ['footnotes', 'inline'] as const;
 export type CiteStyle = (typeof CITE_STYLES)[number];
 export const PERSONAS = ['boss', 'client', 'legal', 'first-time', 'custom'] as const;
 export type Persona = (typeof PERSONAS)[number];
-export const EXPORTS = ['docx', 'pdf', 'md', 'html', 'pptx', 'gdoc'] as const;
+export const EXPORTS = ['docx', 'pdf', 'md', 'html', 'pptx', 'gdoc', 'gslides', 'gsheet'] as const;
+/** T209 B: the Google kinds an export can become in the owner's Drive (Word, PowerPoint, Excel, converted). */
+export const GOOGLE_EXPORTS = ['gdoc', 'gslides', 'gsheet'] as const;
+export type GoogleExport = (typeof GOOGLE_EXPORTS)[number];
+const GOOGLE_TARGET: Record<GoogleExport, { mime: string; to: string; url: (id: string) => string }> = {
+  gdoc: { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', to: 'application/vnd.google-apps.document', url: (id) => `https://docs.google.com/document/d/${id}/edit` },
+  gslides: { mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', to: 'application/vnd.google-apps.presentation', url: (id) => `https://docs.google.com/presentation/d/${id}/edit` },
+  gsheet: { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', to: 'application/vnd.google-apps.spreadsheet', url: (id) => `https://docs.google.com/spreadsheets/d/${id}/edit` },
+};
 export type ExportFormat = (typeof EXPORTS)[number];
 export const DOC_LIMITS = { sources: 40, sourceChars: 60_000, versions: 60, proposals: 30, personaNotes: 6, personaSections: 8, sectionChars: 12_000, draftTokens: 2400 } as const;
 
@@ -83,8 +91,17 @@ export class DocProjectError extends Error {
 /** Seams for tests: the page fetcher (links as sources) and the Google account (Google Docs export). */
 export const docProjectDeps: { fetch?: (url: string, signal: AbortSignal) => Promise<FetchedPage | 'aborted'>; google?: (app: AppContext) => GoogleLike | undefined } = {};
 export interface GoogleLike {
-  status(): { connected: boolean; docs: boolean };
+  status(): { connected: boolean; docs: boolean; drive?: boolean };
   api(url: string, init?: { method?: string; body?: unknown; signal?: AbortSignal }): Promise<unknown>;
+  /** T209 B: a file into Drive, converted (src/google.ts GoogleAccount.upload). */
+  upload?(o: { name: string; data: Buffer; mime: string; convertTo?: string }): Promise<{ id: string; webViewLink?: string }>;
+}
+
+/** T209 B: what the Google buttons can do now (connected, Docs and Sheets allowed, Drive allowed). */
+export function googleState(app: AppContext): { connected: boolean; docs: boolean; drive: boolean } {
+  const g = (docProjectDeps.google ?? ((a: AppContext) => a.google as GoogleLike | undefined))(app);
+  const st = g?.status();
+  return { connected: Boolean(st?.connected), docs: Boolean(st?.connected && st.docs), drive: Boolean(st?.connected && st.docs && st.drive && g?.upload) };
 }
 
 const SCHEMA = defineSchema('doc-projects', 1, (db) => {
@@ -760,14 +777,14 @@ export class DocProjects {
    * `force`. Word uses the company template when one is set. Google Docs writes to the owner's Google
    * account, so it needs his OK (`confirm`) and the Docs permission.
    */
-  async export(writingId: number, format: string, o: { force?: boolean; confirm?: boolean; by?: BriefBy } = {}): Promise<{ madeId?: number; libraryId?: number | null; name: string; url?: string; template?: string; applied?: string[]; issues: DocIssue[] }> {
+  async export(writingId: number, format: string, o: { force?: boolean; confirm?: boolean; by?: BriefBy } = {}): Promise<{ madeId?: number; libraryId?: number | null; name: string; url?: string; google?: GoogleExport; template?: string; applied?: string[]; issues: DocIssue[] }> {
     const p = this.#mustWriting(writingId);
-    if (!(EXPORTS as readonly string[]).includes(format)) throw new DocProjectError(400, en('Pick Word, PDF, Markdown, a web page, slides or Google Docs.'));
+    if (!(EXPORTS as readonly string[]).includes(format)) throw new DocProjectError(400, en('Pick Word, PDF, Markdown, a web page, slides, Google Docs, Google Slides or Google Sheets.'));
     const issues = this.preflight(writingId);
     if (!o.force && issues.some((i) => i.serious)) throw new DocProjectError(422, en('Some things need fixing before the export.'), { issues });
     if (format === 'pptx') return { ...this.deck(writingId), issues };
     const md = this.markdown(writingId);
-    if (format === 'gdoc') return { ...(await this.#toGoogle(p.title, md, o.confirm === true)), issues };
+    if ((GOOGLE_EXPORTS as readonly string[]).includes(format)) return { ...(await this.#toGoogle(writingId, format as GoogleExport, md, o.confirm === true)), issues };
     this.saveVersion(writingId, enf('Exported ({format})', { format }), o.by ?? 'owner');
     try {
       const brand = format === 'docx' ? this.brandTemplate(writingId) : undefined;
@@ -785,12 +802,48 @@ export class DocProjects {
     }
   }
 
-  async #toGoogle(title: string, md: string, confirmed: boolean): Promise<{ name: string; url: string }> {
+  /**
+   * T209 B: a Google Doc, Slides or Sheet in the owner's Google Drive. The Word (company template
+   * included), PowerPoint or Excel export is made here, then uploaded with conversion (Drive
+   * files.create, multipart or resumable). It writes to the owner's Google account, so it needs his
+   * OK first (`confirm`). A sign-in from before 3.79 has no Drive permission: a Google Doc is then
+   * made the old way (its text through the Docs API); Slides and Sheets ask for a new sign-in.
+   */
+  async #toGoogle(writingId: number, kind: GoogleExport, md: string, confirmed: boolean): Promise<{ name: string; url: string; google: GoogleExport }> {
+    const p = this.#mustWriting(writingId);
     const g = (docProjectDeps.google ?? ((a: AppContext) => a.google as GoogleLike | undefined))(this.#app);
     const st = g?.status();
-    if (!g || !st?.connected) throw new DocProjectError(409, en('Connect Google first (Settings → Connections → Google).'));
-    if (!st.docs) throw new DocProjectError(409, en('Allow Docs and Sheets for Google first (Settings → Connections → Google).'));
-    if (!confirmed) throw new DocProjectError(409, en('This makes a new Google Doc in your Google account. OK it first.'), { needsOk: true });
+    if (!g || !st?.connected) throw new DocProjectError(409, en('Connect Google first (Settings → Connections → Google).'), { connect: 'ab-google' });
+    if (!st.docs) throw new DocProjectError(409, en('Allow Docs and Sheets for Google first (Settings → Connections → Google).'), { connect: 'ab-google' });
+    if (!confirmed) throw new DocProjectError(409, kind === 'gslides' ? en('This makes new Google Slides in your Google Drive. OK it first.') : kind === 'gsheet' ? en('This makes a new Google Sheet in your Google Drive. OK it first.') : en('This makes a new Google Doc in your Google account. OK it first.'), { needsOk: true, google: kind });
+    if (!st.drive || !g.upload) {
+      if (kind === 'gdoc') return { ...(await this.#docsApi(p.title, md, g)), google: kind };
+      throw new DocProjectError(409, en('Let her save files to your Google Drive first: sign in to Google again with Docs and Sheets allowed (Settings → Connections → Google).'), { connect: 'ab-google', drive: false });
+    }
+    const t = GOOGLE_TARGET[kind];
+    let data: Buffer;
+    try {
+      if (kind === 'gslides') data = renderDocument(cleanSpec({ format: 'pptx', ...this.#deckSpec(writingId) }), imagesOf(this.#app));
+      else if (kind === 'gsheet') data = renderDocument(cleanSpec({ format: 'xlsx', ...this.#sheetSpec(writingId) }), imagesOf(this.#app));
+      else {
+        const brand = this.brandTemplate(writingId);
+        const spec = cleanSpec({ format: 'docx', title: p.title, content: md, template: 'report' });
+        data = brand ? applyBrandTemplate(renderDocument(spec, imagesOf(this.#app)), brand.bytes).data : renderDocument(spec, imagesOf(this.#app));
+      }
+    } catch (err) {
+      if (err instanceof DocError) throw new DocProjectError(422, err.message);
+      throw err;
+    }
+    const made = await g.upload({ name: p.title, data, mime: t.mime, convertTo: t.to }).catch((err: Error) => {
+      throw new DocProjectError((err as { status?: number }).status === 403 ? 409 : 502, err.message, (err as { status?: number }).status === 403 ? { connect: 'ab-google' } : {});
+    });
+    if (!made?.id || !/^[\w-]{10,200}$/.test(made.id)) throw new DocProjectError(502, en('Google didn’t make the document. Try again.'));
+    if (kind === 'gdoc') this.saveVersion(writingId, enf('Exported ({format})', { format: 'Google Docs' }), 'owner');
+    return { name: p.title, url: made.webViewLink && /^https:\/\/(docs|drive)\.google\.com\//.test(made.webViewLink) ? made.webViewLink : t.url(made.id), google: kind };
+  }
+
+  /** Before 3.79 (no Drive permission): a Google Doc with the text and heading styles, through the Docs API. */
+  async #docsApi(title: string, md: string, g: GoogleLike): Promise<{ name: string; url: string }> {
     // The text, with each heading's range for its style (Google counts in UTF-16 units, like JavaScript).
     let text = '';
     const heads: { start: number; end: number; style: string }[] = [];
@@ -812,6 +865,18 @@ export class DocProjects {
 
   /** A slide deck: a title slide, then one slide per section with its main points (speaker notes: the rest). */
   deck(writingId: number): { madeId: number; libraryId: number | null; name: string; slides: number } {
+    const d = this.#deckSpec(writingId);
+    try {
+      const { made } = makeDocument(this.#app, { format: 'pptx', title: d.title, content: d.content }, { keep: true });
+      return { madeId: made.id, libraryId: made.libraryId, name: made.name, slides: d.slides };
+    } catch (err) {
+      if (err instanceof DocError) throw new DocProjectError(422, err.message);
+      throw err;
+    }
+  }
+
+  /** The deck's Markdown: a title slide, then each section's main points. */
+  #deckSpec(writingId: number): { title: string; content: string; slides: number } {
     const p = this.#mustWriting(writingId);
     const st = this.style(writingId);
     const projectId = this.projectOf(writingId);
@@ -834,13 +899,7 @@ export class DocProjects {
       parts.push(`## ${c.title}`, points.map((x) => `- ${x.replace(/\s+/g, ' ')}`).join('\n'));
       slides++;
     }
-    try {
-      const { made } = makeDocument(this.#app, { format: 'pptx', title: p.title, content: parts.filter(Boolean).join('\n\n') }, { keep: true });
-      return { madeId: made.id, libraryId: made.libraryId, name: made.name, slides };
-    } catch (err) {
-      if (err instanceof DocError) throw new DocProjectError(422, err.message);
-      throw err;
-    }
+    return { title: p.title, content: parts.filter(Boolean).join('\n\n'), slides };
   }
 
   /**
@@ -848,6 +907,18 @@ export class DocProjects {
    * with totals), the project's board (with the share done), and each table in the document.
    */
   sheet(writingId: number): { madeId: number; libraryId: number | null; name: string; sheets: string[] } {
+    const d = this.#sheetSpec(writingId);
+    try {
+      const { made } = makeDocument(this.#app, { format: 'xlsx', ...d }, { keep: true });
+      return { madeId: made.id, libraryId: made.libraryId, name: made.name, sheets: d.sheets.map((s) => s.name) };
+    } catch (err) {
+      if (err instanceof DocError) throw new DocProjectError(422, err.message);
+      throw err;
+    }
+  }
+
+  /** The spreadsheet's sheets (sections, the board, each table) with their formulas. */
+  #sheetSpec(writingId: number): { title: string; content: string; sheets: { name: string; rows: Cell[][] }[] } {
     const p = this.#mustWriting(writingId);
     const secs = this.sections(writingId);
     const w = this.#w();
@@ -879,13 +950,7 @@ export class DocProjects {
       if (b.t !== 'table' || sheets.length >= 12) continue;
       sheets.push({ name: `${this.#tr('Table')} ${sheets.length - 1}`, rows: [b.head, ...b.rows].map((r) => r.map(plain)) });
     }
-    try {
-      const { made } = makeDocument(this.#app, { format: 'xlsx', title: p.title, content: this.markdown(writingId, { cite: 'raw' }), sheets }, { keep: true });
-      return { madeId: made.id, libraryId: made.libraryId, name: made.name, sheets: sheets.map((s) => s.name) };
-    } catch (err) {
-      if (err instanceof DocError) throw new DocProjectError(422, err.message);
-      throw err;
-    }
+    return { title: p.title, content: this.markdown(writingId, { cite: 'raw' }), sheets };
   }
 
   /** Short text for her tool. */

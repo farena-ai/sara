@@ -64,6 +64,9 @@ Mail that was already in her mailbox when you set her up is never answered.
 - **Commands** work in the subject or the first line: `/status`, `/new`, `/stop`, `/btw …`.
 - She sends **one plain-text mail per turn**, no progress mails. A long job gets its answer when it
   ends; the app shows the run live.
+- **Project feedback**: each project can take feedback mail at its own address (`her+p<tag>@…`, or
+  `[p:<tag>]` in the subject). Those mails go to the project's feedback inbox as data, never to a chat.
+  See [PROJECT_FEEDBACK_EMAIL.md](PROJECT_FEEDBACK_EMAIL.md).
 
 ## Who can reach her
 

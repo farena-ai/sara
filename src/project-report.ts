@@ -6,8 +6,9 @@
 // week and reader; the owner can edit the text. Sending goes through an approval card (email to an
 // address, or a copy to the owner's own Telegram or Discord chat to forward); Copy needs nothing.
 import type { AppContext } from './chat.ts';
-import { en } from './i18n.ts';
-import { budgetStatus, EaseError, easeDb, easeProject, updatesChat } from './project-ease.ts';
+import { defineSchema, ensureSchema } from './db-schema.ts';
+import { en, toLang, tr, type Lang } from './i18n.ts';
+import { budgetStatus, EaseError, easeDb, easeDefaults, easeProject, updatesChat } from './project-ease.ts';
 import { briefHistory, getBrief } from './project-brief.ts';
 import { boardOf, nextStepOf, projectDir, readGit, type GitReader } from './project-home.ts';
 import { weekOf } from './project-time.ts';
@@ -30,9 +31,11 @@ export interface Report {
   sentAt: string | null;
   sentVia: string | null;
   sentTo: string | null;
+  /** T209 B: the language it was written in. */
+  lang: Lang;
 }
 type Row = Record<string, string | number | null>;
-const view = (r: Row): Report => ({ id: Number(r.id), projectId: Number(r.project_id), week: String(r.week), reader: String(r.reader) as Reader, text: String(r.text), madeAt: String(r.made_at), sentAt: (r.sent_at as string | null) ?? null, sentVia: (r.sent_via as string | null) ?? null, sentTo: (r.sent_to as string | null) ?? null });
+const view = (r: Row): Report => ({ lang: toLang(r.lang) ?? 'en', id: Number(r.id), projectId: Number(r.project_id), week: String(r.week), reader: String(r.reader) as Reader, text: String(r.text), madeAt: String(r.made_at), sentAt: (r.sent_at as string | null) ?? null, sentVia: (r.sent_via as string | null) ?? null, sentTo: (r.sent_to as string | null) ?? null });
 
 export interface WeekFacts {
   project: string;
@@ -51,7 +54,7 @@ export interface WeekFacts {
   goal: string;
 }
 
-const FIELD_WORDS: Record<string, string> = { kind: 'what it is', goal: 'the goal', audience: 'who it is for', mustHave: 'must have', niceToHave: 'nice to have', notDoing: 'not doing', constraints: 'constraints', 'stack.choice': 'the stack', 'scope.first': 'the first version', 'scope.later': 'later', 'style.tone': 'the tone' };
+const FIELD_WORDS: Record<string, string> = { kind: en('what it is'), goal: en('the goal'), audience: en('who it is for'), mustHave: en('must have'), niceToHave: en('nice to have'), notDoing: en('not doing'), constraints: en('constraints'), 'stack.choice': en('the stack'), 'scope.first': en('the first version'), 'scope.later': en('later'), 'style.tone': en('the tone') };
 
 /** The facts of one week (`week`: its Monday, YYYY-MM-DD; default this week). */
 export async function weekFacts(app: AppContext, projectId: number, week?: string, deps: { git?: GitReader } = {}): Promise<WeekFacts> {
@@ -106,68 +109,119 @@ export async function weekFacts(app: AppContext, projectId: number, week?: strin
   return { project: p.name, from: wk.from, to: wk.to, done, doing, next: next.slice(0, 5), commits, briefChanges, decisions, questions, risks, hours, budget, goal: b.goal };
 }
 
-const list = (xs: string[], max = 12) => xs.slice(0, max).map((x) => `- ${x}`).concat(xs.length > max ? [`- …and ${xs.length - max} more`] : []);
-
-/** The report text for one reader, from the week's facts only. */
-export function reportText(f: WeekFacts, reader: Reader, ownerName = ''): string {
+/**
+ * The report text for one reader, from the week's facts only. T209 B: every heading and label is in
+ * `lang` (the report language; English by default), through the same translation files as the app.
+ * The facts themselves (to-do titles, commits, decisions) stay as they were written.
+ */
+export function reportText(f: WeekFacts, reader: Reader, ownerName = '', lang: Lang = 'en'): string {
+  const w = (text: string, params?: Record<string, unknown>) => tr(text, lang, params);
+  const list = (xs: string[], max = 12) => xs.slice(0, max).map((x) => `- ${x}`).concat(xs.length > max ? [`- ${w(en('…and {n} more'), { n: xs.length - max })}`] : []);
+  const changes = () => f.briefChanges.map((x) => w(x)).join(', ');
+  const budget = f.budget ? budgetWords(f.budget, w) : '';
   const out: string[] = [];
-  const range = `${f.from} to ${f.to}`;
+  const range = { project: f.project, from: f.from, to: f.to };
   if (reader === 'client') {
-    out.push(`${f.project}: progress for the week of ${range}`, '');
-    if (f.goal) out.push(`Where we are heading: ${f.goal}`, '');
-    out.push(f.done.length ? `Finished this week (${f.done.length}):` : 'Nothing was finished this week.', ...list(f.done));
-    if (f.doing.length) out.push('', 'In progress:', ...list(f.doing, 8));
-    if (f.next.length) out.push('', 'Coming next:', ...list(f.next, 5));
-    if (f.briefChanges.length) out.push('', `What changed in the plan: ${f.briefChanges.join(', ')}.`);
-    if (f.decisions.length) out.push('', 'Decisions:', ...list(f.decisions.map((d) => (d.why ? `${d.what} (${d.why})` : d.what)), 6));
-    out.push('', ownerName ? `Best regards,\n${ownerName}` : 'Best regards');
+    out.push(w(en('{project}: progress for the week of {from} to {to}'), range), '');
+    if (f.goal) out.push(w(en('Where we are heading: {goal}'), { goal: f.goal }), '');
+    out.push(f.done.length ? w(en('Finished this week ({n}):'), { n: f.done.length }) : w(en('Nothing was finished this week.')), ...list(f.done));
+    if (f.doing.length) out.push('', w(en('In progress:')), ...list(f.doing, 8));
+    if (f.next.length) out.push('', w(en('Coming next:')), ...list(f.next, 5));
+    if (f.briefChanges.length) out.push('', w(en('What changed in the plan: {list}.'), { list: changes() }));
+    if (f.decisions.length) out.push('', w(en('Decisions:')), ...list(f.decisions.map((d) => (d.why ? `${d.what} (${d.why})` : d.what)), 6));
+    out.push('', ownerName ? `${w(en('Best regards,'))}\n${ownerName}` : w(en('Best regards')));
     return out.join('\n');
   }
   if (reader === 'boss') {
-    out.push(`${f.project}: weekly status, ${range}`, '');
-    const summary = [`${f.done.length} done`, `${f.doing.length} in progress`, f.commits.length ? `${f.commits.length} commits` : '', f.hours ? `${f.hours} h logged` : '', f.budget ? `budget ${f.budget}` : ''].filter(Boolean).join(', ');
-    out.push(`Summary: ${summary}.`, '');
-    if (f.done.length) out.push('Done:', ...list(f.done, 10), '');
-    if (f.doing.length) out.push('In progress:', ...list(f.doing, 8), '');
-    if (f.next.length) out.push('Next:', ...list(f.next, 5), '');
-    if (f.decisions.length) out.push('Decisions:', ...list(f.decisions.map((d) => (d.why ? `${d.what} (${d.why})` : d.what)), 6), '');
-    if (f.briefChanges.length) out.push(`Plan changes: ${f.briefChanges.join(', ')}.`, '');
-    if (f.questions.length || f.risks.length) out.push('Open questions and risks:', ...list([...f.questions, ...f.risks], 8), '');
+    out.push(w(en('{project}: weekly status, {from} to {to}'), range), '');
+    const summary = [w(en('{n} done'), { n: f.done.length }), w(en('{n} in progress'), { n: f.doing.length }), f.commits.length ? w(en('{n} commits'), { n: f.commits.length }) : '', f.hours ? w(en('{n} h logged'), { n: f.hours }) : '', budget ? w(en('budget {budget}'), { budget }) : ''].filter(Boolean).join(', ');
+    out.push(w(en('Summary: {summary}.'), { summary }), '');
+    if (f.done.length) out.push(w(en('Done:')), ...list(f.done, 10), '');
+    if (f.doing.length) out.push(w(en('In progress:')), ...list(f.doing, 8), '');
+    if (f.next.length) out.push(w(en('Next:')), ...list(f.next, 5), '');
+    if (f.decisions.length) out.push(w(en('Decisions:')), ...list(f.decisions.map((d) => (d.why ? `${d.what} (${d.why})` : d.what)), 6), '');
+    if (f.briefChanges.length) out.push(w(en('Plan changes: {list}.'), { list: changes() }), '');
+    if (f.questions.length || f.risks.length) out.push(w(en('Open questions and risks:')), ...list([...f.questions, ...f.risks], 8), '');
     return out.join('\n').trim();
   }
-  out.push(`${f.project}: my week, ${range}`, '');
-  out.push(`Done (${f.done.length}):`, ...(f.done.length ? list(f.done, 20) : ['- nothing']), '');
-  if (f.doing.length) out.push('In progress:', ...list(f.doing), '');
-  if (f.next.length) out.push('Next:', ...list(f.next), '');
-  if (f.commits.length) out.push(`Commits (${f.commits.length}):`, ...list(f.commits, 15), '');
-  if (f.briefChanges.length) out.push(`Brief changes: ${f.briefChanges.join(', ')}.`, '');
-  if (f.decisions.length) out.push('Decisions:', ...list(f.decisions.map((d) => (d.why ? `${d.what}: ${d.why}` : d.what))), '');
-  if (f.questions.length) out.push('Open questions:', ...list(f.questions), '');
-  if (f.risks.length) out.push('Open risks:', ...list(f.risks), '');
-  out.push(`Time: ${f.hours} h${f.budget ? ` · Budget: ${f.budget}` : ''}`);
+  out.push(w(en('{project}: my week, {from} to {to}'), range), '');
+  out.push(w(en('Done ({n}):'), { n: f.done.length }), ...(f.done.length ? list(f.done, 20) : [`- ${w(en('nothing'))}`]), '');
+  if (f.doing.length) out.push(w(en('In progress:')), ...list(f.doing), '');
+  if (f.next.length) out.push(w(en('Next:')), ...list(f.next), '');
+  if (f.commits.length) out.push(w(en('Commits ({n}):'), { n: f.commits.length }), ...list(f.commits, 15), '');
+  if (f.briefChanges.length) out.push(w(en('Brief changes: {list}.'), { list: changes() }), '');
+  if (f.decisions.length) out.push(w(en('Decisions:')), ...list(f.decisions.map((d) => (d.why ? `${d.what}: ${d.why}` : d.what))), '');
+  if (f.questions.length) out.push(w(en('Open questions:')), ...list(f.questions), '');
+  if (f.risks.length) out.push(w(en('Open risks:')), ...list(f.risks), '');
+  out.push(`${w(en('Time: {hours} h'), { hours: f.hours })}${budget ? ` · ${w(en('Budget: {budget}'), { budget })}` : ''}`);
   return out.join('\n').trim();
 }
 
+/** The budget line weekFacts writes ("85% used (over 80%)"), in the report language. */
+function budgetWords(b: string, w: (text: string, params?: Record<string, unknown>) => string): string {
+  const m = /^(\d+)% used(?: \((used up|over 80%)\))?$/.exec(b);
+  if (!m) return b;
+  const used = w(en('{n}% used'), { n: Number(m[1]) });
+  return m[2] === 'used up' ? `${used} (${w(en('used up'))})` : m[2] ? `${used} (${w(en('over 80%'))})` : used;
+}
+
 export function reportsOf(app: AppContext, projectId: number, limit = 20): Report[] {
-  return (easeDb(app).prepare('SELECT * FROM project_reports WHERE project_id = ? ORDER BY week DESC, id DESC LIMIT ?').all(projectId, limit) as Row[]).map(view);
+  return (langDb(app).prepare('SELECT r.*, l.lang AS lang FROM project_reports r LEFT JOIN project_report_langs l ON l.report_id = r.id WHERE r.project_id = ? ORDER BY r.week DESC, r.id DESC LIMIT ?').all(projectId, limit) as Row[]).map(view);
 }
 export function reportById(app: AppContext, projectId: number, id: number): Report | undefined {
-  const r = easeDb(app).prepare('SELECT * FROM project_reports WHERE id = ? AND project_id = ?').get(id, projectId) as Row | undefined;
+  const r = langDb(app).prepare('SELECT r.*, l.lang AS lang FROM project_reports r LEFT JOIN project_report_langs l ON l.report_id = r.id WHERE r.id = ? AND r.project_id = ?').get(id, projectId) as Row | undefined;
   return r ? view(r) : undefined;
 }
 
 /** Writes (or writes again, unless it was sent) the week's report for a reader. */
-export async function makeReport(app: AppContext, projectId: number, o: { reader?: unknown; week?: unknown } = {}, deps: { git?: GitReader } = {}): Promise<Report> {
+export async function makeReport(app: AppContext, projectId: number, o: { reader?: unknown; week?: unknown; lang?: unknown } = {}, deps: { git?: GitReader } = {}): Promise<Report> {
   const reader = (o.reader ?? 'me') as Reader;
   if (!READERS.includes(reader)) throw new EaseError(en('Pick who reads it: you, a boss or a client.'));
+  const asked = o.lang === undefined || o.lang === null || o.lang === '' ? undefined : toLang(o.lang);
+  if (o.lang !== undefined && o.lang !== null && o.lang !== '' && asked !== o.lang) throw new EaseError(en('Pick one of the app’s languages.'));
+  const lang = asked ?? reportLangOf(app, projectId).lang;
   const f = await weekFacts(app, projectId, o.week ? String(o.week) : undefined, deps);
-  const text = reportText(f, reader, app.settings.get().ownerName?.trim() ?? '');
+  const text = reportText(f, reader, app.settings.get().ownerName?.trim() ?? '', lang);
   const db = easeDb(app);
   const had = db.prepare('SELECT * FROM project_reports WHERE project_id = ? AND week = ? AND reader = ?').get(projectId, f.from, reader) as Row | undefined;
   if (had?.sent_at) throw new EaseError(en('This week’s report for that reader was already sent.'), 409);
   db.prepare('INSERT INTO project_reports (project_id, week, reader, text, made_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(project_id, week, reader) DO UPDATE SET text = excluded.text, made_at = excluded.made_at').run(projectId, f.from, reader, text, app.now().toISOString());
+  const made = db.prepare('SELECT id FROM project_reports WHERE project_id = ? AND week = ? AND reader = ?').get(projectId, f.from, reader) as Row;
+  langDb(app).prepare('INSERT INTO project_report_langs (report_id, lang) VALUES (?, ?) ON CONFLICT(report_id) DO UPDATE SET lang = excluded.lang').run(Number(made.id), lang);
   app.events?.publish({ type: 'project', projectId, what: 'report' });
-  return view(db.prepare('SELECT * FROM project_reports WHERE project_id = ? AND week = ? AND reader = ?').get(projectId, f.from, reader) as Row);
+  return reportById(app, projectId, Number(made.id))!;
+}
+
+// ---------------------------------------------------------------- T209 B: the report language
+
+const LANG_SCHEMA = defineSchema('project-report-lang', 1, (db) => {
+  db.exec(`CREATE TABLE IF NOT EXISTS project_report_lang (project_id INTEGER PRIMARY KEY, lang TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS project_report_langs (report_id INTEGER PRIMARY KEY, lang TEXT NOT NULL);`);
+});
+const langDb = (app: AppContext) => {
+  const db = easeDb(app);
+  ensureSchema(db, LANG_SCHEMA);
+  return db;
+};
+
+/** The language a project's reports are written in: its own pick, else Settings (English unless changed). */
+export function reportLangOf(app: AppContext, projectId: number): { lang: Lang; own: boolean; fallback: Lang } {
+  const fallback = easeDefaults(app).reportLang;
+  const r = langDb(app).prepare('SELECT lang FROM project_report_lang WHERE project_id = ?').get(projectId) as Row | undefined;
+  const own = r ? toLang(r.lang) : undefined;
+  return { lang: own ?? fallback, own: Boolean(own), fallback };
+}
+
+/** A project's own report language (null: the one in Settings). */
+export function setReportLang(app: AppContext, projectId: number, lang: unknown): { lang: Lang; own: boolean; fallback: Lang } {
+  easeProject(app, projectId);
+  if (lang === null || lang === undefined || lang === '') langDb(app).prepare('DELETE FROM project_report_lang WHERE project_id = ?').run(projectId);
+  else {
+    const l = toLang(lang);
+    if (!l || l !== lang) throw new EaseError(en('Pick one of the app’s languages.'));
+    langDb(app).prepare('INSERT INTO project_report_lang (project_id, lang) VALUES (?, ?) ON CONFLICT(project_id) DO UPDATE SET lang = excluded.lang').run(projectId, l);
+  }
+  return reportLangOf(app, projectId);
 }
 
 /** The owner's own edit of a report (not after it was sent). */
@@ -192,7 +246,7 @@ export function sendPlan(app: AppContext, projectId: number, id: number, o: { vi
   if (!VIAS.includes(via)) throw new EaseError(en('Pick email, Telegram or Discord.'));
   const to = via === 'email' ? String(o.to ?? '').trim() : null;
   if (via === 'email' && !EMAIL.test(to ?? '')) throw new EaseError(en('Give the email address to send it to.'));
-  const subject = `${p.name}: status, week of ${report.week}`;
+  const subject = tr('{project}: status, week of {week}', report.lang, { project: p.name, week: report.week });
   if (via === 'email') {
     const mail = app.tools.get('mail_send');
     if (!mail || mail.isAvailable?.() === false) throw new EaseError(en('No mailbox is connected: connect one in Settings, Connections, Email and calendar.'), 409);

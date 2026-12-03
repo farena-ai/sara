@@ -1,6 +1,6 @@
 # Build and check
 
-A coding project's **At a glance** tab has a **Build and check** part under its own cards: build a card
+A coding project's **Build** tab ([PROJECT_PAGE.md](PROJECT_PAGE.md)) starts with **Build and check**: build a card
 of the board in its own copy of the code, see the app live, point at something and say what to change,
 tests from the brief's "done means", a crash to fix, a quality check of the app, and what changed and
 why with one-tap undo. Everything is yours only: household members and the demo don't see it, and her

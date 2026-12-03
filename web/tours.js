@@ -80,7 +80,7 @@ function makeTours() {
       { when: () => !isMember(), before: settingsAt('ab-tools'), sel: '#tool-list', title: t('Ask me first'), text: t('For each tool: Ask me first, Always allowed or Never. Commands run in a sandbox when one is set up, and her approvals wait in the chat and in her panel.') },
       { before: navStep('#open-team'), sel: '#open-team', title: t('Team'), text: t('For bigger jobs she leads helpers that plan, build, test and review.') },
       { before: navStep('#open-findings'), sel: '#open-findings', title: t('Findings'), text: t('Her security pass adds what it finds here after coding turns, each with a fix she can make on its own branch.') },
-      { when: () => !isMember(), before: settingsAt('ab-projects'), sel: '#pj-work-dials', title: t('Coding projects'), text: t('Your project folders, how she is while you code, the sandbox and the security pass, in one page.') },
+      { when: () => !isMember(), before: settingsAt('ab-projects'), sel: '#pj-work-dials', title: t('Coding projects'), text: t('Your project folders and how she is while you code. The sandbox and the security pass are next to it, under Code safety checks.') },
     ],
     studio: [
       { sel: '#st-wizard', title: t('Create your companion'), text: t('The easiest way: a guided setup with cards, about 5 minutes. Every step can be skipped.'), before: settingsAt('her-character') },

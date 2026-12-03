@@ -156,7 +156,8 @@ const FEATURE_BACKUP_SKIP = featureBackupSkip();
  * there is rebuilt by them, never hers. Rootless Podman's container storage (.local/share/containers)
  * also holds overlay work folders that even their owner can't read, which made every backup fail.
  */
-const HOME_REBUILDABLE = /^(\.local\/share\/containers|\.cache|\.npm|\.config\/containers)$/;
+// T209: her own Rust (rustup) and the .NET caches (deploy/install-devtools.sh) are reinstalled, never backed up.
+const HOME_REBUILDABLE = /^(\.local\/share\/containers|\.cache|\.npm|\.config\/containers|\.rustup|\.cargo|\.dotnet|\.nuget)$/;
 /** Folders and files the service itself can't read were skipped (not hers: she could never read them either). */
 export const backupSkipped = { unreadable: [] as string[] };
 const cantRead = (err: unknown) => ['EACCES', 'EPERM'].includes((err as NodeJS.ErrnoException)?.code ?? '');

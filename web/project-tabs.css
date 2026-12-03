@@ -1,0 +1,36 @@
+/* T209 E: the project page in tabs (web/project-tabs.js, docs/PROJECT_PAGE.md). Theme tokens only. */
+
+/* The compact header: name, kind, health dot, the main action and Share. */
+.pp-head { align-items: center; row-gap: var(--s-1); padding-right: 40px; } /* room for the dialog's round ✕ (style.css .dialog-x) */
+.pp-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.pp-kind { cursor: default; }
+.pp-health { width: 10px; height: 10px; }
+.pp-head-acts { display: inline-flex; flex-wrap: wrap; gap: var(--s-15); align-items: center; margin-left: auto; }
+.pp-main-status:empty { display: none; }
+.pp-main-status { margin: var(--s-1) 0 0; }
+
+/* The tab bar: one line that scrolls sideways on a narrow screen instead of wrapping into a block. */
+.pp-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.pp-tabs .tab { flex: none; white-space: nowrap; }
+.pp-tabs .tab:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+
+/* One panel per tab inside #pp-home. */
+.phm-tab { display: grid; gap: var(--s-3); }
+.phm-tab[hidden] { display: none; }
+.phm-tab > .phm-grid { margin: 0; }
+.phm-brief-goal { margin: 0 0 var(--s-15); font-weight: 600; }
+.phm-ask-row { display: grid; gap: var(--s-1); padding: var(--s-15) 0; border-bottom: 1px solid var(--hairline); }
+.phm-ask-row:last-child { border-bottom: 0; }
+.phm-ask-row p { margin: 0; }
+.pe-site-slot:empty { display: none; }
+.phm-write-none { display: none; }
+#phm-doc[hidden] + .phm-write-none { display: block; }
+
+/* Expert-only cards (data-expert): hidden in the app-wide Simple view (<html data-level="simple">, web/ui-level.js)
+   and in a project's own Simple view until Details (web/project-ease.js). */
+:root[data-level="simple"] #project-page [data-expert],
+#pp-home.pe-simple:not(.pe-details) [data-expert] { display: none; }
+
+@media (max-width: 600px) {
+  .pp-head-acts { margin-left: 0; width: 100%; }
+}

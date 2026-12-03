@@ -748,7 +748,7 @@ export class SshManager {
   #explain(s: SshServer, r: RunResult, scrub: string[] = [], mode: 'password' | 'key' | 'test' = 'key'): string {
     let text = `${r.stderr}`.trim();
     for (const x of scrub) if (x) text = text.split(x).join('[REDACTED]');
-    if (HOSTKEY_FAIL.test(text)) return enf('The host key of {name} ({host}) is not the one you approved. I stopped and didn’t sign in. Check it in Settings → Skills & tools → Servers over SSH before trusting a new one.', { name: s.name, host: s.host });
+    if (HOSTKEY_FAIL.test(text)) return enf('The host key of {name} ({host}) is not the one you approved. I stopped and didn’t sign in. Check it in Settings → Projects & building → Servers over SSH before trusting a new one.', { name: s.name, host: s.host });
     const d = this.diagnose(s, r, { mode, secrets: scrub });
     if (d && d.code !== 'UNKNOWN') return diagText(d);
     if (AUTH_FAIL.test(text)) return enf('{name} refused the sign-in for {user}.', { name: s.name, user: s.user });
@@ -965,9 +965,9 @@ export class SshManager {
   workspaceArgv(id: string, cmdline: string): { file: string; args: string[]; env: Record<string, string> } {
     const s = this.get(id);
     this.#checkReach(s.host);
-    if (s.pending?.changed) throw new SshError(enf('The host key of {name} changed since you approved it (now {fingerprint}). I won’t sign in until you check it: Settings → Skills & tools → Servers over SSH.', { name: s.name, fingerprint: s.pending.fingerprint }), 'HOSTKEY_CHANGED');
-    if (!s.fingerprint) throw new SshError(enf('Approve the host key of {name} first (Settings → Skills & tools → Servers over SSH).', { name: s.name }), 'NO_HOSTKEY');
-    if (!s.key || !existsSync(s.key.path)) throw new SshError(enf('I have no key for {name} yet. A workspace there needs my own key: sign in once in Settings → Skills & tools → Servers over SSH.', { name: s.name }), 'NO_KEY');
+    if (s.pending?.changed) throw new SshError(enf('The host key of {name} changed since you approved it (now {fingerprint}). I won’t sign in until you check it: Settings → Projects & building → Servers over SSH.', { name: s.name, fingerprint: s.pending.fingerprint }), 'HOSTKEY_CHANGED');
+    if (!s.fingerprint) throw new SshError(enf('Approve the host key of {name} first (Settings → Projects & building → Servers over SSH).', { name: s.name }), 'NO_HOSTKEY');
+    if (!s.key || !existsSync(s.key.path)) throw new SshError(enf('I have no key for {name} yet. A workspace there needs my own key: sign in once in Settings → Projects & building → Servers over SSH.', { name: s.name }), 'NO_KEY');
     return { file: this.#bins.ssh, args: [...this.sshOptions(s, 'key', s.key.path), cmdline], env: this.#baseEnv() };
   }
 
@@ -991,8 +991,8 @@ export class SshManager {
   async exec(id: string, command: string, opts: { timeoutMs?: number; signal?: AbortSignal; maxBytes?: number; verbose?: boolean } = {}): Promise<RunResult> {
     const s = this.get(id);
     this.#checkReach(s.host);
-    if (s.pending?.changed) throw new SshError(enf('The host key of {name} changed since you approved it (now {fingerprint}). I won’t sign in until you check it: Settings → Skills & tools → Servers over SSH.', { name: s.name, fingerprint: s.pending.fingerprint }), 'HOSTKEY_CHANGED');
-    if (!s.fingerprint) throw new SshError(enf('Approve the host key of {name} first (Settings → Skills & tools → Servers over SSH).', { name: s.name }), 'NO_HOSTKEY');
+    if (s.pending?.changed) throw new SshError(enf('The host key of {name} changed since you approved it (now {fingerprint}). I won’t sign in until you check it: Settings → Projects & building → Servers over SSH.', { name: s.name, fingerprint: s.pending.fingerprint }), 'HOSTKEY_CHANGED');
+    if (!s.fingerprint) throw new SshError(enf('Approve the host key of {name} first (Settings → Projects & building → Servers over SSH).', { name: s.name }), 'NO_HOSTKEY');
     if (!command.trim() || command.length > 20_000) throw new SshError(en('Give the command to run (up to 20,000 characters).'), 'BAD_COMMAND');
     const timeoutMs = opts.timeoutMs ?? 120_000;
     let r: RunResult;
@@ -1000,7 +1000,7 @@ export class SshManager {
       r = await this.#run(this.#bins.ssh, [...this.sshOptions(s, 'key', s.key.path, opts.verbose ? 'VERBOSE' : 'ERROR'), command], { env: this.#baseEnv(), timeoutMs, ...(opts.signal ? { signal: opts.signal } : {}), ...(opts.maxBytes ? { maxBytes: opts.maxBytes } : {}) });
     } else {
       const pw = this.#vault.get(vaultKeyOf(id));
-      if (!pw) throw new SshError(enf('I have no key for {name} yet. Sign in once with the password in Settings → Skills & tools → Servers over SSH (I’ll make my own key), or give me a key there.', { name: s.name }), 'NO_KEY');
+      if (!pw) throw new SshError(enf('I have no key for {name} yet. Sign in once with the password in Settings → Projects & building → Servers over SSH (I’ll make my own key), or give me a key there.', { name: s.name }), 'NO_KEY');
       const buf = Buffer.from(pw, 'utf8');
       const ask = this.#askpass(buf);
       try {
@@ -1085,8 +1085,8 @@ export class SshManager {
   ): Promise<CopyResult> {
     const s = this.get(id);
     this.#checkReach(s.host);
-    if (s.pending?.changed) throw new SshError(enf('The host key of {name} changed since you approved it (now {fingerprint}). I won’t sign in until you check it: Settings → Skills & tools → Servers over SSH.', { name: s.name, fingerprint: s.pending.fingerprint }), 'HOSTKEY_CHANGED');
-    if (!s.fingerprint) throw new SshError(enf('Approve the host key of {name} first (Settings → Skills & tools → Servers over SSH).', { name: s.name }), 'NO_HOSTKEY');
+    if (s.pending?.changed) throw new SshError(enf('The host key of {name} changed since you approved it (now {fingerprint}). I won’t sign in until you check it: Settings → Projects & building → Servers over SSH.', { name: s.name, fingerprint: s.pending.fingerprint }), 'HOSTKEY_CHANGED');
+    if (!s.fingerprint) throw new SshError(enf('Approve the host key of {name} first (Settings → Projects & building → Servers over SSH).', { name: s.name }), 'NO_HOSTKEY');
     let remote = cleanRemotePath(remotePath);
     if (!isAbsolute(localPath)) throw new SshError(en('The local path must be a full path.'), 'BAD_PATH');
     const max = opts.maxBytes ?? MAX_COPY_BYTES;
@@ -1096,7 +1096,7 @@ export class SshManager {
     const tree = direction === 'up' ? walkLocal(localPath) : undefined;
     if (tree && tree.bytes > max) throw tooBig(tree.bytes);
     if (!s.key || !existsSync(s.key.path)) {
-      if (!this.#vault.get(vaultKeyOf(id))) throw new SshError(enf('I have no key for {name} yet. Sign in once with the password in Settings → Skills & tools → Servers over SSH (I’ll make my own key), or give me a key there.', { name: s.name }), 'NO_KEY');
+      if (!this.#vault.get(vaultKeyOf(id))) throw new SshError(enf('I have no key for {name} yet. Sign in once with the password in Settings → Projects & building → Servers over SSH (I’ll make my own key), or give me a key there.', { name: s.name }), 'NO_KEY');
     }
     const shell = await this.remoteShell(id, { ...(signal ? { signal } : {}) });
     const proto = await this.#scpProtocol();
@@ -1150,7 +1150,7 @@ export class SshManager {
             this.#run(this.#bins.scp, [...this.scpOptions(s, mode, keyPath), ...flags, '--', ...from, to], { env: this.#baseEnv(env), timeoutMs: o.timeoutMs, ...(o.signal ? { signal: o.signal } : {}) });
           if (s.key && existsSync(s.key.path)) return run('key', {}, s.key.path);
           const pw = this.#vault.get(vaultKeyOf(id));
-          if (!pw) throw new SshError(enf('I have no key for {name} yet. Sign in once with the password in Settings → Skills & tools → Servers over SSH (I’ll make my own key), or give me a key there.', { name: s.name }), 'NO_KEY');
+          if (!pw) throw new SshError(enf('I have no key for {name} yet. Sign in once with the password in Settings → Projects & building → Servers over SSH (I’ll make my own key), or give me a key there.', { name: s.name }), 'NO_KEY');
           const buf = Buffer.from(pw, 'utf8');
           const ask = this.#askpass(buf);
           try {
@@ -1711,7 +1711,7 @@ export function keyAnnouncement(a: { name: string; host: string; user: string; k
     `I made my own SSH key for ${a.name} (${a.user}@${a.host}) and added it to ~/.ssh/authorized_keys there.`,
     `The private key is on the ${BRAND} server at ${a.keyPath} (the public half next to it, ${a.keyPath}.pub). The line I installed is: ${a.publicLine}`,
     a.works ? 'I checked it: signing in with the key works, so I’ll use the key from now on.' : 'But signing in with the key didn’t work when I checked, so look at the server’s SSH settings (PubkeyAuthentication).',
-    a.passwordSaved ? 'You asked me to keep the password, so it is saved encrypted with my other secrets; you can forget it with one click in Settings → Skills & tools → Servers over SSH.' : 'I did NOT keep the password.',
+    a.passwordSaved ? 'You asked me to keep the password, so it is saved encrypted with my other secrets; you can forget it with one click in Settings → Projects & building → Servers over SSH.' : 'I did NOT keep the password.',
   ].join(' ');
 }
 

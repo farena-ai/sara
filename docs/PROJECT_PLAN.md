@@ -1,8 +1,7 @@
 # Planning a project from its brief
 
-Once a project has a brief ([PROJECT_BRIEF.md](PROJECT_BRIEF.md)), its **At a glance** page also helps
-you decide what to build and in what order. Everything here is on the project's page, below the code
-parts, and works the same for an app, a tool, a report or a plan. Household members and the demo don't
+Once a project has a brief ([PROJECT_BRIEF.md](PROJECT_BRIEF.md)), its **Plan** tab also helps
+you decide what to build and in what order. Everything here is on the Plan tab, below the brief, and works the same for an app, a tool, a report or a plan. Household members and the demo don't
 have it.
 
 ## What you see on the project page

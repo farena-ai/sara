@@ -21,7 +21,7 @@ export function initSidebar({ main, sidebar, toggle, close, scrim, document: doc
   close.addEventListener('click', () => shut());
   scrim.addEventListener('click', () => shut());
   sidebar.addEventListener('click', (e) => {
-    if (media.matches && e.target.closest?.('.side-go, #brand-today, #new-chat, #new-offrecord, #new-project, #new-group, #open-sara, #open-help, #open-settings, #side-update')) shut({ restoreFocus: false });
+    if (media.matches && e.target.closest?.('.side-go:not(#open-projects), #brand-today, #new-chat, #new-offrecord, #new-project, #new-group, #new-menu [data-new], #open-sara, #open-help, #open-settings, #side-update')) shut({ restoreFocus: false });
   }, true);
   doc.addEventListener('keydown', (e) => {
     if (!media.matches || !main.classList.contains('show-sidebar') || doc.querySelector('dialog[open]:not(#today)')) return;

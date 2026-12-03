@@ -83,7 +83,7 @@ export function reproPassedNotice(command: string): { type: 'notice'; kind: 'loo
 /**
  * Start-up (src/main.ts): a first start writes `precise.checks.reproFirst` and `.criteria` on. An
  * existing install gets nothing written: missing reads as off, as before the update, and its settings
- * file stays byte for byte (Settings → Skills & tools → Check her edits turns them on). True when written.
+ * file stays byte for byte (Settings → Projects & building → Check her edits turns them on). True when written.
  */
 export function migrateReproCriteria(
   settings: { get(): { precise?: { checks?: Record<string, unknown> } & Record<string, unknown> }; update(patch: { precise: Record<string, unknown> }): unknown },

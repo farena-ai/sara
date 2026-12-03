@@ -26,6 +26,7 @@ import { shipping } from './shipping.ts';
 import { platform } from './platform.ts';
 import { tailscale } from './tailscale.ts';
 import { tickers } from './tickers.ts';
+import { uiLevel } from './ui-level.ts';
 import { todoSync } from './todo-sync.ts';
 import { yourDay } from './your-day.ts';
 import type { Feature, FeaturePage, FeatureView } from './types.ts';
@@ -34,7 +35,7 @@ import { whatsNext } from './whats-next.ts';
 
 export type { Feature } from './types.ts';
 
-export const FEATURES: readonly Feature[] = [tailscale, calendar, board, readTogether, lookFirst, grokWebSearch, ntfy, quotaMeters, tickers, projectHome, todoSync, habits, weekPlan, dayRecall, readLater, whatsNext, shipping, creating, yourDay, projectBrief, docProjects, buildLoop, intent, projectPlan, platform, projectEase];
+export const FEATURES: readonly Feature[] = [tailscale, calendar, board, readTogether, lookFirst, grokWebSearch, ntfy, quotaMeters, tickers, projectHome, todoSync, habits, weekPlan, dayRecall, readLater, whatsNext, shipping, creating, yourDay, projectBrief, docProjects, buildLoop, intent, projectPlan, platform, projectEase, uiLevel];
 
 /** `base` with each item placed right after the entry it names (an unknown one goes last). */
 export function insertAfter<T>(base: readonly T[], items: readonly { item: T; after: T }[]): T[] {

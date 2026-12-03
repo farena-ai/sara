@@ -68,14 +68,14 @@ Wrote a file ×2 · +4 more*) opens to every command and its output.
 
 <img src="screenshots/work-dials.webp" alt="Settings, Coding projects: the How she is while you code dials (Banter while working, Celebrations, Teasing about bugs) with a sample line each, Quiet when I'm focused, and the workspace picker" width="760">
 
-*Settings → Skills & tools → Coding projects* sets how chatty she is while working (with a sample line for
+*Settings → Projects & building → Coding projects* sets how chatty she is while working (with a sample line for
 each step), *Quiet when I'm focused*, and what she knows about each project.
 
 ## Project checkpoints
 
 Project checkpoints are included in the 2.67.0 public release.
 
-In **Settings → Skills & tools → Coding projects**, open **Project checkpoint** beside a repository's
+In **Settings → Projects & building → Coding projects**, open **Project checkpoint** beside a repository's
 notes. Keep the current logic, any blockers and one to three next steps. Save before changing tasks
 or starting a new coding chat. You can also ask Sara to save a checkpoint in an ordinary owner coding
 conversation; she uses `project_checkpoint`, not a background summarizer.
@@ -109,7 +109,7 @@ and the files it touched (`*` = this chat touched the file too). Click the title
 chat. Only titles, times and paths are shown, never message text. It is a note: nothing is locked,
 merged or asked again, and editors outside Noetrel show up on her next step, not instantly.
 
-Check results now say what they ran on. In **Settings → Skills & tools → Check her edits** and on the goal
+Check results now say what they ran on. In **Settings → Projects & building → Check her edits** and on the goal
 chip a result reads `ran on a1b2c3d + 2 changed files, current`, or `stale since 14:02: HEAD
 a1b2c3d → 9f8e7d6, 3 files changed (…)`, or `basis unknown` (older results, git errors, or very
 large/many changed files). Sara is told that a stale or unknown result is not proof and that she
@@ -142,7 +142,7 @@ or 1024px and up), or says it's fixed or looks right now without a screenshot or
 - **Repeats:** `/loop every 10m for 2h: check the deploy and tell me if it's red`. Every repeat has an end
   time, a cap on checks and a daily budget, and stays quiet while nothing changes. Planner → *Repeats*
   lists them.
-- **The limits** are three presets in *Settings → Skills & tools → Keep going and repeats*: *Careful*, *Normal*
+- **The limits** are three presets in *Settings → Projects & building → Keep going and repeats*: *Careful*, *Normal*
   (the defaults) and *Long jobs* (20 rounds, 4 hours, 2,000,000 tokens), each spelled out in rounds, time,
   tokens and dollars; your own numbers stay under *Fine-tune*.
 - **Steer her while she works:** what you type mid-turn offers *Tell her now* (she reads it before her

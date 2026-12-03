@@ -2403,6 +2403,14 @@
       "What she knows about each coding project: commands, layout, rules and her notes. Add a note to teach her something for next time.",
       "coding"
     ],
+    "pj-defaults": [
+      "What every project starts with: the morning dev log, project time, how she checks what you want before big work, the view new projects open in and what happens at a budget.",
+      "coding"
+    ],
+    "pj-safety": [
+      "Checks on her code: commands tried in a throwaway copy first, a security pass, a threat model and a red team before you ship.",
+      "sandbox"
+    ],
     "ab-shipping": [
       "Getting a project out: CI runs on GitHub, package checks and updates, releases, deploys to your servers and uptime checks. Anything that pushes, publishes or runs on a server waits for your OK.",
       "coding"

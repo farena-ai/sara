@@ -8,6 +8,7 @@
 // Loaded the first time the place opens (web/app.js). Anything that spends money or GPU time asks for
 // the owner's OK in the Creating chat (the Allow card); this page says so and links there.
 import { t } from './naming.js';
+import { emptyState } from './tidy.js';
 import { uploadDoc } from './library.js';
 import { initThinking, openThinking } from './create-think.js';
 import { initWriting, openWriting, writingClosing } from './create-write.js';
@@ -148,7 +149,7 @@ async function loadProjects() {
     return say(err.message, true);
   }
   box.replaceChildren();
-  if (!r.projects.length) return box.append(el('p', 'muted small', t('No creative projects yet. Start one above, or ask her in chat: “start a music project called Morning light”.')));
+  if (!r.projects.length) return box.append(emptyState({ icon: 'sparkle', text: t('No creative projects yet. Start one above, or ask her in chat: “start a music project called Morning light”.') }));
   for (const p of r.projects) {
     const card = el('button', 'cr-card');
     card.type = 'button';
@@ -320,7 +321,7 @@ async function loadMade(more = false) {
   const box = $('#cr-m-list');
   box.replaceChildren();
   $('#cr-m-count').textContent = t('{n} found', { n: r.total });
-  if (!made.items.length) box.append(el('p', 'muted small', t('Nothing here yet. Pictures she takes, edits and clips from the picture studio and documents she writes show up here.')));
+  if (!made.items.length) box.append(emptyState({ icon: 'image', text: t('Nothing here yet. Pictures she takes, edits and clips from the picture studio and documents she writes show up here.') }));
   for (const c of made.items) box.append(madeCard(c));
   $('#cr-m-more').hidden = made.items.length >= made.total;
 }

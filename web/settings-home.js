@@ -8,10 +8,12 @@ const t = (s) => s;
 /** The groups in order, each with the one line the home shows under its name (English; t() at draw). */
 export const SETTINGS_GROUP_INFO = [
   { name: 'Sara', desc: t('Who she is, how she looks and sounds, and how she reaches you.') },
-  { name: 'You', desc: t('About you, how Sara looks on this device, your briefing and reminders.') },
+  { name: 'You', desc: t('About you, how the app looks, your day, your briefing, automations and what Sara knows.') },
   { name: 'Models & usage', desc: t('Which AI runs her, for which job, what it costs and its limits.') },
   { name: 'Connections', desc: t('Apps and services, your devices, your phone and this computer.') },
-  { name: 'Skills & tools', desc: t('The store, skills, plugins, tools, the library and coding.') },
+  { name: 'Skills & tools', desc: t('The store, skills, plugins, other programs, her tools and the library.') },
+  // T209 C (docs/design/T209_SETTINGS.md): every project and coding page in one place.
+  { name: 'Projects & building', desc: t('Defaults for every project, coding help, safety checks, long jobs, shipping and your servers.') },
   { name: 'Privacy & system', desc: t('Safety, privacy, backups, moving in, health and updates.') },
   { name: 'Household', desc: t('The people on this server and your own account.') },
 ];

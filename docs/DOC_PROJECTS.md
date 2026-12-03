@@ -57,15 +57,32 @@ without a source, suggestions still open. Serious ones stop the export until you
 anyway. **Preview** shows the export's look. Formats: Word (with your template), PDF, Markdown, a web
 page, slides (.pptx, a slide per section with its main points), a spreadsheet (.xlsx: sections with word
 counts and stages, the board's tasks, and the document's tables, totals as real formulas), and a new
-Google Doc through your Google connection (Settings → Connections → Google, with Docs allowed). Google
-always asks you first.
+Google Doc, Google Slides or Google Sheet through your Google connection.
+
+### Google Docs, Slides and Sheets
+
+The Word (with your company template), slides or spreadsheet export is made here first, then put in
+your Google Drive and turned into Google's own kind, so the Google Doc has the same headings, lists,
+tables and look as the Word file. The result shows the link. Each time it asks you first.
+
+- **Not connected**: the Google row says so, with **Open Connections** (Settings → Connections →
+  Google).
+- **Docs and Sheets not allowed yet**: the same, allow them there first.
+- **A Google sign-in from before 3.79** has no permission to save files to your Drive. A Google Doc is
+  then still made the old way (its text and headings, without tables or the template). Google Slides
+  and Sheets ask you to sign in to Google again (Settings → Connections → Google → **Allow Drive
+  files**).
+
+The Drive permission is `drive.file`: she only sees the files she makes there, never the rest of your
+Drive.
 
 ## In chat
 
 Her `doc_project` tool: "start a proposal for this project", "draft the Summary section", "add this link
 as a source", "check the claims", "read it as legal", "keep a version called Sent to Alex", "compare with
 the last version", "learn a format from these three reports", "export it as Word", "make slides from it",
-"make a spreadsheet of it". Making a Google Doc asks you first.
+"make a spreadsheet of it", "put it in Google Slides", "make it a Google Sheet". Anything into your
+Google account (formats `gdoc`, `gslides`, `gsheet`) asks you first.
 
 ## Who sees what
 
@@ -77,6 +94,12 @@ Owner only, like the project brief. Household members and the demo get 403.
   stages (board sync through `boardOf`), sources, claims (`research.ts checkClaims`), versions,
   suggestions (word hunks from `run-diff.ts`), personas, preflight, preview and export. Schema
   `doc-projects`. Test seams: `docProjectDeps.fetch` and `docProjectDeps.google` (tests use fakes).
+- Google export (T209 B): `#toGoogle` renders .docx, .pptx or .xlsx and calls `GoogleAccount.upload`
+  (`src/google.ts`: Drive `files.create` with `uploadType=multipart` up to 5 MB, else `resumable`; the
+  second request only to Google's own upload address) with the conversion type
+  (`application/vnd.google-apps.document`, `.presentation`, `.spreadsheet`). `GET
+  /api/doc-projects/google` says what the buttons can do (`connected`, `docs`, `drive`). Tests:
+  `test/t209b-google-export.test.ts` (a fake Drive; Google is never called).
 - `src/creating/doc-formats.ts`: learned formats (schema `doc-formats`).
 - `src/documents/redline.ts`: tracked-changes .docx (`w:ins`/`w:del`), brand template application
   (styles, theme, page), Markdown checks.

@@ -8,7 +8,7 @@
 //   "turn a chat into suggestions".
 // - openStartProject(): the one "Start a project" window (kind, name, idea), then the chat with Shape it.
 // - renderIntentTile(tileHead): the Today tile (open questions across projects, check-ins due).
-// - loadIntentSettings(): Settings → Coding projects → Shaping what you want.
+// - loadIntentSettings(): Settings → Project defaults → Shaping what you want.
 import { KIND_WORDS, fieldWords, LIST_DEFS } from './project-brief.js';
 import { locale, serverText, t } from './naming.js';
 
@@ -85,8 +85,8 @@ function answerRow(placeholder, initial, onSave) {
 
 /** Opens the project page on its brief (the plain view and edit of every field). */
 async function openBrief(projectId) {
-  await ctx.openProjectPage?.(projectId);
-  $('#pp-brief-tab')?.click();
+  // T209 E: the brief is at the top of the page's Plan tab.
+  await ctx.openProjectPage?.(projectId, 'plan');
 }
 
 // ---------------------------------------------------------------- chat cards
@@ -356,7 +356,7 @@ function section(title, tip) {
 }
 
 /**
- * Draws the intent panels at the top of the project's Home tab (`box`, #pp-home). A household member
+ * Draws the intent panels in their slot on the project's Plan tab (#phm-intent in `box`, #pp-home). A household member
  * or the demo gets the server's refusal and nothing is drawn.
  */
 export async function mountIntentPanels(box, p) {
@@ -412,7 +412,7 @@ export async function mountIntentPanels(box, p) {
 
   // The vision check-in.
   const ci = d.checkin;
-  const check = section(t('Vision check-in'), t('At a milestone, a release or every few weeks (Settings, Coding projects) she shows what changed in the brief and asks if it is still what you want.'));
+  const check = section(t('Vision check-in'), t('At a milestone, a release or every few weeks (Settings, Project defaults) she shows what changed in the brief and asks if it is still what you want.'));
   if (ci.due) {
     check.append(node('p', 'small', REASON_WORDS()[ci.reason] ?? ''));
     const ul = node('ul', 'small in-changes');
@@ -656,7 +656,7 @@ export async function renderIntentTile(tileHead) {
 
 const SETTING_IDS = { restateWords: 'intent-restate', checkinDays: 'intent-checkin', drift: 'intent-drift', decisions: 'intent-decisions', brainstorm: 'intent-brainstorm' };
 
-/** Fills Settings → Coding projects → Shaping what you want. */
+/** Fills Settings → Project defaults → Shaping what you want. */
 export async function loadIntentSettings() {
   if (!$('#intent-settings')) return;
   try {

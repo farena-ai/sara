@@ -213,8 +213,10 @@ test('T208b wiring: the feature and its family, tools in main.ts (owner only), t
   assert.match(src('src/routes/planner.ts'), /dropBrief\(app, id\);\n\s+dropProjectDirection\(app, id\);/);
   const home = src('web/project-home.js');
   assert.match(home, /^import \{ mountPlanning \} from '\.\/project-plan\.js';$/m);
-  // After the merge several groups mount on the home: planning comes after the shipping panels.
-  assert.ok(home.indexOf("void loadShipping(p, seq);") > -1 && home.indexOf("void mountPlanning(box, p);") > home.indexOf("void loadShipping(p, seq);"));
+  // T209 E: the home is in tabs; planning is drawn with the Plan tab (its slot #phm-plan is on that tab).
+  const planTab = home.slice(home.indexOf("} else if (tab === 'plan') {"), home.indexOf("} else if (tab === 'build') {"));
+  assert.match(planTab, /void mountPlanning\(box, p\);/);
+  assert.match(src('web/index.html'), /<div id="phm-tab-plan"[^>]*>[\s\S]*?<section id="phm-plan" class="phm-plan"><\/section>\s*<\/div>/);
   assert.equal(home.match(/mountPlanning/g)!.length, 2, 'one import, one call');
   assert.match(src('web/project-plan.js'), /^export async function mountPlanning\(box, project\) \{$/m);
   for (const p of ['web/project-plan.js', 'web/project-direction.js', 'web/stack-advisor.js', 'web/plan-ui.js']) {

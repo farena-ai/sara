@@ -182,25 +182,28 @@ const SIZE = {
  * The platform cards of one project, in `host`. A household member or the demo gets a 403 from the
  * routes and sees nothing.
  */
-export async function renderPlatformPanels(host, project) {
+export async function renderPlatformPanels(host, project, o = {}) {
   if (!host || !project) return;
+  // T209 E: `o.ship` (the Ship tab) takes builds and installers and the app stores; without it all stay in `host`.
+  const ship = o.ship ?? host;
   host.replaceChildren();
+  if (ship !== host) ship.replaceChildren();
   let v;
   try {
     v = await api(`/platform/${project.id}`);
   } catch {
     return;
   }
-  const head = el('h3', 'phm-ship-h', t('Platforms and foundations'));
-  host.append(head);
-  const reload = () => void renderPlatformPanels(host, project);
+  host.append(el('h3', 'phm-ship-h', t('Platforms and foundations')));
+  if (ship !== host) ship.append(el('h3', 'phm-ship-h', t('Builds and app stores')));
+  const reload = () => void renderPlatformPanels(host, project, o);
   const pid = project.id;
   renderToolchain(host, v, reload);
-  renderBuilds(host, v, pid, reload);
+  renderBuilds(ship, v, pid, reload);
   renderDesign(host, v, pid);
   renderData(host, v, pid);
   renderSecrets(host, v, pid);
-  renderStores(host, v, pid);
+  renderStores(ship, v, pid);
   renderImport(host);
 }
 
@@ -278,7 +281,68 @@ function renderToolchain(host, v, reload) {
     ),
   );
   box.insertBefore(macRow, box.lastChild);
+  if (tc.devtools) renderDevtools(box, tc.devtools, v.project.id, reload);
   if (tc.mac.last) box.append(el('p', 'muted small', t('Mac checked {when}: macOS {os}, Xcode {xcode}, {n} signing identities', { when: when(tc.mac.last.at), os: tc.mac.last.macos || '?', xcode: tc.mac.last.xcode || '?', n: tc.mac.last.identities ?? 0 })));
+}
+
+// ------------------------------------------------------------ T209 developer tools of this server
+
+const DT_TOOL = { dotnet: () => '.NET SDK', rust: () => 'Rust', tauri: () => t('Tauri build packages'), node: () => t('npm and npx') };
+const DT_STATE = { present: () => t('Ready'), installed: () => t('Installed'), failed: () => t('Failed'), skipped: () => t('Skipped') };
+
+/** The plain line for the last developer tools run (or none). */
+function devtoolsLine(d) {
+  if (d.pending) return t('Waiting for the server to start the install.');
+  const r = d.record;
+  if (d.how === 'programs' && !r) return t('The .NET SDK and Rust, installed on this computer with the program installer.');
+  if (d.how === 'manual') return t('Installed by hand here (Docker, or a run without the root helper):');
+  if (!r) return d.choice === 'off' ? t('Switched off when Noetrel was installed.') : t('Not installed yet. They come with the next update, or install them now.');
+  const day = r.at ? new Date(r.at).toLocaleDateString() : '';
+  if (r.state === 'running') return t('Installing in the background now.');
+  if (r.state === 'ready') return t('Already on this server.');
+  if (r.state === 'installed') return r.via === 'update' ? t('Installed with the update on {date}.', { date: day }) : r.via === 'install' ? t('Installed with Noetrel on {date}.', { date: day }) : t('Installed on {date}.', { date: day });
+  if (r.state === 'partial') return t('Some did not install: {list}.', { list: Object.entries(r.tools ?? {}).filter(([, x]) => x?.state === 'failed').map(([k]) => DT_TOOL[k]?.() ?? k).join(', ') });
+  if (r.state === 'failed') return t('The last install did not finish. Try again.');
+  if (r.reason === 'disk') return t('Skipped: about 3 GB of free disk is needed ({n} GB free).', { n: r.freeGb ?? 0 });
+  return t('Switched off when Noetrel was installed.');
+}
+
+function renderDevtools(box, d, pid, reload) {
+  const wrap = el('div', 'plf-devtools');
+  const head = el('div', 'ship-row');
+  head.append(el('strong', '', t('Developer tools')), tip(t('The .NET SDK, Rust and the Tauri build packages, so .NET, Rust and Tauri apps build here from the start. They come with Noetrel and with the update (about 2 GB). Installing them shows the usual approval card first.')));
+  wrap.append(head, el('p', 'small', devtoolsLine(d)));
+  if (d.how === 'manual' && d.lines?.length) wrap.append(el('pre', 'ship-pre', d.lines.join('\n')));
+  const tools = d.record?.tools;
+  if (tools) {
+    const list = el('ul', 'ship-list');
+    for (const [k, x] of Object.entries(tools)) {
+      if (!x) continue;
+      const li = el('li', 'ship-item ship-row');
+      li.append(el('span', '', DT_TOOL[k]?.() ?? k), el('span', `ship-chip ${x.state === 'present' || x.state === 'installed' ? 'ship-ok' : x.state === 'failed' ? 'ship-failed' : ''}`, DT_STATE[x.state]?.() ?? x.state));
+      if (x.version) li.append(el('span', 'muted small', x.version));
+      list.append(li);
+    }
+    wrap.append(list);
+  }
+  const busyNow = d.pending || d.record?.state === 'running';
+  if (d.how !== 'manual' && !busyNow && d.record?.state !== 'ready') {
+    let n;
+    const go = btn(d.record?.state === 'installed' ? t('Check and repair') : t('Install developer tools'), 'small', (b) =>
+      busy(b, async () => {
+        try {
+          const r = await api(`/platform/${pid}/devtools`, { method: 'POST', body: {} });
+          if (r.approvalId) approvalBox(wrap, r, () => setTimeout(reload, 1500));
+          else n.ok(t('Nothing to start here.'));
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    );
+    wrap.append(go);
+    n = note(wrap);
+  }
+  box.append(wrap);
 }
 
 // ------------------------------------------------------------ 23 and 41 builds and installers
@@ -604,6 +668,7 @@ function parseTables(text, old) {
 
 function renderData(host, v, pid) {
   const box = card(host, t('Data and API'), t('The tables of this project as a diagram, the next database migration (SQL, Prisma or Drizzle) written from what changed, and a mock API you can run in the live preview before the real one exists.'));
+  box.parentElement?.setAttribute('data-expert', ''); // T209 E: hidden in the Simple view
   const n = note(box);
   let m = v.data;
   const db = select([['sqlite', 'SQLite'], ['postgres', 'Postgres']], m.db);
@@ -904,6 +969,7 @@ function renderStores(host, v, pid) {
 
 function renderImport(host) {
   const box = card(host, t('Import an existing project'), t('Bring in a project you already have: a folder on this computer (copied, or linked to work in place) or a git address. She maps the code, gives you a short tour and drafts a brief whose guesses you confirm.'));
+  box.parentElement?.setAttribute('data-expert', ''); // T209 E: hidden in the Simple view
   const src = input('', { max: 500, placeholder: t('A folder like C:\\code\\app, or a git address') });
   const mode = select([['copy', t('Copy it')], ['link', t('Work in place (link)')]], 'copy');
   const name = input('', { max: 80, placeholder: t('Name (optional)') });

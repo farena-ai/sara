@@ -1,7 +1,7 @@
 # Platforms and foundations
 
-Open a project, then **At a glance**. Under the other cards is **Platforms and foundations** with
-seven cards: Toolchain, Builds and installers, Design system, Data and API, Secrets, App stores, and
+Open a project's page ([PROJECT_PAGE.md](PROJECT_PAGE.md)). **Platforms and foundations** has
+seven cards, on two tabs (Builds and installers and App stores on **Ship**, the rest on **Build**): Toolchain, Builds and installers, Design system, Data and API, Secrets, App stores, and
 Import an existing project. They are the owner's only: household members and the demo don't see
 them, and her tools for them are left out of their chats.
 
@@ -19,7 +19,14 @@ card in the project's *Shipping: <project>* chat, with Allow and Deny on the pag
   on Linux). Others (the Visual Studio C++ tools, the Windows SDK, WiX, WebKitGTK, Flutter) show the
   link and the lines to run.
 - Signing and packaging tools are marked *only for signed releases*. They don't count as missing.
-- **Mac build server**: pick your Mac (an SSH server from Settings → Skills & tools → Servers over SSH) and press **Check the
+- **Developer tools** (under the list): the .NET SDK, Rust and the Tauri build packages of this
+  server. On Linux they come with the install and once with the update; the card says *Installed
+  with the update on (date)*, or why not (switched off, not enough disk, a tool that failed), with
+  one line per tool. **Install developer tools** (or **Check and repair**) shows the approval card,
+  then the server installs them in the background. On Windows and macOS the same button installs the
+  .NET SDK and Rust with the program installer; in Docker it shows the build line. See
+  [INSTALL.md](INSTALL.md#developer-tools-for-app-projects).
+- **Mac build server**: pick your Mac (an SSH server from Settings → Projects & building → Servers over SSH) and press **Check the
   Mac**. One read-only command reports Xcode, CocoaPods, notarytool, the macOS version and how many
   code-signing identities its keychain has. Their names are never read.
 
@@ -131,7 +138,7 @@ Group C's previews call `toolchainStatus(app, projectId)` and `toolchainMessage(
 | Tool | What she does | Asks first? |
 |---|---|---|
 | `toolchain_check` | The doctor's list; `mac: true` checks the Mac too | No |
-| `toolchain_install` | Installs one missing program | Yes |
+| `toolchain_install` | Installs one missing program, or `devtools` for the whole developer tools step | Yes |
 | `build_recipes` | Lists, suggests from templates, adds, changes or removes recipes, and shows the signing checklist | No |
 | `build_run` | Runs a recipe, or looks at a build | Yes |
 | `project_import` | Imports a folder or git address, or shows the tour | Yes |

@@ -405,7 +405,7 @@ export interface VideoAsk {
 
 const MEDIA_FILE = /\.(?:png|jpe?g|webp|gif|mp4|webm)$/i;
 const POLL_MS = 2000;
-const NOT_CONNECTED = en("ComfyUI isn't connected: add it in Settings → Skills & tools → Tool servers (the comfyui-mcp server), with ComfyUI running on this computer.");
+const NOT_CONNECTED = en("ComfyUI isn't connected: add it in Settings → Skills & tools → Other programs (MCP) (the comfyui-mcp server), with ComfyUI running on this computer.");
 
 /** D1: media versions (versioned: src/db-schema.ts). */
 const MEDIA_STUDIO_SCHEMA = defineSchema('media-studio', 1, (db) => {

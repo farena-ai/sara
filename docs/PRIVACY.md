@@ -111,7 +111,7 @@ read or delete them. More: [VOICE_ASSISTANTS.md](VOICE_ASSISTANTS.md).
 | What | Goes to | When | How to turn it off |
 |---|---|---|---|
 | **A host key check** (`ssh-keyscan`) | The server you added | When you add a server or press *Read it again* | Don't add servers |
-| **The commands you approve, Noetrel's public key line, the password once** | The server you named, over SSH | Each command you approve; the password only at the one sign-in you type it for | Revoke its key or remove the server (Settings → Skills & tools → Servers over SSH). Refused in private local mode for anything not on this computer |
+| **The commands you approve, Noetrel's public key line, the password once** | The server you named, over SSH | Each command you approve; the password only at the one sign-in you type it for | Revoke its key or remove the server (Settings → Projects & building → Servers over SSH). Refused in private local mode for anything not on this computer |
 
 Kept on your server: the server list, the approved host keys and Noetrel's keys in `<data>/ssh/`, and a
 password only if you asked her to save it (encrypted in the vault). The commands and their output

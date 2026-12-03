@@ -64,7 +64,7 @@ function cleanLog(app: AppContext, raw: unknown): LogWatch | null {
   if (!server && !path) return null;
   if (!app.ssh) throw new ShipError('Servers over SSH aren’t available here.', 409);
   const s = app.ssh.find(server);
-  if (!s) throw new ShipError('Pick one of your SSH servers (Settings → Skills & tools → Servers over SSH).');
+  if (!s) throw new ShipError('Pick one of your SSH servers (Settings → Projects & building → Servers over SSH).');
   if (!/^[\w./~-][\w./ ~@+-]{0,300}$/.test(path) || path.includes('..')) throw new ShipError('Give the full path of the log file on the server (like /var/log/app/error.log).');
   const words = cleanWords(r.words);
   return { server: s.id, path, words: words.length ? words : DEFAULT_WORDS };
