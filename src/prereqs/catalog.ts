@@ -3,7 +3,7 @@
 // command, package name, URL and checksum Sara may ever use for an install is a constant here, and
 // requests only ever name a program id from this list.
 
-export type ProgramId = 'chrome' | 'uv' | 'docker' | 'node' | 'python' | 'blender' | 'ffmpeg';
+export type ProgramId = 'chrome' | 'uv' | 'docker' | 'node' | 'python' | 'blender' | 'ffmpeg' | 'git' | 'dotnet' | 'rust' | 'jdk' | 'go' | 'androidstudio';
 export type Os = 'win32' | 'darwin' | 'linux';
 export type LinuxPm = 'apt' | 'dnf' | 'yum' | 'zypper' | 'pacman';
 export type Arch = 'x64' | 'arm64';
@@ -44,6 +44,11 @@ export interface Program {
   linkOnly?: Os[];
   /** A step after the program itself (said in the app, never run). */
   after?: 'blender-addon' | 'docker-group' | 'docker-start';
+  /**
+   * T208 D item 22: a developer toolchain the project toolchain doctor (src/platform/toolchain.ts)
+   * offers. Left out of Settings → Other programs (no add-on needs it); installed the same way.
+   */
+  dev?: true;
 }
 
 const GOOGLE_KEY = 'https://dl.google.com/linux/linux_signing_key.pub';
@@ -218,9 +223,96 @@ export const PROGRAMS: readonly Program[] = [
     brew: { name: 'ffmpeg' },
     linux: { apt: apt('ffmpeg'), dnf: dnf('ffmpeg-free', ['fedora']), pacman: pacman('ffmpeg') },
   },
+  // T208 D item 22: developer toolchains for the toolchain doctor (src/platform/toolchain.ts).
+  {
+    id: 'git',
+    name: 'Git',
+    url: 'https://git-scm.com/downloads',
+    dev: true,
+    detect: {
+      commands: ['git'],
+      paths: { win32: ['{ProgramFiles}\\Git\\cmd\\git.exe'], darwin: ['/opt/homebrew/bin/git', '/usr/local/bin/git'], linux: ['/usr/bin/git'] },
+      version: { args: ['--version'], re: /git version (\d+\.\d+\.\d+)/ },
+    },
+    winget: 'Git.Git',
+    brew: { name: 'git' },
+    linux: { apt: apt('git'), dnf: dnf('git'), yum: yum('git'), zypper: zypper('git'), pacman: pacman('git') },
+  },
+  {
+    id: 'dotnet',
+    name: '.NET SDK',
+    url: 'https://dotnet.microsoft.com/download',
+    dev: true,
+    detect: {
+      commands: ['dotnet'],
+      paths: { win32: ['{ProgramFiles}\\dotnet\\dotnet.exe'], darwin: ['/usr/local/share/dotnet/dotnet', '/opt/homebrew/bin/dotnet'], linux: ['/usr/bin/dotnet', '/usr/lib/dotnet/dotnet', '{HOME}/.dotnet/dotnet'] },
+      version: { args: ['--version'], re: /(\d+\.\d+\.\d+)/, min: '8.0.0' },
+    },
+    winget: 'Microsoft.DotNet.SDK.8',
+    brew: { name: 'dotnet-sdk', cask: true },
+    linux: { apt: apt('dotnet-sdk-8.0'), dnf: dnf('dotnet-sdk-8.0'), pacman: pacman('dotnet-sdk') },
+  },
+  {
+    id: 'rust',
+    name: 'Rust',
+    url: 'https://www.rust-lang.org/tools/install',
+    dev: true,
+    detect: {
+      commands: ['cargo'],
+      with: ['rustc'],
+      paths: { win32: ['{USERPROFILE}\\.cargo\\bin\\cargo.exe'], darwin: ['{HOME}/.cargo/bin/cargo', '/opt/homebrew/bin/cargo'], linux: ['{HOME}/.cargo/bin/cargo', '/usr/bin/cargo'] },
+      version: { args: ['--version'], re: /cargo (\d+\.\d+\.\d+)/ },
+    },
+    winget: 'Rustlang.Rustup',
+    brew: { name: 'rustup' },
+    linux: { apt: apt('rustc', 'cargo'), dnf: dnf('cargo'), zypper: zypper('rustup'), pacman: pacman('rustup') },
+  },
+  {
+    id: 'jdk',
+    name: 'Java JDK 21',
+    url: 'https://adoptium.net/',
+    dev: true,
+    detect: {
+      commands: ['javac'],
+      paths: { win32: ['{ProgramFiles}\\Eclipse Adoptium\\*\\bin\\javac.exe', '{ProgramFiles}\\Java\\*\\bin\\javac.exe'], darwin: ['/opt/homebrew/opt/openjdk@21/bin/javac', '/Library/Java/JavaVirtualMachines/*/Contents/Home/bin/javac'], linux: ['/usr/bin/javac'] },
+      version: { args: ['-version'], re: /javac (\d+(?:\.\d+)*)/, min: '17' },
+    },
+    winget: 'EclipseAdoptium.Temurin.21.JDK',
+    brew: { name: 'temurin@21', cask: true },
+    linux: { apt: apt('openjdk-21-jdk'), dnf: dnf('java-21-openjdk-devel'), zypper: zypper('java-21-openjdk-devel'), pacman: pacman('jdk21-openjdk') },
+  },
+  {
+    id: 'go',
+    name: 'Go',
+    url: 'https://go.dev/dl/',
+    dev: true,
+    detect: {
+      commands: ['go'],
+      paths: { win32: ['{ProgramFiles}\\Go\\bin\\go.exe'], darwin: ['/usr/local/go/bin/go', '/opt/homebrew/bin/go'], linux: ['/usr/local/go/bin/go', '/usr/bin/go'] },
+      version: { args: ['version'], re: /go(\d+\.\d+(?:\.\d+)?)/ },
+    },
+    winget: 'GoLang.Go',
+    brew: { name: 'go' },
+    linux: { apt: apt('golang-go'), dnf: dnf('golang'), zypper: zypper('go'), pacman: pacman('go') },
+  },
+  {
+    id: 'androidstudio',
+    name: 'Android Studio',
+    url: 'https://developer.android.com/studio',
+    dev: true,
+    detect: {
+      commands: ['studio64', 'android-studio'],
+      paths: { win32: ['{ProgramFiles}\\Android\\Android Studio\\bin\\studio64.exe'], darwin: ['/Applications/Android Studio.app/Contents/MacOS/studio'], linux: ['/opt/android-studio/bin/studio.sh', '/snap/bin/android-studio'] },
+    },
+    winget: 'Google.AndroidStudio',
+    brew: { name: 'android-studio', cask: true },
+    linkOnly: ['linux'],
+  },
 ];
 
 export const PROGRAM_IDS: readonly ProgramId[] = PROGRAMS.map((p) => p.id);
+/** The programs add-ons may need (Settings → Other programs); the developer toolchains are the doctor's. */
+export const ADDON_PROGRAM_IDS: readonly ProgramId[] = PROGRAMS.filter((p) => !p.dev).map((p) => p.id);
 export const isProgramId = (v: unknown): v is ProgramId => typeof v === 'string' && (PROGRAM_IDS as readonly string[]).includes(v);
 export const program = (id: ProgramId): Program => PROGRAMS.find((p) => p.id === id)!;
 
@@ -238,5 +330,10 @@ export function programFor(token: string): ProgramId | undefined {
   if (t === 'ffmpeg') return 'ffmpeg';
   if (t === 'blender' || t.startsWith('app:blender')) return 'blender';
   if (t === 'chrome' || t.startsWith('app:google chrome') || t === 'app:chrome') return 'chrome';
+  if (t === 'git') return 'git';
+  if (t === 'dotnet') return 'dotnet';
+  if (t === 'cargo' || t === 'rustc' || t === 'rustup') return 'rust';
+  if (t === 'java' || t === 'javac') return 'jdk';
+  if (t === 'go') return 'go';
   return undefined;
 }

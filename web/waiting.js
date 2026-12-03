@@ -3,6 +3,7 @@
 // board questions, errands, inbox cards, overdue to-dos, failed chats, mail to answer. Urgent first,
 // then oldest. Each row opens its own card. On a phone: swipe right = the one-tap yes (only where
 // the card already allows one, never money or passwords), swipe left = Later (until tomorrow).
+// T208 F (52): a project's ask (a blocking question, a sign-off, a used-up budget) is answered on its row.
 import { t } from './naming.js';
 
 /** @type {{ api: Function, el: Function, openConversation: Function, openCard: Function, openErrands: Function, openToday: Function, openPlanner: Function, ask: Function } | null} */
@@ -15,7 +16,7 @@ export function initWaiting(c) {
   ctx = c;
 }
 
-const SOURCE_WORDS = () => ({ approval: t('Approval'), team: t('Team step'), device: t('Device'), question: t('Her question'), errand: t('Errand'), inbox: t('From your inbox'), overdue: t('Overdue'), failed: t('Failed'), followup: t('Mail to answer') });
+const SOURCE_WORDS = () => ({ approval: t('Approval'), team: t('Team step'), device: t('Device'), question: t('Her question'), errand: t('Errand'), inbox: t('From your inbox'), overdue: t('Overdue'), failed: t('Failed'), followup: t('Mail to answer'), project: t('Project') });
 
 const say = (msg) => {
   const s = $('#wq-status');
@@ -119,11 +120,78 @@ function row(x) {
   if (x.why) text.append(ctx.el('span', 'wq-why muted small', x.why));
   if (!x.oneTap && x.noTap === 'money') text.append(ctx.el('span', 'wq-lock muted small', t('Money or a password: open it to answer.')));
   const acts = ctx.el('div', 'wq-acts');
+  if (x.open?.kind === 'project') {
+    projectActs(x, li, text, acts);
+    li.append(text, acts);
+    swipe(li, x);
+    return li;
+  }
   if (x.oneTap) acts.append(btn(x.source === 'errand' ? t('Send the draft') : x.source === 'inbox' ? t('Accept') : t('Approve'), 'small', () => void act(x, 'approve', li)));
   acts.append(btn(t('Open'), 'ghost small', () => openItem(x)), btn(t('Later'), 'ghost small', () => void act(x, 'later', li)));
   li.append(text, acts);
   swipe(li, x);
   return li;
+}
+
+/** T208 F (52): what a project's ask is, in words. */
+const ASK_WORDS = () => ({ question: t('A question for you'), approved: t('Signed off'), changes: t('Changes asked for'), budget: t('Budget used up'), plan: t('A plan to OK'), suggestion: t('A suggestion for the brief'), word: t('A new word for the glossary') });
+
+/**
+ * T208 F (52): a project's row is answered right here (POST /api/asks/:source/:id): a blocking question
+ * with a few words, a used-up budget with Go on (25% more) or Not now, a sign-off with Seen or Close.
+ */
+function projectActs(x, li, text, acts) {
+  const o = x.open;
+  const kind = ASK_WORDS()[o.ask];
+  if (kind) text.querySelector('.wq-src')?.append(` · ${kind}`);
+  const answer = async (action, body = {}) => {
+    try {
+      await ctx.api(`/asks/${encodeURIComponent(o.source)}/${encodeURIComponent(o.id)}`, { method: 'POST', body: { action, ...body } });
+      items = items.filter((y) => y.key !== x.key);
+      li.remove();
+      say(t('Done.'));
+      if (!items.length) draw();
+      else {
+        const n = $('#wq-count');
+        if (n) n.textContent = t('{n} waiting on you', { n: items.length });
+      }
+    } catch (err) {
+      say(err.message);
+    }
+  };
+  if (o.actions.includes('answer')) {
+    const box = ctx.el('div', 'add-row wq-answer');
+    const input = ctx.el('input');
+    input.maxLength = 2000;
+    input.placeholder = t('Your answer');
+    input.setAttribute('aria-label', t('Your answer'));
+    const go = () => {
+      const v = input.value.trim();
+      if (v) void answer('answer', { text: v });
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        go();
+      }
+    });
+    input.addEventListener('pointerdown', (e) => e.stopPropagation());
+    box.append(input, btn(t('Answer'), 'small', go));
+    text.append(box);
+  }
+  if (o.actions.includes('approve')) acts.append(btn(o.ask === 'budget' ? t('Go on') : t('Yes'), 'small', () => void answer('approve')));
+  if (o.actions.includes('decline')) acts.append(btn(t('Not now'), 'ghost small', () => void answer('decline')));
+  if (o.actions.includes('seen')) acts.append(btn(t('Seen'), 'small', () => void answer('seen')));
+  if (o.actions.includes('close')) acts.append(btn(t('Close'), 'ghost small', () => void answer('close')));
+  if (o.url) {
+    const a = ctx.el('a', 'ghost small wq-look', t('Look'));
+    a.href = o.url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    acts.append(a);
+  }
+  if (o.conversationId) acts.append(btn(t('Open'), 'ghost small', () => (close(), void ctx.openConversation(o.conversationId))));
+  acts.append(btn(t('Later'), 'ghost small', () => void act(x, 'later', li)));
 }
 
 /** Phones: swipe right = the one-tap yes (only a one-tap row), swipe left = Later. */

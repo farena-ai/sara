@@ -161,6 +161,7 @@ import { LADDER, turnBudgetSettings, type Budget, type BudgetState, type ModelCa
 import { billingOf, findPrice, priceTable, type Billing } from './usage.ts';
 import { codingStepStop, turnBudgetWith } from './long-runs.ts';
 import { planFirstTools, planMode, workCriteriaOf } from './work-plan.ts';
+import { intentAfterTurn, intentTurn } from './intent/turn.ts';
 import type { SecurityPass } from './security/pass.ts';
 import { type AdvisoryCard } from './security/advisories.ts';
 import { type FindingStore } from './security/findings.ts';
@@ -2084,6 +2085,15 @@ export async function* runTurn(app: AppContext, conversationId: string, userText
         console.warn(`her plans: ${(err as Error).message}`);
       }
     }
+    // T208 A (src/intent/turn.ts): her cards (restate, the one-page brief), the questions she queued,
+    // a decision she didn't record and new glossary words, as notices after her reply.
+    if (status === 'ok' && !signal.aborted && !opts.recorder && !opts.replay) {
+      try {
+        intentAfterTurn(app, conversationId, { userText, replyId });
+      } catch (err) {
+        console.warn(`intent: ${(err as Error).message}`);
+      }
+    }
     if (status === 'ok' && !signal.aborted && app.learning && !opts.recorder && !opts.replay && !opts.resume && !opts.group && !opts.externalApp) {
       const t0 = Date.now();
       debugLine(app.log, () => `turn ${id8}: after-turn job skill learning started`);
@@ -3005,12 +3015,17 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       yield ev;
     }
   }
+  // T208 A (src/intent/turn.ts): in the owner's own project chats, the intent notes (Shape it, restate
+  // first, drift, a decision said, brief changes since this chat last saw it, a due check-in).
+  const intent = intentTurn(app, conv, opts, text);
+  if (intent) pluginNotes.push(...(await intent.notes()));
   // Phase 123 part A (LEAN §4.3, §4.4): which eligible tools are OFFERED as schemas this turn. The
   // run gate below keeps checking `tools` (the eligible list), so nothing about permissions changes.
   const lean = await turnToolsFor(app, conv, opts, { text, userMsg, tools, provider, model, external, small: promptFit !== undefined });
   const { turnTools, writeLoads } = lean;
   // G3: Plan first offers and runs only the tools that read (src/work-plan.ts); Go and other turns as before.
-  tools = planFirstTools(planMode(conv, opts), lean.tools, turnTools);
+  // T208 A: a big request is restated first: only the reading tools (and restate) in that reply, like Plan first.
+  tools = planFirstTools(planMode(conv, opts) ?? (intent?.restate ? 'first' : undefined), lean.tools, turnTools);
   const replaySystem = opts.replay ? opts.replay.system + (safetyNotes.some((n) => !opts.replay!.system.includes(n)) ? `\n\n## Important for this reply\n${safetyNotes.filter((n) => !opts.replay!.system.includes(n)).map((n) => `- ${n}`).join('\n')}` : '') : '';
   // Phase 116 (BR2 §5.8): the tool-loop guard, per turn (a replay decides again from the recorded steps).
   const guard = new LoopGuard((v) => app.redactor.redactValue(v));

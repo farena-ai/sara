@@ -1,0 +1,12 @@
+{
+  "name": "__PROJECT_NAME__",
+  "short_name": "__PROJECT_NAME__",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f4e79",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

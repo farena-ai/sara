@@ -1,0 +1,7 @@
+{
+  "title": "Desktop app (Tauri)",
+  "description": "A small, fast Windows, Mac and Linux app with Tauri: a web page for the window and a Rust side with one command. The page's logic has tests that run without installing; the Rust side needs Rust and the Tauri tools.",
+  "language": "JavaScript and Rust",
+  "test": "node --test",
+  "run": "npm install, then npm run tauri dev (needs Rust: rustup.rs)"
+}

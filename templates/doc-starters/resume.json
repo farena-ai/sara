@@ -1,0 +1,7 @@
+{
+  "title": "Resume",
+  "description": "A one-page resume: headline, experience, skills and education.",
+  "format": "docx",
+  "template": "resume",
+  "content": "# __TITLE__\n\n[City] · [email] · [phone]\n\n## Profile\n\n__GOAL__. [Two lines about what you do best and what you are looking for.]\n\n## Experience\n\n### [Job title], [Company]\n\n[Start] to [end]\n\n- [An achievement with a number]\n- [Another achievement]\n\n## Skills\n\n__MUST__\n\n## Education\n\n[Degree or course], [school], [year]\n"
+}

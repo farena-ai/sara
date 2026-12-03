@@ -1,0 +1,56 @@
+/* T208 F: people, status and ease on the project page (web/project-ease.js) and the simple view. */
+.pe-top { display: grid; gap: 12px; margin: 0 0 12px; }
+.pe-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.pe-health { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.pe-view { display: flex; gap: 6px; align-items: center; }
+.pe-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.pe-card { min-width: 0; overflow-wrap: anywhere; }
+.pe-h { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pe-more { display: grid; gap: 12px; margin-top: 16px; }
+.pe-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--hairline-strong); flex: none; }
+.pe-dot.pe-good { background: var(--success); }
+.pe-dot.pe-attention { background: var(--accent); }
+.pe-dot.pe-blocked { background: var(--warn); }
+.pe-side-dot { margin: 0 4px; align-self: center; }
+.pe-bar { width: 100%; max-width: 260px; height: 8px; vertical-align: middle; }
+.pe-step .pe-bar { width: 90px; }
+.pe-current { margin: 0 0 6px; }
+.pe-wait-h, .pe-sub { margin: 8px 0 2px; font-weight: 600; }
+.pe-reached, .pe-urgent { color: var(--warn); }
+.pe-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 6px 0; }
+.pe-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pe-field input[type="number"] { width: 7em; }
+.pe-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.pe-check { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.pe-new, .pe-budget-set { margin: 6px 0; }
+.pe-new > summary, .pe-budget-set > summary { cursor: pointer; }
+.pe-once { display: grid; gap: 6px; margin: 8px 0; padding: 8px; border: 1px solid var(--hairline); border-radius: var(--r-card); }
+.pe-once input { width: 100%; min-width: 0; }
+.pe-code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-small); }
+.pe-pv { padding: 8px; border: 1px dashed var(--hairline-strong); border-radius: var(--r-card); margin: 6px 0; }
+.pe-frame { width: 100%; height: 360px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface-1); }
+.pe-fb-text { margin: 4px 0; white-space: pre-wrap; }
+.pe-fb-high { border-left: 3px solid var(--warn); padding-left: 8px; }
+.pe-comment { margin: 2px 0 0 12px; }
+.pe-so-approved { border-left: 3px solid var(--success); padding-left: 8px; }
+.pe-so-changes { border-left: 3px solid var(--warn); padding-left: 8px; }
+.pe-rep-text { width: 100%; min-width: 0; font-family: inherit; }
+.pe-so-form { border-top: 1px solid var(--hairline); padding-top: 6px; }
+.pe-so-value { width: 100%; min-width: 0; }
+
+/* 48: the simple view hides code, checks and shipping on the project page until Details. */
+#pp-home.pe-simple:not(.pe-details) .phm-code,
+#pp-home.pe-simple:not(.pe-details) #phm-more,
+#pp-home.pe-simple:not(.pe-details) .pe-expert { display: none; }
+/* ... and her tool steps in that project's chats. */
+body.pe-simple-chat #messages .tool,
+body.pe-simple-chat #messages .tool-group { display: none; }
+
+/* 52: a project's ask in Waiting on you, answered on the row. */
+.wq-answer { display: flex; gap: 6px; margin-top: 6px; }
+.wq-answer input { flex: 1; min-width: 0; }
+
+@media (max-width: 600px) {
+  .pe-head { flex-direction: column; align-items: flex-start; }
+  .pe-frame { height: 280px; }
+}

@@ -135,6 +135,16 @@ import { createStarterTool } from './starters.ts';
 import { createProjectNoteTool, ProjectKnowledgeStore } from './projectknow.ts';
 import { createProjectCheckpointTool } from './project-checkpoints.ts';
 import { createProjectHomeTools } from './tools/project-home.ts';
+import { createProjectBriefTools } from './tools/project-brief.ts';
+import { createDocProjectTools } from './tools/doc-project.ts';
+import { createBuildTools } from './tools/build.ts';
+import { sweepBuilds } from './build/card-loop.ts';
+import { createIntentTools } from './tools/intent.ts';
+import { startIntent } from './intent/index.ts';
+import { createProjectPlanTools } from './tools/project-plan.ts';
+import { joinT208 } from './t208-wiring.ts';
+import { createPlatformTools } from './platform/tools.ts';
+import { createProjectEaseTools } from './tools/project-ease.ts';
 import { createSessionContinuityTools } from './session-continuity-tools.ts';
 import { createSceneCanonTools } from './shared-scenes-tools.ts';
 import { createSettingsGuideTool } from './settingsguide.ts';
@@ -1934,6 +1944,25 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   if (!isMember && !isDemo) tools.add(createProjectCheckpointTool(() => app));
   // T207: the project home, the daily dev log and starting from one of his own projects (owner only).
   if (!isMember && !isDemo) for (const t of createProjectHomeTools(() => app)) tools.add(t);
+  // T208: the project brief (owner only; what she changes is marked as hers in its history).
+  if (!isMember && !isDemo) for (const t of createProjectBriefTools(() => app)) tools.add(t);
+  // T208 group E: document projects (sections, sources, versions, readers, exports; owner only).
+  if (!isMember && !isDemo) for (const t of createDocProjectTools(() => app)) tools.add(t);
+  // T208 group C: the build loop (build a card, tests from done means, quality passes, explain a change, previews; owner only).
+  if (!isMember && !isDemo) {
+    for (const t of createBuildTools(() => app)) tools.add(t);
+    sweepBuilds(app);
+  }
+  // T208 A: shaping a project and keeping its intent clear (owner only; src/intent/*): her tools, and the
+  // blocking-question push and milestone check-in listeners.
+  if (!isMember && !isDemo) for (const t of createIntentTools(() => app)) tools.add(t);
+  if (!isMember && !isDemo) startIntent(app);
+  // T208 group B: direction and planning (owner only).
+  if (!isMember && !isDemo) for (const t of createProjectPlanTools(() => app)) tools.add(t);
+  joinT208();
+  if (!isMember && !isDemo) for (const t of createPlatformTools(() => app)) tools.add(t);
+  // T208 F: status, view, budget, website, feedback, share pages, sign-off and the weekly report (owner only).
+  if (!isMember && !isDemo) for (const t of createProjectEaseTools(() => app)) tools.add(t);
   if (!isMember && !isDemo) for (const t of createSessionContinuityTools()) tools.add(t);
   // R1B2: offered only where the host binds ToolContext.sceneCanon (an eligible owner scene seat).
   if (!isMember && !isDemo) for (const t of createSceneCanonTools()) tools.add(t);

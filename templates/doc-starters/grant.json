@@ -1,0 +1,7 @@
+{
+  "title": "Grant application",
+  "description": "A grant application: need, project, outcomes, budget, timeline and how success is measured.",
+  "format": "docx",
+  "template": "report",
+  "content": "# __TITLE__\n\n## Summary\n\n__GOAL__. [The amount asked for and what it pays for, in two sentences.]\n\n## The need\n\n[Who is affected (__AUDIENCE__), how many, and the evidence.]\n\n## The project\n\n__MUST__\n\n## Outcomes\n\n- [What will be different, and by when]\n\n## How we will measure success\n\n| Measure | Now | Target |\n| --- | --- | --- |\n| [Measure] | [value] | [value] |\n\n## Timeline\n\n| Month | Work |\n| --- | --- |\n| 1 | [work] |\n\n## Budget\n\n| Item | Amount |\n| --- | --- |\n| [Item] | [amount] |\n| Total | [amount] |\n\n## About us\n\n[Who you are and why you can do this.]\n"
+}

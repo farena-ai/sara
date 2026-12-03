@@ -36,7 +36,7 @@ export function tileTitle(id) {
     'td-calendar': t('Your day'), 'td-dayflow': t('Focus and plan'), 'td-weather': t('Weather'), 'td-dates': t('Coming up'), 'td-needs': t('Needs you'), 'td-mail': t('Mail'),
     'td-memories': t('She remembered'), 'td-otd': t('Moments'), 'td-plans': t('Her plans'), 'td-rooms': t('Rooms'), 'td-jobs': t('Running now'),
     'td-board': t('On the board'), 'td-projects': t('Coding projects'), 'td-usage': t('Usage today'), 'td-business': t('Money and replies'), 'td-money': t('Money'), 'td-home': t('Home'), 'td-models': t('Model changes'),
-    'td-hooks': t('From your webhooks'), 'td-watching': t('Watching'), 'td-stocks': t('Stocks'), 'td-automations': t('Automations'), 'td-inbox': t('From your inbox'), 'td-teams': t('My teams'), 'td-shared': t('Shared with you'), 'td-worktime': t('Clients and hours'), 'td-devlog': t('Dev log'), 'td-errands': t('Errands'), 'td-goals': t('Goals'), 'td-study': t('Study'), 'td-habits': t('Habits'), 'td-later': t('Read later'), 'td-people': t('People'), 'td-family': t('Family'), 'td-agenda': t('Planner'), 'td-meetings': t('Meetings'), 'td-trips': t('Trips'), 'td-setup': t('Add to your day'),
+    'td-hooks': t('From your webhooks'), 'td-watching': t('Watching'), 'td-stocks': t('Stocks'), 'td-automations': t('Automations'), 'td-inbox': t('From your inbox'), 'td-teams': t('My teams'), 'td-shared': t('Shared with you'), 'td-worktime': t('Clients and hours'), 'td-devlog': t('Dev log'), 'td-intent': t('Project questions'), 'td-errands': t('Errands'), 'td-goals': t('Goals'), 'td-study': t('Study'), 'td-habits': t('Habits'), 'td-later': t('Read later'), 'td-people': t('People'), 'td-family': t('Family'), 'td-agenda': t('Planner'), 'td-meetings': t('Meetings'), 'td-trips': t('Trips'), 'td-setup': t('Add to your day'),
   };
   return words[id] ?? id;
 }
@@ -81,6 +81,7 @@ export function tileTip(id) {
     'td-shared': t('Items on shared household lists given to you, and lists waiting for you to accept. Shows once someone shares a list with you.'),
     'td-worktime': t('Your running timer (with Stop), hours this week and your clients by stage. Shows once you track time or add a client.'),
     'td-devlog': t('Yesterday in your coding projects (commits, to-dos done, test runs), what is next today and what is blocked. Shows when something happened or waits.'),
+    'td-intent': t('Questions she needs you to answer in your projects, blocking ones first, and projects due a check-in on what you want. Start a new project from here too.'),
     'td-teams': t('The teams you follow: the next game, the last result and a live score, from ESPN. Shows once you follow a team.'),
     'td-agenda': t('Your to-dos for today as a list. They also show on Your day and in Needs you.'),
     'td-setup': t('Things you could add to Today, like the weather or your calendar.'),

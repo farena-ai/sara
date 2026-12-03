@@ -1,0 +1,14 @@
+/* T208 D: platforms and foundations on the project page (web/platform.js). Reuses the ship-* classes. */
+.plf-card { padding: 0; }
+.plf-sum { cursor: pointer; display: flex; align-items: center; gap: var(--s-2); padding: 10px 14px; font-weight: 600; }
+.plf-body { padding: 0 14px 12px; display: grid; gap: 6px; }
+.plf-h { margin: 10px 0 2px; font-size: var(--fs-small); }
+.plf-note:empty { display: none; }
+.plf-colors { display: flex; flex-wrap: wrap; gap: 8px; }
+.plf-colors input[type='color'] { width: 44px; height: 28px; padding: 0; border: 1px solid var(--hairline); border-radius: var(--r-pill); }
+.plf-preview { width: 100%; min-height: 320px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--paper); }
+.plf-diagram { overflow: auto; max-width: 100%; }
+.plf-ep { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.plf-file { display: inline-block; margin-right: 10px; }
+.plf-signing ul { margin: 4px 0 0; padding-left: 18px; }
+.plf-checks .ship-chip { min-width: 6em; text-align: center; }

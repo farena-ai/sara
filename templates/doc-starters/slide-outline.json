@@ -1,0 +1,15 @@
+{
+  "title": "Slide outline",
+  "description": "A short talk or pitch as slides: the opening, the problem, the idea, the proof and the ask.",
+  "format": "pptx",
+  "template": "plain",
+  "content": "# __TITLE__",
+  "slides": [
+    { "title": "__TITLE__", "subtitle": "__GOAL__" },
+    { "title": "The problem", "bullets": ["[What is wrong today]", "[Who it hurts: __AUDIENCE__]"] },
+    { "title": "The idea", "bullets": "__MUST_LINES__" },
+    { "title": "Why it works", "bullets": ["[Evidence or an example]", "[A number that matters]"] },
+    { "title": "The plan", "bullets": ["[First step]", "[Second step]", "[When]"] },
+    { "title": "The ask", "bullets": ["[What you want from the audience]"], "notes": "End on one clear request." }
+  ]
+}

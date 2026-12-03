@@ -22,6 +22,7 @@ import { quickIsCheaper, turnBudgetSettings, TurnMeter } from './budget.ts';
 import { billingOf, priceTable } from './usage.ts';
 import { primeWorkPlan, workPlanLeft } from './work-plan.ts';
 import { recordTurnFindings } from './security/findings.ts';
+import { projectBudgetHook } from './project-ease.ts';
 import { joinHooks, quickPriceInput, recorderHooks, judgeFuzzy, effectiveTurnBudget, resolveProvider, type AppContext, type ChatEvent, type TurnHooks, type TurnOptions } from './chat.ts';
 
 /** C1: what the turn's hooks read from the turn. */
@@ -228,6 +229,8 @@ export function turnHooks(app: AppContext, conv: Conversation, opts: TurnOptions
   // Phase 86 (harness M11): red-team before shipping (a push / PR / release in a coding conversation;
   // never in replays, groups, partner or other-app turns).
   const shipHook: TurnHooks | undefined = app.redteam && conv.mode === 'coding' && !opts.group && !conv.partner && !opts.externalApp && !external && !opts.replay ? app.redteam.shipHooks(conv, x.wsDir()) : undefined;
-  const hooks = joinHooks([budgetHook, planHook, sandboxHook, securityHook, shipHook, recallHook, recorderHooks(app, rec), findingsHook, opts.hooks]);
+  // T208 F (50): a project's own budget (src/project-ease.ts): a warning at 80%, then she stops on it.
+  const projectHook = opts.group ? undefined : projectBudgetHook(app, conv, opts);
+  const hooks = joinHooks([budgetHook, planHook, sandboxHook, securityHook, shipHook, recallHook, recorderHooks(app, rec), findingsHook, projectHook, opts.hooks]);
   return { meter, hooks, plan, contradictNotes };
 }

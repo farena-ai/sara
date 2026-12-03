@@ -1,0 +1,7 @@
+{
+  "title": "Policy",
+  "description": "A policy: purpose, who it applies to, the rules, responsibilities and review date.",
+  "format": "docx",
+  "template": "report",
+  "content": "# __TITLE__\n\n## Purpose\n\n__GOAL__.\n\n## Who it applies to\n\n__AUDIENCE__.\n\n## The policy\n\n__MUST__\n\n## Responsibilities\n\n- [Role]: [what they must do]\n\n## Exceptions\n\n[When the policy does not apply, and who can approve an exception.]\n\n## Related documents\n\n- [Document]\n\n## Review\n\nOwner: [name or role]. Next review: [date].\n"
+}

@@ -73,7 +73,9 @@ async function seedAll(r: ReturnType<typeof rig>) {
   const failed = app.store.createConversation({ title: 'Broken chat' });
   const run = app.runs!.open({ kind: 'turn', conversationId: failed.id });
   app.runs!.close(run, 'error', 0, r.clock.now.getTime());
-  const deps: WaitDeps = { approvals: () => approvals as never, followups: async () => [{ threadId: 'th1', subject: 'Quote for the deck', from: 'Sam <sam@example.test>', date: '2026-11-12T10:00:00.000Z', ageDays: 4 }] };
+  const deps: WaitDeps = { approvals: () => approvals as never, followups: async () => [{ threadId: 'th1', subject: 'Quote for the deck', from: 'Sam <sam@example.test>', date: '2026-11-12T10:00:00.000Z', ageDays: 4 }],
+    // T208 F (52): a project's blocking question, answered on the row (src/project-asks.ts).
+    asks: () => [{ source: 'brief-question', id: '3:q1', projectId: 3, projectName: 'Garden site', kind: 'question', title: 'Which colour for the header?', detail: 'The page waits on it', at: '2026-11-16T14:45:00.000Z', actions: ['answer'] }] };
   return { deps, safeReq, payReq, errand: e, conv };
 }
 
@@ -102,6 +104,8 @@ test('V1.2 one queue: every source appears once, urgent first then oldest, each 
   assert.equal(by('failed').open.kind, 'chat');
   assert.equal(by('device').open.kind, 'device');
   assert.equal(by('followup').open.kind, 'ask');
+  assert.deepEqual(by('project').open, { kind: 'project', source: 'brief-question', id: '3:q1', projectId: 3, actions: ['answer'], ask: 'question' });
+  assert.equal(by('project').oneTap, false, 'a project question is answered in words, never by a swipe');
   // Read-only: listing changed nothing.
   assert.equal(r.app.inbox!.list({ status: 'pending' }).length, 2);
   assert.equal(r.app.errands!.get(1)!.status, 'waiting_you');

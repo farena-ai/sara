@@ -1,0 +1,290 @@
+// T208 D item 22: the toolchain doctor. Per project (its kind, its brief's stack and its files) what is
+// needed to build it: Node, Python, the .NET SDK, Rust, Java and the Android SDK, Xcode on the owner's
+// Mac (over SSH), Expo, the Tauri prerequisites, signing and packaging tools. Each is checked where it
+// runs and shown as a step-by-step checklist. Installs go through the existing program installer
+// (src/prereqs: winget, Homebrew, the Linux package manager; the approval card; nothing paid); what
+// Sara can't install is a link and the exact lines to run. `toolchainStatus(app, projectId)` is the
+// export group C's previews use for "you need X first".
+import type { AppContext } from '../chat.ts';
+import { getBrief } from '../project-brief.ts';
+import type { Program, ProgramId } from '../prereqs/catalog.ts';
+import type { Detection } from '../prereqs/detect.ts';
+import { prereqService } from '../routes/prereqs.ts';
+import { clean, getConfig, platformDeps, platformProject, PlatformError, setConfig, workspaceOf } from './common.ts';
+import { projectStacks, type StackFacts, type StackId } from './stack.ts';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+export type ToolState = 'ok' | 'missing' | 'old' | 'unchecked' | 'project';
+export type ToolGroup = 'build' | 'mac' | 'signing';
+export type ToolInstall =
+  | { kind: 'program'; program: ProgramId }
+  | { kind: 'manual'; url: string; lines?: string[] }
+  | { kind: 'command'; command: string }
+  | { kind: 'mac' };
+
+export interface ToolchainItem {
+  id: string;
+  name: string;
+  group: ToolGroup;
+  state: ToolState;
+  version?: string;
+  /** For her (English); the page has its own words per id. */
+  why: string;
+  /** Only needed for signed releases or installers (not counted in "ready"). */
+  optional?: boolean;
+  install?: ToolInstall;
+}
+
+export interface MacCheck {
+  at: string;
+  server: string;
+  serverName?: string;
+  ok: boolean;
+  macos?: string;
+  xcode?: string;
+  pods?: string;
+  notarytool?: boolean;
+  /** How many code-signing identities the Mac's keychain has (never their names). */
+  identities?: number;
+  error?: string;
+}
+
+export interface ToolchainStatus {
+  projectId: number;
+  kind: string;
+  stacks: StackId[];
+  why: StackFacts['why'];
+  /** Where Sara runs (the local checks are for this computer). */
+  platform: string;
+  items: ToolchainItem[];
+  ready: boolean;
+  missing: string[];
+  mac: { server: string | null; last: MacCheck | null };
+  /** No toolchain needed (a document or plan project). */
+  nothing: boolean;
+}
+
+export interface PlatformServers {
+  macServer: string | null;
+  linuxServer: string | null;
+}
+export function platformServers(app: AppContext): PlatformServers {
+  const s = getConfig<Partial<PlatformServers>>(app, 0, 'servers') ?? {};
+  return { macServer: s.macServer ?? null, linuxServer: s.linuxServer ?? null };
+}
+export function setPlatformServers(app: AppContext, patch: Record<string, unknown>): PlatformServers {
+  const cur = platformServers(app);
+  for (const k of ['macServer', 'linuxServer'] as const) {
+    if (patch[k] === undefined) continue;
+    const v = patch[k] === null || patch[k] === '' ? null : String(patch[k]);
+    if (v && !app.ssh?.find(v)) throw new PlatformError('Pick one of your SSH servers (Settings → Skills & tools → Servers over SSH).');
+    cur[k] = v ? app.ssh!.find(v)!.id : null;
+  }
+  setConfig(app, 0, 'servers', cur);
+  return cur;
+}
+
+/** A check-only program (not in the installer's catalog): how to find it. */
+const look = (id: string, name: string, detect: Program['detect']): Program => ({ id: id as ProgramId, name, url: '', detect });
+
+const CHECKS = {
+  androidSdk: look('android-sdk', 'Android SDK', { commands: ['adb'], paths: { win32: ['{LOCALAPPDATA}\\Android\\Sdk\\platform-tools\\adb.exe'], darwin: ['{HOME}/Library/Android/sdk/platform-tools/adb'], linux: ['{HOME}/Android/Sdk/platform-tools/adb'] } }),
+  msvc: look('msvc', 'Visual Studio C++ Build Tools', { commands: [], paths: { win32: ['{ProgramFiles(x86)}\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC', '{ProgramFiles}\\Microsoft Visual Studio\\2022\\*\\VC\\Tools\\MSVC'] } }),
+  webview2: look('webview2', 'Microsoft Edge WebView2', { commands: [], paths: { win32: ['{ProgramFiles(x86)}\\Microsoft\\EdgeWebView\\Application\\*\\msedgewebview2.exe', '{ProgramFiles}\\Microsoft\\EdgeWebView\\Application\\*\\msedgewebview2.exe'] } }),
+  signtool: look('signtool', 'Windows SDK signing tools', { commands: ['signtool'], paths: { win32: ['{ProgramFiles(x86)}\\Windows Kits\\10\\bin\\*\\x64\\signtool.exe'] } }),
+  makeappx: look('makeappx', 'Windows SDK MSIX packer', { commands: ['makeappx'], paths: { win32: ['{ProgramFiles(x86)}\\Windows Kits\\10\\bin\\*\\x64\\makeappx.exe'] } }),
+  wix: look('wix', 'WiX Toolset', { commands: ['wix'], paths: { win32: ['{USERPROFILE}\\.dotnet\\tools\\wix.exe'] } }),
+  xcodeClt: look('xcode-clt', 'Xcode command line tools', { commands: [], paths: { darwin: ['/Library/Developer/CommandLineTools/usr/bin/clang', '/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild'] } }),
+  webkitgtk: look('webkitgtk', 'WebKitGTK (Tauri on Linux)', { commands: [], paths: { linux: ['/usr/include/webkitgtk-4.1', '/usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so.0', '/usr/lib64/libwebkit2gtk-4.1.so.0', '/usr/lib/libwebkit2gtk-4.1.so.0'] } }),
+  appimagetool: look('appimagetool', 'appimagetool', { commands: ['appimagetool'], paths: { linux: ['{HOME}/.local/bin/appimagetool'] } }),
+  dpkg: look('dpkg-deb', 'dpkg-deb', { commands: ['dpkg-deb'], paths: { linux: ['/usr/bin/dpkg-deb'] } }),
+  flutter: look('flutter', 'Flutter', { commands: ['flutter'], paths: { win32: ['{USERPROFILE}\\flutter\\bin\\flutter.bat'], darwin: ['{HOME}/flutter/bin/flutter', '/opt/homebrew/bin/flutter'], linux: ['{HOME}/flutter/bin/flutter', '/snap/bin/flutter'] } }),
+};
+
+/** The programs a project needs, from its stacks and where Sara runs. */
+function plan(stacks: StackId[], os: string, hasGit: boolean): { kind: 'program' | 'check' | 'expo' | 'mac'; id: string; why: string; optional?: boolean }[] {
+  const has = (...s: StackId[]) => s.some((x) => stacks.includes(x));
+  const out: { kind: 'program' | 'check' | 'expo' | 'mac'; id: string; why: string; optional?: boolean }[] = [];
+  const add = (x: (typeof out)[number]) => {
+    if (!out.some((o) => o.id === x.id)) out.push(x);
+  };
+  const code = stacks.some((s) => s !== 'document');
+  if (code && hasGit) add({ kind: 'program', id: 'git', why: 'version control for the project' });
+  if (has('node', 'web', 'pwa', 'expo', 'react-native', 'electron', 'tauri', 'extension')) add({ kind: 'program', id: 'node', why: 'runs the project’s scripts and builds' });
+  if (has('expo')) add({ kind: 'expo', id: 'expo', why: 'Expo runs the phone app (npx expo)' });
+  if (has('python')) add({ kind: 'program', id: 'python', why: 'runs the Python code' });
+  if (has('dotnet', 'wpf', 'winui', 'maui')) add({ kind: 'program', id: 'dotnet', why: 'builds the .NET project' });
+  if (has('rust', 'tauri')) add({ kind: 'program', id: 'rust', why: has('tauri') ? 'Tauri builds its app with Rust' : 'builds the Rust code' });
+  if (has('go')) add({ kind: 'program', id: 'go', why: 'builds the Go code' });
+  if (has('flutter')) add({ kind: 'check', id: 'flutter', why: 'builds the Flutter app' });
+  if (has('android', 'react-native', 'java') || (has('expo') && has('android'))) {
+    add({ kind: 'program', id: 'jdk', why: 'Gradle needs a Java JDK for Android builds' });
+    add({ kind: 'check', id: 'androidSdk', why: 'the Android SDK builds and runs the Android app' });
+  }
+  if (has('tauri')) {
+    if (os === 'win32') {
+      add({ kind: 'check', id: 'msvc', why: 'Rust on Windows needs the C++ build tools' });
+      add({ kind: 'check', id: 'webview2', why: 'Tauri apps show their window with WebView2' });
+    }
+    if (os === 'darwin') add({ kind: 'check', id: 'xcodeClt', why: 'Rust on a Mac needs the command line tools' });
+    if (os === 'linux') add({ kind: 'check', id: 'webkitgtk', why: 'Tauri apps on Linux show their window with WebKitGTK' });
+  }
+  if (has('ios', 'swift', 'macos') || has('react-native') || (has('expo') && has('ios'))) add({ kind: 'mac', id: 'xcode', why: 'iOS and Mac apps are built with Xcode on a Mac' });
+  if (has('react-native') || (has('expo') && has('ios'))) add({ kind: 'mac', id: 'cocoapods', why: 'iOS builds of React Native install their pods with CocoaPods' });
+  // Signing and packaging (only for signed releases and installers).
+  const desktop = has('electron', 'tauri', 'wpf', 'winui', 'maui', 'dotnet');
+  if (desktop && os === 'win32') {
+    add({ kind: 'check', id: 'signtool', why: 'signs Windows apps and installers', optional: true });
+    if (has('wpf', 'winui', 'maui', 'dotnet', 'electron', 'tauri')) add({ kind: 'check', id: 'makeappx', why: 'packs MSIX installers', optional: true });
+    if (has('dotnet', 'wpf', 'winui')) add({ kind: 'check', id: 'wix', why: 'makes MSI installers', optional: true });
+  }
+  if (desktop && os === 'linux') {
+    add({ kind: 'check', id: 'appimagetool', why: 'makes AppImage packages', optional: true });
+    add({ kind: 'check', id: 'dpkg', why: 'makes .deb packages', optional: true });
+  }
+  if (has('ios', 'swift', 'macos', 'electron', 'tauri', 'react-native') || (has('expo') && has('ios'))) {
+    add({ kind: 'mac', id: 'notarytool', why: 'notarizes Mac apps and installers', optional: true });
+    add({ kind: 'mac', id: 'identity', why: 'a code signing identity in the Mac’s keychain (yours, set up in Xcode)', optional: true });
+  }
+  return out;
+}
+
+const MANUAL: Record<string, { url: string; lines?: Partial<Record<string, string[]>> }> = {
+  androidSdk: { url: 'https://developer.android.com/studio', lines: { any: ['Install Android Studio, open it once and let it download the Android SDK.'] } },
+  msvc: { url: 'https://visualstudio.microsoft.com/visual-cpp-build-tools/', lines: { win32: ['winget install --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"'] } },
+  webview2: { url: 'https://developer.microsoft.com/microsoft-edge/webview2/' },
+  signtool: { url: 'https://developer.microsoft.com/windows/downloads/windows-sdk/' },
+  makeappx: { url: 'https://developer.microsoft.com/windows/downloads/windows-sdk/' },
+  wix: { url: 'https://wixtoolset.org/docs/intro/', lines: { any: ['dotnet tool install --global wix'] } },
+  xcodeClt: { url: 'https://developer.apple.com/xcode/resources/', lines: { darwin: ['xcode-select --install'] } },
+  webkitgtk: { url: 'https://v2.tauri.app/start/prerequisites/', lines: { linux: ['sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev'] } },
+  appimagetool: { url: 'https://github.com/AppImage/appimagetool/releases' },
+  dpkg: { url: 'https://wiki.debian.org/dpkg', lines: { linux: ['sudo apt install dpkg-dev'] } },
+  flutter: { url: 'https://docs.flutter.dev/get-started/install' },
+};
+
+function manualFor(id: string, os: string): ToolInstall {
+  const m = MANUAL[id];
+  const lines = m?.lines?.[os] ?? m?.lines?.any;
+  return { kind: 'manual', url: m?.url ?? '', ...(lines ? { lines } : {}) };
+}
+
+/** Is a dependency of the workspace's package.json installed (node_modules)? */
+function expoState(dir: string | undefined, pm = 'npm'): { state: ToolState; install?: ToolInstall } {
+  if (!dir) return { state: 'unchecked' };
+  if (existsSync(join(dir, 'node_modules', 'expo', 'package.json'))) return { state: 'ok' };
+  return { state: 'project', install: { kind: 'command', command: `${pm} install` } };
+}
+
+const stateOf = (d: Detection): ToolState => (!d.found ? 'missing' : d.old ? 'old' : 'ok');
+
+/**
+ * What the project needs and what is there. Local checks look at this computer (cached a few seconds
+ * by the installer service); the Mac's are the last "Check my Mac" (never run from here).
+ */
+export function toolchainStatus(app: AppContext, projectId: number): ToolchainStatus {
+  const p = platformProject(app, projectId);
+  const dir = workspaceOf(app, p);
+  const brief = (() => {
+    try {
+      return getBrief(app, p.id);
+    } catch {
+      return undefined;
+    }
+  })();
+  const facts = projectStacks(dir, { kind: brief?.kind ?? '', stack: { choice: brief?.stack.choice ?? '' } });
+  const svc = prereqService(app);
+  const os = svc.d.platform ?? process.platform;
+  const servers = platformServers(app);
+  const last = getConfig<MacCheck>(app, 0, 'mac') ?? null;
+  const macLast = last && last.server === servers.macServer ? last : null;
+  const items: ToolchainItem[] = [];
+  for (const need of plan(facts.stacks, os, Boolean(dir))) {
+    if (need.kind === 'program') {
+      const id = need.id as ProgramId;
+      const d = svc.detect(id);
+      const st = svc.status([id])[0];
+      items.push({ id, name: st.name, group: 'build', state: stateOf(d), ...(d.version ? { version: d.version } : {}), why: need.why, ...(need.optional ? { optional: true } : {}), ...(stateOf(d) !== 'ok' ? { install: st.method === 'manual' && st.manual ? { kind: 'manual' as const, url: st.manual.url, ...(st.manual.lines.length ? { lines: st.manual.lines } : {}) } : { kind: 'program' as const, program: id } } : {}) });
+    } else if (need.kind === 'check') {
+      const spec = CHECKS[need.id as keyof typeof CHECKS];
+      const d = svc.detectOther(spec);
+      const state = stateOf(d);
+      // The Android SDK comes with Android Studio (an install Sara can do on Windows and a Mac).
+      const install: ToolInstall | undefined = state === 'ok' ? undefined : need.id === 'androidSdk' && os !== 'linux' && !svc.detect('androidstudio').found ? { kind: 'program', program: 'androidstudio' } : manualFor(need.id, os);
+      items.push({ id: spec.id, name: spec.name, group: need.optional ? 'signing' : 'build', state, ...(d.version ? { version: d.version } : {}), why: need.why, ...(need.optional ? { optional: true } : {}), ...(install ? { install } : {}) });
+    } else if (need.kind === 'expo') {
+      const e = expoState(dir, facts.pm);
+      items.push({ id: 'expo', name: 'Expo', group: 'build', state: e.state, why: need.why, ...(e.install ? { install: e.install } : {}) });
+    } else {
+      const names: Record<string, string> = { xcode: 'Xcode (on your Mac)', cocoapods: 'CocoaPods (on your Mac)', notarytool: 'notarytool (on your Mac)', identity: 'Signing identity (on your Mac)' };
+      let state: ToolState = 'unchecked';
+      let version: string | undefined;
+      if (macLast?.ok) {
+        if (need.id === 'xcode') [state, version] = macLast.xcode ? ['ok', macLast.xcode] : ['missing', undefined];
+        if (need.id === 'cocoapods') [state, version] = macLast.pods ? ['ok', macLast.pods] : ['missing', undefined];
+        if (need.id === 'notarytool') state = macLast.notarytool ? 'ok' : 'missing';
+        if (need.id === 'identity') state = (macLast.identities ?? 0) > 0 ? 'ok' : 'missing';
+      }
+      const install: ToolInstall | undefined = state === 'ok' ? undefined : !servers.macServer || state === 'unchecked' ? { kind: 'mac' } : { kind: 'manual', url: need.id === 'cocoapods' ? 'https://cocoapods.org/' : 'https://developer.apple.com/xcode/', ...(need.id === 'cocoapods' ? { lines: ['brew install cocoapods'] } : need.id === 'identity' ? { lines: ['Xcode → Settings → Accounts → your Apple ID → Manage Certificates'] } : {}) };
+      items.push({ id: need.id, name: names[need.id] ?? need.id, group: need.optional ? 'signing' : 'mac', state, ...(version ? { version } : {}), why: need.why, ...(need.optional ? { optional: true } : {}), ...(install ? { install } : {}) });
+    }
+  }
+  const missing = items.filter((i) => !i.optional && i.state !== 'ok').map((i) => i.id);
+  return { projectId: p.id, kind: brief?.kind ?? '', stacks: facts.stacks, why: facts.why, platform: os, items, ready: missing.length === 0, missing, mac: { server: servers.macServer, last: macLast }, nothing: !facts.stacks.some((s) => s !== 'document') };
+}
+
+/** A plain line for group C's previews: what is missing for these tools, and where to fix it (undefined: nothing missing). */
+export function toolchainMessage(status: ToolchainStatus, ids?: string[]): string | undefined {
+  const miss = status.items.filter((i) => i.state !== 'ok' && (ids ? ids.includes(i.id) : !i.optional));
+  if (!miss.length) return undefined;
+  return `Missing for this: ${miss.map((i) => (i.state === 'unchecked' ? `${i.name} (not checked yet)` : i.state === 'old' ? `${i.name} (too old)` : i.name)).join(', ')}. Open the project page’s Toolchain card to check and install them.`;
+}
+
+/** Her words for the doctor's checklist. */
+export function toolchainText(s: ToolchainStatus, projectName: string): string {
+  if (s.nothing) return `${projectName}: nothing to install. ${s.stacks.includes('document') ? 'Documents use her own built-in writers.' : 'No code stack found yet (no workspace files and no stack in the brief).'}`;
+  const lines = [`${projectName}: built with ${s.stacks.join(', ')} (checked on this ${s.platform === 'win32' ? 'Windows' : s.platform === 'darwin' ? 'Mac' : 'Linux'} computer). ${s.ready ? 'Everything needed is there.' : `Missing: ${s.missing.join(', ')}.`}`];
+  s.items.forEach((i, n) => {
+    const how = !i.install ? '' : i.install.kind === 'program' ? ` Install: toolchain_install ${i.install.program} (asks first).` : i.install.kind === 'command' ? ` Run in the project: ${i.install.command}.` : i.install.kind === 'mac' ? ' Check the Mac first (the owner picks it on the Toolchain card).' : ` Manual: ${i.install.url}${i.install.lines ? ` — ${i.install.lines.join(' / ')}` : ''}.`;
+    lines.push(`${n + 1}. ${i.name}${i.version ? ` ${i.version}` : ''}: ${i.state}${i.optional ? ' (only for signed releases)' : ''} — ${i.why}.${i.state === 'ok' ? '' : how}`);
+  });
+  return lines.join('\n');
+}
+
+/** The Mac check (one read-only command over SSH on the owner's Mac): Xcode, CocoaPods, notarytool and how many signing identities. */
+export const MAC_CHECK_COMMAND = 'xcodebuild -version 2>/dev/null | head -1; echo "--"; pod --version 2>/dev/null; echo "--"; xcrun --find notarytool >/dev/null 2>&1 && echo notarytool; echo "--"; security find-identity -v -p codesigning 2>/dev/null | tail -1; echo "--"; sw_vers -productVersion 2>/dev/null';
+
+export function parseMacCheck(out: string): Omit<MacCheck, 'at' | 'server' | 'ok'> {
+  const [xc = '', pods = '', nt = '', ids = '', mac = ''] = out.split(/^--$/m).map((s) => s.trim());
+  const r: Omit<MacCheck, 'at' | 'server' | 'ok'> = {};
+  const x = /Xcode (\d+(?:\.\d+)*)/.exec(xc)?.[1];
+  if (x) r.xcode = x;
+  const p = /^(\d+(?:\.\d+)*)/.exec(pods)?.[1];
+  if (p) r.pods = p;
+  r.notarytool = /notarytool/.test(nt);
+  const n = /(\d+) valid identit/.exec(ids)?.[1];
+  r.identities = n ? Number(n) : 0;
+  const m = /^(\d+(?:\.\d+)*)/.exec(mac)?.[1];
+  if (m) r.macos = m;
+  return r;
+}
+
+/** "Check my Mac": the owner pressed it (or allowed her tool's card). Read only. */
+export async function checkMac(app: AppContext, serverRaw?: unknown): Promise<MacCheck> {
+  const id = serverRaw ? String(serverRaw) : platformServers(app).macServer;
+  const s = id ? app.ssh?.find(id) : undefined;
+  if (!s) throw new PlatformError('Pick your Mac first (one of your SSH servers).', 409);
+  if (platformServers(app).macServer !== s.id) setPlatformServers(app, { macServer: s.id });
+  let check: MacCheck;
+  try {
+    const r = await platformDeps.remote(app, s.id, MAC_CHECK_COMMAND, { timeoutMs: 60_000 });
+    const parsed = parseMacCheck(r.output);
+    const isMac = Boolean(parsed.macos || parsed.xcode);
+    check = { at: app.now().toISOString(), server: s.id, serverName: s.name, ok: isMac, ...parsed, ...(isMac ? {} : { error: 'That server does not look like a Mac (no macOS version answered).' }) };
+  } catch (err) {
+    check = { at: app.now().toISOString(), server: s.id, serverName: s.name, ok: false, error: clean((err as Error).message, 300) };
+  }
+  setConfig(app, 0, 'mac', check);
+  return check;
+}

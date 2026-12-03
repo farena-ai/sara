@@ -390,9 +390,9 @@ test('VS Code: the .vsix has a manifest and the extension; the panel CSP is stri
   assert.doesNotMatch(files.get('extension/media/panel.js')!.toString(), /fetch\(|XMLHttpRequest|WebSocket/, 'the page has no network of its own');
 });
 
-test('starters: five tested templates; copying fills the name and never overwrites; each template passes its own tests', async (t) => {
+test('starters: the templates (the T208 ones also in t208b-stack); copying fills the name and never overwrites; each template passes its own tests', async (t) => {
   const names = listStarters().map((s) => s.name);
-  assert.deepEqual(names, ['cli-tool', 'landing-page', 'python-cli', 'rest-api', 'telegram-bot']);
+  assert.deepEqual(names, ['browser-extension', 'cli-tool', 'dotnet-console', 'electron-app', 'expo-app', 'landing-page', 'pwa', 'python-cli', 'rest-api', 'tauri-app', 'telegram-bot']);
   const ws = join(dir, 'starter-ws');
   mkdirSync(ws, { recursive: true });
   const { folder } = copyStarter(ws, 'rest-api', 'My_API');

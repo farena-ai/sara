@@ -1,0 +1,40 @@
+{
+  "title": "Spreadsheet model",
+  "description": "A small budget or forecast model: inputs, a monthly calculation and a summary, with formulas.",
+  "format": "xlsx",
+  "template": "plain",
+  "content": "# __TITLE__",
+  "sheets": [
+    {
+      "name": "Inputs",
+      "rows": [
+        ["Input", "Value", "Note"],
+        ["Starting amount", 1000, "[change me]"],
+        ["Monthly income", 500, "[change me]"],
+        ["Monthly costs", 300, "[change me]"],
+        ["Monthly growth of income", 0.02, "2% = 0.02"]
+      ]
+    },
+    {
+      "name": "Months",
+      "rows": [
+        ["Month", "Income", "Costs", "Net", "Balance"],
+        [1, "=Inputs!B3", "=Inputs!B4", "=B2-C2", "=Inputs!B2+D2"],
+        [2, "=B2*(1+Inputs!B5)", "=Inputs!B4", "=B3-C3", "=E2+D3"],
+        [3, "=B3*(1+Inputs!B5)", "=Inputs!B4", "=B4-C4", "=E3+D4"],
+        [4, "=B4*(1+Inputs!B5)", "=Inputs!B4", "=B5-C5", "=E4+D5"],
+        [5, "=B5*(1+Inputs!B5)", "=Inputs!B4", "=B6-C6", "=E5+D6"],
+        [6, "=B6*(1+Inputs!B5)", "=Inputs!B4", "=B7-C7", "=E6+D7"]
+      ]
+    },
+    {
+      "name": "Summary",
+      "rows": [
+        ["Measure", "Value"],
+        ["Total income", "=SUM(Months!B2:B7)"],
+        ["Total costs", "=SUM(Months!C2:C7)"],
+        ["Balance after six months", "=Months!E7"]
+      ]
+    }
+  ]
+}

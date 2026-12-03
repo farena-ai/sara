@@ -2,6 +2,7 @@
 import { assertFresh, noteSeen, syntaxNote } from './edit-guard.ts';
 import { notebookEditTool, runNotebookTool } from './notebook.ts';
 import { readNonText } from './read-any.ts';
+import { maskValues } from '../platform/secrets.ts';
 import { editSummary, isMultiEdit, runEdits } from './multi-edit.ts';
 import { findFilesTool } from './find-files.ts';
 import { BRAND, gitAuthorName } from '../identity.ts';
@@ -233,11 +234,13 @@ export const shellTool: Tool = {
   async run(args, ctx) {
     const command = str(args, 'command');
     const timeoutMs = Math.min(1800, Math.max(1, num(args, 'timeout_seconds', 120))) * 1000;
-    const r = await runCommand(command, ctx.workspaceDir, ctx.sandbox, { timeoutMs, signal: ctx.signal, ...(gitAuthorName(ctx.companionName) ? { gitName: gitAuthorName(ctx.companionName) } : {}) });
+    // T208 D item 28: the project's secrets are in the command's environment; their values never come back.
+    const env = ctx.commandEnv?.() ?? {};
+    const r = await runCommand(command, ctx.workspaceDir, ctx.sandbox, { timeoutMs, signal: ctx.signal, ...(Object.keys(env).length ? { env } : {}), ...(gitAuthorName(ctx.companionName) ? { gitName: gitAuthorName(ctx.companionName) } : {}) });
     const status = r.timedOut ? `timed out after ${timeoutMs / 1000}s` : `exit code ${r.exitCode ?? 'none'}`;
     const on = hostLabel(ctx.workspaceDir);
     const note = on ? `, on ${on}` : ctx.sandbox.mode === 'none' ? ' (no sandbox)' : '';
-    return `[${status}, ${(r.ms / 1000).toFixed(1)}s${note}]\n${clip(r.output.trimEnd(), 30_000) || '(no output)'}`;
+    return `[${status}, ${(r.ms / 1000).toFixed(1)}s${note}]\n${clip(maskValues(r.output.trimEnd(), env), 30_000) || '(no output)'}`;
   },
 };
 

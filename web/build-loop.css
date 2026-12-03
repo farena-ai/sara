@@ -1,0 +1,39 @@
+/* T208 group C: the build loop on the project home (web/build-loop.js) and Point and say in the preview pane. */
+.bl-root { display: grid; gap: var(--s-2); margin-top: var(--s-35); }
+.bl-root:empty { display: none; }
+.bl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-35) var(--s-6); }
+@media (max-width: 720px) { .bl-grid { grid-template-columns: 1fr; } }
+.bl-card { min-width: 0; }
+.bl-h { display: flex; align-items: center; gap: var(--s-2); }
+.bl-sub { margin: 10px 0 4px; font-size: var(--fs-small); }
+.bl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: var(--fs-small); }
+.bl-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.bl-item { border-top: 1px solid var(--hairline); padding-top: 8px; overflow-wrap: anywhere; }
+.bl-run-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bl-title { font-weight: 500; }
+.bl-chip { display: inline-block; font-size: var(--fs-small); padding: 0 8px; border-radius: var(--r-pill); background: var(--accent-soft); }
+.bl-ok, .bl-merged, .bl-fixed, .bl-t-passing { background: var(--success-soft); }
+.bl-failed, .bl-t-failing, .bl-warn, .bl-unproven { background: var(--warn-soft); }
+.bl-review { background: var(--accent-soft); font-weight: 600; }
+.bl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.bl-form { display: grid; gap: 6px; margin-top: 6px; }
+.bl-form textarea, .bl-crash-in, .bl-note { width: 100%; min-width: 0; font-family: inherit; }
+.bl-pre { max-height: 240px; overflow: auto; white-space: pre-wrap; font-size: var(--fs-small); margin: 6px 0 0; }
+.bl-notes { border-left: 3px solid var(--warn); padding-left: 8px; white-space: pre-wrap; }
+.bl-bad { color: var(--warn); }
+.bl-doctor { border-left: 3px solid var(--accent); padding-left: 8px; }
+.bl-kind + .bl-kind { border-top: 1px solid var(--hairline); margin-top: 8px; }
+.bl-qr { display: block; width: 180px; max-width: 100%; height: auto; margin: 6px 0; background: var(--paper); padding: 6px; border-radius: var(--r-card); }
+.bl-url, .bl-test, .bl-sel { display: inline-block; font-size: var(--fs-small); overflow-wrap: anywhere; }
+.bl-test { display: block; margin-top: 2px; }
+.bl-steps { margin: 6px 0; padding-left: 20px; }
+.bl-img { display: block; max-width: 100%; height: auto; border: 1px solid var(--hairline); border-radius: var(--r-card); margin-top: 6px; }
+.bl-shots { display: flex; gap: 8px; align-items: flex-start; }
+.bl-shots .bl-img-desktop { flex: 3 1 0; min-width: 0; }
+.bl-shots .bl-img-phone { flex: 1 1 0; min-width: 0; }
+.bl-sev-bad { border-left: 3px solid var(--warn); padding-left: 8px; }
+.bl-summary { margin: 6px 0; }
+.bl-point { width: min(1100px, 96vw); max-height: 94vh; overflow: auto; }
+.bl-canvas-wrap { margin: 8px 0; }
+.bl-canvas { display: block; max-width: 100%; height: auto; cursor: crosshair; touch-action: none; border: 1px solid var(--hairline); border-radius: var(--r-card); }
+.bl-point [aria-pressed="true"] { background: var(--accent-soft); }

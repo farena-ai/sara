@@ -14,6 +14,7 @@ import { ApprovalBroker } from '../src/tools/registry.ts';
 import type { Tool } from '../src/tools/types.ts';
 import { Vault } from '../src/vault.ts';
 import { call, makeApp, ROOT, tempDir, text } from './helpers.ts';
+import { addBriefItem, getBrief } from '../src/project-brief.ts';
 
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
 
@@ -355,4 +356,18 @@ test('car mode page module: words switch it, it turns itself off after 2 idle ho
   const app = read('web', 'app.js');
   assert.match(app, /const carCmd = state\.editing \? null : carCommand\(text\);/);
   assert.match(app, /\.\.\.frame, \.\.\.car[ ,}]/);
+});
+
+test('T208 F (52): Reply on a project’s blocking question answers it in the brief, once', async () => {
+  const pid = app.planner!.projectId('Garden site')!;
+  const q = addBriefItem(app, pid, 'questions', { text: 'Which colour for the header?', blocking: true }, 'owner');
+  const tok = push.actions.mint({ kind: 'question', id: `${pid}:${q.id}`, acts: ['reply'] });
+  assert.equal((await act(tok, 'reply', { reply: '  ' })).status, 400);
+  assert.equal((await act(tok, 'approve')).status, 400, 'only Reply is offered');
+  assert.equal((await act(tok, 'reply', { reply: 'Green' })).status, 200);
+  const after = getBrief(app, pid).questions.find((x) => x.id === q.id)!;
+  assert.deepEqual([after.status, after.answer], ['answered', 'Green']);
+  assert.equal((await act(tok, 'reply', { reply: 'Again' })).status, 409, 'a used note');
+  const gone = push.actions.mint({ kind: 'question', id: `${pid}:q99`, acts: ['reply'] });
+  assert.equal((await act(gone, 'reply', { reply: 'Hi' })).status, 404);
 });

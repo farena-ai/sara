@@ -13,6 +13,8 @@
 //   overdue   open to-dos past their due time
 //   failed    a chat whose run failed and that you haven't opened since
 //   followup  a mail thread someone is waiting on you to answer (injected: reads mail, memoised)
+//   project   T208 F (52): a project's ask (src/project-asks.ts: a blocking brief question, a sign-off
+//             a reader answered, a used-up budget), answered right on the row through /api/asks
 //
 // Order: urgent first (something is blocked until you answer), then oldest first.
 // One tap (phone swipe right / Approve) only where the card already allows a one-tap answer AND
@@ -23,7 +25,7 @@ import { en } from './i18n.ts';
 import { voiceMayApprove } from './phone-actions.ts';
 import { addNotToday, getLayout } from './today-layout.ts';
 
-export const WAIT_SOURCES = ['approval', 'team', 'device', 'question', 'errand', 'inbox', 'overdue', 'failed', 'followup'] as const;
+export const WAIT_SOURCES = ['approval', 'team', 'device', 'question', 'errand', 'inbox', 'overdue', 'failed', 'followup', 'project'] as const;
 export type WaitSource = (typeof WAIT_SOURCES)[number];
 
 /** Where a row opens: its own card. */
@@ -34,7 +36,9 @@ export type WaitOpen =
   | { kind: 'inbox'; id: number }
   | { kind: 'task'; id: number }
   | { kind: 'device' }
-  | { kind: 'ask'; text: string };
+  | { kind: 'ask'; text: string }
+  /** T208 F: answered on the row itself (POST /api/asks/:source/:id); `url` is a page to look at first. */
+  | { kind: 'project'; source: string; id: string; projectId: number | null; actions: string[]; ask: string; url?: string | null; conversationId?: string | null };
 
 export interface WaitItem {
   key: string;
@@ -57,6 +61,8 @@ export interface WaitDeps {
   approvals?: () => (ApprovalEv & { conversationId: string; since: string })[];
   /** Mail threads waiting on a reply (reads mail: the route memoises it). */
   followups?: () => Promise<{ threadId: string; subject: string; from: string; date: string; ageDays: number }[]>;
+  /** T208 F: the projects' asks (owner only: src/project-asks.ts listAsks). */
+  asks?: () => { source: string; id: string; projectId: number | null; projectName: string; kind: string; title: string; detail: string; at: string | null; actions: string[]; url?: string | null; conversationId?: string | null }[];
   /** The person is a household member (owner-only sources are skipped). */
   member?: boolean;
 }
@@ -125,6 +131,11 @@ export async function waitingList(app: AppContext, deps: WaitDeps = {}, now: Dat
     const list = await deps.followups().catch(() => []);
     for (const f of list.slice(0, 10)) {
       out.push({ key: `followup:${clip(f.threadId, 50)}`, source: 'followup', title: clip(f.subject, 200), why: clip(f.from, 120), at: f.date || null, urgent: false, open: { kind: 'ask', text: `Draft a reply to the email "${clip(f.subject, 120)}" from ${clip(f.from, 80)}.` }, oneTap: false, noTap: 'look' });
+    }
+  }
+  if (owner) {
+    for (const a of safe(() => deps.asks?.() ?? [], [])) {
+      out.push({ key: clip(`project:${a.source}:${a.id}`, 64), source: 'project', title: clip(a.title, 200), why: clip([a.projectName, a.detail].filter(Boolean).join(' · '), 200), at: a.at, urgent: a.kind === 'question' || a.kind === 'budget', open: { kind: 'project', source: a.source, id: a.id, projectId: a.projectId, actions: a.actions, ask: a.kind, ...(a.url ? { url: a.url } : {}), ...(a.conversationId ? { conversationId: a.conversationId } : {}) }, oneTap: false, noTap: 'look' });
     }
   }
   const later = new Set(safe(() => getLayout(app).prefs.notToday.keys, [] as string[]));

@@ -68,6 +68,9 @@ In chat: "read chapter 2 and leave notes in the margin", "outline chapter 3", "a
 storm" (her `writing_project` tool). She adds to the end of a chapter when asked; replacing a chapter's
 words asks first.
 
+A writing project started from a project's **Document** card is a document project: sections on the
+board, sources, versions, readers and exports. See [DOC_PROJECTS.md](DOC_PROJECTS.md).
+
 ## Who sees what
 
 Each person's own space: a household member has their own creative projects, thinking boards and writing

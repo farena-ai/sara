@@ -1,0 +1,7 @@
+{
+  "title": "Standard operating procedure",
+  "description": "A step-by-step procedure (SOP): purpose, scope, roles, steps and checks.",
+  "format": "docx",
+  "template": "report",
+  "content": "# __TITLE__\n\n## Purpose\n\n__GOAL__.\n\n## Scope\n\nWho and what this covers: __AUDIENCE__. [What it does not cover.]\n\n## Roles\n\n| Role | Responsible for |\n| --- | --- |\n| [Role] | [What they do] |\n\n## Before you start\n\n- [What you need]\n\n## Steps\n\n1. [First step]\n2. [Second step]\n3. [Third step]\n\n## Checks\n\n__MUST__\n\n## If something goes wrong\n\n[Who to call and what to do.]\n\n## Changes\n\n| Version | Date | What changed |\n| --- | --- | --- |\n| 1 | [date] | First version |\n"
+}

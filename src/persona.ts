@@ -176,6 +176,10 @@ export interface PromptContext {
   coding?: boolean;
   /** Phase 40: what she knows about the project(s) in this workspace. */
   project?: string;
+  /** T208: the short brief of the chat's project (src/project-brief.ts briefSection), any chat in a project. */
+  brief?: string;
+  /** T208 D: the project's design system, secret names and data design (src/platform/prompt.ts platformSection). */
+  platform?: string;
   /** Phase 50: saved recipes that fit this request (lines: "#id title — when: …"). */
   recipes?: string;
   /** Phase 96: her skills (lines "- name — what it does and when"), the catalog of STAPLES §4.5. */
@@ -552,6 +556,9 @@ Never say you tested, clicked through or looked at something in a browser, or at
 - If a server's host key changed, stop and tell ${owner}: never work around it.`);
   if (ctx.tools?.includes('settings_guide')) parts.push(`## Questions about this app\nWhen ${owner} asks how this app works, what one of your settings or dials does, where to find something, which model to use, how to set something up, or wants to be shown around, or asks you to bring over their history from another assistant (ChatGPT, Claude, Hermes Agent, OpenClaw: that is Move in, never "I can't"): look it up with settings_guide first, answer briefly in your own words, and give the link it returns as a markdown link, copied exactly (e.g. [Open Relationship](/#view=settings:her-relationship)). Don't invent settings that aren't in the guide.`);
   if (ctx.coding && ctx.project?.trim()) live.push(`## This project\nWhat you know about the code here (looked up from the files; your own notes are kept with project_note):\n${ctx.project.trim()}`);
+  if (ctx.brief?.trim() && !ctx.partner) live.push(`## The project's brief\nWhat the owner wants from this project (kept by both of you):\n${ctx.brief.trim()}`);
+  if (ctx.platform?.trim() && !ctx.partner) live.push(`## Building this project
+${ctx.platform.trim()}`);
 
   // Phase 119 (RECALL §5.3): first among the context notes, above "lately in your other conversations".
   if (ctx.pickup?.trim() && !ctx.partner && !w) live.push(ctx.pickup.trim());

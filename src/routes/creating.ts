@@ -264,7 +264,9 @@ export function createCreatingRoutes(ctx: RouteCtx): RouteHandler {
         if (!d && method === 'GET') {
           const one = s.chapter(ch);
           if (!one) throw new HttpError(404, 'That chapter isn’t here.');
-          return send(res, 200, { chapter: one, notes: s.notes(ch, { all: true }) });
+          // T208: a note a review reader left (docs/DOC_PROJECTS.md "Read it as…") says which reader.
+          const persona = ctx.opts.member || app.member ? {} : (await import('../creating/doc-projects.ts')).docProjectsFor(app).personaNotes(one.projectId);
+          return send(res, 200, { chapter: one, notes: s.notes(ch, { all: true }).map((n) => (persona[n.id] ? { ...n, persona: persona[n.id] } : n)) });
         }
         if (!d && method === 'PATCH') {
           const x = await body();
@@ -290,7 +292,9 @@ export function createCreatingRoutes(ctx: RouteCtx): RouteHandler {
         const project = s.get(pid);
         if (!project) throw new HttpError(404, 'That writing project isn’t here.');
         const chapters = s.chapters(pid).map((x) => ({ ...x, text: undefined, notes: s.notes(x.id).length }));
-        return send(res, 200, { project, chapters, progress: s.progress(pid) });
+        // T208: the Planner project whose document this is (the page then shows the document tools).
+        const docOf = ctx.opts.member || app.member ? undefined : (await import('../creating/doc-projects.ts')).docProjectsFor(app).projectOf(pid);
+        return send(res, 200, { project, chapters, progress: s.progress(pid), ...(docOf !== undefined ? { docOf } : {}) });
       }
       if (!c && method === 'PATCH') {
         const x = await body();

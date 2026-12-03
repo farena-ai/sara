@@ -35,6 +35,9 @@
   "budget-ledger": {
     "1": "3980214283d96272"
   },
+  "build-loop": {
+    "1": "414e557323cfed5b"
+  },
   "canvas": {
     "1": "d5674900deb09f35"
   },
@@ -64,6 +67,12 @@
   },
   "diagnostics": {
     "1": "40e2ab34bf0e0200"
+  },
+  "doc-formats": {
+    "1": "3dd389ad824bae10"
+  },
+  "doc-projects": {
+    "1": "e6886bf5ca2f6485"
   },
   "documents-make": {
     "1": "f456bb43df45e196"
@@ -253,6 +262,9 @@
     "1": "49f4edb39a8036df",
     "2": "44e85a3effeb480c"
   },
+  "platform": {
+    "1": "344ffd6360d2565c"
+  },
   "plugins-bridge-db": {
     "1": "5f775132981bbc13"
   },
@@ -262,14 +274,29 @@
   "pr-reviews": {
     "1": "2ea625a10763b717"
   },
+  "project-brief": {
+    "1": "9ea63964a04e1e79"
+  },
   "project-checkpoints": {
     "1": "ea420fb435e7f899"
+  },
+  "project-ease": {
+    "1": "d388df1fe889ed5f"
   },
   "project-home": {
     "1": "a26f22526abdd15d"
   },
   "project-hooks": {
     "1": "5380f65ad33b50aa"
+  },
+  "project-intent": {
+    "1": "322441c04599c5e2"
+  },
+  "project-options": {
+    "1": "5540fbfe2fe9f6e3"
+  },
+  "project-plan": {
+    "1": "7083cfab62212d54"
   },
   "projectknow": {
     "1": "a99cbf3debbfe212"

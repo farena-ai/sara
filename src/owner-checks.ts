@@ -28,9 +28,10 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0'];
 
 export const CHECKS: OwnerCheck[] = [
+  { id: 'project-brief', release: '3.78.0', title: en('A brief for every project'), steps: [en('In the sidebar, press + Project, pick what kind of thing it is, and give it a name and the idea.'), en('Answer the few short questions, then open the Project brief tab.')], view: '#view=today', expect: en('The project brief shows what it is, the goal, who it is for, must have, not doing and the first version.') },
   // 3.58.0
   { id: 'room-pdf', release: '3.71.0', title: en('A PDF from someone else in Discord'), steps: [en('From another account in a server channel she is in, post a PDF.'), en('Then write her name and ask her to review it.')], view: '#view=settings:co-discord', expect: en('She answers about what the PDF says, and it does not appear in her Library.') },
   { id: 'household-room', release: '3.70.0', title: en('A group chat with someone in your household'), steps: [en('In New group chat, pick a person from your household and one companion each.'), en('Write from both accounts, then try it with a child member.')], view: '#view=settings:household', expect: en('Both people see the chat; each line is its writer\'s own; with a child in it, no tools and kid-safe replies for everyone.') },

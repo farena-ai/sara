@@ -2,6 +2,47 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.78.0",
+   "date": "2026-12-02",
+   "title": "Projects, from idea to done",
+   "items": [
+    {
+     "id": "3-78-0-a-brief-for-every-project",
+     "kind": "new",
+     "text": "A brief for every project (the project page's Project brief tab): what it is, the goal, who it is for, must have, not doing, constraints, the stack, the first version.",
+     "try": [
+      "project-brief"
+     ]
+    },
+    {
+     "id": "3-78-0-document-projects-a-document-card",
+     "kind": "new",
+     "text": "Document projects: a Document card on a project's page starts a report, proposal, memo or plan (or a format learned from your own past documents).",
+     "link": "#view=library"
+    },
+    {
+     "id": "3-78-0-build-it-on-a-projects",
+     "kind": "new",
+     "text": "Build it on a project's cards (At a glance → Build and check): she builds the card in its own git worktree with its done means, the project's checks run."
+    },
+    {
+     "id": "3-78-0-three-roles-on-one-card",
+     "kind": "new",
+     "text": "Three roles on one card (per project): one turn plans, one builds, one reviews against the done means with one fix round, and the final OK stays yours"
+    },
+    {
+     "id": "3-78-0-point-and-say-point-in",
+     "kind": "new",
+     "text": "Point and say: ✎ Point in the preview takes a screenshot, you draw a box or an arrow and say what to change, and she gets the picture."
+    },
+    {
+     "id": "3-78-0-tests-from-done-means-she",
+     "kind": "new",
+     "text": "Tests from done means: she writes a test per done-means item in the project's own test framework, each item is linked to its test, and the brief shows which pass"
+    }
+   ]
+  },
+  {
    "version": "3.77.0",
    "date": "2026-12-02",
    "title": "Things get easier",
@@ -162,42 +203,6 @@
      "text": "Asking her about a file someone posted earlier in a Discord channel (\"read the PDF Scott posted\") works: she finds it in the channel's recent messages.",
      "link": "#view=msgs",
      "owner": true
-    }
-   ]
-  },
-  {
-   "version": "3.71.0",
-   "date": "2026-12-01",
-   "title": "Files people share in chat rooms",
-   "items": [
-    {
-     "id": "3-71-0-discords-messagetxt-what-discord-makes",
-     "kind": "new",
-     "text": "Discord's message.txt (what Discord makes of a long paste) is read as the message itself, and \"@her review it\" right after posting a file uses that file."
-    },
-    {
-     "id": "3-71-0-videos-in-telegram-and-discord",
-     "kind": "new",
-     "text": "Videos in Telegram and Discord: she looks at a few frames and hears the words of the sound."
-    },
-    {
-     "id": "3-71-0-on-a-new-install-pictures",
-     "kind": "new",
-     "text": "On a new install, pictures from other people in your chat rooms are looked at (described first, as before); an update keeps what you had."
-    },
-    {
-     "id": "3-71-0-people-in-your-discord-and",
-     "kind": "fixed",
-     "text": "People in your Discord and Telegram rooms can share PDFs, documents, long pastes and videos and she reads them.",
-     "link": "#view=library",
-     "try": [
-      "room-pdf"
-     ]
-    },
-    {
-     "id": "3-71-0-when-a-shared-file-cant",
-     "kind": "fixed",
-     "text": "When a shared file can't be read (too big, a scan with no text, an unknown kind), she says so plainly instead of saying she will go and open it."
     }
    ]
   }

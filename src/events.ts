@@ -7,6 +7,10 @@ export type HubEvent = (
   /** A background job started, made progress or ended (Phase 13). */
   | { type: 'job'; job: import('./jobs.ts').Job }
   | { type: 'planner'; what: 'tasks' | 'reminders' | 'notes' }
+  /** T208: a project's brief changed (src/project-brief.ts). The project and version only, never what it says. */
+  | { type: 'brief'; projectId: number; version: number; by: 'owner' | 'her' }
+  /** T208 F: a project's budget, sign-offs, feedback, report or status changed (src/project-ease.ts). Never what it says. */
+  | { type: 'project'; projectId: number; what: string }
   /** S9a: a private-messages chat changed (a message, a receipt, typing). The chat id only, never what anyone wrote. */
   | { type: 'pm'; chat: string; notice?: boolean }
   /** ROADMAP_T: the self-repair log changed (src/repair.ts). */

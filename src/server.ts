@@ -176,6 +176,7 @@ import { createConnectionsRoutes, createHomeAssistantApi } from './routes/connec
 import { createAdminRoutes } from './routes/admin.ts';
 import { createGovernanceRoutes } from './routes/governance.ts';
 import { createSharePublic, createShareRoutes } from './routes/share.ts';
+import { createProjectPublic } from './routes/project-public.ts';
 import { createChatExportRoutes } from './routes/chat-export.ts';
 import { createLegacyPublic } from './routes/legacy.ts';
 import { createExtensionRoutes } from './routes/extension.ts';
@@ -1413,6 +1414,8 @@ export function createSaraServer(opts: ServerOptions): Server {
   // R4: the installed web app's badge (iPhone and Android): approvals and inbox cards waiting.
   if (app.push && !app.push.badge) app.push.badge = () => badgeCount(active, app);
   const sharePublic = createSharePublic({ opts, ownerLang: () => appLanguage(app.settings.get()) });
+  // T208 F: a shared project page (/pp/), the public feedback form (/fb/) and the site preview (/sp/).
+  const projectPublic = createProjectPublic({ opts, app, ownerLang: () => appLanguage(app.settings.get()) });
   // V5.3: the page a trusted person gets (src/routes/legacy.ts).
   const legacyPublic = createLegacyPublic({ opts, app, ownerLang: () => appLanguage(app.settings.get()) });
   // R6 (docs/WORK_APPS.md): booking pages and accounting exports (src/routes/booking.ts).
@@ -3167,6 +3170,7 @@ export function createSaraServer(opts: ServerOptions): Server {
       if (url.pathname.startsWith('/movein/') && method === 'GET' && !opts.demo && !opts.member && serveMoveInFile(req, res, url.pathname)) return;
       // EC11: a shared conversation (read-only, no sign-in, never indexed).
       if (url.pathname.startsWith('/s/') && sharePublic(req, res, url.pathname)) return;
+      if (/^\/(pp|fb|sp)\//.test(url.pathname) && (await projectPublic(req, res, url.pathname))) return;
       if (url.pathname.startsWith('/legacy/') && (await legacyPublic(req, res, url.pathname))) return;
       // R6: a public booking page (no sign-in; off unless its owner turned it on).
       if (url.pathname.startsWith('/book/') && (await bookingPublic(req, res, url.pathname))) return;

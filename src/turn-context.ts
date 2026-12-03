@@ -51,6 +51,8 @@ import { currentFocus, focusShortNow } from './day-flow/focus.ts';
 import { threadsNote } from './life.ts';
 import type { SteerState } from './turn-steps.ts';
 import { planMode, workPlanNotes } from './work-plan.ts';
+import { briefSection } from './project-brief.ts';
+import { platformSection } from './platform/prompt.ts';
 import type { turnMemory } from './turn-memory.ts';
 
 /** C1: what the context of a turn's steps keeps from step to step (the notes, the fold, Project now's manifest). */
@@ -461,6 +463,9 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
     focused: (conv.mode === 'coding' || isWorkChannel(conv.channel) || workNow) && app.persona.quietFocus === true ? ownerFocused(store.messagesPage(conv.id, { limit: 12 }).messages.filter((m) => m.role === 'user' && !m.meta?.importedFrom).map((m) => m.content)) : undefined,
     // Phase 40: what she knows about the projects in this workspace (coding conversations).
     project: projectText,
+    // T208: the short brief of the chat's project (owner only; never in others' lines, outside requests or partner chats).
+    brief: briefSection(app, conv, { othersLine, outside: Boolean(opts.outside) }),
+    platform: platformSection(app, conv, { othersLine, outside: Boolean(opts.outside) }),
     recipes: recipesText,
     skills: skillsCatalog?.text,
     memories: othersLine ? undefined : injection?.text,

@@ -3,6 +3,7 @@
  * (`runToolCall`, Z3), and what it reads from its turn (`ToolCallEnv`). Moved unchanged out of
  * src/chat.ts; runTurnInner fills the env with getters over its own variables.
  */
+import { commandEnvFor } from './platform/secrets.ts';
 import { hostLabel } from './workspace-host.ts';
 import { toolAlias } from './tool-alias.ts';
 import { audit } from './audit-trail.ts';
@@ -719,6 +720,8 @@ function toolContext(env: ToolCallEnv, st: CallState, toolSignal: AbortSignal): 
     sandbox: env.sandbox,
     conversationId: env.conv.id,
     companionName: env.app.persona.name,
+    // T208 D item 28: the project's secrets go into the environment of her commands, read when one runs.
+    commandEnv: () => commandEnvFor(env.app, env.conv),
     webTurn: env.webTurn,
     outsideWords: env.outsideWords,
     attachImage: (id) => { env.attachedThisTurn++; env.pendingImages.push(id); st.newImages.push(id); },

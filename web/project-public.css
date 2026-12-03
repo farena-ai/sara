@@ -1,0 +1,12 @@
+/* T208 F: the public project pages (src/routes/project-public.ts): a shared page (/pp/) and the
+   feedback form (/fb/). Theme variables only, like share.css. */
+.pp-page h2 { font-size: 1.1rem; margin: var(--s-5) 0 var(--s-2); }
+.pp-page ul { padding-left: var(--s-5); }
+.pp-form { display: grid; gap: var(--s-2); margin: var(--s-2) 0; }
+.pp-field { display: grid; gap: var(--s-05); }
+.pp-field input, .pp-field textarea, .pp-field select { font: inherit; padding: var(--s-15) var(--s-2); border: 1px solid var(--line); border-radius: 8px; background: var(--surface-1); color: var(--text); width: 100%; box-sizing: border-box; }
+.pp-verdict { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.pp-comment { margin: var(--s-1) 0; color: var(--text-2); }
+.pp-note { color: var(--text-2); font-size: 0.9rem; }
+.pp-draft { max-height: 420px; overflow: auto; }
+.pp-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }

@@ -1,0 +1,7 @@
+{
+  "title": "Desktop app (Electron)",
+  "description": "A Windows, Mac and Linux app with Electron: a safe window setup (no Node in the page), a preload bridge, a small notes logic module and tests that run without installing.",
+  "language": "JavaScript",
+  "test": "node --test",
+  "run": "npm install, then npm start"
+}

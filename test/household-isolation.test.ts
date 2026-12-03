@@ -260,7 +260,7 @@ function routeFamilies(): Map<string, Set<string>> {
   return fam;
 }
 /** Owner-only route families (a member gets 403 ownerOnly). Every family must be in one of the two lists. */
-const OWNER_ONLY = [/* T207 */ 'project-home', 'devlog', 'project-templates', 'shipping', 'todo-sync', 'creations', 'batches', 'family-screen', 'mcp-oauth', 'workspace-hosts', 'wsview', 'repair', 'records', 'friend-time', 'sso', 'market', 'shared-projects', 'phone-calls', 'quality', 'worktrees', 'coding-depth', 'device-approvals', 'device-approval', 'audit', 'data-rights', 'readiness', 'isolation', 'secrets', 'lean', 'pickup', 'backups', 'update', 'doctor', 'logs', 'status', 'health', 'access', 'private-local', 'local-models', 'subscriptions', 'mcp', 'bridges', 'chats', 'github', 'github-watch', 'google', 'spotify', 'home', 'ssh', 'workspaces', 'jobs', 'previews', 'team', 'team-runs', 'codemap', 'code-projects', 'starters', 'recipes', 'model-jobs', 'tools', 'search', 'desktop-apps', 'claim', 'demo', 'public', 'login', 'telegram', 'discord', 'budgets', 'sandbox', 'security-pass', 'findings', 'threat-model', 'evals', 'redteam',
+const OWNER_ONLY = [/* T208 F */ 'project-ease', 'asks', /* T207 */ 'project-home', /* T208 */ 'project-plan', /* T208e */ 'doc-projects', 'doc-formats', 'devlog', 'project-templates', 'shipping', 'todo-sync', 'creations', 'batches', 'family-screen', 'mcp-oauth', 'workspace-hosts', 'wsview', 'repair', 'records', 'friend-time', 'sso', 'market', 'shared-projects', 'phone-calls', 'quality', 'worktrees', 'coding-depth', 'device-approvals', 'device-approval', 'audit', 'data-rights', 'readiness', 'isolation', 'secrets', 'lean', 'pickup', 'backups', 'update', 'doctor', 'logs', 'status', 'health', 'access', 'private-local', 'local-models', 'subscriptions', 'mcp', 'bridges', 'chats', 'github', 'github-watch', 'google', 'spotify', 'home', 'ssh', 'workspaces', 'jobs', 'previews', 'team', 'team-runs', 'codemap', 'code-projects', 'starters', 'recipes', 'model-jobs', 'tools', 'search', 'desktop-apps', 'claim', 'demo', 'public', 'login', 'telegram', 'discord', 'budgets', 'sandbox', 'security-pass', 'findings', 'threat-model', 'evals', 'redteam',
   // Phase 98 (ST3): plugins: install, enable, settings, update, rollback, remove, log, calls (owner only).
   'plugins',
   // Phase 102 (ST7): webhooks: list, make, change, rotate, test, log, enable, remove (owner only).
@@ -289,7 +289,11 @@ const OWNER_ONLY = [/* T207 */ 'project-home', 'devlog', 'project-templates', 's
   // U5.34: the server dashboard (this server and linked servers with a help pass).
   'dashboard',
   // T207 (docs/CREATING.md): everything she made and overnight batches use the owner's picture engines.
-  'creations', 'batches'];
+  'creations', 'batches',
+  // T208 A: the intent helpers (Shape it, check-ins, questions queue, Start a project) are the owner's.
+  'intent',
+  // T208 D: platforms and foundations (toolchain, builds, design system, data and API, secrets, app stores, import).
+  'platform'];
 /**
  * Owner-only paths inside a member family (Phase 83: time-travel in `runs`; a member's run view
  * stays read-only). Each must answer a member 403 ownerOnly.
@@ -315,6 +319,10 @@ const OWNER_ONLY_SUBPATHS: [string, string][] = [
   ['PUT', '/api/computer'],
   // Phase 96: trusting a workspace's project skills is the owner's (members have no workspaces).
   ['POST', '/api/skills/trust-project'],
+  // T208: the project brief inside the member family `projects` is the owner's only.
+  ['GET', '/api/projects/1/brief'],
+  ['PUT', '/api/projects/1/brief'],
+  ['POST', '/api/projects/1/brief/questions'],
 ];
 /** W0.7: each person's own Always allow everything switch (their own data dir; kids/adults gated in src/always-allow.ts). */
 const MEMBER_OWN_SUBPATHS = new Set(['/api/computer/always']);

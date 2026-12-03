@@ -39,6 +39,19 @@ export function createPhoneRoutes(ctx: RouteCtx): { publicRoutes: RouteHandler; 
 
   async function act(c: ActClaims, action: string, reply: string): Promise<{ ok: true; done: string }> {
     const push = app.push!;
+    // T208 F (52): the Reply of a brief's blocking question answers it in the brief (not a chat turn).
+    if (c.kind === 'question' && action === 'reply') {
+      const text = reply.trim().slice(0, 2000);
+      if (!text) throw new HttpError(400, 'Write a reply first.');
+      const { answerBriefQuestion } = await import('../project-asks.ts');
+      push.actions.spend(c);
+      try {
+        answerBriefQuestion(app, c.id, text);
+      } catch (err) {
+        throw new HttpError((err as { status?: number }).status ?? 404, ACT_LINES.gone);
+      }
+      return { ok: true, done: 'reply' };
+    }
     if (action === 'reply') {
       const text = reply.trim().slice(0, REPLY_MAX);
       if (!text) throw new HttpError(400, 'Write a reply first.');

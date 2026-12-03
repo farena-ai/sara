@@ -97,3 +97,29 @@
 .md-diagram { margin: 0; padding: var(--s-2); background: var(--surface-1); border-bottom: 1px solid var(--line); text-align: center; }
 .md-diagram-img { max-width: 100%; height: auto; }
 .code-block[data-mermaid] .code-head { gap: var(--s-1); }
+
+/* T208 group E (docs/DOC_PROJECTS.md): document projects (web/doc-project.js) on the project home and
+   under the writing desk. Theme tokens only. */
+.phm-doc { grid-column: 1 / -1; }
+.dp-row { display: grid; grid-template-columns: minmax(120px, 180px) 1fr auto; align-items: center; gap: var(--s-2); margin: var(--s-1) 0; }
+@media (max-width: 560px) { .dp-row { grid-template-columns: 1fr auto; } .dp-label { grid-column: 1 / -1; } }
+.dp-label { color: var(--text-2); }
+.dp-status.error, .dp-sug .error, .dp-issues .error, .dp-claim .error { color: var(--danger); }
+.dp-sections { display: grid; gap: var(--s-1); margin: var(--s-2) 0; padding-left: var(--s-4); }
+.dp-sections li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+.dp-sec-title { font-weight: 600; }
+.dp-sections select { margin-left: auto; }
+.dp-tools, .cr-w-doc { margin-top: var(--s-2); }
+.dp-part { border-top: 1px solid var(--line); padding: var(--s-15) 0; }
+.dp-part summary { cursor: pointer; font-weight: 600; }
+.dp-body { display: grid; gap: var(--s-1); padding-top: var(--s-15); }
+.dp-sources, .dp-versions, .dp-issues, .dp-hunks { display: grid; gap: var(--s-1); margin: 0; }
+.dp-sources li, .dp-versions li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+.dp-claim { padding: var(--s-15); border-radius: 10px; background: var(--surface-2); }
+.dp-diff { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.dp-diff ins { background: var(--accent-soft); color: var(--text-1); text-decoration: none; }
+.dp-diff del { color: var(--danger); }
+.dp-preview { width: 100%; height: min(60vh, 560px); border: 1px solid var(--line); border-radius: 10px; background: var(--surface-0); }
+.dp-sug { display: grid; gap: var(--s-1); margin: var(--s-1) 0; padding: var(--s-2); border: 1px dashed var(--accent-solid); border-radius: 10px; }
+.dp-hunks li { display: grid; gap: var(--s-1); }
+.cr-w-sug:empty { display: none; }

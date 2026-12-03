@@ -20,6 +20,7 @@ import { cleanBudget, type UsageNumbers } from '../usage.ts';
 import { PROVIDER_PRESETS } from '../providers/registry.ts';
 import { coAuthorOf, withCoAuthor } from '../coding-depth.ts';
 import { createJobInputTool } from './job-input.ts';
+import { addedLines, leakWarning, secretsInText } from '../platform/secrets.ts';
 
 export const GITHUB_VAULT = 'git:github';
 
@@ -113,7 +114,9 @@ export function createCodingTools(app: AppContext): Tool[] {
       const label = str(args, 'label', false) || command.slice(0, 120);
       const minutes = Math.min(60, Math.max(1, num(args, 'timeout_minutes', 30)));
       const keep = args.keep === true;
-      const { job } = app.jobs!.start({ conversationId, workspace, label, command, recoveryIntent: { kind: 'command', command }, timeoutMs: minutes * 60_000, sandbox: ctx.sandbox, stdin: true, ...(keep ? { keep } : {}), ...(gitAuthorName(ctx.companionName) ? { env: { GIT_AUTHOR_NAME: gitAuthorName(ctx.companionName)!, GIT_COMMITTER_NAME: gitAuthorName(ctx.companionName)! } } : {}) });
+      // T208 D item 28: the project's secrets in the job's environment (job output is redacted; env is never stored).
+      const env = { ...(ctx.commandEnv?.() ?? {}), ...(gitAuthorName(ctx.companionName) ? { GIT_AUTHOR_NAME: gitAuthorName(ctx.companionName)!, GIT_COMMITTER_NAME: gitAuthorName(ctx.companionName)! } : {}) };
+      const { job } = app.jobs!.start({ conversationId, workspace, label, command, recoveryIntent: { kind: 'command', command }, timeoutMs: minutes * 60_000, sandbox: ctx.sandbox, stdin: true, ...(keep ? { keep } : {}), ...(Object.keys(env).length ? { env } : {}) });
       if (keep) return `Started background job #${job.id} (${label}). It keeps running until stop_job or this chat is deleted. Read new output with job_status and since; type into it with job_input.`;
       return `Started background job #${job.id} (${label}). It runs for up to ${minutes} minutes; the result will be reported here when it ends. Don't claim a result before then; use job_status to check progress (since: only new lines) and job_input to answer it.`;
     },
@@ -204,6 +207,13 @@ export function createCodingTools(app: AppContext): Tool[] {
       if (paths.some((p) => p.startsWith('-'))) throw new ToolError('Paths may not start with "-".');
       const add = await git(ctx, [...C, 'add', '--', ...(paths.length ? paths : ['.'])]);
       if (add.code !== 0) throw new ToolError(add.out);
+      // T208 D item 28: never commit one of the project's secret values (src/platform/secrets.ts).
+      const projectId = ctx.conversationId ? app.store.getConversation(ctx.conversationId)?.projectId : undefined;
+      if (projectId && !app.member && !app.demo) {
+        const staged = await git(ctx, [...C, 'diff', '--cached', '--no-ext-diff', '--no-textconv', '-U0']);
+        const leaked = secretsInText(app, projectId, addedLines(staged.out));
+        if (leaked.length) throw new ToolError(leakWarning(leaked));
+      }
       // C13: her commits name her as co-author (Settings → Connections → Apps and services → GitHub).
       const c = await git(ctx, [...C, 'commit', '-m', withCoAuthor(message, coAuthorOf(app.settings.get().coAuthor, ctx.companionName ?? app.persona.name))]);
       if (c.code !== 0) throw new ToolError(c.out || 'Nothing to commit.');

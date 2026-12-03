@@ -5,6 +5,60 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.78.0 (2026-12-02): Projects, from idea to done
+- New: a brief for every project (the project page's Project brief tab): what it is, the goal, who it is for, must have, not doing, constraints, the stack, the first version, the writing style, and lists of done means, assumptions, open questions, decisions, glossary, risks and references. Every change is kept with who made it; she reads a short version in the project's chats and keeps it current when you ask. Every project now opens on At a glance, with or without a workspace
+- New: document projects: a Document card on a project's page starts a report, proposal, memo or plan (or a format learned from your own past documents). Each section is a card on the project's board, and its stage (outline, draft, review, final) moves with the card. She drafts a section as suggested changes you accept or reject one by one
+- New: readers and style per document (who reads it, tone, reading level, citations) kept in the project brief, and your own Word file or .dotx template from the Library dresses the Word export with its fonts, colours and page
+- New: grounded writing: attach links, Library documents or pasted text as sources, cite them as [1], [2], check which sentences are backed, and export with numbered notes and a source list or titles in the text
+- New: learn your formats: pick a few of your past documents and their shared headings, repeated boilerplate and tone become a starter offered when you start the next one
+- New: versions and changes for documents: keep a version, compare any version with now word by word, and get a Word file with real tracked changes to accept or reject in Word
+- New: Read it as…: she reads the document as your boss, a client, legal, a first-time reader or someone you describe, and leaves notes in the margin tied to the words they are about
+- New: from a document to slides (.pptx) and a spreadsheet (.xlsx) with the sections, the board's tasks and the document's tables, totals as real formulas
+- New: document export with a preview and checks first (headings, empty sections, missing pictures and citations, open suggestions): Word, PDF, Markdown, a web page, slides, or a new Google Doc through your Google connection after you OK it. She can do all of this in chat too
+- New: Build it on a project's cards (At a glance → Build and check): she builds the card in its own git worktree with its done means, the project's checks run, its preview is linked and the card waits in Review for your OK; OK merges it (nothing is pushed), Send back or Try again goes again with your notes. Cards move from Doing to Review to Done by themselves
+- New: three roles on one card (per project): one turn plans, one builds, one reviews against the done means with one fix round, and the final OK stays yours
+- New: Live preview for every kind of project: the running web app, an Expo Go link and QR code for phone apps, an Android emulator screenshot, a desktop or Mac screenshot (her tools ask first) and the documents she made; a missing tool says so and points to the toolchain doctor
+- New: Point and say: ✎ Point in the preview takes a screenshot, you draw a box or an arrow and say what to change, and she gets the picture, your note and the element under the mark
+- New: tests from done means: she writes a test per done-means item in the project's own test framework, each item is linked to its test, and the brief shows which pass
+- New: Crash to fix: paste a crash or pick one the preview or the server log caught; she reproduces it with a failing test first, fixes it, and you see the run before and after
+- New: Quality check on a preview, all on this computer: accessibility, speed (including long script tasks) and the phone layout, each finding with Fix this
+- New: What changed: any commit, edit of hers or restore point explained in plain words from the change and what she said, with one-tap undo
+- New: Start a project: + Project asks what kind of thing it is, the name and the idea, then opens a chat where she asks a few short questions (Shape it) and fills the brief with you. At the end you see a one-page brief to OK or change, then Plan it and the first step.
+- New: the one-page brief of any project to open, print or download as Markdown, Word or PDF (project page, or ask her).
+- New: she tells you in one line when a request goes against the brief's Not doing, a constraint or the goal, and asks whether to change the brief.
+- New: restate before big work: before a big request in a project chat she shows what she understood, what she will and won't do, and waits for your OK (Settings → Coding projects, from 25, 60 or 120 words, or off).
+- New: on the project page, assumptions to Confirm or Correct in one tap, open questions to answer in place (blocking ones first, and to your phone), recent decisions with a link to the chat, and suggestions to add.
+- New: decisions you make in a project chat and new words she keeps using are offered for the brief with Add or No.
+- New: vision check-in: at a milestone, a release or every few weeks she shows what changed in the brief and asks if it is still what you want.
+- New: after a voice call in a project chat (or from any chat of the project) she turns what you said into suggestions for the brief.
+- New: the Today tile Project questions: open questions across your projects and check-ins due, with Start a project.
+- New: plan a project from its brief: milestones and board cards with sizes and what must be done first, shown on the project page for your OK before anything is made; when the brief changes, Re-plan drafts only what is new and moves what was dropped to Later
+- New: progress against the plan on the project page: points done, the pace of the last four weeks, when each milestone should be done, what slipped and what is waiting on other cards
+- New: first version and later: split must have and nice to have with a slider or her suggestion; what waits becomes a card in a Later column
+- New: risks with a "try it first" card: she suggests common risks from the brief, and finishing the spike card marks the risk as tried
+- New: done means: suggested from the brief, turned into a test (or a card to write one) for code projects, a checklist for documents, and met or not met with how it was checked
+- New: options first: two or three quick takes side by side (screens as drawings, outlines, paragraphs, picture styles) with Pick, Mix and Again; your pick goes into the brief as a decision and a reference
+- New: reference board: links, screenshots, apps and documents you like; she reads public pages and pictures and notes what is liked
+- New: stack advisor: the three best ways to build it for where it must run, what you know, offline, budget and hosting, with why and the trade-offs, saved as the brief's stack
+- New: starters by type: an installable offline web app, an Expo phone app, Electron and Tauri desktop apps, a browser extension and a .NET console app (not tested here yet), plus document starters (proposal, report, SOP, grant application, policy, resume, slide outline, spreadsheet model) filled in from the brief
+- New: the toolchain doctor on a coding project's page: what it needs to build (from its files and brief), what is on this computer, what is missing, with Install it for me through the usual approval card. Mac and iOS tools are checked on your Mac over SSH
+- New: builds and installers for every platform: recipes for Windows, Mac (on your Mac over SSH), Linux, Android and iOS, plus MSIX/MSI, notarized DMG, AppImage and .deb installers. Each build runs in the background and keeps its log and result files for download; a build on another computer asks you first, and a signing checklist lists what needs your own certificates (she never handles your passwords)
+- New: import an existing project: a folder on this computer (copied, or linked to work in place) or a git address. She maps the code, gives you a short tour and drafts the project's brief, with her guesses as assumptions for you to confirm
+- New: a design system per project: colours, fonts, sizes and corners, from a screenshot or the brief's references, with a preview, written as CSS and JSON tokens shared by the web, phone and desktop code, and used by her when she builds screens
+- New: data and API design per project: the tables as a diagram, the next database migration (SQL, Prisma or Drizzle) written from what changed, and a mock API you can run in the live preview
+- New: project secrets: keys and passwords kept encrypted and put in the environment of her commands and builds for that project, a names-only .env.example, and a commit that contains a secret's value is stopped
+- New: app store helper: Google Play and App Store listing text drafted from the brief, screenshots in the store sizes, a privacy scan whose findings go in the brief to confirm, and a checklist before review (submitting stays yours)
+- New: a health line for every project on its page and a dot in the sidebar: is the brief clear, are questions open, are the done-means checks met, did the brief move since the plan, the budget, and the best next step (a project waiting on you also shows in What's next)
+- New: Right now on the project page: the step she is on, how far along, a rough time left from earlier work and what waits on you, updating live
+- New: a budget per project in hours, dollars or tokens (per week, month or in total): a warning at 80%, and at 100% she stops on it or asks you to go on (Go on adds 25%, also from the phone)
+- New: Simple or Expert view per project (default in Settings → Coding projects): Simple shows the goal, progress, questions and previews; code, checks and her tool steps hide behind Details
+- New: share a project page: a private read-only link that ends on its own and can be stopped any time, with the goal, what is done, what she is doing and the questions you pick; never chats, files or costs
+- New: sign-off: ask someone to approve a link, a text or a file through a shared page; they approve or ask for changes, and their comments become to-dos on the board
+- New: a feedback form per project (off until you turn it on, as a link or inside your own site) and an inbox that sorts each report against the brief; you decide what becomes a to-do, and GitHub issues she already reads can come in too
+- New: a weekly status report per project for you, a boss or a client, written from what really happened; read and change it, then copy it or send it by email, Telegram or Discord after your OK
+- New: a small project website made from the brief, the README and the docs, with a preview and publishing through your deploy targets
+- New: a project's blocking questions, answered sign-offs and used-up budgets show in Waiting on you and answer right on the row; a new blocking question reaches your phone with a Reply box
+
 ## 3.77.0 (2026-12-02): Things get easier
 - New: two-way sync between your Planner to-dos and Todoist, Notion, Obsidian or Linear (Settings → Connections, one page each with numbered setup steps). The first sync shows what would change and writes nothing until you press OK; then it runs every 5 to 60 minutes. When both sides changed, the newest change wins and the other version is kept in the to-do's history. Stop syncing leaves both sides as they are. She can sync or stop it when you ask in chat (the first sync asks you first)
 - New: Habits: things you want to do every day or a few times a week, ticked off on Today, the Habits page, in a chat or with /habit in Telegram and Discord, with streaks and an optional gentle evening check-in (never guilt)

@@ -5,6 +5,7 @@
 import { rankFollowUps, gatherThreads } from '../biz/followups.ts';
 import { HttpError, readJson, send } from '../http.ts';
 import { trOwner } from '../i18n.ts';
+import { listAsks } from '../project-asks.ts';
 import { waitingAct, waitingList, WaitError, type WaitDeps } from '../waiting.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 
@@ -15,6 +16,8 @@ export function createWaitingRoutes(ctx: RouteCtx): RouteHandler {
   let follow: { at: number; list: Awaited<ReturnType<NonNullable<WaitDeps['followups']>>> } | null = null;
   const deps = (): WaitDeps => ({
     member: Boolean(ctx.opts.member || app.member),
+    // T208 F (52): the projects' asks, answered on the row (/api/asks).
+    asks: () => listAsks(app),
     approvals: () => [...ctx.active.entries()].flatMap(([conversationId, t]) => [...t.approvals.values()].map((ap) => ({ ...ap, conversationId, since: t.startedAt }))),
     // Mail threads waiting on a reply: read at most every 30 minutes, only with a mailbox connected.
     followups: async () => {

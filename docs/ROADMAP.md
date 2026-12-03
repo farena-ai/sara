@@ -108,6 +108,14 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Projects, from idea to done, in 3.78
+
+Start a project with a short chat that fills its brief, then a plan, progress and a health line on the project page.
+Options first, a stack advisor, starters, the toolchain doctor and builds for every platform; Build it on a card with
+review, live previews and Point and say; tests from done means and crash to fix; document projects with sources,
+tracked changes and exports; budgets, share links, sign-off and weekly status reports, each outward step after your
+OK.
+
 ## Things get easier, in 3.77
 
 Habits, focus blocks, Plan my day and an evening wrap-up; quick capture from anywhere; Read later; What's next; sync

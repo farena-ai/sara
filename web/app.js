@@ -34,6 +34,8 @@ import { initProjectMap, resetProjectMap } from './codemap.js';
 import { initWorkspaceView, loadCoAuthor } from './workspace-view.js';
 // T207: the project home (the project page's Home tab), its dev log and time, From my projects (web/project-home.js).
 import { fillFromMine as fillStarterMine, initProjectHome, loadProjectHomeSettings, makeFromMine as makeStarterFromMine } from './project-home.js';
+// T208 F: people, status and ease for every project (web/project-ease.js).
+import { initProjectEase as initPeEase, loadProjectEaseSettings as loadPeSettings, projectChatView as peChatView, projectEaseEvent as peEvent, projectHealthDot as peHealthDot } from './project-ease.js';
 import { fillHostRows, initWorkspaceHost, loadWorkspaceHosts, runsOnWords, saveHostRows } from './workspace-host.js';
 import { initSkills, loadSkills, skillApproval } from './skills.js';
 import { initLearning, learnCard, loadLearning } from './learned-skills.js';
@@ -148,6 +150,8 @@ import { initPersist, loadPersistSettings, loadRepeats, openGoalCard, openLoopCa
 import { initRoutines, loadRoutines, openRoutinesAt, setRoutinesOpener, todayRoutineCards } from './routines.js';
 import { initWatches, watchNotice } from './watches.js';
 import { initShipping, loadShippingSettings, shipNotice } from './shipping.js';
+// T208 A: Shape it, the intent cards, Start a project, the Today tile and its settings (web/intent.js).
+import { initIntent as intentInit, intentNotice as intentNoticeCard, loadIntentSettings as intentLoadSettings, openStartProject as intentOpenStart, renderIntentTile as intentRenderTile } from './intent.js';
 import { initDataSources, liveWatchNotice, loadDataSources, renderWatchingTile, saveDataSources } from './data-sources.js';
 import { initStocks, renderStocksTile } from './stocks.js';
 import { crewNotice, initCrews, loadCrews } from './crews.js';
@@ -1194,7 +1198,7 @@ function renderConversations() {
         dropProject: p.id,
         empty: t('Empty: drag a conversation here, or press +.'),
         ...paging(`p${p.id}`, p.id),
-        buttons: [smallBtn('+', t('New conversation in {name}', { name: p.name }), () => newConversation(p.id)), pageBtn(p)],
+        buttons: [peHealthDot(p.id), smallBtn('+', t('New conversation in {name}', { name: p.name }), () => newConversation(p.id)), pageBtn(p)],
       }),
     );
   const loose = live.filter((c) => c.projectId === null || !known.has(c.projectId));
@@ -1435,7 +1439,8 @@ async function saveProjectHooks(id) {
   if (HOOK_FIELDS.every(([k]) => body[k] === (was[k] ?? ''))) return;
   projectHooksShown = await api(`/projects/${id}/hooks`, { method: 'PUT', body });
 }
-$('#new-project').addEventListener('click', () => openProjectDialog(null));
+// T208 A: the one "Start a project" window (kind, name, idea, then Shape it); members and the demo get the plain one.
+$('#new-project').addEventListener('click', () => (isMember() || document.body.classList.contains('demo') ? openProjectDialog(null) : intentOpenStart()));
 // P3FIXES: Enter in the name saves; a second press while saving does nothing (no twin projects).
 $('#pd-name').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.isComposing) {
@@ -1565,6 +1570,7 @@ async function openConversation(id) {
   void refreshHandsFree(conv.id);
   // R1C2: other chats of his active on this project (coding chats only; the server decides).
   void projectNowOpen(conv.id, { api, open: (other) => void openConversation(other), current: () => state.currentId });
+  void peChatView(conv); // T208 F (48): a simple-view project's chat hides her tool steps
   if (conv.activity && !state.streaming) watchConversation(conv);
   void loadJobs();
   void updateConvUsage();
@@ -2164,6 +2170,7 @@ initToday({
   renderFamily: (part, head) => renderFamilyTile(part, head),
   // T207 C: Focus and plan (web/day-flow.js).
   renderDayFlow: (head) => renderDayTile(head),
+  renderIntent: (head) => void intentRenderTile(head),
   renderInbox: (part, head) => renderInboxTile(part, head, dateCard),
   renderPhotos: renderTodayPhotos,
   // Phase 111 (TD1): the tiles that moved here from loadToday, and the layout (web/today-layout.js).
@@ -2731,6 +2738,9 @@ function renderMessages(messages, opts = {}) {
     } else if (m.role === 'notice' && m.kind === 'ship') {
       // T207 B: a red CI run, a site down, new log errors… with Ask her to fix it (web/shipping.js).
       els.push(shipNotice(m));
+    } else if (m.role === 'notice' && m.kind === 'intent') {
+      // T208 A: restate, the one-page brief, questions, suggestions, the check-in (web/intent.js).
+      els.push(intentNoticeCard(m));
     } else if (m.role === 'notice' && m.kind === 'crew') {
       // EC12: a crew run's card (web/crews.js): its status, cards, receipts and the report file.
       els.push(crewNotice(m));
@@ -8400,6 +8410,7 @@ function startEvents() {
       if (ev.message.role === 'notice' && ev.message.content.startsWith('agenda:')) append(agendaNotice(ev.message));
       else if (ev.message.role === 'notice' && ev.message.content.startsWith('watch:')) append(watchNotice({ ...ev.message, content: ev.message.content.slice(6) }));
       else if (ev.message.role === 'notice' && ev.message.content.startsWith('ship:')) append(shipNotice({ ...ev.message, content: ev.message.content.slice(5) }));
+      else if (ev.message.role === 'notice' && ev.message.content.startsWith('intent:')) append(intentNoticeCard({ ...ev.message, content: ev.message.content.slice(7) }));
       else if (ev.message.role === 'notice' && ev.message.content.startsWith('livewatch:')) append(liveWatchNotice(ev.message));
       else if (ev.message.role === 'notice' && ev.message.content.startsWith('crew:')) append(crewNotice({ ...ev.message, content: ev.message.content.slice(5) }));
       else if (ev.message.role === 'notice' && ev.message.content.startsWith('teamrun:')) append(teamRunNotice({ ...ev.message, content: ev.message.content.slice(8) }));
@@ -8568,6 +8579,8 @@ function startEvents() {
   });
   // S8: a team run moved on (web/team-runs.js: its chat card and the Team dialog).
   es.addEventListener('team-run', (e) => onTeamRunEvent(JSON.parse(e.data).run));
+  // T208 F: the open project's Right now card and the sidebar's health dots follow these.
+  for (const ty of ['project', 'brief', 'board', 'job', 'turn', 'team-run']) es.addEventListener(ty, (e) => peEvent(ty, e.data));
   // T49: a model test run moved on (web/model-tests.js).
   es.addEventListener('model-tests', (e) => onModelTestsEvent(JSON.parse(e.data)));
   // Phase 52: an app (terminal, VS Code) asks to sign in: the Devices page shows it.
@@ -10273,6 +10286,7 @@ function showSettingsTab(page, opts = {}) {
   if ((pick === 'co-phone' || pick === 'co-discord') && !isMember()) void loadPhoneCalls();
   if (pick === 'co-phone' && !isMember()) void loadNtfy(); // T119: ntfy, her own topic
   if (pick === 'you-tickers') void loadTickerSettings(); // T130: the tickers
+  if (pick === 'ab-projects' && !isMember()) void intentLoadSettings(); // T208 A: Shaping what you want
   if (pick === 'ab-projects' && !isMember()) void loadShippingSettings(); // T207 B: Shipping code, a section of Coding projects
   if (pick === 'you-day') void loadDayFlowSettings(); // T207 C: Your day
   if (pick === 'dh-safety') void loadSafetyCheck();
@@ -10354,7 +10368,7 @@ function showSettingsTab(page, opts = {}) {
   if (pick === 'you-knows' && typeof loadHealthSettings === 'function') void loadHealthSettings();
   if (pick === 'co-pickup') void loadPickupSettings();
   if (shown.has('co-continuity')) void Promise.all([loadSessionContinuitySettings(), loadSceneSettings()]);
-  if (pick === 'ab-projects') void Promise.all([loadSandboxGate(), loadSecPass(), loadThreatModel(), loadRedTeam(), loadCodeProjects(), loadProjectDials(), loadProjectHomeSettings()]);
+  if (pick === 'ab-projects') void Promise.all([loadSandboxGate(), loadSecPass(), loadThreatModel(), loadRedTeam(), loadCodeProjects(), loadProjectDials(), loadProjectHomeSettings(), loadPeSettings()]);
   if (pick === 'ab-ssh') void loadSsh();
   if (pick === 'ab-library') void loadLibrarySettings();
   if (pick === 'ab-library' && typeof loadPhotoFolder === 'function') void loadPhotoFolder();
@@ -12056,7 +12070,7 @@ async function openProjectPage(id) {
   void loadProjectPreviews(d.project.workspace);
   pageProject = d.project;
   // Phase 50: Overview first; the Map tab shows her code map of the workspace.
-  resetProjectMap(d.project.workspace);
+  resetProjectMap(d.project.workspace, { builtin });
   $('#pp-title').textContent = d.project.name;
   $('#pp-ws').textContent = builtin ? '' : d.project.workspace ? [t('workspace: {name}', { name: d.project.workspace }), runsOnWords(d.project.workspace)].filter(Boolean).join(' · ') : t('no workspace');
   // Phase 108: a channel project's page: its sessions and the channel card; to-dos and notes only when it has some.
@@ -12136,6 +12150,7 @@ initProjectMap(() => pageProject?.workspace ?? null);
 // C13: the project page's Workspace tab and Settings → GitHub → Her commits (web/workspace-view.js).
 initWorkspaceView({ api, el, workspace: () => pageProject?.workspace ?? null, projectId: () => pageProject?.id ?? null });
 initProjectHome({ api, el, project: () => pageProject, openConversation: (id) => openConversation(id), openBoard: () => $('#open-board').click(), close: () => $('#project-page').close() });
+initPeEase({ project: () => pageProject, openConversation: (id) => openConversation(id), close: () => $('#project-page').close() });
 initWorkspaceHost({ api, demo: () => document.body.classList.contains('demo'), member: isMember });
 initSkills();
 initPlugins();
@@ -12171,6 +12186,20 @@ initDataSources({ api, el, openSettings: (page) => void openSettings(page) });
 initStocks({ api, el });
 // T207 B: shipping a project (web/shipping.js): the Settings page and the chat card.
 initShipping({ openSettings: (page) => void openSettings(page) });
+intentInit({
+  openConversation: (id) => {
+    if ($('#project-page').open) $('#project-page').close();
+    return openConversation(id);
+  },
+  send: (text) => send(text),
+  prefill: (text) => {
+    $('#input').value = text;
+    $('#input').dispatchEvent(new Event('input'));
+    $('#input').focus();
+  },
+  openProjectPage: (id) => openProjectPage(id),
+  openProjectDialog: () => openProjectDialog(null),
+});
 initWatches({
   api,
   el,

@@ -5,18 +5,25 @@
 import type { Settings } from '../settings.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from '../routes/context.ts';
 import { board } from './board.ts';
+import { buildLoop } from './build-loop.ts';
 import { calendar } from './calendar.ts';
 import { dayRecall } from './day-recall.ts';
 import { creating } from './creating.ts';
 import { grokWebSearch } from './grok-web-search.ts';
 import { habits } from './habits.ts';
+import { intent } from './intent.ts';
 import { lookFirst } from './look-first.ts';
 import { ntfy } from './ntfy.ts';
+import { projectBrief } from './project-brief.ts';
+import { docProjects } from './doc-projects.ts';
+import { projectEase } from './project-ease.ts';
 import { projectHome } from './project-home.ts';
+import { projectPlan } from './project-plan.ts';
 import { quotaMeters } from './quota-meters.ts';
 import { readLater } from './read-later.ts';
 import { readTogether } from './read-together.ts';
 import { shipping } from './shipping.ts';
+import { platform } from './platform.ts';
 import { tailscale } from './tailscale.ts';
 import { tickers } from './tickers.ts';
 import { todoSync } from './todo-sync.ts';
@@ -27,7 +34,7 @@ import { whatsNext } from './whats-next.ts';
 
 export type { Feature } from './types.ts';
 
-export const FEATURES: readonly Feature[] = [tailscale, calendar, board, readTogether, lookFirst, grokWebSearch, ntfy, quotaMeters, tickers, projectHome, todoSync, habits, weekPlan, dayRecall, readLater, whatsNext, shipping, creating, yourDay];
+export const FEATURES: readonly Feature[] = [tailscale, calendar, board, readTogether, lookFirst, grokWebSearch, ntfy, quotaMeters, tickers, projectHome, todoSync, habits, weekPlan, dayRecall, readLater, whatsNext, shipping, creating, yourDay, projectBrief, docProjects, buildLoop, intent, projectPlan, platform, projectEase];
 
 /** `base` with each item placed right after the entry it names (an unknown one goes last). */
 export function insertAfter<T>(base: readonly T[], items: readonly { item: T; after: T }[]): T[] {

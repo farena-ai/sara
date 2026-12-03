@@ -17,6 +17,12 @@ import { setMention } from '../mentions.ts';
 import { scopeOf } from '../calendar-repeat.ts';
 import { type PlannerAction, plannerScoped, PlannerRepeatError } from '../planner-repeat.ts';
 import { dropProjectHooks, projectHooks, setProjectHooks } from '../project-hooks.ts';
+import { dropBrief } from '../project-brief.ts';
+import { dropBuild } from '../build/store.ts';
+import { dropIntent } from '../intent/index.ts';
+import { dropProjectDirection } from '../project-references.ts';
+import { dropPlatform } from '../platform/common.ts';
+import { createProjectBriefRoutes } from './project-brief.ts';
 import { reviewSettings, reviewTime } from '../review.ts';
 import { adultModeOn } from '../settings.ts';
 import { gatherStory, lookbacks, STORY_FILTERS, type StoryFilter } from '../story.ts';
@@ -106,6 +112,7 @@ async function todayWeather(place: { name: string; lat: number; lon: number }, u
 export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
   const { app, opts } = ctx;
   const wsBase = workspacesBase(app);
+  let briefRoutes: RouteHandler | undefined;
   // Phase 108 (CH2): a channel project says which channel it holds, whether that channel is on (then
   // it can't be deleted) and how many chats the one-time filing moved in (its Undo).
   const projectView = (p: Project) => {
@@ -303,6 +310,8 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
         return send(res, 201, p && projectView(p));
       }
     }
+    // T208: the project brief (src/routes/project-brief.ts, the owner's only).
+    if (a === 'projects' && b && c === 'brief') return (briefRoutes ??= createProjectBriefRoutes(ctx))(req, res, method, parts);
     if (a === 'projects' && b) {
       const pl = needPlanner();
       const id = Number(b);
@@ -386,6 +395,11 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
         const moved = app.store.clearProject(id);
         if (!pl.deleteProject(id)) throw new HttpError(404, 'Project not found');
         dropProjectHooks(app, id);
+        dropBrief(app, id);
+        dropProjectDirection(app, id);
+        dropBuild(app, id);
+        dropIntent(app, id);
+        dropPlatform(app, id);
         app.events?.publish({ type: 'planner', what: 'tasks' });
         return send(res, 200, { ok: true, moved });
       }

@@ -3,7 +3,14 @@
 // switches on Settings → Coding projects, and "From my projects" (item 10) in the starter window.
 // The facts come from /api/project-home, /api/devlog and /api/project-templates (src/routes/project-home.ts).
 // T207: the shipping panels (web/shipping.js) go in #phm-more (loadShipping).
+// T208: every project of the owner has a home (code-only cards hide without a workspace) and a Brief tab
+// (web/project-brief.js, loaded when the tab opens).
+import { mountIntentPanels } from './intent.js';
 import { locale, t } from './naming.js';
+import { mountDocPanel } from './doc-project.js';
+import { blMountBuildLoop } from './build-loop.js';
+import { mountPlanning } from './project-plan.js';
+import { renderPlatformPanels } from './platform.js';
 
 const $ = (s) => document.querySelector(s);
 const ctx = { api: null, el: null, project: () => null, openConversation: null, openBoard: null, close: null };
@@ -68,6 +75,8 @@ export async function loadProjectHome() {
     return;
   }
   if (seq !== loading || ctx.project()?.id !== p.id) return;
+  // T208: every project has a home; the code-only cards (checks, git) hide without a workspace.
+  for (const c of box.querySelectorAll('.phm-code')) c.hidden = !p.workspace;
   $('#phm-status').textContent = statusWords(h.status, Boolean(h.git));
   $('#phm-status').dataset.state = h.status.state;
   renderNext(h.next);
@@ -78,6 +87,12 @@ export async function loadProjectHome() {
   void loadDevlog(p.id, seq);
   void loadTime(p.id, seq);
   void loadShipping(p, seq);
+  void mountIntentPanels(box, p); // T208 A: Shape it, check-in, assumptions, questions (web/intent.js)
+  void mountPlanning(box, p);
+  mountDocPanel(box, p);
+  void blMountBuildLoop(p, ctx);
+  void renderPlatformPanels($('#phm-platform'), p);
+  void import('./project-ease.js').then((m) => m.mountProjectEase(p)).catch(() => {}); // T208 F: web/project-ease.js
 }
 
 /**
@@ -110,6 +125,19 @@ async function loadShipping(p, seq) {
     } catch {
       box.remove();
     }
+  }
+}
+
+/** T208: the Brief tab of the open project (web/project-brief.js). */
+async function loadBrief() {
+  const p = ctx.project();
+  const box = $('#pp-brief');
+  if (!p || !box) return;
+  try {
+    const { renderBriefPanel } = await import('./project-brief.js');
+    if (ctx.project()?.id === p.id) await renderBriefPanel(box, p.id);
+  } catch (err) {
+    box.replaceChildren(empty(err.message));
   }
 }
 
@@ -378,6 +406,7 @@ export function initProjectHome(o) {
   Object.assign(ctx, o);
   document.addEventListener('pp-tab', (e) => {
     if (e.detail === 'home') void loadProjectHome();
+    if (e.detail === 'brief') void loadBrief();
   });
   $('#phm-next-save')?.addEventListener('click', () => void saveNext());
   $('#phm-next-input')?.addEventListener('keydown', (e) => {

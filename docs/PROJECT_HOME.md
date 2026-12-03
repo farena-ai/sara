@@ -1,12 +1,13 @@
 # Project home, dev log and project time
 
-For coding projects: a Planner project with a workspace (Edit on the project's page sets one).
+For every Planner project of yours (T208). The code parts need a workspace (Edit on the project's page sets one).
 
 ## The project home
 
 Open a project's page from its row in the sidebar (the page button), from Ctrl K (type the project's
 name) or with a link: `/#view=project:<id>` (`/#view=project` opens the coding project you used last).
-A project with a workspace opens on **At a glance**:
+Every project of yours opens on **At a glance**; **Project brief** is next to it ([PROJECT_BRIEF.md](PROJECT_BRIEF.md)).
+Without a workspace, Checks and tests, Branches and commits and Shipping code stay hidden:
 
 - **Status line**: working now, cards waiting on you, open to-dos, failing checks, the last commit and
   files not committed yet.
@@ -20,6 +21,7 @@ A project with a workspace opens on **At a glance**:
 - **Branches and commits**: read from the workspace's own git repository (never a repository the
   workspace happens to sit in), with git's own programs and hooks turned off. Read only.
 - **Dev log** and **Time this week**: see below.
+- **Plan, progress and direction** from the brief: see [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 Nothing on the page changes your code. Household members and the demo don't have it.
 

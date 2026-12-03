@@ -58,8 +58,12 @@
   <link rel="stylesheet" href="/tickers.css">
   <link rel="stylesheet" href="/keeping-track.css">
   <link rel="stylesheet" href="/shipping.css">
+  <link rel="stylesheet" href="/intent.css">
+  <link rel="stylesheet" href="/platform.css">
   <link rel="stylesheet" href="/create.css">
   <link rel="stylesheet" href="/day-flow.css">
+  <link rel="stylesheet" href="/build-loop.css">
+  <link rel="stylesheet" href="/project-ease.css">
   <link rel="stylesheet" href="/refresh.css">
   <link rel="stylesheet" href="/settings3.css">
   <script type="module" src="/app.js"></script>
@@ -682,6 +686,7 @@
                 <section class="today-card td-tile" id="td-worktime" hidden tabindex="0" aria-labelledby="td-worktime-h"><div class="td-tile-head"><h3 id="td-worktime-h">Clients and hours</h3></div><div class="td-body"></div></section>
                 <section class="today-card td-tile td-code" id="td-projects" hidden tabindex="0" aria-labelledby="td-projects-h"><div class="td-tile-head"><h3 id="td-projects-h">Coding projects</h3></div><div class="td-body"></div></section>
                 <section class="today-card td-tile td-code" id="td-devlog" hidden tabindex="0" aria-labelledby="td-devlog-h"><div class="td-tile-head"><h3 id="td-devlog-h">Dev log</h3></div><div class="td-body"></div></section>
+                <section class="today-card td-tile" id="td-intent" hidden tabindex="0" aria-labelledby="td-intent-h"><div class="td-tile-head"><h3 id="td-intent-h">Project questions</h3></div><div class="td-body"></div></section>
                 <section class="today-card td-tile" id="td-usage" hidden tabindex="0" aria-labelledby="td-usage-h"><div class="td-tile-head"><h3 id="td-usage-h">Usage today</h3></div><div class="td-body"></div></section>
               </div>
             </section>
@@ -861,6 +866,7 @@
         <span id="preview-where" class="muted small"></span>
         <span class="preview-tools">
           <button id="preview-reload" type="button" class="ghost small" title="Reload the app">↻ Reload</button>
+          <button id="preview-point" type="button" class="ghost small" title="Point at something in the app and say what to change">✎ Point</button>
           <button id="preview-width" type="button" class="ghost small" title="Show it at phone width or desktop width" aria-pressed="false">📱 Phone</button>
           <a id="preview-newtab" class="ghost small btn-link" target="_blank" rel="noopener noreferrer" title="Open it in a new tab">↗ New tab</a>
           <button id="preview-close" type="button" class="ghost small" title="Close the preview (the app keeps running)">✕</button>
@@ -2920,6 +2926,7 @@
       </div>
       <div class="tabs pp-tabs" role="tablist">
         <button type="button" class="tab" data-pp-tab="home" role="tab" id="pp-home-tab" hidden>At a glance</button>
+        <button type="button" class="tab" data-pp-tab="brief" role="tab" id="pp-brief-tab" hidden>Project brief</button>
         <button type="button" class="tab active" data-pp-tab="overview" role="tab">Overview</button>
         <button type="button" class="tab" data-pp-tab="map" role="tab" id="pp-map-tab">Map</button>
         <button type="button" class="tab" data-pp-tab="workspace" role="tab" id="pp-work-tab">Workspace</button>
@@ -2927,6 +2934,8 @@
       <!-- T207 (item 1): the project home (web/project-home.js): status, next step, to-dos, checks, git, what runs, dev log, time. -->
       <section id="pp-home" class="phm" hidden>
         <div class="phm-head"><p id="phm-status" class="phm-status" role="status"></p><button id="phm-refresh" type="button" class="ghost small">Refresh</button><button type="button" class="tip" data-tip="This project at a glance: what is open, what she is doing, the latest checks and commits, and the next step. Read from the board, her checks and the workspace's git; nothing here changes your code.">?</button></div>
+        <!-- T208 F: health, simple or expert view, right now, budget, sign-off (web/project-ease.js). -->
+        <div id="pe-top" class="pe-top"></div>
         <div class="phm-grid">
           <section class="phm-card phm-next-card">
             <h3>Next step <button type="button" class="tip" data-tip="The one thing to do next on this project. She suggests one when she works here; write your own any time and she sees it. Leave it empty and Save to clear it.">?</button></h3>
@@ -2941,11 +2950,11 @@
             <h3>Working now</h3>
             <div id="phm-now" class="pp-list"></div>
           </section>
-          <section class="phm-card">
+          <section class="phm-card phm-code">
             <h3>Checks and tests <button type="button" class="tip" data-tip="The latest result of each check (type errors, lint) and goal test in this workspace, newest first. A red one is failing now.">?</button></h3>
             <div id="phm-checks" class="pp-list"></div>
           </section>
-          <section class="phm-card">
+          <section class="phm-card phm-code">
             <h3>Branches and commits <button type="button" class="tip" data-tip="The current branch, other recent branches and the latest commits of this workspace's git repository. Read only.">?</button></h3>
             <div id="phm-git"></div>
           </section>
@@ -2958,8 +2967,14 @@
             <div id="phm-time"></div>
           </section>
           <div id="phm-more" class="phm-more"></div>
+          <!-- T208 D: toolchain, builds and installers, design system, data and API, secrets, app stores, import (web/platform.js). -->
+          <div id="phm-platform" class="phm-more"></div>
         </div>
+        <!-- T208 F: website, share page and sign-off, feedback, weekly report (web/project-ease.js). -->
+        <div id="pe-more" class="pe-more"></div>
       </section>
+      <!-- T208: the project brief (web/project-brief.js renderBriefPanel): every field and list, with history. -->
+      <section id="pp-brief" class="pb" hidden></section>
       <!-- C13: the Workspace view (web/workspace-view.js): files, editor, terminal, chat, task worktrees. -->
       <section id="pp-work" class="wv" hidden>
         <div class="wv-bar">
@@ -5167,6 +5182,23 @@
         <label class="row"><input id="phm-auto-time" type="checkbox"> Count my time in coding chats as project time <button type="button" class="tip" data-tip="Time you spend in a project's coding chats becomes entries in your time tracking, marked automatic. Off by default because it adds to time sheets and invoices. Only chats after you turn it on count.">?</button></label>
         <div class="add-row"><button id="phm-devlog-send" type="button" class="ghost small">Send the dev log now</button></div>
         <p id="phm-settings-status" class="muted small" role="status"></p>
+      </div>
+      <!-- T208 A: how she helps you say what you want from a project (web/intent.js, docs/PROJECT_INTENT.md). -->
+      <div id="intent-settings" data-nodirty data-noauto>
+        <h3>Shaping what you want</h3>
+        <label>Restate before big work <select id="intent-restate"><option value="0">Off</option><option value="25">Requests of 25 words or more</option><option value="60">Requests of 60 words or more</option><option value="120">Requests of 120 words or more</option></select> <button type="button" class="tip" data-tip="Before a big request in a project chat, she first says what she understood, what she will and won't do, and waits for your OK. Long requests, or build requests with several parts, count as big.">?</button></label>
+        <label>Vision check-in <select id="intent-checkin"><option value="0">Only at milestones and releases</option><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="30">Every month</option></select> <button type="button" class="tip" data-tip="At a milestone card done, a release, or after this many days with brief changes, she shows what changed in the brief and asks if it is still what you want.">?</button></label>
+        <label class="row"><input id="intent-drift" type="checkbox"> Tell me when a request goes against the brief <button type="button" class="tip" data-tip="When a request seems to go against the brief's Not doing, a constraint or the goal, she says so in one line and asks whether to change the brief. Uses one small model call only when the words match.">?</button></label>
+        <label class="row"><input id="intent-decisions" type="checkbox"> Catch decisions and new words in chat <button type="button" class="tip" data-tip="When you decide something in a project chat, or she keeps using a word the glossary doesn't have, a card offers to add it to the brief. Nothing goes in until you press Add.">?</button></label>
+        <label class="row"><input id="intent-brainstorm" type="checkbox"> Turn project calls into brief suggestions <button type="button" class="tip" data-tip="After a voice call in a project chat, she reads what you said and offers lines for the brief to Add or say No to. One small model call per call.">?</button></label>
+        <p id="intent-settings-status" class="muted small" role="status"></p>
+      </div>
+      <!-- T208 F: the defaults for every project (web/project-ease.js initProjectEaseSettings). -->
+      <div id="pe-settings" data-nodirty data-noauto>
+        <h3>Project view and budgets</h3>
+        <label>New projects show <select id="pe-default-view"><option value="expert">Expert view</option><option value="simple">Simple view</option></select> <button type="button" class="tip" data-tip="Simple shows the goal, progress, questions and previews, with code and her tool steps behind Details. Expert shows everything. Each project can still pick its own on its page.">?</button></label>
+        <label>When a project's budget is used up <select id="pe-at-limit"><option value="ask">She asks me to go on</option><option value="stop">She stops</option></select> <button type="button" class="tip" data-tip="What happens at 100% of a project's budget. Ask: she stops and you can press Go on (25% more) on the project page or your phone. Stop: nothing more until you raise it. A project can choose its own.">?</button></label>
+        <p id="pe-settings-status" class="muted small" role="status"></p>
       </div>
       <div class="add-row"><label>Workspace <select id="pj-ws"></select></label><button id="pj-refresh" type="button" class="ghost">Look again</button><button id="pj-redteam" type="button" class="ghost">Before you ship</button></div>
       <div id="pj-list" class="pj-list"></div>

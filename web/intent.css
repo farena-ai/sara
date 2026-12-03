@@ -1,0 +1,22 @@
+/* T208 A: the intent helpers (web/intent.js): chat cards, the project page panels, Start a project, the Today tile. */
+.intent-notice { display: grid; gap: 6px; border-left: 3px solid var(--accent); padding-left: 10px; }
+.intent-notice p, .in-card p { margin: 2px 0; }
+.intent-notice ul, .in-card ul { margin: 2px 0 4px; padding-left: 18px; }
+.in-title { font-weight: 600; }
+.in-sub { font-weight: 600; margin-top: 4px; }
+.in-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.in-list { display: grid; gap: 8px; }
+.in-brief-text { white-space: pre-wrap; max-height: 320px; overflow: auto; overflow-wrap: anywhere; }
+.in-links a { margin-right: 8px; }
+.in-panels { display: grid; gap: 12px; margin-bottom: 12px; }
+.in-q, .in-assume, .in-offer { border-top: 1px solid var(--hairline); padding-top: 6px; overflow-wrap: anywhere; }
+.in-q:first-of-type, .in-assume:first-of-type, .in-offer:first-of-type { border-top: 0; }
+.in-blocking { border-left: 3px solid var(--warn); padding-left: 8px; }
+.in-chip-block { background: var(--warn-soft); }
+.in-answer { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.in-answer input { flex: 1; min-width: 0; }
+.in-start form { display: grid; gap: 8px; min-width: min(460px, 86vw); }
+.in-start label { display: grid; gap: 4px; }
+.in-start textarea { width: 100%; font-family: inherit; }
+.in-decisions li { margin: 2px 0; }
+.in-tile-check { display: flex; gap: 8px; align-items: center; }

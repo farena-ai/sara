@@ -13,6 +13,14 @@ let saving = null;
 let timer = 0;
 /** The open chapter's fields (what flush() saves). */
 let pending = null;
+/** T208: the Planner project whose document this is (document tools and suggestions show), else null. */
+let docOf = null;
+
+/** T208: the project home's Write button opens this writing project next. */
+export function setWritingProject(id) {
+  project = id;
+  chapter = null;
+}
 
 export function initWriting(c) {
   ctx = c;
@@ -93,6 +101,7 @@ async function showProject(id, chapterId) {
   const box = $('#cr-w-body');
   box.replaceChildren();
   const p = r.project;
+  docOf = r.docOf ?? null;
   const head = ctx.el('div', 'cr-head');
   head.append(ctx.button(`← ${t('All projects')}`, 'ghost small', () => listProjects()), ctx.el('h3', '', p.title));
   const prog = ctx.el('p', 'small cr-w-progress', progressLine(r.progress));
@@ -183,6 +192,17 @@ async function showProject(id, chapterId) {
   side.setAttribute('aria-label', t('Notes in the margin'));
   cols.append(nav, main, side);
   box.append(head, prog, bar, goals, cols);
+  // T208 (docs/DOC_PROJECTS.md): a project's document has its tools under the desk.
+  if (docOf) {
+    const tools = ctx.el('details', 'cr-w-doc');
+    tools.append(ctx.el('summary', 'small', t('Document tools')));
+    const inner = ctx.el('div');
+    tools.append(inner);
+    tools.addEventListener('toggle', () => {
+      if (tools.open && !inner.childElementCount) void import('./doc-project.js').then((m) => m.renderDocTools(inner, id)).catch((err) => ctx.say(err.message, true));
+    });
+    box.append(tools);
+  }
   const pick = chapterId ?? r.chapters[0]?.id;
   if (pick) await showChapter(pick, main, side);
 }
@@ -231,6 +251,12 @@ async function showChapter(id, main, side) {
     await showProject(project);
   });
   main.append(title, outline, text, count, del);
+  // T208: her suggested changes to a document's section, to accept or reject one by one.
+  if (docOf) {
+    const sug = ctx.el('div', 'cr-w-sug');
+    outline.after(sug);
+    void import('./doc-project.js').then((m) => m.renderSuggestions(sug, id, () => showProject(project, id), flush)).catch(() => {});
+  }
   pending = { id, title, outline, text };
   // Margin notes: hers and yours, tied to the words they are about.
   side.replaceChildren(ctx.el('h4', '', t('Notes in the margin')));
@@ -248,7 +274,7 @@ async function showChapter(id, main, side) {
       }, t('Show these words in the chapter'));
       card.append(q);
     }
-    card.append(ctx.el('p', 'small', n.text), ctx.el('span', 'muted small', n.by === 'sara' ? t('From her') : t('Yours')));
+    card.append(ctx.el('p', 'small', n.text), ctx.el('span', 'muted small', n.persona ? personaLabel(n.persona) : n.by === 'sara' ? t('From her') : t('Yours')));
     const box = ctx.el('input');
     box.type = 'checkbox';
     box.checked = n.done;
@@ -278,6 +304,12 @@ async function showChapter(id, main, side) {
     await showChapter(id, main, side);
   }));
   side.append(add);
+}
+
+/** T208: a review reader's note says who read it (web/doc-project.js has the same words). */
+function personaLabel(p) {
+  const words = { boss: t('Your boss'), client: t('The client'), legal: t('Legal'), 'first-time': t('A first-time reader') };
+  return t('Read as: {who}', { who: p.startsWith('custom:') ? p.slice(7) : (words[p] ?? p) });
 }
 
 /** Saves the open chapter if it changed (one save at a time). */

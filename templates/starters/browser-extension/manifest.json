@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "__PROJECT_NAME__",
+  "version": "0.1.0",
+  "description": "Counts the words on the open page.",
+  "action": { "default_popup": "popup.html", "default_title": "__PROJECT_NAME__" },
+  "permissions": ["activeTab", "scripting"],
+  "icons": { "128": "icon.svg" }
+}

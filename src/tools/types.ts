@@ -35,6 +35,8 @@ export interface ToolContext {
   conversationId?: string;
   /** The companion's name (git commits in the workspace are made under it). */
   companionName?: string;
+  /** T208 D item 28: the chat's project secrets as environment values for her commands (src/platform/secrets.ts). */
+  commandEnv?: () => Record<string, string>;
   /** Attach a stored picture (upload id) to Sara's reply (share_photo / take_photo). */
   attachImage?: (uploadId: string) => void;
   /** B2: saves picture bytes from a tool (an MCP image block) as an upload; returns its id (throws if not a picture). */

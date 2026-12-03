@@ -41,11 +41,18 @@ export function initProjectMap(ws) {
   $('#pm-refresh').addEventListener('click', () => void load(true));
 }
 
-/** The project page opened (again): T207: its Home with a workspace, else Overview; the Map tab only with a workspace. */
-export function resetProjectMap(ws) {
+/**
+ * The project page opened (again): T207: its Home first; T208: every project of the owner has a Home and
+ * a Brief (a channel's project, a household member and the demo have neither); the Map and Workspace
+ * tabs only with a workspace.
+ */
+export function resetProjectMap(ws, o = {}) {
   $('#pp-map-tab').hidden = !ws;
+  const ownerPage = !o.builtin && !document.body.classList.contains('member') && !document.body.classList.contains('demo');
   const homeTab = $('#pp-home-tab');
-  if (homeTab) homeTab.hidden = !ws || document.body.classList.contains('member') || document.body.classList.contains('demo');
+  if (homeTab) homeTab.hidden = !ownerPage;
+  const briefTab = $('#pp-brief-tab');
+  if (briefTab) briefTab.hidden = !ownerPage;
   const workTab = $('#pp-work-tab');
   if (workTab) workTab.hidden = !ws || document.body.classList.contains('member') || document.body.classList.contains('demo');
   if (cur.ws !== ws) {
@@ -64,6 +71,8 @@ function selectTab(name) {
   $('#pp-overview').hidden = name !== 'overview';
   const home = $('#pp-home');
   if (home) home.hidden = name !== 'home';
+  const brief = $('#pp-brief');
+  if (brief) brief.hidden = name !== 'brief';
   $('#pp-map').hidden = name !== 'map';
   // C13: the Workspace tab (web/workspace-view.js) loads when shown.
   const work = $('#pp-work');

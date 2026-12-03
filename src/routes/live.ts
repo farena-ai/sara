@@ -12,6 +12,7 @@ import { frameDescriber, frameReaders } from '../live-frames.ts';
 import { acceptWebSocket, refuseUpgrade } from '../ws.ts';
 import type { RouteCtx } from './context.ts';
 import { en } from '../i18n.ts';
+import { afterProjectCall } from '../intent/brainstorm.ts';
 
 export function createLiveUpgrade(ctx: RouteCtx): (req: IncomingMessage, socket: Duplex, head: Buffer) => void {
   const { app, demoAccepted, demoCalls, demoOwner, isAuthed, me, offApp, offStore, opts, speech, videos, visitorKey } = ctx;
@@ -142,7 +143,13 @@ export function createLiveUpgrade(ctx: RouteCtx): (req: IncomingMessage, socket:
       const video = url.searchParams.get('video') === '1';
       // T155: Grok voice can't see pictures: the owner's picture model describes the camera for her.
       const readers = video && choice.engine === 'grok' ? await frameReaders(app, conv).catch(() => []) : [];
-      ctx.liveCall = new LiveCall(app, conv.id, ws, key, { engine: choice.engine, video, ...(readers.length ? { describe: frameDescriber(readers) } : {}), onEnd: () => videos.drop(conv.id), ...(opts.liveConnect ? { connect: opts.liveConnect } : {}), ...(opening ? { opening } : {}) });
+      // T208 A (51): a call in one of the owner's projects ends: its talk becomes brief suggestions (src/intent/brainstorm.ts).
+      const callFrom = app.store.lastMessageId(conv.id);
+      const onEnd = () => {
+        videos.drop(conv.id);
+        setTimeout(() => void afterProjectCall(app, conv.id, callFrom), 0);
+      };
+      ctx.liveCall = new LiveCall(app, conv.id, ws, key, { engine: choice.engine, video, ...(readers.length ? { describe: frameDescriber(readers) } : {}), onEnd, ...(opts.liveConnect ? { connect: opts.liveConnect } : {}), ...(opening ? { opening } : {}) });
       ctx.liveCall.start();
     })().catch((err) => {
       console.error('live call failed:', err);

@@ -1,0 +1,930 @@
+// T208 D: platforms and foundations on the project page (src/platform/*.ts, /api/platform). Seven
+// cards under the project's home: the toolchain doctor, builds and installers, the design system,
+// data and API, secrets, app stores, and importing another existing project. Installs go through the
+// usual program card (web/prereqs.js installProgram); a build on another computer waits for the
+// owner's OK (Allow / Deny here, the same card in the project's Shipping chat). Secret values are
+// typed here and never shown again. Everything the server sends is set as text, never as markup.
+import { serverText, t } from './naming.js';
+
+const enc = encodeURIComponent;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  return e;
+}
+function btn(label, cls, onClick) {
+  const b = el('button', cls, label);
+  b.type = 'button';
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    void onClick(b, e);
+  });
+  return b;
+}
+function tip(text) {
+  const b = el('button', 'tip', '?');
+  b.type = 'button';
+  b.dataset.tip = text;
+  b.setAttribute('aria-label', text);
+  return b;
+}
+function field(label, control, tipText) {
+  const l = el('label', 'ship-field');
+  l.append(label, ' ', control);
+  if (tipText) l.append(' ', tip(tipText));
+  return l;
+}
+function input(value, o = {}) {
+  const i = el('input');
+  i.value = value ?? '';
+  if (o.placeholder) i.placeholder = o.placeholder;
+  if (o.type) i.type = o.type;
+  if (o.max) i.maxLength = o.max;
+  i.autocomplete = o.autocomplete ?? 'off';
+  i.spellcheck = false;
+  return i;
+}
+function area(value, o = {}) {
+  const a = el('textarea', o.cls ?? 'ship-notes');
+  a.value = value ?? '';
+  a.rows = o.rows ?? 3;
+  if (o.max) a.maxLength = o.max;
+  if (o.placeholder) a.placeholder = o.placeholder;
+  a.spellcheck = o.spell ?? false;
+  return a;
+}
+function select(options, value) {
+  const s = el('select');
+  for (const [v, label] of options) {
+    const o = el('option', '', label);
+    o.value = String(v);
+    if (String(v) === String(value)) o.selected = true;
+    s.append(o);
+  }
+  return s;
+}
+async function api(path, opts = {}) {
+  const res = await fetch(`/api${path}`, { method: opts.method ?? 'GET', headers: opts.body !== undefined ? { 'content-type': 'application/json' } : {}, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(serverText(data, `HTTP ${res.status}`)), { status: res.status, data });
+  return data;
+}
+const when = (iso) => (iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
+const readPicture = (file) =>
+  new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result));
+    r.onerror = () => rej(new Error(t('Could not read that picture.')));
+    r.readAsDataURL(file);
+  });
+
+/** A card with a heading and a tip; collapsible (closed by default except the first). */
+function card(host, title, tipText, open = false) {
+  const d = el('details', 'phm-card plf-card');
+  d.open = open;
+  const s = el('summary', 'plf-sum');
+  s.append(el('span', 'plf-title', title), ' ', tip(tipText));
+  const body = el('div', 'plf-body');
+  d.append(s, body);
+  host.append(d);
+  return body;
+}
+/** A line under a button for its result or error. */
+function note(box) {
+  const p = el('p', 'small muted plf-note');
+  p.setAttribute('role', 'status');
+  box.append(p);
+  return {
+    ok: (text) => {
+      p.classList.remove('error');
+      p.textContent = text;
+    },
+    err: (err) => {
+      p.classList.add('error');
+      p.textContent = err?.message ?? String(err);
+    },
+  };
+}
+const busy = async (b, fn) => {
+  b.disabled = true;
+  try {
+    return await fn();
+  } finally {
+    b.disabled = false;
+  }
+};
+
+const STATE = {
+  ok: () => t('Ready'),
+  missing: () => t('Missing'),
+  old: () => t('Too old'),
+  unchecked: () => t('Not checked'),
+  project: () => t('In the project'),
+};
+const BUILD_STATUS = {
+  waiting: () => t('Waiting for your OK'),
+  running: () => t('Running'),
+  ok: () => t('Done'),
+  failed: () => t('Failed'),
+  stopped: () => t('Stopped'),
+  declined: () => t('Not done'),
+};
+const TARGET = { windows: () => t('Windows'), mac: () => t('Mac'), linux: () => t('Linux'), android: () => t('Android'), ios: () => 'iOS', web: () => t('Web') };
+const COLOR = {
+  primary: () => t('Primary'),
+  secondary: () => t('Secondary'),
+  accent: () => t('Accent'),
+  background: () => t('Background'),
+  surface: () => t('Surface'),
+  text: () => t('Text'),
+  muted: () => t('Muted text'),
+  success: () => t('Success'),
+  warning: () => t('Warning'),
+  danger: () => t('Danger'),
+};
+const CHECK = {
+  'listing-play': () => t('Play listing text (title, short and full description)'),
+  'listing-apple': () => t('App Store text (name, description, keywords)'),
+  'privacy-url': () => t('A privacy policy address (https)'),
+  'support-url': () => t('A support address (https)'),
+  'privacy-answers': () => t('The privacy answers confirmed in the brief'),
+  'shots-play': () => t('At least 2 phone screenshots for Play'),
+  'shots-apple': () => t('At least 2 iPhone screenshots'),
+  icon: () => t('An app icon'),
+  version: () => t('A version number'),
+  'signed-build': () => t('A signed release build (your keystore or your Apple certificate)'),
+  accounts: () => t('Your Google Play Console and App Store Connect accounts'),
+  'content-rating': () => t('The content rating questions (you answer them in each store)'),
+  submit: () => t('Submitting for review (you do it in each store)'),
+};
+const LISTING = [
+  ['playTitle', () => t('Play title')],
+  ['playShort', () => t('Play short description')],
+  ['playFull', () => t('Play full description')],
+  ['appleName', () => t('App Store name')],
+  ['appleSubtitle', () => t('App Store subtitle')],
+  ['applePromo', () => t('App Store promotional text')],
+  ['appleKeywords', () => t('App Store keywords')],
+  ['appleDescription', () => t('App Store description')],
+  ['whatsNew', () => t('What is new in this version')],
+];
+const SIZE = {
+  'play-phone': () => t('Play phone (1080 x 1920)'),
+  'play-tablet': () => t('Play tablet (1600 x 2560)'),
+  'ios-6.9': () => t('iPhone 6.9 inch (1320 x 2868)'),
+  'ios-6.5': () => t('iPhone 6.5 inch (1242 x 2688)'),
+  'ipad-13': () => t('iPad 13 inch (2064 x 2752)'),
+};
+
+/**
+ * The platform cards of one project, in `host`. A household member or the demo gets a 403 from the
+ * routes and sees nothing.
+ */
+export async function renderPlatformPanels(host, project) {
+  if (!host || !project) return;
+  host.replaceChildren();
+  let v;
+  try {
+    v = await api(`/platform/${project.id}`);
+  } catch {
+    return;
+  }
+  const head = el('h3', 'phm-ship-h', t('Platforms and foundations'));
+  host.append(head);
+  const reload = () => void renderPlatformPanels(host, project);
+  const pid = project.id;
+  renderToolchain(host, v, reload);
+  renderBuilds(host, v, pid, reload);
+  renderDesign(host, v, pid);
+  renderData(host, v, pid);
+  renderSecrets(host, v, pid);
+  renderStores(host, v, pid);
+  renderImport(host);
+}
+
+// ------------------------------------------------------------ 22 toolchain doctor
+
+function renderToolchain(host, v, reload) {
+  const box = card(host, t('Toolchain'), t('What this project needs to build (found from its files and brief), what is on this computer and what is missing. Install it for me shows the usual approval card first. Mac and iOS tools are checked on your Mac over SSH.'), !v.toolchain.ready);
+  box.parentElement?.classList.add('plf-toolchain'); // the build loop's "Open the toolchain" finds it
+  const tc = v.toolchain;
+  if (tc.nothing) {
+    box.append(el('p', 'muted small', t('This project needs no build tools.')));
+    return;
+  }
+  box.append(el('p', 'small', tc.ready ? t('Everything needed is here.') : t('{n} missing', { n: tc.missing.length })));
+  if (tc.stacks.length) box.append(el('p', 'muted small', t('Found: {list}', { list: tc.stacks.join(', ') })));
+  const list = el('ul', 'ship-list');
+  for (const it of tc.items) {
+    const li = el('li', 'ship-item plf-tool');
+    const line = el('div', 'ship-row');
+    line.append(el('strong', '', it.name), el('span', `ship-chip ${it.state === 'ok' ? 'ship-ok' : it.state === 'unchecked' ? '' : 'ship-failed'}`, STATE[it.state]?.() ?? it.state));
+    if (it.version) line.append(el('span', 'muted small', it.version));
+    if (it.optional) line.append(el('span', 'muted small', t('only for signed releases')));
+    li.append(line);
+    const spot = el('div', 'prq-host');
+    const ins = it.install;
+    if (ins?.kind === 'program') {
+      line.append(btn(t('Install it for me'), 'small', async () => {
+        const { installProgram } = await import('./prereqs.js');
+        void installProgram(ins.program, spot, () => reload());
+      }));
+    } else if (ins?.kind === 'manual') {
+      const a = el('a', 'small', t('How to install'));
+      a.href = ins.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      line.append(a);
+      if (ins.lines?.length) spot.append(el('pre', 'ship-pre', ins.lines.join('\n')));
+    } else if (ins?.kind === 'command') {
+      spot.append(el('p', 'muted small', t('Installed with the project (she can run this):')), el('pre', 'ship-pre', ins.command));
+    }
+    li.append(spot);
+    list.append(li);
+  }
+  box.append(list);
+  // The Mac build server: picked once (shared by every project), checked over SSH.
+  const macRow = el('div', 'ship-row');
+  const servers = [['', t('None')], ...v.sshServers.map((s) => [s.id, s.name])];
+  const mac = select(servers, v.servers.macServer ?? '');
+  const linux = select(servers, v.servers.linuxServer ?? '');
+  const n = note(box);
+  macRow.append(
+    field(t('Mac build server'), mac, t('The Mac (an SSH server in Settings) that builds iOS and Mac apps and checks Xcode. She never handles its passwords or your signing keys.')),
+    field(t('Linux build server'), linux, t('An optional Linux computer (an SSH server) for AppImage and .deb packages when this computer is not Linux.')),
+    btn(t('Save'), 'small', (b) =>
+      busy(b, async () => {
+        try {
+          await api('/platform/settings', { method: 'PUT', body: { macServer: mac.value || null, linuxServer: linux.value || null } });
+          n.ok(t('Saved.'));
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+    btn(t('Check the Mac'), 'ghost small', (b) =>
+      busy(b, async () => {
+        n.ok(t('Checking…'));
+        try {
+          const r = await api('/platform/mac-check', { method: 'POST', body: {} });
+          if (!r.mac.ok) return n.err(new Error(r.mac.error || t('The Mac did not answer.')));
+          reload();
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+  );
+  box.insertBefore(macRow, box.lastChild);
+  if (tc.mac.last) box.append(el('p', 'muted small', t('Mac checked {when}: macOS {os}, Xcode {xcode}, {n} signing identities', { when: when(tc.mac.last.at), os: tc.mac.last.macos || '?', xcode: tc.mac.last.xcode || '?', n: tc.mac.last.identities ?? 0 })));
+}
+
+// ------------------------------------------------------------ 23 and 41 builds and installers
+
+function recipeForm(v, r, onSave) {
+  const f = el('div', 'ship-form');
+  const name = input(r.name, { max: 80, placeholder: t('e.g. Windows build') });
+  const kind = select([['build', t('Build')], ['installer', t('Installer')]], r.kind ?? 'build');
+  const target = select(v.targets.map((x) => [x, TARGET[x]?.() ?? x]), r.target ?? 'windows');
+  const place = select([['local', t('This computer')], ['ssh', t('Another computer (SSH)')]], r.place ?? 'local');
+  const server = select(v.sshServers.map((s) => [s.id, s.name]), r.server ?? v.servers.macServer ?? '');
+  const dir = input(r.remoteDir ?? '', { max: 300, placeholder: t('e.g. ~/builds/app') });
+  const cmds = area((r.commands ?? []).join('\n'), { cls: 'ship-cmds', rows: 4, placeholder: t('One command per line') });
+  const arts = input((r.artifacts ?? []).join(', '), { max: 400, placeholder: t('e.g. dist/*.exe, **/*.apk') });
+  const where = el('div', 'ship-row');
+  where.append(field(t('Server'), server), field(t('Folder there'), dir, t('Where the last commit is unpacked on that computer before the commands run. Result files are copied back here.')));
+  const sync = () => (where.hidden = place.value !== 'ssh');
+  place.addEventListener('change', sync);
+  sync();
+  const row = el('div', 'ship-row');
+  row.append(field(t('Name'), name), field(t('Kind'), kind), field(t('For'), target), field(t('Runs on'), place, t('This computer runs at once. Another computer (your Mac, a Linux box) runs only after you allow it on the card.')));
+  const n = note(f);
+  f.prepend(
+    row,
+    where,
+    field(t('Commands'), cmds, t('Run in order in the project folder; the build stops at the first that fails. Signing passwords come from the project secrets or the Mac keychain, never typed here.')),
+    field(t('Result files'), arts, t('Patterns of the files to keep, like dist/*.msi or build/**/*.dmg. Kept with the build for download, never put in git.')),
+    btn(t('Save'), 'small', (b) =>
+      busy(b, async () => {
+        try {
+          await onSave({ name: name.value, kind: kind.value, target: target.value, place: place.value, server: place.value === 'ssh' ? server.value : null, remoteDir: place.value === 'ssh' ? dir.value : null, commands: cmds.value.split('\n').map((x) => x.trim()).filter(Boolean), artifacts: arts.value.split(',').map((x) => x.trim()).filter(Boolean) });
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+  );
+  return f;
+}
+
+function approvalBox(box, r, done) {
+  const wrap = el('div', 'ship-approval');
+  wrap.setAttribute('role', 'status');
+  const line = el('p', 'small', t('Waiting for your OK. The same card is in the project’s Shipping chat.'));
+  const acts = el('div', 'ship-acts');
+  const decide = async (yes) => {
+    try {
+      await api(`/approvals/${r.approvalId}`, { method: 'POST', body: { approved: yes } });
+      acts.replaceChildren();
+      line.textContent = yes ? t('Running…') : t('Not done.');
+      done();
+    } catch (err) {
+      line.textContent = err.message;
+    }
+  };
+  if (r.approvalId) acts.append(btn(t('Allow'), 'small', () => decide(true)), btn(t('Deny'), 'ghost small', () => decide(false)));
+  if (r.conversationId) acts.append(btn(t('Open the chat'), 'ghost small', () => (location.hash = `c=${r.conversationId}`)));
+  wrap.append(line, acts);
+  box.append(wrap);
+}
+
+function renderBuilds(host, v, pid, reload) {
+  const box = card(host, t('Builds and installers'), t('Recipes that build the app for Windows, Mac, Linux, Android and iOS, or make an installer (MSIX/MSI, DMG, AppImage/deb). Each build runs in the background; its log and result files are kept here.'));
+  if (!v.project.hasCode) {
+    box.append(el('p', 'muted small', t('This project has no code folder yet.')));
+    return;
+  }
+  const n = note(box);
+  const list = el('ul', 'ship-list');
+  for (const r of v.recipes) {
+    const li = el('li', 'ship-item');
+    const line = el('div', 'ship-row');
+    line.append(el('strong', '', r.name), el('span', 'ship-chip', `${r.kind === 'installer' ? t('Installer') : t('Build')} · ${TARGET[r.target]?.() ?? r.target}`), el('span', 'muted small', r.place === 'ssh' ? t('on another computer') : t('on this computer')));
+    const out = el('div');
+    line.append(
+      btn(t('Run'), 'small', (b) =>
+        busy(b, async () => {
+          try {
+            const res = await api(`/platform/${pid}/recipes/${r.id}/run`, { method: 'POST', body: {} });
+            if (res.approvalId) approvalBox(out, res, () => setTimeout(reload, 1500));
+            else {
+              n.ok(t('Started. It runs in the background.'));
+              setTimeout(reload, 1500);
+            }
+          } catch (err) {
+            n.err(err);
+          }
+        }),
+      ),
+      btn(t('Remove'), 'ghost small', (b) =>
+        busy(b, async () => {
+          if (!confirm(t('Remove the recipe {name}?', { name: r.name }))) return;
+          try {
+            await api(`/platform/${pid}/recipes/${r.id}`, { method: 'DELETE' });
+            reload();
+          } catch (err) {
+            n.err(err);
+          }
+        }),
+      ),
+    );
+    li.append(line, el('pre', 'ship-pre', r.commands.join('\n')));
+    if (r.signing.length) {
+      const s = el('details', 'plf-signing');
+      s.append(el('summary', 'small', t('Signing checklist (yours)')));
+      const ul = el('ul', 'small');
+      for (const step of r.signing) ul.append(el('li', '', step));
+      s.append(ul);
+      li.append(s);
+    }
+    const edit = el('details', 'ship-recipe');
+    edit.append(el('summary', 'small', t('Change')));
+    edit.append(recipeForm(v, r, async (body) => {
+      await api(`/platform/${pid}/recipes/${r.id}`, { method: 'PUT', body });
+      reload();
+    }));
+    li.append(edit, out);
+    list.append(li);
+  }
+  if (!v.recipes.length) box.append(el('p', 'muted small', t('No recipes yet. Add one from a template that fits this project, or write your own.')));
+  box.append(list);
+  // Add: from a template, or your own.
+  const add = el('div', 'ship-row');
+  if (v.templates.length) {
+    const pick = select(v.templates.map((x) => [x.key, `${x.name} (${TARGET[x.target]?.() ?? x.target})`]), v.templates[0].key);
+    add.append(
+      field(t('Add from a template'), pick),
+      btn(t('Add'), 'small', (b) =>
+        busy(b, async () => {
+          try {
+            await api(`/platform/${pid}/recipes`, { method: 'POST', body: { template: pick.value } });
+            reload();
+          } catch (err) {
+            n.err(err);
+          }
+        }),
+      ),
+    );
+  }
+  box.append(add);
+  const own = el('details', 'ship-recipe');
+  own.append(el('summary', 'small', t('Write your own recipe')));
+  own.append(recipeForm(v, {}, async (body) => {
+    await api(`/platform/${pid}/recipes`, { method: 'POST', body: { recipe: body } });
+    reload();
+  }));
+  box.append(own);
+  // The latest builds.
+  if (v.builds.length) {
+    box.append(el('h4', 'plf-h', t('Latest builds')));
+    const bl = el('ul', 'ship-list');
+    for (const b of v.builds) {
+      const li = el('li', 'ship-item');
+      const line = el('div', 'ship-row');
+      line.append(el('span', `ship-chip ${b.status === 'ok' ? 'ship-ok' : b.status === 'failed' ? 'ship-failed' : ''}`, BUILD_STATUS[b.status]?.() ?? b.status), el('span', '', b.title), el('span', 'muted small', when(b.startedAt)));
+      if (b.status === 'running')
+        line.append(
+          btn(t('Stop'), 'ghost small', async () => {
+            await api(`/platform/${pid}/builds/${b.id}/stop`, { method: 'POST', body: {} }).catch(() => undefined);
+            reload();
+          }),
+        );
+      li.append(line);
+      for (const a of b.artifacts) {
+        const link = el('a', 'small plf-file', `${a.name} (${Math.max(1, Math.round(a.bytes / 1024))} KB)`);
+        link.href = `/api/platform/${pid}/builds/${b.id}/files/${enc(a.name)}`;
+        link.download = a.name;
+        li.append(link);
+      }
+      if (b.output) {
+        const d = el('details', 'ship-out');
+        d.append(el('summary', 'small', t('Show output')), el('pre', 'ship-pre', b.output));
+        li.append(d);
+      }
+      bl.append(li);
+    }
+    box.append(bl);
+  }
+}
+
+// ------------------------------------------------------------ 26 design system
+
+function renderDesign(host, v, pid) {
+  const box = card(host, t('Design system'), t('Colors, fonts, sizes and corners for this project, saved as CSS and JSON tokens in its design folder and used by her in the web, mobile and desktop code. Start from a screenshot or the brief’s references.'));
+  const d = v.design;
+  const n = note(box);
+  const colors = el('div', 'plf-colors');
+  const inputs = {};
+  for (const k of Object.keys(COLOR)) {
+    const c = input(d.colors[k], { type: 'color' });
+    inputs[k] = c;
+    colors.append(field(COLOR[k](), c));
+  }
+  const heading = input(d.fonts.heading, { max: 120 });
+  const body = input(d.fonts.body, { max: 120 });
+  const mono = input(d.fonts.mono, { max: 120 });
+  const base = input(String(d.type.base), { type: 'number' });
+  const ratio = input(String(d.type.ratio), { type: 'number' });
+  ratio.step = '0.025';
+  const space = input(String(d.space), { type: 'number' });
+  const rs = input(String(d.radius.small), { type: 'number' });
+  const rm = input(String(d.radius.medium), { type: 'number' });
+  const rl = input(String(d.radius.large), { type: 'number' });
+  const comps = area(d.components.map((c) => `${c.name}: ${c.notes}`).join('\n'), { rows: 3, placeholder: t('One per line, like button: rounded, bold label'), spell: true });
+  const fonts = el('div', 'ship-row');
+  fonts.append(field(t('Heading font'), heading), field(t('Body font'), body), field(t('Code font'), mono));
+  const sizes = el('div', 'ship-row');
+  sizes.append(
+    field(t('Text size (px)'), base, t('The body text size; headings grow from it by the step.')),
+    field(t('Size step'), ratio, t('How much bigger each heading level is (1.125 to 1.5).')),
+    field(t('Spacing unit (px)'), space),
+    field(t('Small corner'), rs),
+    field(t('Medium corner'), rm),
+    field(t('Large corner'), rl),
+  );
+  const frame = el('iframe', 'plf-preview');
+  frame.title = t('Design preview');
+  frame.setAttribute('sandbox', '');
+  frame.src = `/api/platform/${pid}/design/preview`;
+  const refresh = () => (frame.src = `/api/platform/${pid}/design/preview?${Date.now()}`);
+  const fill = (x) => {
+    for (const k of Object.keys(COLOR)) inputs[k].value = x.colors[k];
+    heading.value = x.fonts.heading;
+    body.value = x.fonts.body;
+    mono.value = x.fonts.mono;
+    base.value = String(x.type.base);
+    ratio.value = String(x.type.ratio);
+    space.value = String(x.space);
+    rs.value = String(x.radius.small);
+    rm.value = String(x.radius.medium);
+    rl.value = String(x.radius.large);
+    refresh();
+  };
+  const file = input('', { type: 'file' });
+  file.accept = 'image/png,image/jpeg';
+  file.hidden = true;
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    n.ok(t('Reading the picture…'));
+    try {
+      const r = await api(`/platform/${pid}/design/from-image`, { method: 'POST', body: { picture: await readPicture(f) } });
+      fill(r.design);
+      n.ok(t('Colors taken from the picture. Adjust them and Save.'));
+    } catch (err) {
+      n.err(err);
+    }
+    file.value = '';
+  });
+  const acts = el('div', 'ship-acts');
+  acts.append(
+    btn(t('Save'), 'small', (b) =>
+      busy(b, async () => {
+        try {
+          const colorsOut = Object.fromEntries(Object.keys(COLOR).map((k) => [k, inputs[k].value]));
+          const components = comps.value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+            const i = l.indexOf(':');
+            return i > 0 ? { name: l.slice(0, i).trim(), notes: l.slice(i + 1).trim() } : { name: l, notes: '' };
+          });
+          await api(`/platform/${pid}/design`, { method: 'PUT', body: { colors: colorsOut, fonts: { heading: heading.value, body: body.value, mono: mono.value }, type: { base: Number(base.value), ratio: Number(ratio.value) }, space: Number(space.value), radius: { small: Number(rs.value), medium: Number(rm.value), large: Number(rl.value) }, components } });
+          n.ok(t('Saved.'));
+          refresh();
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+    btn(t('From a screenshot'), 'ghost small', () => file.click()),
+    btn(t('From the references'), 'ghost small', (b) =>
+      busy(b, async () => {
+        try {
+          const r = await api(`/platform/${pid}/design/from-references`, { method: 'POST', body: {} });
+          fill(r.design);
+          n.ok(t('Made from the brief’s references. Adjust and Save.'));
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+  );
+  if (v.project.hasCode)
+    acts.append(
+      btn(t('Write the token files'), 'ghost small', (b) =>
+        busy(b, async () => {
+          try {
+            const r = await api(`/platform/${pid}/design/write`, { method: 'POST', body: {} });
+            n.ok(t('Wrote {files}', { files: r.files.join(', ') }));
+          } catch (err) {
+            n.err(err);
+          }
+        }),
+      ),
+    );
+  box.prepend(colors, fonts, sizes, field(t('Components'), comps, t('Short notes on how buttons, cards, inputs and the like look. She follows them when she builds screens.')), acts, file);
+  box.append(frame);
+  if (!d.saved) box.append(el('p', 'muted small', t('Not saved yet: these are the defaults.')));
+}
+
+// ------------------------------------------------------------ 27 data and API
+
+/** Tables as text: one per line, `users: email text required unique, team_id int -> teams.id`. */
+function tablesText(tables) {
+  return tables.map((tb) => `${tb.name}: ${tb.columns.map((c) => [c.name, c.type, c.required ? 'required' : '', c.unique ? 'unique' : '', c.ref ? `-> ${c.ref}` : ''].filter(Boolean).join(' ')).join(', ')}`).join('\n');
+}
+function parseTables(text, old) {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const i = l.indexOf(':');
+      const name = (i > 0 ? l.slice(0, i) : l).trim();
+      const cols = i > 0 ? l.slice(i + 1).split(',').map((c) => c.trim()).filter(Boolean) : [];
+      const columns = cols.map((c) => {
+        const [main, ref] = c.split('->').map((x) => x.trim());
+        const w = main.split(/\s+/);
+        return { name: w[0], type: w[1] ?? 'text', ...(w.includes('required') ? { required: true } : {}), ...(w.includes('unique') ? { unique: true } : {}), ...(ref ? { ref } : {}) };
+      });
+      const before = old.find((x) => x.name === name);
+      return { name, ...(before?.note ? { note: before.note } : {}), columns };
+    });
+}
+
+function renderData(host, v, pid) {
+  const box = card(host, t('Data and API'), t('The tables of this project as a diagram, the next database migration (SQL, Prisma or Drizzle) written from what changed, and a mock API you can run in the live preview before the real one exists.'));
+  const n = note(box);
+  let m = v.data;
+  const db = select([['sqlite', 'SQLite'], ['postgres', 'Postgres']], m.db);
+  const orm = select([['none', t('None')], ['prisma', 'Prisma'], ['drizzle', 'Drizzle']], m.orm);
+  const tables = area(tablesText(m.tables), { cls: 'ship-cmds', rows: 6, placeholder: t('users: email text required unique, team_id int -> teams.id') });
+  const diagram = el('div', 'plf-diagram');
+  const draw = async () => {
+    diagram.replaceChildren();
+    if (!m.tables.length) return;
+    try {
+      const { drawDiagram } = await import('./diagrams.js');
+      await drawDiagram(diagram, m.mermaid);
+    } catch {
+      diagram.append(el('pre', 'ship-pre', m.mermaid));
+    }
+  };
+  const save = async () => {
+    const r = await api(`/platform/${pid}/data`, { method: 'PUT', body: { db: db.value, orm: orm.value, tables: parseTables(tables.value, m.tables) } });
+    m = r.data;
+    void draw();
+  };
+  const row = el('div', 'ship-row');
+  row.append(field(t('Database'), db), field(t('Schema library'), orm, t('Prisma or Drizzle files are written next to the SQL migration when one is picked. Found from the project when it uses one.')));
+  const acts = el('div', 'ship-acts');
+  acts.append(
+    btn(t('Save'), 'small', (b) =>
+      busy(b, async () => {
+        try {
+          await save();
+          n.ok(t('Saved.'));
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+    btn(t('From the brief'), 'ghost small', (b) =>
+      busy(b, async () => {
+        try {
+          const r = await api(`/platform/${pid}/data/from-brief`, { method: 'POST', body: {} });
+          m = r.data;
+          tables.value = tablesText(m.tables);
+          void draw();
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+  );
+  if (v.project.hasCode)
+    acts.append(
+      btn(t('Write the next migration'), 'ghost small', (b) =>
+        busy(b, async () => {
+          try {
+            await save();
+            const r = await api(`/platform/${pid}/data/migration`, { method: 'POST', body: { name: 'design' } });
+            n.ok(r.files.length ? t('Wrote {files}', { files: r.files.join(', ') }) : t('Nothing changed since the last migration.'));
+          } catch (err) {
+            n.err(err);
+          }
+        }),
+      ),
+    );
+  box.prepend(row, field(t('Tables'), tables, t('One table per line: its name, a colon, then columns separated by commas. A column is a name and a type, then required or unique, and -> table.column for a link.')), el('p', 'muted small', t('Types: {list}', { list: m.columnTypes.join(', ') })), acts);
+  box.append(diagram);
+  void draw();
+  // The API and its mock.
+  box.append(el('h4', 'plf-h', t('API')));
+  let spec = v.api;
+  const eps = el('ul', 'ship-list');
+  const showEps = () => {
+    eps.replaceChildren();
+    for (const e of spec.endpoints) eps.append(el('li', 'small plf-ep', `${e.method} ${e.path}${e.summary ? `  ${e.summary}` : ''}`));
+    if (!spec.endpoints.length) eps.append(el('li', 'muted small', t('No endpoints yet.')));
+  };
+  showEps();
+  const out = note(box);
+  const apiActs = el('div', 'ship-acts');
+  apiActs.append(
+    btn(t('Make from the tables'), 'ghost small', (b) =>
+      busy(b, async () => {
+        try {
+          spec = (await api(`/platform/${pid}/api-spec/from-model`, { method: 'POST', body: {} })).api;
+          showEps();
+        } catch (err) {
+          out.err(err);
+        }
+      }),
+    ),
+  );
+  if (v.project.hasCode)
+    apiActs.append(
+      btn(t('Write the mock files'), 'ghost small', (b) =>
+        busy(b, async () => {
+          try {
+            const r = await api(`/platform/${pid}/api-spec/write`, { method: 'POST', body: {} });
+            out.ok(t('Wrote {files}', { files: r.files.join(', ') }));
+          } catch (err) {
+            out.err(err);
+          }
+        }),
+      ),
+      btn(t('Run in the preview'), 'small', (b) =>
+        busy(b, async () => {
+          out.ok(t('Starting…'));
+          try {
+            const r = await api(`/platform/${pid}/api-spec/run`, { method: 'POST', body: {} });
+            out.ok(r.url ? t('Running at {url}', { url: r.url }) : t('Running on port {port}', { port: r.port }));
+          } catch (err) {
+            out.err(err);
+          }
+        }),
+      ),
+    );
+  box.insertBefore(eps, box.lastChild);
+  box.insertBefore(apiActs, box.lastChild);
+}
+
+// ------------------------------------------------------------ 28 secrets
+
+function renderSecrets(host, v, pid) {
+  const box = card(host, t('Secrets'), t('Keys and passwords this project’s code needs, kept encrypted in the vault and put in the environment of her commands and builds here. She sees only the names. A commit that contains a value is stopped.'));
+  const n = note(box);
+  const list = el('ul', 'ship-list');
+  const show = (secrets) => {
+    list.replaceChildren();
+    for (const s of secrets) {
+      const li = el('li', 'ship-item ship-row');
+      li.append(el('code', '', s.name), el('span', `ship-chip ${s.set ? 'ship-ok' : 'ship-failed'}`, s.set ? t('Set') : t('No value')));
+      if (s.note) li.append(el('span', 'muted small', s.note));
+      li.append(
+        btn(t('Remove'), 'ghost small', async () => {
+          if (!confirm(t('Remove the secret {name}? Its value is deleted.', { name: s.name }))) return;
+          try {
+            show((await api(`/platform/${pid}/secrets/${enc(s.name)}`, { method: 'DELETE' })).secrets);
+          } catch (err) {
+            n.err(err);
+          }
+        }),
+      );
+      list.append(li);
+    }
+    if (!secrets.length) list.append(el('li', 'muted small', t('No secrets yet.')));
+  };
+  show(v.secrets);
+  const name = input('', { max: 64, placeholder: t('e.g. STRIPE_KEY') });
+  const value = input('', { type: 'password', autocomplete: 'new-password' });
+  const what = input('', { max: 200, placeholder: t('What it is for') });
+  const row = el('div', 'ship-row');
+  row.append(
+    field(t('Name'), name, t('Capital letters, digits and _ (how the code reads it from its environment). Names like PATH or HOME are refused.')),
+    field(t('Value'), value, t('Kept encrypted and never shown again. Type a new one to replace it.')),
+    field(t('Note'), what),
+    btn(t('Save'), 'small', (b) =>
+      busy(b, async () => {
+        try {
+          show((await api(`/platform/${pid}/secrets/${enc(name.value.trim())}`, { method: 'PUT', body: { value: value.value, note: what.value } })).secrets);
+          value.value = '';
+          name.value = '';
+          what.value = '';
+          n.ok(t('Saved.'));
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+  );
+  box.prepend(list, row);
+  if (v.project.hasCode)
+    box.insertBefore(
+      btn(t('Write .env.example'), 'ghost small', (b) =>
+        busy(b, async () => {
+          try {
+            const r = await api(`/platform/${pid}/secrets/env-example`, { method: 'POST', body: {} });
+            n.ok(t('Wrote .env.example with {n} names', { n: r.names.length }));
+          } catch (err) {
+            n.err(err);
+          }
+        }),
+      ),
+      box.lastChild,
+    );
+}
+
+// ------------------------------------------------------------ 40 app stores
+
+function renderStores(host, v, pid) {
+  const box = card(host, t('App stores'), t('Listing text for Google Play and the App Store drafted from the brief, screenshots in the store sizes, a privacy scan whose findings go in the brief to confirm, and a checklist before review. Submitting is always yours.'));
+  const n = note(box);
+  const s = v.store;
+  const fields = {};
+  const form = el('div', 'ship-form');
+  for (const [k, label] of LISTING) {
+    const max = s.limits[k];
+    const c = max > 200 ? area(s.listing[k], { rows: 4, max, spell: true }) : input(s.listing[k], { max });
+    const count = el('span', 'muted small', `${c.value.length}/${max}`);
+    c.addEventListener('input', () => (count.textContent = `${c.value.length}/${max}`));
+    fields[k] = c;
+    const f = field(label(), c);
+    f.append(count);
+    form.append(f);
+  }
+  const privacyUrl = input(s.listing.privacyUrl, { max: 300, placeholder: 'https://' });
+  const supportUrl = input(s.listing.supportUrl, { max: 300, placeholder: 'https://' });
+  form.append(field(t('Privacy policy address'), privacyUrl), field(t('Support address'), supportUrl));
+  const fill = (l) => {
+    for (const [k] of LISTING) fields[k].value = l[k];
+    privacyUrl.value = l.privacyUrl;
+    supportUrl.value = l.supportUrl;
+  };
+  const checks = el('ul', 'ship-list plf-checks');
+  const showChecks = (list) => {
+    checks.replaceChildren();
+    for (const c of list) {
+      const li = el('li', 'small ship-row');
+      li.append(el('span', `ship-chip ${c.ok === true ? 'ship-ok' : c.ok === false ? 'ship-failed' : ''}`, c.ok === true ? t('Ready') : c.owner ? t('Yours') : c.ok === false ? t('Missing') : t('Not checked')), el('span', '', CHECK[c.id]?.() ?? c.id));
+      checks.append(li);
+    }
+  };
+  showChecks(s.checklist);
+  const acts = el('div', 'ship-acts');
+  acts.append(
+    btn(t('Save'), 'small', (b) =>
+      busy(b, async () => {
+        try {
+          const body = Object.fromEntries(LISTING.map(([k]) => [k, fields[k].value]));
+          const r = await api(`/platform/${pid}/store`, { method: 'PUT', body: { ...body, privacyUrl: privacyUrl.value, supportUrl: supportUrl.value } });
+          showChecks(r.checklist);
+          n.ok(t('Saved.'));
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+    btn(t('Draft from the brief'), 'ghost small', (b) =>
+      busy(b, async () => {
+        try {
+          const r = await api(`/platform/${pid}/store/draft`, { method: 'POST', body: {} });
+          fill(r.listing);
+          showChecks(r.checklist);
+          n.ok(t('Drafted. Read it through and Save.'));
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+    btn(t('Privacy scan'), 'ghost small', (b) =>
+      busy(b, async () => {
+        try {
+          const r = await api(`/platform/${pid}/store/privacy`, { method: 'POST', body: {} });
+          showChecks(r.checklist);
+          n.ok(t('{n} findings added to the brief as assumptions to confirm.', { n: r.added }));
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+  );
+  // Screenshots in store sizes.
+  const shots = el('div', 'ship-form');
+  const sizeBoxes = {};
+  const sizeRow = el('div', 'ship-row');
+  for (const k of Object.keys(s.sizes)) {
+    const l = el('label', 'row ship-check');
+    const c = el('input');
+    c.type = 'checkbox';
+    c.checked = k === 'play-phone' || k === 'ios-6.9';
+    sizeBoxes[k] = c;
+    l.append(c, ' ', SIZE[k]?.() ?? k);
+    sizeRow.append(l);
+  }
+  const pics = input('', { type: 'file' });
+  pics.accept = 'image/png,image/jpeg';
+  pics.multiple = true;
+  pics.hidden = true;
+  const sizesPicked = () => Object.keys(sizeBoxes).filter((k) => sizeBoxes[k].checked);
+  const make = async (body) => {
+    n.ok(t('Making the screenshots…'));
+    try {
+      const r = await api(`/platform/${pid}/store/screenshots`, { method: 'POST', body: { ...body, sizes: sizesPicked() } });
+      showChecks(r.checklist);
+      n.ok(t('Made {n} screenshots in store/screenshots', { n: r.files.length }));
+    } catch (err) {
+      n.err(err);
+    }
+  };
+  pics.addEventListener('change', async () => {
+    const files = [...(pics.files ?? [])].slice(0, 10);
+    if (files.length) await make({ from: 'pictures', pictures: await Promise.all(files.map(readPicture)) });
+    pics.value = '';
+  });
+  const shotActs = el('div', 'ship-acts');
+  shotActs.append(btn(t('From pictures'), 'ghost small', () => pics.click()), btn(t('From the live preview'), 'ghost small', (b) => busy(b, () => make({ from: 'preview' }))), btn(t('From the Android emulator'), 'ghost small', (b) => busy(b, () => make({ from: 'emulator' }))));
+  shots.append(el('h4', 'plf-h', t('Screenshots')), sizeRow, shotActs, pics);
+  box.prepend(form, acts, shots, el('h4', 'plf-h', t('Before review')), checks);
+}
+
+// ------------------------------------------------------------ 25 import an existing project
+
+function renderImport(host) {
+  const box = card(host, t('Import an existing project'), t('Bring in a project you already have: a folder on this computer (copied, or linked to work in place) or a git address. She maps the code, gives you a short tour and drafts a brief whose guesses you confirm.'));
+  const src = input('', { max: 500, placeholder: t('A folder like C:\\code\\app, or a git address') });
+  const mode = select([['copy', t('Copy it')], ['link', t('Work in place (link)')]], 'copy');
+  const name = input('', { max: 80, placeholder: t('Name (optional)') });
+  const n = note(box);
+  const row = el('div', 'ship-row');
+  row.append(
+    field(t('From'), src),
+    field(t('How'), mode, t('Copy leaves the original untouched. Work in place links the folder, so her changes are made in your files (keep it in git). A git address is always cloned.')),
+    field(t('Name'), name),
+    btn(t('Import'), 'small', (b) =>
+      busy(b, async () => {
+        n.ok(t('Importing…'));
+        try {
+          const r = await api('/platform/import', { method: 'POST', body: { source: src.value, mode: mode.value, name: name.value } });
+          n.ok(t('Imported. {n} guesses are in its brief to confirm.', { n: r.assumptions.length }));
+          if (r.conversationId) location.hash = `c=${r.conversationId}`;
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+  );
+  box.prepend(row);
+}

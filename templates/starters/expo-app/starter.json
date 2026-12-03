@@ -1,0 +1,7 @@
+{
+  "title": "Phone app (Expo)",
+  "description": "An iPhone and Android app with Expo (React Native): one screen with a small list, its logic in plain JavaScript with tests that run without installing anything.",
+  "language": "JavaScript",
+  "test": "node --test",
+  "run": "npm install, then npx expo start (scan the QR code with the Expo Go app)"
+}

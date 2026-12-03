@@ -1,0 +1,7 @@
+{
+  "title": "Report",
+  "description": "A report with a summary up front, findings, what they mean and recommendations.",
+  "format": "docx",
+  "template": "report",
+  "content": "# __TITLE__\n\n## Summary\n\n__GOAL__. [The main finding and the main recommendation in three sentences.]\n\n## Background\n\n[Why this report was written and for whom: __AUDIENCE__.]\n\n## Findings\n\n__MUST__\n\n## What it means\n\n[What the findings mean for the reader.]\n\n## Recommendations\n\n1. [First recommendation]\n2. [Second recommendation]\n\n## Sources\n\n- [Source, date]\n"
+}

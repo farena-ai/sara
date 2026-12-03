@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "__PROJECT_NAME__",
+  "version": "0.1.0",
+  "identifier": "com.example.app",
+  "build": { "frontendDist": "../src" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "__PROJECT_NAME__", "width": 800, "height": 600 }],
+    "security": { "csp": "default-src 'self'; script-src 'self'" }
+  },
+  "bundle": { "active": true, "targets": "all" }
+}

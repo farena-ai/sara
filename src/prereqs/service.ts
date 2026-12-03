@@ -11,7 +11,7 @@ import { audit } from '../audit-trail.ts';
 import { netFetch, privateLocalOn } from '../net-guard.ts';
 import { killTree } from '../plugins/exec-job.ts';
 import { policy } from '../policy-profile.ts';
-import { isProgramId, program, PROGRAMS, type Os, type ProgramId } from './catalog.ts';
+import { ADDON_PROGRAM_IDS, isProgramId, program, type Os, type Program, type ProgramId } from './catalog.ts';
 import { detect, type Detection, type DetectEnv } from './detect.ts';
 import { installPlan, linuxSystem, shellLine, winLine, type InstallPlan, type PlanEnv, type PlanStep } from './plan.ts';
 
@@ -263,12 +263,17 @@ export class PrereqService {
     return { platform: plat, arch: this.d.arch ?? process.arch, home, ...(linux ? { linux } : {}), root, sudo, winget, brew };
   }
 
+  /** T208 D: a program the catalog doesn't install (the toolchain doctor's checks), found the same way. Not cached. */
+  detectOther(p: Program): Detection {
+    return detect(p, this.#detectEnv());
+  }
+
   plan(id: ProgramId): InstallPlan {
     return installPlan(program(id), this.#planEnv());
   }
 
   /** Every catalog program (or the ones asked for): found or not, and what Sara would do. */
-  status(ids: ProgramId[] = PROGRAMS.map((p) => p.id)): ProgramStatus[] {
+  status(ids: ProgramId[] = [...ADDON_PROGRAM_IDS]): ProgramStatus[] {
     const env = this.#planEnv();
     return ids.map((id) => {
       const p = installPlan(program(id), env);

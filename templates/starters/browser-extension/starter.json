@@ -1,0 +1,7 @@
+{
+  "title": "Browser extension",
+  "description": "A Chrome, Edge and Firefox extension (Manifest V3): a popup that counts the words on the open page, with only the permissions it needs, and tests.",
+  "language": "JavaScript",
+  "test": "node --test",
+  "run": "Open chrome://extensions, turn on Developer mode, Load unpacked, pick this folder"
+}

@@ -69,6 +69,8 @@ export const TILES: readonly TileDef[] = [
   { id: 'td-projects', section: 'work', sizes: ['S', 'M'], size: 'S', ownerOnly: true },
   // T207 (item 2): the dev log of the coding projects; shown only when something happened or waits.
   { id: 'td-devlog', section: 'work', sizes: ['S', 'M'], size: 'M', ownerOnly: true },
+  // T208 A: Your projects' intent (open questions across projects, vision check-ins due, Start a project).
+  { id: 'td-intent', section: 'work', sizes: ['S', 'M'], size: 'M', ownerOnly: true },
   { id: 'td-usage', section: 'work', sizes: ['S', 'M'], size: 'S', ownerOnly: true },
   { id: 'td-home', section: 'more', sizes: ['M', 'L'], size: 'L', ownerOnly: true },
   { id: 'td-models', section: 'more', sizes: ['S', 'M'], size: 'S' },

@@ -1,0 +1,7 @@
+{
+  "title": "Proposal",
+  "description": "A short proposal: the problem, what you offer, how, the cost and the next step.",
+  "format": "docx",
+  "template": "report",
+  "content": "# __TITLE__\n\nPrepared for: __AUDIENCE__\n\n## Summary\n\n__GOAL__. [Two or three sentences: what you propose and why it matters to the reader.]\n\n## The problem\n\n[What is wrong or missing today, in the reader's words.]\n\n## What we propose\n\n__MUST__\n\n## How it will work\n\n[The steps, who does what, and when.]\n\n## Cost and timing\n\n| Item | Cost | When |\n| --- | --- | --- |\n| [First part] | [amount] | [date] |\n| [Second part] | [amount] | [date] |\n\n## Next step\n\n[One clear thing the reader should do now.]\n"
+}

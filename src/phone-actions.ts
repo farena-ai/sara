@@ -20,7 +20,8 @@ import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const ACT_PREFIX = 'sara_act.';
 export const ACT_VAULT = 'phone:act-key';
-export type ActKind = 'approval' | 'reminder' | 'reply' | 'inbox' | 'automation' | 'kid';
+// T208 F (52): 'question' is a project brief's blocking question; Reply answers it (id `<projectId>:<qN>`).
+export type ActKind = 'approval' | 'reminder' | 'reply' | 'inbox' | 'automation' | 'kid' | 'question';
 export type ActName = 'approve' | 'decline' | 'snooze' | 'reply' | 'accept';
 export const ACT_NAMES: readonly ActName[] = ['approve', 'decline', 'snooze', 'reply', 'accept'];
 /** Approvals and runs that wait: as short as the card's own wait (10 minutes) plus a little. */

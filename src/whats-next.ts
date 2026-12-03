@@ -20,7 +20,7 @@ import { localDay } from './family.ts';
 import { en } from './i18n.ts';
 import { dayStartUtc, type Task } from './planner.ts';
 
-export type NextKind = 'focus' | 'approval' | 'event' | 'overdue' | 'doing' | 'due' | 'goal' | 'todo';
+export type NextKind = 'focus' | 'approval' | 'event' | 'overdue' | 'doing' | 'due' | 'goal' | 'todo' | 'project';
 export interface NextItem {
   kind: NextKind;
   title: string;
