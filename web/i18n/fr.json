@@ -25369,8 +25369,6 @@
   "From another account in a server channel she is in, post a PDF.": "Depuis un autre compte, publiez un PDF dans un salon du serveur où elle se trouve.",
   "Then write her name and ask her to review it.": "Puis écrivez son nom et demandez de le relire.",
   "She answers about what the PDF says, and it does not appear in her Library.": "La réponse porte sur le contenu du PDF, et il n’apparaît pas dans la Bibliothèque.",
-  "A clear wall between people in group chats": "Un mur clair entre les personnes dans les discussions de groupe",
-  "A companion answering someone else in a group chat no longer has her own person's memories, plans or relationship in mind.": "En répondant à quelqu’un d’autre dans une discussion de groupe, un compagnon n’a plus en tête les souvenirs, projets ni la relation de sa propre personne.",
   "Reached {when}": "Atteinte {when}",
   "Starts again {when}": "Reprend {when}",
   "{provider} doesn't say when it starts again": "{provider} n'indique pas quand cela reprend",
@@ -27205,6 +27203,9 @@
   "Installed on {date}.": "Installés le {date}.",
   "Some did not install: {list}.": "Certains ne se sont pas installés : {list}.",
   "The last install did not finish. Try again.": "La dernière installation n’a pas abouti. Réessayez.",
+  "The last install was stopped before it finished (after 2 hours, a slow download?). Try again.": "La dernière installation a été arrêtée avant la fin (après 2 heures, un téléchargement lent ?). Réessayez.",
+  "Tauri 1 apps build here. Tauri 2 needs a newer Linux (WebKitGTK 4.1), like AlmaLinux or Rocky 9.": "Les apps Tauri 1 se compilent ici. Tauri 2 demande un Linux plus récent (WebKitGTK 4.1), comme AlmaLinux ou Rocky 9.",
+  "A few packages are not available on this Linux; most apps still build.": "Quelques paquets ne sont pas disponibles sur ce Linux ; la plupart des apps se compilent quand même.",
   "Skipped: about 3 GB of free disk is needed ({n} GB free).": "Ignorés : il faut environ 3 Go d’espace libre ({n} Go libres).",
   "Developer tools": "Outils de développement",
   "The .NET SDK, Rust and the Tauri build packages, so .NET, Rust and Tauri apps build here from the start. They come with Noetrel and with the update (about 2 GB). Installing them shows the usual approval card first.": "Le SDK .NET, Rust et les paquets de compilation Tauri, pour que les apps .NET, Rust et Tauri se compilent ici dès le départ. Ils arrivent avec Noetrel et avec la mise à jour (environ 2 Go). Leur installation affiche d’abord la carte d’approbation habituelle.",
@@ -27428,5 +27429,9 @@
   "A developer Docker image with the same tools (SARA_DEV_TOOLS=1 docker compose build); the normal image stays as small as before": "Une image Docker de développement avec les mêmes outils (SARA_DEV_TOOLS=1 docker compose build) ; l’image normale reste aussi petite qu’avant",
   "The project page in tabs: Overview (health, right now, budget, the brief in short, next step, to-dos, dev log, time), Plan (the brief, Shape it, the plan), Build.": "La page du projet en onglets : Vue d’ensemble (santé, en ce moment, budget, la fiche en bref, prochaine étape, tâches, journal de dev, temps), Plan (la fiche, Lui donner forme, le plan), Construire.",
   "The project page remembers its tab per project, and a link like /#project/12/build opens one tab (ask her for one: \"link me to the budget of the shop\")": "La page du projet retient son onglet par projet, et un lien comme /#project/12/build ouvre un onglet (demandez-en un dans le chat : « donne-moi le lien du budget de la boutique »)",
-  "A compact header on the project page: its kind, a health dot, the main action (Build next card, or Write next section for documents) and Share": "Un en-tête compact sur la page du projet : son type, un point de santé, l’action principale (Construire la carte suivante, ou Écrire la section suivante pour les documents) et Partager"
+  "A compact header on the project page: its kind, a health dot, the main action (Build next card, or Write next section for documents) and Share": "Un en-tête compact sur la page du projet : son type, un point de santé, l’action principale (Construire la carte suivante, ou Écrire la section suivante pour les documents) et Partager",
+  "Developer tools that install": "Des outils de développement qui s’installent",
+  "Rust now installs on servers whose /tmp does not allow running programs (cPanel sets this up): rustup works in its own folder under Noetrel's home.": "Rust s’installe désormais sur les serveurs dont le /tmp n’autorise pas à lancer des programmes (cPanel le règle ainsi) : rustup travaille dans son propre dossier chez Noetrel.",
+  "The Tauri build packages install on older Linux (AlmaLinux, Rocky or RHEL 8): each package is checked first, WebKitGTK 4.0 stands in for 4.1.": "Les paquets de build Tauri s’installent sur les Linux plus anciens (AlmaLinux, Rocky ou RHEL 8) : chaque paquet est vérifié d’abord et WebKitGTK 4.0 remplace la 4.1.",
+  "A developer tools run that is stopped (after two hours, or by hand) now says so on the Toolchain card instead of staying at installing, and keeps what had finished": "Une installation des outils de développement arrêtée (après deux heures, ou à la main) le dit maintenant sur la carte Outils au lieu de rester sur installation, et garde ce qui était fini"
 }

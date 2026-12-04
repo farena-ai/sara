@@ -82,7 +82,7 @@ test('t209a install: a fresh Debian/Ubuntu server gets the Tauri packages, the .
   assert.match(tr, /dotnet-install\.sh --channel LTS --install-dir \/opt\/dotnet --no-path/);
   assert.match(tr, /DOTNET_CLI_TELEMETRY_OPTOUT=1/);
   assert.match(tr, /ln -sfn \/opt\/dotnet\/dotnet \/usr\/local\/bin\/dotnet/);
-  assert.match(tr, /runuser -u sara -- env HOME=\/var\/lib\/sara CARGO_HOME=\/var\/lib\/sara\/\.cargo RUSTUP_HOME=\/var\/lib\/sara\/\.rustup sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path/);
+  assert.match(tr, /runuser -u sara -- env HOME=\/var\/lib\/sara TMPDIR=\/var\/lib\/sara\/\.cache\/rustup-tmp CARGO_HOME=\/var\/lib\/sara\/\.cargo RUSTUP_HOME=\/var\/lib\/sara\/\.rustup sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path/);
   assert.match(tr, /https:\/\/sh\.rustup\.rs/);
   // One line per tool.
   for (const l of [/Tauri build packages installed/, /\.NET SDK .* installed in \/opt\/dotnet/, /Rust .* installed for sara/, /Node\.js .* npm and npx ready/]) assert.match(r.out, l);

@@ -2,6 +2,28 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "3.80.0",
+   "date": "2026-12-04",
+   "title": "Developer tools that install",
+   "items": [
+    {
+     "id": "3-80-0-rust-now-installs-on-servers",
+     "kind": "fixed",
+     "text": "Rust now installs on servers whose /tmp does not allow running programs (cPanel sets this up): rustup works in its own folder under Noetrel's home."
+    },
+    {
+     "id": "3-80-0-the-tauri-build-packages-install",
+     "kind": "fixed",
+     "text": "The Tauri build packages install on older Linux (AlmaLinux, Rocky or RHEL 8): each package is checked first, WebKitGTK 4.0 stands in for 4.1."
+    },
+    {
+     "id": "3-80-0-a-developer-tools-run-that",
+     "kind": "fixed",
+     "text": "A developer tools run that is stopped (after two hours, or by hand) now says so on the Toolchain card instead of staying at installing, and keeps what had finished"
+    }
+   ]
+  },
+  {
    "version": "3.79.0",
    "date": "2026-12-03",
    "title": "A tidier app and tools to build with",
@@ -215,18 +237,6 @@
      "id": "3-74-0-automatic-backups-no-longer-fail",
      "kind": "fixed",
      "text": "Automatic backups no longer fail on a server where a container tool keeps its storage in the data folder (the data folder is often the service's home)."
-    }
-   ]
-  },
-  {
-   "version": "3.73.0",
-   "date": "2026-12-01",
-   "title": "A clear wall between people in group chats",
-   "items": [
-    {
-     "id": "3-73-0-a-companion-answering-someone-else",
-     "kind": "fixed",
-     "text": "A companion answering someone else in a group chat no longer has her own person's memories, plans or relationship in mind."
     }
    ]
   }

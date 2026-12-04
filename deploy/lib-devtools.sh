@@ -18,6 +18,9 @@
 #   DT_FAKE_RUST=1.91.0|none                    cargo already there for the service user
 #   DT_FAKE_PKGS="pkg pkg"                      system packages already installed
 #   DT_FAKE_FAIL="dotnet rust tauri"            these steps fail
+#   DT_FAKE_UNAVAIL="pkg pkg"                   system packages the package manager doesn't have
+#   DT_FAKE_ERR="text"                          the error a failing step prints
+#   DT_FAKE_HANG=rust                           this step hangs (a few seconds)
 #   DT_FAKE_ARCH=x86_64|aarch64|armv7l          the CPU
 
 # The space the tools need (about 2 GB on disk, a bit more while unpacking).
@@ -37,6 +40,8 @@ dt_run() {
   shift
   if [[ "${DT_DRY:-0}" == 1 ]]; then
     if [[ -n "${DT_TRACE:-}" ]]; then printf 'would run: %s\n' "$*" >>"$DT_TRACE"; else printf 'would run: %s\n' "$*"; fi
+    # (tests: a step that hangs, to stop it the way the 2-hour limit does)
+    if [[ -n "${DT_FAKE_HANG:-}" && "$step" == "$DT_FAKE_HANG" ]]; then sleep 8 & wait $!; fi
     [[ " ${DT_FAKE_FAIL:-} " != *" $step "* ]]
     return
   fi
@@ -116,6 +121,55 @@ dt_missing_pkgs() {
   for p in "$@"; do dt_pkg_present "$pm" "$p" || out+=("$p"); done
   echo "${out[*]}"
 }
+# 3.80: the packages the package manager has, of "$@" (one line, in order). Older systems lack
+# some (AlmaLinux/Rocky 8 has no WebKitGTK 4.1; libxdo-devel needs EPEL there), and one missing
+# name used to fail the whole Tauri step.
+dt_pkg_available() {
+  local pm=$1 p out=()
+  shift
+  if [[ -n "${DT_FAKE_UNAVAIL+x}" || "${DT_DRY:-0}" == 1 ]]; then
+    for p in "$@"; do [[ " ${DT_FAKE_UNAVAIL:-} " == *" $p "* ]] || out+=("$p"); done
+    echo "${out[*]}"
+    return 0
+  fi
+  case "$pm" in
+    dnf)
+      local have
+      have=" $(dnf -q repoquery --qf '%{name}' "$@" 2>/dev/null | sort -u | tr '\n' ' ') "
+      for p in "$@"; do [[ "$have" == *" $p "* ]] && out+=("$p"); done ;;
+    apt-get) for p in "$@"; do [[ -n "$(apt-cache policy "$p" 2>/dev/null | awk '/Candidate:/ {print $2}' | grep -v '(none)')" ]] && out+=("$p"); done ;;
+    pacman) for p in "$@"; do pacman -Si "$p" >/dev/null 2>&1 && out+=("$p"); done ;;
+    *) out=("$@") ;;
+  esac
+  echo "${out[*]}"
+}
+# What stands in for a Tauri package a system doesn't have (WebKitGTK 4.0 builds Tauri 1 apps).
+dt_tauri_alt() {
+  case "$1" in
+    webkit2gtk4.1-devel) echo webkit2gtk3-devel ;;
+    libwebkit2gtk-4.1-dev) echo libwebkit2gtk-4.0-dev ;;
+    libappindicator-gtk3-devel) echo libayatana-appindicator-gtk3-devel ;;
+    libayatana-appindicator3-dev) echo libappindicator3-dev ;;
+  esac
+}
+# The WebKitGTK 4.1 package (Tauri 2) per package manager.
+dt_tauri_webkit() {
+  case "$1" in
+    apt-get) echo libwebkit2gtk-4.1-dev ;;
+    dnf) echo webkit2gtk4.1-devel ;;
+    pacman) echo webkit2gtk-4.1 ;;
+  esac
+}
+# The last line of what a failed step printed (for the toolchain doctor), short and plain.
+dt_err_tail() {
+  local l=""
+  if [[ -n "${DT_FAKE_ERR:-}" ]]; then l="$DT_FAKE_ERR"
+  elif [[ -n "${DT_ERR:-}" && "$DT_ERR" != /dev/null && -s "$DT_ERR" ]]; then
+    l="$(sed -e 's/\x1b\[[0-9;]*m//g' "$DT_ERR" | grep -v '^[[:space:]]*$' | tail -1)"
+  fi
+  printf '%s' "${l:0:160}"
+}
+
 dt_pkg_install() {
   local pm=$1 step=$2
   shift 2
@@ -136,13 +190,14 @@ dt_pkg_install() {
 # ---- The steps (each sets DT_R_<TOOL>_STATE / _VERSION / _NOTE) ------------------------
 # States: present (already there) · installed · failed · skipped.
 dt_step_tauri() {
-  local pm=$1 pkgs missing
+  local pm=$1 pkgs missing want avail p alt gone=() webkit
   pkgs="$(dt_tauri_pkgs "$pm")"
   if [[ -z "$pkgs" ]]; then
     DT_R_TAURI_STATE=skipped DT_R_TAURI_NOTE="No Tauri package list for ${pm:-this system}; see https://v2.tauri.app/start/prerequisites/"
     dt_log "Developer tools: Tauri build packages skipped (${pm:-no package manager} isn't covered; see https://v2.tauri.app/start/prerequisites/)."
     return 0
   fi
+  webkit="$(dt_tauri_webkit "$pm")"
   # shellcheck disable=SC2086
   missing="$(dt_missing_pkgs "$pm" $pkgs)"
   if [[ -z "$missing" ]]; then
@@ -150,14 +205,43 @@ dt_step_tauri() {
     dt_log "Developer tools: Tauri build packages already there."
     return 0
   fi
+  # 3.80: what this system has; a missing one gets its stand-in (if there is one, and if it isn't
+  # there already); the rest are named in the note, never a failure of the others.
   # shellcheck disable=SC2086
-  if dt_pkg_install "$pm" tauri $missing >/dev/null 2>"${DT_ERR:-/dev/null}"; then
-    DT_R_TAURI_STATE=installed
-    dt_log "Developer tools: Tauri build packages installed ($missing)."
-  else
-    DT_R_TAURI_STATE=failed DT_R_TAURI_NOTE="$pm couldn't install: $missing"
-    dt_warn "Developer tools: Tauri build packages didn't install ($pm: $missing). Noetrel works without them; the toolchain doctor shows this."
+  avail=" $(dt_pkg_available "$pm" $missing) "
+  want=()
+  for p in $missing; do
+    if [[ "$avail" == *" $p "* ]]; then want+=("$p"); continue; fi
+    alt="$(dt_tauri_alt "$p")"
+    if [[ -n "$alt" ]] && { dt_pkg_present "$pm" "$alt" || [[ -n "$(dt_pkg_available "$pm" "$alt")" ]]; }; then
+      dt_pkg_present "$pm" "$alt" || want+=("$alt")
+      [[ "$p" == "$webkit" ]] && DT_R_TAURI_CODE=webkit40
+    else
+      gone+=("$p")
+    fi
+  done
+  local failed=()
+  if [[ ${#want[@]} -gt 0 ]] && ! dt_pkg_install "$pm" tauri "${want[@]}" >/dev/null 2>"${DT_ERR:-/dev/null}"; then
+    # One at a time, so one bad package doesn't keep the others out.
+    for p in "${want[@]}"; do dt_pkg_install "$pm" tauri "$p" >/dev/null 2>"${DT_ERR:-/dev/null}" || failed+=("$p"); done
   fi
+  # Without a WebKitGTK (4.1, or 4.0 standing in) no Tauri app builds: that is a failure.
+  local nowebkit=0 left=("${gone[@]}" "${failed[@]}")
+  for p in "${left[@]}"; do [[ "$p" == "$webkit" || "$p" == "$(dt_tauri_alt "$webkit")" ]] && nowebkit=1; done
+  if [[ $nowebkit -eq 1 || ${#failed[@]} -eq ${#want[@]} && ${#want[@]} -gt 0 ]]; then
+    DT_R_TAURI_STATE=failed DT_R_TAURI_NOTE="$pm couldn't install: ${left[*]}"
+    dt_warn "Developer tools: Tauri build packages didn't install ($pm: ${left[*]}). Noetrel works without them; the toolchain doctor shows this."
+    return 0
+  fi
+  DT_R_TAURI_STATE=installed
+  local notes=()
+  [[ "${DT_R_TAURI_CODE:-}" == webkit40 ]] && notes+=("This Linux has WebKitGTK 4.0, so Tauri 1 apps build here; Tauri 2 needs 4.1 (a newer Linux, like AlmaLinux or Rocky 9).")
+  if [[ ${#left[@]} -gt 0 ]]; then
+    [[ -n "${DT_R_TAURI_CODE:-}" ]] || DT_R_TAURI_CODE=some-missing
+    if [[ "$pm" == dnf ]]; then notes+=("Not available here: ${left[*]} (EPEL or CRB/PowerTools has them)."); else notes+=("Not available here: ${left[*]}"); fi
+  fi
+  DT_R_TAURI_NOTE="${notes[*]}"
+  dt_log "Developer tools: Tauri build packages installed (${want[*]:-none new})${DT_R_TAURI_NOTE:+. $DT_R_TAURI_NOTE}"
 }
 
 dt_step_dotnet() {
@@ -191,14 +275,15 @@ dt_step_dotnet() {
     DT_R_DOTNET_STATE=installed DT_R_DOTNET_VERSION=$v
     dt_log "Developer tools: .NET SDK ${v:-LTS} installed in $DT_DOTNET_DIR."
   else
-    DT_R_DOTNET_STATE=failed DT_R_DOTNET_NOTE="The .NET install script didn't finish (network or disk)"
+    v="$(dt_err_tail)"
+    DT_R_DOTNET_STATE=failed DT_R_DOTNET_NOTE="The .NET install script didn't finish${v:+: $v}"
     dt_warn "Developer tools: the .NET SDK didn't install. Noetrel works without it; the toolchain doctor shows this."
   fi
 }
 
 # dt_step_rust PM TMP USER HOME
 dt_step_rust() {
-  local tmp=$2 user=$3 home=$4 have v script
+  local tmp=$2 user=$3 home=$4 have v script rtmp why
   have="$(dt_rust_version "$home")"
   if [[ -n "$have" ]]; then
     DT_R_RUST_STATE=present DT_R_RUST_VERSION=$have
@@ -208,15 +293,21 @@ dt_step_rust() {
   script="$tmp/rustup-init.sh"
   [[ "${DT_DRY:-0}" != 1 ]] || script=/dev/null
   # rustup runs as the service user, in her home (the data folder): her own toolchain, not root's.
+  # 3.80: its scratch folder is in her home too: rustup-init runs the program it downloads, and a
+  # /tmp mounted noexec (cPanel and hardened servers) stopped it with no reason given.
+  rtmp="$home/.cache/rustup-tmp"
   if dt_run rust curl -fsSL --retry 3 --connect-timeout 20 --proto '=https' --tlsv1.2 "$DT_RUSTUP_URL" -o "$tmp/rustup-init.sh" \
-     && ( cd / && dt_run rust runuser -u "$user" -- env HOME="$home" CARGO_HOME="$home/.cargo" RUSTUP_HOME="$home/.rustup" sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path <"$script" >/dev/null 2>"${DT_ERR:-/dev/null}" ); then
+     && dt_run rust install -d -m 700 -o "$user" -g "$(id -gn "$user" 2>/dev/null || echo "$user")" "$home/.cache" "$rtmp" \
+     && ( cd / && dt_run rust runuser -u "$user" -- env HOME="$home" TMPDIR="$rtmp" CARGO_HOME="$home/.cargo" RUSTUP_HOME="$home/.rustup" sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path <"$script" >/dev/null 2>"${DT_ERR:-/dev/null}" ); then
     v="$(dt_rust_version "$home")"
     [[ "${DT_DRY:-0}" == 1 ]] && v="${v:-stable}"
+    [[ "${DT_DRY:-0}" == 1 ]] || rm -rf "$rtmp"
     DT_R_RUST_STATE=installed DT_R_RUST_VERSION=$v
     dt_log "Developer tools: Rust ${v:-stable} installed for $user (rustup, minimal profile)."
   else
-    DT_R_RUST_STATE=failed DT_R_RUST_NOTE="rustup didn't finish (network or disk)"
-    dt_warn "Developer tools: Rust didn't install. Noetrel works without it; the toolchain doctor shows this."
+    why="$(dt_err_tail)"
+    DT_R_RUST_STATE=failed DT_R_RUST_NOTE="rustup didn't finish${why:+: $why}"
+    dt_warn "Developer tools: Rust didn't install${why:+ ($why)}. Noetrel works without it; the toolchain doctor shows this."
   fi
 }
 
@@ -239,15 +330,15 @@ dt_step_node() {
 # ---- Status for the toolchain doctor ---------------------------------------------------
 dt_json_str() { printf '%s' "$1" | tr -d '\000-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
 dt_tool_json() {
-  local s=$1 v=$2 n=$3
-  printf '{"state":"%s"%s%s}' "$(dt_json_str "$s")" "${v:+,\"version\":\"$(dt_json_str "$v")\"}" "${n:+,\"note\":\"$(dt_json_str "$n")\"}"
+  local s=$1 v=$2 n=$3 c=${4:-}
+  printf '{"state":"%s"%s%s%s}' "$(dt_json_str "$s")" "${v:+,\"version\":\"$(dt_json_str "$v")\"}" "${n:+,\"note\":\"$(dt_json_str "$n")\"}" "${c:+,\"code\":\"$(dt_json_str "$c")\"}"
 }
 # dt_write_status FILE GROUP STATE VIA REASON MESSAGE [with-tools]
 dt_write_status() {
   local file=$1 group=$2 tools="" tmp
   [[ -n "$file" ]] || return 0
   if [[ "${7:-}" == tools ]]; then
-    tools=",\"tools\":{\"dotnet\":$(dt_tool_json "${DT_R_DOTNET_STATE:-skipped}" "${DT_R_DOTNET_VERSION:-}" "${DT_R_DOTNET_NOTE:-}"),\"rust\":$(dt_tool_json "${DT_R_RUST_STATE:-skipped}" "${DT_R_RUST_VERSION:-}" "${DT_R_RUST_NOTE:-}"),\"tauri\":$(dt_tool_json "${DT_R_TAURI_STATE:-skipped}" "" "${DT_R_TAURI_NOTE:-}"),\"node\":$(dt_tool_json "${DT_R_NODE_STATE:-skipped}" "${DT_R_NODE_VERSION:-}" "${DT_R_NODE_NOTE:-}")}"
+    tools=",\"tools\":{\"dotnet\":$(dt_tool_json "${DT_R_DOTNET_STATE:-skipped}" "${DT_R_DOTNET_VERSION:-}" "${DT_R_DOTNET_NOTE:-}"),\"rust\":$(dt_tool_json "${DT_R_RUST_STATE:-skipped}" "${DT_R_RUST_VERSION:-}" "${DT_R_RUST_NOTE:-}"),\"tauri\":$(dt_tool_json "${DT_R_TAURI_STATE:-skipped}" "" "${DT_R_TAURI_NOTE:-}" "${DT_R_TAURI_CODE:-}"),\"node\":$(dt_tool_json "${DT_R_NODE_STATE:-skipped}" "${DT_R_NODE_VERSION:-}" "${DT_R_NODE_NOTE:-}")}"
   fi
   mkdir -p "$(dirname "$file")" 2>/dev/null || return 0
   tmp="$file.tmp.$$"
@@ -280,7 +371,7 @@ dt_install() {
   local user=$1 home=$2 node=$3 status=$4 group=$5 via=$6 pm free tmp overall msg
   DT_R_DOTNET_STATE="" DT_R_DOTNET_VERSION="" DT_R_DOTNET_NOTE=""
   DT_R_RUST_STATE="" DT_R_RUST_VERSION="" DT_R_RUST_NOTE=""
-  DT_R_TAURI_STATE="" DT_R_TAURI_NOTE="" DT_R_NODE_STATE="" DT_R_NODE_VERSION="" DT_R_NODE_NOTE=""
+  DT_R_TAURI_STATE="" DT_R_TAURI_NOTE="" DT_R_TAURI_CODE="" DT_R_NODE_STATE="" DT_R_NODE_VERSION="" DT_R_NODE_NOTE=""
   free="$(dt_free_kb "$home")"
   DT_FREE_GB=$((free / 1024 / 1024))
   if [[ "$free" -lt $DT_NEED_KB ]]; then

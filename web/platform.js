@@ -302,7 +302,7 @@ function devtoolsLine(d) {
   if (r.state === 'ready') return t('Already on this server.');
   if (r.state === 'installed') return r.via === 'update' ? t('Installed with the update on {date}.', { date: day }) : r.via === 'install' ? t('Installed with Noetrel on {date}.', { date: day }) : t('Installed on {date}.', { date: day });
   if (r.state === 'partial') return t('Some did not install: {list}.', { list: Object.entries(r.tools ?? {}).filter(([, x]) => x?.state === 'failed').map(([k]) => DT_TOOL[k]?.() ?? k).join(', ') });
-  if (r.state === 'failed') return t('The last install did not finish. Try again.');
+  if (r.state === 'failed') return r.reason === 'stopped' ? t('The last install was stopped before it finished (after 2 hours, a slow download?). Try again.') : t('The last install did not finish. Try again.');
   if (r.reason === 'disk') return t('Skipped: about 3 GB of free disk is needed ({n} GB free).', { n: r.freeGb ?? 0 });
   return t('Switched off when Noetrel was installed.');
 }
@@ -321,6 +321,9 @@ function renderDevtools(box, d, pid, reload) {
       const li = el('li', 'ship-item ship-row');
       li.append(el('span', '', DT_TOOL[k]?.() ?? k), el('span', `ship-chip ${x.state === 'present' || x.state === 'installed' ? 'ship-ok' : x.state === 'failed' ? 'ship-failed' : ''}`, DT_STATE[x.state]?.() ?? x.state));
       if (x.version) li.append(el('span', 'muted small', x.version));
+      // 3.80: why, in words the owner can act on (the Tauri codes are translated; a failure shows the server's own line).
+      const why = x.code === 'webkit40' ? t('Tauri 1 apps build here. Tauri 2 needs a newer Linux (WebKitGTK 4.1), like AlmaLinux or Rocky 9.') : x.code === 'some-missing' ? t('A few packages are not available on this Linux; most apps still build.') : x.state === 'failed' ? x.note : '';
+      if (why) li.append(el('span', 'muted small', why));
       list.append(li);
     }
     wrap.append(list);

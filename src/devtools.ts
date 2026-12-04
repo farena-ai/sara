@@ -20,12 +20,14 @@ export interface DevToolResult {
   state: DevToolState;
   version?: string;
   note?: string;
+  /** 3.80, Tauri: 'webkit40' (this Linux builds Tauri 1 apps only) or 'some-missing' (packages it doesn't have). */
+  code?: 'webkit40' | 'some-missing';
 }
 /** What deploy/install-devtools.sh wrote last. */
 export interface DevToolsRecord {
   state: DevToolsRunState;
   via: 'install' | 'update' | 'doctor' | 'manual';
-  /** Why it was skipped: 'opted-out' (the owner's choice) or 'disk' (not enough free space). */
+  /** Why it was skipped: 'opted-out' (the owner's choice) or 'disk' (not enough free space); why it failed: 'stopped' (the 2-hour limit). */
   reason?: string;
   message: string;
   at: string;
@@ -59,8 +61,8 @@ export const devtoolsDeps = {
 
 const REQUEST = 'update-request';
 const STATUS = 'devtools.json';
-/** A run that says "running" for longer than this died (power cut, reboot). */
-const STUCK_MS = 3 * 60 * 60_000;
+/** A run that says "running" for longer than this died (power cut, reboot); the background run stops at 2 hours. */
+const STUCK_MS = 2.5 * 60 * 60_000;
 const STATES = new Set(['running', 'ready', 'installed', 'partial', 'failed', 'skipped']);
 
 const rootOf = (app: Pick<AppContext, 'dataDir' | 'rootDir'>) => app.rootDir ?? app.dataDir;
@@ -86,7 +88,8 @@ export function readDevtoolsRecord(now = new Date()): DevToolsRecord | null {
     if (!v || typeof v !== 'object') return undefined;
     const o = v as Record<string, unknown>;
     if (!['present', 'installed', 'failed', 'skipped'].includes(String(o.state))) return undefined;
-    return { state: o.state as DevToolState, ...(str(o.version, 40) ? { version: str(o.version, 40) } : {}), ...(str(o.note) ? { note: str(o.note) } : {}) };
+    const code = ['webkit40', 'some-missing'].includes(String(o.code)) ? (o.code as DevToolResult['code']) : undefined;
+    return { state: o.state as DevToolState, ...(str(o.version, 40) ? { version: str(o.version, 40) } : {}), ...(str(o.note) ? { note: str(o.note) } : {}), ...(code ? { code } : {}) };
   };
   const t = raw.tools && typeof raw.tools === 'object' ? (raw.tools as Record<string, unknown>) : undefined;
   const rec: DevToolsRecord = {
@@ -108,7 +111,8 @@ export function readDevtoolsRecord(now = new Date()): DevToolsRecord | null {
   }
   if (rec.state === 'running' && rec.at && now.getTime() - Date.parse(rec.at) > STUCK_MS) {
     rec.state = 'failed';
-    rec.message = "The developer tools install didn't finish (the server restarted?). Try again.";
+    rec.reason = 'stopped';
+    rec.message = "The developer tools install didn't finish (the server restarted, or it ran past 2 hours?). Try again.";
   }
   return rec;
 }
@@ -141,7 +145,7 @@ export function devtoolsLine(rec: DevToolsRecord | null, how: DevToolsHow, choic
     case 'partial':
       return `Developer tools: some installed ${by}, some not (${failedNames(rec).join(', ') || 'see the list'}).`;
     case 'failed':
-      return `Developer tools: the install ${by} didn't finish. ${rec.message}`.trim();
+      return rec.reason === 'stopped' ? `Developer tools: the install ${by} was stopped before it finished. Try again.` : `Developer tools: the install ${by} didn't finish. ${rec.message}`.trim();
     default:
       return rec.reason === 'disk' ? `Developer tools: skipped ${by}, not enough free disk (about 3 GB needed${rec.freeGb !== undefined ? `, ${rec.freeGb} GB free` : ''}).` : rec.reason === 'opted-out' ? 'Developer tools: switched off when Noetrel was installed.' : `Developer tools: skipped. ${rec.message}`.trim();
   }

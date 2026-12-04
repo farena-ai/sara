@@ -541,10 +541,15 @@ So a .NET, Rust or Tauri project builds "from the go", a Linux install also sets
 - the **.NET SDK** (the current LTS, with Microsoft's `dotnet-install.sh`) in `/opt/dotnet`, linked as
   `/usr/local/bin/dotnet`, with telemetry off (`DOTNET_CLI_TELEMETRY_OPTOUT=1` in the service);
 - **Rust** through rustup (stable, minimal profile) for Noetrel's own service user, in its home
-  (`/var/lib/sara/.cargo`, first on the service's PATH; left out of backups, it is reinstalled);
+  (`/var/lib/sara/.cargo`, first on the service's PATH; left out of backups, it is reinstalled).
+  rustup's scratch folder is in that home too (`.cache/rustup-tmp`), so a `/tmp` mounted `noexec`
+  (cPanel and other hardened servers) doesn't stop it;
 - the **Tauri Linux build packages** (apt: `libwebkit2gtk-4.1-dev build-essential curl wget file
   libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`; the same set for dnf and pacman;
-  other package managers get a link to the Tauri prerequisites);
+  other package managers get a link to the Tauri prerequisites). Each package is checked first:
+  a system without WebKitGTK 4.1 (AlmaLinux, Rocky or RHEL 8; Debian 11) gets 4.0 instead, which
+  builds Tauri 1 apps (Tauri 2 needs a newer Linux), and a package the system doesn't have (on EL8,
+  `libxdo-devel` needs EPEL) is named on the Toolchain card while the others still install;
 - and it checks that `npm` and `npx` run next to Noetrel's Node.js (Expo and Electron starters).
 
 About 2 GB on disk. It needs about 3 GB free; with less it skips with one clear line. What is already
@@ -556,6 +561,8 @@ anyway and the project's **Toolchain** card shows what is missing.
 - **Update:** the first update that brings this step installs them once, in the background (its own
   service, `journalctl -u sara-devtools`), honouring the same choice and disk check. The update and
   the restart never wait for it. The Toolchain card then says *Installed with the update*, or why not.
+  It runs at low priority (two cores at most) and stops after 2 hours; the card then says it was
+  stopped. When a run left something out, the next version's update tries that part once more.
 - **Later:** the Toolchain card's **Install developer tools** (an approval card first) or
   `sudo noetrel devtools` does it now, also after an opt-out (and turns the choice back on).
 

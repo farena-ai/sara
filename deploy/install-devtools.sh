@@ -71,10 +71,17 @@ elif [[ "$(choice)" == 0 ]]; then
   fi
   exit 0
 fi
-# After an update: once (the first update that brings this step), unless forced.
+# After an update: once (the first update that brings this step), unless forced. 3.80: a run that
+# left something out (partial or failed, or stopped) is tried again once by each newer version, so
+# a fix in the step reaches the servers it failed on; what is there is skipped.
 if [[ "$VIA" == update && -f "$STATUS_FILE" && $FORCE -eq 0 ]]; then
-  dt_log "Developer tools: already handled ($(sed -n 's/^{"state":"\([a-z-]*\)".*/\1/p' "$STATUS_FILE" | head -1)); the toolchain doctor shows them."
-  exit 0
+  last="$(sed -n 's/^{"state":"\([a-z-]*\)".*/\1/p' "$STATUS_FILE" | head -1)"
+  lastv="$(sed -n 's/.*"version":"\([^"]*\)","freeGb".*/\1/p' "$STATUS_FILE" | head -1)"
+  if [[ ! ( "$last" == partial || "$last" == failed ) || -z "$DT_VERSION" || "$lastv" == "$DT_VERSION" ]]; then
+    dt_log "Developer tools: already handled ($last); the toolchain doctor shows them."
+    exit 0
+  fi
+  dt_log "Developer tools: trying again what didn't install with ${lastv:-an older version}."
 fi
 
 # In the background (an update never waits for 2 GB of downloads): its own transient unit, so it
@@ -96,7 +103,7 @@ if [[ $BACKGROUND -eq 1 ]]; then
        --description="Noetrel ($INSTANCE): developer tools for app projects" /bin/bash "$0" "${rest[@]}" >/dev/null 2>&1; then
     dt_log "Developer tools are installing in the background (journalctl -u $INSTANCE-devtools); Noetrel is already running."
   else
-    setsid nohup timeout 2h nice -n 15 /bin/bash "$0" "${rest[@]}" >/dev/null 2>&1 </dev/null &
+    setsid nohup timeout --kill-after=10m 2h nice -n 15 /bin/bash "$0" "${rest[@]}" >/dev/null 2>&1 </dev/null &
     dt_log "Developer tools are installing in the background; Noetrel is already running."
   fi
   exit 0
@@ -109,6 +116,17 @@ if [[ "$DT_DRY" != 1 ]] && command -v flock >/dev/null; then
   flock -n 8 || { dt_log "Developer tools: another install is already running."; exit 0; }
 fi
 DT_ERR="$(mktemp 2>/dev/null || echo /dev/null)"
+# 3.80: stopped (the 2-hour limit of the background run, or a stop): the record says so with what
+# finished, instead of "installing" until it looks stuck.
+dt_stopped() {
+  trap - TERM INT HUP
+  dt_warn "Developer tools: the install was stopped before it finished (the 2-hour limit?). Try again from a project's Toolchain card."
+  dt_write_status "$STATUS_FILE" "$SI_GROUP" failed "$VIA" stopped "The install was stopped before it finished (after 2 hours, a slow download?). Try again." tools
+  [[ "$DT_ERR" == /dev/null ]] || rm -f "$DT_ERR"
+  exit 0
+}
+trap dt_stopped TERM INT HUP
 dt_install "$SI_USER" "$HOME_DIR" "$NODE_BIN" "$STATUS_FILE" "$SI_GROUP" "$VIA" || true
+trap - TERM INT HUP
 [[ "$DT_ERR" == /dev/null ]] || rm -f "$DT_ERR"
 exit 0

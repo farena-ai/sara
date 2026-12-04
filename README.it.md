@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 3.79.0, [Un’app più ordinata e strumenti per costruire](https://github.com/farena-ai/noetrel/releases/tag/v3.79.0). La barra laterale in sezioni, Tutti i luoghi, un solo + Nuovo, Semplice o Esperto, pagine di progetto in schede e strumenti .NET, Rust e Tauri sui server Linux. [Scopri le novità](#novità)
+> **Stato:** 3.80.0, [Strumenti di sviluppo che si installano](https://github.com/farena-ai/noetrel/releases/tag/v3.80.0). Rust sui server con /tmp bloccato, i pacchetti Tauri sui Linux più vecchi e un nuovo tentativo dove si erano installati solo in parte. [Scopri le novità](#novità)
 >
 > Installer Windows: non firmato ([guida SmartScreen](docs/INSTALL.md)). Il processo di rilascio macOS richiede download firmati e autenticati da Apple; ogni build viene verificata separatamente. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [app web nella schermata Home](docs/PHONE.md).
 
@@ -167,20 +167,21 @@ Versioni recenti · 6 novembre 2026. [Registro completo](CHANGELOG.md) · [Tutti
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[3.80.0](https://github.com/farena-ai/noetrel/releases/tag/v3.80.0)** | **Strumenti di sviluppo che si installano** — Rust si installa dove /tmp non può eseguire programmi, pacchetti Tauri su AlmaLinux/Rocky/RHEL 8 (WebKitGTK 4.0 per Tauri 1), i pacchetti mancanti vengono nominati, un’esecuzione fermata lo dice, un nuovo tentativo dopo un’installazione parziale. |
 | **[3.79.0](https://github.com/farena-ai/noetrel/releases/tag/v3.79.0)** | **Un’app più ordinata e strumenti per costruire** — Barra laterale in sezioni, Tutti i luoghi, un solo + Nuovo, Semplice o Esperto per tutta l’app, pagina di progetto in schede, Impostazioni → Progetti e build, strumenti di sviluppo sui server Linux (disattivabili), feedback via email, lingua dei rapporti, esportazione in Google Docs/Slides/Sheets, un passaggio su ogni luogo. |
 | **[3.78.0](https://github.com/farena-ai/noetrel/releases/tag/v3.78.0)** | **Progetti, dall’idea alla fine** — Tutti i 53 punti dei progetti: scheda con cronologia, Inizia un progetto, piano e avanzamento, prima le opzioni, consulente dello stack, modelli iniziali, dottore degli strumenti, build e installer, Costruiscilo con revisione, anteprima dal vivo, Indica e di’, test dai criteri, dal crash alla correzione, progetti di documenti, segreti, budget, salute, condivisione, approvazione, rapporti di stato. |
 | **[3.77.0](https://github.com/farena-ai/noetrel/releases/tag/v3.77.0)** | **Tutto diventa più facile** — Tutti i 26 punti per semplificare: abitudini, concentrazione, pianificazione del giorno e della settimana, cattura, Leggi dopo, Cosa fare ora, sincronizzazione con Todoist/Notion/Obsidian/Linear, progetti Crea, mappe mentali, scrittura, diagrammi, CI, manutenzione dei pacchetti, versioni, deploy, disponibilità, non disturbare; Bacheca sotto Calendario. |
-| **[3.76.0](https://github.com/farena-ai/noetrel/releases/tag/v3.76.0)** | **Server e gruppi, più solidi** — Discord: controllare i suoi permessi per canale e inviare un messaggio di prova; «Smetti di rispondere lì» negli avvisi di rifiuto; una nota «cosa deve sapere» per server o gruppo; /ask; i gruppi Telegram hanno la loro configurazione. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara sa con chi sei collegato, e i nomi seguono i cambi](docs/MESSAGES.md)** — Conoscenza degli amici collegati (nomi, non letti, orari, tipi di richiesta; mai il testo; interruttore nelle Impostazioni messaggi); una ricerca per nome per tutti gli strumenti degli amici; cambi di nome firmati con "prima" per 30 giorni; Rinomina nelle Opzioni della chat. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Impostazioni e le nuove finestre si riaprono](docs/MONEY.md)** — Impostazioni, Salute, Famiglia e tutte le finestre dopo Denaro si riaprono; un test ora controlla che ogni finestra della pagina sia chiusa. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Versioni 2.6x precedenti</b>: dalla 3.75.1 alla 2.61.5</summary>
+<summary><b>Versioni 2.6x precedenti</b>: dalla 3.76.0 alla 2.61.5</summary>
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[3.76.0](https://github.com/farena-ai/noetrel/releases/tag/v3.76.0)** | **Server e gruppi, più solidi** — Discord: controllare i suoi permessi per canale e inviare un messaggio di prova; «Smetti di rispondere lì» negli avvisi di rifiuto; una nota «cosa deve sapere» per server o gruppo; /ask; i gruppi Telegram hanno la loro configurazione. |
 | **[3.75.1](https://github.com/farena-ai/noetrel/releases/tag/v3.75.1)** | **L’elenco dei server Discord si riempie** — Impostazioni, Discord, Server elenca tutti i server in cui si trova il bot (ora il bot chiede a Discord i suoi server). |
 | **[3.75.0](https://github.com/farena-ai/noetrel/releases/tag/v3.75.0)** | **Un bot Discord in tanti server** — Elenco dei server Discord con link d’invito; per server: rispondere alle persone, nome e @everyone, canali, una nota sul ruolo e ricerche web facoltative per le domande delle persone (spente di default). |
 | **[3.74.0](https://github.com/farena-ai/noetrel/releases/tag/v3.74.0)** | **Indicatori di Grok e ChatGPT** — Gli indicatori di Grok e ChatGPT mostrano l’uso tramite Noetrel (5 ore e una settimana) e un chiaro "Limite raggiunto"; nessuna percentuale inventata; l’anello del telefono non li nasconde più. |

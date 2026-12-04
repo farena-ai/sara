@@ -5,6 +5,12 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 3.80.0 (2026-12-04): Developer tools that install
+- Fixed: Rust now installs on servers whose /tmp does not allow running programs (cPanel sets this up): rustup works in its own folder under Noetrel's home. A tool that fails keeps its last error line, so the Toolchain card says why
+- Fixed: the Tauri build packages install on older Linux (AlmaLinux, Rocky or RHEL 8): each package is checked first, WebKitGTK 4.0 stands in for 4.1 (Tauri 1 apps build; Tauri 2 needs a newer Linux), and a missing package is named while the rest still install
+- Fixed: a developer tools run that is stopped (after two hours, or by hand) now says so on the Toolchain card instead of staying at installing, and keeps what had finished
+- Improved: a server where the developer tools only partly installed tries again once with the next update; servers that opted out are left alone
+
 ## 3.79.0 (2026-12-03): A tidier app and tools to build with
 - New: developer tools for app projects come with the install on Linux servers and, once, in the background with the next update: the current LTS of the dotnet SDK, Rust through rustup for Noetrel's own user, and the Tauri build packages, so dotnet, Rust and Tauri projects build from the start. About 2 GB; skipped with a clear line when the disk is short; a tool that fails never fails the install or the update. `--no-dev-tools` or the installer's question leaves them out, and the choice is kept
 - New: the Toolchain card shows the developer tools of the server ("installed with the update", or why not, one line per tool) and has Install developer tools (after the approval card), also for servers that opted out; she can do it in chat too (`toolchain_install devtools`), and `sudo noetrel devtools` does it on the server

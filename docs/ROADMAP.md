@@ -108,6 +108,11 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Developer tools that install, in 3.80
+
+Rust now installs on servers with a locked-down /tmp, the Tauri packages install on older Linux (WebKitGTK 4.0 for
+Tauri 1 apps), a stopped run says so, and a server where the tools only partly installed tries again once.
+
 ## A tidier app and tools to build with, in 3.79
 
 The sidebar in sections with All places and one + New, Simple or Expert for the whole app, project pages in tabs and
