@@ -104,7 +104,7 @@ function workerRow(w) {
   const bits = [helper ? `${helper.emoji} ${helper.name}` : w.helper, w.toolGroups.map((g) => GROUPS[g]?.() ?? g).join(', '), t('{used} of {max} tokens today', { used: w.usedToday.toLocaleString(), max: w.dailyTokens.toLocaleString() })];
   if (lead) bits.push(t('led by {name}', { name: lead.name }));
   row.append(el('div', 'rt-when muted small', bits.join(' · ')));
-  const status = w.running ? t('Working on “{title}”', { title: w.running.title }) : w.queued ? t('{n} jobs waiting', { n: w.queued }) : w.last ? t('Last job {time}: {title}', { time: short(w.last.endedAt ?? w.last.createdAt), title: w.last.title }) : t('No jobs yet');
+  const status = w.running ? t('Working on “{title}”', { title: w.running.title }) : w.queued ? (w.queued === 1 ? t('1 job waiting') : t('{n} jobs waiting', { n: w.queued })) : w.last ? t('Last job {time}: {title}', { time: short(w.last.endedAt ?? w.last.createdAt), title: w.last.title }) : t('No jobs yet');
   row.append(el('div', 'rt-status small', status));
   if (w.needsYou) row.append(el('p', 'small wr-needs', w.needsYou.text));
   const acts = el('div', 'rt-more-acts');
@@ -175,8 +175,8 @@ function previewBox() {
     if (w.character) li.append(el('p', 'muted', w.character));
     li.append(el('p', '', t('May use: {tools}', { tools: w.tools.join(', ') })));
     if (w.risky.length) li.append(el('p', 'wr-risky', t('Can change things: {tools}', { tools: w.risky.join(', ') })));
-    li.append(el('p', 'muted', t('{max} tokens a day, {min} minutes a job', { max: w.dailyTokens.toLocaleString(), min: w.timeLimitMin })));
-    if (w.memories) li.append(el('p', 'muted', t('Brings {n} remembered results', { n: w.memories })));
+    li.append(el('p', 'muted', w.timeLimitMin === 1 ? t('{max} tokens a day, 1 minute a job', { max: w.dailyTokens.toLocaleString() }) : t('{max} tokens a day, {min} minutes a job', { max: w.dailyTokens.toLocaleString(), min: w.timeLimitMin })));
+    if (w.memories) li.append(el('p', 'muted', w.memories === 1 ? t('Brings 1 remembered result') : t('Brings {n} remembered results', { n: w.memories })));
     list.append(li);
   }
   box.append(list);
@@ -208,7 +208,7 @@ function failedBox() {
   for (const j of data.failed) {
     const li = el('li', 'small');
     li.append(el('strong', '', `${j.worker}: ${j.title}`));
-    li.append(el('p', 'muted', t('{status} after {n} tries, {time}: {why}', { status: JOB[j.status]?.() ?? j.status, n: j.attempts, time: short(j.endedAt ?? j.createdAt), why: j.error ?? '' })));
+    li.append(el('p', 'muted', j.attempts === 1 ? t('{status} after 1 try, {time}: {why}', { status: JOB[j.status]?.() ?? j.status, time: short(j.endedAt ?? j.createdAt), why: j.error ?? '' }) : t('{status} after {n} tries, {time}: {why}', { status: JOB[j.status]?.() ?? j.status, n: j.attempts, time: short(j.endedAt ?? j.createdAt), why: j.error ?? '' })));
     const acts = el('div', 'rt-more-acts');
     if (j.replayedBy) acts.append(el('span', 'muted', t('Replayed')));
     else if (!data.pinned) acts.append(btn(t('Replay'), 'ghost small', () => void act(`/workers/jobs/${j.id}/replay`)));
@@ -311,7 +311,7 @@ function reportTable(r) {
     const head = el('strong', '', w.name);
     li.append(head);
     const bits = [t('{done} done, {failed} failed, {waiting} waiting', { done: w.done, failed: w.failed, waiting: w.waiting })];
-    if (w.tokens) bits.push(t('{n} tokens', { n: w.tokens.toLocaleString() }));
+    if (w.tokens) bits.push(w.tokens === 1 ? t('1 token') : t('{n} tokens', { n: w.tokens.toLocaleString() }));
     if (money(w)) bits.push(money(w));
     li.append(el('p', 'muted', w.done || w.failed || w.waiting ? bits.join(' · ') : t('Nothing this week.')));
     for (const o of w.outputs) li.append(el('p', '', `✓ ${o.title}${o.text ? `: ${o.text}` : ''}`));

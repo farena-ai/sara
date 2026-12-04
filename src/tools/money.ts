@@ -14,6 +14,7 @@ import { billStatus, refreshBills, scheduleBill, usDay, valueNow } from '../mone
 import { budgetAlerts } from '../money/hub.ts';
 import { trimLines } from '../money/trim.ts';
 import { holdingsFromText, MoneyParseError, readHoldings, readTransactions } from '../money/parse.ts';
+import { readStatementPdf } from '../money/statement-pdf.ts';
 import { moneyStore, type Bill, type BillRepeat } from '../money/store.ts';
 import { whenText } from './data.ts';
 import { findDoc } from './biz.ts';
@@ -162,16 +163,18 @@ export function createMoneyTools(getApp: () => AppContext): Tool[] {
       ...base,
       spec: {
         name: 'budget_import',
-        description: "Load the person's bank or credit-card transactions from their export (CSV, Excel, OFX, QFX or QIF in the Library or shared in this chat). Rows already loaded before are skipped (same date, amount, description and account). Each is put in a category (their own corrections first). Then budget_summary or budget_subscriptions.",
+        description: "Load the person's bank or credit-card transactions from their export (CSV, Excel, OFX, QFX or QIF, or a statement PDF with text in it, in the Library or shared in this chat). Read-only: never log in to a bank, pay, transfer or trade. Rows already loaded before are skipped (same date, amount, description and account). Each is put in a category (their own corrections first). Then budget_summary or budget_subscriptions.",
         parameters: obj({ document: { type: 'string', description: 'The export file (its name or Library number).' }, account: { type: 'string', description: 'Optional: a name for the account (e.g. "Chase card"), used when the file has none. Use the same name each time for one account.' } }, ['document']),
       },
       summarize: (a) => `Loading transactions from ${String(a.document ?? '').slice(0, 40)}`,
       run: (a, ctx) =>
-        wrap(() => {
+        wrap(async () => {
           const app = getApp();
           ownChat(app, ctx);
           const f = fileOf(app, ctx, String(a.document ?? ''));
-          const r = readTransactions(f.name, f.bytes, a.account ? String(a.account) : undefined);
+          // T212 W9: a statement PDF is read with the library's own PDF reader.
+          const pdf = /\.pdf$/i.test(f.name);
+          const r = pdf ? { ...(await readStatementPdf(f.bytes, String(a.account ?? '').trim() || f.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 60), Number(today(app).slice(0, 4)))), flipped: false } : readTransactions(f.name, f.bytes, a.account ? String(a.account) : undefined);
           const s = moneyStore(app);
           const { added, duplicates } = s.importTransactions(r.rows);
           const dates = r.rows.map((x) => x.date).sort();
@@ -179,7 +182,7 @@ export function createMoneyTools(getApp: () => AppContext): Tool[] {
           for (const t of added) cats.set(t.category, (cats.get(t.category) ?? 0) + 1);
           const warn = budgetAlerts(app, ctx.conversationId ?? null);
           return [
-            `Read ${r.rows.length} transactions from ${f.name} (${usDay(dates[0])} to ${usDay(dates.at(-1)!)}; accounts: ${[...new Set(r.rows.map((x) => x.account))].join(', ')}). Added ${added.length}; ${duplicates} were already loaded.${r.skipped ? ` ${r.skipped} rows weren't transactions (totals, notes) and were skipped.` : ''}${r.flipped ? ' This export wrote charges as positive numbers; they were read as money out.' : ''}`,
+            `Read ${r.rows.length} transactions from ${f.name} (${usDay(dates[0])} to ${usDay(dates.at(-1)!)}; accounts: ${[...new Set(r.rows.map((x) => x.account))].join(', ')}). Added ${added.length}; ${duplicates} were already loaded.${r.skipped ? ` ${r.skipped} rows weren't transactions (totals, notes) and were skipped.` : ''}${r.flipped ? ' This export wrote charges as positive numbers; they were read as money out.' : ''}${pdf ? ' Read from a PDF statement: ask them to check a few dates and amounts.' : ''}`,
             added.length ? `Categories: ${[...cats].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c} ${n}`).join(', ')}. If one is wrong, budget_category fixes it for that merchant from now on.` : '',
             warn,
           ]

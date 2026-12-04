@@ -7,7 +7,8 @@ import { t, attachTips } from './business-i18n.js';
 const element = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
 const button = (text, onclick, className) => { const b = element('button', text, className); b.type = 'button'; b.onclick = onclick; return b; };
 const day = value => new Date(value).toLocaleDateString();
-const daysName = days => days === 365 ? t('1 year') : days > 365 ? t('{count} years', { count: Math.round(days / 365) }) : t('{count} days', { count: days });
+const yearsName = years => (years === 1 ? t('1 year') : t('{count} years', { count: years }));
+const daysName = days => days === 365 ? t('1 year') : days > 365 ? yearsName(Math.round(days / 365)) : days === 1 ? t('1 day') : t('{count} days', { count: days });
 const KINDS = [
   ['chats', () => t('Chats'), () => t('A chat goes when its last message is older than this.')],
   ['files', () => t('Documents and files'), () => t('A document or uploaded file goes this long after it was added.')],
@@ -45,13 +46,13 @@ async function renderWorkspace({ api, run, current, space, section }) {
     for (const rule of saved ?? []) if (Date.parse(rule.startsAt) > Date.now()) preview.append(element('p', t('First deletion for this rule: {date}', { date: day(rule.startsAt) }), 'muted'));
   };
   show(view.preview, view.rules);
-  if (view.lastRun) box.append(element('p', view.lastRun.paused ? t('Last run {date}: paused by the legal hold.', { date: day(view.lastRun.at) }) : t('Last run {date}: {count} items deleted.', { date: day(view.lastRun.at), count: view.lastRun.deleted }), 'muted'));
+  if (view.lastRun) box.append(element('p', view.lastRun.paused ? t('Last run {date}: paused by the legal hold.', { date: day(view.lastRun.at) }) : view.lastRun.deleted === 1 ? t('Last run {date}: 1 item deleted.', { date: day(view.lastRun.at) }) : t('Last run {date}: {count} items deleted.', { date: day(view.lastRun.at), count: view.lastRun.deleted }), 'muted'));
   const actions = element('div', undefined, 'actions');
   actions.append(button(t('Preview'), () => run(async () => show(await api(`/workspaces/${space.id}/retention/preview`, rules())))));
   const save = button(t('Save rules'), () => run(async () => {
     const draft = await api(`/workspaces/${space.id}/retention/preview`, rules());
     const going = (draft.chats?.count ?? 0) + (draft.files?.count ?? 0) + (draft.activity?.count ?? 0);
-    if (going && !confirm(t('These rules delete {count} items, starting in {days} days unless they change. Deleted items cannot be brought back. Save?', { count: going, days: view.graceDays }))) return;
+    if (going && !confirm(going === 1 ? t('These rules delete 1 item, starting in {days} days unless they change. Deleted items cannot be brought back. Save?', { days: view.graceDays }) : t('These rules delete {count} items, starting in {days} days unless they change. Deleted items cannot be brought back. Save?', { count: going, days: view.graceDays }))) return;
     const saved = await api(`/workspaces/${space.id}/retention`, rules()); show(saved.preview, saved.rules);
   }), 'primary');
   actions.append(save); box.append(preview, actions);

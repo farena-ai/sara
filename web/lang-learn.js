@@ -211,8 +211,8 @@ function renderProgress() {
   const chip = (text, cls = '') => el('span', `ll-chip ${cls}`.trim(), text);
   box.append(
     chip(t('{n}-day streak', { n: p.streak }), p.streak ? 'll-hot' : ''),
-    chip(t('{n} words known', { n: p.wordsKnown })),
-    chip(t('{n} of {m} cards learned', { n: p.cardsLearned, m: p.cards })),
+    chip(p.wordsKnown === 1 ? t('1 word known') : t('{n} words known', { n: p.wordsKnown })),
+    chip(p.cards === 1 ? t('{n} of 1 card learned', { n: p.cardsLearned }) : t('{n} of {m} cards learned', { n: p.cardsLearned, m: p.cards })),
     chip(t('{n} said today', { n: p.saidToday })),
   );
   const loc = data.local;
@@ -242,8 +242,8 @@ function render() {
   if (step.kind === 'start') {
     card.append(el('h3', '', t("Today's practice")));
     const ol = el('ol', 'll-plan');
-    if (s.cards.length) ol.append(el('li', '', t('{n} cards', { n: s.cards.length })));
-    ol.append(el('li', '', t('Listen to {n} sentences', { n: s.listen.length })), el('li', '', t('Say {n} sentences back', { n: s.speak.length })));
+    if (s.cards.length) ol.append(el('li', '', s.cards.length === 1 ? t('1 card') : t('{n} cards', { n: s.cards.length })));
+    ol.append(el('li', '', s.listen.length === 1 ? t('Listen to 1 sentence') : t('Listen to {n} sentences', { n: s.listen.length })), el('li', '', s.speak.length === 1 ? t('Say 1 sentence back') : t('Say {n} sentences back', { n: s.speak.length })));
     card.append(ol, btn(t("Start today's practice"), '', () => next()));
     return;
   }

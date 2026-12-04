@@ -86,7 +86,7 @@ export async function loadSelfCode() {
   }
   $('#cc-new').hidden = !st.available;
   options($('#cc-cap'), [1, 2, 5, 10], (v) => `$${v}`, st.cap);
-  options($('#cc-minutes'), [10, 20, 40, 60], (v) => t('{n} minutes', { n: v }), st.minutes);
+  options($('#cc-minutes'), [10, 20, 40, 60], (v) => (v === 1 ? t('1 minute') : t('{n} minutes', { n: v })), st.minutes);
   const list = $('#cc-list');
   const shown = st.changes.filter((c) => c.status !== 'discarded').slice(0, 20);
   list.replaceChildren(...(shown.length ? shown.map(card) : [el('p', 'muted small', t('No code changes yet.'))]));

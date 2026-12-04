@@ -32,7 +32,7 @@ test('languages by extension, and the known servers (none bundled)', () => {
   assert.equal(languageOf('a.go'), 'go');
   assert.equal(languageOf('lib.rs'), 'rust');
   assert.equal(languageOf('README.md'), undefined);
-  assert.deepEqual(LSP_SERVERS.map((s) => s.bin), ['typescript-language-server', 'pyright-langserver', 'gopls', 'rust-analyzer', 'clangd', 'jdtls', 'csharp-ls', 'intelephense', 'solargraph', 'lua-language-server']);
+  assert.deepEqual(LSP_SERVERS.map((s) => s.bin), ['typescript-language-server', 'pyright-langserver', 'gopls', 'rust-analyzer', 'clangd', 'jdtls', 'csharp-ls', 'intelephense', 'solargraph', 'lua-language-server', /* T212 C17 */ 'kotlin-language-server']);
   assert.equal(findOnPath('surely-not-a-real-program-c13', { PATH: dir }), undefined);
 });
 

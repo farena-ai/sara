@@ -6,6 +6,8 @@
 //   /fb/<token>            the feedback form (item 43): GET a small page that can be framed by the
 //                          project's own site, POST from it (form) or from the project's app (JSON, CORS)
 //   /sp/<token>/<file>     the owner's one-hour preview of the generated site (item 42), sandboxed
+//   /ws/<name>/<file>      T212 W7: a project website the owner published on this server after his OK
+//                          (src/project-site-host.ts): read only, no script, indexable like any website
 // Limits: 60 views a minute and 8 posts in 10 minutes per address, 20 wrong tokens in 15 minutes per
 // address, 50 feedback items a day per project; a hidden field and a signed fill time against bots;
 // posts from another site are refused on the page (Origin check). Nothing about the sender is kept but
@@ -22,6 +24,7 @@ import { EaseError } from '../project-ease.ts';
 import { addFeedback, FEEDBACK_KINDS, formProject, type FeedbackKind } from '../project-feedback.ts';
 import { openProjectShare, pageData, readerComment, sharingBlocked, type PageData } from '../project-share.ts';
 import { sitePreviewFile } from '../project-site.ts';
+import { hostedFile } from '../project-site-host.ts';
 import { PREVIEW_HEADERS } from '../preview.ts';
 import type { ServerOptions } from '../server.ts';
 import { visitorLang } from './share.ts';
@@ -31,6 +34,8 @@ const PUBLIC = { ...SECURITY_HEADERS, 'cache-control': 'no-store', 'x-robots-tag
 /** The feedback form may be framed by the project's own site (any origin); it has no script and no session. */
 const FRAMEABLE: Record<string, string> = { ...PUBLIC, 'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors *; base-uri 'none'" };
 delete FRAMEABLE['x-frame-options'];
+/** T212 W7: a hosted project website: its own inline style and pictures, never a script, a form or a frame. */
+const HOSTED: Record<string, string> = { ...SECURITY_HEADERS, 'cache-control': 'public, max-age=300', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; form-action 'none'; frame-ancestors 'none'; base-uri 'none'", 'x-content-type-options': 'nosniff' };
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' };
 
 function shell(lang: Lang, title: string, body: string): string {
@@ -128,7 +133,7 @@ export function createProjectPublic(o: { opts: ServerOptions; app: AppContext; o
     return false;
   };
   return async (req, res, pathname) => {
-    const m = /^\/(pp|fb|sp)\/([^/]+)(\/.*)?$/.exec(pathname);
+    const m = /^\/(pp|fb|sp|ws)\/([^/]+)(\/.*)?$/.exec(pathname);
     if (!m) return false;
     const [, kind, token, rest] = m;
     const method = req.method ?? 'GET';
@@ -156,7 +161,7 @@ export function createProjectPublic(o: { opts: ServerOptions; app: AppContext; o
       res.end();
       return true;
     }
-    const allowed = kind === 'sp' ? ['GET', 'HEAD'] : ['GET', 'HEAD', 'POST'];
+    const allowed = kind === 'sp' || kind === 'ws' ? ['GET', 'HEAD'] : ['GET', 'HEAD', 'POST'];
     if (!allowed.includes(method)) {
       await drain();
       return answer(405, tr('Method not allowed', lang));
@@ -178,6 +183,20 @@ export function createProjectPublic(o: { opts: ServerOptions; app: AppContext; o
       const f = sitePreviewFile(token, (rest ?? '/').slice(1));
       if (!f) return gone();
       res.writeHead(200, { ...PREVIEW_HEADERS, 'content-type': f.type, 'content-length': String(f.data.length) });
+      res.end(method === 'HEAD' ? undefined : f.data);
+      return true;
+    }
+    // T212 W7: a hosted website (/ws/<name> without the slash goes to /ws/<name>/ so relative links work).
+    if (kind === 'ws') {
+      if (off) return gone();
+      if (!rest) {
+        res.writeHead(308, { ...HOSTED, location: `/ws/${token}/`, 'content-length': '0' });
+        res.end();
+        return true;
+      }
+      const f = hostedFile(o.app, token, rest.slice(1));
+      if (!f) return gone();
+      res.writeHead(200, { ...HOSTED, 'content-type': f.type, 'content-length': String(f.data.length) });
       res.end(method === 'HEAD' ? undefined : f.data);
       return true;
     }

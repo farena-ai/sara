@@ -99,7 +99,7 @@ function draw(r) {
     const [name, why] = (PURPOSE[g.purpose] ?? PURPOSE.other)();
     const card = el('div', 'pv-lg');
     const head = el('div', 'pv-lg-head');
-    head.append(el('strong', '', name), el('span', 'pv-lg-n', t('{count} requests', { count: num(g.count) })));
+    head.append(el('strong', '', name), el('span', 'pv-lg-n', g.count === 1 ? t('1 request') : t('{count} requests', { count: num(g.count) })));
     card.append(head, el('p', 'muted small pv-lg-why', why));
     const list = el('ul', 'pv-lg-hosts');
     for (const h of g.hosts) {
@@ -117,7 +117,7 @@ function draw(r) {
     const card = el('div', 'pv-lg pv-lg-stopped');
     const total = r.stopped.reduce((n, s) => n + s.count, 0);
     const head = el('div', 'pv-lg-head');
-    head.append(el('strong', '', t('Stopped before leaving')), el('span', 'pv-lg-n', t('{count} requests', { count: num(total) })));
+    head.append(el('strong', '', t('Stopped before leaving')), el('span', 'pv-lg-n', total === 1 ? t('1 request') : t('{count} requests', { count: num(total) })));
     card.append(head, el('p', 'muted small pv-lg-why', t('"Nothing leaves this computer" was on, so these never left.')));
     const list = el('ul', 'pv-lg-hosts');
     for (const s of r.stopped) {

@@ -199,8 +199,8 @@ function localWhere(w) {
       let m;
       if ((m = /^last contact (\S+)$/.exec(p))) return t('last contact {date}', { date: day(m[1]) });
       if ((m = /^due (\S+)$/.exec(p))) return t('due {date}', { date: day(m[1]) });
-      if ((m = /^(\d+) of (\d+) steps done$/.exec(p))) return t('{done} of {n} steps done', { done: m[1], n: m[2] });
-      if ((m = /^(\d+) sources$/.exec(p))) return t('{n} sources', { n: m[1] });
+      if ((m = /^(\d+) of (\d+) steps done$/.exec(p))) return m[2] === '1' ? t('{done} of 1 step done', { done: m[1] }) : t('{done} of {n} steps done', { done: m[1], n: m[2] });
+      if ((m = /^(\d+) sources$/.exec(p))) return m[1] === '1' ? t('1 source') : t('{n} sources', { n: m[1] });
       if ((m = /^clause checklist$/.exec(p))) return t('clause checklist');
       return words[p] ?? p;
     })

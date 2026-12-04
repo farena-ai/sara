@@ -34,7 +34,7 @@ function paint() {
   text.dataset.raw = '';
   text.textContent = v.active
     ? t('{name} is finishing this task on her own until {time}. She still stops for passwords, codes and payments.', { name, time: clock(v.until) })
-    : t('Hands-free ended: {why}. {n} steps.', { why: (WHY[v.ended?.why] ?? WHY.you)(), n: v.steps.length });
+    : v.steps.length === 1 ? t('Hands-free ended: {why}. 1 step.', { why: (WHY[v.ended?.why] ?? WHY.you)() }) : t('Hands-free ended: {why}. {n} steps.', { why: (WHY[v.ended?.why] ?? WHY.you)(), n: v.steps.length });
   bar.classList.toggle('done', !v.active);
   $('#hf-stop').hidden = !v.active;
   $('#hf-log').hidden = !v.steps?.length;

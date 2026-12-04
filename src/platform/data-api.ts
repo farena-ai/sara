@@ -212,6 +212,15 @@ export function drizzleSchema(tables: Table[], db: DataModel['db']): string {
   return `// Made by Sara from the project's data design. Change the design, then write it again.\n${imp}\n\n${tables.map((t) => `export const ${t.name} = ${pg ? 'pgTable' : 'sqliteTable'}('${t.name}', {\n${t.columns.map(col).join('\n')}\n});`).join('\n\n')}\n`;
 }
 
+/** T212 C7: the next numbered migration file in db/migrations (the folder is made); shared with the live database tools. */
+export function nextMigrationFile(dir: string, name: string): string {
+  const mdir = join(dir, 'db', 'migrations');
+  mkdirSync(mdir, { recursive: true });
+  const n = readdirSync(mdir).filter((f) => /^\d{4}_.*\.sql$/.test(f)).length + 1;
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'design';
+  return `db/migrations/${String(n).padStart(4, '0')}_${slug}.sql`;
+}
+
 /** Writes the next migration (and the ORM's models) into the workspace. */
 export function writeMigration(app: AppContext, p: Project, name = 'design'): { files: string[]; sql: string[]; note: string } {
   const dir = needWorkspace(app, p);
@@ -220,11 +229,7 @@ export function writeMigration(app: AppContext, p: Project, name = 'design'): { 
   const sql = migrationSql(m.migrated ?? [], m.tables, m.db);
   const files: string[] = [];
   if (sql.length) {
-    const mdir = join(dir, 'db', 'migrations');
-    mkdirSync(mdir, { recursive: true });
-    const n = readdirSync(mdir).filter((f) => /^\d{4}_.*\.sql$/.test(f)).length + 1;
-    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'design';
-    const file = `db/migrations/${String(n).padStart(4, '0')}_${slug}.sql`;
+    const file = nextMigrationFile(dir, name);
     writeFileSync(join(dir, file), `-- ${m.db === 'postgres' ? 'Postgres' : 'SQLite'} migration made by Sara from the project's data design (${app.now().toISOString().slice(0, 10)}).\n${sql.join('\n\n')}\n`);
     files.push(file);
   }

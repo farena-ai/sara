@@ -150,7 +150,7 @@ export async function renderDocPanel(box, project) {
   const doc = r.doc;
   const stages = STAGE_WORDS();
   const head = node('p', 'small');
-  head.append(raw(node('strong', '', doc.title)), ` · ${t('{n} words', { n: doc.words.toLocaleString() })} · ${Object.entries(doc.stages).filter(([, n]) => n).map(([s, n]) => `${stages[s]} ${n}`).join(' · ')}`);
+  head.append(raw(node('strong', '', doc.title)), ` · ${doc.words === 1 ? t('1 word') : t('{n} words', { n: doc.words.toLocaleString() })} · ${Object.entries(doc.stages).filter(([, n]) => n).map(([s, n]) => `${stages[s]} ${n}`).join(' · ')}`);
   box.append(head);
   const list = node('ol', 'dp-sections');
   for (const s of doc.sections) {
@@ -164,7 +164,7 @@ export async function renderDocPanel(box, project) {
         say(err.message, true);
       }
     });
-    li.append(raw(node('span', 'dp-sec-title', s.title)), node('span', 'muted small', ` ${t('{n} words', { n: s.words.toLocaleString() })}${s.proposals ? ` · ${t('{n} suggestions', { n: s.proposals })}` : ''}`), pick);
+    li.append(raw(node('span', 'dp-sec-title', s.title)), node('span', 'muted small', ` ${s.words === 1 ? t('1 word') : t('{n} words', { n: s.words.toLocaleString() })}${s.proposals ? ` · ${s.proposals === 1 ? t('1 suggestion') : t('{n} suggestions', { n: s.proposals })}` : ''}`), pick);
     li.append(button(t('Draft it'), 'ghost small', async () => {
       say(t('Writing a draft…'));
       try {
@@ -422,7 +422,7 @@ async function sourcesForm(box, doc) {
         const r = await api(`/doc-projects/${doc.writingId}/claims`);
         claims.replaceChildren();
         if (!r.sources) return claims.append(node('p', 'muted small', t('Add sources first, then cite them as [1], [2]… after a sentence.')));
-        claims.append(node('p', 'small', t('{backed} sentences backed by a source, {unbacked} not backed.', { backed: r.backed, unbacked: r.unbacked })));
+        claims.append(node('p', 'small', r.backed === 1 ? t('1 sentence backed by a source, {unbacked} not backed.', { unbacked: r.unbacked }) : t('{backed} sentences backed by a source, {unbacked} not backed.', { backed: r.backed, unbacked: r.unbacked })));
         for (const s of r.sections) {
           if (!s.unbacked.length && !s.missing.length) continue;
           const sec = node('div', 'dp-claim');
@@ -458,7 +458,7 @@ async function reviewForm(box, doc) {
       say(t('Reading…'));
       try {
         const r = await api(`/doc-projects/${doc.writingId}/read-as`, { method: 'POST', body: { persona: persona.value, custom: custom.value } });
-        say(t('{n} notes in the margin. Open the sections in Writing to see them.', { n: r.added }));
+        say(r.added === 1 ? t('1 note in the margin. Open the sections in Writing to see it.') : t('{n} notes in the margin. Open the sections in Writing to see them.', { n: r.added }));
       } catch (err) {
         say(err.message, true);
       }
@@ -482,11 +482,11 @@ async function versionsForm(box, doc) {
     if (!versions.length) list.append(node('li', 'muted small', t('No versions yet. Keep one before big changes.')));
     for (const v of versions) {
       const li = node('li');
-      li.append(raw(node('span', '', v.label)), node('span', 'muted small', ` ${new Date(v.createdAt).toLocaleString()} · ${t('{n} words', { n: v.words.toLocaleString() })}`));
+      li.append(raw(node('span', '', v.label)), node('span', 'muted small', ` ${new Date(v.createdAt).toLocaleString()} · ${v.words === 1 ? t('1 word') : t('{n} words', { n: v.words.toLocaleString() })}`));
       li.append(button(t('Compare with now'), 'ghost small', async () => {
         try {
           const r = await api(`/doc-projects/${doc.writingId}/compare?from=${v.id}`);
-          out.replaceChildren(node('p', 'small', t('{added} words added, {removed} taken out.', { added: r.added, removed: r.removed })), diffView(r.ops));
+          out.replaceChildren(node('p', 'small', r.added === 1 ? t('1 word added, {removed} taken out.', { removed: r.removed }) : t('{added} words added, {removed} taken out.', { added: r.added, removed: r.removed })), diffView(r.ops));
         } catch (err) {
           say(err.message, true);
         }

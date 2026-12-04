@@ -43,7 +43,7 @@ const day = (iso) => {
 };
 const money = (n) => new Intl.NumberFormat(lang(), { minimumFractionDigits: n >= 1000 ? 0 : 2, maximumFractionDigits: 2 }).format(n);
 /** T135: a stock's change as Settings → Tickers → Stocks says (percent, the default; dollars; or both). */
-const points = (n) => t('{n} pts', { n });
+const points = (n) => (n === 1 ? t('1 pt') : t('{n} pts', { n }));
 const chgText = (it, mode = state.settings?.stocks?.changeAs) => changeText(it, mode ?? 'percent', lang(), points);
 
 function h(tag, cls = '', text = '') {

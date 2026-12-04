@@ -21,6 +21,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { audit } from './audit-trail.ts';
+import { boardFor } from './board.ts';
 import type { AppContext } from './chat.ts';
 import { en, trOwner } from './i18n.ts';
 import { anyHold, LegalHoldError } from './legal-hold.ts';
@@ -36,6 +37,7 @@ import { detectMinorSexualContent } from './safety.ts';
 import { speechOf } from './speech.ts';
 import { hearLang, isWav } from './voice.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { mailToolFor, runMail } from './work/common.ts';
 
 export const MEETINGS = {
   maxFileBytes: 100 * 1024 * 1024,
@@ -813,13 +815,16 @@ export class Meetings {
     if (typeof input.to === 'string' && input.to.trim()) d.to = input.to.split(/[,;\s]+/).filter((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)).slice(0, 50);
     if (action !== 'dismiss') {
       if (!d.to.length) throw new MeetingError(400, this.#t(en('Give at least one address.')));
-      const accts = this.#app.mailAccounts as { default?: () => { id: string } | undefined; provider?: (id: string) => { send?: (x: object) => Promise<string>; draft?: (x: object) => Promise<string> } } | undefined;
-      const acc = typeof accts?.default === 'function' ? accts.default() : undefined;
-      const provider = acc && typeof accts?.provider === 'function' ? accts.provider(acc.id) : undefined;
+      // T212: her mail tool first (the path mail_send uses: Gmail, Outlook and IMAP alike), else the
+      // default mailbox's own connection (a Google mailbox has none: that is the Gmail tools' job).
+      const tool = mailToolFor(this.#app, action === 'send');
+      const provider = tool ? undefined : this.#provider();
       const fn = action === 'send' ? provider?.send : provider?.draft;
-      if (!provider || typeof fn !== 'function') throw new MeetingError(409, this.#t(en('Connect a mailbox first.')));
+      if (!tool && (!provider || typeof fn !== 'function')) throw new MeetingError(409, this.#t(en('Connect a mailbox first.')));
       try {
-        await fn.call(provider, { to: d.to.join(', '), subject: d.subject, body: d.body });
+        const mail = { to: d.to.join(', '), subject: d.subject, body: d.body };
+        if (tool) await runMail(this.#app, action === 'send', mail);
+        else await fn!.call(provider, mail);
       } catch (err) {
         audit({ action: 'meeting.draft', role: 'owner', channel: 'web', target: String(id), outcome: 'failed', keys: [action] });
         throw new MeetingError(502, (err as Error).message);
@@ -830,6 +835,21 @@ export class Meetings {
     this.#set(id, { notes: JSON.stringify(m.notes) });
     audit({ action: 'meeting.draft', role: 'owner', channel: 'web', target: String(id), keys: [action] });
     return d;
+  }
+
+  /** T212 W4: a mailbox can send the follow-ups (else Send is not offered: a plain line instead). */
+  canSend(): boolean {
+    return Boolean(mailToolFor(this.#app) || this.#provider()?.send);
+  }
+  /** The default mailbox's own connection (undefined for none, or for Google: see mailToolFor). */
+  #provider(): { send?: (x: object) => Promise<string>; draft?: (x: object) => Promise<string> } | undefined {
+    try {
+      const accts = this.#app.mailAccounts as { default?: () => { id: string } | undefined; provider?: (id: string) => { send?: (x: object) => Promise<string>; draft?: (x: object) => Promise<string> } } | undefined;
+      const acc = typeof accts?.default === 'function' ? accts.default() : undefined;
+      return acc && typeof accts?.provider === 'function' ? accts.provider(acc.id) : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** S2: Today: action items due within a week (not yet in the Planner) and emails waiting. */
@@ -882,7 +902,7 @@ export class Meetings {
   }
 
   /** His approval: the action items he picked become Planner to-dos (each once). */
-  addTodos(id: number, items: unknown): Task[] {
+  addTodos(id: number, items: unknown, o: { board?: boolean } = {}): Task[] {
     const m = this.get(id);
     if (!m) throw new MeetingError(404, en('Not found'));
     if (!m.notes) throw new MeetingError(409, this.#t(en('The notes are not written yet.')));
@@ -893,7 +913,13 @@ export class Meetings {
     for (const i of picks) {
       const a = m.notes.actions[i];
       if (a.taskId) continue;
-      const task = planner.addTask({ title: a.task, notes: this.#t(en('From the meeting "{title}" ({date}). Owner: {owner}.'), { title: m.title, date: m.createdAt.slice(0, 10), owner: a.owner || this.#t(en('Not said')) }), dueAt: a.dueAt });
+      const notes = this.#t(en('From the meeting "{title}" ({date}). Owner: {owner}.'), { title: m.title, date: m.createdAt.slice(0, 10), owner: a.owner || this.#t(en('Not said')) });
+      // T212 W4: "to the board": a card on the general board (a board card is a Planner task too).
+      let task: Task;
+      if (o.board) {
+        const b = boardFor(planner);
+        task = b.addCard(b.general().id, { title: a.task.slice(0, 200), notes, dueAt: a.dueAt });
+      } else task = planner.addTask({ title: a.task, notes, dueAt: a.dueAt });
       a.taskId = task.id;
       added.push(task);
     }

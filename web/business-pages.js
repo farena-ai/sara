@@ -43,7 +43,7 @@ export function createPages({ api, run, host, ask }) {
     list.replaceChildren(...(rows.length ? rows.map(row => {
       const b = button('', () => run(() => open(row.id)), 'tp-item'); b.dataset.page = row.id;
       b.append(element('strong', row.title), element('span', t('By {name} · {when}', { name: row.author || t('Former member'), when: when(row.updatedAt) })));
-      if (row.openComments) b.append(element('span', t('{count} open comments', { count: row.openComments }), 'tp-badge'));
+      if (row.openComments) b.append(element('span', row.openComments === 1 ? t('1 open comment') : t('{count} open comments', { count: row.openComments }), 'tp-badge'));
       if (page?.id === row.id) b.setAttribute('aria-current', 'true');
       return b;
     }) : [element('p', q ? t('No pages match.') : t('No pages yet.'), 'muted')]));
@@ -152,7 +152,7 @@ export async function renderPagesAdmin({ api, host, run, current, users }) {
     const name = select.selectedOptions[0]?.textContent || '';
     if (!confirm(t('Delete every page comment by {name} and remove their name from pages they wrote? Pages stay for the team.', { name }))) return;
     const receipt = await api(`/org/users/${select.value}/pages-delete`, { confirm: true });
-    status.textContent = t('Done: {comments} comments and {mentions} mentions deleted, {attributions} names removed.', receipt);
+    status.textContent = t('Done: {comments} and {mentions} deleted, {attributions} removed.', { comments: receipt.comments === 1 ? t('1 comment') : t('{n} comments', { n: receipt.comments }), mentions: receipt.mentions === 1 ? t('1 mention') : t('{n} mentions', { n: receipt.mentions }), attributions: receipt.attributions === 1 ? t('1 name') : t('{n} names', { n: receipt.attributions }) });
   }), 'danger');
   const actions = element('div', undefined, 'actions'); actions.append(download, erase);
   section.append(pick, actions, status);

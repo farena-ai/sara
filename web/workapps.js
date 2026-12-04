@@ -220,7 +220,8 @@ function loadExport() {
       a.download = name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      out.textContent = t('{n} rows in {name}. Nothing was sent anywhere.', { n: r.headers.get('x-rows') ?? '0', name });
+      const rows = r.headers.get('x-rows') ?? '0';
+      out.textContent = rows === '1' ? t('1 row in {name}. Nothing was sent anywhere.', { name }) : t('{n} rows in {name}. Nothing was sent anywhere.', { n: rows, name });
     } catch (e) {
       out.textContent = e.message;
     }

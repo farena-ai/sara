@@ -109,7 +109,7 @@ function returnLine(p) {
   if (p.status === 'returned') return t('Returned');
   if (!p.returnBy) return p.returnFrom === 'receipt' ? t('Final sale: no returns') : t('Return window unknown: check the store');
   if (p.daysLeft < 0) return t('Return window closed {day}', { day: dayText(p.returnBy) });
-  const left = p.daysLeft === 0 ? t('last day today') : t('{n} days left', { n: p.daysLeft });
+  const left = p.daysLeft === 0 ? t('last day today') : p.daysLeft === 1 ? t('1 day left') : t('{n} days left', { n: p.daysLeft });
   return `${t('Return by {day}', { day: dayText(p.returnBy) })} (${left}, ${FROM()[p.returnFrom] ?? ''})`;
 }
 

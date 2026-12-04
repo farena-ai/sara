@@ -219,7 +219,7 @@ export function dateCard(s, done = loadFacts) {
     }
     void done();
   };
-  const accept = btn(t('Remind me {n} days before', { n: s.daysBefore }), 'small ih-accept', () => void go(`/facts/suggestions/${s.id}/accept`));
+  const accept = btn(s.daysBefore === 1 ? t('Remind me 1 day before') : t('Remind me {n} days before', { n: s.daysBefore }), 'small ih-accept', () => void go(`/facts/suggestions/${s.id}/accept`));
   acts.append(accept, btn(t('Not now'), 'ghost small', () => void go(`/facts/suggestions/${s.id}/dismiss`)));
   li.append(acts);
   return li;

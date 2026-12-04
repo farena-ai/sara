@@ -2,7 +2,7 @@
 
 <!-- Generated from web/howto.json by node scripts/gen-guide.ts. Edit howto.json, not this file. -->
 
-Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 308 of
+Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 337 of
 them in one place. In the app, open the box and press **Show me** to see the control it talks about. New here? Start with
 [Start here](START_HERE.md); writing code with her? [For coders](FOR_CODERS.md).
 
@@ -127,6 +127,58 @@ them in one place. In the app, open the box and press **Show me** to see the con
 1. Open Create → Writing, give it a name and a word goal, and press Start.
 2. Write in the chapter; it saves on its own. Add chapters on the left.
 3. Ask her in chat to read a chapter and leave notes in the margin; export to Word or PDF under Goals and export.
+
+### Audio and video
+
+**How do I make a short vertical video?**
+
+1. Open Audio and video → Short video. Write what the clip shows and press Make the clip (it needs the GPU host).
+2. Under Finish a video, tick the clips, set where each starts and ends, and pick Vertical (9:16).
+3. Add captions, music from the Music tab or her voice-over, then press Make the video. It goes to the Library.
+
+**How do I turn a screen recording into a tutorial?**
+
+1. Open Audio and video → Tutorial and press Record the screen, or upload a recording.
+2. Play it, pause where a step starts and press Add a step here. Use Start here and End here to trim.
+3. Pick Docs or a store page and press Make the tutorial. She reads each step in her voice.
+
+**How do I make a song?**
+
+1. Connect a GPU host with ACE-Step or YuE in ComfyUI.
+2. Open Audio and video → Music, describe the mood, add lyrics if you like and press Make the song.
+3. Every track has a rights note. Split it into stems or cut a loop under Tracks.
+
+**How do I put my own voice in a video?**
+
+1. Open Audio and video → Voice and read the passage under Your voice.
+2. Tick the line that says it is your own voice, then press Record my voice. Delete my voice removes it.
+3. Under Say something or Dub a video, pick My voice. Nobody else's voice can be added.
+
+### Image studio
+
+**How do I make a picture in the Image studio?**
+
+1. Open Image studio → New picture and write what the picture shows.
+2. Pick a style, a character or a size if you like, then press Make it.
+3. It shows under Working on and in History; tick Side by side on two pictures there to compare them.
+
+**How do I add my own ComfyUI workflow?**
+
+1. In ComfyUI, export the workflow in API format.
+2. Open Image studio → Workflows and styles, paste it or choose the file, and press Add to the library.
+3. Press Check to see if a node or model is missing on your GPU host; Share downloads it without keys.
+
+**How do I keep a character looking the same?**
+
+1. Open Image studio → Characters, give them a name and describe the face and hair.
+2. Pick up to six reference pictures, or name their LoRA, and press Save the character.
+3. Pick the character on the New picture tab, or press Make a reference sheet.
+
+**How do I train a style on my own pictures?**
+
+1. Open Image studio → Train a style, name it and pick 5 to 40 of your own pictures.
+2. Tick both consent boxes and press Get it ready.
+3. Press Start training; when it is done it becomes a style you can pick.
 
 ### Planner → Reminders
 
@@ -329,6 +381,60 @@ them in one place. In the app, open the box and press **Show me** to see the con
 1. Turn on Ask me about what is still open under Gentle check-in.
 2. Pick the time.
 3. She asks once a day, only when something is still open.
+
+### Work desk
+
+**How do I get replies drafted in my voice?**
+
+1. Open Inbox and turn on Draft replies for me as mail comes in.
+2. Write a few words on how you write, then press Save.
+3. Edit a draft and press Send: it goes out only after you press Allow.
+
+**How do I compare products and watch a price?**
+
+1. Open Compare, name the table, list your columns and press Make the table.
+2. Add a row with its web address and press Read the page.
+3. Press Watch the price: she tells you when it drops. Buying stays your step.
+
+**How do I plan posts for my guild or project?**
+
+1. Open Social and add a place to post.
+2. Plan a run of posts and add a picture to each if you like.
+3. Press Ask to post, then Allow: it goes out at its time.
+
+**How do I answer questions from my project's docs?**
+
+1. Open Support and add a desk: pick the project and its Discord channels or support address.
+2. Try a question to see the answer.
+3. Questions not in the docs wait for you under Questions for you.
+
+### Runs and approvals
+
+**How do I approve her cards from my phone?**
+
+1. Open Runs and approvals on your phone, signed in.
+2. Under Waiting for you, press Approve or Decline on a card.
+3. Cards with a choice to make, computer use or spending wait for you on your computer.
+
+**How do I run my builds and tests overnight?**
+
+1. Open Overnight and press New overnight run.
+2. Write one command per line and press Make the run.
+3. In the morning, Morning report says what finished and what is next.
+
+### Home dashboard
+
+**How do I make a scene like Movie night?**
+
+1. Open Home dashboard and open New scene under Scenes.
+2. Name it, pick a device and what it should do, and add a change for each one.
+3. Press Save scene. Run changes the devices only after you press Allow.
+
+**How do I run a scene every evening by itself?**
+
+1. Under Routines, open New routine, pick a time or sunset and the scene.
+2. Press Save routine, then Put it in Home Assistant.
+3. Press Allow: Home Assistant then runs it, even when this server is off.
 
 ## Settings → Sara
 
@@ -839,6 +945,25 @@ them in one place. In the app, open the box and press **Show me** to see the con
 1. Remove a model you don't use from its row.
 2. Ollama deletes its files.
 
+### GPU (remote ComfyUI)
+
+**How do I connect my own PC's graphics card?**
+
+1. On that PC, start ComfyUI with --listen.
+2. Install Tailscale on it and on this server, so they reach each other privately.
+3. Type its address under GPU host address, for example http://alex-pc:8188, and press Save and test.
+
+**How do I keep the GPU free for my own work?**
+
+1. Lower GPU minutes a day or Minutes per job at most.
+2. Leave Wait while the GPU host is busy on.
+3. Press Save limits.
+
+**How do I stop a GPU job?**
+
+1. Find it under GPU queue (or in the jobs strip above the chat).
+2. Press Cancel. ComfyUI stops it too.
+
 ### A limit for each reply
 
 **How do I limit what a coding reply may use?**
@@ -862,6 +987,33 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Open Budgets on this page or Models & usage → Usage and costs → Budgets.
 2. Set a limit per job or per day.
+
+### When the internet drops
+
+**How does she keep talking when the internet drops?**
+
+1. Connect a GPU host and tick its model endpoint under GPU (remote ComfyUI).
+2. Turn on Switch to the GPU host's model when the internet drops.
+3. Press Check the internet now to see what she would use.
+
+**How do I keep private chats on my own computers?**
+
+1. Connect a GPU host and pick its provider and model on this page.
+2. Turn on Private conversations use the GPU host's model too, and press Save.
+3. A private conversation without its own model now talks on the GPU host, even when the internet works.
+
+### My tests
+
+**How do I test models with my own prompts?**
+
+1. Name a set, pick Writing or Pictures and press Make the set.
+2. Add your prompts, with words they must or must not use.
+3. Pick the models, press Start the run, rate the answers blind, then Reveal the models.
+
+**How do I see which model did best on my tests?**
+
+1. Finish a run: rate each answer with stars, then press Reveal the models.
+2. The scores below the sets add up the checks and your stars (your stars count double).
 
 ## Settings → Connections
 
@@ -1113,6 +1265,12 @@ them in one place. In the app, open the box and press **Show me** to see the con
 2. Press Fix this issue next to the issue.
 3. Her team fixes it in its own worktree and runs the tests until they pass.
 4. When the card says Ready for your OK, press Open the pull request (or Not now).
+
+**How do I review GitLab merge requests?**
+
+1. Under GitLab merge requests, paste your GitLab token (and your GitLab address if it is not gitlab.com).
+2. Press Save.
+3. Paste a merge request link in chat and ask Sara to review it.
 
 ### iPhone Shortcuts
 
@@ -1556,6 +1714,12 @@ them in one place. In the app, open the box and press **Show me** to see the con
 2. Press Add the check.
 3. You get a notice when it stops answering and when it is back.
 
+**How do I check a project before a release?**
+
+1. Pick the project, then under Before you release press Check now.
+2. It looks for secrets in the code and weak packages, and makes a bill of materials.
+3. Press Install it for me to add semgrep too (after your OK).
+
 ### Project defaults
 
 **How do I get a daily dev log of my projects?**
@@ -1640,6 +1804,33 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Yes, every command asks first by default.
 2. Change it in Tools and approvals.
+
+### Debugging and profiling
+
+**How do I let her debug a program with breakpoints?**
+
+1. Open the project and its Build tab.
+2. In Debugger, type the program (for example src/index.js) and one breakpoint per line, like src/cart.js:42.
+3. Press Start debugging: it runs to the first breakpoint and shows the stack and the variables.
+4. Step over, Step in, Step out or Continue; Stop ends it. In chat, ask her to debug it and she uses the same debugger.
+
+**How do I keep debugging and profiling from using the whole server?**
+
+1. Set the minutes a debug session may run and a profile run may take.
+2. Set CPU cores at most (2 by default). On Linux the run is pinned to those cores at a lower priority.
+3. A run that hits the limit is stopped and says so.
+
+**How do I try my phone app on a virtual phone?**
+
+1. Turn on Allow the phone emulator here and set its minutes and memory.
+2. Open the phone project's Build tab. Phone emulator says what is missing, if anything (the Android SDK or a virtual phone).
+3. Press Start the virtual phone, then Install the app on it after a build. It stops by itself at the time limit.
+
+**How do I run a notebook and turn it into an app?**
+
+1. On the project's Build tab, Notebooks and charts lists the project's notebooks. Install Jupyter there first if asked (after your OK).
+2. Pick one and press Run it. It stops at the minutes set here and uses at most the cores set here.
+3. Press Show the charts, or Turn into an app for a small Streamlit app made from it.
 
 ## Settings → Privacy & system
 

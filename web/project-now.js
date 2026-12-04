@@ -6,13 +6,13 @@ import { t } from './naming.js';
 /** Words for a result's basis label from the server ({ state, head, dirty, headFrom, headTo, changed, since }). */
 export function basisWords(label) {
   if (!label) return '';
-  if (label.state === 'current') return t('ran on {head} + {n} changed files, current', { head: String(label.head ?? '').slice(0, 7), n: label.dirty ?? 0 });
+  if (label.state === 'current') return (label.dirty ?? 0) === 1 ? t('ran on {head} + 1 changed file, current', { head: String(label.head ?? '').slice(0, 7) }) : t('ran on {head} + {n} changed files, current', { head: String(label.head ?? '').slice(0, 7), n: label.dirty ?? 0 });
   if (label.state !== 'stale') return t('basis unknown');
   const when = label.since ? t('stale since {time}', { time: new Date(label.since).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }) : t('stale');
   const parts = [];
   if (label.headFrom) parts.push(t('HEAD {from} → {to}', { from: label.headFrom.slice(0, 7), to: String(label.headTo ?? '').slice(0, 7) }));
   const changed = label.changed ?? [];
-  if (changed.length) parts.push(t('{n} files changed ({files})', { n: changed.length, files: changed.slice(0, 3).join(', ') + (changed.length > 3 ? ', …' : '') }));
+  if (changed.length) parts.push(changed.length === 1 ? t('1 file changed ({files})', { files: changed.slice(0, 3).join(', ') + (changed.length > 3 ? ', …' : '') }) : t('{n} files changed ({files})', { n: changed.length, files: changed.slice(0, 3).join(', ') + (changed.length > 3 ? ', …' : '') }));
   return parts.length ? `${when}: ${parts.join(', ')}` : when;
 }
 

@@ -13,7 +13,7 @@ const n = (v) => Number(v || 0).toLocaleString();
 export function timeWords(min) {
   if (min === 60) return t('an hour');
   if (min > 60 && min % 60 === 0) return t('{n} hours', { n: min / 60 });
-  return t('{n} minutes', { n: min });
+  return min === 1 ? t('1 minute') : t('{n} minutes', { n: min });
 }
 const dollars = (usd) => (usd ? t('at most ${usd}', { usd: String(usd) }) : t('no dollar cap'));
 
@@ -22,7 +22,7 @@ export function presetSummary(p) {
   const g = p.goals;
   const l = p.loops;
   return {
-    goal: t('A goal stops after {rounds} rounds or {time}: up to {tokens} tokens, {dollars}.', { rounds: g.rounds, time: timeWords(g.minutes), tokens: n(g.tokens), dollars: dollars(g.usd) }),
+    goal: g.rounds === 1 ? t('A goal stops after 1 round or {time}: up to {tokens} tokens, {dollars}.', { time: timeWords(g.minutes), tokens: n(g.tokens), dollars: dollars(g.usd) }) : t('A goal stops after {rounds} rounds or {time}: up to {tokens} tokens, {dollars}.', { rounds: g.rounds, time: timeWords(g.minutes), tokens: n(g.tokens), dollars: dollars(g.usd) }),
     repeats: t('Repeats: every {every} min at the most, {active} at once, up to {tokens} tokens a day, {dollars}.', { every: l.minEvery, active: l.maxActive, tokens: n(l.dailyTokens), dollars: dollars(l.dailyUsd) }),
   };
 }

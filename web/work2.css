@@ -1,0 +1,9 @@
+/* T212 J (W7–W12): the website, signing, courses, trip planning and Home dashboard parts. They use the
+   Work desk's classes (desk.css); only these few are their own. Theme tokens only. */
+.house-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s-3); }
+.house-num { width: 6em; }
+.w2-days { display: grid; gap: var(--s-2); }
+.w2-day h4 { margin: var(--s-1) 0; }
+.w2-done { text-decoration: line-through; color: var(--muted); }
+.w2-lesson { white-space: pre-wrap; overflow-wrap: anywhere; }
+.w2-signer { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--s-1); }

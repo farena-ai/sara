@@ -12,5 +12,5 @@ export const projectEase: Feature = {
   id: 'project-ease',
   task: 'T208',
   routes: lazyRoutes(['project-ease', 'asks'], () => import('../routes/project-ease.ts'), (m) => m.createProjectEaseRoutes),
-  tools: ['project_status', 'project_view', 'project_budget', 'project_site', 'project_feedback', 'project_share', 'project_share_make', 'project_report', 'project_report_send'],
+  tools: ['project_status', 'project_view', 'project_budget', 'project_site', 'project_feedback', 'project_share', 'project_share_make', 'project_report', 'project_report_send', 'project_blog', 'project_site_host'],
 };

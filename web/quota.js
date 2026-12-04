@@ -112,7 +112,7 @@ export function quotaView(data, now = Date.now(), locale = undefined) {
         const wk = m.used?.week ?? { replies: 0, tokens: 0 };
         if (m.used) {
           const replies = (n) => (n === 1 ? t('1 reply') : t('{n} replies', { n: fmt(n) }));
-          const tokens = (n) => t('{n} tokens', { n: fmt(n) });
+          const tokens = (n) => (n === 1 ? t('1 token') : t('{n} tokens', { n: fmt(n) }));
           lines.push(h5.tokens > 0 ? t('Used here in the last 5 hours: {replies}, {tokens}', { replies: replies(h5.replies), tokens: tokens(h5.tokens) }) : t('Used here in the last 5 hours: {replies}', { replies: replies(h5.replies) }));
           lines.push(wk.tokens > 0 ? t('This week: {replies}, {tokens}', { replies: replies(wk.replies), tokens: tokens(wk.tokens) }) : t('This week: {replies}', { replies: replies(wk.replies) }));
         }

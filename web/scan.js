@@ -163,7 +163,7 @@ function drawPages() {
     }),
   );
   $('#scan-save').disabled = !pages.length;
-  $('#scan-count').textContent = pages.length ? t('{n} pages', { n: pages.length }) : '';
+  $('#scan-count').textContent = pages.length ? (pages.length === 1 ? t('1 page') : t('{n} pages', { n: pages.length })) : '';
 }
 function turn(p) {
   p.turns = (p.turns + 1) % 4;
@@ -400,7 +400,7 @@ function suggestionRow(s, docId) {
   else if (s.status === 'pending') {
     const say = el('span', 'muted small', '');
     li.append(
-      btn(t('Remind me {n} days before', { n: s.daysBefore }), 'ghost small', async (e) => {
+      btn(s.daysBefore === 1 ? t('Remind me 1 day before') : t('Remind me {n} days before', { n: s.daysBefore }), 'ghost small', async (e) => {
         e.currentTarget.disabled = true;
         try {
           await api(`/facts/suggestions/${s.id}/accept`, { method: 'POST', body: {} });

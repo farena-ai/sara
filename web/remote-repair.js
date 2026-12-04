@@ -263,7 +263,7 @@ function planCard(p, name) {
 }
 function reportLine(p, name) {
   const n = (st) => p.steps.filter((s) => s.status === st).length;
-  const parts = [t('{done} of {all} steps done', { done: n('done'), all: p.steps.length })];
+  const parts = [p.steps.length === 1 ? t('{done} of 1 step done', { done: n('done') }) : t('{done} of {all} steps done', { done: n('done'), all: p.steps.length })];
   if (n('failed')) parts.push(t('{n} did not work', { n: n('failed') }));
   if (n('declined')) parts.push(t('{n} declined', { n: n('declined') }));
   if (n('skipped')) parts.push(t('{n} not run', { n: n('skipped') }));

@@ -108,7 +108,7 @@ export async function openShare(companion) {
   add('character', t('Her character: name, age, personality, how she talks'), t('Her name, age, personality, background, how she talks and her boundaries. Your name becomes “you” so it fits whoever adds her. Your own notes about the two of you and your hard limits stay here.'), true, { locked: true, size: sec.character.size });
   // PL2c (N15): ticked by default; with none set she simply uses the defaults on the other side too.
   add('dials', !sec.dials.count ? t('Her personality dials (she uses the defaults)') : sec.dials.count === 1 ? t('Her personality dials (1 set)') : t('Her personality dials ({n} set)', { n: sec.dials.count }), t('Her personality sliders (warmth, teasing and the rest) go as numbers, so she feels the same to someone else.'), true);
-  add('look', sec.look.custom ? t('Her look: {n} pictures', { n: sec.look.count }) : t('Her look: the default pictures (not shared)'), t('The pictures the app shows of her: her face, her expressions and the frames that make her blink and talk. Pictures she sent you are never included.'), sec.look.custom, { off: !sec.look.custom, size: sec.look.custom ? sec.look.size : '' });
+  add('look', sec.look.custom ? (sec.look.count === 1 ? t('Her look: 1 picture') : t('Her look: {n} pictures', { n: sec.look.count })) : t('Her look: the default pictures (not shared)'), t('The pictures the app shows of her: her face, her expressions and the frames that make her blink and talk. Pictures she sent you are never included.'), sec.look.custom, { off: !sec.look.custom, size: sec.look.custom ? sec.look.size : '' });
   const closetBox = el('div', 'pkp-sub');
   for (const l of sec.closet.looks.slice(0, 30)) {
     const c = check(l.adult ? t('{name} (adults only)', { name: l.name }) : l.name, '', false);
@@ -313,7 +313,7 @@ export function openCard(card, o = {}) {
   const strip = el('p', `pkp-strip small trust-${card.trust}`, card.origin === 'card' ? t('From a character card ({source}) · made by {creator} · not checked by the {brand} team', { source: card.source ?? '', creator: card.creator || t('someone') }) : `${TRUST[card.trust]?.() ?? card.trust} · ${t('Made by {author}', { author: card.author })} · ${RATING[card.rating]?.() ?? card.rating}`);
   const nodes = [strip, head];
   nodes.push(el('p', '', card.others.length ? t('She’ll be a new companion next to {names}. Nobody you have now changes.', { names: card.others.join(', ') }) : t('She’ll be a new companion. Nobody you have now changes.')));
-  if (card.adult) nodes.push(el('p', 'pkp-adult small', t('This pack has adult parts. {n} explicit lines of her character wait until you turn Adult mode on for her, adults-only looks are kept but not worn, and her intimacy works as Suggestive until then (Settings → You → Adult mode, in a web browser).', { n: card.adult.held })));
+  if (card.adult) nodes.push(el('p', 'pkp-adult small', card.adult.held === 1 ? t('This pack has adult parts. 1 explicit line of her character waits until you turn Adult mode on for her, adults-only looks are kept but not worn, and her intimacy works as Suggestive until then (Settings → You → Adult mode, in a web browser).') : t('This pack has adult parts. {n} explicit lines of her character wait until you turn Adult mode on for her, adults-only looks are kept but not worn, and her intimacy works as Suggestive until then (Settings → You → Adult mode, in a web browser).', { n: card.adult.held })));
   if (card.dials.length) {
     const d = el('details', 'pkp-fold');
     d.append(el('summary', '', t('Her personality')));
@@ -341,7 +341,7 @@ export function openCard(card, o = {}) {
   nodes.push(all);
   const facts = el('dl', 'pkp-facts');
   const fact = (k, v) => facts.append(el('dt', '', k), el('dd', '', v));
-  fact(t('Her look'), card.look.kind === 'full' ? t('{n} pictures, {rights}', { n: card.look.count, rights: card.look.rights }) : card.look.kind === 'portrait' ? t('A portrait, {rights}', { rights: card.look.rights }) : card.look.needsPictures ? t('Words only: Make her look builds it with your image key') : t('The default look'));
+  fact(t('Her look'), card.look.kind === 'full' ? (card.look.count === 1 ? t('1 picture, {rights}', { rights: card.look.rights }) : t('{n} pictures, {rights}', { n: card.look.count, rights: card.look.rights })) : card.look.kind === 'portrait' ? t('A portrait, {rights}', { rights: card.look.rights }) : card.look.needsPictures ? t('Words only: Make her look builds it with your image key') : t('The default look'));
   if (card.voice) fact(t('Her voice'), `${card.voice.words} · ${t('speed {n}', { n: card.voice.speed })}${card.voice.note ? ` · ${card.voice.note}` : ''}`);
   if (card.greeting) fact(t('Her hello'), `“${card.greeting.first}”`);
   nodes.push(facts);
@@ -399,7 +399,7 @@ export function openCard(card, o = {}) {
 
 /** After Add her: each ticked skill's review, then the routines she suggests, then links. */
 function followUps(r) {
-  const nodes = [el('p', '', r.held ? t('{name} is here. {n} explicit lines wait until you turn on Adult mode for her.', { name: r.name, n: r.held }) : t('{name} is here. Switch to her with ⇄ at the top of the sidebar.', { name: r.name }))];
+  const nodes = [el('p', '', r.held ? (r.held === 1 ? t('{name} is here. 1 explicit line waits until you turn on Adult mode for her.', { name: r.name }) : t('{name} is here. {n} explicit lines wait until you turn on Adult mode for her.', { name: r.name, n: r.held })) : t('{name} is here. Switch to her with ⇄ at the top of the sidebar.', { name: r.name }))];
   for (const f of r.followUps) {
     if (f.kind === 'skill' && f.missing) nodes.push(el('p', 'muted small', f.line));
     else if (f.kind === 'skill' && f.review) {
@@ -433,7 +433,8 @@ function followUps(r) {
 
 export function openUpdate(m, o = {}) {
   const picks = {};
-  const nodes = [el('p', 'muted small', m.summary.decide === 1 ? t('{p} changes picked, 1 to decide', { p: m.summary.picked }) : t('{p} changes picked, {d} to decide', { p: m.summary.picked, d: m.summary.decide }))];
+  const picked = m.summary.picked === 1 ? t('1 change picked') : t('{n} changes picked', { n: m.summary.picked });
+  const nodes = [el('p', 'muted small', m.summary.decide === 1 ? t('{picked}, 1 to decide', { picked }) : t('{picked}, {d} to decide', { picked, d: m.summary.decide }))];
   if (m.changes) nodes.push(el('p', '', t('What the author says: “{text}”', { text: m.changes })));
   const SECTIONS = [['rating', t('Her rating')], ['identity', t('Who she is')], ['personality', t('Her personality')], ['dials', t('Her dials')], ['look', t('Her look')], ['voice', t('Her voice')], ['skills', t('Skills')]];
   for (const [id, label] of SECTIONS) {

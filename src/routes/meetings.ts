@@ -102,7 +102,7 @@ export function createMeetingRoutes(ctx: RouteCtx): RouteHandler {
       throw new HttpError(404, 'Not found');
     }
     if (!c) {
-      if (method === 'GET') return send(res, 200, { meeting: m.get(id, Math.max(0, Number(q.get('since')) || 0)) });
+      if (method === 'GET') return send(res, 200, { meeting: m.get(id, Math.max(0, Number(q.get('since')) || 0)), canSend: m.canSend() });
       if (method === 'DELETE') return send(res, 200, { ok: await wrap(() => m.delete(id)) });
       throw new HttpError(405, 'Method not allowed');
     }
@@ -146,6 +146,34 @@ export function createMeetingRoutes(ctx: RouteCtx): RouteHandler {
     }
     if (c === 'drafts' && method === 'POST') {
       const body = await readJson(req).catch(() => ({}) as Record<string, unknown>);
+      // T212 W4: sending a follow-up is an approval card first (Save and Dismiss stay one press).
+      if (body.action === 'send') {
+        const mt = m.get(id);
+        const d = mt?.notes?.drafts?.[Number(parts[3])];
+        if (!mt || !d) throw new HttpError(404, 'Not found');
+        if (d.status !== 'waiting') throw new HttpError(409, 'This email is already handled.');
+        // No mailbox: a plain answer, no card; the draft stays waiting (owner rule: no false failures).
+        if (!m.canSend()) return send(res, 200, { noMailbox: true, meeting: mt });
+        const to = typeof body.to === 'string' && body.to.trim() ? body.to : d.to.join(', ');
+        const subject = typeof body.subject === 'string' && body.subject.trim() ? body.subject : d.subject;
+        const text = typeof body.body === 'string' && body.body.trim() ? body.body : d.body;
+        const { deskChat } = await import('../work/common.ts');
+        const conv = deskChat(app);
+        const before = new Set(app.approvals.pendingFor(conv));
+        try {
+          ctx.requestApproval(conv, 'meeting_followup_send', `SEND the follow-up of "${mt.title}"
+To: ${to}
+Subject: ${subject}
+
+${text.slice(0, 3000)}`, { meeting: id, to }, async () => {
+            const sent = await m.draft(id, Number(parts[3]), { action: 'send', to, subject, body: text });
+            return `Sent the follow-up "${sent.subject}" to ${sent.to.join(', ')}.`;
+          });
+        } catch (err) {
+          throw new HttpError(409, (err as Error).message);
+        }
+        return send(res, 200, { approvalId: app.approvals.pendingFor(conv).find((x) => !before.has(x)) ?? null, conversationId: conv, meeting: m.get(id) });
+      }
       const draft = await wrap(() => m.draft(id, Number(parts[3]), body));
       return send(res, 200, { draft, meeting: m.get(id) });
     }
@@ -158,7 +186,7 @@ export function createMeetingRoutes(ctx: RouteCtx): RouteHandler {
       if (c === 'join') return send(res, 200, { meeting: await wrap(() => m.join(id, body)) });
       if (c === 'end') return send(res, 200, { meeting: await wrap(() => m.end(id)) });
       if (c === 'notes') return send(res, 200, { meeting: await wrap(() => m.writeNotes(id)) });
-      return send(res, 200, { added: await wrap(() => m.addTodos(id, body.items)), meeting: m.get(id) });
+      return send(res, 200, { added: await wrap(() => m.addTodos(id, body.items, { board: body.board === true })), meeting: m.get(id) });
     }
     throw new HttpError(405, 'Method not allowed');
   };

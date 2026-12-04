@@ -420,7 +420,7 @@ export function initFindings() {
       const body = st.filter.conversationId ? { conversationId: st.filter.conversationId } : { workspace: st.filter.workspace };
       const r = await api('/findings/scan', { method: 'POST', body });
       st.filter.runId = 0;
-      $('#fnd-status-line').textContent = t('Checked {n} files.', { n: r.summary.files });
+      $('#fnd-status-line').textContent = r.summary.files === 1 ? t('Checked 1 file.') : t('Checked {n} files.', { n: r.summary.files });
     } catch (err) {
       $('#fnd-status-line').textContent = err.message;
     }
@@ -493,7 +493,7 @@ async function renderThreatModel() {
   }
   const m = r.summary;
   const head = el('div', 'fnd-tm-head');
-  const line = el('p', 'small muted', m ? t('Written {when} from {n} code files. Every threat quotes real lines; nothing was run.', { when: new Date(m.at).toLocaleString(locale()), n: m.files }) : t('No threat model for this project yet. It is written after a coding turn that changes files, or now.'));
+  const line = el('p', 'small muted', m ? (m.files === 1 ? t('Written {when} from 1 code file. Every threat quotes real lines; nothing was run.', { when: new Date(m.at).toLocaleString(locale()) }) : t('Written {when} from {n} code files. Every threat quotes real lines; nothing was run.', { when: new Date(m.at).toLocaleString(locale()), n: m.files })) : t('No threat model for this project yet. It is written after a coding turn that changes files, or now.'));
   const row = el('div', 'row fnd-actions');
   const scan = el('button', 'ghost', t('Check the whole project'));
   scan.type = 'button';
@@ -514,7 +514,7 @@ async function renderThreatModel() {
     const fx = el('button', '', t('Fix these'));
     fx.type = 'button';
     fx.addEventListener('click', async () => {
-      if (!confirm(t('Make one local fix branch for these {n} threats? The Coding model may only fix them: no new features, no refactors. Nothing is pushed; you choose Apply, Keep or Discard.', { n: turnIds.length }))) return;
+      if (!confirm(turnIds.length === 1 ? t('Make one local fix branch for this threat? The Coding model may only fix it: no new features, no refactors. Nothing is pushed; you choose Apply, Keep or Discard.') : t('Make one local fix branch for these {n} threats? The Coding model may only fix them: no new features, no refactors. Nothing is pushed; you choose Apply, Keep or Discard.', { n: turnIds.length }))) return;
       fx.disabled = true;
       try {
         await fixThese(turnIds, ws);
@@ -538,7 +538,7 @@ async function renderThreatModel() {
     surf.append(li);
   }
   if (!m.entries.length) surf.append(el('li', 'muted', t('No entry points found.')));
-  if (m.envReads) surf.append(el('li', 'muted', t('Environment variables read in {n} places (set by whoever runs the app; no threats from these).', { n: m.envReads })));
+  if (m.envReads) surf.append(el('li', 'muted', m.envReads === 1 ? t('Environment variables read in 1 place (set by whoever runs the app; no threats from these).') : t('Environment variables read in {n} places (set by whoever runs the app; no threats from these).', { n: m.envReads })));
   const bounds = el('ul', 'fnd-tm-list small');
   for (const b of m.boundaries) {
     const li = el('li');
@@ -936,7 +936,7 @@ async function renderReport(id) {
     h.append(glyph('target'), sevChip(b.severity), el('strong', 'fnd-title', b.by === 'probe' || b.by === 'script' ? b.title : (RULE[rule]?.[0] ?? (() => b.title))()), raw(el('span', 'muted small', `#${b.findingId}`)));
     c.append(h);
     const how = el('p', 'small muted');
-    how.textContent = b.by === 'default' ? t('Insecure default, found by code') : b.by === 'tests' ? t('The project tests, run twice') : `${(BREAK_KIND[b.kind] ?? (() => b.kind))()} · ${t('reproduced in a fresh copy')}${b.also ? ` · ${t('{n} more inputs broke it the same way', { n: b.also })}` : ''}`;
+    how.textContent = b.by === 'default' ? t('Insecure default, found by code') : b.by === 'tests' ? t('The project tests, run twice') : `${(BREAK_KIND[b.kind] ?? (() => b.kind))()} · ${t('reproduced in a fresh copy')}${b.also ? ` · ${b.also === 1 ? t('1 more input broke it the same way') : t('{n} more inputs broke it the same way', { n: b.also })}` : ''}`;
     c.append(how);
     if (b.input) c.append(reproBlock(b));
     else if (b.quote) c.append(raw(el('pre', 'fnd-quote', `${b.file ? `${b.file}:${b.line}  ` : ''}${b.quote}`)));
@@ -1041,7 +1041,7 @@ export function redteamGateSection(card) {
   box.append(head);
   if (card.mode === 'ask') box.append(el('p', 'small', t('Try to break it first? A red-team run in a throwaway copy takes a few minutes; nothing is pushed until you say so.')));
   else if (card.error) box.append(el('p', 'small fnd-fail', card.error));
-  else box.append(el('p', 'small', card.breaks ? t('The red-team run found {n} breaks ({serious} serious). Look at the report before shipping.', { n: card.breaks, serious: card.serious ?? 0 }) : t('The red-team run found nothing it could prove.')));
+  else box.append(el('p', 'small', card.breaks ? (card.breaks === 1 ? t('The red-team run found 1 break ({serious} serious). Look at the report before shipping.', { serious: card.serious ?? 0 }) : t('The red-team run found {n} breaks ({serious} serious). Look at the report before shipping.', { n: card.breaks, serious: card.serious ?? 0 })) : t('The red-team run found nothing it could prove.')));
   if (card.id) {
     const b = el('button', 'ghost small', t('Show the report'));
     b.type = 'button';

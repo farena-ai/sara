@@ -61,12 +61,22 @@
   <link rel="stylesheet" href="/intent.css">
   <link rel="stylesheet" href="/platform.css">
   <link rel="stylesheet" href="/create.css">
+  <link rel="stylesheet" href="/studio.css">
   <link rel="stylesheet" href="/day-flow.css">
   <link rel="stylesheet" href="/build-loop.css">
   <link rel="stylesheet" href="/project-ease.css">
   <link rel="stylesheet" href="/project-tabs.css">
   <link rel="stylesheet" href="/t209-polish.css">
   <link rel="stylesheet" href="/main-nav.css">
+  <link rel="stylesheet" href="/gpu.css">
+  <link rel="stylesheet" href="/dev-loop.css">
+  <link rel="stylesheet" href="/desk.css">
+  <link rel="stylesheet" href="/work2.css">
+  <link rel="stylesheet" href="/av-studio.css">
+  <link rel="stylesheet" href="/infra.css">
+  <link rel="stylesheet" href="/platform-plus.css">
+  <link rel="stylesheet" href="/langs.css">
+  <link rel="stylesheet" href="/visual.css">
   <link rel="stylesheet" href="/refresh.css">
   <link rel="stylesheet" href="/settings3.css">
   <script type="module" src="/app.js"></script>
@@ -307,15 +317,20 @@
           <div class="side-dest" data-dest="calendar"><button class="side-go" id="open-calendar" type="button" title="Calendar: everything coming up, by month, week and day (Alt+C)"><i class="ic" data-icon="calendar"></i><span>Calendar</span></button></div>
           <div class="side-dest" data-dest="board"><button class="side-go" id="open-board" type="button" title="Board: your to-dos as cards in columns, one board per project (Alt+K)"><i class="ic" data-icon="board"></i><span>Board</span></button></div>
           <div class="side-dest" data-dest="create"><button class="side-go" id="open-create" type="button" title="Create: creative projects, everything she made, overnight pictures, thinking boards and writing"><i class="ic" data-icon="sparkle"></i><span>Create</span></button></div>
+          <div class="side-dest" data-dest="av"><button class="side-go" id="open-av" type="button" title="Audio and video: short videos, tutorials, music, her voice and two-voice audio" data-owner-only><i class="ic" data-icon="video"></i><span>Audio and video</span></button></div>
+          <div class="side-dest" data-dest="images" data-owner-only><button class="side-go" id="open-images" type="button" data-owner-only title="Image studio: make and edit pictures, characters, your ComfyUI workflows and styles"><i class="ic" data-icon="image"></i><span>Image studio</span></button></div>
           <div class="side-dest" data-dest="projects"><button class="side-go" id="open-projects" type="button" title="Projects: every project you have, its page, and a new one"><i class="ic" data-icon="project"></i><span>Projects</span></button></div>
+          <div class="side-dest" data-dest="runs" data-owner-only><button class="side-go" id="open-runs" type="button" data-owner-only title="Runs and approvals: cards waiting for your OK, builds, overnight runs and the morning report"><i class="ic" data-icon="moon"></i><span>Runs and approvals</span></button></div>
           <div class="side-dest" data-dest="errands"><button class="side-go" id="open-errands" type="button" title="Errands: goals she takes care of from start to finish, and what she needs from you"><i class="ic" data-icon="todo"></i><span>Errands</span></button></div>
           <div class="side-dest" data-dest="goals"><button class="side-go" id="open-goals" type="button" title="Goals: bigger things you want done over days or weeks, with milestones, progress and a weekly summary"><i class="ic" data-icon="flag"></i><span>Goals</span></button></div>
           <div class="side-dest" data-dest="habits"><button class="side-go" id="open-habits" type="button" title="Habits: small things you do often, ticked off each day, with streaks"><i class="ic" data-icon="target"></i><span>Habits</span></button></div>
           <div class="side-dest" data-dest="trips"><button class="side-go" id="open-trips" type="button" title="Trips: bookings from your email as one timeline, flight alerts and packing lists"><i class="ic" data-icon="calendar"></i><span>Trips</span></button></div>
           <div class="side-dest" data-dest="money"><button class="side-go" id="open-money" type="button" title="Money: spending by category, budgets, bills, subscriptions and net worth from your bank exports (tracking only)"><i class="ic" data-icon="gauge"></i><span>Money</span></button></div>
           <div class="side-dest" data-dest="bizpack"><button class="side-go" id="open-bizpack" type="button" title="Business: clients, time, invoices and quotes, expenses, a page for each client and a bookkeeping export"><i class="ic" data-icon="job"></i><span>Business</span></button></div>
+          <div class="side-dest" data-dest="desk" data-owner-only><button class="side-go" id="open-desk" type="button" data-owner-only title="Work desk: inbox drafts, comparisons, spreadsheets, meeting agendas, social posts and support answers"><i class="ic" data-icon="job"></i><span>Work desk</span></button></div>
           <div class="side-dest" data-dest="health"><button class="side-go" id="open-health" type="button" title="Health: your private log of medicines, appointments, symptoms and readings"><i class="ic" data-icon="heart"></i><span>Health</span></button></div>
           <div class="side-dest" data-dest="family"><button class="side-go" id="open-family" type="button" title="Family: chores and allowance, grocery lists, kid-safe mode"><i class="ic" data-icon="group"></i><span>Family</span></button></div>
+          <div class="side-dest" data-dest="house" data-owner-only><button class="side-go" id="open-house" type="button" data-owner-only title="Home dashboard: who is home, lights, heating, locks, scenes and routines from Home Assistant"><i class="ic" data-icon="home"></i><span>Home dashboard</span></button></div>
           <div class="side-dest" data-dest="msgs" data-owner-only><button class="side-go" id="open-msgs" type="button" data-owner-only title="Messages: private chats with the owners of linked servers (Sara never reads them)"><i class="ic" data-icon="chat"></i><span>Messages</span><i id="msgs-dot" class="side-dot side-count" hidden></i></button></div>
           <div class="side-dest" data-dest="memory"><button class="side-go" id="open-memory" type="button" title="What she remembers (Alt+M)"><i class="ic" data-icon="memory"></i><span>Memory</span></button></div>
           <div class="side-dest" data-dest="library"><button class="side-go" id="open-library" type="button" title="Library: documents she keeps and knows (Alt+L)"><i class="ic" data-icon="library"></i><span>Library</span></button></div>
@@ -2059,6 +2074,332 @@
       <div class="cr-foot"></div>
     </form>
   </dialog>
+  <!-- T212 D (docs/IMAGE_STUDIO.md): the Image studio (web/studio.js; src/routes/imaging.ts) -->
+  <dialog id="images" aria-label="Image studio">
+    <form method="dialog" class="settings-body imgstudio">
+      <h2>Image studio</h2>
+      <p class="muted small">Make pictures, keep characters looking the same, run your ComfyUI workflows and train a style of your own. Drawing and training run on your GPU host only; the brand kit and app icons are on each project's Ship tab.</p>
+      <div id="is-gpu" class="is-gpu" hidden></div>
+      <div id="is-tabs" class="cr-tabs" role="tablist" aria-label="Image studio">
+        <button type="button" role="tab" id="is-tab-make" data-is-tab="make" aria-controls="is-make" aria-selected="true">New picture</button>
+        <button type="button" role="tab" id="is-tab-history" data-is-tab="history" aria-controls="is-history" aria-selected="false" tabindex="-1">History</button>
+        <button type="button" role="tab" id="is-tab-workflows" data-is-tab="workflows" aria-controls="is-workflows" aria-selected="false" tabindex="-1">Workflows and styles</button>
+        <button type="button" role="tab" id="is-tab-characters" data-is-tab="characters" aria-controls="is-characters" aria-selected="false" tabindex="-1">Characters</button>
+        <button type="button" role="tab" id="is-tab-train" data-is-tab="train" aria-controls="is-train" aria-selected="false" tabindex="-1">Train a style</button>
+        <button type="button" role="tab" id="is-tab-charts" data-is-tab="charts" aria-controls="is-charts" aria-selected="false" tabindex="-1">Charts</button>
+        <button type="button" role="tab" id="is-tab-print" data-is-tab="print" aria-controls="is-print" aria-selected="false" tabindex="-1">Print</button>
+        <button type="button" role="tab" id="is-tab-3d" data-is-tab="3d" aria-controls="is-3d" aria-selected="false" tabindex="-1">3D models</button>
+      </div>
+      <p id="is-status" class="muted small" role="status"></p>
+      <section id="is-make" role="tabpanel" aria-labelledby="is-tab-make">
+        <div class="is-form" data-nodirty>
+          <label class="is-row is-wide"><span>Words <button type="button" class="tip" data-tip="What the picture shows, the way you would ask her for one in chat. A style and a character add their own words.">?</button></span> <textarea id="is-prompt" rows="3" maxlength="2000" placeholder="Alex at a market stall at dawn, warm light" aria-label="What the picture shows"></textarea></label>
+          <label class="is-row"><span>Engine <button type="button" class="tip" data-tip="ComfyUI runs on your GPU host (free, styles, characters and workflows work). OpenAI uses your key and is paid per picture; it takes the words only.">?</button></span> <select id="is-engine" aria-label="Engine"><option value="comfyui">ComfyUI on my GPU host</option><option value="openai">OpenAI (paid, words only)</option></select></label>
+          <label class="is-row"><span>Style <button type="button" class="tip" data-tip="A saved look: extra words, words to avoid, a LoRA and a model. Make styles on the Workflows and styles tab, or train one.">?</button></span> <select id="is-style" aria-label="Style"><option value="">No style</option></select></label>
+          <label class="is-row"><span>Character <button type="button" class="tip" data-tip="Keeps a person looking the same from picture to picture, with their reference pictures (IP-Adapter), their LoRA or their description.">?</button></span> <select id="is-character" aria-label="Character"><option value="">No character</option></select></label>
+          <label class="is-row"><span>Size <button type="button" class="tip" data-tip="The shape of the picture: square, portrait (tall), landscape (wide) or wide (cinema).">?</button></span> <select id="is-size" aria-label="Size"><option value="square">Square</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="wide">Wide</option></select></label>
+          <label class="is-row"><span>How many <button type="button" class="tip" data-tip="One to four pictures from the same words, each with its own seed.">?</button></span> <input id="is-count" type="number" min="1" max="4" value="1" aria-label="How many"></label>
+          <label class="is-row"><span>Brand of <button type="button" class="tip" data-tip="A project whose brand kit (colours and feel) goes into the words when the kit is on for pictures. Set the kit on the project's Ship tab.">?</button></span> <select id="is-project" aria-label="Brand of project"><option value="">No project</option></select></label>
+          <label class="is-row" data-expert><span>Workflow <button type="button" class="tip" data-tip="Run one of your own image workflows from the library instead of the built-in one. Your words go into the node you marked as the prompt.">?</button></span> <select id="is-workflow" aria-label="Workflow"><option value="">Built-in</option></select></label>
+          <label class="is-row" data-expert><span>Model <button type="button" class="tip" data-tip="The checkpoint ComfyUI draws with, as it lists them. Empty: the first picture model it has. Kept for next time.">?</button></span> <select id="is-checkpoint" aria-label="Model"><option value="">The first one ComfyUI has</option></select></label>
+          <label class="is-row" data-expert><span>Seed <button type="button" class="tip" data-tip="The same seed with the same words and settings makes the same picture again. Empty: a new one each time.">?</button></span> <input id="is-seed" type="number" min="0" placeholder="New each time" aria-label="Seed"></label>
+        </div>
+        <p id="is-parent" class="muted small" hidden></p>
+        <p class="cr-acts"><button id="is-go" type="button">Make it</button></p>
+        <h3>Working on</h3>
+        <ul id="is-jobs" class="is-jobs"></ul>
+      </section>
+      <section id="is-history" role="tabpanel" aria-labelledby="is-tab-history" hidden>
+        <div class="add-row" data-nodirty>
+          <span><button type="button" class="tip" data-tip="Every picture the studio made, newest first. Tick two to see them side by side; More like this starts from the same words; Edit opens the picture editor (paint over, extend, upscale, remove the background).">?</button></span>
+          <input id="is-h-q" type="search" placeholder="Find words" aria-label="Find words in the pictures">
+        </div>
+        <div id="is-compare" class="is-compare" hidden></div>
+        <p id="is-h-count" class="muted small"></p>
+        <div id="is-h-list" class="cr-grid is-grid"></div>
+        <p><button id="is-h-more" type="button" class="ghost small" hidden>Show more</button></p>
+      </section>
+      <section id="is-workflows" role="tabpanel" aria-labelledby="is-tab-workflows" hidden>
+        <h3>Your workflows <button type="button" class="tip" data-tip="ComfyUI workflows saved in API format. Check finds missing nodes and models on your GPU host; Share downloads a file without keys or passwords in it.">?</button></h3>
+        <div id="is-w-list" class="is-list"></div>
+        <div class="is-form" data-nodirty>
+          <label class="is-row"><span>Name <button type="button" class="tip" data-tip="A short name for the workflow, as it shows in the list and in chat.">?</button></span> <input id="is-w-name" maxlength="80" placeholder="Watercolour portrait" aria-label="Workflow name"></label>
+          <label class="is-row"><span>Kind <button type="button" class="tip" data-tip="What it makes: pictures, clips, a trained style (LoRA) or something else. Image workflows can be picked on the New picture tab.">?</button></span> <select id="is-w-kind" aria-label="Kind"><option value="">Guess</option><option value="image">Pictures</option><option value="video">Clips</option><option value="train">Training</option><option value="other">Other</option></select></label>
+          <label class="is-row is-wide"><span>Workflow (API format) <button type="button" class="tip" data-tip="In ComfyUI: Workflow, Export (API). Paste the file here, or choose it, or a share file someone gave you.">?</button></span> <textarea id="is-w-json" rows="4" placeholder="Paste the API-format workflow here" aria-label="Workflow JSON"></textarea></label>
+          <p class="cr-acts"><button id="is-w-add" type="button" class="small">Add to the library</button> <label class="ghost small is-file">Choose a file <input id="is-w-file" type="file" accept=".json,application/json" hidden></label></p>
+          <label class="is-row"><span>From ComfyUI <button type="button" class="tip" data-tip="Workflows saved inside ComfyUI itself, read through its tool server when it is connected.">?</button></span> <select id="is-w-comfy" aria-label="Workflows saved in ComfyUI"><option value="">Pick one</option></select></label>
+        </div>
+        <h3>Styles <button type="button" class="tip" data-tip="A style is a preset: words added to yours, words to avoid, a LoRA with its strength and a model. Pick it on the New picture tab or ask her for a picture in that style.">?</button></h3>
+        <div id="is-s-list" class="is-list"></div>
+        <div class="is-form" data-nodirty>
+          <label class="is-row"><span>Name <button type="button" class="tip" data-tip="The style's name, for example Ink comic or Soft pastel.">?</button></span> <input id="is-s-name" maxlength="60" placeholder="Ink comic" aria-label="Style name"></label>
+          <label class="is-row is-wide"><span>Words <button type="button" class="tip" data-tip="Added after your own words every time, for example: bold ink lines, flat colours, halftone.">?</button></span> <input id="is-s-words" maxlength="600" placeholder="bold ink lines, flat colours" aria-label="Style words"></label>
+          <label class="is-row is-wide"><span>Avoid <button type="button" class="tip" data-tip="Words the picture should stay away from (the negative prompt), for example: photo, blurry.">?</button></span> <input id="is-s-neg" maxlength="400" placeholder="photo, blurry" aria-label="Words to avoid"></label>
+          <label class="is-row"><span>LoRA file <button type="button" class="tip" data-tip="A LoRA file on your GPU host, as ComfyUI lists it. Empty: none.">?</button></span> <input id="is-s-lora" maxlength="200" list="is-loras" placeholder="None" aria-label="LoRA file"></label>
+          <label class="is-row"><span>LoRA strength <button type="button" class="tip" data-tip="How strongly the LoRA pulls, from -2 to 2. 0.8 is a good start.">?</button></span> <input id="is-s-strength" type="number" min="-2" max="2" step="0.05" value="0.8" aria-label="LoRA strength"></label>
+          <label class="is-row" data-expert><span>Model <button type="button" class="tip" data-tip="A checkpoint this style always uses. Empty: the one picked on the New picture tab.">?</button></span> <input id="is-s-ckpt" maxlength="200" list="is-ckpts" placeholder="Any" aria-label="Style model"></label>
+          <datalist id="is-loras"></datalist><datalist id="is-ckpts"></datalist>
+          <p class="cr-acts"><button id="is-s-add" type="button" class="small">Save the style</button></p>
+        </div>
+      </section>
+      <section id="is-characters" role="tabpanel" aria-labelledby="is-tab-characters" hidden>
+        <p class="cr-acts"><button id="is-c-her" type="button" class="small">Add her as a character</button> <button type="button" class="tip" data-tip="Makes a character of her from her portrait, so pictures of her (and game art with her in it) keep her face.">?</button></p>
+        <div id="is-c-list" class="is-list"></div>
+        <h3>A new character</h3>
+        <div class="is-form" data-nodirty>
+          <label class="is-row"><span>Name <button type="button" class="tip" data-tip="Who it is, for example Alex or the knight from your game.">?</button></span> <input id="is-c-name" maxlength="60" placeholder="For example Alex" aria-label="Character name"></label>
+          <label class="is-row is-wide"><span>Looks <button type="button" class="tip" data-tip="What never changes: face, hair, build, age, colours. Added to the words of every picture with this character.">?</button></span> <input id="is-c-desc" maxlength="500" placeholder="short curly red hair, freckles, green eyes" aria-label="What the character looks like"></label>
+          <label class="is-row is-wide"><span>Outfit <button type="button" class="tip" data-tip="Their usual clothes. Leave empty if they change.">?</button></span> <input id="is-c-outfit" maxlength="300" placeholder="yellow raincoat" aria-label="Outfit"></label>
+          <label class="is-row"><span>Keep them the same with <button type="button" class="tip" data-tip="Reference pictures: IP-Adapter copies the face from them. LoRA: a LoRA trained on them. Words only: the description, on any engine.">?</button></span> <select id="is-c-method" aria-label="How to keep the character the same"><option value="reference">Reference pictures</option><option value="lora">A LoRA</option><option value="words">Words only</option></select></label>
+          <label class="is-row"><span>LoRA file <button type="button" class="tip" data-tip="With A LoRA: the LoRA file for this character, as ComfyUI lists it.">?</button></span> <input id="is-c-lora" maxlength="200" list="is-loras" aria-label="Character LoRA"></label>
+          <label class="is-row" data-expert><span>Likeness <button type="button" class="tip" data-tip="How strongly the reference pictures pull, from 0.1 to 1.5. Higher keeps the face closer but can copy the pose too.">?</button></span> <input id="is-c-weight" type="number" min="0.1" max="1.5" step="0.05" value="0.8" aria-label="Likeness"></label>
+        </div>
+        <h4>Reference pictures <button type="button" class="tip" data-tip="Up to six clear pictures of the face from the Library, or add new ones. A reference sheet made here is added too.">?</button></h4>
+        <div id="is-c-refs" class="is-pick"></div>
+        <p class="cr-acts"><label class="ghost small is-file">Add pictures <input id="is-c-upload" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden></label> <button id="is-c-add" type="button" class="small">Save the character</button></p>
+      </section>
+      <section id="is-train" role="tabpanel" aria-labelledby="is-tab-train" hidden>
+        <p class="muted small">A small LoRA trained on your own pictures, on your GPU host only. When it is done it becomes a style. ComfyUI saves it in its output folder (loras); move it to models/loras so it can be used.</p>
+        <div id="is-t-gpu" hidden></div>
+        <div id="is-t-list" class="is-list"></div>
+        <h3>Train a new style</h3>
+        <div class="is-form" data-nodirty>
+          <label class="is-row"><span>Name <button type="button" class="tip" data-tip="The style's name, for example My sketchbook.">?</button></span> <input id="is-t-name" maxlength="60" placeholder="My sketchbook" aria-label="Style name"></label>
+          <label class="is-row"><span>Trigger word <button type="button" class="tip" data-tip="A made-up word that calls the style up in the words. Empty: made from the name.">?</button></span> <input id="is-t-trigger" maxlength="24" placeholder="Made from the name" aria-label="Trigger word"></label>
+          <label class="is-row" data-expert><span>Steps <button type="button" class="tip" data-tip="How long it trains, 100 to 3000. 600 is a good start for 10 to 20 pictures; more can copy the pictures too closely.">?</button></span> <input id="is-t-steps" type="number" min="100" max="3000" step="50" value="600" aria-label="Steps"></label>
+          <label class="is-row" data-expert><span>Size (rank) <button type="button" class="tip" data-tip="How much the LoRA can hold: 4 or 8 for a simple look, 16 for most styles, 32 for detailed ones (a bigger file).">?</button></span> <select id="is-t-rank" aria-label="Size (rank)"><option>4</option><option>8</option><option selected>16</option><option>32</option></select></label>
+          <label class="is-row" data-expert><span>Training workflow <button type="button" class="tip" data-tip="Your own training workflow from the library instead of the built-in one (ComfyUI's training nodes).">?</button></span> <select id="is-t-workflow" aria-label="Training workflow"><option value="">Built-in</option></select></label>
+        </div>
+        <h4>Your own pictures <button type="button" class="tip" data-tip="Only Library pictures you added yourself are listed: not ones she made or edited, and not ones from Discord, Telegram, add-ons or room archives. Pick 5 to 40.">?</button></h4>
+        <p id="is-t-count" class="muted small"></p>
+        <div id="is-t-pics" class="is-pick"></div>
+        <fieldset class="is-consent">
+          <legend>Your consent</legend>
+          <label><input id="is-t-own" type="checkbox"> <span id="is-t-own-text">These are my own pictures: I took or made them myself.</span> <button type="button" class="tip" data-tip="Needed for every training. The words, the time and each picture's fingerprint are kept with the training; a picture changed later is not used.">?</button></label>
+          <label><input id="is-t-others" type="checkbox"> <span id="is-t-others-text">Nobody else can be recognised in them, or everyone who can has agreed.</span> <button type="button" class="tip" data-tip="Needed too: a style must not copy another person's face without their OK.">?</button></label>
+        </fieldset>
+        <p class="cr-acts"><button id="is-t-go" type="button">Get it ready</button></p>
+      </section>
+      <!-- T212 H (docs/VISUAL.md): charts and infographics (I9), print-ready PDFs (I12), 3D (I11); web/visual-studio.js -->
+      <section id="is-charts" role="tabpanel" aria-labelledby="is-tab-charts" hidden>
+        <p class="muted small">A chart or an infographic from your numbers, in a project's brand colours, fonts and logo. Made on this computer as a picture (SVG) and kept in the Library.</p>
+        <div class="is-form" data-nodirty>
+          <label class="is-row is-wide"><span>Title <button type="button" class="tip" data-tip="The headline over the chart, for example Sales by month.">?</button></span> <input id="vs-c-title" maxlength="90" placeholder="Sales by month" aria-label="Chart title"></label>
+          <label class="is-row is-wide"><span>Subtitle <button type="button" class="tip" data-tip="An optional second line under the title: the period, the place or what the numbers count.">?</button></span> <input id="vs-c-sub" maxlength="160" placeholder="January to June" aria-label="Subtitle"></label>
+          <label class="is-row"><span>Layout <button type="button" class="tip" data-tip="Chart: the chart alone. Infographic: a header band, number tiles, the chart, notes and the source.">?</button></span> <select id="vs-c-layout" aria-label="Layout"><option value="chart">Chart</option><option value="infographic">Infographic</option></select></label>
+          <label class="is-row"><span>Kind <button type="button" class="tip" data-tip="How the numbers are drawn. Best fit picks bars for a few values, lines for many and columns for several series.">?</button></span> <select id="vs-c-kind" aria-label="Chart kind"><option value="">Best fit</option><option value="bar">Bars</option><option value="column">Columns</option><option value="line">Line</option><option value="pie">Pie</option><option value="donut">Donut</option><option value="tiles">Number tiles</option></select></label>
+          <label class="is-row"><span>Size <button type="button" class="tip" data-tip="Square for posts, wide for slides and pages, story for phone stories, A4 for print.">?</button></span> <select id="vs-c-size" aria-label="Size"><option value="wide">Wide</option><option value="square">Square</option><option value="story">Story</option><option value="a4">A4 page</option></select></label>
+          <label class="is-row"><span>Brand of <button type="button" class="tip" data-tip="The project whose brand kit gives the colours, fonts and logo. Set the kit on the project's Ship tab. Without one the chart uses a plain look.">?</button></span> <select id="vs-c-project" aria-label="Brand of project"><option value="">No project</option></select></label>
+          <label class="is-row"><span>From the Library <button type="button" class="tip" data-tip="A CSV or Excel file in the Library. The first column is the label, number columns become the series. Or paste the numbers below.">?</button></span> <select id="vs-c-file" aria-label="Table from the Library"><option value="">Pasted numbers</option></select></label>
+          <label class="is-row is-wide"><span>Numbers <button type="button" class="tip" data-tip="Paste a table from a spreadsheet, CSV lines, or one label: value per line.">?</button></span> <textarea id="vs-c-data" rows="5" maxlength="20000" placeholder="Month, Sales&#10;Jan, 120&#10;Feb, 140" aria-label="Numbers"></textarea></label>
+          <label class="is-row"><span>Unit <button type="button" class="tip" data-tip="Shown with every number, for example %, kg or €.">?</button></span> <input id="vs-c-unit" maxlength="6" placeholder="%" aria-label="Unit"></label>
+          <label class="is-row is-wide"><span>Notes <button type="button" class="tip" data-tip="Infographic: up to five short points under the chart, one per line.">?</button></span> <textarea id="vs-c-notes" rows="2" maxlength="800" aria-label="Notes"></textarea></label>
+          <label class="is-row is-wide"><span>Source <button type="button" class="tip" data-tip="Where the numbers come from, printed small at the bottom.">?</button></span> <input id="vs-c-source" maxlength="160" aria-label="Source"></label>
+        </div>
+        <p class="cr-acts"><button id="vs-c-go" type="button">Make the chart</button></p>
+        <div id="vs-c-out" class="vs-out"></div>
+      </section>
+      <section id="is-print" role="tabpanel" aria-labelledby="is-tab-print" hidden>
+        <p class="muted small">Posters, cards and label sheets as a PDF a print shop takes: the right size, bleed past the cut, crop marks and a check that the picture is sharp enough (300 DPI).</p>
+        <div class="is-form" data-nodirty>
+          <label class="is-row"><span>Print size <button type="button" class="tip" data-tip="Posters, cards and label sheets with the sizes and bleed print shops expect. Label sheets match common Avery sheets.">?</button></span> <select id="vs-p-preset" aria-label="Print size"></select></label>
+          <label class="is-row"><span>Picture <button type="button" class="tip" data-tip="A picture from the Library. Optional: words on the brand colour work too.">?</button></span> <select id="vs-p-pic" aria-label="Picture"><option value="">No picture</option></select></label>
+          <label class="is-row"><span>Placement <button type="button" class="tip" data-tip="Fill covers the whole piece and runs past the cut (edges are trimmed). Fit shows the whole picture inside the safe area.">?</button></span> <select id="vs-p-place" aria-label="Placement"><option value="fill">Fill to the edge</option><option value="fit">Fit inside</option></select></label>
+          <label class="is-row"><span>Landscape <button type="button" class="tip" data-tip="Turns the piece on its side (wider than tall).">?</button></span> <input id="vs-p-land" type="checkbox" aria-label="Landscape"></label>
+          <label class="is-row is-wide"><span>Title <button type="button" class="tip" data-tip="Big words on the piece, kept inside the safe area away from the cut.">?</button></span> <input id="vs-p-title" maxlength="80" placeholder="Garden party" aria-label="Title"></label>
+          <label class="is-row is-wide"><span>More words <button type="button" class="tip" data-tip="Smaller lines under the title, one per line: the date, the place, a web address.">?</button></span> <textarea id="vs-p-lines" rows="2" maxlength="600" aria-label="More words"></textarea></label>
+          <label class="is-row"><span>Words at <button type="button" class="tip" data-tip="Where the words sit on the piece.">?</button></span> <select id="vs-p-at" aria-label="Words at"><option value="bottom">Bottom</option><option value="middle">Middle</option><option value="top">Top</option></select></label>
+          <label class="is-row"><span>Brand of <button type="button" class="tip" data-tip="The project whose brand colours are used for the background and the title.">?</button></span> <select id="vs-p-project" aria-label="Brand of project"><option value="">No project</option></select></label>
+          <label class="is-row"><span>Crop marks <button type="button" class="tip" data-tip="Thin lines outside the bleed that show the printer where to cut. Label sheets never have them.">?</button></span> <input id="vs-p-marks" type="checkbox" checked aria-label="Crop marks"></label>
+          <label class="is-row" data-expert><span>Labels on the sheet <button type="button" class="tip" data-tip="Label sheets: how many labels to fill. Empty: all of them.">?</button></span> <input id="vs-p-count" type="number" min="1" max="80" placeholder="All" aria-label="Labels on the sheet"></label>
+        </div>
+        <p id="vs-p-check" class="small" role="status"></p>
+        <p class="cr-acts"><button id="vs-p-go" type="button">Make the PDF</button></p>
+        <div id="vs-p-out" class="vs-out"></div>
+      </section>
+      <section id="is-3d" role="tabpanel" aria-labelledby="is-tab-3d" hidden>
+        <p id="vs-3-state" class="muted small" role="status"></p>
+        <h3>In Blender <button type="button" class="tip" data-tip="Blender runs here in the background on at most two processor cores, with a time limit. Models (.glb, .blend) and pictures go to the Library.">?</button></h3>
+        <div class="is-form" data-nodirty>
+          <label class="is-row"><span>Make <button type="button" class="tip" data-tip="A ready prop for games, pictures of a 3D file around it, or a studio product shot of a 3D file.">?</button></span> <select id="vs-3-kind" aria-label="What to make"><option value="model">A ready prop</option><option value="render">Pictures around a 3D file</option><option value="product">A product shot</option></select></label>
+          <label class="is-row"><span>Prop <button type="button" class="tip" data-tip="Simple low-poly props made of plain shapes. Ask her in chat for your own shapes and colours.">?</button></span> <select id="vs-3-prop" aria-label="Prop"></select></label>
+          <label class="is-row"><span>3D file <button type="button" class="tip" data-tip="A model in the Library: .glb, .gltf, .obj, .fbx or .stl.">?</button></span> <select id="vs-3-file" aria-label="3D file"><option value="">Pick one</option></select></label>
+          <label class="is-row"><span>Pictures <button type="button" class="tip" data-tip="How many pictures from around it, 1 to 8. Each one takes time.">?</button></span> <input id="vs-3-angles" type="number" min="1" max="8" value="3" aria-label="How many pictures"></label>
+          <label class="is-row" data-expert><span>Picture size <button type="button" class="tip" data-tip="Square pictures from 256 to 2048 pixels. Bigger takes much longer on the processor.">?</button></span> <input id="vs-3-size" type="number" min="256" max="2048" step="64" value="1024" aria-label="Picture size"></label>
+          <label class="is-row"><span>Backdrop <button type="button" class="tip" data-tip="The colour of the studio floor and wall. Empty: the project's brand colour or light grey.">?</button></span> <input id="vs-3-back" type="color" value="#e9ecef" aria-label="Backdrop colour"></label>
+          <label class="is-row"><span>See-through <button type="button" class="tip" data-tip="No backdrop: the pictures have a transparent background, ready for a page or a store listing.">?</button></span> <input id="vs-3-clear" type="checkbox" aria-label="Transparent background"></label>
+          <label class="is-row"><span>Brand of <button type="button" class="tip" data-tip="A project: its brand colour for the backdrop, and the files also go to its assets/3d folder.">?</button></span> <select id="vs-3-project" aria-label="Brand of project"><option value="">No project</option></select></label>
+          <label class="is-row" data-expert><span>Time limit (minutes) <button type="button" class="tip" data-tip="Blender is stopped after this many minutes, so a big render never runs away. 1 to 30.">?</button></span> <input id="vs-3-minutes" type="number" min="1" max="30" value="5" aria-label="Time limit in minutes"></label>
+        </div>
+        <p class="cr-acts"><button id="vs-3-go" type="button">Make it in Blender</button> <button id="vs-3-live" type="button" class="ghost small">Send to the open Blender</button></p>
+        <h3>Picture to 3D <button type="button" class="tip" data-tip="A picture of one object, ideally on a plain background, becomes a 3D model (.glb) for games. Runs on your GPU host only.">?</button></h3>
+        <div id="vs-3-gpu" hidden></div>
+        <div class="is-form" data-nodirty>
+          <label class="is-row"><span>Picture <button type="button" class="tip" data-tip="A Library picture of the object. One object, seen from the front or a little from above, works best.">?</button></span> <select id="vs-3-pic" aria-label="Picture"><option value="">Pick one</option></select></label>
+          <label class="is-row" data-expert><span>Workflow <button type="button" class="tip" data-tip="Your own image to 3D workflow from the library instead of the built-in Hunyuan3D 2 one. It needs a Load Image node and must save a 3D file.">?</button></span> <select id="vs-3-wf" aria-label="Workflow"><option value="">Built-in</option></select></label>
+        </div>
+        <p class="cr-acts"><button id="vs-3-to3d" type="button">Make the 3D model</button></p>
+        <h3>Working on</h3>
+        <ul id="vs-3-jobs" class="is-jobs"></ul>
+      </section>
+      <div class="is-foot"></div>
+    </form>
+  </dialog>
+  <!-- T212 E (docs/AUDIO_VIDEO.md): Audio and video (web/av-studio.js). Short videos, tutorials, music, voice, two voices. -->
+  <dialog id="av" aria-label="Audio and video">
+    <form method="dialog" class="settings-body av">
+      <h2>Audio and video</h2>
+      <p class="muted small">Short videos, tutorials from screen recordings, music, her voice and two-voice audio. Clips, songs and cloned voices run on your GPU host. Cutting and mixing runs here, on at most two processor cores.</p>
+      <div id="av-tabs" class="cr-tabs" role="tablist" aria-label="Audio and video">
+        <button type="button" role="tab" id="av-tab-video" data-av-tab="video" aria-controls="av-video" aria-selected="true">Short video</button>
+        <button type="button" role="tab" id="av-tab-tutorial" data-av-tab="tutorial" aria-controls="av-tutorial" aria-selected="false" tabindex="-1">Tutorial</button>
+        <button type="button" role="tab" id="av-tab-music" data-av-tab="music" aria-controls="av-music" aria-selected="false" tabindex="-1">Music</button>
+        <button type="button" role="tab" id="av-tab-voice" data-av-tab="voice" aria-controls="av-voice" aria-selected="false" tabindex="-1">Voice</button>
+        <button type="button" role="tab" id="av-tab-talk" data-av-tab="talk" aria-controls="av-talk" aria-selected="false" tabindex="-1">Two voices</button>
+      </div>
+      <p id="av-status" class="muted small" role="status"></p>
+      <p id="av-noffmpeg" class="small av-warn" hidden>FFmpeg is not installed on this server, so cutting, captions and mixing are off. Install it in Settings → Programs.</p>
+      <section id="av-video" role="tabpanel" aria-labelledby="av-tab-video">
+        <div class="av-card" data-nodirty>
+          <h3>Make a clip <button type="button" class="tip" data-tip="A short clip from words, made on your GPU host with the video models installed there. It waits its turn in the GPU queue and is saved to the Library.">?</button></h3>
+          <div id="av-clip-gpu" hidden></div>
+          <div class="av-row">
+            <input id="av-clip-prompt" maxlength="1200" placeholder="What the clip shows: subject, motion, camera" aria-label="What the clip shows">
+            <select id="av-clip-seconds" aria-label="Clip length"><option value="2">2 seconds</option><option value="3" selected>3 seconds</option><option value="5">5 seconds</option></select>
+            <button id="av-clip-go" type="button" class="small">Make the clip</button>
+          </div>
+        </div>
+        <div class="av-card" data-nodirty>
+          <h3>Finish a video <button type="button" class="tip" data-tip="Pick clips in order, set where each starts and ends, then the format, captions, music and her voice-over. One MP4 goes to the Library, with the captions as an .srt file.">?</button></h3>
+          <div id="av-e-parts" class="av-parts"></div>
+          <div class="av-grid">
+            <label>Format <button type="button" class="tip" data-tip="Vertical 9:16 is for Shorts, Reels and TikTok. Square is 1:1. Wide is 16:9. Original keeps the clip's own size.">?</button>
+              <select id="av-e-format"><option value="vertical">Vertical (9:16)</option><option value="square">Square (1:1)</option><option value="wide">Wide (16:9)</option><option value="original">Original size</option></select></label>
+            <label>Framing <button type="button" class="tip" data-tip="Fill crops the edges so the picture fills the frame. Show all keeps the whole picture with black bars.">?</button>
+              <select id="av-e-fit"><option value="crop">Fill the frame</option><option value="fit">Show all</option></select></label>
+            <label>Captions <button type="button" class="tip" data-tip="From the words heard uses her hearing on the clip's sound (or the voice-over). Your words spreads your text over the video.">?</button>
+              <select id="av-e-captions"><option value="none">None</option><option value="auto" selected>From the words heard</option><option value="text">Your words</option></select></label>
+            <label>Music <button type="button" class="tip" data-tip="A sound file from the Library, for example a song from the Music tab. It plays under the voice and fades out at the end.">?</button>
+              <select id="av-e-music"><option value="">No music</option></select></label>
+            <label>Music volume <button type="button" class="tip" data-tip="How loud the music is. Under a voice-over it is kept low on its own.">?</button>
+              <input id="av-e-volume" type="range" min="0.05" max="1" step="0.05" value="0.6"></label>
+            <label class="row"><input id="av-e-sound" type="checkbox" checked> Keep the clip's own sound <button type="button" class="tip" data-tip="With one clip that has sound, its sound stays (quieter under a voice-over). Joined clips use music and voice only.">?</button></label>
+          </div>
+          <label id="av-e-captext-row" hidden>Caption words <button type="button" class="tip" data-tip="Your words are spread evenly over the length of the video, one line after another.">?</button> <textarea id="av-e-captext" rows="2" maxlength="3000"></textarea></label>
+          <label>Her voice-over <button type="button" class="tip" data-tip="What she says over the video, in her own voice (Settings → Voice). Leave it empty for none.">?</button> <textarea id="av-e-voiceover" rows="2" maxlength="3000"></textarea></label>
+          <div class="av-row">
+            <input id="av-e-title" maxlength="80" placeholder="Title" aria-label="Title">
+            <button id="av-e-go" type="button" class="small">Make the video</button>
+          </div>
+        </div>
+      </section>
+      <section id="av-tutorial" role="tabpanel" aria-labelledby="av-tab-tutorial" hidden>
+        <div class="av-card" data-nodirty>
+          <h3>The recording <button type="button" class="tip" data-tip="Record your screen here (the browser asks which window), or upload a recording. It is kept in the Library.">?</button></h3>
+          <div class="av-row">
+            <button id="av-t-rec" type="button" class="small">Record the screen</button>
+            <button id="av-t-stop" type="button" class="small" hidden>Stop and keep it</button>
+            <label class="av-file">Upload a recording <input id="av-t-file" type="file" accept="video/mp4,video/webm"></label>
+          </div>
+          <label>Recording <select id="av-t-pick"></select></label>
+          <video id="av-t-preview" class="av-preview" controls preload="metadata" hidden></video>
+        </div>
+        <div class="av-card" data-nodirty>
+          <h3>Steps <button type="button" class="tip" data-tip="Each step is a caption at its time, read in her voice. Play the recording, pause where a step starts and press Add a step here. Without steps, the captions come from the words heard.">?</button></h3>
+          <div id="av-t-steps" class="av-steps"></div>
+          <div class="av-row">
+            <button id="av-t-add" type="button" class="ghost small">Add a step here</button>
+            <button id="av-t-start" type="button" class="ghost small">Start here</button>
+            <button id="av-t-end" type="button" class="ghost small">End here</button>
+            <span id="av-t-trim" class="muted small"></span>
+          </div>
+          <div class="av-grid">
+            <label>Export for <button type="button" class="tip" data-tip="Docs is wide (16:9) at full length. Store pages are 30 seconds at most, as a phone video (9:16) or wide (16:9).">?</button>
+              <select id="av-t-export"><option value="docs">Docs (16:9)</option><option value="store-phone">Store page, phone (9:16)</option><option value="store-wide">Store page, wide (16:9)</option></select></label>
+            <label class="row"><input id="av-t-voice" type="checkbox" checked> Her voice reads each step <button type="button" class="tip" data-tip="She reads every step at its time, in her own voice.">?</button></label>
+            <label class="row"><input id="av-t-sound" type="checkbox"> Keep the recording's sound <button type="button" class="tip" data-tip="Off by default, since screen recordings often pick up noise. Under her voice it is kept low.">?</button></label>
+          </div>
+          <div class="av-row">
+            <input id="av-t-title" maxlength="80" placeholder="Title" aria-label="Title">
+            <button id="av-t-go" type="button" class="small">Make the tutorial</button>
+          </div>
+        </div>
+      </section>
+      <section id="av-music" role="tabpanel" aria-labelledby="av-tab-music" hidden>
+        <div id="av-m-gpu" hidden></div>
+        <div class="av-card" data-nodirty>
+          <h3>A new song <button type="button" class="tip" data-tip="Made on your GPU host with ACE-Step or YuE from a mood and, if you like, lyrics. Every track gets a rights note that says how it was made and how you may use it.">?</button></h3>
+          <p id="av-m-engines" class="muted small"></p>
+          <input id="av-m-mood" maxlength="400" placeholder="Mood and style, for example calm lo-fi piano, rainy night" aria-label="Mood and style">
+          <label>Lyrics <button type="button" class="tip" data-tip="Optional. Mark parts with [verse] and [chorus]. Leave it empty for an instrumental.">?</button> <textarea id="av-m-lyrics" rows="4" maxlength="4000"></textarea></label>
+          <div class="av-row">
+            <select id="av-m-seconds" aria-label="Length"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select>
+            <select id="av-m-engine" aria-label="Engine"><option value="">Automatic</option></select>
+            <input id="av-m-title" maxlength="80" placeholder="Title" aria-label="Title">
+            <button id="av-m-go" type="button" class="small">Make the song</button>
+          </div>
+        </div>
+        <h3>Tracks</h3>
+        <div id="av-m-tracks" class="av-list"></div>
+      </section>
+      <section id="av-voice" role="tabpanel" aria-labelledby="av-tab-voice" hidden>
+        <div id="av-v-gpu" hidden></div>
+        <div class="av-card" data-nodirty>
+          <h3>Her voice <button type="button" class="tip" data-tip="Videos, tutorials and two-voice audio use the one voice she already has (Settings → Voice), the same as her calls. Her voice sample lets the GPU host speak other languages in that same voice.">?</button></h3>
+          <p id="av-v-her" class="small"></p>
+          <button id="av-v-her-go" type="button" class="small">Make her voice sample</button>
+        </div>
+        <div class="av-card" data-nodirty>
+          <h3>Your voice <button type="button" class="tip" data-tip="Only your own voice, only with your consent. It is used for your own videos and audio here, nowhere else, and you can delete it at any time. Nobody else's voice can be added.">?</button></h3>
+          <p id="av-v-owner" class="small"></p>
+          <p class="small">Read this aloud:</p>
+          <blockquote id="av-v-passage" class="av-passage"></blockquote>
+          <label class="row"><input id="av-v-consent" type="checkbox"> This recording is my own voice. I agree that it is used to speak in my own videos and audio made here, and nowhere else. I can delete it at any time.</label>
+          <div class="av-row">
+            <button id="av-v-rec" type="button" class="small">Record my voice</button>
+            <button id="av-v-rec-stop" type="button" class="small" hidden>Stop and keep it</button>
+            <label class="av-file">Upload a recording <input id="av-v-file" type="file" accept="audio/*"></label>
+            <button id="av-v-forget" type="button" class="ghost small" hidden>Delete my voice</button>
+          </div>
+        </div>
+        <div class="av-card" data-nodirty>
+          <h3>Say something <button type="button" class="tip" data-tip="A line spoken on your GPU host in her voice or yours, in any of the six app languages. It is saved to the Library.">?</button></h3>
+          <textarea id="av-v-text" rows="2" maxlength="2000" aria-label="What to say"></textarea>
+          <div class="av-row">
+            <select id="av-v-slot" aria-label="Whose voice"><option value="her">Her voice</option><option value="owner">My voice</option></select>
+            <select id="av-v-lang" aria-label="Language"></select>
+            <button id="av-v-say" type="button" class="small">Speak it</button>
+          </div>
+        </div>
+        <div class="av-card" data-nodirty>
+          <h3>Dub a video <button type="button" class="tip" data-tip="She hears the words of a Library video, translates them, speaks them in the chosen voice on your GPU host, and puts the new sound in. The original stays quietly underneath. One new video per language.">?</button></h3>
+          <label>Video <select id="av-d-video"></select></label>
+          <div id="av-d-langs" class="av-langs"></div>
+          <div class="av-row">
+            <select id="av-d-slot" aria-label="Whose voice"><option value="her">Her voice</option><option value="owner">My voice</option></select>
+            <button id="av-d-go" type="button" class="small">Dub it</button>
+          </div>
+        </div>
+      </section>
+      <section id="av-talk" role="tabpanel" aria-labelledby="av-tab-talk" hidden>
+        <div class="av-card" data-nodirty>
+          <h3>Two-voice audio <button type="button" class="tip" data-tip="She and a co-host talk it through, like a short podcast. From Library documents, this week's morning briefings, the latest briefing or your text. It goes to the Library under Briefings, with the script.">?</button></h3>
+          <label>From <select id="av-p-source"><option value="docs">Library documents</option><option value="week">This week's briefings</option><option value="briefing">The latest briefing</option><option value="text">My text</option></select></label>
+          <div id="av-p-docs" class="av-docs"></div>
+          <label id="av-p-text-row" hidden>Text <textarea id="av-p-text" rows="4" maxlength="24000"></textarea></label>
+          <div class="av-row">
+            <button type="button" class="tip" data-tip="About how long the talk runs, and the title it is kept under in the Library. Without a title, the name of the source is used.">?</button>
+            <select id="av-p-minutes" aria-label="Length"><option value="2">About 2 minutes</option><option value="5" selected>About 5 minutes</option><option value="10">About 10 minutes</option></select>
+            <input id="av-p-title" maxlength="80" placeholder="Title" aria-label="Title">
+            <button id="av-p-go" type="button" class="small">Make it</button>
+          </div>
+        </div>
+      </section>
+      <h3>Jobs</h3>
+      <div id="av-jobs" class="av-list"></div>
+      <div class="av-foot"></div>
+    </form>
+  </dialog>
   <!-- S6 (docs/TRAVEL.md): Trips (bookings from email as one timeline, flight alerts, packing lists) -->
   <dialog id="trips" aria-label="Trips">
     <form method="dialog" class="settings-body trips">
@@ -2066,6 +2407,7 @@
       <p class="muted small">Bookings she finds in your email (flights, hotels, rental cars, trains, event tickets) become one timeline per trip, with times in each place’s time zone. She reminds you to check in, says when to leave for the airport and tells you about delays, gate changes and cancellations. She never books, changes or pays for anything.</p>
       <p id="tp-status" class="muted small" role="status"></p>
       <div id="tp-list" class="tp-list"></div>
+      <div id="tp-plans"></div>
       <h3>Flight status <button type="button" class="tip" data-tip="Flight status comes from a source you turn on, so it starts off. Check-in and leave-by reminders work without one.">?</button></h3>
       <div class="tp-set" data-nodirty data-noauto>
         <div class="tp-row"><button type="button" class="tip" data-tip="OpenSky: free, no key, position only (in the air or landed). AirLabs: gates and delays with your own free key from airlabs.co. She checks flights leaving within 36 hours.">?</button><span>Source</span> <select id="tp-provider" aria-label="Flight status source"><option value="off">Off</option><option value="opensky">OpenSky Network (free, no key, position only)</option><option value="airlabs">AirLabs (your own free key)</option></select></div>
@@ -2075,6 +2417,69 @@
         <label class="tp-check"><input id="tp-checkin" type="checkbox"> Check-in reminder 24 hours before <button type="button" class="tip" data-tip="A reminder when check-in opens, 24 hours before each flight, with a link to the airline.">?</button></label>
         <label class="tp-check"><input id="tp-leaveby" type="checkbox"> When to leave for the airport <button type="button" class="tip" data-tip="Uses your leave-by home and travel mode (Settings, Leave-by reminders) so you get to the airport 2 hours before a flight, 3 for international.">?</button></label>
       </div>
+    </form>
+  </dialog>
+  <!-- T212 F (docs/WORK_DESK.md): the Work desk (web/desk.js) -->
+  <dialog id="desk" aria-label="Work desk">
+    <form method="dialog" class="settings-body desk">
+      <h2>Work desk</h2>
+      <p class="muted small">Help with the everyday work: replies drafted in your voice, comparisons, spreadsheets, meeting agendas, social posts and support answers. Anything that goes out as you waits for your OK. Buying always stays your step.</p>
+      <div class="desk-tabs" role="group" aria-label="Work desk parts">
+        <button type="button" class="desk-tab ghost small" data-tab="inbox">Inbox</button>
+        <button type="button" class="desk-tab ghost small" data-tab="compare">Compare</button>
+        <button type="button" class="desk-tab ghost small" data-tab="sheets">Sheets</button>
+        <button type="button" class="desk-tab ghost small" data-tab="meetings">Meetings</button>
+        <button type="button" class="desk-tab ghost small" data-tab="social">Social</button>
+        <button type="button" class="desk-tab ghost small" data-tab="support">Support</button>
+      </div>
+      <div id="desk-body" class="desk-body" data-nodirty data-noauto></div>
+    </form>
+  </dialog>
+  <!-- T212 K (docs/OVERNIGHT.md, docs/PHONE.md "Runs and approvals", web/runhub.js): cards to approve, builds, overnight runs and the morning report. Made for a phone too. -->
+  <dialog id="runs" aria-label="Runs and approvals">
+    <form method="dialog" class="settings-body runs">
+      <h2>Runs and approvals</h2>
+      <p class="muted small">What waits for your OK, what is building, the overnight runs and the morning report. Open it on your phone, signed in, to approve a plain card from anywhere. Cards with a choice to make, computer use or spending are answered on your computer.</p>
+      <div class="rh-tabs" role="tablist" aria-label="Runs and approvals parts">
+        <button type="button" class="rh-tab ghost small" role="tab" data-tab="wait">Waiting for you</button>
+        <button type="button" class="rh-tab ghost small" role="tab" data-tab="builds">Builds</button>
+        <button type="button" class="rh-tab ghost small" role="tab" data-tab="night">Overnight</button>
+        <button type="button" class="rh-tab ghost small" role="tab" data-tab="report">Morning report</button>
+      </div>
+      <p id="rh-status" class="muted small" role="status"></p>
+      <div id="rh-wait" class="rh-panel" role="tabpanel" data-tab="wait"></div>
+      <div id="rh-builds" class="rh-panel" role="tabpanel" data-tab="builds" hidden></div>
+      <div id="rh-night" class="rh-panel" role="tabpanel" data-tab="night" hidden>
+        <div id="rh-runs" class="rh-list"></div>
+        <details class="rh-new" data-nodirty data-noauto>
+          <summary>New overnight run</summary>
+          <label>Name <button type="button" class="tip" data-tip="A short name for the run. The morning report and the notification use it.">?</button> <input id="rh-title" maxlength="120" placeholder="Nightly build and tests"></label>
+          <label>Steps, one command per line <button type="button" class="tip" data-tip="Up to 12 commands, run one after the other in the workspace. Each finished step is a checkpoint: Resume carries on from the next one. Each step may run for up to an hour.">?</button> <textarea id="rh-steps" rows="5"></textarea></label>
+          <label>Workspace <button type="button" class="tip" data-tip="The workspace folder the commands run in. main is your first one.">?</button> <input id="rh-ws" maxlength="64" value="main" autocomplete="off" spellcheck="false"></label>
+          <label class="row"><input id="rh-now" type="checkbox"> <span>Start now, not in my quiet hours</span> <button type="button" class="tip" data-tip="Off: the run waits for your quiet hours (Settings → Her life). On: it starts within a minute.">?</button></label>
+          <label class="row"><input id="rh-stopfail" type="checkbox" checked> <span>Stop at the first failed step</span> <button type="button" class="tip" data-tip="On: a failed step pauses the run, and you resume it after a look. Off: it goes on with the next step.">?</button></label>
+          <label>Cost limit for this run ($) <button type="button" class="tip" data-tip="The run pauses when model spending this month grows by this much while it runs. 0 means it may not spend at all. Empty uses the limit below.">?</button> <input id="rh-maxusd" type="number" min="0" max="100" step="0.5"></label>
+          <p class="actions-left"><button id="rh-create" type="button">Make the run</button></p>
+        </details>
+        <details class="rh-limits" data-nodirty data-noauto>
+          <summary>Limits for every run</summary>
+          <label>Processor cores <button type="button" class="tip" data-tip="How many cores the commands may use. Default 2, so the server stays quick for you.">?</button> <input id="rh-cores" type="number" min="1" max="8" step="1"></label>
+          <label>Pause above this processor use (%) <button type="button" class="tip" data-tip="Checked every minute while a run works. Three checks in a row above it pause the run, so a busy server is never pushed harder. Default 90.">?</button> <input id="rh-cpu" type="number" min="50" max="100" step="5"></label>
+          <label>Cost limit per run ($) <button type="button" class="tip" data-tip="Used by runs that do not set their own. Default 5 dollars.">?</button> <input id="rh-defusd" type="number" min="0" max="100" step="0.5"></label>
+          <label>Morning report at <button type="button" class="tip" data-tip="Once a day after this time, one note says what ran overnight: done, paused and why, and what is next. Nothing is sent on a morning with nothing to say.">?</button> <input id="rh-reportat" type="time"></label>
+          <p class="actions-left"><button id="rh-limits-save" type="button" class="ghost">Save limits</button></p>
+        </details>
+      </div>
+      <div id="rh-report" class="rh-panel" role="tabpanel" data-tab="report" hidden></div>
+    </form>
+  </dialog>
+  <!-- T212 J (docs/HOME_DASHBOARD.md): the Home dashboard (web/house.js) -->
+  <dialog id="house" aria-label="Home dashboard">
+    <form method="dialog" class="settings-body desk">
+      <h2>Home dashboard</h2>
+      <p class="muted small">Your home at a glance from Home Assistant. Every change at home waits for your OK.</p>
+      <div class="desk-acts"><button type="button" id="house-refresh" class="ghost small">Refresh</button></div>
+      <div id="house-body" class="desk-body" data-nodirty data-noauto></div>
     </form>
   </dialog>
   <!-- U4.29 (docs/BUSINESS_PACK.md): Business (clients, time, invoices and quotes, expenses, client portal, bookkeeping export) -->
@@ -2123,7 +2528,7 @@
       <p id="mn-status" class="muted small" role="status"></p>
       <h3>Add a bank or card export <button type="button" class="tip" data-tip="Download a CSV, OFX, QFX, QIF or Excel export from your bank’s website. Rows already loaded from an overlapping file are skipped.">?</button></h3>
       <div class="mn-import" data-nodirty data-noauto>
-        <div class="mn-row"><span><button type="button" class="tip" data-tip="A file from your bank or card. A CSV with unusual columns asks once which column is which and remembers it for that bank.">?</button></span><input id="mn-file" type="file" accept=".csv,.tsv,.xlsx,.ofx,.qfx,.qbo,.qif" aria-label="Bank or card export file"></div>
+        <div class="mn-row"><span><button type="button" class="tip" data-tip="A file from your bank or card. A CSV with unusual columns asks once which column is which and remembers it for that bank.">?</button></span><input id="mn-file" type="file" accept=".csv,.tsv,.xlsx,.ofx,.qfx,.qbo,.qif,.pdf" aria-label="Bank or card export file"></div>
         <div class="mn-row"><span><button type="button" class="tip" data-tip="Optional: a name like Chase card. Use the same name each time for one account; files without one are matched by their dates and amounts.">?</button></span><input id="mn-account" type="text" autocomplete="off" placeholder="Account name (optional)" aria-label="Account name"> <button id="mn-import-go" type="button" class="small">Add file</button></div>
         <div id="mn-map" class="mn-map" hidden></div>
       </div>
@@ -2375,6 +2780,31 @@
             </div>
           </div>
           <div id="mo-ph-results" class="mo-grid mo-ph-grid"></div>
+          <!-- T212 H I7 (docs/VISUAL.md): Tidy up the photo folder (web/visual-photos.js). Photos are never changed. -->
+          <details id="mo-tidy" class="mo-tidy">
+            <summary>Tidy up</summary>
+            <p class="muted small">Doubles, blurry shots and fixed copies. Your photos are never changed, moved or deleted here: fixed copies go to the Library, and you delete what you want in your own folder.</p>
+            <p id="mo-tidy-state" class="muted small" role="status"></p>
+            <div class="add-row" data-expert><label>Blurry below <button type="button" class="tip" data-tip="How sharp a photo must be. Photos under this score count as blurry. Higher finds more, lower only the really soft ones. 25 is a good start.">?</button> <input id="mo-tidy-line" type="number" min="5" max="200" step="1" value="25" aria-label="Blurry below"></label></div>
+            <h4>Fix photos <button type="button" class="tip" data-tip="Makes fixed copies of the photos you pick (up to 50 at a time) and puts them in the Library. The originals stay as they are.">?</button></h4>
+            <div class="mo-tidy-fixes">
+              <label><input type="checkbox" id="mo-tidy-light" checked> Light <button type="button" class="tip" data-tip="Evens out dark or washed-out photos and fixes the colour cast.">?</button></label>
+              <label><input type="checkbox" id="mo-tidy-straighten" checked> Straighten <button type="button" class="tip" data-tip="Finds a tilted horizon or building and turns the photo level.">?</button></label>
+              <label><input type="checkbox" id="mo-tidy-crop"> Crop <button type="button" class="tip" data-tip="Trims plain borders and, with a shape picked, crops to that shape around the busiest part.">?</button></label>
+              <label><input type="checkbox" id="mo-tidy-denoise"> Denoise <button type="button" class="tip" data-tip="Smooths the grain of photos taken in low light.">?</button></label>
+              <label>Shape <button type="button" class="tip" data-tip="With Crop: the shape to crop to. Keep: only trims borders.">?</button> <select id="mo-tidy-aspect" aria-label="Shape"><option value="">Keep</option><option value="1:1">Square</option><option value="4:3">4:3</option><option value="3:2">3:2</option><option value="16:9">16:9</option><option value="4:5">4:5</option></select></label>
+              <label>Fixed by <button type="button" class="tip" data-tip="This computer: the four fixes above, on the processor. AI touch-up: a gentle redraw on your GPU host for sharper, cleaner photos.">?</button> <select id="mo-tidy-engine" aria-label="Fixed by"><option value="cpu">This computer</option><option value="gpu">AI touch-up (GPU host)</option></select></label>
+            </div>
+            <div id="mo-tidy-gpu" hidden></div>
+            <p class="actions-left small"><span id="mo-tidy-picked" class="muted small"></span> <button id="mo-tidy-found" type="button" class="ghost small">Pick the photos found above</button> <button id="mo-tidy-go" type="button" class="small">Make fixed copies</button></p>
+            <ul id="mo-tidy-jobs" class="mo-tidy-jobs"></ul>
+            <h4>Doubles</h4>
+            <div id="mo-tidy-doubles" class="mo-tidy-list"></div>
+            <h4>Blurry</h4>
+            <div id="mo-tidy-blurry" class="mo-tidy-list"></div>
+            <h4>Fixed copies</h4>
+            <div id="mo-tidy-fixed" class="mo-tidy-list"></div>
+          </details>
         </div>
       </section>
       <div id="mo-albums" class="mo-albums" role="tablist" aria-label="Albums"></div>
@@ -3041,6 +3471,8 @@
           <div id="phm-more" class="phm-more"></div>
           <!-- T208 D: builds and installers, app stores (web/platform.js). -->
           <div id="phm-platform-ship" class="phm-more"></div>
+          <!-- T212 D: brand kit and app assets (web/studio-ship.js). -->
+          <div id="phm-studio-ship" class="phm-more"></div>
           <!-- T208 F: the project website (web/project-ease.js). -->
           <div id="pe-site" class="pe-grid pe-site-slot"></div>
         </div>
@@ -4208,6 +4640,14 @@
         <label>Clip length <button type="button" class="tip" data-tip="How long new clips are. Longer clips take more time and memory on your graphics card.">?</button> <select id="mx-s-seconds"><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option></select></label>
         <p class="small"><button id="mx-s-check" type="button" class="ghost small">Check ComfyUI again</button></p>
       </div>
+      <h3 data-owner-only>Audio and video <button type="button" class="tip" data-tip="Cutting, captions and mixing for videos run on this server with FFmpeg. Each run is held to a time limit and a few processor cores so the server stays quick.">?</button></h3>
+      <div id="av-settings" class="mx-settings" data-nodirty data-noauto data-owner-only>
+        <label>Time limit per run <button type="button" class="tip" data-tip="An FFmpeg run that takes longer than this is stopped. From 1 to 60 minutes.">?</button> <input id="av-s-minutes" type="number" min="1" max="60" step="1"></label>
+        <label>Processor cores <button type="button" class="tip" data-tip="How many processor cores one run may use. Two at most, so the rest of the server stays quick.">?</button> <select id="av-s-cores"><option value="1">1 core</option><option value="2">2 cores</option></select></label>
+        <label>Second voice for two-voice audio <button type="button" class="tip" data-tip="The co-host's voice in two-voice audio. Automatic takes another voice on this computer than hers.">?</button> <select id="av-s-voice"><option value="">Automatic</option></select></label>
+        <label class="row"><input id="av-s-burn" type="checkbox"> Burn captions into the picture <button type="button" class="tip" data-tip="On: the captions are part of the picture, as social apps need. Off: they go in as a captions track, and as an .srt file either way.">?</button></label>
+        <p id="av-s-status" class="muted small" role="status"></p>
+      </div>
         </section>
         <section class="settings-page" data-page="models-local" data-group="Models & usage" data-title="On this computer" data-owner-only hidden>
       <p class="muted small page-lead">Run her model on this computer, and if you like, keep everything here: nothing goes to the internet.</p>
@@ -4252,6 +4692,59 @@
         <label class="row fm-switch"><input id="fm-recheck-on" type="checkbox"> <span>Re-check downloaded models every month</span> <button type="button" class="tip" data-tip="Once a month, when nobody is talking to her, Sara gives the listed models on this computer a few short tests and updates their Tested marks. Only this computer is used.">?</button></label>
         <p class="small"><button id="fm-recheck-now" type="button" class="ghost small">Re-check now</button> <span id="fm-recheck-status" class="muted small" role="status"></span></p>
       </div>
+        </section>
+        <section class="settings-page" data-page="models-gpu" data-group="Models & usage" data-title="GPU (remote ComfyUI)" data-owner-only hidden>
+      <!-- T212 wave 0 (docs/GPU.md, web/gpu-connect.js): the GPU host, its limits and the one GPU queue. -->
+      <p class="muted small page-lead">This server has no graphics card. Pictures, video, music, voice, training and 3D run only on a computer with one that you connect here.</p>
+      <div class="gpu-card pl-card" data-noauto data-nodirty>
+        <label>GPU host address <button type="button" class="tip" data-tip="The address of ComfyUI on your computer with a graphics card, for example http://alex-pc:8188. Reach it over Tailscale or your home network, never the open internet.">?</button>
+          <input id="gpu-url" class="gpu-url" type="url" placeholder="http://alex-pc:8188" autocomplete="off" spellcheck="false" aria-label="GPU host address"></label>
+        <p class="actions-left"><button id="gpu-save-test" type="button">Save and test</button> <button id="gpu-test" type="button" class="ghost">Test</button></p>
+        <p id="gpu-result" class="small gpu-result" role="status"></p>
+        <p id="gpu-source" class="muted small" hidden></p>
+        <div id="gpu-how-page"></div>
+      </div>
+      <h3>Model endpoints on the GPU host <button type="button" class="tip" data-tip="Tick the Ollama or OpenAI-compatible providers that run on your GPU computer. Local model work then counts as GPU work and uses that computer.">?</button></h3>
+      <div id="gpu-providers" class="gpu-providers" data-noauto data-nodirty></div>
+      <h3>Limits <button type="button" class="tip" data-tip="One GPU job runs at a time. These keep the GPU computer free for you: how many may wait, how long one may take and how many GPU minutes a day may be used.">?</button></h3>
+      <div class="gpu-limits" data-noauto data-nodirty>
+        <label>Jobs waiting at most <button type="button" class="tip" data-tip="How many GPU jobs may wait behind the running one. A new one past this is refused with a plain message. Default 10.">?</button> <input id="gpu-maxQueued" type="number" min="1" max="50" step="1"></label>
+        <label>Minutes per job at most <button type="button" class="tip" data-tip="A job that runs longer is stopped in ComfyUI and taken off its queue, so nothing runs on forever. Default 30 minutes.">?</button> <input id="gpu-maxMinutes" type="number" min="1" max="240" step="1"></label>
+        <label>GPU minutes a day <button type="button" class="tip" data-tip="All GPU jobs together may use this many minutes a day. When it is used up, new jobs wait for tomorrow and say so. 0 means no daily cap. Default 240.">?</button> <input id="gpu-dailyMinutes" type="number" min="0" max="1440" step="10"></label>
+        <label>Free graphics memory needed (GB) <button type="button" class="tip" data-tip="A job waits until the graphics card has this much free memory, for example while you play a game on that computer. 0 means do not check. Default 0.">?</button> <input id="gpu-minFreeVramGb" type="number" min="0" max="192" step="1"></label>
+        <label class="row"><input id="gpu-pauseWhenBusy" type="checkbox"> <span>Wait while the GPU host is busy</span> <button type="button" class="tip" data-tip="On: a job waits while ComfyUI is already working on something else, such as your own work there. Off: it is sent to ComfyUI's own line anyway. Default on.">?</button></label>
+        <p class="actions-left"><button id="gpu-limits-save" type="button">Save limits</button> <span id="gpu-limits-status" class="muted small" role="status"></span></p>
+      </div>
+      <h3>GPU queue <button type="button" class="tip" data-tip="Every GPU job from every part of the app, one at a time. Cancel stops it in ComfyUI too. After a restart, jobs that were waiting stay here for you to run again or dismiss.">?</button></h3>
+      <p class="small"><span id="gpu-queue-sum" class="muted small" role="status"></span> <button id="gpu-queue-refresh" type="button" class="ghost small">Refresh</button></p>
+      <ul id="gpu-queue" class="gpu-queue"></ul>
+        </section>
+        <section class="settings-page" data-page="models-offline" data-group="Models & usage" data-title="When the internet drops" data-owner-only hidden>
+      <!-- T212 P8 (docs/OFFLINE.md, web/platform-plus.js): the GPU host's model when the internet drops. -->
+      <p class="muted small page-lead">When the internet drops, she keeps talking on a model on your GPU host. Local models run only on the GPU computer you connect, never on this server.</p>
+      <p id="off-line" class="small off-line" role="status"></p>
+      <div class="off-set pl-card" data-noauto data-nodirty>
+        <label class="row"><input id="off-on" type="checkbox"> <span>Switch to the GPU host's model when the internet drops</span> <button type="button" class="tip" data-tip="On: when a cloud model can't be reached because the internet is down, she answers on the model below and says so in the chat. She checks again every minute and goes back by herself.">?</button></label>
+        <label class="row"><input id="off-private" type="checkbox"> <span>Private conversations use the GPU host's model too</span> <button type="button" class="tip" data-tip="On: a private conversation without its own model talks on the GPU host's model even when the internet works, so its words stay on your own computers.">?</button></label>
+        <label>Model on the GPU host <button type="button" class="tip" data-tip="A provider you ticked as on the GPU host (Settings, GPU) and its model. Empty: the first such provider's default model.">?</button> <select id="off-provider" aria-label="Provider on the GPU host"></select> <input id="off-model" autocomplete="off" spellcheck="false" placeholder="model name" aria-label="Model name"></label>
+        <p class="actions-left"><button id="off-save" type="button">Save</button> <button id="off-check" type="button" class="ghost">Check the internet now</button> <span id="off-status" class="muted small" role="status"></span></p>
+      </div>
+      <div id="off-connect"></div>
+        </section>
+        <section class="settings-page" data-page="models-mytests" data-group="Models & usage" data-title="My tests" data-owner-only hidden>
+      <!-- T212 P6 (docs/MY_TESTS.md, web/platform-plus.js): his own test sets for writing and pictures. -->
+      <p class="muted small page-lead">Your own test sets: prompts you really send with checks you write, and picture prompts for her picture engine. You rate the answers side by side without seeing which model wrote them, then reveal.</p>
+      <div class="add-row ot-new" data-nodirty data-noauto>
+        <span><button type="button" class="tip" data-tip="Writing: the models you pick answer each prompt, and your checks are graded by code. Pictures: her picture engine draws each prompt. Pictures on ComfyUI use your GPU host's queue.">?</button></span>
+        <input id="ot-name" maxlength="80" placeholder="Name of a new set (my emails, product photos…)" aria-label="Name of a new set">
+        <select id="ot-kind" aria-label="Kind of set"><option value="writing">Writing</option><option value="picture">Pictures</option></select>
+        <button id="ot-add" type="button" class="small">Make the set</button>
+      </div>
+      <p id="ot-status" class="muted small" role="status"></p>
+      <div id="ot-sets" class="ot-sets" data-nodirty data-noauto></div>
+      <div id="ot-run" class="ot-run" data-nodirty data-noauto hidden></div>
+      <h3>Scores <button type="button" class="tip" data-tip="Each model's share of checks passed, your stars and the judge's score, out of 100. Your stars count twice: they are your taste.">?</button></h3>
+      <div id="ot-scores" class="ot-scores"></div>
         </section>
         <section class="settings-page" data-page="models-default" data-group="Models & usage" data-title="Default model" hidden>
       <p class="own-choices small" data-own-choices hidden></p>
@@ -4373,6 +4866,7 @@
         <button id="checkup-open" type="button" class="ghost">Model check-up…</button>
         <span id="jobs-status" class="muted small" role="status"></span>
       </div>
+      <label class="row jobs-subs" data-noauto data-nodirty><input id="jobs-subs-first" type="checkbox"> <span>Subscriptions first</span> <button type="button" class="tip" data-tip="On: Auto picks a model from a subscription you already pay for before a pay-per-use API model, while it has room left. Each pick shows what it costs.">?</button></label>
       <!-- T49: model tests (web/model-tests.js): the live line while a run goes on. -->
       <p id="mtest-live" class="mtest-live small" role="status" data-mtest hidden></p>
       <div id="jobs-companion" class="job-row"></div>
@@ -5114,6 +5608,7 @@
       <h3>Installed from friends <button type="button" class="tip" data-tip="What you installed from a shelf. When a new version is out you get a notice; it never applies itself.">?</button></h3>
       <div id="mk-installed" class="mk-installed"></div>
       <div id="mk-reports" class="mk-installed" hidden></div>
+      <div id="mk-held" class="mk-installed mk-held" hidden></div>
         </section>
         <section class="settings-page" data-page="ab-tools" data-group="Skills & tools" data-title="Tools and approvals" data-owner-only hidden>
       <p class="own-choices small" data-own-choices hidden></p>
@@ -5227,6 +5722,10 @@
       <div id="cacc-github" class="cacc-block" data-nodirty data-noauto hidden></div>
       <div class="add-row"><label>GitHub token <input id="gh-token" type="password" autocomplete="off" placeholder="not set"></label><button id="gh-save" type="button">Save</button><button id="gh-clear" type="button" class="ghost" hidden>Remove</button></div>
       <p id="gh-status" class="muted small" role="status"></p>
+      <!-- T212 B (C4): GitLab merge requests are reviewed like pull requests (web/shipping.js wireGitlab). -->
+      <h3>GitLab merge requests <button type="button" class="tip" data-tip="Paste a merge request link in any chat for the same review card: findings with a severity, Fix it, and a re-check after each push. Make a personal access token with the api scope. Leave the address as is for gitlab.com.">?</button></h3>
+      <div class="add-row" data-nodirty data-noauto><label>GitLab address <input id="glab-url" type="url" autocomplete="off" placeholder="https://gitlab.com"></label><label>GitLab token <input id="glab-token" type="password" autocomplete="off" placeholder="not set"></label><button id="glab-save" type="button">Save</button><button id="glab-clear" type="button" class="ghost" hidden>Remove</button></div>
+      <p id="glab-status" class="muted small" role="status"></p>
       <h3>Issues become tasks <button type="button" class="tip" data-tip="She looks for new open issues in these repositories, puts each on your planner and tells you. Any open issue can go to her team (Team → From a GitHub issue), which works it through to a reviewed pull request. The check runs on your server and costs nothing.">?</button></h3>
       <label>Repositories to watch (one per line, owner/name) <textarea id="ghw-repos" rows="3" placeholder="e.g. alex/website"></textarea></label>
       <div class="add-row">
@@ -5636,6 +6135,28 @@
       <label>At most once every <select id="pr-gap"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option></select></label>
       <div class="add-row"><button id="pr-test" type="button" class="ghost">Try it now</button></div>
       <p id="pr-status" class="muted small" role="status"></p>
+      </div>
+        </section>
+        <!-- T212 group A (docs/DEV_LOOP.md, web/dev-loop.js): the limits of debug sessions, profile runs and test-first builds. -->
+        <section class="settings-page" data-page="pj-devloop" data-group="Projects & building" data-title="Debugging and profiling" data-owner-only hidden>
+      <p class="muted small page-lead">The debugger and the profiles on a project's Build tab run the project's own programs. These limits keep them from running on forever or taking over the server.</p>
+      <div id="dl-limits" class="dl-limits" data-noauto data-nodirty>
+        <label>Minutes a debug session may run <button type="button" class="tip" data-tip="A debug session stops by itself after this many minutes, with its program. Default 10.">?</button> <input id="dl-debugMinutes" type="number" min="1" max="60" step="1"></label>
+        <label>Minutes a profile run may take <button type="button" class="tip" data-tip="A profile run that takes longer is stopped and says so. Default 5.">?</button> <input id="dl-profileMinutes" type="number" min="1" max="30" step="1"></label>
+        <label>CPU cores at most <button type="button" class="tip" data-tip="How many cores a debug session or a profile run may use. On Linux it is pinned to them and runs at a lower priority. Default 2.">?</button> <input id="dl-cores" type="number" min="1" max="8" step="1"></label>
+        <label>Fix rounds in a test-first build <button type="button" class="tip" data-tip="With Test first on, she gets this many tries to turn failing checks green before the card goes back to To do. Default 3.">?</button> <input id="dl-testFirstRounds" type="number" min="1" max="6" step="1"></label>
+        <p id="dl-limits-say" class="muted small" role="status"></p>
+      </div>
+      <!-- T212 group G (docs/PLATFORMS_AND_LANGUAGES.md, web/langs.js): the phone emulator switch and the limits of emulators, notebooks and game builds. -->
+      <h3 class="lg-limits-h">Phones, games and notebooks</h3>
+      <div id="lg-limits" class="dl-limits" data-noauto data-nodirty>
+        <label><input id="lg-emulator" type="checkbox"> Allow the phone emulator <button type="button" class="tip" data-tip="A virtual Android phone on this server for phone projects. Off by default: it needs hardware acceleration and a lot of memory. It stops by itself at the time limit below.">?</button></label>
+        <label>Minutes the emulator may run <button type="button" class="tip" data-tip="The virtual phone stops by itself after this many minutes. Default 20.">?</button> <input id="lg-emulatorMinutes" type="number" min="5" max="120" step="1"></label>
+        <label>Memory for the emulator (MB) <button type="button" class="tip" data-tip="The most memory the virtual phone may use. Default 2048.">?</button> <input id="lg-emulatorMemoryMb" type="number" min="1024" max="8192" step="256"></label>
+        <label>Minutes a notebook may run <button type="button" class="tip" data-tip="A notebook run (its kernel) stops after this many minutes and says so. Default 10.">?</button> <input id="lg-kernelMinutes" type="number" min="1" max="60" step="1"></label>
+        <label>Minutes a game check or export may take <button type="button" class="tip" data-tip="An addon lint, its tests or a Godot export that takes longer is stopped and says so. Default 15.">?</button> <input id="lg-buildMinutes" type="number" min="1" max="60" step="1"></label>
+        <label>CPU cores for these at most <button type="button" class="tip" data-tip="How many cores the emulator, a notebook or a game export may use. On Linux they are pinned to them at a lower priority. Default 2.">?</button> <input id="lg-cores" type="number" min="1" max="8" step="1"></label>
+        <p id="lg-limits-say" class="muted small" role="status"></p>
       </div>
         </section>
         <section class="settings-page" data-page="ab-ssh" data-group="Projects & building" data-title="Servers over SSH" data-owner-only hidden>

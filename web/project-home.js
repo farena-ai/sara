@@ -36,10 +36,10 @@ export function statusWords(s, hasGit) {
   const parts = [lead];
   if (s.doing) parts.push(t('{n} in progress', { n: s.doing }));
   if (s.waiting) parts.push(t('{n} waiting on you', { n: s.waiting }));
-  parts.push(t('{n} open to-dos', { n: s.open }));
-  if (s.failing) parts.push(t('{n} failing checks', { n: s.failing }));
+  parts.push(s.open === 1 ? t('1 open to-do') : t('{n} open to-dos', { n: s.open }));
+  if (s.failing) parts.push(s.failing === 1 ? t('1 failing check') : t('{n} failing checks', { n: s.failing }));
   if (hasGit) parts.push(s.lastCommitAt ? t('last commit {when}', { when: agoWords(s.lastCommitAt) }) : t('no commits yet'));
-  if (s.dirty) parts.push(t('{n} files not committed', { n: s.dirty }));
+  if (s.dirty) parts.push(s.dirty === 1 ? t('1 file not committed') : t('{n} files not committed', { n: s.dirty }));
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -119,9 +119,44 @@ export async function loadProjectHome(tab = 'overview', again = false) {
     void loadShipping(p);
     platform();
     ease();
+    // T212 D: the brand kit and app assets (web/studio-ship.js), the owner's only.
+    void import('./studio-ship.js').then((m) => m.mountStudioShip($('#phm-studio-ship'), p, ctx.api)).catch(() => {});
   } else if (tab === 'people') {
     ease();
     void loadAsks(p);
+  }
+}
+
+/**
+ * T207: the shipping panels of this project's workspace (web/shipping.js: CI, packages, T212 B's Before you
+ * release, release, deploy, uptime) on the Ship tab. A project without a workspace, or a household member
+ * (the routes answer 403), shows none. (T212 B: brought back; the tab called it but it was gone.)
+ */
+async function loadShipping(p) {
+  const more = $('#phm-more');
+  if (!more) return;
+  more.replaceChildren();
+  if (!p.workspace) return;
+  let mod;
+  try {
+    mod = await import('./shipping.js');
+  } catch {
+    return;
+  }
+  if (ctx.project()?.id !== p.id) return;
+  const head = document.createElement('h3');
+  head.className = 'phm-ship-h';
+  head.textContent = t('Shipping code');
+  more.append(head);
+  for (const fn of [mod.renderCiPanel, mod.renderPackagesPanel, mod.renderSecurityPanel, mod.renderReleasePanel, mod.renderDeployPanel, mod.renderUptimePanel]) {
+    const box = document.createElement('section');
+    box.className = 'phm-card phm-ship';
+    more.append(box);
+    try {
+      await fn(box, p.workspace);
+    } catch {
+      box.remove();
+    }
   }
 }
 
@@ -201,7 +236,7 @@ function renderChecks(list) {
     ...list.map((c) => {
       const bad = ['errors', 'broken', 'timeout'].includes(c.state);
       const row = node('div', `pp-item phm-check${bad ? ' bad' : ''}`);
-      row.append(raw(node('span', '', c.name)), node('small', bad ? 'phm-bad' : 'muted', ` · ${words[c.state] ?? c.state}${c.errors ? ` (${t('{n} errors', { n: c.errors })})` : ''} · ${agoWords(c.at)}`));
+      row.append(raw(node('span', '', c.name)), node('small', bad ? 'phm-bad' : 'muted', ` · ${words[c.state] ?? c.state}${c.errors ? ` (${c.errors === 1 ? t('1 error') : t('{n} errors', { n: c.errors })})` : ''} · ${agoWords(c.at)}`));
       return row;
     }),
   );
@@ -241,13 +276,13 @@ export function devlogNodes(log, { names = false } = {}) {
     const sec = node('div', 'phm-log');
     if (names) sec.append(raw(node('h4', '', p.name)));
     const did = [];
-    if (p.commits.length) did.push(t('{n} commits', { n: p.commits.length }));
+    if (p.commits.length) did.push(p.commits.length === 1 ? t('1 commit') : t('{n} commits', { n: p.commits.length }));
     const done = p.moves.filter((m) => m.what === 'done');
-    if (done.length) did.push(t('{n} to-dos done', { n: done.length }));
-    if (p.jobs.length) did.push(t('{n} jobs finished', { n: p.jobs.length }));
+    if (done.length) did.push(done.length === 1 ? t('1 to-do done') : t('{n} to-dos done', { n: done.length }));
+    if (p.jobs.length) did.push(p.jobs.length === 1 ? t('1 job finished') : t('{n} jobs finished', { n: p.jobs.length }));
     if (p.tests.length) {
       const bad = p.tests.filter((x) => ['errors', 'broken', 'timeout'].includes(x.state)).length;
-      did.push(bad ? t('{n} test runs, {bad} failed', { n: p.tests.length, bad }) : t('{n} test runs, all passed', { n: p.tests.length }));
+      did.push(bad ? (p.tests.length === 1 ? t('1 test run, {bad} failed', { bad }) : t('{n} test runs, {bad} failed', { n: p.tests.length, bad })) : p.tests.length === 1 ? t('1 test run, passed') : t('{n} test runs, all passed', { n: p.tests.length }));
     }
     sec.append(node('p', 'small', `${t('Yesterday')}: ${did.join(' · ') || t('nothing recorded')}`));
     if (p.commits.length) {

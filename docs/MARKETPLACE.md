@@ -80,3 +80,29 @@ and the keeper checks shape, size, secrets, hard limits and protected settings a
 - **Code**: src/market.ts (checks, keeper, wire, installers), src/routes/market.ts, web/market.js,
   section in web/index.html (Get more), styles in web/store.css; tests in test/u4-market.test.ts
   (three in-process servers: a community host, a member, a linked friend).
+
+## Safety review (T212 P3)
+
+On top of the checks above, every shared item gets a **safety review** that reads its words for what a
+bad item would try:
+
+- **Blocked** (never installed, and never sent: the sender's own server refuses first): telling her to
+  ignore her instructions or to hide things from you, to turn off approvals, the sandbox or her safety
+  checks, to send your messages, memories, files or keys somewhere, a download piped into a shell,
+  hidden characters that change how text reads.
+- **Caution** (installs only after you tick "I read the safety review"): web addresses outside
+  (documentation sites don't count), long encoded blocks, commands that delete files or data, many
+  tools.
+- **Noted**: a low rating (under 2.5 from at least 3 people) and reports.
+
+The keeper (a community's owner, or the friend who shares) **holds** a member's new item whose review
+is not clean, and an item reported by two different people, until he decides: Get more → Shared by
+friends → **Waiting for your safety review**, with **Put it back on the shelf** or **Remove**. His own items
+are never held.
+
+**Ratings**: 1 to 5 stars with an optional comment, from the item's card or from your installed items
+(one rating per server).
+
+API: `POST /api/market/review` also returns `safety`; `POST /api/market/install` takes `ack: true`
+for a caution; `GET /api/market/held`, `POST /api/market/held/:id { ok }`. Code:
+`src/market-review.ts`; tests in `test/t212k-store.test.ts`.

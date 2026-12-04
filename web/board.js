@@ -850,7 +850,7 @@ function renderWork(c) {
     const words = { queued: t('Queued'), running: t('Working on it'), waiting: t('Waiting on you'), question: t('Her question for you'), done: t('Done'), stopped: t('Stopped'), failed: t('Stopped with a problem'), interrupted: t('Stopped by a restart') };
     const head = el('div', `cd-state state-${w.state}`);
     head.append(el('span', 'cd-dot'), el('strong', '', words[w.state] ?? w.state));
-    if (w.used?.tokens) head.append(el('span', 'muted small', t('{tokens} tokens, {steps} steps', { tokens: w.used.tokens.toLocaleString(), steps: w.used.steps })));
+    if (w.used?.tokens) head.append(el('span', 'muted small', w.used.steps === 1 ? t('{tokens} tokens, 1 step', { tokens: w.used.tokens.toLocaleString() }) : t('{tokens} tokens, {steps} steps', { tokens: w.used.tokens.toLocaleString(), steps: w.used.steps })));
     out.push(head);
     if (w.line) out.push(el('p', 'cd-line', w.line));
     if (w.state === 'waiting' || w.state === 'question') {

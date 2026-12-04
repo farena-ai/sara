@@ -122,6 +122,6 @@ export function compareCard(c) {
   table.append(thead, tbody);
   wrap.append(table);
   card.append(wrap);
-  if (c.missing) card.append(el('p', 'rc-meta', t('{n} values missing (—): nothing was filled in.', { n: c.missing })));
+  if (c.missing) card.append(el('p', 'rc-meta', c.missing === 1 ? t('1 value missing (—): nothing was filled in.') : t('{n} values missing (—): nothing was filled in.', { n: c.missing })));
   return card;
 }

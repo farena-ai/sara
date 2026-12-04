@@ -114,7 +114,7 @@ function paintStrip() {
     const chip = el('div', `ps-chip ps-goal ps-${g.state}${g.reason === 'review' ? ' ps-review' : ''}`);
     chip.setAttribute('role', 'group');
     chip.setAttribute('aria-label', t('This chat’s goal'));
-    const used = t('{n} of {max} rounds', { n: g.round, max: g.caps.rounds });
+    const used = g.caps.rounds === 1 ? t('{n} of 1 round', { n: g.round }) : t('{n} of {max} rounds', { n: g.round, max: g.caps.rounds });
     chip.append(el('span', 'ps-icon', '🎯'), el('span', 'ps-text', g.text), ring(g.frac, `${used}, ${Math.round((g.frac || 0) * 100)}%`), el('span', 'ps-meta muted small', `${t('Round {n} of {max}', { n: g.round, max: g.caps.rounds })} · ${stateWords(g)}`));
     if (g.lastCheck && !g.lastCheck.ok) chip.append(el('span', 'ps-meta muted small', g.lastCheck.failed ? t('{n} failing', { n: g.lastCheck.failed }) : t('not passing yet')));
     // R1C1: what the last check ran on (stale or unknown is not proof of the code as it is now).
@@ -244,7 +244,7 @@ export async function openGoalCard(text = $('#input')?.value ?? '') {
   card.body.append(fs);
   const caps = el('div', 'ps-caps');
   const ch = info.choices;
-  const rounds = select(ch.rounds.filter((n) => n <= info.caps.rounds), info.caps.rounds, (n) => t('{n} rounds', { n }));
+  const rounds = select(ch.rounds.filter((n) => n <= info.caps.rounds), info.caps.rounds, (n) => (n === 1 ? t('1 round') : t('{n} rounds', { n })));
   const minutes = select(ch.minutes.filter((n) => n <= info.caps.minutes), info.caps.minutes, (n) => t('{n} min', { n }));
   const tokens = select(ch.tokens.filter((n) => n <= info.caps.tokens), info.caps.tokens, (n) => `${fmtN(n)} ${t('tokens')}`);
   caps.append(
@@ -304,7 +304,7 @@ export async function openLoopCard(text = $('#input')?.value ?? '') {
   const night = select(['pause', 'hold'], set.quiet, (v) => (v === 'pause' ? t('Don’t check') : t('Keep checking, tell me in the morning')));
   card.body.append(
     field(t('Every'), every, t('How often she checks. Shorter means more replies and more cost. The shortest allowed is set in Settings.')),
-    field(t('Until'), forM, t('Every repeat has an end. Without one it stops after {hours} hours.', { hours: set.defaultFor })),
+    field(t('Until'), forM, set.defaultFor === 1 ? t('Every repeat has an end. Without one it stops after 1 hour.') : t('Every repeat has an end. Without one it stops after {hours} hours.', { hours: set.defaultFor })),
     field(t('Stop when'), until, t('Optional. She stops when this is true and she has looked (a tool really ran). A command in back-ticks is run by {brand} and must pass.')),
     field(t('At night'), night, t('Your quiet hours from Messages from her. Don’t check costs nothing at night; Keep checking tells you in the morning.')),
   );
@@ -314,7 +314,7 @@ export async function openLoopCard(text = $('#input')?.value ?? '') {
     const line = `every ${every.value}m for ${Number(forM.value)}m${u ? ` until ${u}` : ''}: ${what.value || '…'}`;
     try {
       const r = await ctx.api(`/conversations/${id}/loops/parse`, { method: 'POST', body: { text: line } });
-      est.textContent = t('About {n} replies, up to {tokens} tokens each. Today’s cap for all repeats: {daily} tokens. Quiet hours {quiet}.', { n: r.card.ticks, tokens: fmtN(r.card.tickTokens), daily: fmtN(r.card.dailyTokens), quiet: r.card.quietHours });
+      est.textContent = r.card.ticks === 1 ? t('About 1 reply, up to {tokens} tokens each. Today’s cap for all repeats: {daily} tokens. Quiet hours {quiet}.', { tokens: fmtN(r.card.tickTokens), daily: fmtN(r.card.dailyTokens), quiet: r.card.quietHours }) : t('About {n} replies, up to {tokens} tokens each. Today’s cap for all repeats: {daily} tokens. Quiet hours {quiet}.', { n: r.card.ticks, tokens: fmtN(r.card.tickTokens), daily: fmtN(r.card.dailyTokens), quiet: r.card.quietHours });
     } catch (e) {
       est.textContent = e.message;
     }

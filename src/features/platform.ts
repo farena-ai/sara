@@ -9,5 +9,5 @@ export const platform: Feature = {
   id: 'platform',
   task: 'T208',
   routes: lazyRoutes(['platform'], () => import('../routes/platform.ts'), (m) => m.createPlatformRoutes),
-  tools: ['toolchain_check', 'toolchain_install', 'build_recipes', 'build_run', 'project_import', 'design_system', 'data_model', 'mock_api', 'mock_api_run', 'project_secrets', 'store_helper'],
+  tools: ['toolchain_check', 'toolchain_install', 'build_recipes', 'build_run', 'project_import', 'design_system', 'data_model', 'mock_api', 'mock_api_run', 'project_secrets', 'store_helper', /* T212 B */ 'project_api_docs'],
 };

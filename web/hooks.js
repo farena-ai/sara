@@ -735,7 +735,7 @@ async function logPanel(h, panel) {
     for (const d of r.deliveries) {
       const tr = el('tr', `hk-v-${d.verdict}`);
       const res = d.result?.error ? d.result.error : d.result?.taskId ? t('Card #{n}', { n: d.result.taskId }) : d.result?.summary ? d.result.summary : '';
-      tr.append(el('td', '', when(d.at)), el('td', '', VERDICTS[d.verdict]?.() ?? d.verdict), el('td', '', d.event ?? ''), el('td', '', t('{n} bytes', { n: d.size })), el('td', '', res));
+      tr.append(el('td', '', when(d.at)), el('td', '', VERDICTS[d.verdict]?.() ?? d.verdict), el('td', '', d.event ?? ''), el('td', '', d.size === 1 ? t('1 byte') : t('{n} bytes', { n: d.size })), el('td', '', res));
       tr.tabIndex = 0;
       const open = () => void detail(h, d.id, tr);
       tr.addEventListener('click', open);

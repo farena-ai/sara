@@ -4,6 +4,7 @@
 // multiple choice, short answers graded with kind feedback); summary sheet; export (Anki TSV, CSV) and
 // import. Kid mode: the hint comes before the answer. Each person's own sets (their own space).
 import { initLangLearn } from './lang-learn.js';
+import { coursesBox } from './courses.js';
 import { serverText, t } from './naming.js';
 import { showLibSection } from './lib-sections.js';
 import { emptyState } from './tidy.js';
@@ -71,7 +72,7 @@ async function render() {
     if (mode.view === 'summary') return await renderSummary(host);
     const r = await api('/study');
     kid = Boolean(r.kid);
-    host.replaceChildren(dueLine(r.due), makeForm(), setList(r.sets), importRow(), el('p', 'muted small', ''));
+    host.replaceChildren(dueLine(r.due), makeForm(), setList(r.sets), importRow(), coursesBox((id) => void openStudy(id)), el('p', 'muted small', ''));
     void fillDocs();
   } catch (err) {
     host.replaceChildren(el('p', 'error', err.message));
@@ -80,7 +81,7 @@ async function render() {
 
 function dueLine(due) {
   const p = el('div', 'sy-due');
-  p.append(el('strong', '', due ? t('{n} cards due today', { n: due }) : t('Nothing due today. Well done!')));
+  p.append(el('strong', '', due ? (due === 1 ? t('1 card due today') : t('{n} cards due today', { n: due })) : t('Nothing due today. Well done!')));
   if (due) p.append(btn(t('Study now'), 'small', () => ((mode = { view: 'study', set: null }), void render())));
   return p;
 }
@@ -302,7 +303,7 @@ export function renderStudyTile(p, tileHead) {
     li.append(el('span', 'sy-tile-title', s.title), el('span', 'muted', t('{n} due', { n: s.due })));
     list.append(li);
   }
-  const go = btn(t('Study {n} cards', { n: p.due }), 'ghost small', () => void openStudy().then(() => ((mode = { view: 'study', set: null }), render())));
+  const go = btn(p.due === 1 ? t('Study 1 card') : t('Study {n} cards', { n: p.due }), 'ghost small', () => void openStudy().then(() => ((mode = { view: 'study', set: null }), render())));
   tile.querySelector('.td-body').replaceChildren(list, go);
 }
 

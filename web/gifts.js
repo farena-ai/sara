@@ -103,7 +103,7 @@ function draw(body, p, d, reload) {
   box.id = 'gf-remind';
   box.checked = Boolean(d.reminds);
   box.addEventListener('change', () => void api(`/people/${p.id}/gifts`, { method: 'PUT', body: { remind: box.checked } }).then(show).catch((err) => (status.textContent = err.message)));
-  rem.append(box, ` ${t('Remind me {n} days before', { n: d.days })} `, tip(t('A reminder before each birthday and yearly date on this card. On by default for family and partners, and for anyone with a budget or ideas.')));
+  rem.append(box, ` ${d.days === 1 ? t('Remind me 1 day before') : t('Remind me {n} days before', { n: d.days })} `, tip(t('A reminder before each birthday and yearly date on this card. On by default for family and partners, and for anyone with a budget or ideas.')));
   row.append(bud, rem);
   body.append(row);
   if (!d.on) body.append(el('p', 'muted small', t('Gift reminders are off in Settings → You → Briefing and reminders.')));

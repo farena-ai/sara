@@ -229,7 +229,7 @@ export async function loadContinueSettings() {
     for (const m of [5, 15, 30, 60, 120, 240]) {
       const o = document.createElement('option');
       o.value = String(m);
-      o.textContent = m < 60 ? t('{n} minutes', { n: m }) : m === 60 ? t('1 hour') : t('{n} hours', { n: m / 60 });
+      o.textContent = m < 60 ? (m === 1 ? t('1 minute') : t('{n} minutes', { n: m })) : m === 60 ? t('1 hour') : t('{n} hours', { n: m / 60 });
       sel.append(o);
     }
   }

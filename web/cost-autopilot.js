@@ -28,8 +28,8 @@ export function initCostAutopilot(c) {
 function trialLine(tr) {
   if (!tr) return '';
   if (tr.state === 'running') return t('Trying {model} on your past tasks…', { model: name(tr.to) });
-  if (tr.state === 'passed') return t('{model} did as well on {n} past tasks ({date}).', { model: name(tr.to), n: tr.pairs ?? 0, date: day(tr.endedAt ?? tr.at) });
-  if (tr.state === 'failed') return t('{model} did worse on {n} of {total} past tasks, so nothing changed ({date}).', { model: name(tr.to), n: tr.losses ?? 0, total: tr.pairs ?? 0, date: day(tr.endedAt ?? tr.at) });
+  if (tr.state === 'passed') return (tr.pairs ?? 0) === 1 ? t('{model} did as well on 1 past task ({date}).', { model: name(tr.to), date: day(tr.endedAt ?? tr.at) }) : t('{model} did as well on {n} past tasks ({date}).', { model: name(tr.to), n: tr.pairs ?? 0, date: day(tr.endedAt ?? tr.at) });
+  if (tr.state === 'failed') return (tr.pairs ?? 0) === 1 ? t('{model} did worse on {n} of 1 past task, so nothing changed ({date}).', { model: name(tr.to), n: tr.losses ?? 0, date: day(tr.endedAt ?? tr.at) }) : t('{model} did worse on {n} of {total} past tasks, so nothing changed ({date}).', { model: name(tr.to), n: tr.losses ?? 0, total: tr.pairs ?? 0, date: day(tr.endedAt ?? tr.at) });
   if (tr.state === 'nothing') return t('Not enough past tasks for this job to try {model} on yet.', { model: name(tr.to) });
   return t('The last try stopped before it finished.');
 }

@@ -24,7 +24,7 @@
 
 **Update:** on a Linux server `sudo noetrel update` (backs up first, rolls back if it doesn't answer) · Docker: `sudo git pull && sudo docker compose up -d --build` · Windows and Mac apps: Settings → Privacy & system → Updates · Android: Google Play. [Upgrading](docs/INSTALL.md#upgrading).
 
-> **Status:** 3.80.0, [Developer tools that install](https://github.com/farena-ai/noetrel/releases/tag/v3.80.0). Rust on servers with a locked-down /tmp, the Tauri packages on older Linux, and one more try for a server where they only partly installed. [See what changed](#whats-new)
+> **Status:** 4.0.0, [Build, create and get things done](https://github.com/farena-ai/noetrel/releases/tag/v4.0.0). Debugging, pull request reviews, CI fixes and deploys; an image studio, style training, video and music on your own GPU computer; inbox, meetings, websites and a home dashboard. [See what changed](#whats-new)
 >
 > Windows installer: unsigned ([SmartScreen guidance](docs/INSTALL.md)). The macOS release process requires signed and notarized downloads; each build is qualified separately. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [home-screen web app](docs/PHONE.md).
 
@@ -164,20 +164,21 @@ Recent releases · 6 November 2026. [Full changelog](CHANGELOG.md) · [All downl
 
 | Release | What changed for you |
 |---|---|
+| **[4.0.0](https://github.com/farena-ai/noetrel/releases/tag/v4.0.0)** | **Build, create and get things done** — Test-first loop, debugger, repo map, PR reviews, CI doctor, dependency care, databases, API workbench, profiling, deploys, security pass, language packs; image studio, characters, style training, video, music and voice on a connected GPU host (remote ComfyUI); inbox, meetings, social posts, websites, PDF forms, read-only money, learning, trips, Home Assistant; model chooser, overnight runs, project memory, phone approvals, offline fallback. No Mac app this release. |
 | **[3.80.0](https://github.com/farena-ai/noetrel/releases/tag/v3.80.0)** | **Developer tools that install** — Rust installs where /tmp cannot run programs, Tauri packages on AlmaLinux/Rocky/RHEL 8 (WebKitGTK 4.0 for Tauri 1), missing packages named, a stopped run says so, one retry after a partial install. |
 | **[3.79.0](https://github.com/farena-ai/noetrel/releases/tag/v3.79.0)** | **A tidier app and tools to build with** — Sidebar in sections, All places, one + New, Simple or Expert for the whole app, project page in tabs, Settings → Projects & building, developer tools on Linux servers (opt-out), feedback by email, report language, Google Docs/Slides/Sheets export, a pass over every place. |
 | **[3.78.0](https://github.com/farena-ai/noetrel/releases/tag/v3.78.0)** | **Projects, from idea to done** — All 53 project items: brief with history, Start a project, plan and progress, options first, stack advisor, starters, toolchain doctor, builds and installers, Build it with review, live preview, Point and say, tests from done means, crash to fix, document projects, secrets, budgets, health, sharing, sign-off, status reports. |
-| **[3.77.0](https://github.com/farena-ai/noetrel/releases/tag/v3.77.0)** | **Things get easier** — All 26 "make things easier" items: habits, focus, day and week planning, capture, Read later, What's next, Todoist/Notion/Obsidian/Linear sync, Create projects, mind maps, writing, diagrams, CI, upkeep, releases, deploys, uptime, do not disturb; Board under Calendar. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara knows who you're linked with, and names follow renames](docs/MESSAGES.md)** — Linked friends awareness (names, unread counts, times, request kinds; never message text; switch in Messages settings); one friend-name lookup for all friend tools; signed rename events with "formerly" names for 30 days; Rename in a chat's Options. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Settings and the new windows open again](docs/MONEY.md)** — Settings, Health, Family and every window after Money open again; a test now checks every window in the page is closed. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Earlier 2.6x releases</b>: 3.76.0 back to 2.61.5</summary>
+<summary><b>Earlier 2.6x releases</b>: 3.77.0 back to 2.61.5</summary>
 
 | Release | What changed for you |
 |---|---|
+| **[3.77.0](https://github.com/farena-ai/noetrel/releases/tag/v3.77.0)** | **Things get easier** — All 26 "make things easier" items: habits, focus, day and week planning, capture, Read later, What's next, Todoist/Notion/Obsidian/Linear sync, Create projects, mind maps, writing, diagrams, CI, upkeep, releases, deploys, uptime, do not disturb; Board under Calendar. |
 | **[3.76.0](https://github.com/farena-ai/noetrel/releases/tag/v3.76.0)** | **Servers and groups, stronger** — Discord: check her permissions per channel and send a test message; "Stop answering there" on refusal notices; a "what she should know" note per server or group; /ask; Telegram groups get per-group setup. |
 | **[3.75.1](https://github.com/farena-ai/noetrel/releases/tag/v3.75.1)** | **The Discord servers list fills** — Settings, Discord, Servers lists every server her bot is in (the bot now asks Discord for its servers). |
 | **[3.75.0](https://github.com/farena-ai/noetrel/releases/tag/v3.75.0)** | **One Discord bot in many servers** — Discord servers list with an invite link; per server: answer people, name and @everyone triggers, channels, a role note and optional web lookups for people's questions (off by default). |

@@ -54,7 +54,7 @@ function agoDays(iso) {
   if (d < 0) return dayWords(new Date(iso).toISOString().slice(0, 10));
   if (d === 0) return t('today');
   if (d === 1) return t('yesterday');
-  if (d < 60) return t('{n} days ago', { n: d });
+  if (d < 60) return d === 1 ? t('1 day ago') : t('{n} days ago', { n: d });
   return t('{n} months ago', { n: Math.floor(d / 30) });
 }
 

@@ -26,7 +26,7 @@ export function fillScreen(p) {
     ? t('Update the {brand} app to use this.')
     : needs && p.screenCompanion
       ? t('One more step on this Mac: turn on {brand} in System Settings, Privacy & Security, Accessibility. That lets her read the words in the window in front. She takes no pictures, so Screen Recording is not needed.')
-      : left > 0 ? t('Paused for {n} more minutes.', { n: left }) : p.screenCompanion ? t('On: looking at the window in front every few seconds, on this computer only.') : needs ? t('On a Mac this needs the Accessibility permission (words only, no pictures; Screen Recording is not needed).') : '';
+      : left > 0 ? (left === 1 ? t('Paused for 1 more minute.') : t('Paused for {n} more minutes.', { n: left })) : p.screenCompanion ? t('On: looking at the window in front every few seconds, on this computer only.') : needs ? t('On a Mac this needs the Accessibility permission (words only, no pictures; Screen Recording is not needed).') : '';
 }
 
 async function set(key, value) {

@@ -166,3 +166,31 @@ export function ciFixPrompt(run: ShipRun): string {
     'Find the cause in this project and fix it, then run the project’s tests. Don’t push: tell me what you changed and why.',
   ].join('\n');
 }
+
+// ------------------------------------------------------------------ T212 B (C5): re-run failed jobs
+
+/**
+ * Re-runs the failed jobs of a red GitHub Actions run through the API, with the owner's GitHub token
+ * (runs only after his OK: the approval card). `ciRunId` is a kept CI failure (a 'ci' run); the answer
+ * is a 'rerun' run that says what was asked. No CI job is added to any repository.
+ */
+export async function rerunFailedJobs(app: AppContext, ciRunId: number, rerunId?: number): Promise<ShipRun> {
+  const st = shipStore(app);
+  const ci = st.run(ciRunId);
+  const repo = String(ci?.data.repo ?? '');
+  const ghRun = Number(ci?.ref);
+  if (!ci || ci.kind !== 'ci' || !REPO.test(repo) || !(ghRun > 0)) throw new ShipError('That CI run is gone.', 404);
+  const run = rerunId ? st.updateRun(rerunId, { status: 'running' })! : st.addRun({ workspace: ci.workspace, kind: 'rerun', ref: String(ghRun), status: 'running', title: `Re-run the failed jobs of run ${String(ci.data.number ?? ghRun)}`, data: { ciRunId, repo } });
+  try {
+    await github(app, `/repos/${repo}/actions/runs/${ghRun}/rerun-failed-jobs`, { method: 'POST', body: {}, text: true }); // 201 with no body
+  } catch (err) {
+    return st.updateRun(run.id, { status: 'failed', title: `Re-running didn't work: ${clip((err as Error).message, 200)}`, ended: true })!;
+  }
+  st.updateRun(ci.id, { data: { rerunAt: app.now().toISOString() } });
+  return st.updateRun(run.id, { status: 'ok', title: `Asked GitHub to re-run the failed jobs of run ${String(ci.data.number ?? ghRun)} in ${repo}`, ended: true })!;
+}
+
+/** The newest open CI failure of a project (what "re-run it" means in chat). */
+export function latestOpenFailure(app: AppContext, ws: string): ShipRun | undefined {
+  return shipStore(app).runs(ws, ['ci'], 20).find((r) => r.status === 'open' && r.ref);
+}

@@ -12,16 +12,18 @@ import { makeReport, reportsOf, sendPlan, setReportLang } from '../project-repor
 import { LANGUAGES } from '../i18n.ts';
 import { createProjectShare, createSignoff, listProjectShares, revokeProjectShare, shareText } from '../project-share.ts';
 import { buildSite, siteState } from '../project-site.ts';
+import { BlogError, blogFor } from '../project-blog.ts';
+import { hostCheck, HostError, hostedSite, hostPublish, hostStop } from '../project-site-host.ts';
 import { briefProject } from './project-brief.ts';
 import { ToolError, type Tool } from './types.ts';
 
-export const PROJECT_EASE_TOOLS = ['project_status', 'project_view', 'project_budget', 'project_site', 'project_feedback', 'project_share', 'project_share_make', 'project_report', 'project_report_send'] as const;
+export const PROJECT_EASE_TOOLS = ['project_status', 'project_view', 'project_budget', 'project_site', 'project_feedback', 'project_share', 'project_share_make', 'project_report', 'project_report_send', 'project_blog', 'project_site_host'] as const;
 
 const wrap = async <T>(fn: () => T | Promise<T>): Promise<T> => {
   try {
     return await fn();
   } catch (err) {
-    if (err instanceof EaseError) throw new ToolError(err.message);
+    if (err instanceof EaseError || err instanceof BlogError || err instanceof HostError) throw new ToolError(err.message);
     throw err;
   }
 };
@@ -111,6 +113,76 @@ export function createProjectEaseTools(getApp: () => AppContext): Tool[] {
       }
       const s = await wrap(() => siteState(app, p.id));
       return s ? `${p.name} has a site made ${s.madeAt}: ${s.files.join(', ')}.` : `${p.name} has no site yet. Use action "make".`;
+    },
+  };
+
+  // T212 W7: the blog and the site's own pages (drafts never reach the site; publishing a post only
+  // puts it on the next build of the site, which stays private until the owner publishes the site).
+  const blog: Tool = {
+    defaultPermission: 'auto',
+    changes: true,
+    spec: {
+      name: 'project_blog',
+      description: "The project website's blog posts and pages (About, Pricing, Contact…). list: what is there; add: a new post or page (kind post|page, title, body in Markdown; publish true puts it on the site at the next make); edit (id, title, body); publish / unpublish (id); remove (id); brief_pages (on true|false): the About and Roadmap pages made from the brief. Write the text yourself from what the owner said and the brief. After a change, make the site again with project_site.",
+      parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'add', 'edit', 'publish', 'unpublish', 'remove', 'brief_pages'] }, project: PROJECT, kind: { type: 'string', enum: ['post', 'page'] }, id: { type: 'number' }, title: desc('The title.'), body: desc('The text, Markdown.'), publish: { type: 'boolean' }, on: { type: 'boolean' } }, required: ['action'] },
+    },
+    summarize: (a) => `Website ${String(a.kind ?? 'post')}: ${String(a.action ?? 'list')}${a.title ? ` “${String(a.title).slice(0, 60)}”` : ''}`,
+    async run(args, ctx) {
+      const app = getApp();
+      const p = briefProject(app, args.project, ctx.conversationId);
+      const b = blogFor(app);
+      const id = Number(args.id);
+      return wrap(() => {
+        switch (args.action) {
+          case 'add': {
+            const x = b.add(p.id, args);
+            return `Added the ${x.kind} “${x.title}” (#${x.id}, ${x.status}). Make the site again to see it.`;
+          }
+          case 'edit':
+            return `Changed #${b.edit(p.id, id, args).id}. Make the site again to see it.`;
+          case 'publish':
+          case 'unpublish': {
+            const x = b.publish(p.id, id, args.action === 'publish');
+            return `#${x.id} “${x.title}” is now ${x.status}. Make the site again to see it.`;
+          }
+          case 'remove':
+            b.remove(p.id, id);
+            return `Removed #${id}.`;
+          case 'brief_pages':
+            return `Pages from the brief (About, Roadmap) are ${b.setBriefPages(p.id, args.on !== false) ? 'on' : 'off'}.`;
+          default: {
+            const all = b.list(p.id);
+            const h = hostedSite(app, p.id);
+            return `${all.length ? all.map((x) => `- #${x.id} ${x.kind} “${x.title}” (${x.status}${x.date ? `, ${x.date}` : ''})`).join('\n') : 'No posts or pages yet.'}
+Pages from the brief: ${b.briefPages(p.id) ? 'on' : 'off'}. ${h ? `Hosted on this server at ${h.path} since ${h.publishedAt.slice(0, 10)}.` : 'Not hosted on this server.'}`;
+          }
+        }
+      });
+    },
+  };
+
+  // T212 W7: host the site on this server; the card is his OK. Taking it down needs none.
+  const host: Tool = {
+    defaultPermission: 'ask',
+    spec: {
+      name: 'project_site_host',
+      description: "Publish the project's website on this server at /ws/<name>/ (free, his own server), or take it down (stop: true). Publishing needs his OK on the card; only when he asked to publish it. For his other server or a cloud host use a Shipping deploy target (ship_deploy), which also asks first. Never create or pay for hosting.",
+      parameters: { type: 'object', properties: { project: PROJECT, stop: { type: 'boolean' } } },
+    },
+    summarize: (a) => (a.stop ? 'Take the project website down from this server' : `PUBLISH the project website on this server${a.project ? ` (${String(a.project)})` : ''}. Anyone with the address can read it. No cost.`),
+    async prepare(args, ctx) {
+      if (args.stop) return {};
+      const app = getApp();
+      const p = briefProject(app, args.project, ctx.conversationId);
+      await wrap(() => hostCheck(app, p.id));
+      return {};
+    },
+    async run(args, ctx) {
+      const app = getApp();
+      const p = briefProject(app, args.project, ctx.conversationId);
+      if (args.stop) return hostStop(app, p.id) ? `Took the website of ${p.name} down.` : `${p.name}'s website was not hosted here.`;
+      const h = await wrap(() => hostPublish(app, p.id, p.name));
+      return `Published the website of ${p.name} on this server at ${h.path} (this server's own address).`;
     },
   };
 
@@ -252,5 +324,5 @@ export function createProjectEaseTools(getApp: () => AppContext): Tool[] {
     },
   };
 
-  return [status, view, budget, site, feedback, share, shareMake, report, reportSend];
+  return [status, view, budget, site, feedback, share, shareMake, report, reportSend, blog, host];
 }

@@ -22,9 +22,13 @@ import { gitRunner, WorktreeError, worktreeRel, type WorktreeRecord } from '../w
 import { buildProject, codeDir, herTurn, ownerName, projectChat, type TurnResult } from './common.ts';
 import { failedLines, runChecks, type CheckLine } from './checks.ts';
 import { BuildError, buildDb, buildMode, clip, json, type BuildMode, type Row } from './store.ts';
+// T212 group A: test first with the red-to-green history (C1) and the crew of four (C16).
+import { crewBuild, crewOf, endCrew, type CrewMember } from '../devloop/crew.ts';
+import { redGreen, redGreenLine, redPrompt, redStep, untilGreen, type RedGreenRow } from '../devloop/red-green.ts';
+import { testFirst } from '../devloop/store.ts';
 
 export type BuildState = 'building' | 'checking' | 'review' | 'merged' | 'failed' | 'stopped' | 'discarded';
-export type RoleName = 'architect' | 'builder' | 'reviewer';
+export type RoleName = 'architect' | 'builder' | 'reviewer' | 'planner' | 'coder' | 'tester';
 export interface BuildRun {
   id: number;
   projectId: number;
@@ -43,6 +47,10 @@ export interface BuildRun {
   checks: CheckLine[];
   preview: { url: string; port: number } | null;
   roles: { role: RoleName; text: string; round: number }[];
+  /** T212 C1: every check run of this build, oldest first (red, rounds, green). */
+  history: RedGreenRow[];
+  /** T212 C16: the crew (mode crew): each role with its own chat and worktree. */
+  crew: CrewMember[];
   notes: string;
   error: string | null;
   createdAt: string;
@@ -71,13 +79,15 @@ function view(app: AppContext, r: Row): BuildRun {
     conversationId: String(r.conversation_id),
     worktreeId: r.worktree_id === null ? null : Number(r.worktree_id),
     branch: wt && wt.state === 'active' ? wt.branch : null,
-    mode: r.mode === 'roles' ? 'roles' : 'solo',
+    mode: r.mode === 'roles' ? 'roles' : r.mode === 'crew' ? 'crew' : 'solo',
     state: String(r.state) as BuildState,
     phase: r.phase ? (String(r.phase) as RoleName) : null,
     round: Number(r.round),
     checks: json<CheckLine[]>(r.checks, []),
     preview: json<BuildRun['preview']>(r.preview, null),
     roles: json<BuildRun['roles']>(r.roles, []),
+    history: redGreen(app, Number(r.id)),
+    crew: r.mode === 'crew' ? crewOf(app, Number(r.id)) : [],
     notes: r.notes === null ? '' : String(r.notes),
     error: r.error === null ? null : String(r.error),
     createdAt: String(r.created_at),
@@ -206,8 +216,34 @@ async function work1(app: AppContext, id: number, notes?: string): Promise<void>
   const p = buildProject(app, run.projectId);
   const dir = codeDir(app, p);
   const rec = run.worktreeId === null ? undefined : app.worktrees?.get(run.worktreeId);
+  const where = () => (rec && rec.state === 'active' ? app.worktrees!.dirOf(rec, dir) : dir);
+  // T212 C1: test first: the failing tests from the card's done means before any code (the red step).
+  const tf = testFirst(app, p.id);
+  if (tf && notes === undefined && !run.history.length) {
+    const red = await redStep(app, run, redPrompt(app, p, run.title, cardDoneMeans(app, p.id, run.title), where(), rec), where);
+    if (!stillOn(app, id)) return;
+    if (red.turn.error) return fail(app, id, red.turn.error);
+  }
   let turn: TurnResult;
-  if (run.mode === 'roles') {
+  if (run.mode === 'crew') {
+    // T212 C16: planner, coder, tester and reviewer, each in its own chat and worktree; the reviewer merges.
+    const roles = [...run.roles];
+    turn = await crewBuild({
+      app,
+      run,
+      project: p,
+      dir,
+      card: rec,
+      block: cardBlock(app, p, run, rec),
+      ...(notes ? { notes } : {}),
+      on: () => stillOn(app, id),
+      said: (role, text) => {
+        roles.push({ role, text: clip(text, 3000), round: run.round });
+        patch(app, id, { phase: role, roles: roles.slice(-12) });
+      },
+    });
+    patch(app, id, { phase: null });
+  } else if (run.mode === 'roles') {
     const roles = [...run.roles];
     const say = async (role: RoleName, content: string): Promise<TurnResult> => {
       patch(app, id, { phase: role });
@@ -239,13 +275,19 @@ async function work1(app: AppContext, id: number, notes?: string): Promise<void>
   if (!stillOn(app, id)) return;
   if (turn.error) return fail(app, id, turn.error);
   run = patch(app, id, { state: 'checking' });
-  const where = rec && rec.state === 'active' ? app.worktrees!.dirOf(rec, dir) : dir;
-  const checks = await runChecks(app, where);
+  const first = await runChecks(app, where());
   if (!stillOn(app, id)) return;
+  // T212 C1: each check run is kept; a test-first build gets fix rounds until the checks pass.
+  const green = await untilGreen(app, run, first, where, { testFirst: tf, hooks: { on: () => stillOn(app, id), state: (state) => void patch(app, id, { state }) } });
+  if (!stillOn(app, id)) return;
+  if (green.error) return fail(app, id, green.error);
+  const checks = green.checks;
   const prev = app.previews?.list({ conversationId: run.conversationId })[0];
   patch(app, id, { checks, preview: prev ? { url: previewUrl(prev), port: prev.port } : null });
   const bad = failedLines(checks);
   if (bad.length) return fail(app, id, `Checks failed: ${bad.join(' · ')}`);
+  // T212 H I10 (docs/VISUAL.md): the vision check looks at the preview in the background (Build tab).
+  if (prev) void import('../visual/vision-check.ts').then((m) => m.visionAfterBuild(app, p.id, previewUrl(prev), id)).catch(() => undefined);
   toReview(app, id);
 }
 
@@ -298,6 +340,7 @@ export async function approveBuild(app: AppContext, id: number): Promise<BuildRu
       throw new BuildError(err instanceof Error ? err.message : String(err), 409);
     }
   }
+  if (run.mode === 'crew') await endCrew(app, id, dir);
   const done = patch(app, id, { state: 'merged', ended_at: app.now().toISOString() });
   const b = board(app);
   if (b.card(run.taskId)) {
@@ -348,6 +391,7 @@ export async function discardBuild(app: AppContext, id: number): Promise<BuildRu
   if (LIVE.includes(run.state)) throw new BuildError(en('Stop the build first.'), 409);
   if (run.state === 'merged' || run.state === 'discarded') return run;
   const rec = run.worktreeId === null ? undefined : app.worktrees?.get(run.worktreeId);
+  if (run.mode === 'crew') await endCrew(app, id, codeDir(app, buildProject(app, run.projectId)));
   if (rec?.state === 'active') {
     const p = buildProject(app, run.projectId);
     try {
@@ -379,5 +423,6 @@ export const buildDeps = { git: () => gitRunner() };
 /** For her tool and the panel: one build in a line. */
 export function buildLine(r: BuildRun): string {
   const what = { building: r.phase ? `building (${r.phase})` : 'building', checking: 'running the checks', review: 'waiting for your OK', merged: 'merged', failed: 'failed', stopped: 'stopped', discarded: 'thrown away' }[r.state];
-  return `Build #${r.id} "${r.title}": ${what}${r.state === 'failed' && r.notes ? ` (${clip(r.notes, 200)})` : ''}${r.preview ? `, preview ${r.preview.url}` : ''}`;
+  const rg = redGreenLine(r.history);
+  return `Build #${r.id} "${r.title}": ${what}${r.state === 'failed' && r.notes ? ` (${clip(r.notes, 200)})` : ''}${r.preview ? `, preview ${r.preview.url}` : ''}${rg ? `. Checks: ${rg}` : ''}`;
 }

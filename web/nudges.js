@@ -93,7 +93,7 @@ function draw(s, api) {
   budget.onchange = save;
   hour.onchange = save;
   $('#ndg-today').textContent = [
-    t('{n} of {budget} nudges today; {held} saved for the roundup at {hour}.', { n: s.today.sent, budget: s.today.budget, held: s.held.length, hour: hourText(s.prefs.digestHour) }),
+    s.today.budget === 1 ? t('{n} of 1 nudge today; {held} saved for the roundup at {hour}.', { n: s.today.sent, held: s.held.length, hour: hourText(s.prefs.digestHour) }) : t('{n} of {budget} nudges today; {held} saved for the roundup at {hour}.', { n: s.today.sent, budget: s.today.budget, held: s.held.length, hour: hourText(s.prefs.digestHour) }),
     t('Quiet from {start} to {end} (her page, Texting first). Safety alerts and reminders you set still come.', { start: hourText(s.quiet.start), end: hourText(s.quiet.end) }),
   ].join(' ');
   const kinds = $('#ndg-kinds');

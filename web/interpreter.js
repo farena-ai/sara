@@ -261,7 +261,7 @@ export async function loadInterpreter() {
       b.textContent = `${langLabel(s.a)} ↔ ${langLabel(s.b)}`;
       const sub = globalThis.document.createElement('span');
       sub.className = 'muted';
-      sub.textContent = `${when(s.startedAt)} · ${t('{n} lines', { n: s.count })}${s.first ? ` · “${s.first}”` : ''}`;
+      sub.textContent = `${when(s.startedAt)} · ${s.count === 1 ? t('1 line') : t('{n} lines', { n: s.count })}${s.first ? ` · “${s.first}”` : ''}`;
       head.append(b, sub);
       const acts = globalThis.document.createElement('span');
       acts.className = 'interp-acts';

@@ -231,7 +231,7 @@ export function crewNotice(m) {
   const head = el('div', 'wt-card-head small');
   head.append(el('strong', '', `👥 ${t('Crew {name}: {status}', { name: c.name ?? '', status: STATUS[c.status]?.() ?? c.status ?? '' })}`));
   card.append(head);
-  card.append(el('p', 'small', t('{cards} board cards, {receipts} receipts', { cards: c.cards ?? 0, receipts: c.receipts ?? 0 })));
+  card.append(el('p', 'small', [c.cards === 1 ? t('1 board card') : t('{n} board cards', { n: c.cards ?? 0 }), c.receipts === 1 ? t('1 receipt') : t('{n} receipts', { n: c.receipts ?? 0 })].join(', ')));
   const acts = el('div', 'rt-more-acts');
   if (c.file) acts.append(fileLink(c.runId));
   acts.append(btn(t('Crews'), 'ghost small', () => void ctx?.openTeam?.()));

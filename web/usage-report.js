@@ -49,7 +49,7 @@ export async function loadReport() {
     return;
   }
   const el = ctx.el;
-  $('#ur-total').textContent = t('{calls} calls · {tokens} tokens · about {usd}', { calls: num(d.totals.calls), tokens: num(d.totals.tokens), usd: money(d.totals.usd) }) + (d.totals.unpriced ? ' · ' + t('{n} calls with no price', { n: d.totals.unpriced }) : '');
+  $('#ur-total').textContent = (d.totals.calls === 1 ? t('1 call · {tokens} tokens · about {usd}', { tokens: num(d.totals.tokens), usd: money(d.totals.usd) }) : t('{calls} calls · {tokens} tokens · about {usd}', { calls: num(d.totals.calls), tokens: num(d.totals.tokens), usd: money(d.totals.usd) })) + (d.totals.unpriced ? ' · ' + (d.totals.unpriced === 1 ? t('1 call with no price') : t('{n} calls with no price', { n: d.totals.unpriced })) : '');
   const head = el('tr');
   for (const h of [t('Period'), ...d.by.map((g) => GROUP[g]()), t('Calls'), t('Tokens'), t('Cost')]) head.append(el('th', '', h));
   const rows = d.rows.slice(0, 1000).map((r) => {
@@ -99,8 +99,8 @@ export async function loadBudgets() {
     ...d.status.map((s) => {
       const row = el('div', 'ur-budget');
       row.dataset.level = s.level;
-      const limit = [s.usd ? money(s.usd) : '', s.tokens ? t('{n} tokens', { n: num(s.tokens) }) : ''].filter(Boolean).join(' / ');
-      const used = [s.usd ? money(s.spent.usd) : '', s.tokens ? t('{n} tokens', { n: num(s.spent.tokens) }) : ''].filter(Boolean).join(' / ');
+      const limit = [s.usd ? money(s.usd) : '', s.tokens ? (s.tokens === 1 ? t('1 token') : t('{n} tokens', { n: num(s.tokens) })) : ''].filter(Boolean).join(' / ');
+      const used = [s.usd ? money(s.spent.usd) : '', s.tokens ? (s.spent.tokens === 1 ? t('1 token') : t('{n} tokens', { n: num(s.spent.tokens) })) : ''].filter(Boolean).join(' / ');
       row.append(el('strong', '', label(s)), el('span', 'small', t('{used} of {limit} this month ({pct}%)', { used, limit, pct: Math.round(s.frac * 100) })), el('span', 'ur-level small', LEVEL[s.level]()));
       const remove = el('button', 'ghost small', t('Remove'));
       remove.type = 'button';

@@ -145,7 +145,7 @@ function renderTidy(card) {
   if (card.archive) {
     const n = card.archive.names.length;
     const row = el('div', 'skl-note skl-tidy-card');
-    row.append(el('p', '', n === 1 ? t('1 skill she learned hasn’t been used in two months: archive it? {names}', { names: card.archive.names.join(', ') }) : t('{n} skills she learned haven’t been used in two months: archive them? {names}', { n, names: card.archive.names.join(', ') })));
+    row.append(el('p', '', n === 1 ? t('1 skill she learned hasn’t been used in two months: archive it? {names}', { names: card.archive.names.join(', ') }) : n === 1 ? t('1 skill she learned hasn’t been used in two months: archive it? {names}', { names: card.archive.names.join(', ') }) : t('{n} skills she learned haven’t been used in two months: archive them? {names}', { n, names: card.archive.names.join(', ') })));
     const acts = el('div', 'skl-tidy-acts');
     acts.append(btn(n === 1 ? t('Archive it') : t('Archive them'), '', (b) => answer('archive', b)), btn(n === 1 ? t('Keep it') : t('Keep them'), 'ghost', (b) => answer('keep', b)), btn(t('Ask again next month'), 'ghost', (b) => answer('later', b)));
     row.append(acts);
@@ -169,7 +169,7 @@ function renderMigration() {
   const m = state.migration;
   p.hidden = !m;
   if (!m) return;
-  p.replaceChildren(el('span', '', t('Recipes are skills now: {n} of your recipes became skills ({names}).', { n: m.count, names: m.names.slice(0, 6).join(', ') })), btn(t('Got it'), 'ghost', async () => {
+  p.replaceChildren(el('span', '', m.count === 1 ? t('Recipes are skills now: 1 of your recipes became a skill ({names}).', { names: m.names.slice(0, 6).join(', ') }) : t('Recipes are skills now: {n} of your recipes became skills ({names}).', { n: m.count, names: m.names.slice(0, 6).join(', ') })), btn(t('Got it'), 'ghost', async () => {
     await api('/skills/migration/seen', { method: 'POST', body: {} }).catch(() => {});
     p.hidden = true;
   }));
@@ -688,7 +688,7 @@ export function reviewCard(s, many) {
 function renderReview() {
   const box = $('#ski-review');
   const many = pending.skills.length > 1;
-  box.replaceChildren(el('p', 'small', many ? t('{n} skills in {origin}. Untick the ones you don\'t want.', { n: pending.skills.length, origin: pending.origin }) : t('From {origin}:', { origin: pending.origin })), ...pending.skills.map((s) => reviewCard(s, many)));
+  box.replaceChildren(el('p', 'small', many ? (pending.skills.length === 1 ? t('1 skill in {origin}. Untick it if you don\'t want it.', { origin: pending.origin }) : t('{n} skills in {origin}. Untick the ones you don\'t want.', { n: pending.skills.length, origin: pending.origin })) : t('From {origin}:', { origin: pending.origin })), ...pending.skills.map((s) => reviewCard(s, many)));
   $('#ski-review-row').hidden = !pending.skills.some((s) => s.ok);
   // The places it can go come with the review (the list may not have loaded yet).
   const sel = $('#ski-scope');

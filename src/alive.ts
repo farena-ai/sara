@@ -26,6 +26,7 @@ import type { HubEvent } from './events.ts';
 import { writeFileAtomic } from './fs-util.ts';
 import { en } from './i18n.ts';
 import type { ComfyWorkflow } from './image-engines.ts';
+import { gpuGate, GpuQueueError, type GpuGate, type GpuSlot } from './gpu-queue.ts';
 import { ADULT_ONLY, KEEP, LOOK_PATHS, type LookMeta } from './look.ts';
 import { CHILD_WORDS, xaiImageKey } from './photos.ts';
 import { policy } from './policy-profile.ts';
@@ -147,6 +148,9 @@ export const MSG = {
   filtered: FILTERED_MESSAGE as string,
   noKey: NO_KEY_MESSAGE as string,
   xaiOff: en('Grok Imagine video is not used for adults-only looks: pick My PC.'),
+  /** T212: no GPU host connected (or it reports only a CPU): the job waits for one. */
+  gpuConnect: en('Connect a GPU first: Settings → Models & usage → GPU (remote ComfyUI).'),
+  gpuStopped: en('The GPU queue stopped this video (cancelled there, or past its time limit).'),
 };
 
 export class AliveError extends Error {
@@ -212,6 +216,11 @@ export interface AliveDeps {
   postProcess?: (lookDir: string, id: ClipId) => Promise<unknown>;
   intervals?: Partial<AliveIntervals>;
   random?: () => number;
+  /**
+   * T212: the GPU host check and the GPU queue (src/gpu-queue.ts gpuGate): ComfyUI clips run only on a
+   * connected GPU host, one GPU job at a time. aliveFor passes the real one (unless a test swapped `comfy`).
+   */
+  gpu?: GpuGate;
 }
 
 export interface StartOptions {
@@ -402,7 +411,9 @@ export class AliveRunner {
     if (!fresh && this.#engines && now - this.#engines.at < 20_000) return this.#engines.v;
     const adult = this.#d.look.custom && this.#d.look.currentMeta().adult === true;
     let comfyui: AliveEngines['comfyui'];
-    try {
+    const gpu = await this.#d.gpu?.ready('video');
+    if (gpu && !gpu.ok) comfyui = { ok: false, reachable: false, message: MSG.gpuConnect };
+    else try {
       const pre = await comfyPreflight(this.#comfyDeps(), this.#template());
       comfyui = pre.ok ? { ok: true, reachable: true } : { ok: false, reachable: pre.reachable, message: pre.reachable ? MSG.pcSetup : MSG.unreachable, ...(pre.reachable ? { params: { why: pre.message ?? '' } } : {}) };
     } catch (err) {
@@ -469,6 +480,16 @@ export class AliveRunner {
       if (adult) throw new AliveError(400, MSG.xaiOff);
       if (!(await this.#d.xai.key())) throw new AliveError(400, MSG.noKey);
       return 'xai';
+    }
+    // T212: no GPU host: like a PC that is off (wait for one, Grok Imagine on Automatic, else say so).
+    const gpu = await this.#d.gpu?.ready('video');
+    if (gpu && !gpu.ok) {
+      if (engine === 'comfyui' && waitForPc) {
+        this.#pending = { state: 'waiting-pc', reason: MSG.gpuConnect };
+        return 'comfyui';
+      }
+      if (engine === 'auto' && !adult && (await this.#d.xai.key())) return 'xai';
+      throw new AliveError(409, MSG.gpuConnect);
     }
     const pre = await comfyPreflight(this.#comfyDeps(), this.#template()).catch((e: Error) => ({ ok: false, reachable: false, message: e.message, missingNodes: [], missingModels: [] }));
     if (pre.ok) return 'comfyui';
@@ -764,10 +785,26 @@ export class AliveRunner {
 
   async #comfyClip(item: AliveItem & { id: ClipId }, src: string): Promise<{ bytes: Buffer; size: number; fps: number; dur: number; engine: string } | 'next' | 'halt'> {
     const d = this.#comfyDeps();
-    const signal = this.#abort!.signal;
+    const own = this.#abort!.signal;
     const seconds = CLIP_SECONDS[item.id];
     const size = 640;
+    let slot: GpuSlot | undefined;
+    let signal = own;
     try {
+      // T212: only on a connected GPU host, and in its turn in the GPU queue (this job waits for the
+      // owner's own work itself below, so the queue's busy check is skipped).
+      if (this.#d.gpu) {
+        const g = await this.#d.gpu.ready('video');
+        if (!g.ok) return this.#waitPc(MSG.gpuConnect);
+        try {
+          slot = await this.#d.gpu.acquire({ kind: 'video', label: `Her alive look: ${item.id}`, source: 'alive', busyCheck: false, signal: own });
+        } catch (err) {
+          if (this.#want) return 'halt';
+          this.#set('paused', (err as Error).message.slice(0, 300));
+          return 'halt';
+        }
+        signal = AbortSignal.any([own, slot.signal]);
+      }
       if (!this.#comfyUsed) {
         const pre = await comfyPreflight(d, this.#template());
         if (!pre.reachable) return this.#waitPc();
@@ -797,13 +834,19 @@ export class AliveRunner {
         const name = await comfyUpload(d, readFileSync(src), `${this.#job!.lookFp.slice(0, 12)}-${sourceOf(item.id).replace(/^.*\//, '')}`, signal);
         const wf = fillAliveWorkflow(this.#comfyWf ?? this.#template(), { first: name, last: name, prompt: motionPrompt(item.id), negative: NEGATIVE, seed: Math.floor((this.#d.random ?? Math.random)() * 2 ** 31), frames: wanFrames(seconds), size, prefix: `sara-alive/${item.id}` });
         item.promptId = await comfyQueue(d, wf, `sara-alive-${this.#job!.lookFp.slice(0, 8)}`, signal);
+        slot?.setPromptId(item.promptId);
         item.tries = (item.tries ?? 0) + 1;
         this.#item(item, 'running');
       }
       const started = this.#now().getTime();
       let unknown = 0;
+      if (item.promptId) slot?.setPromptId(item.promptId);
       for (;;) {
         if (this.#want) return 'halt';
+        if (slot?.signal.aborted) {
+          this.#item(item, 'failed', slot.timedOut ? MSG.tooLong : MSG.gpuStopped);
+          return 'next';
+        }
         const h = await comfyHistory(d, item.promptId!, signal);
         if (h.state === 'error') {
           this.#item(item, 'failed', `ComfyUI couldn't finish the video: ${h.reason}`.slice(0, 300));
@@ -833,6 +876,10 @@ export class AliveRunner {
       }
     } catch (err) {
       if (this.#want) return 'halt';
+      if (slot?.signal.aborted || err instanceof GpuQueueError) {
+        this.#item(item, 'failed', slot?.timedOut ? MSG.tooLong : MSG.gpuStopped);
+        return 'next';
+      }
       if (err instanceof ComfyVideoError && err.code === 'unreachable') {
         this.#save();
         return this.#waitPc();
@@ -843,6 +890,8 @@ export class AliveRunner {
       }
       this.#item(item, 'failed', (err as Error).message.slice(0, 300));
       return 'next';
+    } finally {
+      if (slot) this.#d.gpu?.release(slot.id, { ok: item.state !== 'failed' });
     }
   }
 
@@ -970,6 +1019,8 @@ export function aliveFor(app: AliveApp): AliveRunner | undefined {
     now: app.now,
     xai: { key: aliveKey(app) },
     comfy: { base: () => comfyBaseUrl(app.settings.get()) },
+    // T212: the GPU host and queue (a test that swaps the ComfyUI engine brings its own gate, or none).
+    ...(o.comfy || !hasStore(app.settings) ? {} : { gpu: gpuGate(app.settings) }),
     spend: aliveSpend(app),
     adultOk: () => adultModeOn(app.settings.get()),
     resolution: () => aliveSettings(app.settings.get()).resolution ?? '720p',
@@ -987,6 +1038,8 @@ export function aliveFor(app: AliveApp): AliveRunner | undefined {
   }
   return runner;
 }
+
+const hasStore = (s: AliveApp['settings']): s is AliveApp['settings'] & { update(p: Partial<Settings>): Settings } => typeof (s as { update?: unknown }).update === 'function';
 
 /** The runner if one was made (shutdown). */
 export const aliveRunnerOf = (app: object): AliveRunner | undefined => runners.get(app);

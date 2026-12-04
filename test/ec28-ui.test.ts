@@ -58,6 +58,6 @@ test('EC28 the last drill in words: measured time, counts and data loss; a failu
   const { drillLine } = await load();
   assert.equal(drillLine(null), 'No restore drill has run yet.');
   const ok = drillLine({ at: '2026-11-07T12:00:00Z', ok: true, backup: 'sara-auto.tar.gz', restoreMs: 1200, bootMs: 4300, totalMs: 5600, dataLossHours: 6.5, counts: { conversations: 3, messages: 40, memories: 7 }, databases: 2, vaultEntries: 4 });
-  assert.match(ok, /sara-auto\.tar\.gz restored in 1\.2 s and started in 4\.3 s \(5\.6 s in all\)\. 3 chats, 40 messages, 7 memories, 2 database\(s\), 4 vault entries\. Restoring it now would lose 6\.5 h\./);
+  assert.match(ok, /sara-auto\.tar\.gz restored in 1\.2 s and started in 4\.3 s \(5\.6 s in all\)\. 3 chats, 40 messages, 7 memories, 2 databases, 4 vault entries\. Restoring it now would lose 6\.5 h\./);
   assert.match(drillLine({ at: '2026-11-07T12:00:00Z', ok: false, error: 'The database is damaged.' }), /failed\. The database is damaged\./);
 });

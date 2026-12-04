@@ -160,7 +160,7 @@ function paintChores() {
       b.dataset.person = p.person;
       b.disabled = Boolean(c.done);
       b.append(el('span', 'fs-tick', c.done ? '✓' : ''), el('span', 'fs-what', c.title));
-      if (c.points) b.append(el('span', 'fs-points', t('{n} pts', { n: c.points })));
+      if (c.points) b.append(el('span', 'fs-points', c.points === 1 ? t('1 pt') : t('{n} pts', { n: c.points })));
       if (c.done === 'waiting') b.append(el('span', 'fs-wait', t('Waiting for a parent')));
       b.setAttribute('aria-label', c.done ? t('{chore}: done', { chore: c.title }) : t('Mark {chore} done for {name}', { chore: c.title, name: p.name }));
       b.addEventListener('click', async () => {

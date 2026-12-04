@@ -9,6 +9,7 @@
 import { agoWords } from './project-home.js';
 import { serverText, t } from './naming.js';
 import { onLevel } from './ui-level.js';
+import { approval as w2Approval } from './work2-kit.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -206,8 +207,8 @@ function nowCard(now) {
       const bar = node('progress', 'pe-bar');
       bar.max = s.total;
       bar.value = s.done;
-      bar.setAttribute('aria-label', t('{done} of {total} steps', { done: s.done, total: s.total }));
-      r.append(' ', bar, node('small', 'muted', ` ${t('{done} of {total} steps', { done: s.done, total: s.total })}`));
+      bar.setAttribute('aria-label', s.total === 1 ? t('{done} of 1 step', { done: s.done }) : t('{done} of {total} steps', { done: s.done, total: s.total }));
+      r.append(' ', bar, node('small', 'muted', ` ${s.total === 1 ? t('{done} of 1 step', { done: s.done }) : t('{done} of {total} steps', { done: s.done, total: s.total })}`));
     }
     if (s.leftMin !== null && s.leftMin !== undefined) r.append(node('small', 'muted', ` · ${t('about {n} min left', { n: s.leftMin })}`));
     else if (s.since) r.append(node('small', 'muted', ` · ${agoWords(s.since)}`));
@@ -241,7 +242,7 @@ function budgetCard(p, st) {
     bar.setAttribute('aria-label', t('{n}% used', { n: pct }));
     c.append(node('p', 'small', t('{n}% used', { n: pct })), bar);
   }
-  const parts = [t('{n} h', { n: spent.hours }), `$${Number(spent.usd).toFixed(2)}`, t('{n} tokens', { n: spent.tokens.toLocaleString() })];
+  const parts = [t('{n} h', { n: spent.hours }), `$${Number(spent.usd).toFixed(2)}`, spent.tokens === 1 ? t('1 token') : t('{n} tokens', { n: spent.tokens.toLocaleString() })];
   c.append(node('p', 'muted small', `${b ? ({ week: t('This week'), month: t('This month'), total: t('In total') })[b.period] : t('This month')}: ${parts.join(' · ')}`));
   if (st.spent?.unpriced) c.append(empty(t('Some model calls have no price: they count in tokens only.')));
   if (st.usdIgnored) c.append(empty(t('The models here are paid by subscription, so dollars are not counted; hours and tokens are.')));
@@ -296,7 +297,7 @@ function signoffStatusCard(p, list) {
     const r = node('div', `pp-item pe-so pe-so-${s.status}`);
     r.append(raw(node('span', '', s.title)), node('small', 'muted', ` · ${SIGNOFF_WORDS()[s.status] ?? s.status}`));
     if (s.decidedBy) r.append(raw(node('small', 'muted', ` · ${s.decidedBy}`)));
-    if (s.comments) r.append(node('small', 'muted', ` · ${t('{n} comments', { n: s.comments })}`));
+    if (s.comments) r.append(node('small', 'muted', ` · ${s.comments === 1 ? t('1 comment') : t('{n} comments', { n: s.comments })}`));
     if (s.status !== 'waiting' && !s.seen) r.append(' ', button(t('Seen'), 'ghost small', () => void patchSignoff(p, s.id, { seen: true })));
     r.append(' ', button(t('Close'), 'ghost small', () => void patchSignoff(p, s.id, { close: true })));
     c.append(r);
@@ -336,7 +337,10 @@ async function siteCard(c, p) {
   const r = await api(`/project-ease/${p.id}/site`);
   c.replaceChildren(heading(t('Website'), t('She makes a small website from the brief, the README and the docs: a front page and the docs as pages. With a workspace it goes in its site folder; publish it with one of your deploy targets.')));
   const say = status();
-  if (r.site) c.append(node('p', 'small', t('Made {when}: {n} pages', { when: agoWords(r.site.madeAt), n: r.site.files.filter((f) => f.endsWith('.html')).length })));
+  if (r.site) {
+    const pages = r.site.files.filter((f) => f.endsWith('.html')).length;
+    c.append(node('p', 'small', pages === 1 ? t('Made {when}: 1 page', { when: agoWords(r.site.madeAt) }) : t('Made {when}: {n} pages', { when: agoWords(r.site.madeAt), n: pages })));
+  }
   else c.append(empty(t('No website yet.')));
   const acts = node('div', 'pe-acts');
   acts.append(button(r.site ? t('Make it again') : t('Make the website'), 'small', async () => {
@@ -375,6 +379,112 @@ async function siteCard(c, p) {
     } else if (r.workspace) acts.append(node('small', 'muted', t('Add a deploy target under Shipping code to publish it.')));
   }
   c.append(acts, say, frame);
+  if (r.targets.length) {
+    const COSTS = {
+      ssh: () => t('Free: your own server.'),
+      systemd: () => t('Free: your own server.'),
+      container: () => t('Free: your own server.'),
+      'cloudflare-pages': () => t('Free on the Cloudflare Pages free plan. Needs the project secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.'),
+      fly: () => t('Fly bills by use (the smallest machine is about 2 dollars a month). She deploys only to an app you made. Needs the project secret FLY_API_TOKEN.'),
+      vercel: () => t('Free on the Vercel Hobby plan (personal, non-commercial use); she never changes your plan. Needs the project secret VERCEL_TOKEN.'),
+    };
+    const ul = node('ul', 'small');
+    for (const x of r.targets) ul.append(node('li', '', `${x.name}: ${COSTS[x.kind]?.() ?? ''}`));
+    c.append(ul);
+  }
+  hostPart(c, p, r, say);
+  await blogPart(c, p, r, say);
+}
+
+// T212 W7: host the website on this server (free), only after his OK on the card.
+function hostPart(c, p, r, say) {
+  const box = node('div', 'pe-acts');
+  if (r.hosted) {
+    const a = node('a', 'small', r.hosted.url);
+    a.href = r.hosted.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    box.append(node('span', 'small', t('On this server:')), a, button(t('Update it'), 'ghost small', () => void host()), button(t('Take it down'), 'ghost small', async () => {
+      try {
+        await api(`/project-ease/${p.id}/site/host`, { method: 'DELETE' });
+        await siteCard(c, p);
+      } catch (err) {
+        say.textContent = err.message;
+      }
+    }));
+  } else if (r.site) box.append(button(t('Host it on this server'), 'ghost small', () => void host()), tipButton(t('Free: this server serves the site at its own address, for anyone with the link. It goes up only after your OK on the card, and you can take it down any time.')));
+  async function host() {
+    try {
+      const h = await api(`/project-ease/${p.id}/site/host`, { method: 'POST', body: {} });
+      w2Approval(c, h, () => siteCard(c, p));
+    } catch (err) {
+      say.textContent = err.message;
+    }
+  }
+  c.append(box);
+}
+
+// T212 W7: pages from the brief, the site's own pages and a blog.
+async function blogPart(c, p, r, say) {
+  const bp = check(t('Pages from the brief (About and Roadmap)'), r.briefPages);
+  bp.box.append(' ', tipButton(t('Adds an About page from the brief’s goal and audience, and a Roadmap page from its milestones. Make the website again to see them.')));
+  bp.input.addEventListener('change', async () => {
+    try {
+      await api(`/project-ease/${p.id}/site/brief-pages`, { method: 'PUT', body: { on: bp.input.checked } });
+      say.textContent = t('Saved. Make the website again to see it.');
+    } catch (err) {
+      say.textContent = err.message;
+    }
+  });
+  c.append(bp.box, heading(t('Blog and pages'), t('Write posts and extra pages here or ask her in chat. Only published ones go on the website, the next time it is made.')));
+  for (const it of r.items) {
+    const row = node('div', 'pe-acts');
+    row.append(node('strong', 'small', it.title), node('span', 'muted small', `${it.kind === 'post' ? t('Post') : t('Page')} · ${it.status === 'published' ? t('Published') : t('Draft')}${it.date ? ` · ${it.date}` : ''}`));
+    row.append(
+      button(t('Edit'), 'ghost small', () => editor(it)),
+      button(it.status === 'published' ? t('Unpublish') : t('Publish'), 'ghost small', async () => {
+        try {
+          await api(`/project-ease/${p.id}/site/items/${it.id}/${it.status === 'published' ? 'unpublish' : 'publish'}`, { method: 'POST', body: {} });
+          await siteCard(c, p);
+        } catch (err) {
+          say.textContent = err.message;
+        }
+      }),
+      button(t('Remove'), 'ghost small', async () => {
+        try {
+          await api(`/project-ease/${p.id}/site/items/${it.id}`, { method: 'DELETE' });
+          await siteCard(c, p);
+        } catch (err) {
+          say.textContent = err.message;
+        }
+      }),
+    );
+    c.append(row);
+  }
+  const form = node('div', 'pe-form');
+  c.append(form);
+  function editor(it) {
+    const kind = select([['post', t('Post')], ['page', t('Page')]], it?.kind ?? 'post', t('Kind'));
+    if (it) kind.disabled = true;
+    const title = input('text', it?.title ?? '', { 'aria-label': t('Title') });
+    const text = node('textarea');
+    text.value = it?.body ?? '';
+    text.rows = 8;
+    text.setAttribute('aria-label', t('Text (Markdown)'));
+    form.replaceChildren(field(t('Kind'), kind), field(t('Title'), title), field(t('Text (Markdown)'), text));
+    const row = node('div', 'pe-acts');
+    row.append(button(t('Save'), 'small', async () => {
+      try {
+        if (it) await api(`/project-ease/${p.id}/site/items/${it.id}`, { method: 'PATCH', body: { title: title.value, body: text.value } });
+        else await api(`/project-ease/${p.id}/site/items`, { method: 'POST', body: { kind: kind.value, title: title.value, body: text.value } });
+        await siteCard(c, p);
+      } catch (err) {
+        say.textContent = err.message;
+      }
+    }), button(t('Cancel'), 'ghost small', () => form.replaceChildren(button(t('New post or page'), 'ghost small', () => editor()))));
+    form.append(row);
+  }
+  form.append(button(t('New post or page'), 'ghost small', () => editor()));
 }
 
 // 44 + 45: share links and sign-offs.
@@ -438,7 +548,7 @@ async function shareCard(c, p) {
     list.replaceChildren(...(now.shares.length ? [] : [empty(t('No live links.'))]));
     for (const s of now.shares) {
       const row = node('div', 'pp-item pe-link');
-      row.append(raw(node('span', '', s.title)), node('small', 'muted', ` · ${t('ends {date}', { date: day(s.expiresAt) })} · ${t('{n} views', { n: s.views })}`));
+      row.append(raw(node('span', '', s.title)), node('small', 'muted', ` · ${t('ends {date}', { date: day(s.expiresAt) })} · ${s.views === 1 ? t('1 view') : t('{n} views', { n: s.views })}`));
       row.append(' ', button(t('Ask for sign-off'), 'ghost small', () => signoffForm(row, p, s, () => void shareCard(c, p))));
       row.append(' ', button(t('Stop the link'), 'ghost small', async () => {
         try {
@@ -516,7 +626,7 @@ async function feedbackCard(c, p) {
   const say = status();
   const made = node('div', 'pe-made');
   if (r.form.on) {
-    c.append(node('p', 'small', t('The form is on until {date}. Today: {n} reports.', { date: day(r.form.expiresAt), n: r.form.today })));
+    c.append(node('p', 'small', r.form.today === 1 ? t('The form is on until {date}. Today: 1 report.', { date: day(r.form.expiresAt) }) : t('The form is on until {date}. Today: {n} reports.', { date: day(r.form.expiresAt), n: r.form.today })));
     const auto = check(t('Put new reports on the board right away'), r.form.autoCards);
     auto.box.append(' ', tipButton(t('Off: reports wait here for you. On: each new report also becomes a to-do on this project’s board.')));
     auto.input.addEventListener('change', async () => {
@@ -594,7 +704,7 @@ function mailPart(c, p, m, say) {
     where.append(t('People write to:'), ' ', raw(node('code', 'pe-code', m.address)), ' ', button(t('Copy'), 'ghost small', () => void copyText(m.address, said)));
     if (m.subjectTag) where.append(' ', t('with this in the subject:'), ' ', raw(node('code', 'pe-code', m.subjectTag)));
     where.append(' ', said);
-    box.append(where, node('p', 'muted small', t('Today: {n} of {cap} emails.', { n: m.today, cap: m.cap })));
+    box.append(where, node('p', 'muted small', m.cap === 1 ? t('Today: {n} of 1 email.', { n: m.today }) : t('Today: {n} of {cap} emails.', { n: m.today, cap: m.cap })));
     const ack = check(t('Send a short thank-you'), m.ack);
     ack.box.append(' ', tipButton(t('Off: nobody gets an answer. On: a one-line thank-you goes back, only to senders whose mail provider checked their address.')));
     ack.input.addEventListener('change', () => void putMail({ ack: ack.input.checked }));

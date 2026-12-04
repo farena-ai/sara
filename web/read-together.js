@@ -287,7 +287,7 @@ function drawFeed() {
   $('#rt-feed-reload').hidden = !f;
   $('#rt-feed-title').hidden = !f;
   if (!f) return;
-  $('#rt-feed-title').textContent = t('{feed} · {count} items', { feed: f.title, count: f.items.length });
+  $('#rt-feed-title').textContent = f.items.length === 1 ? t('{feed} · 1 item', { feed: f.title }) : t('{feed} · {count} items', { feed: f.title, count: f.items.length });
   for (const item of f.items) {
     const li = document.createElement('li');
     li.className = 'rt-feed-item';

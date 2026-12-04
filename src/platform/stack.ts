@@ -7,12 +7,15 @@ import { join } from 'node:path';
 
 export type StackId =
   | 'node' | 'web' | 'pwa' | 'expo' | 'react-native' | 'electron' | 'tauri' | 'dotnet' | 'wpf' | 'winui' | 'maui'
-  | 'rust' | 'go' | 'python' | 'android' | 'ios' | 'macos' | 'swift' | 'flutter' | 'extension' | 'cli' | 'java' | 'document';
+  | 'rust' | 'go' | 'python' | 'android' | 'ios' | 'macos' | 'swift' | 'flutter' | 'extension' | 'cli' | 'java' | 'document'
+  // T212 group G: language packs (C17), game projects (C18) and notebooks (C19).
+  | 'php' | 'kotlin' | 'godot' | 'wow-addon' | 'notebook';
 
 export const STACK_WORDS: Record<StackId, string> = {
   node: 'Node.js', web: 'Web app', pwa: 'PWA', expo: 'Expo', 'react-native': 'React Native', electron: 'Electron', tauri: 'Tauri',
   dotnet: '.NET', wpf: 'WPF', winui: 'WinUI', maui: '.NET MAUI', rust: 'Rust', go: 'Go', python: 'Python', android: 'Android',
   ios: 'iOS', macos: 'macOS', swift: 'Swift', flutter: 'Flutter', extension: 'Browser extension', cli: 'Command-line tool', java: 'Java', document: 'Document',
+  php: 'PHP', kotlin: 'Kotlin', godot: 'Godot', 'wow-addon': 'WoW addon', notebook: 'Jupyter notebooks',
 };
 
 export interface StackFacts {
@@ -100,7 +103,15 @@ export function stackOfDir(dir: string | undefined): StackFacts {
     out.files.gradlew = existsSync(join(dir, 'gradlew')) || existsSync(join(dir, 'android', 'gradlew'));
   }
   if (existsSync(join(dir, 'pom.xml'))) add('java', 'pom.xml');
-  if (existsSync(join(dir, 'pubspec.yaml')) && /flutter:/.test(read(join(dir, 'pubspec.yaml')))) add('flutter', 'pubspec.yaml');
+  // T212 group G: PHP, Kotlin, Godot, WoW addons (a .toc at the top or in a folder of the same name), notebooks.
+  if (existsSync(join(dir, 'composer.json')) || top.some((f) => /\.php$/i.test(f))) add('php', existsSync(join(dir, 'composer.json')) ? 'composer.json' : 'PHP files');
+  if (/kotlin/i.test(read(join(dir, 'build.gradle.kts')) + read(join(dir, 'settings.gradle.kts'))) || existsSync(join(dir, 'src', 'main', 'kotlin')) || top.some((f) => /\.kts?$/i.test(f) && !/\.gradle\.kts$/i.test(f))) add('kotlin', existsSync(join(dir, 'src', 'main', 'kotlin')) ? 'src/main/kotlin' : 'Kotlin files');
+  if (existsSync(join(dir, 'project.godot'))) add('godot', 'project.godot');
+  const toc = top.find((f) => /\.toc$/i.test(f)) ?? top.filter((d) => !d.startsWith('.') && d !== 'node_modules').map((d) => (list(join(dir, d)).some((f) => /\.toc$/i.test(f) && f.replace(/(_\w+)?\.toc$/i, '') === d) ? `${d}/${d}.toc` : undefined)).find(Boolean);
+  if (toc) add('wow-addon', toc);
+  const nb = top.find((f) => /\.ipynb$/i.test(f)) ?? (list(join(dir, 'notebooks')).some((f) => /\.ipynb$/i.test(f)) ? 'notebooks/' : undefined);
+  if (nb) add('notebook', nb);
+  if (existsSync(join(dir, 'pubspec.yaml')) &&/flutter:/.test(read(join(dir, 'pubspec.yaml')))) add('flutter', 'pubspec.yaml');
   const xcode = top.find((f) => /\.(xcodeproj|xcworkspace)$/.test(f)) ?? list(join(dir, 'ios')).find((f) => /\.(xcworkspace|xcodeproj)$/.test(f));
   if (xcode) {
     add('ios', xcode);
@@ -130,6 +141,11 @@ export function stacksFromWords(text: string): StackId[] {
   hit(/\bflutter\b/, 'flutter');
   hit(/\bswiftui\b|\bswift\b/, 'swift', 'ios');
   hit(/\bkotlin\b|\bandroid\b/, 'android', 'java');
+  hit(/\bkotlin\b|\bktor\b/, 'kotlin');
+  hit(/\bphp\b|\blaravel\b|\bsymfony\b|\bwordpress\b/, 'php');
+  hit(/\bgodot\b/, 'godot');
+  hit(/\bwow addon\b|\bworld of warcraft\b|\bwarcraft addon\b/, 'wow-addon');
+  hit(/\bjupyter\b|\bnotebooks?\b|\bdata analysis\b/, 'notebook', 'python');
   hit(/\brust\b/, 'rust');
   hit(/\bgo\b|\bgolang\b/, 'go');
   hit(/\bpython\b|\bdjango\b|\bflask\b|\bfastapi\b/, 'python');

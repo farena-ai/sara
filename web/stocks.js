@@ -308,7 +308,7 @@ function drawRows() {
       down.disabled = i === rows.length - 1;
       down.addEventListener('click', () => void move(i, 1));
       const n = r.alerts?.length ?? 0;
-      const rm = button('ghost small icon p2s-rm', '✕', n ? t('Remove {symbol} and its {n} alerts', { symbol: r.symbol, n }) : t('Remove {symbol}', { symbol: r.symbol }));
+      const rm = button('ghost small icon p2s-rm', '✕', n ? (n === 1 ? t('Remove {symbol} and its 1 alert', { symbol: r.symbol }) : t('Remove {symbol} and its {n} alerts', { symbol: r.symbol, n })) : t('Remove {symbol}', { symbol: r.symbol }));
       rm.addEventListener('click', () => void remove(r.symbol));
       tools.append(up, down, rm);
       li.append(tools);

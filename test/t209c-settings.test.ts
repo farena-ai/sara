@@ -36,13 +36,13 @@ const pages = [...html.matchAll(/<section class="settings-page[^"]*" data-page="
 const page = (id: string) => pages.find((p) => p.id === id)!;
 const ORDER = /const SETTINGS_ORDER = \[([\s\S]*?)\];/.exec(nav)![1].match(/'([\w-]+)'/g)!.map((s) => s.slice(1, -1));
 const order = (p: { dataset: { page: string } }) => ORDER.indexOf(p.dataset.page);
-const PROJECTS = ['pj-defaults', 'ab-projects', 'ab-precise', 'pj-safety', 'ab-persist', 'ab-shipping', 'ab-ssh'];
+const PROJECTS = ['pj-defaults', 'ab-projects', 'ab-precise', 'pj-safety', 'ab-persist', 'ab-shipping', 'pj-devloop', 'ab-ssh'];
 /** A page as settings-home.js sees it (an element's dataset). */
 const el = (p: (typeof pages)[number]) => ({ dataset: { page: p.id, group: p.group, title: p.title, ...(p.host ? { host: p.host } : {}), ...(p.tile ? { tile: p.tile } : {}) } });
 /** What a person sees in the rail: owner pages or member pages, never merged sections or tiles. */
 const visible = (who: 'owner' | 'member') => pages.filter((p) => (who === 'member' ? !p.owner : !p.member) && p.id !== 'ab-recipes');
 
-test('T209 C: Projects & building is a group of its own with its seven pages, most used first, after Skills & tools', () => {
+test('T209 C: Projects & building is a group of its own with its eight pages, most used first, after Skills & tools', () => {
   const groups = [...nav.matchAll(/\{ name: '([^']+)', icon:/g)].map((m) => m[1]);
   assert.deepEqual(groups, ['Sara', 'You', 'Models & usage', 'Connections', 'Skills & tools', 'Projects & building', 'Privacy & system', 'Household']);
   assert.deepEqual(home.SETTINGS_GROUP_INFO.map((g: { name: string }) => g.name), groups, 'the home and the rail agree');

@@ -54,12 +54,12 @@ export function areaLine(a) {
     case 'backups:ok': return t('The newest backup is {hours} h old ({n} kept).', p);
     case 'drill:never': return p.offsiteOk ? t('No restore drill yet. The off-computer copy passed its own test restore.') : t('No restore has been proven yet.');
     case 'drill:failed': return t('The last restore drill failed: {error}', p);
-    case 'drill:stale': return t('The last restore drill passed {days} days ago.', p);
+    case 'drill:stale': return p.days === 1 ? t('The last restore drill passed 1 day ago.', p) : t('The last restore drill passed {days} days ago.', p);
     case 'drill:ok': return withTests(p, p.lossHours === null || p.lossHours === undefined ? t('Restored and started in {seconds} s, {days} day(s) ago.', p) : t('Restored and started in {seconds} s, {days} day(s) ago. Restoring that backup now would lose {lossHours} h.', p));
     // V0.4: the monthly test restores count as proof too (Settings → Backups → Test restores).
     case 'drill:test-ok': return p.source === 'offsite' ? t('The monthly test restore of the off-server copy passed {days} day(s) ago (checked in {seconds} s).', p) : t('The monthly test restore passed {days} day(s) ago (checked in {seconds} s).', p);
     case 'drill:test-failed': return t('The last monthly test restore failed. Backups → Test restores shows where.');
-    case 'drill:test-stale': return t('The last monthly test restore passed {days} days ago.', p);
+    case 'drill:test-stale': return p.days === 1 ? t('The last monthly test restore passed 1 day ago.', p) : t('The last monthly test restore passed {days} days ago.', p);
     case 'disk:unknown': return t("Free space can't be read here.");
     case 'disk:low': return t('Only {gb} GB free.', p);
     case 'disk:ok': return t('{gb} GB free.', p);
@@ -97,10 +97,15 @@ export function drillLine(d) {
   const when = new Date(d.at).toLocaleString();
   if (!d.ok) return t('Last drill {when}: failed. {error}', { when, error: d.error ?? '' });
   const c = d.counts ?? {};
-  return t('Last drill {when}: {backup} restored in {restore} s and started in {boot} s ({total} s in all). {conversations} chats, {messages} messages, {memories} memories, {databases} database(s), {vault} vault entries. Restoring it now would lose {loss} h.', {
+  return t('Last drill {when}: {backup} restored in {restore} s and started in {boot} s ({total} s in all). {conversations}, {messages}, {memories}, {databases}, {vault}. Restoring it now would lose {loss} h.', {
     when, backup: d.backup ?? '', restore: ((d.restoreMs ?? 0) / 1000).toFixed(1), boot: ((d.bootMs ?? 0) / 1000).toFixed(1), total: ((d.totalMs ?? 0) / 1000).toFixed(1),
-    conversations: c.conversations ?? 0, messages: c.messages ?? 0, memories: c.memories ?? 0, databases: d.databases ?? 0, vault: d.vaultEntries ?? 0, loss: d.dataLossHours ?? 0,
-  }) + (d.files !== undefined ? ` ${t('All {files} files in the backup came back.', { files: d.files })}` : '');
+    conversations: c.conversations === 1 ? t('1 chat') : t('{n} chats', { n: c.conversations ?? 0 }),
+    messages: c.messages === 1 ? t('1 message') : t('{n} messages', { n: c.messages ?? 0 }),
+    memories: c.memories === 1 ? t('1 memory') : t('{n} memories', { n: c.memories ?? 0 }),
+    databases: d.databases === 1 ? t('1 database') : t('{n} databases', { n: d.databases ?? 0 }),
+    vault: d.vaultEntries === 1 ? t('1 vault entry') : t('{n} vault entries', { n: d.vaultEntries ?? 0 }),
+    loss: d.dataLossHours ?? 0,
+  }) + (d.files !== undefined ? ` ${d.files === 1 ? t('The 1 file in the backup came back.') : t('All {files} files in the backup came back.', { files: d.files })}` : '');
 }
 
 export function createReadiness({ api, el, isOwner, openSettings, copyText }) {

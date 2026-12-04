@@ -5,7 +5,9 @@
 //   GET    /api/market/places/:place           {listings}   a community's shelf or a friend's (c:<chat> | f:<link>)
 //   POST   /api/market/publish                 {place, kind, ref?, title?, text?, description, version, tools?, settings?, listing?} → {listing}
 //   POST   /api/market/review                  {place, listing} → {listing, check}   nothing changes
-//   POST   /api/market/install                 {place, listing, hash} → {installed} | {open}   only the reviewed hash
+//   POST   /api/market/install                 {place, listing, hash, ack?} → {installed} | {open}   only the reviewed hash; ack: he read the safety review
+//   GET    /api/market/held                    {held}   T212 P3: listings waiting for the keeper's safety review
+//   POST   /api/market/held/:id                {ok}     approve (back on the shelf) or remove
 //   POST   /api/market/rate                    {place, listing, stars, comment?}
 //   POST   /api/market/report                  {place, listing, why}
 //   POST   /api/market/remove                  {place, listing}   keeper: remove; author: withdraw
@@ -43,7 +45,10 @@ export function createMarketRoutes(ctx: RouteCtx): RouteHandler {
       if (b === 'places' && c && method === 'GET') return send(res, 200, { listings: await mk.browse(decodeURIComponent(c)) });
       if (method === 'POST' && b === 'publish') return send(res, 200, { listing: await mk.publish(place, body as never) });
       if (method === 'POST' && b === 'review') return send(res, 200, await mk.review(place, id));
-      if (method === 'POST' && b === 'install') return send(res, 200, await mk.install(place, id, body.hash));
+      if (method === 'POST' && b === 'install') return send(res, 200, await mk.install(place, id, body.hash, body.ack));
+      // T212 P3: listings waiting for the keeper's safety review; Approve puts one back, Remove takes it down.
+      if (b === 'held' && !c && method === 'GET') return send(res, 200, { held: mk.held() });
+      if (b === 'held' && c && method === 'POST') return (mk.decideHeld(decodeURIComponent(c), body.ok === true), send(res, 200, { held: mk.held() }));
       if (method === 'POST' && b === 'rate') return (await mk.rate(place, id, body.stars, body.comment), send(res, 200, { ok: true }));
       if (method === 'POST' && b === 'report') return (await mk.report(place, id, body.why), send(res, 200, { ok: true }));
       if (method === 'POST' && b === 'remove') return (await mk.remove(place, id), send(res, 200, { ok: true }));

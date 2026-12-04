@@ -215,3 +215,78 @@ export const DEVTOOLS_PROGRAMS = ['dotnet', 'rust'] as const;
 export function windowsDevtoolsCommands(): string[] {
   return DEVTOOLS_PROGRAMS.map((id) => `winget install --id ${program(id).winget} --exact --silent --accept-package-agreements --accept-source-agreements`);
 }
+
+// ---- T212 C17: language packs (Go, Java, Kotlin, PHP, Python) the same way --------------------------
+// On a Linux server with the root updater the request word is "langs" and the packs are one line in
+// devtools-langs next to it (the root side keeps only these words); deploy/install-devtools.sh --langs
+// installs them in the background (capped, two hours at most) and writes langs.json next to
+// devtools.json. Windows and macOS use the program installer; elsewhere the owner gets the lines.
+
+export const LANG_PACK_IDS = ['go', 'java', 'kotlin', 'php', 'python'] as const;
+export type LangPackId = (typeof LANG_PACK_IDS)[number];
+export const isLangPack = (v: unknown): v is LangPackId => typeof v === 'string' && (LANG_PACK_IDS as readonly string[]).includes(v);
+const LANGS_FILE = 'devtools-langs';
+const LANGS_STATUS = 'langs.json';
+export const langsStatusFile = (): string => join(devtoolsDeps.statusDir ?? `/var/lib/${instanceName(devtoolsDeps.env)}-updater`, LANGS_STATUS);
+
+export interface LangPackResult {
+  state: DevToolState;
+  version?: string;
+  note?: string;
+}
+export interface LangsRecord {
+  state: DevToolsRunState;
+  via: DevToolsRecord['via'];
+  reason?: string;
+  message: string;
+  at: string;
+  packs: Partial<Record<LangPackId, LangPackResult>>;
+}
+
+/** The last language pack run on this server (cleaned), or null. */
+export function readLangsRecord(now = new Date()): LangsRecord | null {
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(readFileSync(langsStatusFile(), 'utf8')) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (!raw || typeof raw !== 'object' || !STATES.has(String(raw.state))) return null;
+  const str = (v: unknown, n = 300) => (typeof v === 'string' ? v.slice(0, n) : '');
+  const packs: LangsRecord['packs'] = {};
+  const src = raw.packs && typeof raw.packs === 'object' ? (raw.packs as Record<string, unknown>) : {};
+  for (const id of LANG_PACK_IDS) {
+    const o = src[id] as Record<string, unknown> | undefined;
+    if (!o || typeof o !== 'object' || !['present', 'installed', 'failed', 'skipped'].includes(String(o.state))) continue;
+    packs[id] = { state: o.state as DevToolState, ...(str(o.version, 40) ? { version: str(o.version, 40) } : {}), ...(str(o.note) ? { note: str(o.note) } : {}) };
+  }
+  const rec: LangsRecord = { state: raw.state as DevToolsRunState, via: (['install', 'update', 'doctor', 'manual'].includes(String(raw.via)) ? raw.via : 'manual') as LangsRecord['via'], ...(str(raw.reason, 40) ? { reason: str(raw.reason, 40) } : {}), message: str(raw.message), at: str(raw.at, 40), packs };
+  if (rec.state === 'running' && rec.at && now.getTime() - Date.parse(rec.at) > STUCK_MS) {
+    rec.state = 'failed';
+    rec.reason = 'stopped';
+    rec.message = "The language pack install didn't finish (the server restarted, or it ran past 2 hours?). Try again.";
+  }
+  return rec;
+}
+
+/** helper: hands "langs" and the packs to the root updater (after the owner's OK; the caller asks). */
+export function requestLangPacks(app: Pick<AppContext, 'dataDir' | 'rootDir'>, packs: readonly LangPackId[], now = new Date()): void {
+  if (devtoolsHow() !== 'helper') throw new DevtoolsError('This server has no root updater for this.', 400);
+  const list = [...new Set(packs.filter(isLangPack))];
+  if (!list.length) throw new DevtoolsError(`Pick a language pack: ${LANG_PACK_IDS.join(', ')}.`, 400);
+  const busy = devtoolsBusy(app, now) ?? (readLangsRecord(now)?.state === 'running' ? 'The language packs are installing now.' : undefined);
+  if (busy) throw new DevtoolsError(busy);
+  const f = join(rootOf(app), REQUEST);
+  if (existsSync(f)) {
+    const age = now.getTime() - statSync(f).mtimeMs;
+    throw new DevtoolsError(age > 90_000 ? "The server's updater isn't picking up requests. On the server run: sudo noetrel devtools" : 'An update or a code change is being handled on this server. Try again in a minute.');
+  }
+  // The packs first, then the request (the updater starts on the request file).
+  writeFileSync(join(rootOf(app), LANGS_FILE), `${list.join(' ')}\n`, { mode: 0o600 });
+  writeFileSync(f, 'langs\n', { mode: 0o600 });
+}
+
+/** The lines for installing language packs by hand (no root helper here). */
+export function manualLangLines(packs: readonly LangPackId[], docker = devtoolsDeps.docker()): string[] {
+  return docker ? [`SARA_LANG_PACKS="${packs.join(' ')}" docker compose build`, 'docker compose up -d'] : [`sudo deploy/install-devtools.sh --instance ${instanceName(devtoolsDeps.env)} --langs "${packs.join(' ')}"`];
+}

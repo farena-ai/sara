@@ -272,7 +272,7 @@ export async function loadLearning() {
     }));
     sel.value = String(value);
   };
-  fill($('#lsk-lookback'), learning.choices.lookBackDays, (n) => t('{n} days', { n }), s.lookBackDays);
+  fill($('#lsk-lookback'), learning.choices.lookBackDays, (n) => (n === 1 ? t('1 day') : t('{n} days', { n })), s.lookBackDays);
   fill($('#lsk-perday'), learning.choices.perDay, (n) => String(n), s.perDay);
   for (const id of ['#lsk-times', '#lsk-lookback', '#lsk-perday', '#lsk-check', '#lsk-chains', '#lsk-fixes']) $(id).disabled = !s.offer && id !== '#lsk-fixes';
   const cards = [...learning.offers.map((o) => cardFor('offer', o.id)), ...learning.fixes.filter(Boolean).map((f) => cardFor('fix', f.id))];
@@ -301,7 +301,7 @@ export function initLearning() {
     b.disabled = true;
     try {
       const r = await api('/skills/learning/mine', { method: 'POST', body: {} });
-      status(r.found ? t('Found {n} repeated step chains in {runs} coding jobs.', { n: r.found, runs: r.runs }) : t('No repeated step chains in {runs} coding jobs.', { runs: r.runs }));
+      status(r.found ? (r.found === 1 ? t('Found 1 repeated step chain in {runs} coding jobs.', { runs: r.runs }) : t('Found {n} repeated step chains in {runs} coding jobs.', { n: r.found, runs: r.runs })) : r.runs === 1 ? t('No repeated step chains in 1 coding job.') : t('No repeated step chains in {runs} coding jobs.', { runs: r.runs }));
       await loadLearning();
     } catch (err) {
       status(err.message);

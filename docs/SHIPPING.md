@@ -46,6 +46,8 @@ project's own *Shipping: <project>* chat, with Allow and Deny on the page too.
 - **Deploy** (your OK first) runs the commands in order and stops at the first that fails, then opens
   the health check address. **Roll back** runs only the rollback command, also after your OK. Every
   run is kept with its output.
+- More kinds (a systemd service or containers on your server, Cloudflare Pages, Fly, Vercel), cost
+  notes and preview addresses per branch: [DEPLOY_TARGETS.md](DEPLOY_TARGETS.md).
 
 ## Uptime checks
 

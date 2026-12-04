@@ -139,3 +139,5 @@ Modules in `src/build/` (storage in the space's database, schema step `build-loo
 Routes: `src/routes/build.ts` (`/api/build/<project id>/…`, the list is at the top of the file). Her
 tools: `src/tools/build.ts` (`build_card`, `done_means_tests`, `quality_pass`, `explain_change`,
 `project_preview`). Web: `web/build-loop.js` and `web/build-loop.css`. Tests: `test/t208c-*.test.ts`.
+
+Test first, the crew of four, the debugger, "What breaks if I change it" and profiles: [DEV_LOOP.md](DEV_LOOP.md).

@@ -153,7 +153,7 @@ function renderTimer() {
 function renderClients() {
   const rows = data.clients.map((c) => {
     const top = el('span', 'bp-desc');
-    top.append(el('strong', '', c.name), el('span', 'muted small', [c.email, c.rateCents ? t('{rate}/h', { rate: cur(c.rateCents, c.currency) }) : '', c.termsDays !== null && c.termsDays !== undefined ? t('due in {n} days', { n: c.termsDays }) : ''].filter(Boolean).join(' · ')));
+    top.append(el('strong', '', c.name), el('span', 'muted small', [c.email, c.rateCents ? t('{rate}/h', { rate: cur(c.rateCents, c.currency) }) : '', c.termsDays !== null && c.termsDays !== undefined ? (c.termsDays === 1 ? t('due in 1 day') : t('due in {n} days', { n: c.termsDays })) : ''].filter(Boolean).join(' · ')));
     const acts = el('span', 'bp-acts');
     if (c.unbilled > 0) acts.append(btn(t('Invoice {h}', { h: hrs(c.unbilled) }), 'small', () => void bill(c)));
     acts.append(btn(t('Edit'), 'ghost small', () => editClient(c)));
@@ -220,7 +220,7 @@ function renderPortals() {
   $('#bp-p-make').disabled = !data.sharing;
   const rows = data.portals.map((p) => {
     const acts = el('span', 'bp-acts');
-    acts.append(el('span', 'muted small', t('{n} views', { n: p.views })), btn(t('Revoke'), 'ghost small', () => void call(`/bizpack/portal/${p.id}`, 'DELETE', undefined, t('Revoked: the link no longer works.'))));
+    acts.append(el('span', 'muted small', p.views === 1 ? t('1 view') : t('{n} views', { n: p.views })), btn(t('Revoke'), 'ghost small', () => void call(`/bizpack/portal/${p.id}`, 'DELETE', undefined, t('Revoked: the link no longer works.'))));
     return item(el('span', 'bp-desc', `${p.client} · ${t('until {date}', { date: dayText(p.expiresAt.slice(0, 10)) })}`), acts);
   });
   $('#bp-portals').replaceChildren(...(rows.length ? [list(rows)] : []), ...(data.sharing ? [] : [empty(t('Share links are off here (private mode, the policy or the demo).'))]));

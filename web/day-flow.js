@@ -294,7 +294,7 @@ function drawPlan(p) {
   if (!p) return;
   const list = $('#day-plan-list');
   list.replaceChildren();
-  if (!p.blocks.length) list.append(el('li', 'muted small', p.todos ? t('No blocks yet. Plan my day lays out your {n} to-dos for today.', { n: p.todos }) : t('No to-dos for today. Add some with a date, or mark one high priority.')));
+  if (!p.blocks.length) list.append(el('li', 'muted small', p.todos ? (p.todos === 1 ? t('No blocks yet. Plan my day lays out your 1 to-do for today.') : t('No blocks yet. Plan my day lays out your {n} to-dos for today.', { n: p.todos })) : t('No to-dos for today. Add some with a date, or mark one high priority.')));
   for (const b of p.blocks) {
     const li = el('li', `day-item day-block${b.state === 'draft' ? ' is-draft' : ''}`);
     const when = el('span', 'day-block-when', `${clock(b.start)}–${clock(b.end)}`);
@@ -416,7 +416,7 @@ export function renderDayTile(tileHead) {
   rows.push(inbox);
   const plan = el('div', 'day-tile-row');
   const p = state.plan ?? {};
-  plan.append(btn(p.blocks?.length ? t('Your plan: {n} blocks', { n: p.blocks.length }) : t('Plan my day'), 'ghost small', () => void openPlan()));
+  plan.append(btn(p.blocks?.length ? (p.blocks.length === 1 ? t('Your plan: 1 block') : t('Your plan: {n} blocks', { n: p.blocks.length })) : t('Plan my day'), 'ghost small', () => void openPlan()));
   if (p.drafts) plan.append(el('span', 'day-pill', t('Draft')));
   rows.push(plan);
   const w = state.wrap ?? {};

@@ -1,0 +1,47 @@
+/* T212 H (docs/VISUAL.md): Image studio Charts / Print / 3D tabs (web/visual-studio.js), the Build tab's
+   Vision check and From a picture cards (web/visual-build.js) and Our moments → Tidy up (web/visual-photos.js). */
+.vs-out { margin-top: var(--s-2, 8px); }
+.vs-out img.vs-chart { display: block; max-width: 100%; max-height: 520px; height: auto; border: 1px solid var(--hairline-strong); border-radius: 8px; background: var(--surface-0); }
+.vs-dpi { font-weight: 650; }
+.vs-dpi-print { color: var(--success, var(--text-1)); }
+.vs-dpi-fine { color: var(--warn); }
+.vs-dpi-low { color: var(--danger); }
+.vs-warn { color: var(--danger); }
+.vs-job-failed { color: var(--danger); }
+
+.vb-opts { display: grid; gap: 6px; margin-bottom: 8px; }
+.vb-pages { min-width: 12rem; }
+.vb-shots { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.vb-img { max-width: min(100%, 320px); max-height: 240px; object-fit: contain; object-position: top; border: 1px solid var(--hairline-strong); border-radius: 6px; background: var(--surface-0); }
+.vb-diff { border-color: var(--danger); }
+.vb-mini { max-width: 48px; max-height: 48px; vertical-align: middle; }
+.vb-target { display: block; max-width: 220px; max-height: 160px; object-fit: contain; border: 1px solid var(--hairline-strong); border-radius: 6px; margin: 4px 0; }
+.vb-issue { color: var(--danger); margin: 2px 0; }
+.vb-look { font-style: italic; margin: 2px 0; }
+.vb-broken, .vb-failed { border-left: 3px solid var(--danger); padding-left: 8px; }
+.vb-changed { border-left: 3px solid var(--warn); padding-left: 8px; }
+
+.mo-tidy { margin-top: var(--s-3, 12px); border-top: 1px solid var(--hairline-strong); padding-top: var(--s-2, 8px); }
+.mo-tidy > summary { cursor: pointer; font-weight: 650; }
+.mo-tidy h4 { margin: 12px 0 4px; }
+.mo-tidy-fixes { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.mo-tidy-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mo-tidy-group { padding: 6px 0; border-bottom: 1px solid var(--hairline-strong); }
+.mo-tidy-item { margin: 0; width: 132px; display: grid; gap: 2px; }
+.mo-tidy-item figcaption { overflow-wrap: anywhere; }
+.mo-tidy-pick { padding: 0; border: 2px solid transparent; border-radius: 6px; background: none; cursor: pointer; }
+.mo-tidy-pick img { display: block; width: 128px; height: 96px; object-fit: cover; border-radius: 4px; }
+.mo-tidy-pick[aria-pressed="true"] { border-color: var(--accent-solid); }
+.mo-tidy-best { font-weight: 650; color: var(--accent-solid); }
+.mo-tidy-jobs { list-style: none; padding: 0; margin: 4px 0; }
+@media (max-width: 520px) {
+  .mo-tidy-item { width: calc(50% - 4px); }
+  .mo-tidy-pick img { width: 100%; }
+}
+.vb-opts .bl-row input[type="number"] { width: 6rem; flex: 0 0 auto; }
+.vb-opts .bl-row input[type="checkbox"], .bl-row input[type="checkbox"].vb-check { width: auto; flex: 0 0 auto; }
+.vb-opts .bl-row .vb-pages { flex: 1 1 12rem; width: auto; }
+.mo-tidy-fixes > label { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; width: auto; }
+.mo-tidy-fixes > label > input[type="checkbox"] { width: auto; margin: 0; }
+.mo-tidy-fixes select { width: auto; }
+#vs-3-back { min-height: 34px; padding: 2px; }

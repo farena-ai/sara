@@ -96,7 +96,7 @@ function headText(m) {
 function footBits(box, m) {
   const bits = [];
   const tot = runTotals(box._run);
-  if (tot && tot.tokens && !plainChat()) bits.push(t('{n} tokens', { n: tot.tokens.toLocaleString() }));
+  if (tot && tot.tokens && !plainChat()) bits.push(tot.tokens === 1 ? t('1 token') : t('{n} tokens', { n: tot.tokens.toLocaleString() }));
   if (tot) bits.push(tot.incomplete ? t('{cost} (some calls have no price)', { cost: money(tot.usd) }) : money(tot.usd));
   if (m.sandboxTries) bits.push(m.sandboxTries === 1 ? t('Sandbox: 1 try') : t('Sandbox: {n} tries', { n: m.sandboxTries }));
   if (m.verified) bits.push(m.verified === 1 ? t('1 verified') : t('{n} verified', { n: m.verified }));

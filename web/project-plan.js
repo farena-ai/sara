@@ -150,14 +150,14 @@ function progressCard(s) {
   }
   const line = el('p', 'small');
   line.textContent = p.points.left
-    ? t('{done} of {total} points done · about {days} days left, around {date}', { done: p.points.done, total: p.points.total, days: p.daysLeft, date: day(p.finishBy) })
+    ? [p.points.total === 1 ? t('{done} of 1 point done', { done: p.points.done }) : t('{done} of {total} points done', { done: p.points.done, total: p.points.total }), p.daysLeft === 1 ? t('about 1 day left, around {date}', { date: day(p.finishBy) }) : t('about {days} days left, around {date}', { days: p.daysLeft, date: day(p.finishBy) })].join(' · ')
     : t('All planned work is done.');
-  body.append(line, muted(p.pace.basis === 'history' ? t('Pace: {n} points a week, from the last four weeks.', { n: p.pace.pointsPerWeek }) : t('Pace: a first guess until some cards are done.')));
+  body.append(line, muted(p.pace.basis === 'history' ? (p.pace.pointsPerWeek === 1 ? t('Pace: 1 point a week, from the last four weeks.') : t('Pace: {n} points a week, from the last four weeks.', { n: p.pace.pointsPerWeek })) : t('Pace: a first guess until some cards are done.')));
   for (const m of p.milestones) {
     const row = el('div', 'pl-prog');
     const bar = Object.assign(el('progress'), { max: Math.max(1, m.points), value: m.pointsDone });
     bar.setAttribute('aria-label', m.title);
-    const bits = [t('{done} of {n} cards', { done: m.done, n: m.cards })];
+    const bits = [m.cards === 1 ? t('{done} of 1 card', { done: m.done }) : t('{done} of {n} cards', { done: m.done, n: m.cards })];
     if (m.target) bits.push(t('target {date}', { date: day(m.target) }));
     if (m.expected) bits.push(t('expected {date}', { date: day(m.expected) }));
     row.append(own(el('span', 'pl-prog-name', m.title)), bar, el('span', `small ${m.slipped || m.late ? 'phm-bad' : 'muted'}`, `${bits.join(' · ')}${m.slipped ? ` · ${t('slipped')}` : m.late ? ` · ${t('behind')}` : ''}`));
@@ -173,7 +173,7 @@ function progressCard(s) {
     bl.append(own(el('span', '', b.title)), el('span', 'muted', ` · ${t('waits on {list}', { list: b.by.join(', ') })}`));
     body.append(bl);
   }
-  if (p.unplanned) body.append(muted(t('{n} open cards are not in the plan.', { n: p.unplanned })));
+  if (p.unplanned) body.append(muted(p.unplanned === 1 ? t('1 open card is not in the plan.') : t('{n} open cards are not in the plan.', { n: p.unplanned })));
   return box;
 }
 

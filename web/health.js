@@ -251,7 +251,8 @@ function renderCharts() {
 const METRIC_WORDS = () => ({ steps: t('Steps'), sleep: t('Sleep'), 'heart rate': t('Heart rate'), 'resting heart rate': t('Resting heart rate'), weight: t('Weight') });
 // Product names stay as they are in every language.
 const SOURCE_WORDS = () => ({ apple: 'Apple Health', google: 'Google Fit', garmin: 'Garmin' });
-const amount = (v, unit) => (unit === 'steps' ? t('{n} steps', { n: Math.round(v).toLocaleString() }) : unit === 'h' ? t('{n} h', { n: v.toLocaleString(undefined, { maximumFractionDigits: 1 }) }) : `${v.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${unit}`);
+const stepsWord = (n) => (n === 1 ? t('1 step') : t('{n} steps', { n: n.toLocaleString() }));
+const amount = (v, unit) => (unit === 'steps' ? stepsWord(Math.round(v)) : unit === 'h' ? t('{n} h', { n: v.toLocaleString(undefined, { maximumFractionDigits: 1 }) }) : `${v.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${unit}`);
 const shortDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' });
 async function importFile() {
   const box = $('#hl-import-file');
@@ -305,7 +306,7 @@ function renderImports() {
         if (!confirm(t('Remove what this import added?'))) return;
         const r = await call(`/health-log/imports/${im.id}`, { method: 'DELETE' });
         if (r) {
-          say(t('Removed {n} readings.', { n: r.removed }));
+          say(r.removed === 1 ? t('Removed 1 reading.') : t('Removed {n} readings.', { n: r.removed }));
           await loadHealth();
         }
       }),

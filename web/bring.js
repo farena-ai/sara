@@ -97,7 +97,7 @@ function render(p) {
   }
   if (p.messages) {
     const c = el('div', 'bring-part');
-    c.append(check('bring-chats', t('Keep the chat history ({n} messages in {c} chats) as archived, read-only conversations', { n: p.messages, c: p.conversations })));
+    c.append(check('bring-chats', p.conversations === 1 ? (p.messages === 1 ? t('Keep the chat history (1 message in 1 chat) as an archived, read-only conversation') : t('Keep the chat history ({n} messages in 1 chat) as an archived, read-only conversation', { n: p.messages })) : t('Keep the chat history ({n} messages in {c} chats) as archived, read-only conversations', { n: p.messages, c: p.conversations })));
     parts.push(c);
   }
   const notes = el('ul', 'muted small bring-notes');
@@ -171,7 +171,7 @@ async function bringOver() {
     const sw = el('button', 'small', t('Switch to {name}', { name: r.name }));
     sw.type = 'button';
     sw.addEventListener('click', () => hooks.switchTo(r.companion));
-    $('#bring-status').replaceChildren(`${t('{name} is here: {m} memories and {c} chats came over.', { name: r.name, m: r.memories, c: r.conversations })} `, sw);
+    $('#bring-status').replaceChildren(`${t('{name} is here: {m} and {c} came over.', { name: r.name, m: r.memories === 1 ? t('1 memory') : t('{n} memories', { n: r.memories }), c: r.conversations === 1 ? t('1 chat') : t('{n} chats', { n: r.conversations }) })} `, sw);
   } catch (err) {
     status(err.message);
     $('#bring-go').disabled = false;

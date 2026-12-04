@@ -16,6 +16,12 @@ function doctorLine(text) {
 }
 import { serverText, t } from './naming.js';
 import { showProjectCard } from './project-tabs.js';
+// T212 group A: the debugger, "what breaks" and profiles cards (web/dev-loop.js).
+import { devLoopCards as dlCards } from './dev-loop.js';
+// T212 group G: the phone emulator, game checks and notebooks cards (web/langs.js).
+import { langCards as lgCards } from './langs.js';
+// T212 group H: the vision check and From a picture cards (web/visual-build.js).
+import { visualBuildCards as vbCards } from './visual-build.js';
 
 const $ = (s) => document.querySelector(s);
 /** What the project home lends this module (project, openConversation, close). */
@@ -131,12 +137,12 @@ export async function blMountBuildLoop(p, h) {
   const seq = ++seqN;
   const live = () => seq === seqN && (!host?.project || host.project()?.id === p.id) && !home.hidden;
   const grid = el('div', 'bl-grid');
-  const panels = p.workspace ? [buildCard, previewCard, testsCard, crashCard, qualityCard, changesCard] : [previewCard];
+  const panels = p.workspace ? [buildCard, previewCard, testsCard, crashCard, qualityCard, ...vbCards(), changesCard, ...dlCards(), ...lgCards()] : [previewCard];
   for (const fn of panels) {
     const box = el('section', 'phm-card bl-card');
     grid.append(box);
     try {
-      await fn(box, p, live);
+      await fn(box, p, live, openChat);
     } catch (err) {
       if (err.status === 403) return root.replaceChildren();
       box.replaceChildren(el('p', 'muted small', err.message));
@@ -149,8 +155,12 @@ export async function blMountBuildLoop(p, h) {
 // ---------------------------------------------------------------- build cards (18, 30)
 
 const STATE = () => ({ building: t('Building'), checking: t('Running the checks'), review: t('Waiting for your OK'), merged: t('Merged'), failed: t('Did not pass'), stopped: t('Stopped'), discarded: t('Thrown away') });
-const PHASE = () => ({ architect: t('Planning'), builder: t('Building'), reviewer: t('Reviewing') });
-const ROLE = () => ({ architect: t('Plan'), builder: t('Build'), reviewer: t('Review') });
+const PHASE = () => ({ architect: t('Planning'), builder: t('Building'), reviewer: t('Reviewing'), planner: t('Planning'), coder: t('Building'), tester: t('Testing') });
+const ROLE = () => ({ architect: t('Plan'), builder: t('Build'), reviewer: t('Review'), planner: t('Planner'), coder: t('Coder'), tester: t('Tester') });
+// T212 C16: each crew member's state on the card.
+const CREW_STATE = () => ({ waiting: t('waiting'), working: t('working'), done: t('done'), fix: t('fixing'), failed: t('failed'), gone: t('finished') });
+// T212 C1: the steps of the red-to-green history.
+const RG_STEP = () => ({ red: t('Tests first'), check: t('Checks'), fix: t('Fix round') });
 const LIVE = new Set(['building', 'checking']);
 const OPEN = new Set(['building', 'checking', 'review']);
 
@@ -162,7 +172,7 @@ async function buildCard(box, p, live) {
     return;
   }
   const mode = el('select');
-  for (const [v, label] of [['solo', t('She builds it alone')], ['roles', t('Three roles: plan, build, review')]]) {
+  for (const [v, label] of [['solo', t('She builds it alone')], ['roles', t('Three roles: plan, build, review')], ['crew', t('A crew of four, each in its own worktree')]]) {
     const o = el('option', '', label);
     o.value = v;
     o.selected = data.mode === v;
@@ -173,6 +183,15 @@ async function buildCard(box, p, live) {
   const row = el('label', 'bl-row');
   row.append(t('How cards are built'), ' ', mode, ' ', tip(t('Three roles: one turn plans, one builds and one reviews the change against the done means, with one fix round. It takes longer and uses more of her model. You still give the one final OK.')));
   box.append(row);
+  // T212 C1: test first (the failing tests from the done means before any code, then fix rounds until green).
+  const tf = el('input');
+  tf.type = 'checkbox';
+  tf.checked = data.testFirst === true;
+  tf.addEventListener('change', () => void act(box, () => api(`/build/${p.id}/prefs`, { method: 'PUT', body: { testFirst: tf.checked } }), t('Saved.')));
+  const tfRow = el('label', 'bl-check');
+  tfRow.append(tf, ' ', t('Test first'), ' ', tip(t("Before any code she writes the tests for the card's done means and sees them fail (red). Then she builds it and gets a few fix rounds until the checks pass (green). The card shows each step.")));
+  box.append(tfRow);
+  if (data.mode === 'crew') box.append(el('p', 'muted small', t('The crew: a planner, a coder and a tester each work in their own worktree; the reviewer merges their branches into the card and reviews it. You give the one final OK.')));
 
   const busy = new Set(data.runs.filter((r) => OPEN.has(r.state)).map((r) => r.taskId));
   const cards = el('ul', 'bl-list');
@@ -199,12 +218,36 @@ function runItem(box, p, live, r) {
   const top = el('div', 'bl-run-top');
   top.append(raw(el('strong', 'bl-title', r.title || `#${r.taskId}`)), ' ', el('span', `bl-chip bl-${r.state}`, r.phase && LIVE.has(r.state) ? `${STATE()[r.state]} (${PHASE()[r.phase]})` : STATE()[r.state]));
   if (r.mode === 'roles') top.append(' ', el('span', 'bl-chip', t('Three roles')));
+  if (r.mode === 'crew') top.append(' ', el('span', 'bl-chip', t('Crew of four')));
   top.append(' ', el('span', 'muted small', when(r.updatedAt)));
   li.append(top);
   if (r.checks.length) {
     const checks = el('p', 'small bl-checks');
     for (const c of r.checks) checks.append(el('span', `bl-chip ${c.ok ? 'bl-ok' : 'bl-failed'}`, `${c.kind}: ${c.ok ? t('passed') : t('failed')}`), ' ');
     li.append(checks);
+  }
+  // T212 C1: red to green, one chip per check run (tests first, checks, fix rounds).
+  if (r.history?.length) {
+    const rg = el('ol', 'bl-rg');
+    rg.setAttribute('aria-label', t('Red to green'));
+    let fix = 0;
+    for (const h of r.history) {
+      if (h.step === 'fix') fix++;
+      const label = h.step === 'fix' ? `${RG_STEP().fix} ${fix}` : RG_STEP()[h.step] ?? h.step;
+      const what = h.ok ? (h.passed !== null ? t('green, {n} passed', { n: h.passed }) : t('green')) : h.failed !== null ? t('red, {n} failing', { n: h.failed }) : t('red');
+      const step = el('li', `bl-chip ${h.ok ? 'bl-ok' : 'bl-failed'}`, `${label}: ${what}`);
+      if (h.quote) step.title = h.quote;
+      rg.append(step);
+    }
+    li.append(rg);
+  }
+  if (r.crew?.length) {
+    const crew = el('p', 'small bl-crew');
+    for (const m of r.crew) crew.append(el('span', `bl-chip ${m.state === 'done' || m.state === 'gone' ? 'bl-ok' : m.state === 'failed' || m.state === 'fix' ? 'bl-failed' : ''}`, `${ROLE()[m.role] ?? m.role}: ${CREW_STATE()[m.state] ?? m.state}`), ' ');
+    li.append(crew);
+    const chats = el('div', 'bl-acts');
+    for (const m of r.crew.filter((x) => x.role !== 'reviewer' && x.conversationId)) chats.append(btn(t('Open the {role} chat', { role: ROLE()[m.role] ?? m.role }), 'ghost small', () => openChat(m.conversationId)));
+    if (chats.childElementCount) li.append(chats);
   }
   if (r.notes && (r.state === 'failed' || r.state === 'building')) li.append(raw(el('p', 'small bl-notes', r.notes)));
   if (r.roles.length) {
@@ -325,7 +368,7 @@ async function testsCard(box, p, live) {
     box.append(el('p', 'muted small', t('No done-means items yet. Add them on the Plan tab.')));
     return;
   }
-  box.append(el('p', 'small', t('{covered} of {total} items have a test, {passing} pass.', { covered: c.covered, total: c.total, passing: c.passing })));
+  box.append(el('p', 'small', c.total === 1 ? t('{covered} of 1 item has a test, {passing} passes.', { covered: c.covered, passing: c.passing }) : t('{covered} of {total} items have a test, {passing} pass.', { covered: c.covered, total: c.total, passing: c.passing })));
   if (c.framework) box.append(el('p', 'muted small', t('Tests run with: {command}', { command: c.framework.command })));
   else box.append(doctorLine(t('No test framework found in this project. The toolchain doctor can help set one up.')));
   const list = el('ul', 'bl-list');
@@ -376,7 +419,7 @@ async function crashCard(box, p, live) {
   box.lastChild.append(btn(t('Fix it'), 'small', () => start({ source: 'paste', text: text.value })));
   if (data.sources.preview.length) {
     const row = el('div', 'bl-acts');
-    row.append(el('span', 'small', t('The preview showed {n} errors.', { n: data.sources.preview.length })), btn(t('Fix these'), 'ghost small', () => start({ source: 'preview' })));
+    row.append(el('span', 'small', data.sources.preview.length === 1 ? t('The preview showed 1 error.') : t('The preview showed {n} errors.', { n: data.sources.preview.length })), btn(t('Fix these'), 'ghost small', () => start({ source: 'preview' })));
     box.append(row);
   }
   for (const s of data.sources.log) {

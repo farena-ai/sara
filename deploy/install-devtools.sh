@@ -15,10 +15,13 @@
 #
 #   --dry-run     print what would run (no root needed, nothing changes; tests use it with DT_FAKE_*)
 #   --force       an update runs it again even though it ran before
+#   --langs "go java kotlin php python"
+#                 T212 C17: only these language packs (the toolchain doctor's Language packs, after the
+#                 owner's OK); the result goes to langs.json next to devtools.json
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-INSTANCE="${SARA_INSTANCE:-sara}" VIA=manual BACKGROUND=0 FORCE=0
+INSTANCE="${SARA_INSTANCE:-sara}" VIA=manual BACKGROUND=0 FORCE=0 LANGS=""
 DT_DRY="${DT_DRY:-0}"
 ARGS=("$@")
 while [[ $# -gt 0 ]]; do
@@ -29,9 +32,11 @@ while [[ $# -gt 0 ]]; do
     --via=*) VIA="${1#*=}"; shift ;;
     --background) BACKGROUND=1; shift ;;
     --force) FORCE=1; shift ;;
+    --langs) LANGS="${2:-}"; shift 2 || true ;;
+    --langs=*) LANGS="${1#*=}"; shift ;;
     --dry-run) DT_DRY=1; shift ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) printf 'Unknown option: %s (install-devtools.sh [--instance NAME] [--via install|update|doctor] [--background] [--force] [--dry-run])\n' "$1" >&2; exit 2 ;;
+    *) printf 'Unknown option: %s (install-devtools.sh [--instance NAME] [--via install|update|doctor] [--background] [--force] [--langs "go php"] [--dry-run])\n' "$1" >&2; exit 2 ;;
   esac
 done
 case "$VIA" in install|update|doctor|manual) ;; *) printf 'Unknown --via: %s\n' "$VIA" >&2; exit 2 ;; esac
@@ -46,6 +51,7 @@ DT_NAME="$INSTANCE"
 # Tests point these at a scratch folder.
 ENV_FILE="${DT_ENV_FILE:-$SI_ENV_FILE}"
 STATUS_FILE="${DT_STATUS_FILE:-$SI_UPDATER_DIR/devtools.json}"
+LANGS_FILE="${DT_LANGS_STATUS_FILE:-$(dirname "$STATUS_FILE")/langs.json}"
 HOME_DIR="${DT_HOME:-$SI_DATA_DIR}"
 APP_DIR="${DT_APP_DIR:-$SI_APP_DIR}"
 NODE_BIN="${DT_NODE:-$(sed -n 's#^ExecStart=\([^ ]*\) .*#\1#p' "$SI_UNIT_FILE" 2>/dev/null | head -1 || true)}"
@@ -53,6 +59,43 @@ NODE_BIN="${NODE_BIN:-$APP_DIR/node/bin/node}"
 DT_VERSION="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$APP_DIR/package.json" 2>/dev/null | head -1 || true)"
 
 [[ "$DT_DRY" == 1 || $EUID -eq 0 ]] || { dt_warn "Run as root: sudo $0 ${ARGS[*]}"; exit 1; }
+
+# T212 C17: language packs only (the owner asked for them: no opt-out or "once after an update" here).
+if [[ -n "$LANGS" ]]; then
+  LANGS="$(dt_lang_list "$(printf '%s' "$LANGS" | tr -cd 'a-z ')")"
+  [[ -n "$LANGS" ]] || { dt_warn "Language packs: pick from: $DT_LANG_PACKS"; exit 2; }
+  if [[ $BACKGROUND -eq 1 ]]; then
+    rest=(--instance "$INSTANCE" --via "$VIA" --langs "$LANGS")
+    if [[ "$DT_DRY" == 1 ]]; then printf 'would start in the background: %s %s\n' "$0" "${rest[*]}"; exit 0; fi
+    dt_write_langs "$LANGS_FILE" "$SI_GROUP" running "$VIA" "" "Installing the language packs ($LANGS) in the background…" ""
+    # Gentle like the developer tools: low priority, at most two cores, stopped after two hours.
+    if command -v systemd-run >/dev/null && systemd-run --quiet --no-block --collect --unit="$INSTANCE-langs" \
+         -p Nice=15 -p IOSchedulingClass=idle -p CPUQuota=200% -p RuntimeMaxSec=7200 \
+         --description="Noetrel ($INSTANCE): language packs" /bin/bash "$0" "${rest[@]}" >/dev/null 2>&1; then
+      dt_log "Language packs are installing in the background (journalctl -u $INSTANCE-langs)."
+    else
+      setsid nohup timeout --kill-after=10m 2h nice -n 15 /bin/bash "$0" "${rest[@]}" >/dev/null 2>&1 </dev/null &
+      dt_log "Language packs are installing in the background."
+    fi
+    exit 0
+  fi
+  if [[ "$DT_DRY" != 1 ]] && command -v flock >/dev/null; then
+    mkdir -p "$(dirname "$LANGS_FILE")"
+    exec 8>"$(dirname "$LANGS_FILE")/.devtools.lock"
+    flock -n 8 || { dt_log "Developer tools: another install is already running."; exit 0; }
+  fi
+  DT_ERR="$(mktemp 2>/dev/null || echo /dev/null)"
+  dt_langs_stopped() {
+    trap - TERM INT HUP
+    dt_write_langs "$LANGS_FILE" "$SI_GROUP" failed "$VIA" stopped "The install was stopped before it finished (after 2 hours?). Try again." "$LANGS"
+    exit 0
+  }
+  trap dt_langs_stopped TERM INT HUP
+  dt_install_langs "$LANGS" "$LANGS_FILE" "$SI_GROUP" "$VIA" || true
+  trap - TERM INT HUP
+  [[ "$DT_ERR" == /dev/null ]] || rm -f "$DT_ERR"
+  exit 0
+fi
 
 choice() { si_file_get "$ENV_FILE" SARA_DEV_TOOLS; }
 set_choice() {
@@ -77,7 +120,11 @@ fi
 if [[ "$VIA" == update && -f "$STATUS_FILE" && $FORCE -eq 0 ]]; then
   last="$(sed -n 's/^{"state":"\([a-z-]*\)".*/\1/p' "$STATUS_FILE" | head -1)"
   lastv="$(sed -n 's/.*"version":"\([^"]*\)","freeGb".*/\1/p' "$STATUS_FILE" | head -1)"
-  if [[ ! ( "$last" == partial || "$last" == failed ) || -z "$DT_VERSION" || "$lastv" == "$DT_VERSION" ]]; then
+  # 3.81: a record from 3.80 with Rust but no version (read as root) is redone once too; with
+  # everything there that run only reads the versions.
+  nover=0
+  grep -qE '"rust":\{"state":"(installed|present)"\}' "$STATUS_FILE" && nover=1
+  if [[ ! ( "$last" == partial || "$last" == failed || $nover -eq 1 ) || -z "$DT_VERSION" || "$lastv" == "$DT_VERSION" ]]; then
     dt_log "Developer tools: already handled ($last); the toolchain doctor shows them."
     exit 0
   fi

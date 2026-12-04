@@ -16,7 +16,7 @@ const num = (v, d = 1) => Number(v).toLocaleString(undefined, { maximumFractionD
 const LABEL = () => ({ sleep: t('Sleep'), steps: t('Steps'), weight: t('Weight'), mood: t('Mood'), meds: t('Doses marked taken') });
 function amount(m, v) {
   if (m.name === 'sleep') return t('{n} h', { n: num(v) });
-  if (m.name === 'steps') return t('{n} steps', { n: num(v, 0) });
+  if (m.name === 'steps') return v === 1 ? t('1 step') : t('{n} steps', { n: num(v, 0) });
   if (m.name === 'mood') return `${num(v)}/10`;
   if (m.name === 'meds') return `${num(v, 0)}%`;
   return `${num(v)} ${m.unit}`;
@@ -71,7 +71,7 @@ function draw(w) {
     const row = el('div', 'hl-row hl-coach-goal');
     const main = el('div', 'hl-row-main');
     main.append(el('span', '', goalText(g)));
-    if (g.status === 'accepted') main.append(el('span', 'muted small', ` ${g.until < w.to ? t('Last week: {done} of {of} days', { done: g.done, of: g.of }) : t('{done} of {of} days so far', { done: g.done, of: g.of })}`));
+    if (g.status === 'accepted') main.append(el('span', 'muted small', ` ${g.until < w.to ? (g.of === 1 ? t('Last week: {done} of 1 day', { done: g.done }) : t('Last week: {done} of {of} days', { done: g.done, of: g.of })) : g.of === 1 ? t('{done} of 1 day so far', { done: g.done }) : t('{done} of {of} days so far', { done: g.done, of: g.of })}`));
     row.append(main);
     if (g.status === 'proposed') {
       const yes = el('button', 'small', t('Accept'));
@@ -124,7 +124,7 @@ export function renderShared(card, s, mk) {
   const ul = mk('ul', 'small hl-qs');
   const lab = LABEL();
   for (const m of s.metrics) ul.append(mk('li', '', `${lab[m.name] ?? m.name}: ${amount(m, m.value)}`));
-  for (const g of s.goals) ul.append(mk('li', '', `${t(g.key, { n: g.n, h: num(g.target, 2), steps: num(g.target, 0) })} · ${t('{done} of {of} days so far', { done: g.done, of: g.of })}`));
+  for (const g of s.goals) ul.append(mk('li', '', `${t(g.key, { n: g.n, h: num(g.target, 2), steps: num(g.target, 0) })} · ${g.of === 1 ? t('{done} of 1 day so far', { done: g.done }) : t('{done} of {of} days so far', { done: g.done, of: g.of })}`));
   if (!s.metrics.length && !s.goals.length) ul.append(mk('li', 'muted', t('Nothing logged this week yet.')));
   card.append(ul);
   if (s.doctor) card.append(mk('p', 'small hl-soon', t('Something this week is worth a word with a doctor.')));

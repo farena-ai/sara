@@ -4,9 +4,11 @@
 // approval card. The project defaults to the chat's own workspace.
 import type { AppContext } from '../chat.ts';
 import { ToolError, type Tool, type ToolContext } from '../tools/types.ts';
-import { checkProjectCi, ciView, setCi } from './ci.ts';
+import { checkProjectCi, ciView, latestOpenFailure, rerunFailedJobs, setCi } from './ci.ts';
+import { prWatches, watchPr } from './prwatch.ts';
+import { preflightLine, scanTitle, startSecurityScan, type ScanResult } from './scan.ts';
 import { githubConnected, projectOrThrow, ShipError } from './common.ts';
-import { runTarget, targetsView } from './deploy.ts';
+import { deploySummary, runTarget, targetsView } from './deploy.ts';
 import { checkPackages, latestReport, updatePackages } from './packages.ts';
 import { makeRelease, publishRelease, releaseDraft } from './release.ts';
 import { shipStore } from './store.ts';
@@ -14,7 +16,7 @@ import { approveLog, monitorView, saveMonitor } from './uptime.ts';
 
 const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v).trim());
 
-export const SHIP_TOOLS = ['ship_status', 'ship_ci_watch', 'ship_check_packages', 'ship_update_packages', 'ship_release_draft', 'ship_release', 'ship_deploy', 'ship_watch_url'] as const;
+export const SHIP_TOOLS = ['ship_status', 'ship_ci_watch', 'ship_check_packages', 'ship_update_packages', 'ship_release_draft', 'ship_release', 'ship_deploy', 'ship_watch_url', /* T212 B */ 'ship_ci_rerun', 'ship_watch_pr', 'ship_security_check'] as const;
 
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const PROJECT = { type: 'string', description: 'The project (workspace name). Default: this chat’s workspace.' };
@@ -80,7 +82,7 @@ export function createShippingTools(getApp: () => AppContext): Tool[] {
       },
     },
     {
-      spec: { name: 'ship_check_packages', description: 'Check a project’s packages now with the package managers’ own commands (npm outdated and npm audit; pip in the project’s .venv; pip-audit and cargo audit when installed): what is out of date and what has known security problems, with severity. Installs nothing.', parameters: obj({ project: PROJECT }) },
+      spec: { name: 'ship_check_packages', description: 'Check a project’s packages now with the package managers’ own commands (npm outdated and npm audit; pip in the project’s .venv; pip-audit and cargo audit when installed; dotnet list package for NuGet): what is out of date and what has known security problems, with severity. Installs nothing.', parameters: obj({ project: PROJECT }) },
       defaultPermission: 'auto',
       changes: false,
       summarize: (a) => `Check the packages of ${str(a.project) || 'this project'}`,
@@ -93,7 +95,7 @@ export function createShippingTools(getApp: () => AppContext): Tool[] {
       },
     },
     {
-      spec: { name: 'ship_update_packages', description: 'Update a project’s packages on a new branch (npm update and npm audit fix, cargo update), run its own tests there, commit on that branch and go back to the branch it was on. Reports the branch, what changed and whether the tests pass.', parameters: obj({ project: PROJECT }) },
+      spec: { name: 'ship_update_packages', description: 'Update a project’s packages on a new branch (npm update and npm audit fix, cargo update, dotnet add package for outdated NuGet packages), add changelog notes (what went from which version to which, majors marked) under Unreleased in its changelog, run its own tests there, commit on that branch and go back to the branch it was on. Reports the branch, the notes and whether the tests pass.', parameters: obj({ project: PROJECT }) },
       defaultPermission: 'ask',
       runsCommands: true,
       changes: true,
@@ -102,7 +104,7 @@ export function createShippingTools(getApp: () => AppContext): Tool[] {
         const a = app();
         const ws = projectOf(a, args, ctx);
         const r = await tool(() => updatePackages(a, ws));
-        return `${r.title}.${(r.data.changed as string[] | undefined)?.length ? ` Changed: ${(r.data.changed as string[]).join(', ')}.` : ''} Output:\n${r.output.slice(-2500)}`;
+        return `${r.title}.${(r.data.changed as string[] | undefined)?.length ? ` Changed: ${(r.data.changed as string[]).join(', ')}.` : ''}${r.data.notes ? `\n${String(r.data.notes).slice(0, 2500)}` : ''} Output:\n${r.output.slice(-2500)}`;
       },
     },
     {
@@ -115,7 +117,7 @@ export function createShippingTools(getApp: () => AppContext): Tool[] {
         const a = app();
         const ws = projectOf(a, args, ctx);
         const d = await tool(() => releaseDraft(a, ws, args.bump));
-        return [`${ws}: ${d.current ?? 'no version found'} → ${d.next ?? '?'} (tag ${d.tag ?? '?'}), last tag ${d.lastTag ?? 'none'}, ${d.commits.length} commits since.${d.dirty ? ` ${d.dirty} files have uncommitted changes (a release needs them committed).` : ''}`, '', d.notes || '(no notes: no commits since the last tag)'].join('\n');
+        return [`${ws}: ${d.current ?? 'no version found'} → ${d.next ?? '?'} (tag ${d.tag ?? '?'}), last tag ${d.lastTag ?? 'none'}, ${d.commits.length} commits since.${d.dirty ? ` ${d.dirty} files have uncommitted changes (a release needs them committed).` : ''}`, await preflightLine(a, ws), '', d.notes || '(no notes: no commits since the last tag)'].join('\n');
       },
     },
     {
@@ -133,19 +135,29 @@ export function createShippingTools(getApp: () => AppContext): Tool[] {
       },
     },
     {
-      spec: { name: 'ship_deploy', description: 'Deploy a project to one of its named deploy targets (runs the target’s commands on its SSH server in order, stops at the first failure, then the health check), or roll back with the target’s rollback command. Reports the output.', parameters: obj({ project: PROJECT, target: { type: 'string', description: 'The target’s name' }, rollback: { type: 'boolean' } }, ['target']) },
+      spec: { name: 'ship_deploy', description: 'Deploy a project to one of its named deploy targets (its own server over SSH: the commands in order, a systemd service or containers; or Cloudflare Pages, Fly or Vercel from this computer with the project’s tokens), then the health check; or roll back with the target’s rollback command. branch: deploy that branch as a preview (its own address); default the production branch. Each target has a cost note: say it when it costs money. Reports the output and the address.', parameters: obj({ project: PROJECT, target: { type: 'string', description: 'The target’s name' }, branch: { type: 'string', description: 'A branch to deploy as a preview (optional)' }, rollback: { type: 'boolean' } }, ['target']) },
       defaultPermission: 'ask',
       runsCommands: true,
       changes: true,
-      isAvailable: () => Boolean(app().ssh),
-      summarize: (a) => `${a.rollback ? 'Roll back' : 'Deploy'} ${str(a.project) || 'this project'} ${a.rollback ? 'on' : 'to'} ${str(a.target)}`,
+      summarize: (a) => `${a.rollback ? 'Roll back' : 'Deploy'} ${str(a.project) || 'this project'}${a.branch && !a.rollback ? ` (branch ${str(a.branch)}, a preview)` : ''} ${a.rollback ? 'on' : 'to'} ${str(a.target)}`,
+      // T212 C11: the card's line names the kind and carries the target's cost note.
+      async prepare(args, ctx) {
+        try {
+          const a = app();
+          const ws = projectOf(a, args, ctx as ToolContext);
+          const t = shipStore(a).targets(ws).find((x) => x.name.toLowerCase() === str(args.target).toLowerCase());
+          return t ? { summary: deploySummary(a, t, args.rollback === true, args.branch && args.rollback !== true ? str(args.branch) : undefined) } : {};
+        } catch {
+          return {};
+        }
+      },
       async run(args, ctx) {
         const a = app();
         const ws = projectOf(a, args, ctx);
         const name = str(args.target).toLowerCase();
         const t = shipStore(a).targets(ws).find((x) => x.name.toLowerCase() === name);
         if (!t) throw new ToolError(`${ws} has no deploy target called “${str(args.target)}”. Targets: ${shipStore(a).targets(ws).map((x) => x.name).join(', ') || 'none (add one on the Shipping page)'}.`);
-        const r = await tool(() => runTarget(a, t.id, { rollback: args.rollback === true }));
+        const r = await tool(() => runTarget(a, t.id, { rollback: args.rollback === true, ...(args.branch && args.rollback !== true ? { branch: str(args.branch) } : {}) }));
         return `${r.title}.\n${r.output.slice(-3000)}`;
       },
     },
@@ -162,6 +174,59 @@ export function createShippingTools(getApp: () => AppContext): Tool[] {
         const m = r.askLog ? approveLog(a, r.monitor.id) : r.monitor;
         const v = monitorView(a, m);
         return `Watching ${v.url} every ${v.everyMin} minutes${v.log ? `, and new error lines in ${v.log.path} on ${v.serverName ?? v.log.server}` : ''}. The first look comes with the next round.`;
+      },
+    },
+    {
+      spec: { name: 'ship_ci_rerun', description: 'Re-run the failed jobs of a red GitHub Actions run through GitHub’s API with the owner’s GitHub token (it uses CI minutes). Default: the project’s newest open CI failure.', parameters: obj({ project: PROJECT, run: { type: 'integer', description: 'The kept CI failure’s id (from ship_status or the card); default the newest' } }) },
+      defaultPermission: 'ask',
+      changes: true,
+      isAvailable: () => githubConnected(app()),
+      summarize: (a) => `Re-run the failed CI jobs of ${str(a.project) || 'this project'} on GitHub`,
+      async run(args, ctx) {
+        const a = app();
+        const ws = projectOf(a, args, ctx);
+        const ci = Number(args.run) > 0 ? shipStore(a).run(Number(args.run)) : latestOpenFailure(a, ws);
+        if (!ci || ci.kind !== 'ci' || ci.workspace !== ws) throw new ToolError(`${ws} has no red CI run to re-run.`);
+        const r = await tool(() => rerunFailedJobs(a, ci.id));
+        return `${r.title}.`;
+      },
+    },
+    {
+      spec: { name: 'ship_watch_pr', description: 'Watch a GitHub pull request until all its checks are green: looks every 5 minutes; tells the owner once it is green, or with the failing log (and Ask her to fix it, Re-run failed jobs) when a check fails; ends when merged or closed or after a week. Without pr: lists the project’s watches.', parameters: obj({ project: PROJECT, pr: { type: 'string', description: 'Its link, owner/name#7, or its number in the project’s repository' } }) },
+      defaultPermission: 'auto',
+      changes: true,
+      isAvailable: () => githubConnected(app()),
+      summarize: (a) => (a.pr ? `Watch pull request ${str(a.pr)} until green` : 'Pull requests being watched'),
+      async run(args, ctx) {
+        const a = app();
+        const ws = projectOf(a, args, ctx);
+        if (!str(args.pr)) {
+          const list = prWatches(a, ws);
+          return list.length ? list.map((w) => `- ${w.repo}#${w.number}: ${w.state}${w.checks.length ? ` (${w.checks.filter((c) => c.conclusion === 'success').length}/${w.checks.length} checks green)` : ''}`).join('\n') : 'No pull requests watched in this project.';
+        }
+        const ci = await ciView(a, ws);
+        const w = await tool(() => watchPr(a, ws, { pr: args.pr }, ci.repo ?? ci.detected ?? undefined));
+        return w.state === 'green' ? `${w.repo}#${w.number} is already green.` : `Watching ${w.repo}#${w.number} until green (now: ${w.state}). The owner hears when it is green or when a check fails.`;
+      },
+    },
+    {
+      spec: { name: 'ship_security_check', description: 'The security check before a release (also on the project’s Ship tab): a secret scan of every tracked file, semgrep’s code scan when it is installed (toolchain_install can install it, after the owner’s OK), the packages with known problems, and an SBOM (CycloneDX JSON). Runs in the background (about a minute; semgrep up to 10 minutes) and tells the result.', parameters: obj({ project: PROJECT }) },
+      defaultPermission: 'auto',
+      interruptible: true,
+      changes: false,
+      summarize: (a) => `Security check of ${str(a.project) || 'this project'}`,
+      async run(args, ctx) {
+        const a = app();
+        const ws = projectOf(a, args, ctx);
+        const { done } = startSecurityScan(a, ws);
+        const r = await done;
+        const res = r.data.result as ScanResult | undefined;
+        if (!res) return r.title;
+        const lines = [`${ws}: ${scanTitle(res)}.`];
+        for (const x of res.secrets.slice(0, 10)) lines.push(`- Secret: ${x.title} at ${x.file}:${x.line}`);
+        for (const x of res.sast.slice(0, 10)) lines.push(`- Code (${x.severity}): ${x.message} at ${x.file}:${x.line}`);
+        if (res.sastNote) lines.push(res.sastNote);
+        return lines.join('\n');
       },
     },
   ];

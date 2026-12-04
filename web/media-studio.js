@@ -4,6 +4,7 @@
 // before/after, versions) and the Settings section under Pictures from her. The owner's only.
 import { serverText, t } from './naming.js';
 import { showLibSection } from './lib-sections.js';
+import { renderGpuConnect } from './gpu-connect.js';
 
 const $ = (s) => document.querySelector(s);
 let caps = null;
@@ -33,7 +34,7 @@ async function api(path, opts = {}) {
 const fileUrl = (id) => `/api/media/file/${id}`;
 
 const OP_LABEL = { inpaint: () => t('Paint over a part and change it'), outpaint: () => t('Extend the edges'), upscale: () => t('Upscale (bigger, sharper)'), background: () => t('Remove the background'), restyle: () => t('Change the style') };
-const PHASE = { sending: () => t('Sending it to ComfyUI…'), waiting: () => t('Waiting for ComfyUI…'), working: () => t('ComfyUI is working on it…'), saving: () => t('Saving it to the Library…') };
+const PHASE = { queued: () => t('Waiting for its turn on the GPU…'), sending: () => t('Sending it to ComfyUI…'), waiting: () => t('Waiting for ComfyUI…'), working: () => t('ComfyUI is working on it…'), saving: () => t('Saving it to the Library…') };
 const elapsed = (iso) => {
   const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -58,12 +59,22 @@ async function loadCaps(fresh = false) {
 }
 function capsText(c) {
   if (!c) return t('Something went wrong.');
+  if (c.gpu) return ''; // T212: the connect card says it (renderCaps)
   if (!c.connected) return c.why || t("ComfyUI isn't connected.");
   const v = [c.video?.t2v && t('video from words ({name})', { name: c.video.t2v.label }), c.video?.i2v && t('video from a picture ({name})', { name: c.video.i2v.label })].filter(Boolean);
   return v.length ? t('ComfyUI is connected. Video: {list}.', { list: v.join(', ') }) : t('ComfyUI is connected.');
 }
 function renderCaps(box, c) {
   box.replaceChildren();
+  // T212: no GPU host: the "Connect a GPU (remote ComfyUI)" card instead of a failure.
+  if (c?.gpu) return void renderGpuConnect(box, 'image', {
+      onReady: () =>
+        void loadCaps(true).then(() => {
+          const st = $('#mx-status');
+          if (st) st.textContent = capsText(caps);
+          renderCaps(box, caps);
+        }),
+    });
   if (!c?.connected) return;
   const ul = el('ul', 'mx-caplist');
   for (const op of ['inpaint', 'outpaint', 'upscale', 'background', 'restyle']) {

@@ -51,7 +51,7 @@ export function stripChips(d) {
   if (runs.length) out.push({ key: 'runs', live: true, n: runs.length, text: runs.length === 1 ? t('One run going') : t('{n} runs going', { n: runs.length }), title: runs.map((r) => r.title).filter(Boolean).join(' · '), go: 'run', id: runs[0].id, conversationId: runs[0].conversationId ?? null });
   const research = (d.research?.runs ?? []).filter((r) => ACTIVE_RESEARCH.has(r.status));
   if (research.length === 1) out.push({ key: 'research', live: true, n: 1, text: t('Research · {what}', { what: (RESEARCH_WORD[research[0].status] ?? (() => research[0].status))() }), title: String(research[0].question ?? ''), go: 'research', id: research[0].id });
-  else if (research.length > 1) out.push({ key: 'research', live: true, n: research.length, text: t('{n} research runs', { n: research.length }), title: research.map((r) => r.question).join(' · '), go: 'research' });
+  else if (research.length > 1) out.push({ key: 'research', live: true, n: research.length, text: research.length === 1 ? t('1 research run') : t('{n} research runs', { n: research.length }), title: research.map((r) => r.question).join(' · '), go: 'research' });
   const armed = (d.triggers?.triggers ?? []).filter((x) => x.state === 'on');
   if (armed.length) out.push({ key: 'triggers', live: false, n: armed.length, text: armed.length === 1 ? t('One trigger armed') : t('{n} triggers armed', { n: armed.length }), title: armed.map((x) => x.name).join(' · '), go: 'triggers' });
   // T63 (owner, 2026-11-28): no model chip here. It named her last reply's model and opened the

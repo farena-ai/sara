@@ -76,6 +76,8 @@ export interface DocSpec {
   edited?: { kind: 'template' | 'tracked' | 'sign' | 'draft'; fromId?: number; fromName?: string; clauses?: { topic: string; fromId: number; fromName: string; quote: string }[] };
   /** S7: a PDF made ready to sign: signature, name and date fields for each signer. */
   sign?: { signers: { party: string; name?: string; title?: string }[] };
+  /** T212 D (I5): the project's brand kit colours (hex, no #) and its main logo for the cover slide. */
+  brand?: { accent: string; muted: string; head: string; logo?: string };
   /** W4.6: a line printed at the top of every PDF page (the public-records notice). */
   pageHeader?: string;
   /** T90: a web page written as a whole HTML page (not Markdown); kept exactly and run only in the chat's sandboxed viewer. */

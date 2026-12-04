@@ -21,7 +21,7 @@ function render(links, msg = '', ok = false) {
   for (const l of links) {
     const li = el('li', 'cl-item');
     const head = el('span', 'cl-name', l.name);
-    const meta = el('span', 'muted small', l.problem ? t('Couldn’t read it last time: {why}', { why: l.problem }) : l.lastRead ? t('{host} · {n} events · read {time}', { host: l.host, n: l.events ?? 0, time: new Date(l.lastRead).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }) : l.host);
+    const meta = el('span', 'muted small', l.problem ? t('Couldn’t read it last time: {why}', { why: l.problem }) : l.lastRead ? ((l.events ?? 0) === 1 ? t('{host} · 1 event · read {time}', { host: l.host, time: new Date(l.lastRead).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }) : t('{host} · {n} events · read {time}', { host: l.host, n: l.events ?? 0, time: new Date(l.lastRead).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })) : l.host);
     li.append(head, meta, btn(t('Remove'), 'ghost small', async () => {
       try {
         const r = await api(`/mail/calendar-links/${encodeURIComponent(l.id)}`, { method: 'DELETE' });
@@ -42,7 +42,7 @@ function render(links, msg = '', ok = false) {
     add.disabled = true;
     try {
       const r = await api('/mail/calendar-links', { method: 'POST', body: { name: box.querySelector('#cl-name').value, url: box.querySelector('#cl-url').value } });
-      render(r.links, t('Added “{name}”: {n} events found. It shows on Today in a moment.', { name: r.link.name, n: r.link.events ?? 0 }), true);
+      render(r.links, (r.link.events ?? 0) === 1 ? t('Added “{name}”: 1 event found. It shows on Today in a moment.', { name: r.link.name }) : t('Added “{name}”: {n} events found. It shows on Today in a moment.', { name: r.link.name, n: r.link.events ?? 0 }), true);
     } catch (err) {
       render(links, err.message);
     } finally {

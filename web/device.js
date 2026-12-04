@@ -17,8 +17,9 @@ const b64u = {
 };
 
 function ago(seconds) {
-  if (seconds < 60) return t('{n} seconds ago', { n: seconds });
-  return t('{n} minutes ago', { n: Math.round(seconds / 60) });
+  if (seconds < 60) return seconds === 1 ? t('1 second ago') : t('{n} seconds ago', { n: seconds });
+  const minutes = Math.round(seconds / 60);
+  return minutes === 1 ? t('1 minute ago') : t('{n} minutes ago', { n: minutes });
 }
 
 async function post(path, body) {

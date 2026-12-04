@@ -84,6 +84,8 @@ import { loadMeetingPrefs, openMeetingsView, renderMeetingsTile } from './meetin
 import { initTrips, loadTrips, openTrips, renderTripsTile } from './trips.js';
 import { initMoney, openMoney } from './money.js';
 import { initBizPack, openBizPack } from './bizpack.js';
+import { initDesk as initWorkDesk, openDesk as openWorkDesk } from './desk.js';
+import { initHouse as initHouseDash, openHouse as openHouseDash } from './house.js';
 import { initHealth, loadHealthSettings, openHealth } from './health.js';
 import { openSimpleHome } from './simple-home.js'; // V5.4
 import { initPhoneCalls, loadPhoneCalls } from './phone-calls.js';
@@ -242,6 +244,7 @@ import { createSecretSources } from './secret-sources.js';
 import { createReadiness } from './readiness.js';
 import { createRestoreTest } from './restore-test.js';
 import { renderProjectCheckpoint } from './project-checkpoints.js';
+import { renderProjectLessons as renderProjectLessonsK } from './project-lessons.js';
 import { projectNowOpen } from './project-now.js';
 import { initSaveChip, initTocSpy } from './settings-look.js';
 import { buildServices, tileCaption, tileMark } from './settings-services.js';
@@ -293,6 +296,12 @@ import { initWhatsNext as initWhatsNextButton, paintWhatsNext as paintWhatsNextC
 import { initWeekPlan as initWeekPlanStep, weekPlanCard as weekPlanChatCard } from './week-plan.js';
 import { initKeyList as initKeyListHelp } from './key-list.js';
 import { initDensityToggles as initDevDensity } from './density-toggle.js';
+import { initGpuConnect as initGpuHostCard, loadGpuSettings as loadGpuHostPage, gpuStripRows as gpuQueueStripRows, gpuEvent as gpuQueueEvent } from './gpu-connect.js';
+// T212 K: Runs and approvals (P4, P7), cost on picks (P1), When the internet drops (P8), My tests (P6). Names prefixed.
+import { initRuns as initRunsPlaceK, openRuns as openRunsPlaceK, runsEvent as runsPlaceEventK } from './runhub.js';
+import { initPlatformPlus as initPlatformPlusK, loadMyTestsPage as loadMyTestsPageK, loadOfflinePage as loadOfflinePageK, pickCostText as pickCostTextK } from './platform-plus.js';
+import { loadDevLoopSettings as loadDevLoopLimits } from './dev-loop.js'; // T212 group A
+import { loadLangSettings as loadLangLimitsPage } from './langs.js'; // T212 group G
 // T166: the Calendar's module once it has loaded (see loadCalendar).
 let calendarMod = null;
 let calendarLoad = null;
@@ -2472,6 +2481,7 @@ function msgActions(div, m, { last, lastUser, other = false }) {
     if (m.meta.autoWhy) {
       who.textContent = t('{model} (Auto)', { model: m.meta.model });
       who.title += `\n${autoWhyText(m.meta.autoWhy)}`;
+      if (m.meta.autoCost) who.title += `\n${t('Cost: {cost}.', { cost: pickCostTextK(m.meta.autoCost) })}`; // T212 P1
     }
     bar.append(who);
   }
@@ -4068,6 +4078,9 @@ function iconSpan(cls, name) {
   return span;
 }
 const CODE_TOOL = /^(shell|read_file|write_file|edit_file|list_dir|search|find_files|git|git_\w+|github_\w+|review_code|delegate_task)$/;
+// T212 C11/C12: a deploy or an infrastructure apply reads as its line (with the cost note), then the plan or the commands.
+const PLAN_CARD = /^(infra_apply|ship_deploy|ship_rollback)$/;
+const planCardText = (ev) => [ev.summary, ...['plan', 'commands'].flatMap((k) => (Array.isArray(ev.args?.[k]) ? ['', ...ev.args[k].map(String)] : []))].join('\n');
 
 function toolBlock({ name, summary, status, output, ms, snapshotId }) {
   const d = document.createElement('details');
@@ -4129,7 +4142,7 @@ function addUndo(d, snapshotId) {
     btn.disabled = true;
     try {
       const r = await api(`/workspaces/${encodeURIComponent(state.conv.workspace)}/snapshots/${snapshotId}/restore`, { method: 'POST', body: { conversationId: state.conv.id } });
-      append(bubble('notice', t('Workspace restored: {restored} files put back, {removed} removed.', { restored: r.restored, removed: r.removed }), 'restore'));
+      append(bubble('notice', r.restored === 1 ? t('Workspace restored: 1 file put back, {removed} removed.', { removed: r.removed }) : t('Workspace restored: {restored} files put back, {removed} removed.', { restored: r.restored, removed: r.removed }), 'restore'));
     } catch (err) {
       append(bubble('error', err.message));
       btn.disabled = false;
@@ -4328,7 +4341,7 @@ function approvalCard(ev, block) {
   } else {
     title.textContent = t('{name} wants to use {tool}:', { name: currentIdentity().name || t('Sara'), tool: ev.name });
     title.dataset.raw = '';
-    what.textContent = ev.name === 'shell' ? String(ev.args.command ?? '') : JSON.stringify(ev.args, null, 2);
+    what.textContent = ev.name === 'shell' ? String(ev.args.command ?? '') : PLAN_CARD.test(ev.name) && ev.summary ? planCardText(ev) : JSON.stringify(ev.args, null, 2);
   }
   const row = document.createElement('div');
   row.className = 'row';
@@ -5496,6 +5509,9 @@ function autoWords() {
     'too big for this processor': t('too big for this processor'),
     'on this computer': t('on this computer'),
     'the best match connected': t('the best match connected'),
+    // T212 P1
+    'your subscription first': t('your subscription first'),
+    'subscription limit reached': t('subscription limit reached'),
   };
 }
 function jobHint(row, text, bad = false) {
@@ -5508,6 +5524,9 @@ function costFor(pid, model) {
   if (/(:|-)cloud\b/i.test(model ?? '')) return t('Ollama cloud: part of your Ollama plan');
   if (p.local) return t('Free: runs on your own hardware');
   if (['chatgpt', 'claude-code', 'grok-cli'].includes(p.kind)) return t('Uses your subscription');
+  // T212 P1: the price per million tokens when it is known.
+  const price = (jobsUi.prices ?? []).find((x) => x.model === model && (!x.providerId || x.providerId === pid));
+  if (price) return t('Paid per use: about ${usd} per million tokens (your API key)', { usd: price.usdPerM.toFixed(2) });
   return t('Paid per use (your API key)');
 }
 function jobRow(job, cur, opts = {}) {
@@ -5578,7 +5597,7 @@ function jobRow(job, cur, opts = {}) {
       if (r.det) r.det.hidden = true;
       r.el.classList.add('job-own');
       const now = jobsUi.autoPicks?.[job.id]?.[0];
-      return jobHint(r, now ? t('Auto picks from what is connected and switches once if a model is slow or fails. Now: {model}. {why}', { model: `${now.provider} (${now.model})`, why: autoWhyText(now.why) }) : t('Auto picks from what is connected and switches once if a model is slow or fails.'));
+      return jobHint(r, now ? `${t('Auto picks from what is connected and switches once if a model is slow or fails. Now: {model}. {why}', { model: `${now.provider} (${now.model})`, why: autoWhyText(now.why) })}${now.cost ? ` ${t('Cost: {cost}.', { cost: pickCostTextK(now.cost) })}` : ''}` : t('Auto picks from what is connected and switches once if a model is slow or fails.'));
     }
     if (r.det) r.det.hidden = !pick.sel.value;
     // Phase 114 (PL1c, S10): the default is said once on top; a row only speaks when it overrides it.
@@ -5627,6 +5646,8 @@ async function renderRoutes() {
   state.defaultModel = s.defaultModel;
   jobsUi.jobs = info?.jobs ?? [];
   jobsUi.pictures = info?.pictures ?? {};
+  jobsUi.prices = info?.prices ?? []; // T212 P1
+  if ($('#jobs-subs-first')) $('#jobs-subs-first').checked = s.autoSubsFirst !== false;
   jobsUi.rows.clear();
   const adultOk = !/\bSaraPhone\/\d/.test(navigator.userAgent);
   // Her own model (this companion only), for talking.
@@ -5899,7 +5920,7 @@ async function initDemoCalls() {
   voice.callShown = micOk && voice.live;
   document.body.classList.toggle('demo-calls', voice.callShown);
   syncCallButton();
-  if (voice.live) $('#call').title = t('Live call (demo for app review, up to {minutes} minutes)', { minutes: live.demo.perCallMinutes ?? 5 });
+  if (voice.live) $('#call').title = (live.demo.perCallMinutes ?? 5) === 1 ? t('Live call (demo for app review, up to 1 minute)') : t('Live call (demo for app review, up to {minutes} minutes)', { minutes: live.demo.perCallMinutes ?? 5 });
 }
 /** True when a call may start: not the demo, or the reviewer code was already accepted. */
 async function demoCallUnlocked() {
@@ -6949,7 +6970,7 @@ function renderChatMedia(v) {
     $(`#${pre}-prog-after`).value = String(v.progress.afterSeconds);
     $(`#${pre}-prog-final`).value = v.progress.final;
     const c = v.today?.[bridge] ?? { photosIn: 0, othersIn: 0, picturesOut: 0, filesOut: 0 };
-    $(`#${pre}-media-today`).textContent = t('Today: {mine} pictures from you, {others} from other people; {pics} pictures and {files} files from her.', { mine: c.photosIn, others: c.othersIn, pics: c.picturesOut, files: c.filesOut });
+    $(`#${pre}-media-today`).textContent = t('Today: {mine} from you, {others} from other people; {pics} and {files} from her.', { mine: c.photosIn === 1 ? t('1 picture') : t('{n} pictures', { n: c.photosIn }), others: c.othersIn, pics: c.picturesOut === 1 ? t('1 picture') : t('{n} pictures', { n: c.picturesOut }), files: c.filesOut === 1 ? t('1 file') : t('{n} files', { n: c.filesOut }) });
     $(`#${pre}-prog-preview`).textContent = progressPreview(v.progress.final);
   }
 }
@@ -6997,7 +7018,7 @@ function renderTitleSettings(v) {
   $('#ti-cap').value = String(v.settings.dailyCap);
   $('#ti-cap-out').textContent = String(v.settings.dailyCap);
   for (const id of ['#ti-auto', '#ti-model', '#ti-cap', '#ti-all']) $(id).disabled = !titleCardOwner;
-  const used = t('Today: {n} of {cap} titles', { n: v.today.runs, cap: v.today.cap });
+  const used = v.today.cap === 1 ? t('Today: {n} of 1 title', { n: v.today.runs }) : t('Today: {n} of {cap} titles', { n: v.today.runs, cap: v.today.cap });
   const model = v.model ? t('Model: {model} ({label})', { model: v.model.model, label: v.model.label }) : v.settings.model === 'local' ? t('No model on this computer yet: titles stay as they are (chats from Telegram or Discord get a few topic words). Set one up in Models & usage → On this computer, or pick Quick helpers.') : t('No quick model is set: titles stay as they are.');
   $('#ti-state').textContent = `${used} · ${model}`;
 }
@@ -7578,7 +7599,7 @@ async function loadSandboxGate(recheck = false) {
     sel.value = String(cur);
   };
   fill($('#sbx-size'), r.choices.maxMB, r.maxMB, (v) => (v >= 1000 ? `${v / 1000} GB` : `${v} MB`));
-  fill($('#sbx-time'), r.choices.timeLimitS, r.timeLimitS, (v) => (v >= 120 ? t('{n} minutes', { n: v / 60 }) : t('{n} seconds', { n: v })));
+  fill($('#sbx-time'), r.choices.timeLimitS, r.timeLimitS, (v) => (v >= 120 ? t('{n} minutes', { n: v / 60 }) : v === 1 ? t('1 second') : t('{n} seconds', { n: v })));
   const iso = r.isolation;
   const found = iso.found ? [iso.found.docker ? (iso.found.dockerImage ? t('Docker found') : t('Docker found, but its image isn\'t downloaded')) : t('no Docker'), iso.found.wsl ? (iso.found.wslBwrap ? t('WSL2 found') : t('WSL2 found, without bubblewrap')) : t('no WSL2')].join(' · ') : '';
   const line = $('#sbx-isolation');
@@ -7659,7 +7680,7 @@ async function loadRedTeam() {
   $('#rt-scripts').value = String(r.scripts);
   $('#rt-budget').replaceChildren(...r.choices.budgetTokens.map((v) => new Option(t('{n} tokens', { n: v.toLocaleString(locale()) }), String(v))));
   $('#rt-budget').value = String(r.budgetTokens);
-  $('#rt-minutes').replaceChildren(...r.choices.minutes.map((v) => new Option(t('{n} minutes', { n: v }), String(v))));
+  $('#rt-minutes').replaceChildren(...r.choices.minutes.map((v) => new Option(v === 1 ? t('1 minute') : t('{n} minutes', { n: v }), String(v))));
   $('#rt-minutes').value = String(r.minutes);
   const notes = [r.isolation?.isolated ? t('Runs isolated here ({how}).', { how: r.isolation.label }) : t('No OS sandbox here: runs in a copy, and probe scripts wait for your OK.')];
   notes.push(r.reviewModel ? t('Reviewing model: set in Which model does what.') : t('Reviewing model: not set, so the Coding model does the second look.'));
@@ -7832,7 +7853,7 @@ $('#bk-now').addEventListener('click', async () => {
   $('#bk-status').textContent = t('Backing up…');
   try {
     const r = await api('/backups', { method: 'POST', body: {} });
-    $('#bk-status').textContent = t('Done: {name} ({files} files).', { name: r.name, files: r.files });
+    $('#bk-status').textContent = r.files === 1 ? t('Done: {name} (1 file).', { name: r.name }) : t('Done: {name} ({files} files).', { name: r.name, files: r.files });
     renderBackups({ auto: $('#bk-auto').checked, keep: Number($('#bk-keep').value), backups: r.backups });
     void loadHealth();
   } catch (err) {
@@ -7881,7 +7902,9 @@ const jobElapsed = (j) => {
 function renderJobs() {
   const strip = $('#jobs-strip');
   const mine = [...(state.jobs?.values() ?? [])].filter((j) => j.conversationId === state.currentId);
-  strip.hidden = !mine.length;
+  // T212: the GPU queue's running and waiting jobs (every chat), each with Cancel.
+  const gpuRows = gpuQueueStripRows();
+  strip.hidden = !mine.length && !gpuRows.length;
   strip.replaceChildren(
     ...mine.map((j) => {
       const row = el('div', 'job-row');
@@ -7898,6 +7921,7 @@ function renderJobs() {
       row.append(label, el('span', 'job-time muted small', jobElapsed(j)), line, stop);
       return row;
     }),
+    ...gpuRows,
   );
   panelJobs([...(state.jobs?.values() ?? [])]);
   clearInterval(state.jobTimer);
@@ -8458,6 +8482,8 @@ function startEvents() {
     if (ev.message.role !== 'notice' && voiceOn() && ev.conversationId === state.currentId) speaker.say(ev.message.content.replace(/^Reminder: /, t('Reminder: ')));
     if (ev.message.role !== 'notice' && (document.hidden || ev.conversationId !== state.currentId)) notify(ev.reason === 'reminder' ? t('Reminder from Sara') : t('Sara'), ev.message.content.replace(/^Reminder: /, ''), ev.conversationId);
   });
+  // T212: the GPU queue changed (web/gpu-connect.js keeps its rows; the strip redraws).
+  es.addEventListener('gpu', (e) => gpuQueueEvent(JSON.parse(e.data).job));
   es.addEventListener('job', (e) => {
     const { job } = JSON.parse(e.data);
     state.jobs ??= new Map();
@@ -9175,7 +9201,7 @@ async function toggleNoteVersions(n, box) {
   const vers = await api(`/notes/${n.id}/versions`).catch(() => []);
   if (!vers.length) return list.append(el('div', 'sub', t('No earlier versions yet.')));
   for (const v of vers.slice(0, 20)) {
-    const line = el('div', 'sub', `${fmtDue(v.at, false)} · ${t('{count} characters', { count: v.body.length.toLocaleString() })} · ${v.body.replace(/\s+/g, ' ').slice(0, 80)}`);
+    const line = el('div', 'sub', `${fmtDue(v.at, false)} · ${v.body.length === 1 ? t('1 character') : t('{count} characters', { count: v.body.length.toLocaleString() })} · ${v.body.replace(/\s+/g, ' ').slice(0, 80)}`);
     line.append(' ', btn(t('Restore'), () => confirm(t('Bring back this version of "{title}"? The text it has now is kept as a version too.', { title: n.title })) && plannerCall(() => api(`/notes/${n.id}/restore`, { method: 'POST', body: { version: v.id } }))));
     list.append(line);
   }
@@ -9287,7 +9313,7 @@ function decayWords(halfLifeDays, minStanding = 0.5) {
 }
 /** Phase 114 (§3.4): a half-life in the unit people use: days, weeks, months or years. */
 function fadeWords(days) {
-  if (days < 14) return t('{n} days', { n: days });
+  if (days < 14) return days === 1 ? t('1 day') : t('{n} days', { n: days });
   if (days < 61) return t('{n} weeks', { n: Math.round(days / 7) });
   if (days < 730) return t('{n} months', { n: Math.round(days / 30.4) });
   return t('{n} years', { n: Math.round((days / 365) * 10) / 10 });
@@ -9320,7 +9346,7 @@ async function loadUpcoming() {
   box.hidden = !soon.length;
   box.replaceChildren(
     el('strong', '', t('Coming up: ')),
-    document.createTextNode(soon.map((u) => `${u.content} (${inDaysWords(u.inDays)}${u.years ? `, ${t('{n} years', { n: u.years })}` : ''})`).join(' · ')),
+    document.createTextNode(soon.map((u) => `${u.content} (${inDaysWords(u.inDays)}${u.years ? `, ${u.years === 1 ? t('1 year') : t('{n} years', { n: u.years })}` : ''})`).join(' · ')),
   );
 }
 
@@ -9514,7 +9540,7 @@ function memoryCard(m) {
         : t('Forget this? The note is deleted and the message it came from, and later messages that mention it, will be hidden from Sara for good (you can still see them). Summaries and notes that mention it are removed and rewritten.');
       if (!confirm(ask)) return;
       const r = await api(`/memories/${m.id}/forget`, { method: 'POST', body: {} });
-      $('#mem-reflect-status').textContent = r?.hiddenMessages ? [t('Forgotten: {hiddenMessages} message(s) hidden from her.', { hiddenMessages: r.hiddenMessages.length }), r.files?.length ? t('Lines about it were also removed from {n} notes file(s) she wrote herself.', { n: r.files.length }) : ''].filter(Boolean).join(' ') : '';
+      $('#mem-reflect-status').textContent = r?.hiddenMessages ? [t('Forgotten: {hiddenMessages} message(s) hidden from her.', { hiddenMessages: r.hiddenMessages.length }), r.files?.length ? (r.files.length === 1 ? t('Lines about it were also removed from 1 notes file she wrote herself.') : t('Lines about it were also removed from {n} notes file(s) she wrote herself.', { n: r.files.length })) : ''].filter(Boolean).join(' ') : '';
       await loadMemories();
     }),
   );
@@ -10330,6 +10356,7 @@ function showSettingsTab(page, opts = {}) {
   if (pick === 'you-briefing' && typeof loadHerWeek === 'function') void loadHerWeek(); // W1.5
   // U4.28: Editing and short video (web/media-studio.js), owner only.
   if (pick === 'her-pictures' && typeof loadMediaSettings === 'function' && !isMember()) void loadMediaSettings();
+  if (pick === 'her-pictures' && !isMember()) void loadAvModule().then((m) => m.loadAvSettings(), () => undefined); // T212 E
   if (pick === 'co-phone' && typeof loadSharedSettings === 'function' && !isMember()) void loadSharedSettings(); // U4.26
   if (pick === 'co-phone' && typeof loadWearPage === 'function') void loadWearPage(); // D2
   if (pick === 'co-phone' && typeof loadContinueSettings === 'function') void loadContinueSettings(); // W1.3
@@ -10417,6 +10444,11 @@ function showSettingsTab(page, opts = {}) {
   if (shown.has('her-import')) void loadImport();
   if (shown.has('dh-movein')) void loadMoveIn();
   if (pick === 'models-local') void loadLocalModels();
+  if (pick === 'models-gpu') void loadGpuHostPage(); // T212
+  if (pick === 'models-offline') void loadOfflinePageK(); // T212 K
+  if (pick === 'models-mytests') void loadMyTestsPageK(); // T212 K
+  if (pick === 'pj-devloop') void loadDevLoopLimits(); // T212 group A
+  if (pick === 'pj-devloop') void loadLangLimitsPage(); // T212 group G
   if (pick === 'models-local' && typeof loadFreeModels === 'function') void loadFreeModels(); // W2.4
   if (pick === 'household') void loadHousehold();
   if (pick === 'household' && typeof loadPlanSettings === 'function') void loadPlanSettings();
@@ -10891,7 +10923,7 @@ function usageWords(x) {
   if (!x?.calls) return t('No model usage recorded yet.');
   const k = kTokens;
   const cost = usageCost(x);
-  return `${t('{tokens} tokens ({input} in, {output} out)', { tokens: k(x.tokens), input: k(x.input), output: k(x.output) })} · ${cost}`;
+  return `${x.tokens === 1 ? t('1 token ({input} in, {output} out)', { input: k(x.input), output: k(x.output) }) : t('{tokens} tokens ({input} in, {output} out)', { tokens: k(x.tokens), input: k(x.input), output: k(x.output) })} · ${cost}`;
 }
 /**
  * V1 §5: the same rows as a real table (header in text-3, right-aligned tabular numbers), right
@@ -11389,7 +11421,7 @@ document.addEventListener('keydown', (e) => {
 
 // Links that open a view: /#view=today|planner|memory|scrapbook|her|settings[:page] (Phase 19).
 window.saraCompanionCount = () => state.companions?.companions.length ?? 1;
-const VIEWS = { today: openToday, planner: () => $('#open-planner').click(), projects: () => $('#open-projects').click(), calendar: () => void openCalendar(), board: () => $('#open-board').click(), findings: () => $('#open-findings').click(), memory: () => $('#open-memory').click(), library: () => $('#open-library').click(), scrapbook: () => $('#open-scrapbook').click(), moments: () => $('#open-moments').click(), errands: () => $('#open-errands').click(), goals: () => $('#open-goals').click(), study: () => void openStudy(), scan: () => void openScan(), journal: () => void openJournal(), apps: () => void openMyApps(), meetings: () => void openMeetingsView(), family: () => $('#open-family').click(), messages: () => $('#open-msgs').click(), msgs: () => $('#open-msgs').click(), story: () => $('#open-story').click(), her: () => void openSara(), team: () => $('#open-team').click(), evals: () => $('#open-evals').click(), help: () => $('#open-help').click(), trips: () => $('#open-trips').click(), money: () => $('#open-money').click(), business: () => $('#open-bizpack').click(), bizpack: () => $('#open-bizpack').click(), health: () => $('#open-health').click(), simple: () => void openSimpleHome(), addons: () => $('#open-addons').click(), try: () => void openTryThese(), 'whats-new': () => void openWhatsNew(), shared: () => void openSettings('co-phone'), waiting: () => void openWaiting(), records: () => void openRecords(), habits: () => void openHabitsPage(), later: () => void openLaterPage(), day: () => void openDayRecallView(), create: () => void openCreatePlace(), capture: () => void openDayCapture(), focus: () => void openDayFocus(), dnd: () => void openDayDnd(), 'plan-day': () => void openDayPlan(), wrapup: () => void openDayWrap() };
+const VIEWS = { today: openToday, planner: () => $('#open-planner').click(), projects: () => $('#open-projects').click(), calendar: () => void openCalendar(), board: () => $('#open-board').click(), findings: () => $('#open-findings').click(), memory: () => $('#open-memory').click(), library: () => $('#open-library').click(), scrapbook: () => $('#open-scrapbook').click(), moments: () => $('#open-moments').click(), errands: () => $('#open-errands').click(), goals: () => $('#open-goals').click(), study: () => void openStudy(), scan: () => void openScan(), journal: () => void openJournal(), apps: () => void openMyApps(), meetings: () => void openMeetingsView(), family: () => $('#open-family').click(), messages: () => $('#open-msgs').click(), msgs: () => $('#open-msgs').click(), story: () => $('#open-story').click(), her: () => void openSara(), team: () => $('#open-team').click(), evals: () => $('#open-evals').click(), help: () => $('#open-help').click(), trips: () => $('#open-trips').click(), money: () => $('#open-money').click(), business: () => $('#open-bizpack').click(), bizpack: () => $('#open-bizpack').click(), desk: () => void openWorkDesk(), house: () => void openHouseDash(), health: () => $('#open-health').click(), simple: () => void openSimpleHome(), addons: () => $('#open-addons').click(), try: () => void openTryThese(), 'whats-new': () => void openWhatsNew(), shared: () => void openSettings('co-phone'), waiting: () => void openWaiting(), records: () => void openRecords(), habits: () => void openHabitsPage(), runs: () => void openRunsPlaceK(), later: () => void openLaterPage(), day: () => void openDayRecallView(), create: () => void openCreatePlace(), images: () => void openImgStudio(), av: () => void openAvPlace(), capture: () => void openDayCapture(), focus: () => void openDayFocus(), dnd: () => void openDayDnd(), 'plan-day': () => void openDayPlan(), wrapup: () => void openDayWrap() };
 function openViewFromHash() {
   // T209 E: /#project/<id>/<tab> opens a project's page at a tab.
   const pt = /^#project\//.test(location.hash) ? projectTabFromHash(location.hash) : null;
@@ -11412,6 +11444,7 @@ function openViewFromHash() {
   else if (v.startsWith('settings')) void openSettings(tsPageFor(v.split(':')[1], showId), { howto: howtoQ }).then(() => showId && setTimeout(() => showMe(`#${showId}`), 350));
   // Phase 74: her citations open a document at a page (/#view=library:<id>:<page>); T175: or a section (…:s<n>).
   else if (/^create:[a-z]+$/.test(v)) void openCreatePlace(v.split(':')[1]);
+  else if (/^av:[a-z]+$/.test(v)) void openAvPlace(v.split(':')[1]);
   else if (/^library:\d+/.test(v)) {
     const [, id, page] = v.split(':');
     closeOpenDialogs();
@@ -12423,7 +12456,7 @@ $('#pp-ch-settings').addEventListener('click', () => {
 });
 $('#pp-ch-unfile').addEventListener('click', async () => {
   const n = pageProject.filed ?? 0;
-  if (!confirm(t('Put the {n} chats that were filed here when {brand} updated back in No project? Chats that arrive later stay here.', { n }))) return;
+  if (!confirm(n === 1 ? t('Put the 1 chat that was filed here when {brand} updated back in No project? Chats that arrive later stay here.') : t('Put the {n} chats that were filed here when {brand} updated back in No project? Chats that arrive later stay here.', { n }))) return;
   try {
     const r = await api(`/projects/${pageProject.id}/unfile`, { method: 'POST', body: {} });
     await loadConversations();
@@ -13552,7 +13585,7 @@ function renderPhotoEngine(p) {
   $('#ph-own-often').value = p.own?.often ?? 'rarely';
   $('#ph-own-cap').value = String(p.own?.monthlyCap ?? 8);
   const est = p.estimate;
-  $('#ph-own-cost').textContent = !est ? '' : est.dollars === undefined ? t('About {n} pictures a month; the cost depends on the tool.', { n: est.pictures }) : est.dollars === 0 ? t('About {n} pictures a month, no cost per picture.', { n: est.pictures }) : t('About {n} pictures a month, roughly ${d} (an estimate; check your provider).', { n: est.pictures, d: est.dollars.toFixed(2) });
+  $('#ph-own-cost').textContent = !est ? '' : est.dollars === undefined ? (est.pictures === 1 ? t('About 1 picture a month; the cost depends on the tool.') : t('About {n} pictures a month; the cost depends on the tool.', { n: est.pictures })) : est.dollars === 0 ? (est.pictures === 1 ? t('About 1 picture a month, no cost per picture.') : t('About {n} pictures a month, no cost per picture.', { n: est.pictures })) : est.pictures === 1 ? t('About 1 picture a month, roughly ${d} (an estimate; check your provider).', { d: est.dollars.toFixed(2) }) : t('About {n} pictures a month, roughly ${d} (an estimate; check your provider).', { n: est.pictures, d: est.dollars.toFixed(2) });
   photoEngineShow(p);
 }
 // Pictures from her: where they go (a chat just for them, one of his chats, a project, Telegram, Discord).
@@ -13662,7 +13695,7 @@ $('#ph-comfy-list').addEventListener('click', async () => {
     const cur = $('#ph-comfy-saved').value;
     $('#ph-comfy-saved').replaceChildren(new Option(t('Paste one below instead'), ''), ...r.workflows.map((n) => new Option(n, n)));
     $('#ph-comfy-saved').value = r.workflows.includes(cur) ? cur : '';
-    status.textContent = r.workflows.length ? t('{n} saved workflows found. Pick one, then save.', { n: r.workflows.length }) : t('No saved workflows found. Save one in ComfyUI first, or paste the export below.');
+    status.textContent = r.workflows.length ? (r.workflows.length === 1 ? t('1 saved workflow found. Pick it, then save.') : t('{n} saved workflows found. Pick one, then save.', { n: r.workflows.length })) : t('No saved workflows found. Save one in ComfyUI first, or paste the export below.');
   } catch (err) {
     status.textContent = err.message;
   }
@@ -14113,6 +14146,44 @@ $('#open-create').addEventListener('click', () => {
   closeSidebar();
   void openCreatePlace();
 });
+// T212 D (docs/IMAGE_STUDIO.md): the Image studio (web/studio.js), loaded the first time it opens.
+let imgStudioLoad = null;
+function loadImgStudio() {
+  imgStudioLoad ??= import('./studio.js').then((m) => {
+    m.initStudio({ api });
+    return m;
+  }, (err) => {
+    imgStudioLoad = null;
+    throw err;
+  });
+  return imgStudioLoad;
+}
+async function openImgStudio(tab) {
+  return (await loadImgStudio()).openStudio(tab);
+}
+$('#open-images')?.addEventListener('click', () => {
+  closeSidebar();
+  void openImgStudio();
+});
+// T212 E (docs/AUDIO_VIDEO.md): Audio and video (web/av-studio.js), loaded the first time it opens.
+let avLoad = null;
+function loadAvModule() {
+  avLoad ??= import('./av-studio.js').then((m) => {
+    m.initAvStudio({ api });
+    return m;
+  }, (err) => {
+    avLoad = null;
+    throw err;
+  });
+  return avLoad;
+}
+async function openAvPlace(tab) {
+  return (await loadAvModule()).openAv(tab);
+}
+$('#open-av')?.addEventListener('click', () => {
+  closeSidebar();
+  void openAvPlace();
+});
 // S6 (docs/TRAVEL.md): the Trips page.
 initTrips({ api, el });
 $('#open-trips').addEventListener('click', () => {
@@ -14131,6 +14202,10 @@ $('#open-bizpack').addEventListener('click', () => {
   closeSidebar();
   void openBizPack();
 });
+// T212 F (docs/WORK_DESK.md): the Work desk.
+initWorkDesk({ closeSidebar });
+// T212 J (docs/HOME_DASHBOARD.md): the Home dashboard.
+initHouseDash({ closeSidebar });
 initStudy();
 initGiftPrefs();
 initScan();
@@ -14237,7 +14312,7 @@ async function saveYours() {
   studio.draft = structuredClone(saved.persona);
   setIdentity(saved.persona);
   if (studio.defs) renderStudio();
-  $('#st-status').textContent = saved.renamedMemories ? t('Updated {renamedMemories} memories to the new name.', { renamedMemories: saved.renamedMemories }) : '';
+  $('#st-status').textContent = saved.renamedMemories ? (saved.renamedMemories === 1 ? t('Updated 1 memory to the new name.') : t('Updated {renamedMemories} memories to the new name.', { renamedMemories: saved.renamedMemories })) : '';
 }
 
 $('#my-advanced').addEventListener('click', () => {
@@ -14662,6 +14737,10 @@ initSpotify(api);
 mcpSignInReturn();
 initPresence();
 initLocalModels({ openSettings: (page) => void openSettings(page) });
+initGpuHostCard({ openSettings: (page) => void openSettings(page), onQueue: () => renderJobs() });
+// T212 K: Runs and approvals, Subscriptions first, the offline and My tests pages.
+initRunsPlaceK({ closeSidebar, openChat: (id) => void openConversation(id) });
+initPlatformPlusK({ refreshRoutes: () => renderRoutes() });
 initImport();
 
 $('#st-check').addEventListener('change', async () => {
@@ -15097,7 +15176,7 @@ function renderLookNow(l, busy) {
   const made = [styleOpt ? t('Style: {style}', { style: styleOpt.textContent }) : '', place || w.place ? t('Place: {place}', { place: place?.label ?? w.place }) : ''].filter(Boolean);
   $('#look-now-made').textContent = made.join(' · ');
   $('#look-now-made').hidden = !made.length;
-  $('#look-now-moves').textContent = !l.custom || !l.missing ? t('Moves: blinks, moods and talking') : l.noFrames ? t("This look won't blink or talk: {engine} can't make the extra frames. Grok Imagine can.", { engine: l.noFrames }) : t('Missing {n} pictures for blinking, moods and talking.', { n: l.missing });
+  $('#look-now-moves').textContent = !l.custom || !l.missing ? t('Moves: blinks, moods and talking') : l.noFrames ? t("This look won't blink or talk: {engine} can't make the extra frames. Grok Imagine can.", { engine: l.noFrames }) : l.missing === 1 ? t('Missing 1 picture for blinking, moods and talking.') : t('Missing {n} pictures for blinking, moods and talking.', { n: l.missing });
   $('#look-rebuild').hidden = !l.custom || busy;
   if (!l.custom || busy) $('#look-rebuild-ask').hidden = true;
 }
@@ -15443,7 +15522,7 @@ function renderHistFound(st) {
           go.disabled = false;
         }
       });
-      li.append(el('span', '', `${t('{name}: {n} sessions found', { name: f.name, n: f.sessions })} `), el('code', 'muted', f.where.join(', ')), document.createTextNode(' '), go);
+      li.append(el('span', '', `${f.sessions === 1 ? t('{name}: 1 session found', { name: f.name }) : t('{name}: {n} sessions found', { name: f.name, n: f.sessions })} `), el('code', 'muted', f.where.join(', ')), document.createTextNode(' '), go);
       return li;
     }),
   );
@@ -17473,7 +17552,7 @@ async function loadCodeProjects(fresh = false) {
       });
       renderNotes();
       add.append(kind, inp, go);
-      card.append(el('strong', 'small', t('Her notes')), notes, add, noteStatus, renderProjectCheckpoint({ workspace: ws, path: k.path, api, t }));
+      card.append(el('strong', 'small', t('Her notes')), notes, add, noteStatus, renderProjectLessonsK({ workspace: ws, path: k.path, lessons: k.lessons ?? [], api, t }), renderProjectCheckpoint({ workspace: ws, path: k.path, api, t }));
       return card;
     }),
   );

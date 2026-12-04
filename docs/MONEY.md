@@ -74,3 +74,15 @@ Tests: `test/u4-money.test.ts` (QIF, mapping saved and reused, overlapping files
 and suggestions, trends and gentle alerts on the Money feed, bills due, price changes and cancel links,
 mail trials and price changes, net worth history, Ask source with members and kids, routes and page,
 private local mode).
+
+## PDF statements (T212 W9)
+
+- Import on the Money page (and `budget_import` in chat) also reads text PDF statements from a bank or
+  card: the period or statement date gives the year, money-in and money-out sections and card
+  statements give the sign, and the lines become transactions that are categorised like any import.
+  The page says "Read from a PDF statement: check the dates and amounts." Scanned PDFs (no text) are
+  said plainly.
+- Read-only, like all of Money: no trades, no transfers, no payments, no investment advice. Budgets,
+  categories and renewal alerts work the same on PDF imports.
+- Code: `src/money/statement-pdf.ts` (`readStatementPdf`, `transactionsFromStatementText`), used by
+  `src/money/hub.ts` `importFile`. Tests: `test/t212j-money-pdf.test.ts`.

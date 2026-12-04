@@ -3,7 +3,7 @@
 // command, package name, URL and checksum Sara may ever use for an install is a constant here, and
 // requests only ever name a program id from this list.
 
-export type ProgramId = 'chrome' | 'uv' | 'docker' | 'node' | 'python' | 'blender' | 'ffmpeg' | 'git' | 'dotnet' | 'rust' | 'jdk' | 'go' | 'androidstudio';
+export type ProgramId = 'chrome' | 'uv' | 'docker' | 'node' | 'python' | 'blender' | 'ffmpeg' | 'git' | 'dotnet' | 'rust' | 'jdk' | 'go' | 'androidstudio' | /* T212 B */ 'semgrep' | /* T212 C17 */ 'php' | 'kotlin';
 export type Os = 'win32' | 'darwin' | 'linux';
 export type LinuxPm = 'apt' | 'dnf' | 'yum' | 'zypper' | 'pacman';
 export type Arch = 'x64' | 'arm64';
@@ -308,6 +308,51 @@ export const PROGRAMS: readonly Program[] = [
     brew: { name: 'android-studio', cask: true },
     linkOnly: ['linux'],
   },
+  {
+    // T212 B (C13): the security check's code scan (src/shipping/scan.ts), installed only when asked.
+    id: 'semgrep',
+    name: 'Semgrep',
+    url: 'https://semgrep.dev/docs/getting-started/quickstart',
+    dev: true,
+    detect: {
+      commands: ['semgrep'],
+      paths: { darwin: ['/opt/homebrew/bin/semgrep', '/usr/local/bin/semgrep'], linux: ['/usr/local/bin/semgrep', '{HOME}/.local/bin/semgrep'] },
+      version: { args: ['--version'], re: /(\d+\.\d+\.\d+)/ },
+    },
+    brew: { name: 'semgrep' },
+    linux: { any: { steps: [{ kind: 'run', argv: ['python3', '-m', 'pip', 'install', 'semgrep'], root: true }], user: [{ kind: 'run', argv: ['python3', '-m', 'pip', 'install', '--user', 'semgrep'] }] } },
+    linkOnly: ['win32'],
+  },
+  // T212 C17: the language packs' programs (src/langs/packs.ts) that were not in the catalog yet.
+  {
+    id: 'php',
+    name: 'PHP',
+    url: 'https://www.php.net/downloads.php',
+    dev: true,
+    detect: {
+      commands: ['php'],
+      paths: { win32: ['{ProgramFiles}\\PHP\\php.exe', `${WINGET_LINKS}\\php.exe`], darwin: ['/opt/homebrew/bin/php', '/usr/local/bin/php'], linux: ['/usr/bin/php'] },
+      version: { args: ['-v'], re: /PHP (\d+\.\d+\.\d+)/, min: '8.1.0' },
+    },
+    winget: 'PHP.PHP.8.4',
+    brew: { name: 'php' },
+    linux: { apt: apt('php-cli', 'php-mbstring', 'php-xml', 'php-curl', 'composer', 'unzip'), dnf: dnf('php-cli'), zypper: zypper('php8'), pacman: pacman('php') },
+  },
+  {
+    // Kotlin projects build with Gradle and a JDK (the Kotlin plugin comes with Gradle); this is kotlinc for scripts and small programs.
+    id: 'kotlin',
+    name: 'Kotlin compiler',
+    url: 'https://kotlinlang.org/docs/command-line.html',
+    dev: true,
+    detect: {
+      commands: ['kotlinc'],
+      paths: { darwin: ['/opt/homebrew/bin/kotlinc', '/usr/local/bin/kotlinc'], linux: ['/snap/bin/kotlinc', '/usr/bin/kotlinc', '{HOME}/.sdkman/candidates/kotlin/current/bin/kotlinc'] },
+      version: { args: ['-version'], re: /kotlinc-jvm (\d+\.\d+\.\d+)/ },
+    },
+    brew: { name: 'kotlin' },
+    linux: { pacman: pacman('kotlin') },
+    linkOnly: ['win32'],
+  },
 ];
 
 export const PROGRAM_IDS: readonly ProgramId[] = PROGRAMS.map((p) => p.id);
@@ -335,5 +380,7 @@ export function programFor(token: string): ProgramId | undefined {
   if (t === 'cargo' || t === 'rustc' || t === 'rustup') return 'rust';
   if (t === 'java' || t === 'javac') return 'jdk';
   if (t === 'go') return 'go';
+  if (t === 'php' || t === 'composer') return 'php';
+  if (t === 'kotlin' || t === 'kotlinc') return 'kotlin';
   return undefined;
 }

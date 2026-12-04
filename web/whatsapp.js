@@ -211,7 +211,7 @@ function windowWords() {
   const w = view.window;
   if (!w?.open || !w.openUntil) return t("It's been more than 24 hours since you wrote to her on WhatsApp. Write to her any time to reopen it.");
   const h = Math.max(1, Math.round((Date.parse(w.openUntil) - Date.now()) / 3_600_000));
-  return h === 1 ? t('You can get messages from her for 1 more hour. Write to her any time to reopen it.') : t('You can get messages from her for {n} more hours. Write to her any time to reopen it.', { n: h });
+  return h === 1 ? t('You can get messages from her for 1 more hour. Write to her any time to reopen it.') : h === 1 ? t('You can get messages from her for 1 more hour. Write to her any time to reopen it.') : t('You can get messages from her for {n} more hours. Write to her any time to reopen it.', { n: h });
 }
 
 function side() {

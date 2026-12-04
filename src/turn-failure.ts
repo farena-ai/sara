@@ -6,7 +6,7 @@
  * (the tools, the model, the chain) from it. Events (the fallback notice, the error) are yielded here.
  */
 import { forgetStats } from './auto-route.ts';
-import { errorClassOf, rescueChoice, SlowModelError, EMPTY_REPLY_NOTE, type AppContext, type ChatEvent, type ModelChoice } from './chat.ts';
+import { errorClassOf, rescueChoice, resolveProvider, SlowModelError, EMPTY_REPLY_NOTE, type AppContext, type ChatEvent, type ModelChoice } from './chat.ts';
 import { DROPPED_STREAM_TEXT, isDroppedStream } from './plain-failures.ts';
 import { en, enf, fill, trOwner } from './i18n.ts';
 import { debugLine } from './log.ts';
@@ -14,6 +14,7 @@ import { isToolsUnsupported, type ChatMessage, type Provider, type ToolCall } fr
 import type { RunRecorder } from './runs.ts';
 import type { Conversation, Store, StoredMessage } from './store.ts';
 import { noteCall, troubleOf } from './trouble.ts';
+import { checkInternet, hostModel, looksOffline, offlineSettings, OFFLINE_NO_HOST, onGpuHost } from './offline-fallback.ts';
 
 /**
  * What the step loop does next.
@@ -26,7 +27,7 @@ import { noteCall, troubleOf } from './trouble.ts';
  */
 export type StepFailure =
   | { kind: 'interrupted' }
-  | { kind: 'retry'; noTools?: true; ci?: number }
+  | { kind: 'retry'; noTools?: true; ci?: number; chain?: ModelChoice[] }
   | { kind: 'again'; checkNote: string | undefined; ci?: number; chain?: ModelChoice[] }
   | { kind: 'end' }
   | { kind: 'stop' };
@@ -78,6 +79,32 @@ export async function* afterFailedCall(env: FailureEnv, err: unknown): AsyncGene
     (app.noToolModels ?? (app.noToolModels = new Set())).add(`${provider.config.id}/${model}`);
     debugLine(app.log, () => `turn ${conv.id.slice(0, 8)}: ${provider.config.label} (${model}) takes no tools; asking again without them`);
     return { kind: 'retry', noTools: true };
+  }
+  // T212 P8 (src/offline-fallback.ts): a call that failed like a dropped connection: is the internet
+  // down? Then the model on the owner's GPU host takes over (never this server's processor).
+  if (!reply && !calls.length && !signal.aborted && looksOffline(err) && !onGpuHost(app.settings.get(), provider.config)) {
+    const s = app.settings.get();
+    const online = offlineSettings(s).on ? await checkInternet(s).catch(() => true) : true;
+    const host = online ? undefined : hostModel(s);
+    if (!online && !host) {
+      env.releaseSessionStep();
+      yield { type: 'error', message: trOwner(OFFLINE_NO_HOST, s), key: OFFLINE_NO_HOST, errorClass: 'Offline' };
+      return { kind: 'stop' };
+    }
+    if (host && !chain.some((c) => c.provider.config.id === host.providerId && c.model === host.model)) {
+      try {
+        const next = resolveProvider(app, host.providerId, host.model, { purpose: conv.mode === 'coding' ? 'coding' : 'chat', ...(conv.id ? { conversationId: conv.id } : {}) });
+        env.releaseSessionStep();
+        const key = en('The internet is down, so {now} on your GPU host took over.');
+        const params = { now: `${next.provider.config.label} (${next.model})` };
+        const note = fill(key, params);
+        store.addMessage(conv.id, 'notice', `fallback:${note}`, { key, params });
+        yield { type: 'notice', kind: 'fallback', text: note, key, params };
+        return { kind: 'retry', ci: chain.length, chain: [...chain, { ...next, from: 'offline' }] };
+      } catch {
+        /* the host's provider can't be used now: the usual path below */
+      }
+    }
   }
   // Phase 38: the model failed or was slow before saying anything: the next one takes over,
   // and the owner is told plainly.

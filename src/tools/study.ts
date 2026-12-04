@@ -7,6 +7,7 @@
 import { type AppContext } from '../chat.ts';
 import type { Choice } from '../choices.ts';
 import { StudyError, studyFor } from '../study.ts';
+import { CourseError, coursesFor } from '../courses.ts';
 import { ToolError, type Tool } from './types.ts';
 
 const quizChoices = new WeakMap<object, Choice>();
@@ -20,7 +21,7 @@ const guard = async <T>(f: () => Promise<T> | T): Promise<T> => {
   try {
     return await f();
   } catch (err) {
-    if (err instanceof StudyError) throw new ToolError(err.message);
+    if (err instanceof StudyError || err instanceof CourseError) throw new ToolError(err.message);
     throw err;
   }
 };
@@ -117,6 +118,78 @@ export function createStudyTools(getApp: () => AppContext): Tool[] {
           if (!id) throw new ToolError('Which card? Give its number from study_quiz.');
           const r = await study().answer(id, String(a.answer ?? ''));
           return `${r.correct ? 'Right.' : r.score === 1 ? 'Partly right.' : 'Not right yet.'} Feedback to pass on: ${r.feedback}${r.answer ? '' : ' (Do not give the answer: let them try again with the hint.)'}`;
+        }),
+    },
+    // T212 W10: courses and study plans from any topic.
+    {
+      defaultPermission: 'auto',
+      changes: true,
+      spec: {
+        name: 'course',
+        description:
+          'Courses and study plans from any topic. make: a course of short lessons in modules, on dates that fit their time (topic, level new|some|advanced, goal, weeks, per_week sessions, minutes a session, start YYYY-MM-DD); list; show (id): the lessons and dates; lesson (lesson id): one lesson to teach now; done (lesson id): mark it done; catch_up (id): move the open lessons to start today; quiz (id, module 0-based): a study set from that module for spaced repetition (then study_quiz). Teach a lesson in your own words from its text; ask before making a course.',
+        parameters: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['make', 'list', 'show', 'lesson', 'done', 'catch_up', 'quiz'] },
+            id: { type: 'number', description: 'The course (or the lesson for lesson and done).' },
+            topic: { type: 'string' },
+            level: { type: 'string', enum: ['new', 'some', 'advanced'] },
+            goal: { type: 'string' },
+            weeks: { type: 'number' },
+            per_week: { type: 'number' },
+            minutes: { type: 'number' },
+            start: { type: 'string' },
+            module: { type: 'number' },
+          },
+          required: ['action'],
+        },
+      },
+      summarize: (a) => (a.action === 'make' ? `Make a course: ${String(a.topic ?? '').slice(0, 60)}` : `Course: ${String(a.action ?? 'list')}`),
+      run: async (a) =>
+        guard(async () => {
+          const cs = coursesFor(getApp());
+          const id = num(a.id);
+          switch (a.action) {
+            case 'make': {
+              const c = await cs.make({ topic: a.topic, level: a.level, goal: a.goal, weeks: a.weeks, perWeek: a.per_week, minutes: a.minutes, start: a.start });
+              return `${cs.text(c.id)}
+It is on the Study page (Library → Study → Courses).${c.made === 'local' ? ' No model answered, so this is a plain outline: teach each lesson in chat when they get to it.' : ''}`;
+            }
+            case 'show':
+              if (!id) throw new ToolError('Which course? Give its number.');
+              return cs.text(id);
+            case 'lesson': {
+              if (!id) throw new ToolError('Which lesson? Give its number from course show.');
+              const c = cs.list().find((x) => x.lessons.some((l) => l.id === id));
+              const l = c?.lessons.find((x) => x.id === id);
+              if (!c || !l) throw new ToolError('That lesson is not here.');
+              return `Lesson ${l.id} of “${c.title}” (${c.minutes} min, due ${l.due}): ${l.title}
+${l.goals.length ? `Goals:
+${l.goals.map((g) => `- ${g}`).join('\n')}
+` : ''}${l.body || '(No text yet: teach it from what you know, checking facts.)'}${l.practice ? `
+Practice: ${l.practice}` : ''}
+When they finish, course done with this lesson id.`;
+            }
+            case 'done':
+              if (!id) throw new ToolError('Which lesson? Give its number.');
+              return `Marked done. ${cs.text(cs.done(id).id).split('\n')[0]}`;
+            case 'catch_up':
+              if (!id) throw new ToolError('Which course? Give its number.');
+              return `Moved the open lessons to start today.
+${cs.text(cs.catchUp(id).id)}`;
+            case 'quiz': {
+              if (!id) throw new ToolError('Which course? Give its number.');
+              const r = await cs.quiz(id, Number(a.module ?? 0));
+              return `The quiz is study set #${r.setId}. Ask them with study_quiz (set ${r.setId}); its cards come back by spaced repetition.`;
+            }
+            default: {
+              const all = cs.list();
+              const due = cs.dueToday();
+              return all.length ? `${all.map((c) => `- #${c.id} “${c.title}”: ${c.done}/${c.lessons.length} lessons done${c.next ? `, next: ${c.next.title} (${c.next.due})` : ''}`).join('\n')}${due.length ? `
+Due now: ${due.map((d) => `${d.lesson.title} (${d.course})`).join('; ')}` : ''}` : 'No courses yet.';
+            }
+          }
         }),
     },
   ];

@@ -43,8 +43,8 @@ export async function openShare(c) {
 function hiddenLine(h) {
   const parts = [];
   if (h.scrubbed) parts.push(t('{n} hidden (keys, e-mail addresses, phone numbers)', { n: h.scrubbed }));
-  if (h.tools) parts.push(t('{n} tool results left out', { n: h.tools }));
-  if (h.pictures) parts.push(t('{n} pictures left out', { n: h.pictures }));
+  if (h.tools) parts.push(h.tools === 1 ? t('1 tool result left out') : t('{n} tool results left out', { n: h.tools }));
+  if (h.pictures) parts.push(h.pictures === 1 ? t('1 picture left out') : t('{n} pictures left out', { n: h.pictures }));
   return parts.length ? parts.join(' · ') : t('Nothing was hidden.');
 }
 
@@ -60,7 +60,7 @@ async function preview() {
       ...d.snapshot.messages.slice(0, 200).map((m) => {
         const row = el('div', `shd-msg shd-${m.role}`);
         row.append(el('strong', 'shd-who', m.role === 'user' ? t('You') : m.role === 'tool' ? t('Tool result: {name}', { name: m.name ?? '' }) : d.snapshot.companion), el('div', 'shd-text', m.text));
-        if (m.pics?.length) row.append(el('span', 'muted small', t('{n} pictures', { n: m.pics.length })));
+        if (m.pics?.length) row.append(el('span', 'muted small', m.pics.length === 1 ? t('1 picture') : t('{n} pictures', { n: m.pics.length })));
         return row;
       }),
     );
@@ -103,7 +103,7 @@ export async function loadShares() {
   if ($('#sl-member-count') && !d.member) {
     const st = await ctx.api('/shares/settings').catch(() => null);
     $('#sl-member-count').hidden = !st || !st.memberLinks;
-    if (st?.memberLinks) $('#sl-member-count').textContent = t('Household members have {n} links open right now.', { n: st.memberLinks });
+    if (st?.memberLinks) $('#sl-member-count').textContent = st.memberLinks === 1 ? t('Household members have 1 link open right now.') : t('Household members have {n} links open right now.', { n: st.memberLinks });
   }
   const el = ctx.el;
   if (!d.shares.length) {
@@ -114,7 +114,7 @@ export async function loadShares() {
     ...d.shares.map((s) => {
       const row = el('div', 'sl-row');
       const info = el('div', 'sl-info');
-      info.append(el('strong', '', s.title), el('span', 'muted small', t('Shared {made} · expires {ends} · opened {n} times', { made: new Date(s.createdAt).toLocaleString(), ends: new Date(s.expiresAt).toLocaleString(), n: s.views })));
+      info.append(el('strong', '', s.title), el('span', 'muted small', s.views === 1 ? t('Shared {made} · expires {ends} · opened once', { made: new Date(s.createdAt).toLocaleString(), ends: new Date(s.expiresAt).toLocaleString() }) : t('Shared {made} · expires {ends} · opened {n} times', { made: new Date(s.createdAt).toLocaleString(), ends: new Date(s.expiresAt).toLocaleString(), n: s.views })));
       const revoke = el('button', 'ghost small danger-text', t('Revoke'));
       revoke.type = 'button';
       revoke.addEventListener('click', async () => {

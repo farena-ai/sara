@@ -86,7 +86,7 @@ function renderList(host, data) {
     const head = el('div', 'scene-head');
     head.append(raw(el('h4', 'scene-title', scene.title)), el('span', 'status-chip', scene.status === 'paused' ? t('Paused') : t('Active')));
     if (scene.adult) head.append(el('span', 'status-chip', t('Adult')));
-    card.append(head, el('p', 'muted small', t('{seats} linked chats · {canon} canon facts', { seats: scene.seatCount, canon: scene.canonCount })));
+    card.append(head, el('p', 'muted small', [scene.seatCount === 1 ? t('1 linked chat') : t('{n} linked chats', { n: scene.seatCount }), scene.canonCount === 1 ? t('1 canon fact') : t('{n} canon facts', { n: scene.canonCount })].join(' · ')));
     if (scene.idle) card.append(el('p', 'muted small', t('Not used for a while')));
     card.append(button(t('Open scene'), () => void openScene(host, scene.id)));
     list.append(card);
@@ -243,7 +243,7 @@ async function openScene(host, id) {
     card.append(top2, raw(el('p', 'small scene-text', entry.text)));
     const versions = data.history[entry.key] ?? [];
     if (versions.length > 1) {
-      const fold = el('details', 'scene-history'); fold.append(el('summary', 'small', t('History ({n} versions)', { n: versions.length })));
+      const fold = el('details', 'scene-history'); fold.append(el('summary', 'small', versions.length === 1 ? t('History (1 version)') : t('History ({n} versions)', { n: versions.length })));
       for (const v of versions) fold.append(raw(el('p', 'muted small', `v${v.version}: ${v.retired ? t('(retired)') : v.text}`)));
       card.append(fold);
     }

@@ -2,6 +2,47 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "4.0.0",
+   "date": "2026-12-04",
+   "title": "Build, create and get things done",
+   "items": [
+    {
+     "id": "4-0-0-connect-your-own-gpu-computer",
+     "kind": "new",
+     "text": "Connect your own GPU computer in Settings → Models & usage → GPU (remote ComfyUI): pictures, video, music and voice run there.",
+     "link": "#view=library",
+     "owner": true
+    },
+    {
+     "id": "4-0-0-the-image-studio-in-the",
+     "kind": "new",
+     "text": "The Image studio (in the sidebar under More, after Create): make pictures on your GPU host or with OpenAI, with a style, a character, a size and a project's brand."
+    },
+    {
+     "id": "4-0-0-test-first-on-a-projects",
+     "kind": "new",
+     "text": "Test first on a project's Build tab. Before any code she writes the failing tests from the card's done means (red)."
+    },
+    {
+     "id": "4-0-0-a-real-debugger-on-the",
+     "kind": "new",
+     "text": "A real debugger on the Build tab and as her debugger tool: breakpoints, stepping and variables for Node, C# (.NET), Rust and Python."
+    },
+    {
+     "id": "4-0-0-audio-and-video-under-more",
+     "kind": "new",
+     "text": "Audio and video (under More, owner only): one place for short videos, tutorials, music, her voice and two-voice audio.",
+     "owner": true
+    },
+    {
+     "id": "4-0-0-the-work-desk-sidebar-work",
+     "kind": "new",
+     "text": "The Work desk (sidebar → Work desk), the owner's place for everyday work.",
+     "owner": true
+    }
+   ]
+  },
+  {
    "version": "3.80.0",
    "date": "2026-12-04",
    "title": "Developer tools that install",
@@ -210,33 +251,6 @@
      "id": "3-75-0-when-discord-refuses-her-reply",
      "kind": "fixed",
      "text": "When Discord refuses her reply in a server (a missing permission, a channel she can't see, a locked thread), you are told in your DM with her bot and on your phone."
-    }
-   ]
-  },
-  {
-   "version": "3.74.0",
-   "date": "2026-12-01",
-   "title": "Grok and ChatGPT meters",
-   "items": [
-    {
-     "id": "3-74-0-when-chatgpt-or-grok-says",
-     "kind": "new",
-     "text": "When ChatGPT or Grok says your plan's limit is reached, its meter turns red with \"Limit reached\", when it happened and the usage link."
-    },
-    {
-     "id": "3-74-0-the-grok-and-chatgpt-meters",
-     "kind": "fixed",
-     "text": "The Grok and ChatGPT meters in the top bar no longer look empty."
-    },
-    {
-     "id": "3-74-0-on-a-phone-the-single",
-     "kind": "fixed",
-     "text": "On a phone the single ring no longer hides ChatGPT and Grok: it shows a reached limit first, else the lowest percent left, else the replies used."
-    },
-    {
-     "id": "3-74-0-automatic-backups-no-longer-fail",
-     "kind": "fixed",
-     "text": "Automatic backups no longer fail on a server where a container tool keeps its storage in the data folder (the data folder is often the service's home)."
     }
    ]
   }

@@ -56,7 +56,7 @@ export function renderHosted(d, again) {
       name.dataset.raw = '';
       head.append(name, el('span', `hh-badge hh-${f.status}`, STATUS[f.status]?.() ?? f.status));
       card.append(head);
-      card.append(el('p', 'small', t('Last 7 days: {n} messages · {tokens} tokens · about {cost}', { n: f.usage.messages7d, tokens: f.usage.tokens7d.toLocaleString(), cost: money(f.usage.usd7d) })));
+      card.append(el('p', 'small', f.usage.messages7d === 1 ? t('Last 7 days: 1 message · {tokens} tokens · about {cost}', { tokens: f.usage.tokens7d.toLocaleString(), cost: money(f.usage.usd7d) }) : t('Last 7 days: {n} messages · {tokens} tokens · about {cost}', { n: f.usage.messages7d, tokens: f.usage.tokens7d.toLocaleString(), cost: money(f.usage.usd7d) })));
       if (f.status === 'leaving' && f.deleteAfter) card.append(el('p', 'muted small', t('They can download their data until {when}; then it is deleted.', { when: fmtDay(f.deleteAfter) })));
       else card.append(el('p', 'muted small', t('Joined {when}', { when: fmtDay(f.createdAt) })));
       const bar = el('div', 'hst-actions');

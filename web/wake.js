@@ -171,7 +171,7 @@ async function renderThis() {
   sc.value = dev.shortcut ?? '';
   const mine = data.devices.find((d) => d.me);
   const today = mine?.today;
-  $('#wk-today').textContent = today ? t('Today: woke {w} times · answered {a} · nothing said {n}', { w: String(today.wakes), a: String(today.answered), n: String(today.nothing) }) : '';
+  $('#wk-today').textContent = today ? (today.wakes === 1 ? t('Today: woke once · answered {a} · nothing said {n}', { a: String(today.answered), n: String(today.nothing) }) : t('Today: woke {w} times · answered {a} · nothing said {n}', { w: String(today.wakes), a: String(today.answered), n: String(today.nothing) })) : '';
   $('#wk-hint').hidden = !today?.hint;
   $('#wk-hint').textContent = today?.hint ? t('She woke up {n} times today without being asked. Make her harder to wake?', { n: String(today.nothing + today.stopped) }) : '';
   $('#wk-remove').hidden = !dev.pack?.installed;

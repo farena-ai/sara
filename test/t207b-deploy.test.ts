@@ -105,7 +105,7 @@ test('T207b shipping tools: the ones that act ask first; she deploys by the targ
   const s = await rig(t);
   const tools = createShippingTools(() => s.app);
   const perm = Object.fromEntries(tools.map((x) => [x.spec.name, x.defaultPermission]));
-  assert.deepEqual(perm, { ship_status: 'auto', ship_ci_watch: 'ask', ship_check_packages: 'auto', ship_update_packages: 'ask', ship_release_draft: 'auto', ship_release: 'ask', ship_deploy: 'ask', ship_watch_url: 'ask' });
+  assert.deepEqual(perm, { ship_status: 'auto', ship_ci_watch: 'ask', ship_check_packages: 'auto', ship_update_packages: 'ask', ship_release_draft: 'auto', ship_release: 'ask', ship_deploy: 'ask', ship_watch_url: 'ask', /* T212 B */ ship_ci_rerun: 'ask', ship_watch_pr: 'auto', ship_security_check: 'auto' });
   assert.ok(tools.find((x) => x.spec.name === 'ship_deploy')!.runsCommands);
   await s.api('POST', `/shipping/project/${s.ws}/targets`, TARGET);
   uptimeDeps.get = async (url) => ({ text: 'ok', url });

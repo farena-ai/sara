@@ -85,7 +85,14 @@ test('the templates agree on image, port and version', () => {
   const cask = read(FILES.cask);
   const caskVersion = /^\s*version "([^"]+)"/m.exec(cask)?.[1];
   assert.ok(caskVersion);
-  const versions: Record<string, string> = { cask: caskVersion };
+  // 3.80: a release without a Mac build (owner's call) leaves both casks at the last Mac release, which
+  // packaging/homebrew/mac-lag.json names. Without that file the casks follow every release.
+  const lagFile = join(ROOT, 'packaging/homebrew/mac-lag.json');
+  const lastMac = existsSync(lagFile) ? String(JSON.parse(readFileSync(lagFile, 'utf8')).lastMac) : '';
+  const newCaskVersion = /^\s*version "([^"]+)"/m.exec(read(FILES.caskNew))?.[1];
+  assert.equal(newCaskVersion, caskVersion, 'both casks name one version');
+  if (lastMac) assert.equal(caskVersion, lastMac, 'the casks stay at the last Mac release in mac-lag.json');
+  const versions: Record<string, string> = lastMac ? {} : { cask: caskVersion };
 
   const wv = yaml(FILES.wingetVersion);
   const wi = yaml(FILES.wingetInstaller);
@@ -171,6 +178,10 @@ test('the templates agree on image, port and version', () => {
   versions.proxmox = /^SARA_VERSION="([^"]+)"$/m.exec(proxmox)?.[1] ?? 'missing';
 
   assert.equal(new Set(Object.values(versions)).size, 1, `one version everywhere: ${JSON.stringify(versions)}`);
+  if (lastMac) {
+    const n = (v: string) => v.split('.').map(Number).reduce((a, b) => a * 1000 + b, 0);
+    assert.ok(n(lastMac) < n(Object.values(versions)[0]), 'mac-lag.json names an older release; delete it once a release has a Mac build');
+  }
 });
 
 test('update-packaging fills versions and checksums from SHA256SUMS', () => {

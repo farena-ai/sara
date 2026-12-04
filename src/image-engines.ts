@@ -8,6 +8,7 @@ import { mcpToolName } from './tools/mcp.ts';
 import type { Permission, Tool, ToolContext } from './tools/types.ts';
 import { ToolError } from './tools/types.ts';
 import { BRAND } from './identity.ts';
+import type { GpuGate, GpuSlot } from './gpu-queue.ts';
 
 export type PhotoEngine = 'grok' | 'openai' | 'comfyui' | 'tool';
 export const PHOTO_ENGINES: readonly PhotoEngine[] = ['grok', 'openai', 'comfyui', 'tool'];
@@ -74,6 +75,8 @@ export interface EngineDeps {
   fetch?: (url: string, init?: RequestInit) => Promise<Response>;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
+  /** T212: the GPU host check and queue (src/gpu-queue.ts gpuGate) for the ComfyUI engine; main.ts passes it. */
+  gpu?: GpuGate;
 }
 
 export interface RunOpts {
@@ -199,7 +202,18 @@ export function comfyReason(text: string): string {
   return msg.replace(/\s*\n\s*-?\s*/g, ' · ').replace(/\s+/g, ' ').trim().slice(0, 300);
 }
 
+/**
+ * One picture from a ComfyUI workflow. T212: with the GPU gate, only on a connected GPU host (else the
+ * plain "Connect a GPU" words) and in its turn in the GPU queue (at most 10 minutes of waiting).
+ */
 export async function comfyPhoto(d: EngineDeps, e: ComfyEngine, prompt: string, o: RunOpts): Promise<Buffer> {
+  if (!d.gpu) return comfyPhotoRun(d, e, prompt, o);
+  const ready = await d.gpu.ready('image');
+  if (!ready.ok) throw new ToolError(ready.state.message);
+  return d.gpu.run({ kind: 'image', label: 'A picture (ComfyUI)', source: 'photos', maxWaitMs: 10 * 60_000, ...(o.signal ? { signal: o.signal } : {}) }, (slot) => comfyPhotoRun(d, e, prompt, { ...o, signal: slot.signal }, slot));
+}
+
+async function comfyPhotoRun(d: EngineDeps, e: ComfyEngine, prompt: string, o: RunOpts, slot?: GpuSlot): Promise<Buffer> {
   const name = (tool: string) => mcpToolName(e.server, tool);
   const wf = fillWorkflow(e, prompt, d.random);
   let queued: { text: string };
@@ -211,6 +225,7 @@ export async function comfyPhoto(d: EngineDeps, e: ComfyEngine, prompt: string, 
   }
   const id = /prompt_id["']?\s*[:=]\s*["']?([\w-]{6,})/i.exec(queued.text)?.[1];
   if (!id) throw new ToolError(`ComfyUI didn't take the workflow: ${comfyReason(queued.text)}`);
+  slot?.setPromptId(id);
   const sleep = d.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   for (let i = 0; i < 100; i++) {
     if (o.signal?.aborted) throw new ToolError('Stopped.');

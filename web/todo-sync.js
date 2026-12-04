@@ -36,7 +36,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString() : '');
 export function syncStatus(v) {
   if (!v?.connected) return t('Not set up.');
   if (!v.on || !v.approved) return v.account ? t('Connected: {account}. Not syncing yet.', { account: v.account }) : t('Connected. Not syncing yet.');
-  return t('Syncing every {n} minutes with the Planner project {project}.', { n: v.everyMin, project: v.project });
+  return v.everyMin === 1 ? t('Syncing every minute with the Planner project {project}.', { project: v.project }) : t('Syncing every {n} minutes with the Planner project {project}.', { n: v.everyMin, project: v.project });
 }
 
 /** Apps and services tiles: on while syncing, a warning when the last sync had a problem. */
@@ -54,7 +54,8 @@ export function todoSyncFacts(data) {
 function lastLine(v) {
   if (!v.last) return '';
   const l = v.last;
-  return t('Last sync {when}: {in} in, {out} out, {changes} changes, {conflicts} on both sides.', { when: when(l.at), in: l.broughtIn, out: l.sentOut, changes: l.updatedHere + l.updatedThere + l.linked, conflicts: l.conflicts });
+  const changes = l.updatedHere + l.updatedThere + l.linked;
+  return changes === 1 ? t('Last sync {when}: {in} in, {out} out, 1 change, {conflicts} on both sides.', { when: when(l.at), in: l.broughtIn, out: l.sentOut, conflicts: l.conflicts }) : t('Last sync {when}: {in} in, {out} out, {changes} changes, {conflicts} on both sides.', { when: when(l.at), in: l.broughtIn, out: l.sentOut, changes, conflicts: l.conflicts });
 }
 
 /** The preview (or a run's result) as short lists. */
@@ -195,7 +196,7 @@ export async function renderTodoSync(page) {
       }),
     );
   const lines = [status];
-  if (v.connected && v.links) lines.push(el('p', 'small muted', t('{n} to-dos paired.', { n: v.links })));
+  if (v.connected && v.links) lines.push(el('p', 'small muted', v.links === 1 ? t('1 to-do paired.') : t('{n} to-dos paired.', { n: v.links })));
   const last = lastLine(v);
   if (last) lines.push(el('p', 'small muted', last));
   if (v.lastError) lines.push(el('p', 'small warn', t('Last problem: {text}', { text: v.lastError })));

@@ -19,10 +19,16 @@
 //   POST   /api/study/lang/score                {id, said} → {result, progress}
 //   POST   /api/study/lang/talk                 → {conversationId} (the practice chat for Talk)
 //   POST   /api/study/lang/warm                 → 202 (loads the language's local voice and hearing)
+// T212 W10 courses and study plans (src/courses.ts):
+//   GET    /api/study/courses                   {courses, today}
+//   POST   /api/study/courses                   {topic, level, goal, weeks, perWeek, minutes, start} → {course}
+//   GET|DELETE /api/study/courses/:id · POST …/:id/catch-up · POST …/:id/quiz {module} → {course, setId}
+//   POST   /api/study/courses/lessons/:lid/(done|undo)
 import { HttpError, readJson, readRaw, send } from '../http.ts';
 import { trOwner } from '../i18n.ts';
 import { LearnError, langLearnFor, learnLang } from '../lang-learn.ts';
 import { fromAnki, fromCsv, StudyError, studyFor, toAnki, toCsv, type Card } from '../study.ts';
+import { CourseError, coursesFor } from '../courses.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 
 export function createStudyRoutes(ctx: RouteCtx): RouteHandler {
@@ -81,6 +87,43 @@ export function createStudyRoutes(ctx: RouteCtx): RouteHandler {
       if (c === 'talk' && !d && method === 'POST') {
         await readJson(req).catch(() => undefined);
         return send(res, 200, { conversationId: await run(() => ll.talkConversation()) });
+      }
+      throw new HttpError(404, 'Not found');
+    }
+    if (b === 'courses') {
+      const cs = coursesFor(app);
+      const cw = async <R>(f: () => Promise<R> | R): Promise<R> => {
+        try {
+          return await f();
+        } catch (err) {
+          if (err instanceof CourseError) throw new HttpError(err.status, T(err.message));
+          if (err instanceof StudyError) throw new HttpError(err.status, T(err.message));
+          throw err;
+        }
+      };
+      const body = async () => (method === 'GET' || method === 'DELETE' ? {} : ((await readJson(req).catch(() => ({}))) as Record<string, unknown>));
+      if (!c && method === 'GET') return send(res, 200, { courses: cs.list(), today: cs.dueToday() });
+      if (!c && method === 'POST') {
+        const v = await body();
+        return send(res, 201, { course: await cw(() => cs.make(v)) });
+      }
+      if (c === 'lessons' && int(d) && (parts[4] === 'done' || parts[4] === 'undo') && method === 'POST') {
+        await body();
+        return send(res, 200, { course: await cw(() => cs.done(int(d)!, parts[4] === 'done')) });
+      }
+      const cid = int(c);
+      if (cid && !d && method === 'GET') return send(res, 200, { course: await cw(() => cs.get(cid)) });
+      if (cid && !d && method === 'DELETE') {
+        await cw(() => cs.remove(cid));
+        return send(res, 200, { ok: true });
+      }
+      if (cid && d === 'catch-up' && method === 'POST') {
+        await body();
+        return send(res, 200, { course: await cw(() => cs.catchUp(cid)) });
+      }
+      if (cid && d === 'quiz' && method === 'POST') {
+        const v = await body();
+        return send(res, 200, await cw(() => cs.quiz(cid, Number(v.module ?? 0))));
       }
       throw new HttpError(404, 'Not found');
     }

@@ -12,6 +12,8 @@ import { join, resolve } from 'node:path';
 import { cleanBase, comfyError, comfyPreflight, type ComfyPreflight, UNREACHABLE_MESSAGE } from './alive-comfy.ts';
 import type { ComfyWorkflow } from './image-engines.ts';
 import { netFetch } from './net-guard.ts';
+import type { GpuConnectState } from './gpu-host.ts';
+import type { GpuGate, GpuSlot } from './gpu-queue.ts';
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -106,6 +108,8 @@ export interface ComfyLookDeps {
   pollMs?: number;
   /** Longest one picture is waited for. */
   maxMs?: number;
+  /** T212: the GPU host check and queue (src/gpu-queue.ts gpuGate); main.ts passes it. */
+  gpu?: GpuGate;
 }
 
 async function call(d: ComfyLookDeps, path: string, init: RequestInit = {}, ms = 30_000, signal?: AbortSignal): Promise<Response> {
@@ -183,6 +187,14 @@ async function lookPreflight(d: Pick<ComfyLookDeps, 'base' | 'fetch'>, template:
 
 /** One edited picture of her from ComfyUI on the owner's PC. */
 export async function comfyLookEdit(d: ComfyLookDeps, from: Buffer, prompt: string, o: { face?: Buffer; change: 'small' | 'large'; adult?: boolean; signal?: AbortSignal }): Promise<Buffer> {
+  // T212: only on a connected GPU host, in its turn in the GPU queue.
+  if (!d.gpu) return lookEditRun(d, from, prompt, o);
+  const ready = await d.gpu.ready('image');
+  if (!ready.ok) throw new LookEngineError('setup', ready.state.message);
+  return d.gpu.run({ kind: 'image', label: 'Her look (ComfyUI)', source: 'look', maxWaitMs: 15 * 60_000, ...(o.signal ? { signal: o.signal } : {}) }, (slot) => lookEditRun(d, from, prompt, { ...o, signal: slot.signal }, slot));
+}
+
+async function lookEditRun(d: ComfyLookDeps, from: Buffer, prompt: string, o: { face?: Buffer; change: 'small' | 'large'; adult?: boolean; signal?: AbortSignal }, slot?: GpuSlot): Promise<Buffer> {
   // Its model names as ComfyUI lists them (a checkpoint in a subfolder, or an installed stand-in); nothing is
   // uploaded or queued when a node or model is missing.
   const pre = await lookPreflight(d, (d.template ?? loadLookEditTemplate)());
@@ -214,6 +226,7 @@ export async function comfyLookEdit(d: ComfyLookDeps, from: Buffer, prompt: stri
     /* checked below */
   }
   if (typeof id !== 'string' || !/^[\w-]{1,100}$/.test(id)) throw new LookEngineError('failed', 'ComfyUI took the workflow but gave no prompt id.');
+  slot?.setPromptId(id);
   const sleep = d.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const poll = d.pollMs ?? 2_000;
   const tries = Math.max(1, Math.ceil((d.maxMs ?? 10 * 60_000) / poll));
@@ -238,7 +251,10 @@ export async function comfyLookEdit(d: ComfyLookDeps, from: Buffer, prompt: stri
  * "Check my PC": is ComfyUI there with the nodes and model the look workflow needs? Plain words when not;
  * when it is, which model file makes her pictures (and the one it stands in for, when the named one is missing).
  */
-export async function comfyLookCheck(d: Pick<ComfyLookDeps, 'base' | 'fetch' | 'template'>): Promise<{ ok: boolean; message?: string; model?: string; insteadOf?: string }> {
+export async function comfyLookCheck(d: Pick<ComfyLookDeps, 'base' | 'fetch' | 'template' | 'gpu'>): Promise<{ ok: boolean; message?: string; model?: string; insteadOf?: string; gpu?: GpuConnectState }> {
+  // T212: no GPU host (or one that reports only a CPU): the plain connect state, nothing else asked.
+  const ready = await d.gpu?.ready('image');
+  if (ready && !ready.ok) return { ok: false, message: ready.state.message, gpu: ready.state };
   const template = (d.template ?? loadLookEditTemplate)();
   const p = await lookPreflight(d, template);
   if (!p.ok || !p.workflow) return { ok: false, message: p.message ?? UNREACHABLE_MESSAGE };

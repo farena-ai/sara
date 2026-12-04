@@ -1,0 +1,7 @@
+{
+  "title": "Game (Godot)",
+  "description": "A small 2D game with Godot 4: a scene, its script, the game logic in its own file with tests that run headless, and export presets for Linux, Windows and the web. Needs Godot 4 on the server (and its export templates to export).",
+  "language": "GDScript",
+  "test": "godot --headless --path . --script res://tests/test_logic.gd",
+  "run": "Open the folder in the Godot editor, or export it on the project's Build tab (headless)"
+}

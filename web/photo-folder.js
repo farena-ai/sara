@@ -37,7 +37,7 @@ export function statusLine(s) {
   if (!s.folder) return t('No folder picked yet. Type the full path of a photo folder on this computer.');
   const parts = [];
   if (s.scanning) parts.push(t('Looking through the folder…'));
-  parts.push(t('{total} photos, {described} described, {waiting} waiting.', { total: s.total, described: s.described, waiting: s.waiting }));
+  parts.push(s.total === 1 ? t('1 photo, {described} described, {waiting} waiting.', { described: s.described, waiting: s.waiting }) : t('{total} photos, {described} described, {waiting} waiting.', { total: s.total, described: s.described, waiting: s.waiting }));
   if (s.failed) parts.push(t('{n} could not be read.', { n: s.failed }));
   parts.push(
     s.reader
@@ -124,6 +124,8 @@ export async function drawPhotoFolder() {
   }
   void drawAlbums();
   void search();
+  // T212 H I7 (docs/VISUAL.md): Tidy up (doubles, blurry shots, fixed copies) in web/visual-photos.js.
+  void import('./visual-photos.js').then((m) => m.drawTidy(() => st.items.map((x) => x.id))).catch(() => undefined);
 }
 
 async function drawAlbums() {
@@ -143,7 +145,7 @@ async function drawAlbums() {
     img.src = photoSrc(a.cover);
     img.alt = '';
     img.loading = 'lazy';
-    const name = a.kind === 'trip' ? `${a.place} · ${monthOf(a.month)}` : a.kind === 'writing' ? t('Photos with writing') : a.title;
+    const name = a.kind === 'trip' ? `${a.place} · ${monthOf(a.month)}` : a.kind === 'writing' ? t('Photos with writing') : a.kind === 'day' ? dayOf(a.day) : a.kind === 'screenshots' ? t('Screenshots') : a.title;
     const label = el('span', 'mo-ph-album-name', name);
     const n = el('span', 'muted small', a.ids.length === 1 ? t('One photo') : t('{n} photos', { n: a.ids.length }));
     b.append(img, label, n);

@@ -1,0 +1,9 @@
+## Interface: 110205
+## Title: __PROJECT_NAME__
+## Notes: Keeps short notes and says hello. Made from Noetrel's WoW addon starter.
+## Author: Alex
+## Version: 0.1.0
+## SavedVariables: __PROJECT_IDENT__DB
+
+Core.lua
+Commands.lua

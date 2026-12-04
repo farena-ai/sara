@@ -8,7 +8,7 @@ import { appXml, coreXml, xml } from './docx.ts';
 import { fitSize } from './images.ts';
 import type { Run } from './markdown.ts';
 import { type DocSpec, type ImageLookup, type Slide, slidesOf } from './spec.ts';
-import { THEMES } from './theme.ts';
+import { themeOf } from './theme.ts';
 
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -67,6 +67,12 @@ function slideXml(c: Ctx, s: Slide, i: number, count: number, accent: string, pi
     shapes.push(box(c, 'Title', IN, 1.7 * IN, SW - 2 * IN, 2.4 * IN, `<a:p><a:pPr algn="ctr"/>${runXml(c, { text: s.title, bold: true }, ts, 'FFFFFF')}</a:p>`, 'b'));
     if (s.subtitle) shapes.push(box(c, 'Subtitle', IN, 4.35 * IN, SW - 2 * IN, 1.3 * IN, `<a:p><a:pPr algn="ctr"/>${runXml(c, { text: s.subtitle }, 20, 'E5E7EB')}</a:p>`));
     if (s.lines.length) shapes.push(box(c, 'Text', IN, 5.2 * IN, SW - 2 * IN, 1.4 * IN, s.lines.map((l) => `<a:p><a:pPr algn="ctr"/>${l.runs.map((r) => runXml(c, r, 16, 'E5E7EB')).join('')}</a:p>`).join('')));
+    if (pic) {
+      // The picture (or the brand logo) small in the top left corner.
+      const { w, h } = fitSize({ width: pic.w, height: pic.h }, (2.4 * IN) / PT, (1.2 * IN) / PT);
+      const id = ++c.id;
+      shapes.push(`<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Picture ${id}" descr="${xml(pic.alt)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${pic.rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${Math.round(0.6 * IN)}" y="${Math.round(0.5 * IN)}"/><a:ext cx="${Math.round(w * PT)}" cy="${Math.round(h * PT)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`);
+    }
   } else {
     shapes.push(rect(c, 0, 0, SW, 0.12 * IN, accent));
     const ts = fitFont([{ text: s.title, depth: 0 }], SW - 2 * M, 0.95 * IN, 32, 20);
@@ -97,7 +103,7 @@ function slideXml(c: Ctx, s: Slide, i: number, count: number, accent: string, pi
 
 export function makePptx(spec: DocSpec, image: ImageLookup): Buffer {
   const slides = slidesOf(spec);
-  const accent = THEMES[spec.template].accent;
+  const accent = themeOf(spec).accent;
   const files: [string, string | Buffer][] = [];
   const media: [string, Buffer][] = [];
   const mediaOf = new Map<string, { path: string; w: number; h: number } | null>();
@@ -114,16 +120,18 @@ export function makePptx(spec: DocSpec, image: ImageLookup): Buffer {
     };
     c.rid('slideLayout', '../slideLayouts/slideLayout1.xml');
     let pic: { rid: string; w: number; h: number; alt: string } | undefined;
-    if (s.image) {
-      if (!mediaOf.has(s.image)) {
-        const p = image(s.image);
+    // T212 D (I5): a cover slide without a picture shows the project's brand logo.
+    const img = s.image ?? (s.cover ? spec.brand?.logo : undefined);
+    if (img) {
+      if (!mediaOf.has(img)) {
+        const p = image(img);
         if (p && p.mime !== 'image/webp') {
           const path = `media/image${media.length + 1}.${p.mime === 'image/jpeg' ? 'jpeg' : p.mime === 'image/png' ? 'png' : 'gif'}`;
           media.push([`ppt/${path}`, p.bytes]);
-          mediaOf.set(s.image, { path, w: p.width, h: p.height });
-        } else mediaOf.set(s.image, null);
+          mediaOf.set(img, { path, w: p.width, h: p.height });
+        } else mediaOf.set(img, null);
       }
-      const m = mediaOf.get(s.image);
+      const m = mediaOf.get(img);
       if (m) pic = { rid: c.rid('image', `../${m.path}`), w: m.w, h: m.h, alt: s.title };
     }
     const body = slideXml(c, s, i, slides.length, accent, pic);

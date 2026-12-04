@@ -13,14 +13,18 @@ import { findProject, needWorkspace, PlatformError, workspaceOf } from './common
 import { apiFromModel, dataText, getApi, getModel, mermaidEr, runMockApi, saveApi, saveModel, tablesFromBrief, writeMigration, writeMockApi } from './data-api.ts';
 import { designFromReferences, designOrDefault, designText, designFilesWritten, saveDesign, writeDesignFiles, COLOR_KEYS } from './design.ts';
 import { importProject, tourOf, tourText } from './import.ts';
+import { docsAuto, docsText, refreshDocs, setDocsAuto, writeApiMarkdown, type ApiDocs } from './apidocs.ts';
+import { healthText, startHealth } from './health.ts';
+import { getConfig } from './db.ts';
 import { listSecrets, SecretError, writeEnvExample } from './secrets.ts';
 import { projectStacks } from './stack.ts';
 import { draftListing, privacyToBrief, saveListing, SHOT_SIZES, shotDeps, storeScreenshots, storeText, type ShotSize } from './store-helper.ts';
 import { checkMac, installDevtools, toolchainStatus, toolchainText } from './toolchain.ts';
+import { tauriMobile } from '../langs/mobile.ts';
 import { isProgramId } from '../prereqs/catalog.ts';
 import { projectPageLink } from '../project-page.ts';
 
-export const PLATFORM_TOOLS = ['build_recipes', 'build_run', 'data_model', 'design_system', 'mock_api', 'mock_api_run', 'project_import', 'project_secrets', 'store_helper', 'toolchain_check', 'toolchain_install'] as const;
+export const PLATFORM_TOOLS = ['build_recipes', 'build_run', 'data_model', 'design_system', 'mock_api', 'mock_api_run', 'project_api_docs', 'project_import', 'project_secrets', 'store_helper', 'toolchain_check', 'toolchain_install'] as const;
 
 const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
 
@@ -134,7 +138,7 @@ export function createPlatformTools(getApp: () => AppContext): Tool[] {
       const facts = () => projectStacks(workspaceOf(app, p), { kind: getBrief(app, p.id).kind ?? '', stack: { choice: getBrief(app, p.id).stack.choice ?? '' } });
       if (action === 'list') return buildsText(app, p.id);
       if (action === 'templates') {
-        const ts = recipeTemplates(facts());
+        const ts = recipeTemplates(facts(), { tauriMobile: tauriMobile(app).ok });
         return ts.length ? ts.map((t) => `- ${t.key}: ${t.kind} “${t.name}” for ${t.target} (${t.place}): ${t.commands.join(' && ')} → ${t.artifacts.join(', ')}`).join('\n') : 'No template fits this project yet. Add a recipe with your own commands.';
       }
       if (action === 'signing') {
@@ -149,7 +153,7 @@ export function createPlatformTools(getApp: () => AppContext): Tool[] {
       const body = asObject(args.recipe, 'recipe');
       if (action === 'add') {
         const key = str(args.template);
-        const t = key ? recipeTemplates(facts()).find((x) => x.key === key) : undefined;
+        const t = key ? recipeTemplates(facts(), { tauriMobile: tauriMobile(app).ok }).find((x) => x.key === key) : undefined;
         if (key && !t) throw new ToolError(`No template "${key}" for this project.`);
         const r = await wrap(() => saveRecipe(app, p.id, { ...(t ?? {}), ...body }));
         return `Added recipe #${r.id} “${r.name}”. Run it with build_run.${r.place === 'ssh' ? ' It runs on the other computer after the owner allows it.' : ''}`;
@@ -198,20 +202,29 @@ export function createPlatformTools(getApp: () => AppContext): Tool[] {
     changes: true,
     spec: {
       name: 'project_import',
-      description: 'Imports an existing project: a folder on this computer (mode copy, or link to work in place) or a git address (cloned). Makes the project with its own coding chat, a code map, a guided tour of the folders, and a first brief whose guesses are unconfirmed assumptions for the owner to check. action tour: show the tour of an imported project instead.',
-      parameters: { type: 'object', properties: { action: { type: 'string', enum: ['import', 'tour'] }, source: { type: 'string', description: 'Folder path or git address' }, mode: { type: 'string', enum: ['copy', 'link'] }, name: { type: 'string' }, project: PROJECT }, additionalProperties: false },
+      description: 'Imports an existing project: a folder on this computer (mode copy, or link to work in place) or a git address such as any GitHub repository (cloned). Makes the project with its own coding chat, a code map, a guided tour of the folders, and a first brief whose guesses are unconfirmed assumptions for the owner to check. check true: in the same step also install what it needs, run its tests and write a health report (the owner allows this one card for all of it). action tour: show the tour of an imported project; action health: install, test and report the health of an imported project again.',
+      parameters: { type: 'object', properties: { action: { type: 'string', enum: ['import', 'tour', 'health'] }, source: { type: 'string', description: 'Folder path or git address' }, mode: { type: 'string', enum: ['copy', 'link'] }, name: { type: 'string' }, check: { type: 'boolean', description: 'Also install, run the tests and report health (default true for a git address)' }, project: PROJECT }, additionalProperties: false },
     },
-    summarize: (a) => (a.action === 'tour' ? 'project tour' : `import ${str(a.source)}`),
+    summarize: (a) => (a.action === 'tour' ? 'project tour' : a.action === 'health' ? 'install what the project needs, run its tests and report its health' : `import ${str(a.source)}${a.check === true || (a.check !== false && /^(https:|git@|ssh:)/.test(str(a.source))) ? ', install what it needs, run its tests and report its health' : ''}`),
     async run(args, ctx) {
       if (args.action === 'tour') {
         const { app, p } = ctxProject(args, ctx.conversationId);
         const t = tourOf(app, p.id);
         return t ? tourText(t) : 'This project was not imported, so it has no tour. scan_project describes its code.';
       }
+      if (args.action === 'health') {
+        const { app, p } = ctxProject(args, ctx.conversationId);
+        return healthText(await wrap(() => startHealth(app, p.id, { install: true })));
+      }
       const app = getApp();
       owner(app);
       const r = await wrap(() => importProject(app, { source: args.source, mode: args.mode, name: args.name }));
-      return `Imported as project #${r.projectId} (workspace ${r.workspace}). ${projectLink(r.projectId)}\n${tourText(r.tour)}\nGuesses added to the brief as unconfirmed assumptions:\n${r.assumptions.map((s) => `- ${s}`).join('\n') || '- none'}`;
+      const head = `Imported as project #${r.projectId} (workspace ${r.workspace}). ${projectLink(r.projectId)}\n${tourText(r.tour)}\nGuesses added to the brief as unconfirmed assumptions:\n${r.assumptions.map((s) => `- ${s}`).join('\n') || '- none'}`;
+      // T212 B (C20): the owner allowed this call's card, which named the install and tests too.
+      const check = args.check === true || (args.check !== false && /^(https:|git@|ssh:)/.test(str(args.source)));
+      if (!check) return head;
+      const h = await wrap(() => startHealth(app, r.projectId, { install: true }));
+      return `${head}\n\n${healthText(h)}`;
     },
   };
 
@@ -404,7 +417,32 @@ export function createPlatformTools(getApp: () => AppContext): Tool[] {
     },
   };
 
-  return [toolchainCheck, toolchainInstall, buildRecipes, buildRun, projectImport, designSystem, dataModel, mockApi, mockApiRun, projectSecrets, storeHelper];
+  // T212 B (C14): API docs from the code, with the tour and the diagram, fresh after each merge.
+  const apiDocs: Tool = {
+    defaultPermission: 'auto',
+    changes: true,
+    spec: {
+      name: 'project_api_docs',
+      description: "A coding project's API docs made from its code (TypeDoc, rustdoc, DocFX or pydoc style by its stack: each exported function, class and type with its signature and doc comment), together with its guided tour and architecture diagram. Actions: show (default), make (fresh now; the first time also keeps them fresh after each merge to the main branch), write (docs/API.md in the workspace), auto_on / auto_off (keeping them fresh after each merge).",
+      parameters: { type: 'object', properties: { action: { type: 'string', enum: ['show', 'make', 'write', 'auto_on', 'auto_off'] }, project: PROJECT }, additionalProperties: false },
+    },
+    summarize: (a) => `API docs: ${str(a.action) || 'show'}`,
+    async run(args, ctx) {
+      const { app, p } = ctxProject(args, ctx.conversationId);
+      needWorkspaceTool(app, p);
+      const action = str(args.action) || 'show';
+      if (action === 'auto_on' || action === 'auto_off') {
+        const a = await wrap(() => setDocsAuto(app, p.id, action === 'auto_on'));
+        return a.on ? 'The API docs, tour and diagram will be made again after each merge to the main branch.' : 'Keeping the docs fresh after each merge is off.';
+      }
+      if (action === 'make') await wrap(() => refreshDocs(app, p));
+      if (action === 'write') return `Wrote ${await wrap(() => writeApiMarkdown(app, p.id))} in the workspace (not committed).`;
+      const d = getConfig<ApiDocs>(app, p.id, 'apidocs');
+      return d ? `${docsText(d, p.name, docsAuto(app, p.id))}\n${projectPageLink(p.id, 'build')}` : 'No API docs yet. Use action make.';
+    },
+  };
+
+  return [toolchainCheck, toolchainInstall, buildRecipes, buildRun, projectImport, designSystem, dataModel, mockApi, mockApiRun, projectSecrets, storeHelper, apiDocs];
 }
 
 function needWorkspaceTool(app: AppContext, p: Parameters<typeof needWorkspace>[1]): void {

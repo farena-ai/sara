@@ -43,7 +43,7 @@ const lang = () => document.documentElement.lang || 'en';
 const PERM = {
   'Can reach {host}': (p) => t('Can reach {host}', p),
   'Can ask her to use {tool} (asks you first)': (p) => t('Can ask her to use {tool} (asks you first)', p),
-  'Can use her model up to {n} times a day (billed to you)': (p) => t('Can use her model up to {n} times a day (billed to you)', p),
+  'Can use her model up to {n} times a day (billed to you)': (p) => (p.n === 1 ? t('Can use her model once a day (billed to you)', p) : t('Can use her model up to {n} times a day (billed to you)', p)),
   'Can read your main workspace (read only)': () => t('Can read your main workspace (read only)'),
   'Can read the notes about you that other apps may see (read only)': () => t('Can read the notes about you that other apps may see (read only)'),
   'Carries chats with her for {bridge}': (p) => t('Carries chats with her for {bridge}', p),
@@ -57,10 +57,10 @@ const PERM = {
   'Gets the webhooks you send to it': () => t('Gets the webhooks you send to it'),
   'Is told when a card on a board moves': () => t('Is told when a card on a board moves'),
   'Runs every day at {at}': (p) => t('Runs every day at {at}', p),
-  'Runs every {n} days at {at}': (p) => t('Runs every {n} days at {at}', p),
+  'Runs every {n} days at {at}': (p) => (p.n === 1 ? t('Runs every day at {at}', p) : t('Runs every {n} days at {at}', p)),
   'Runs every hour': () => t('Runs every hour'),
-  'Runs every {n} hours': (p) => t('Runs every {n} hours', p),
-  'Runs every {n} minutes': (p) => t('Runs every {n} minutes', p),
+  'Runs every {n} hours': (p) => (p.n === 1 ? t('Runs every hour', p) : t('Runs every {n} hours', p)),
+  'Runs every {n} minutes': (p) => (p.n === 1 ? t('Runs every minute', p) : t('Runs every {n} minutes', p)),
   'Adds a tool: {tool} (asks you first)': (p) => t('Adds a tool: {tool} (asks you first)', p),
   'Can show cards (text, a picture and buttons, never its own code)': () => t('Can show cards (text, a picture and buttons, never its own code)'),
   'Has its own settings: {names}': (p) => t('Has its own settings: {names}', p),
@@ -427,7 +427,7 @@ async function lookAtIt(b) {
 }
 
 function kb(n) {
-  return n < 1024 ? t('{n} bytes', { n }) : t('{n} KB', { n: Math.round(n / 102.4) / 10 });
+  return n < 1024 ? (n === 1 ? t('1 byte') : t('{n} bytes', { n })) : t('{n} KB', { n: Math.round(n / 102.4) / 10 });
 }
 
 /** Phase 124: the store strip on a review card, by trust level. */
@@ -461,7 +461,7 @@ export function reviewCard(r, opts = {}) {
   if (notes.calm) body.push(el('p', 'muted small plg-calm', notes.calm));
   if (!r.short) {
     const files = el('details', 'skl-body-box');
-    files.append(el('summary', '', t('{n} files, {size}', { n: r.files.length, size: kb(r.size) })));
+    files.append(el('summary', '', r.files.length === 1 ? t('1 file, {size}', { size: kb(r.size) }) : t('{n} files, {size}', { n: r.files.length, size: kb(r.size) })));
     const ul = el('ul', 'skl-files');
     for (const f of r.files) {
       const li = el('li', 'skl-file');

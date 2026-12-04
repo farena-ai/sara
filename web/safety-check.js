@@ -58,7 +58,7 @@ function paint() {
   const v = $('#sc-verdict');
   v.dataset.verdict = r.verdict;
   const mark = r.verdict === 'safe' ? '✓' : r.verdict === 'tighten' ? '◐' : '●';
-  v.replaceChildren(el('p', 'sc-title', `${mark} ${r.title} · ${r.words}`), el('p', 'small muted', t('{fine} of {total} checks fine', { fine: r.fine, total: r.total })));
+  v.replaceChildren(el('p', 'sc-title', `${mark} ${r.title} · ${r.words}`), el('p', 'small muted', r.total === 1 ? t('{fine} of 1 check fine', { fine: r.fine }) : t('{fine} of {total} checks fine', { fine: r.fine, total: r.total })));
   const bar = el('div', 'sc-bar');
   bar.setAttribute('aria-hidden', 'true');
   for (const c of r.checks.filter((x) => x.status !== 'skip')) bar.append(el('span', `sc-seg sc-${c.accepted ? 'green' : c.status}`));

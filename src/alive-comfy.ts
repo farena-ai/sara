@@ -16,6 +16,7 @@ import type { ComfyWorkflow } from './image-engines.ts';
 import { en } from './i18n.ts';
 import { netFetch } from './net-guard.ts';
 import type { Settings } from './settings.ts';
+import { gpuComfyBase, gpuComfyUrl } from './gpu-host.ts';
 
 export const DEFAULT_COMFY_URL = 'http://127.0.0.1:8188';
 /** Free VRAM a clip needs before it starts (GB). */
@@ -41,22 +42,17 @@ export class ComfyVideoError extends Error {
 export const UNREACHABLE_MESSAGE = en("Your PC didn't answer: is it on, with ComfyUI running?");
 
 /**
- * Where ComfyUI is: Settings `alive.comfyUrl`, else the comfyui tool server's COMFYUI_URL (Settings →
- * Pictures from her uses that server), else this computer's default port.
+ * Where ComfyUI is. T212: the GPU host (settings.gpu.comfyUrl, src/gpu-host.ts), else the older keys
+ * (`alive.comfyUrl`, then the comfyui tool server's COMFYUI_URL), else this computer's default port
+ * (which counts as a GPU only when a ComfyUI there reports one: gpuReady).
  */
 export function comfyBaseUrl(s: Settings): string {
-  const own = (s as { alive?: { comfyUrl?: unknown } }).alive?.comfyUrl;
-  const named = s.photos?.comfy?.server;
-  const servers = (s.mcpServers ?? []) as { name?: string; env?: Record<string, string>; args?: string[] }[];
-  const m = servers.find((x) => x.name === named) ?? servers.find((x) => /comfy/i.test(`${x.name ?? ''} ${(x.args ?? []).join(' ')}`));
-  const url = typeof own === 'string' && own ? own : (m?.env?.COMFYUI_URL ?? DEFAULT_COMFY_URL);
-  return cleanBase(url);
+  return cleanBase(gpuComfyBase(s));
 }
 
 /** True when the owner has ComfyUI set up at all (so a look change may try it on its own). */
 export function comfyConfigured(s: Settings): boolean {
-  const own = (s as { alive?: { comfyUrl?: unknown } }).alive?.comfyUrl;
-  return Boolean((typeof own === 'string' && own) || (s.mcpServers ?? []).some((x) => /comfy/i.test(`${(x as { name?: string }).name ?? ''}`)) || s.photos?.comfy?.server);
+  return Boolean(gpuComfyUrl(s) || (s.mcpServers ?? []).some((x) => /comfy/i.test(`${(x as { name?: string }).name ?? ''}`)) || s.photos?.comfy?.server);
 }
 
 export function cleanBase(url: string): string {

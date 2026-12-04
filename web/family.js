@@ -50,7 +50,7 @@ const say = (msg) => {
 const money = (cents) => (cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
 const when = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const REPEAT = () => ({ once: t('Once'), daily: t('Every day'), weekdays: t('Weekdays'), weekly: t('Every week') });
-const worth = (c) => [c.cents ? money(c.cents) : '', c.points ? t('{n} points', { n: c.points }) : ''].filter(Boolean).join(' + ') || t('No reward');
+const worth = (c) => [c.cents ? money(c.cents) : '', c.points ? (c.points === 1 ? t('1 point') : t('{n} points', { n: c.points })) : ''].filter(Boolean).join(' + ') || t('No reward');
 const nameOf = (id) => data?.people.find((p) => p.id === id)?.name ?? id;
 const input = (cls, attrs = {}) => Object.assign(el('input', cls), attrs);
 const select = (options, value, label) => {
@@ -159,7 +159,7 @@ function choresTab() {
   }
   const chores = data.me.parent ? data.chores : data.chores.filter((c) => c.assignee === data.me.person);
   const mine = data.kids.find((k) => k.id === data.me.person);
-  if (data.me.child && mine?.points) out.push(el('p', 'fpl-stars fpl-star-total', t('You have {stars} stars', { stars: stars(mine.points) })));
+  if (data.me.child && mine?.points) out.push(el('p', 'fpl-stars fpl-star-total', mine.points === 1 ? t('You have {stars} star', { stars: stars(mine.points) }) : t('You have {stars} stars', { stars: stars(mine.points) })));
   out.push(el('h3', 'fam-h', data.me.parent ? t('Chores') : t('My chores')));
   if (!chores.length) out.push(el('p', 'muted small', data.me.parent ? t('No chores yet. Add one above, or ask her: “add a chore for Mia: feed the cat every day, $1”.') : t('No chores for you right now.')));
   const list = el('ul', 'fam-list');
@@ -219,7 +219,7 @@ function moneyTab() {
     const card = el('div', 'fam-card');
     const head = el('div', 'fam-money-head');
     head.append(el('strong', '', k.name), el('span', 'fam-balance', money(k.balanceCents)));
-    card.append(head, el('p', 'muted small', t('Earned {earned} · paid out {paid}{points}', { earned: money(k.earnedCents), paid: money(k.paidCents), points: k.points ? ` · ${t('{n} points', { n: k.points })}` : '' })));
+    card.append(head, el('p', 'muted small', t('Earned {earned} · paid out {paid}{points}', { earned: money(k.earnedCents), paid: money(k.paidCents), points: k.points ? ` · ${k.points === 1 ? t('1 point') : t('{n} points', { n: k.points })}` : '' })));
     if (data.me.parent) {
       const row = el('div', 'fam-add');
       const amt = input('fam-num', { type: 'number', min: '0', step: '0.25', placeholder: '$' });
@@ -231,7 +231,7 @@ function moneyTab() {
       try {
         const r = await ctx.api(`/family/kids/${k.id}`);
         const ul = el('ul', 'fam-ledger');
-        for (const x of r.ledger) ul.append(el('li', 'small', `${new Date(x.at).toLocaleDateString()} · ${x.kind === 'paid' ? t('Paid out') : t('Earned')} ${money(x.cents)}${x.points ? ` · ${t('{n} points', { n: x.points })}` : ''} · ${x.note}`));
+        for (const x of r.ledger) ul.append(el('li', 'small', `${new Date(x.at).toLocaleDateString()} · ${x.kind === 'paid' ? t('Paid out') : t('Earned')} ${money(x.cents)}${x.points ? ` · ${x.points === 1 ? t('1 point') : t('{n} points', { n: x.points })}` : ''} · ${x.note}`));
         if (!r.ledger.length) ul.append(el('li', 'muted small', t('Nothing yet.')));
         more.replaceWith(ul);
       } catch (err) {

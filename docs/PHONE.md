@@ -161,3 +161,29 @@ More: [INSTALL.md](INSTALL.md), [FAQ.md](FAQ.md).
 
 Sara can ask your phone for one picture, your location or a screen picture, approved on the phone
 each time. See [PHONE_HELPER.md](PHONE_HELPER.md).
+
+## Runs and approvals (T212 P7)
+
+Sidebar → **Runs and approvals** works on the phone too (the web page, signed in, or the phone apps):
+
+- **Waiting for you**: every approval card that waits, in every chat. A plain card has **Approve** and
+  **Decline**. A card with a choice to make, computer use, spending or a sandbox question says
+  "Answer this one in the chat on your computer" (the same rule as the notification buttons).
+- **Builds**: the jobs (with their last lines), the overnight runs and the GPU jobs.
+- **Overnight** and **Morning report**: see [OVERNIGHT.md](OVERNIGHT.md).
+
+The page refreshes every 15 seconds while it is open.
+
+## Approve from ntfy
+
+With ntfy on (Settings → Connections → Phone and notifications) and this server's public address set (`SARA_PUBLIC_URL`,
+https, or http on a home or LAN address; never loopback):
+
+- tapping a note opens its chat (or Runs and approvals);
+- a plain approval card gets **Approve** and **Decline** buttons that send its one-time token to
+  `/api/phone/act` (the same token as the app's notification buttons), and an **Open** button.
+
+The Approve and Decline buttons are only sent to an ntfy server at home or a topic with an access
+token: on the public ntfy.sh without a token the topic name is the only lock, so there you get the
+link only and approve in the app. Code: `src/ntfy.ts` (`ntfyActions`), `src/routes/platform-plus.ts`
+(`/api/phone-hub`), `web/runhub.js`; tests in `test/t212k-phone.test.ts`.

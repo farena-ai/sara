@@ -10,7 +10,7 @@ export function exportLine(last, now = Date.now()) {
   if (!last) return t('Nothing sent yet.');
   const mins = Math.max(0, Math.round((now - Date.parse(last.at)) / 60000));
   const when = mins < 1 ? t('just now') : t('{n} min ago', { n: mins });
-  return last.ok ? t('Last export worked: {n} spans, {when}.', { n: last.spans, when }) : t('Last export failed ({why}), {when}.', { why: last.error ?? t('unknown'), when });
+  return last.ok ? (last.spans === 1 ? t('Last export worked: 1 span, {when}.', { when }) : t('Last export worked: {n} spans, {when}.', { n: last.spans, when })) : t('Last export failed ({why}), {when}.', { why: last.error ?? t('unknown'), when });
 }
 
 export function createMonitoring({ api, isOwner, copyText }) {

@@ -1,0 +1,13 @@
+month,region,product,units,price
+2026-01,North,Tea,120,4.5
+2026-01,South,Tea,80,4.5
+2026-01,North,Coffee,60,6.0
+2026-02,North,Tea,140,4.5
+2026-02,South,Coffee,90,6.0
+2026-02,South,Tea,70,4.5
+2026-03,North,Coffee,75,6.0
+2026-03,South,Tea,110,4.5
+2026-03,North,Tea,150,4.5
+2026-04,South,Coffee,95,6.0
+2026-04,North,Tea,160,4.5
+2026-04,South,Tea,105,4.5

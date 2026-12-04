@@ -91,7 +91,7 @@ function triggerRow(x) {
   row.append(el('div', 'rt-when muted small', `${t('When')}: ${describe(x)}`));
   const what = x.action.kind === 'crew' ? t('Start the crew {name}', { name: data.crews.find((c) => c.id === x.action.crewId)?.name ?? `#${x.action.crewId}` }) : x.action.prompt;
   row.append(el('div', 'small', `${t('Then')}: ${what}`));
-  row.append(el('div', 'muted small', t('Today: {runs} of {max} runs, {tokens} of {budget} tokens', { runs: x.today.runs, max: x.limits.runsPerDay, tokens: x.today.tokens.toLocaleString(), budget: x.limits.tokensPerDay.toLocaleString() })));
+  row.append(el('div', 'muted small', x.limits.runsPerDay === 1 ? t('Today: {runs} of 1 run, {tokens} of {budget} tokens', { runs: x.today.runs, tokens: x.today.tokens.toLocaleString(), budget: x.limits.tokensPerDay.toLocaleString() }) : t('Today: {runs} of {max} runs, {tokens} of {budget} tokens', { runs: x.today.runs, max: x.limits.runsPerDay, tokens: x.today.tokens.toLocaleString(), budget: x.limits.tokensPerDay.toLocaleString() })));
   if (x.last) row.append(el('div', 'rt-status small', t('Last: {time}, {status}', { time: stamp(x.last.at), status: VERDICTS()[x.last.verdict] ?? x.last.verdict })));
   const acts = el('div', 'rt-more-acts');
   acts.append(x.state === 'on' ? btn(t('Pause'), 'ghost small', () => void act(`/triggers/${x.id}`, 'PATCH', { state: 'paused' })) : btn(t('Turn on'), 'ghost small', () => void act(`/triggers/${x.id}`, 'PATCH', { state: 'on' })));

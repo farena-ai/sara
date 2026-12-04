@@ -62,7 +62,7 @@ function item(v) {
   name.dataset.raw = '';
   head.append(name);
   card.append(head);
-  const facts = [t('Shown {day}', { day: when(v.at) }), t('{n} steps', { n: v.steps.length })];
+  const facts = [t('Shown {day}', { day: when(v.at) }), v.steps.length === 1 ? t('1 step') : t('{n} steps', { n: v.steps.length })];
   if (v.startUrl) facts.push(t('starts at {site}', { site: host(v.startUrl) }));
   card.append(el('p', 'muted small', facts.join(' · ')));
   const box = el('details', 'tch-steps');

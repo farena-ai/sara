@@ -69,6 +69,8 @@ export interface JobSpec {
   keep?: boolean;
   /** G4: stdin stays open so text can be sent to it (input()). */
   stdin?: boolean;
+  /** T212 P4: only the job card in the chat, no message from her and no notification (overnight steps). */
+  quiet?: boolean;
 }
 
 /**
@@ -115,6 +117,8 @@ export class JobManager {
   readonly #pids = new Map<number, number>();
   /** Phase 52: jobs stopped at their budget, with what's needed to carry on (until a restart). */
   readonly #recovery: JobRecoveryStore;
+  /** T212 P4: jobs that end with their card only (JobSpec.quiet). */
+  readonly #quiet = new Set<number>();
   /** G4: each running job's stdin (jobs started with `stdin`). */
   readonly #stdin = new Map<number, StdinSink>();
   /** G4: numbered output lines, for job_status `since` (kept a while after a job ends). */
@@ -292,6 +296,7 @@ export class JobManager {
       if (job.status === 'budget') rec.stopped('budget');
       // Her report about it is the run's next step.
       if (rec.on) rec.startStep({ label: 'Report' });
+      if (spec.quiet) this.#quiet.add(id);
       await this.#report(job, run).catch((err: Error) => console.warn(`jobs: report failed: ${err.message}`));
       rec.close(job.status === 'ok' ? 'ok' : job.status === 'budget' ? 'budget' : job.status === 'stopped' ? 'stopped' : 'error');
       return { ...job };
@@ -449,6 +454,8 @@ export class JobManager {
     const card = job.result?.card && typeof job.result.card === 'object' ? { card: job.result.card } : {};
     const notice = app.store.addMessage(conv.id, 'notice', `job:${receiptText}`, { job: job.id, status: job.status, ...card, ...(job.status === 'budget' ? {} : { key: headKey, params: headParams }) });
     app.events?.publish({ type: 'message', conversationId: conv.id, message: notice, reason: 'job' });
+    // T212 P4: an overnight step: the card is enough (the morning report tells him).
+    if (this.#quiet.delete(job.id)) return;
     if (job.status === 'stopped') return; // the owner stopped it; nothing to announce
     if (job.status === 'budget') {
       // Phase 52: a plain message (no model call: the budget is used up), with the Continue button.

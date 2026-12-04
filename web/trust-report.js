@@ -92,13 +92,14 @@ export async function load() {
   const sum = el('section', 'tr-card');
   sum.append(el('h4', '', t('Summary')));
   const nums = el('div', 'tr-nums small');
+  const flagged = d.claims.length + d.more.claims;
   nums.append(
-    el('span', '', t('{n} runs', { n: s.runs })),
-    el('span', '', t('{n} model calls', { n: s.modelCalls })),
-    el('span', '', t('{n} tool calls', { n: s.toolCalls })),
+    el('span', '', s.runs === 1 ? t('1 run') : t('{n} runs', { n: s.runs })),
+    el('span', '', s.modelCalls === 1 ? t('1 model call') : t('{n} model calls', { n: s.modelCalls })),
+    el('span', '', s.toolCalls === 1 ? t('1 tool call') : t('{n} tool calls', { n: s.toolCalls })),
     el('span', s.failedTools ? 'tr-flag' : '', t('{n} failed', { n: s.failedTools })),
-    el('span', d.claims.length ? 'tr-flag' : '', t('{n} claims flagged', { n: d.claims.length + d.more.claims })),
-    el('span', '', t('about {usd}', { usd: money(s.usd) }) + (s.unpricedCalls ? ` · ${t('{n} calls with no price', { n: s.unpricedCalls })}` : '')),
+    el('span', d.claims.length ? 'tr-flag' : '', flagged === 1 ? t('1 claim flagged') : t('{n} claims flagged', { n: flagged })),
+    el('span', '', t('about {usd}', { usd: money(s.usd) }) + (s.unpricedCalls ? ` · ${s.unpricedCalls === 1 ? t('1 call with no price') : t('{n} calls with no price', { n: s.unpricedCalls })}` : '')),
   );
   sum.append(nums);
   const a = d.approvals;

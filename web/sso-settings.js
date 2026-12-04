@@ -195,7 +195,7 @@ function wire() {
     say(t('Checking…'));
     try {
       const r = await call('/check', 'POST', {});
-      say(r.ok ? t('The provider answered: {n} signing keys{logout}.', { n: r.keys, logout: r.endSession ? t(', sign-out supported') : '' }) : ssoReasonText(r.reason));
+      say(r.ok ? (r.keys === 1 ? t('The provider answered: 1 signing key{logout}.', { logout: r.endSession ? t(', sign-out supported') : '' }) : t('The provider answered: {n} signing keys{logout}.', { n: r.keys, logout: r.endSession ? t(', sign-out supported') : '' })) : ssoReasonText(r.reason));
     } catch (err) { say(err.message); }
   });
   $('#sso-test').addEventListener('click', () => void testSignIn());

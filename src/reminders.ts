@@ -14,6 +14,7 @@ import type { AppContext } from './chat.ts';
 import { formatLocal, nextKept, type PlannerStore, type Reminder, zonedParts } from './planner.ts';
 import { healthTick } from './health-log.ts';
 import { photoLibraryTick } from './photo-library.ts';
+import { photoCleanupTick } from './visual/photo-cleanup.ts';
 import { SharedProjects, sharedProjectsOf } from './shared-projects.ts';
 import { nudgeTick, reminderMayGo } from './nudges.ts';
 import { herWeekTick } from './her-week.ts';
@@ -108,6 +109,10 @@ export class ReminderScheduler {
     const open = () => (this.#app.store.db as { isOpen?: boolean }).isOpen !== false;
     tickJob('habits', () => import('./habits.ts').then((m) => (open() ? m.habitsFor(this.#app).due(now) : undefined)));
     tickJob('read later', () => import('./read-later.ts').then((m) => (open() ? m.laterFor(this.#app).due() : undefined)));
+    // T212 F: the Work desk (reply drafts, live sheets, approved social posts, support mail).
+    tickJob('work desk', () => import('./work/tick.ts').then((m) => (open() ? m.workDeskTick(this.#app, now) : undefined)));
+    // T212 P4: overnight runs (steps, the CPU and cost stops, the morning report).
+    tickJob('overnight', () => import('./overnight-app.ts').then((m) => (open() ? m.overnightTick(this.#app, now) : undefined)));
     // S4: last contact, waiting replies and promises from mail, calendars and rooms (at most every 30 minutes).
     tickJob('people ties', () => this.#app.peopleTies?.due(now));
     // V2.7: gift reminders ahead of birthdays and yearly dates on People cards.
@@ -128,6 +133,8 @@ export class ReminderScheduler {
     tickJob('inbox', () => this.#app.inbox?.due(now));
     // V4.1: the photo folder is looked through every few hours and a couple of photos described (local model only).
     tickJob('photo library', () => photoLibraryTick(this.#app));
+    // T212 H (I7): photo cleanup looks at a few photos (fingerprints, sharpness) in its own thread.
+    tickJob('photo cleanup', () => photoCleanupTick(this.#app));
     // S6: travel: check-in, leave-by and flight status alerts on the same tick.
     tickJob('travel', () => this.#app.travel?.due(now));
     // E2: product watches (one due page check per tick, in the background; src/shopping/watch.ts).

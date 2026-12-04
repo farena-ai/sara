@@ -175,6 +175,17 @@ the pick fails, stays empty or is silent for 45 seconds (with a note). Private c
 computer. Each reply shows "(Auto)" and why. New installs start on Auto. Details:
 [QUALITY.md](QUALITY.md).
 
+**What a pick costs (T212 P1).** Each of Auto's picks says what it costs, on the Auto hint under
+Settings → Models & usage → Which model does what and on each reply's model line: "part of your
+subscription", "free, on your own hardware", "no per-use cost, on your GPU host", or "paid per use,
+about $2.40 per million tokens" (a typical mix of 80 % reading and 20 % writing, from the price
+table; "price unknown" when it isn't there).
+
+**Subscriptions first** (on by default, the checkbox on the same page): Auto picks a model from a
+subscription you already pay for (Claude, ChatGPT, Grok…) before a pay-per-use model, as long as it
+is a good fit for the job. A subscription at its limit (or with 3 % or less of a window left) goes to
+the back and says "subscription limit reached", so the turn does not wait on it.
+
 ## Cloud models
 
 Any current model from OpenAI, Anthropic or xAI works well for chat, coding and tools. The

@@ -168,7 +168,7 @@ function card(g) {
   const head = el('div', 'gl-head');
   head.append(el('strong', 'gl-title', g.title), chip(g.status));
   const p = g.progress ?? { done: 0, total: g.milestones.length, pct: 0 };
-  c.append(head, el('p', 'gl-meta small muted', [t('{done} of {total} milestones', { done: p.done, total: p.total }), g.due ? t('by {when}', { when: day(g.due) }) : ''].filter(Boolean).join(' · ')), bar(p.pct));
+  c.append(head, el('p', 'gl-meta small muted', [p.total === 1 ? t('{done} of 1 milestone', { done: p.done }) : t('{done} of {total} milestones', { done: p.done, total: p.total }), g.due ? t('by {when}', { when: day(g.due) }) : ''].filter(Boolean).join(' · ')), bar(p.pct));
   const next = g.milestones.find((m) => m.status === 'todo');
   if (next && g.status !== 'stopped') {
     const n = el('p', 'gl-next small');

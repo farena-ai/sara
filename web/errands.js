@@ -203,7 +203,7 @@ function card(e) {
   const head = el('div', 'er-head');
   const done = e.steps.filter((s) => s.status === 'done').length;
   head.append(el('strong', 'er-goal', e.goal), chip(e.status));
-  const meta = [t('{done} of {total} steps', { done, total: e.steps.length }), e.deadline ? t('by {when}', { when: e.deadline }) : '', e.budget !== null ? t('budget {amount}', { amount: `$${e.budget}` }) : '', e.sendWithoutAsking ? t('sends without asking') : ''].filter(Boolean).join(' · ');
+  const meta = [e.steps.length === 1 ? t('{done} of 1 step', { done }) : t('{done} of {total} steps', { done, total: e.steps.length }), e.deadline ? t('by {when}', { when: e.deadline }) : '', e.budget !== null ? t('budget {amount}', { amount: `$${e.budget}` }) : '', e.sendWithoutAsking ? t('sends without asking') : ''].filter(Boolean).join(' · ');
   c.append(head, el('p', 'er-meta small muted', meta));
   const bar = el('div', 'er-bar');
   const fill = el('span', 'er-bar-fill');
@@ -288,7 +288,7 @@ export async function renderPlannerErrands() {
     const li = el('li', 'small');
     const done = e.steps.filter((s) => s.status === 'done').length;
     const next = e.steps.find((s) => s.status !== 'done' && s.status !== 'skipped');
-    li.append(chip(e.status), document.createTextNode(` ${e.goal} `), el('span', 'muted', `· ${t('{done} of {total} steps', { done, total: e.steps.length })}`));
+    li.append(chip(e.status), document.createTextNode(` ${e.goal} `), el('span', 'muted', `· ${e.steps.length === 1 ? t('{done} of 1 step', { done }) : t('{done} of {total} steps', { done, total: e.steps.length })}`));
     if (e.needs) li.append(el('span', 'er-tile-needs', ` · ${e.needs.split('\n')[0]}`));
     else if (next) li.append(el('span', 'muted', ` · ${next.text}`));
     list.append(li);

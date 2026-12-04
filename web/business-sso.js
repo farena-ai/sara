@@ -119,7 +119,7 @@ export async function renderSsoSettings({ api, host, run, current }) {
   }, save); };
   test.onclick = () => run(async () => {
     const result = await api('/sso/test', {}); if (!current()) return;
-    status.textContent = result.ok ? t('Connection works: {keys} signing keys found.', { keys: result.keys }) + (result.endSession ? '' : ' ' + t('This provider has no sign-out address, so signing out ends only the {brand} session.'))
+    status.textContent = result.ok ? (result.keys === 1 ? t('Connection works: 1 signing key found.') : t('Connection works: {keys} signing keys found.', { keys: result.keys })) + (result.endSession ? '' : ' ' + t('This provider has no sign-out address, so signing out ends only the {brand} session.'))
       : result.reason === 'incomplete' ? t('Save an issuer URL and client ID first.') : result.reason === 'issuer' ? t('The issuer URL does not match what the provider reports. Copy it exactly from the provider.') : t('{brand} could not reach the provider’s discovery document or keys. Check the issuer URL and the network.');
   }, test);
   const actions = element('div'); actions.className = 'actions'; actions.append(save, test, trial, trialResult);

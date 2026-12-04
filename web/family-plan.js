@@ -114,7 +114,7 @@ export async function mealsTab(body) {
   body.append(grid);
   if (parent()) {
     const shop = el('div', 'fpl-row');
-    shop.append(btn(t('Add to the grocery list'), 'small', () => void act(() => h.api('/family/meals/shopping', { method: 'POST', body: { start: weekStart } }), (r) => t('Added {n} items to the grocery list.', { n: r.added }))), tip(t('Puts this week’s ingredients on your grocery list, with amounts added up and grouped by aisle. Things already on the list are not added twice.')));
+    shop.append(btn(t('Add to the grocery list'), 'small', () => void act(() => h.api('/family/meals/shopping', { method: 'POST', body: { start: weekStart } }), (r) => (r.added === 1 ? t('Added 1 item to the grocery list.') : t('Added {n} items to the grocery list.', { n: r.added })))), tip(t('Puts this week’s ingredients on your grocery list, with amounts added up and grouped by aisle. Things already on the list are not added twice.')));
     shop.append(el('span', 'muted small', t('Or ask her: “plan dinners for the week”. She reads everyone’s allergies first.')));
     body.append(shop);
     body.append(recipesCard());
@@ -139,13 +139,13 @@ function recipesCard() {
     if (lib.value) return h.api('/family/recipes', { method: 'POST', body: { libraryId: Number(lib.value) } });
     if (!v) throw new Error(t('Paste a recipe first.'));
     return h.api('/family/recipes', { method: 'POST', body: /^(https?:\/\/)\S+$/i.test(v) ? { url: v } : { text: v } });
-  }, (r) => t('Saved “{title}” with {n} ingredients.', { title: r.recipe.title, n: r.recipe.ingredients.length }))), lib);
+  }, (r) => (r.recipe.ingredients.length === 1 ? t('Saved “{title}” with 1 ingredient.', { title: r.recipe.title }) : t('Saved “{title}” with {n} ingredients.', { title: r.recipe.title, n: r.recipe.ingredients.length })))), lib);
   card.append(box, row);
   if (week.recipes.length) {
     const ul = el('ul', 'fam-list');
     for (const r of week.recipes) {
       const li = el('li', 'fam-row');
-      li.append(el('span', 'fam-main', `${r.title} · ${t('{n} ingredients', { n: r.n })}`), btn(t('Delete'), 'ghost small', () => {
+      li.append(el('span', 'fam-main', `${r.title} · ${r.n === 1 ? t('1 ingredient') : t('{n} ingredients', { n: r.n })}`), btn(t('Delete'), 'ghost small', () => {
         if (confirm(t('Delete the recipe “{title}”?', { title: r.title }))) void act(() => h.api(`/family/recipes/${r.id}`, { method: 'DELETE' }));
       }));
       ul.append(li);
@@ -240,7 +240,7 @@ function addEventCard() {
 
 function pendingCard() {
   const card = el('div', 'fam-card fpl-pending');
-  card.append(el('h3', 'fam-h', t('{n} events waiting for your OK', { n: week.pending.length })));
+  card.append(el('h3', 'fam-h', week.pending.length === 1 ? t('1 event waiting for your OK') : t('{n} events waiting for your OK', { n: week.pending.length })));
   const ul = el('ul', 'fam-list');
   const boxes = [];
   for (const e of week.pending) {
@@ -275,7 +275,7 @@ function importCard() {
   void libraryDocs().then((docs) => {
     for (const d of docs) lib.append(Object.assign(document.createElement('option'), { value: String(d.id), textContent: d.name }));
   });
-  const send = (body) => act(() => h.api('/family/events/import', { method: 'POST', body }), (r) => t('Found {n} events. Tick the ones to add.', { n: r.pending.length }));
+  const send = (body) => act(() => h.api('/family/events/import', { method: 'POST', body }), (r) => (r.pending.length === 1 ? t('Found 1 event. Tick it to add it.') : t('Found {n} events. Tick the ones to add.', { n: r.pending.length })));
   file.addEventListener('change', async () => {
     const f = file.files?.[0];
     if (!f) return;

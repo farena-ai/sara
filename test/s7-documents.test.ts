@@ -155,7 +155,7 @@ test('S7 tracked changes on a document Sara made (real styles part, made by make
     const app = makeApp(dir, { now: new Date('2027-01-05T15:00:00Z') });
     app.library = new LibraryStore(app.store.db, dir, () => new Date());
     const tools = createDocStudioTools(() => app);
-    assert.deepEqual(tools.map((x) => x.spec.name), ['doc_from_template', 'doc_revise', 'doc_checklist', 'doc_to_sign']);
+    assert.deepEqual(tools.map((x) => x.spec.name), ['doc_from_template', 'doc_revise', 'doc_checklist', 'doc_to_sign', /* T212 J */ 'esign_handoff', 'esign_send']);
     for (const t of tools) assert.equal(familyOf(t).id, 'documents', t.spec.name);
     // A Word file from make_document (styles, numbering, settings parts) revised and read back.
     const { data } = makeDocument(app, { format: 'docx', title: 'Proposal', content: '# Website proposal\n\n## Scope\n\nWe will redesign **five** pages.\n\n## Price\n\nThe fixed price is $9,000, due in two parts.\n\n- Kickoff in March\n- Launch in May' });

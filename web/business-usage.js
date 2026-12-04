@@ -39,7 +39,7 @@ export async function renderUsageReport({ api, host, run, current }) {
       body.append(line);
     }
     table.append(thead, body); wrap.replaceChildren(report.rows.length ? table : element('p', t('No model calls in the last 30 days.')));
-    totals.textContent = t('Last 30 days: {calls} calls, {tokens} tokens, {usd}.', { calls: report.totals.calls, tokens: report.totals.tokens.toLocaleString(), usd: money(report.totals.usd) });
+    totals.textContent = report.totals.calls === 1 ? t('Last 30 days: 1 call, {tokens} tokens, {usd}.', { tokens: report.totals.tokens.toLocaleString(), usd: money(report.totals.usd) }) : t('Last 30 days: {calls} calls, {tokens} tokens, {usd}.', { calls: report.totals.calls, tokens: report.totals.tokens.toLocaleString(), usd: money(report.totals.usd) });
   }, period.input);
   period.input.onchange = load; by.input.onchange = load;
   await load();

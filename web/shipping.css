@@ -22,3 +22,6 @@
 .ship-notice .ship-pre { max-height: 160px; }
 .ship-recipe { margin-bottom: 8px; }
 .ship-recipe[open] { display: grid; gap: 6px; }
+/* T212 B (C4): the review card's "Re-check after each push" switch sits on one line. */
+.rcard-pr-review label.pr-watch { display: inline-flex; align-items: center; gap: var(--s-15); margin-top: var(--s-15); }
+.rcard-pr-review label.pr-watch input { width: auto; flex: none; margin: 0; }

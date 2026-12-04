@@ -113,7 +113,13 @@ export interface NtfyMessage {
   message: string;
   priority?: 1 | 2 | 3 | 4 | 5;
   tags?: string[];
+  /** T212 P7: the page a tap opens (this server's public address only). */
+  click?: string;
+  /** T212 P7: buttons (ntfy "view" opens a page; "http" posts the one-time phone token to /api/phone/act). */
+  actions?: NtfyAction[];
 }
+
+export type NtfyAction = { action: 'view'; label: string; url: string; clear?: boolean } | { action: 'http'; label: string; url: string; method: 'POST'; headers: Record<string, string>; body: string; clear?: boolean };
 
 export type NtfyResult = { ok: true } | { ok: false; why: 'off' | 'paused' | 'refused' | 'unreachable'; status?: number };
 
@@ -125,7 +131,7 @@ export async function ntfySend(app: AppContext, m: NtfyMessage, o: { force?: boo
   if (!base) return { ok: false, why: 'off' };
   if (privateLocalOn() && !atHome(base)) return { ok: false, why: 'paused' };
   const token = app.vault.get(ntfyVaultKey(app.companionId));
-  const body = JSON.stringify({ topic: s.topic, title: m.title.slice(0, 120), message: m.message.slice(0, 1000), ...(m.priority ? { priority: m.priority } : {}), ...(m.tags?.length ? { tags: m.tags.slice(0, 5) } : {}) });
+  const body = JSON.stringify({ topic: s.topic, title: m.title.slice(0, 120), message: m.message.slice(0, 1000), ...(m.priority ? { priority: m.priority } : {}), ...(m.tags?.length ? { tags: m.tags.slice(0, 5) } : {}), ...(m.click ? { click: m.click } : {}), ...(m.actions?.length ? { actions: m.actions.slice(0, 3) } : {}) });
   const init: RequestInit = { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) };
   try {
     const res = o.fetch ? await o.fetch(`${base}/`, init) : await netFetchPeer(`${base}/`, init, atHome(base));
@@ -154,10 +160,58 @@ export async function ntfyOnEvent(app: AppContext, ev: HubEvent, persona: string
 }
 
 /** Her notes for him (the same ones the app's notifications get): title always, text only with the preview on. */
-export async function ntfyNote(app: AppContext, title: string, text: string, redact: (s: string) => string = (s) => s): Promise<NtfyResult | undefined> {
+export async function ntfyNote(app: AppContext, title: string, text: string, redact: (s: string) => string = (s) => s, o: NtfyNoteActs = {}): Promise<NtfyResult | undefined> {
   const s = app.settings.get();
   if (s.ntfy?.on !== true) return undefined;
-  return ntfySend(app, { title: oneLine(title, 120), message: s.ntfy?.preview === true ? oneLine(redact(text)) : trOwner('Open the app to see it.', s), priority: 3, tags: ['bell'] });
+  const extra = ntfyActions(app, o);
+  return ntfySend(app, { title: oneLine(title, 120), message: s.ntfy?.preview === true ? oneLine(redact(text)) : trOwner('Open the app to see it.', s), priority: 3, tags: ['bell'], ...extra });
+}
+
+/** T212 P7: what a note may carry so it can be answered from the phone (src/push.ts notifyOwner). */
+export interface NtfyNoteActs {
+  conv?: string;
+  /** A one-time phone token (src/phone-actions.ts mint) and its buttons. */
+  act?: { token: string; acts: readonly string[] };
+  /** This server's public address (SARA_PUBLIC_URL); read from the environment when left out. */
+  publicUrl?: string | null;
+}
+
+/**
+ * T212 P7 (docs/PHONE.md "Approve from ntfy"): a tap opens the chat (or the Runs and approvals place)
+ * on this server's public address, and a plain approval card gets Approve / Decline buttons that post
+ * its one-time token to /api/phone/act. The buttons only go to an ntfy server at home or a topic with
+ * an access token: on a public server without a token the topic name is the only lock, so there it is
+ * just the link (he approves in the app, signed in on this device).
+ */
+export function ntfyActions(app: AppContext, o: NtfyNoteActs): Pick<NtfyMessage, 'click' | 'actions'> {
+  const pub = publicOrigin(o.publicUrl === undefined ? process.env.SARA_PUBLIC_URL : o.publicUrl);
+  if (!pub) return {};
+  const s = app.settings.get();
+  const click = o.conv ? `${pub}/#c=${encodeURIComponent(o.conv)}` : `${pub}/#view=runs`;
+  const base = serverUrl(s.ntfy?.server);
+  const locked = Boolean(base && (atHome(base) || app.vault.get(ntfyVaultKey(app.companionId))));
+  const actions: NtfyAction[] = [];
+  if (o.act && locked) {
+    for (const a of o.act.acts.filter((x) => x === 'approve' || x === 'decline').slice(0, 2)) {
+      actions.push({ action: 'http', label: trOwner(a === 'approve' ? 'Approve' : 'Decline', s), url: `${pub}/api/phone/act`, method: 'POST', headers: { authorization: `Bearer ${o.act.token}`, 'content-type': 'application/json', 'x-sara-companion': app.companionId ?? 'main' }, body: JSON.stringify({ action: a }), clear: true });
+    }
+  }
+  if (o.act) actions.push({ action: 'view', label: trOwner('Open', s), url: `${pub}/#view=runs` });
+  return { click, ...(actions.length ? { actions } : {}) };
+}
+
+/** A usable public origin (http on a home name or https; never loopback, never with a user name). */
+function publicOrigin(u: string | null | undefined): string | null {
+  if (!u) return null;
+  try {
+    const p = new URL(String(u).trim());
+    const h = p.hostname.replace(/^\[|\]$/g, '');
+    if (p.username || p.password || isLoopbackHost(h)) return null;
+    if (p.protocol === 'https:' || (p.protocol === 'http:' && (isLanHost(h) || HOME_NAME.test(h) || isPrivateAddress(h)))) return p.origin;
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 /** The Test button: one message that says it is a test (sent even before she is switched on). */

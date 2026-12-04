@@ -18,7 +18,7 @@ export const countCalls = (n) => (n === 1 ? t('1 call') : t('{n} calls', { n }))
 export function aboutTime(minutes) {
   const m = Math.max(1, Math.round(Number(minutes) || 0));
   if (m <= 1) return t('About a minute.');
-  if (m < 90) return t('About {n} minutes.', { n: m });
+  if (m < 90) return m === 1 ? t('About 1 minute.') : t('About {n} minutes.', { n: m });
   return t('About {n} hours.', { n: Math.round(m / 60) });
 }
 

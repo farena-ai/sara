@@ -1,7 +1,9 @@
 // G12 (src/pr-review.ts): a pull request review as a card in the chat: the verdict, her summary, the
 // findings with file:line (the security pass's and her review's), and Post to GitHub (one review).
 // The card keeps only the review's number; its findings are fetched with the session. Text only
-// (textContent), links only to github.com.
+// (textContent), links only to github.com (or, for a GitLab merge request, the owner's GitLab).
+// T212 B (C4): GitLab merge requests, Fix it per finding (a coding chat that fixes it on the pull
+// request's branch), what changed since the last review, and Re-check after each push (on or off).
 import { serverText, t } from './naming.js';
 
 const el = (tag, cls, text) => {
@@ -10,17 +12,17 @@ const el = (tag, cls, text) => {
   if (text !== undefined && text !== null && text !== '') e.textContent = text;
   return e;
 };
-async function api(path, method = 'GET') {
-  const res = await fetch(`/api${path}`, { method, credentials: 'same-origin' });
+async function api(path, method = 'GET', body) {
+  const res = await fetch(`/api${path}`, { method, credentials: 'same-origin', ...(body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(serverText(data, res.statusText)), { status: res.status });
   return data;
 }
 const SEVERITY = { must: () => t('must fix'), should: () => t('should fix'), nit: () => t('minor') };
 
-function link(href, text) {
+function link(href, text, gitlab = false) {
   const a = el('a', 'rc-link small', text);
-  if (/^https:\/\/github\.com\//.test(href ?? '')) {
+  if (/^https:\/\/github\.com\//.test(href ?? '') || (gitlab && /^https:\/\/[\w.-]+(:\d+)?\//.test(href ?? ''))) {
     a.href = href;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
@@ -31,7 +33,9 @@ function link(href, text) {
 function fill(card, r) {
   for (const n of [...card.children].slice(1)) n.remove();
   const title = card.querySelector('.rcard-title');
-  if (title) title.textContent = t('Review of {repo}#{n}', { repo: r.repo, n: r.number });
+  const lab = r.host === 'gitlab';
+  if (title) title.textContent = lab ? t('Review of {repo}!{n}', { repo: r.repo, n: r.number }) : t('Review of {repo}#{n}', { repo: r.repo, n: r.number });
+  const open = () => link(r.url, lab ? t('Open on GitLab ↗') : t('Open on GitHub ↗'), lab);
   // Nothing paid runs by itself: a webhook's pull request waits here when the review model is paid by use.
   if (r.pending) {
     if (r.title) card.append(el('p', 'rc-meta', r.title));
@@ -50,27 +54,42 @@ function fill(card, r) {
         go.disabled = false;
       }
     });
-    row.append(go, link(r.url, t('Open on GitHub ↗')));
+    row.append(go, open());
     card.append(row);
     return;
   }
   card.classList.toggle('ok', r.verdict === 'approve');
-  card.append(el('p', 'rc-meta', [r.title, t('{n} files, +{add} −{del}', { n: r.files, add: r.additions, del: r.deletions }), r.verdict === 'approve' ? t('Looks good') : t('Changes needed')].filter(Boolean).join(' · ')));
+  card.append(el('p', 'rc-meta', [r.title, r.files === 1 ? t('1 file, +{add} −{del}', { add: r.additions, del: r.deletions }) : t('{n} files, +{add} −{del}', { n: r.files, add: r.additions, del: r.deletions }), r.verdict === 'approve' ? t('Looks good') : t('Changes needed')].filter(Boolean).join(' · ')));
+  if (r.previous) card.append(el('p', 'rc-meta', t('After a new push: {now} findings now ({must} must fix), {before} at the last review ({mustBefore} must fix).', { now: r.findings.length, must: r.findings.filter((f) => f.severity === 'must').length, before: r.previous.findings, mustBefore: r.previous.must })));
   if (r.summary) card.append(el('p', 'rc-meta', r.summary));
   if (r.findings.length) {
     const ul = el('ul', 'rc-list pr-findings');
-    for (const f of r.findings.slice(0, 40)) {
+    r.findings.slice(0, 40).forEach((f, i) => {
       const li = el('li', `small pr-${f.severity}`);
-      li.append(el('code', '', f.line ? `${f.file}:${f.line}` : f.file), ' ', el('span', 'pr-sev', SEVERITY[f.severity]?.() ?? f.severity), ' ', el('span', '', f.comment));
+      li.append(el('code', '', f.line ? `${f.file}:${f.line}` : f.file), ' ', el('span', 'pr-sev', SEVERITY[f.severity]?.() ?? f.severity), ' ', el('span', '', f.comment), ' ');
+      // T212 B: Fix it: her coding chat for this one finding (a second press opens the same chat).
+      const fix = el('button', 'ghost small pr-fix', r.fixes?.[String(i)] ? t('Open the fix') : t('Fix it'));
+      fix.type = 'button';
+      fix.addEventListener('click', async () => {
+        fix.disabled = true;
+        try {
+          const out = await api(`/github-watch/review/${r.id}/fix`, 'POST', { index: i });
+          if (out.conversationId) location.hash = `c=${out.conversationId}`;
+        } catch (err) {
+          fix.title = err.message;
+        }
+        fix.disabled = false;
+      });
+      li.append(fix);
       ul.append(li);
-    }
+    });
     card.append(ul);
   } else card.append(el('p', 'rc-meta', t('No findings.')));
   card.append(el('p', 'rc-meta', r.checked === 'worktree' ? t('Security checks ran on the pull request in a worktree of its own.') : t('Security checks read the lines in the diff.')));
   const row = el('div', 'pr-actions');
-  if (r.postedUrl) row.append(link(r.postedUrl, t('Posted on GitHub ↗')));
+  if (r.postedUrl) row.append(link(r.postedUrl, lab ? t('Posted on GitLab ↗') : t('Posted on GitHub ↗'), lab));
   else {
-    const post = el('button', 'small', t('Post to GitHub'));
+    const post = el('button', 'small', lab ? t('Post to GitLab') : t('Post to GitHub'));
     post.type = 'button';
     post.addEventListener('click', async () => {
       post.disabled = true;
@@ -83,10 +102,26 @@ function fill(card, r) {
         post.disabled = false;
       }
     });
-    row.append(post, link(r.url, t('Open on GitHub ↗')));
-    card.append(el('p', 'rc-meta', t('Nothing is on GitHub until you press Post.')));
+    row.append(post, open());
+    card.append(el('p', 'rc-meta', lab ? t('Nothing is on GitLab until you press Post.') : t('Nothing is on GitHub until you press Post.')));
   }
   card.append(row);
+  // T212 B: re-check after each push (a new review card when the pull request gets new commits).
+  const watch = el('label', 'row small pr-watch');
+  const box = el('input');
+  box.type = 'checkbox';
+  box.checked = Boolean(r.watch);
+  box.disabled = Boolean(r.watchEnded);
+  watch.append(box, ' ', r.watchEnded ? t('Not re-checked any more (merged, closed or old).') : t('Re-check after each push'));
+  box.addEventListener('change', async () => {
+    try {
+      await api(`/github-watch/review/${r.id}/watch`, 'PUT', { on: box.checked });
+    } catch (err) {
+      box.checked = !box.checked;
+      watch.title = err.message;
+    }
+  });
+  card.append(watch);
 }
 
 /** The card (`{ kind: 'pr-review', id }`), filled once its review arrives. */

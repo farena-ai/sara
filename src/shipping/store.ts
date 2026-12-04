@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS ship_monitors (
 );`);
 });
 
-export type RunKind = 'ci' | 'packages' | 'update' | 'release' | 'publish' | 'deploy' | 'rollback' | 'uptime' | 'log';
+export type RunKind = 'ci' | 'packages' | 'update' | 'release' | 'publish' | 'deploy' | 'rollback' | 'uptime' | 'log' | /* T212 B */ 'prwatch' | 'rerun' | 'scan';
 export type RunStatus = 'waiting' | 'running' | 'ok' | 'failed' | 'declined' | 'open' | 'fixed';
 
 export interface ShipRun {
@@ -61,6 +61,8 @@ export interface ShipConfig {
   ci?: { on: boolean; repo?: string; branch?: string };
   packages?: { weekly: boolean };
   release?: ReleaseRecipe;
+  /** T212 C11: each deploy target's kind and fields, by target id (src/shipping/deploy-kinds.ts). */
+  deployKinds?: Record<string, import('./deploy-kinds.ts').DeployExtras>;
 }
 
 export interface CiRunInfo { id: number; name: string; conclusion: string | null; url: string; number: number; branch: string; at: string }

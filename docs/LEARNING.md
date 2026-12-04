@@ -81,3 +81,16 @@ For a child in the household (Settings → Household, kid mode):
 - **Web**: `web/study.js` (Library → Study view, tile, Settings section loader/saver).
 
 Tests: `test/u4-learn.test.ts`.
+
+## Courses and study plans (T212 W10)
+
+- Library → Study → **Courses and study plans**: a topic, a level, an optional goal, weeks (1 to 26),
+  sessions a week (1 to 7) and minutes a session. One model call writes modules of short lessons
+  (goals, a short text, practice) on dates spread over the weeks; when no model answers, a plain
+  outline is made locally that she can teach from in chat.
+- Lessons for today show on top; each lesson can be ticked Done. **Catch up from today** moves the
+  open lessons forward when he is behind. **Make the quiz** turns a module into a study set (one model
+  call), which comes back by spaced repetition like every other set.
+- In chat: `course` (make, list, show, lesson, done, catch_up, quiz).
+- Code: `src/courses.ts` (tables `courses`, `course_lessons`), routes in `src/routes/study.ts`
+  (`/api/study/courses…`), web `web/courses.js`. Tests: `test/t212j-courses.test.ts`.

@@ -35,8 +35,8 @@ const doneWords = () => ({
 /** The card's question, e.g. "Archive 4,213 emails?". */
 export function gmailQuestion(d) {
   const verb = verbs()[d.action] ?? d.action;
-  if (d.action === 'undo') return t('Undo “{verb}” on {count} emails?', { verb: verbs()[d.undoOf] ?? d.undoOf, count: num(d.count) });
-  return d.capped ? t('{verb} at least {count} emails?', { verb, count: num(d.count) }) : t('{verb} {count} emails?', { verb, count: num(d.count) });
+  if (d.action === 'undo') return d.count === 1 ? t('Undo “{verb}” on 1 email?', { verb: verbs()[d.undoOf] ?? d.undoOf }) : t('Undo “{verb}” on {count} emails?', { verb: verbs()[d.undoOf] ?? d.undoOf, count: num(d.count) });
+  return d.capped ? t('{verb} at least {count} emails?', { verb, count: num(d.count) }) : d.count === 1 ? t('{verb} 1 email?', { verb }) : t('{verb} {count} emails?', { verb, count: num(d.count) });
 }
 
 /** The approval card's section: the search, the label, a few of the emails and what to expect. */
@@ -86,7 +86,7 @@ export function gmailResult(c) {
   if (svg) ic.append(svg);
   head.append(ic, el('span', 'rcard-title', title));
   card.append(head);
-  card.append(el('p', 'rc-main', t('{done} of {total} emails', { done: num(c.done), total: num(c.total) })));
+  card.append(el('p', 'rc-main', c.total === 1 ? t('{done} of 1 email', { done: num(c.done) }) : t('{done} of {total} emails', { done: num(c.done), total: num(c.total) })));
   const chips = el('div', 'rc-chips');
   if (c.label) chips.append(el('span', 'rc-chip', t('Label: {label}', { label: c.label })));
   if (c.failed) chips.append(el('span', 'rc-chip bad', t('{count} failed', { count: num(c.failed) })));
@@ -111,7 +111,7 @@ export function gmailResult(c) {
       status.textContent = t('Undoing…');
       try {
         const r = await post(`/google/undo/${encodeURIComponent(c.id)}`);
-        status.textContent = r.job ? t('Undo is running in the background (task #{id}).', { id: r.job }) : t('Undone: {count} emails put back.', { count: num(r.done) });
+        status.textContent = r.job ? t('Undo is running in the background (task #{id}).', { id: r.job }) : r.done === 1 ? t('Undone: 1 email put back.') : t('Undone: {count} emails put back.', { count: num(r.done) });
         undo.hidden = true;
       } catch (err) {
         status.textContent = err.message;

@@ -297,7 +297,7 @@ function paintRestore() {
     const r = await api(`/backups/carry/restore/${restoreId}/check`, { method: 'POST', body: { words: words.value } });
     const rec = r.record;
     if (!rec.ok) return say(b, t('The check failed: {error}', { error: rec.error ?? '' }));
-    say(b, t('✓ It opens with your sheet and every check passed: {chats} chats, {messages} messages. Made {date}.', { chats: rec.counts?.conversations ?? 0, messages: rec.counts?.messages ?? 0, date: day(rec.madeAt) }), false);
+    say(b, t('✓ It opens with your sheet and every check passed: {chats}, {messages}. Made {date}.', { chats: rec.counts?.conversations === 1 ? t('1 chat') : t('{n} chats', { n: rec.counts?.conversations ?? 0 }), messages: rec.counts?.messages === 1 ? t('1 message') : t('{n} messages', { n: rec.counts?.messages ?? 0 }), date: day(rec.madeAt) }), false);
     go.hidden = false;
   });
   check.disabled = true;

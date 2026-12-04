@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 3.80.0, [Herramientas de desarrollo que se instalan](https://github.com/farena-ai/noetrel/releases/tag/v3.80.0). Rust en servidores con un /tmp restringido, los paquetes de Tauri en Linux más antiguos y un nuevo intento donde solo se instalaron en parte. [Ver novedades](#novedades)
+> **Estado:** 4.0.0, [Crear, construir y resolver](https://github.com/farena-ai/noetrel/releases/tag/v4.0.0). Depuración, revisión de pull requests, arreglos de CI y despliegues; un estudio de imagen, entrenamiento de estilo, vídeo y música en tu propio ordenador con GPU; correo, reuniones, sitios web y un panel del hogar. [Ver novedades](#novedades)
 >
 > Instalador Windows: sin firma ([guía de SmartScreen](docs/INSTALL.md)). El proceso de publicación de macOS exige descargas firmadas y notarizadas; cada compilación se verifica por separado. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [app web en la pantalla de inicio](docs/PHONE.md).
 
@@ -167,20 +167,21 @@ Versiones recientes · 6 de noviembre de 2026. [Historial completo](CHANGELOG.md
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[4.0.0](https://github.com/farena-ai/noetrel/releases/tag/v4.0.0)** | **Crear, construir y resolver** — Bucle con la prueba primero, depurador, mapa del repositorio, revisión de PR, médico de CI, cuidado de dependencias, bases de datos, banco de API, perfiles, despliegues, revisión de seguridad, paquetes de lenguajes; estudio de imagen, personajes, entrenamiento de estilo, vídeo, música y voz en un equipo con GPU conectado (ComfyUI remoto); correo, reuniones, publicaciones, sitios web, formularios PDF, dinero solo lectura, aprendizaje, viajes, Home Assistant; elección de modelo, tareas nocturnas, memoria por proyecto, aprobaciones desde el móvil, respaldo sin conexión. Sin app para Mac en esta versión. |
 | **[3.80.0](https://github.com/farena-ai/noetrel/releases/tag/v3.80.0)** | **Herramientas de desarrollo que se instalan** — Rust se instala donde /tmp no puede ejecutar programas, paquetes de Tauri en AlmaLinux/Rocky/RHEL 8 (WebKitGTK 4.0 para Tauri 1), los paquetes que faltan se nombran, una ejecución detenida lo dice, un reintento tras una instalación parcial. |
 | **[3.79.0](https://github.com/farena-ai/noetrel/releases/tag/v3.79.0)** | **Una app más ordenada y herramientas para construir** — Barra lateral por secciones, Todos los lugares, un solo + Nuevo, Simple o Experto para toda la app, página de proyecto en pestañas, Ajustes → Proyectos y compilación, herramientas de desarrollo en servidores Linux (se pueden desactivar), comentarios por correo, idioma de los informes, exportar a Google Docs/Slides/Sheets, un repaso de cada lugar. |
 | **[3.78.0](https://github.com/farena-ai/noetrel/releases/tag/v3.78.0)** | **Proyectos, de la idea al final** — Los 53 puntos de proyectos: resumen con historial, Empezar un proyecto, plan y progreso, opciones primero, asesor de tecnologías, plantillas, doctor de herramientas, compilaciones e instaladores, Constrúyelo con revisión, vista previa en vivo, Señala y di, pruebas a partir de criterios, del fallo al arreglo, proyectos de documentos, secretos, presupuestos, salud, compartir, aprobación, informes de estado. |
-| **[3.77.0](https://github.com/farena-ai/noetrel/releases/tag/v3.77.0)** | **Todo más fácil** — Los 26 puntos para hacerlo todo más fácil: hábitos, concentración, planificar el día y la semana, captura, Leer después, Qué sigue, sincronización con Todoist/Notion/Obsidian/Linear, proyectos de Crear, mapas mentales, escritura, diagramas, CI, mantenimiento, versiones, despliegues, disponibilidad, no molestar; Tablero bajo Calendario. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara sabe con quién estás enlazado, y los nombres siguen los cambios](docs/MESSAGES.md)** — Saber de amigos enlazados (nombres, no leídos, horas, tipos de petición; nunca el texto; interruptor en Ajustes de mensajes); una búsqueda de amigo por nombre para todas las herramientas; cambios de nombre firmados con «antes» durante 30 días; Renombrar en las Opciones del chat. |
 | **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Ajustes y las ventanas nuevas vuelven a abrirse](docs/MONEY.md)** — Ajustes, Salud, Familia y todas las ventanas después de Dinero vuelven a abrirse; una prueba comprueba ahora que todas las ventanas de la página están cerradas. |
 
 <!-- sara:recent-releases:end -->
 
 <details>
-<summary><b>Versiones 2.6x anteriores</b>: de la 3.76.0 a la 2.61.5</summary>
+<summary><b>Versiones 2.6x anteriores</b>: de la 3.77.0 a la 2.61.5</summary>
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[3.77.0](https://github.com/farena-ai/noetrel/releases/tag/v3.77.0)** | **Todo más fácil** — Los 26 puntos para hacerlo todo más fácil: hábitos, concentración, planificar el día y la semana, captura, Leer después, Qué sigue, sincronización con Todoist/Notion/Obsidian/Linear, proyectos de Crear, mapas mentales, escritura, diagramas, CI, mantenimiento, versiones, despliegues, disponibilidad, no molestar; Tablero bajo Calendario. |
 | **[3.76.0](https://github.com/farena-ai/noetrel/releases/tag/v3.76.0)** | **Servidores y grupos, más sólidos** — Discord: comprobar sus permisos por canal y enviar un mensaje de prueba; «Dejar de responder ahí» en los avisos de rechazo; una nota de «lo que debe saber» por servidor o grupo; /ask; los grupos de Telegram tienen su propia configuración. |
 | **[3.75.1](https://github.com/farena-ai/noetrel/releases/tag/v3.75.1)** | **La lista de servidores de Discord se llena** — Ajustes, Discord, Servidores muestra todos los servidores donde está el bot (ahora el bot pide a Discord sus servidores). |
 | **[3.75.0](https://github.com/farena-ai/noetrel/releases/tag/v3.75.0)** | **Un bot de Discord en muchos servidores** — Lista de servidores de Discord con enlace de invitación; por servidor: responder a la gente, nombre y @everyone, canales, una nota de papel y búsquedas web opcionales para las preguntas de la gente (desactivadas por defecto). |

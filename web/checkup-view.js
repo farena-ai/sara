@@ -33,7 +33,7 @@ function lines(item, windows) {
   if (item.status === 'unavailable') return [t('Not checked on this computer.'), ''];
   switch (item.check) {
     case 'startup':
-      return [t('{n} start by themselves', { n: String(f.enabled ?? 0) }), list(f.names).join(', ')];
+      return [(f.enabled ?? 0) === 1 ? t('1 starts by itself') : t('{n} start by themselves', { n: String(f.enabled ?? 0) }), list(f.names).join(', ')];
     case 'disk':
       return [t('{free} free of {total} ({percent}%)', { free: fmtSize(f.free), total: fmtSize(f.total), percent: String(f.percent ?? 0) }), String(f.volume ?? '')];
     case 'folders': {
@@ -42,12 +42,12 @@ function lines(item, windows) {
       return [names.length ? t('Biggest: {name}', { name: names[0] }) : t('None found'), names.map((n, i) => `${n} ${fmtSize(sizes[i])}`).join(' · ')];
     }
     case 'updates':
-      return [Number(f.pending) ? t('{n} updates waiting', { n: String(f.pending) }) : t('No updates waiting'), f.reboot ? t('A restart is needed to finish one.') : list(f.names).join(', ')];
+      return [Number(f.pending) ? (f.pending === 1 ? t('1 update waiting') : t('{n} updates waiting', { n: String(f.pending) })) : t('No updates waiting'), f.reboot ? t('A restart is needed to finish one.') : list(f.names).join(', ')];
     case 'battery': {
       if (f.present === false) return [t('No battery (a desktop computer)'), ''];
       const bits = [];
       if (f.percent !== undefined) bits.push(t('{percent}% charged', { percent: String(f.percent) }));
-      if (f.cycles !== undefined) bits.push(t('{n} charge cycles', { n: String(f.cycles) }));
+      if (f.cycles !== undefined) bits.push(f.cycles === 1 ? t('1 charge cycle') : t('{n} charge cycles', { n: String(f.cycles) }));
       return [f.health !== undefined ? t('Holds {health}% of its original charge', { health: String(f.health) }) : t('Battery found'), bits.join(' · ')];
     }
     case 'extensions':
@@ -134,7 +134,7 @@ export function checkupCard(c) {
     grid.append(tile);
   }
   card.append(grid);
-  if (c.flagged) card.append(el('p', 'ck-flag', t('{n} names on this computer read like instructions. Sara treats them as text and ignores them.', { n: String(c.flagged) })));
+  if (c.flagged) card.append(el('p', 'ck-flag', c.flagged === 1 ? t('1 name on this computer reads like instructions. Sara treats it as text and ignores it.') : t('{n} names on this computer read like instructions. Sara treats them as text and ignores them.', { n: String(c.flagged) })));
   const sugg = c.suggestions ?? [];
   if (sugg.length) {
     card.append(el('h4', 'ck-h', t('Suggested changes')));

@@ -228,7 +228,7 @@ function drawInbox(d) {
     const box = el('details', 'rcv-chat');
     if (i === 0) box.open = true;
     const first = c.turns[0];
-    box.append(el('summary', 'small', `${when(first?.at ?? c.at)} · ${t('{n} questions', { n: c.turns.length })}${c.lang ? ` · ${langName(c.lang)}` : ''}`));
+    box.append(el('summary', 'small', `${when(first?.at ?? c.at)} · ${c.turns.length === 1 ? t('1 question') : t('{n} questions', { n: c.turns.length })}${c.lang ? ` · ${langName(c.lang)}` : ''}`));
     for (const r of c.turns) {
       const turn = el('div', 'rcv-turn');
       turn.append(el('strong', '', r.question));
@@ -275,7 +275,7 @@ function drawInbox(d) {
   const list = el('ul', 'wa-reqs rcv-approved');
   for (const a of approved) {
     const li = el('li', 'wa-req');
-    li.append(el('strong', '', a.question), el('p', 'rcv-reply', a.answer), el('span', 'muted small', t('Used {n} times', { n: a.uses })));
+    li.append(el('strong', '', a.question), el('p', 'rcv-reply', a.answer), el('span', 'muted small', a.uses === 1 ? t('Used once') : t('Used {n} times', { n: a.uses })));
     li.append(btn(t('Delete'), 'ghost small', () => void act(`/booking/reception/approved/${a.id}`, undefined, t('Deleted.'), 'DELETE')));
     list.append(li);
   }

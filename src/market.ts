@@ -21,13 +21,14 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { audit } from './audit-trail.ts';
 import type { AppContext } from './chat.ts';
-import { en } from './i18n.ts';
+import { en, enf, fill } from './i18n.ts';
 import type { Messenger } from './messages.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { KEY_SHAPED, Redactor } from './redact.ts';
 import { peerRate } from './support.ts';
 import { HARD_LIMIT_TOOL } from './team-runs.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { HOLD_AFTER_REPORTS, safetyReview, type SafetyReview } from './market-review.ts';
 
 export const MARKET = { titleChars: 80, descChars: 600, payloadChars: 32_000, bodyChars: 24_000, tools: 20, settings: 20, commentChars: 300, whyChars: 300, listings: 200, comments: 20, skewMs: 5 * 60_000 } as const;
 export const KINDS = ['skill', 'template', 'automation', 'team', 'addon', 'worker'] as const;
@@ -357,8 +358,11 @@ export class Market {
     if (!c.ok) throw new MarketError(400, c.problems[0]!);
     if (old && old.version === l.version) throw new MarketError(409, en('Give the new version a new number.'));
     const at = this.#iso();
-    if (cur) this.#db.prepare("UPDATE mk_listings SET listing = ?, status = 'live', updated_at = ? WHERE id = ?").run(JSON.stringify(l), at, id);
-    else this.#db.prepare('INSERT INTO mk_listings (id, place, author_link, listing, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, place, who.link, JSON.stringify(l), at, at);
+    // T212 P3: a member's listing whose safety review is not clean waits for the keeper's review.
+    const hold = Boolean(who.link) && safetyReview(l).verdict !== 'ok';
+    if (cur) this.#db.prepare('UPDATE mk_listings SET listing = ?, status = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(l), hold ? 'held' : 'live', at, id);
+    else this.#db.prepare('INSERT INTO mk_listings (id, place, author_link, listing, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, place, who.link, JSON.stringify(l), hold ? 'held' : 'live', at, at);
+    if (hold) this.deps.notify(l.title, en('A shared item waits for your safety review. Get more → Shared by friends shows it.'), place.startsWith('c:') ? place.slice(2) : '');
     audit({ action: cur ? 'market.update' : 'market.publish', who: who.link ? `link:${who.name}`.slice(0, 80) : undefined, role: who.link ? 'system' : 'owner', outcome: 'ok', target: place.slice(0, 80), content: `${l.kind} ${l.title} ${l.version}` });
     if (cur) this.#tellSubscribers(l);
     return this.#view(this.#row(id)!, who.link);
@@ -387,6 +391,9 @@ export class Market {
     const text = plainRedactor.redact(clip(why, MARKET.whyChars));
     if (!text) throw new MarketError(400, en('Say what is wrong with it.'));
     this.#db.prepare('INSERT INTO mk_reports (id, listing, place, who, why, at) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), id, place, clip(who.name, 80), text, this.#iso());
+    // T212 P3: reported by enough different people: hidden until the keeper reviews it.
+    const people = (this.#db.prepare('SELECT COUNT(DISTINCT who) AS n FROM mk_reports WHERE listing = ?').get(id) as { n: number }).n;
+    if (people >= HOLD_AFTER_REPORTS) this.#db.prepare("UPDATE mk_listings SET status = 'held', updated_at = ? WHERE id = ?").run(this.#iso(), id);
     const title = (JSON.parse(String(row.listing)) as Listing).title;
     const chat = place.startsWith('c:') ? place.slice(2) : (this.#m.chats().find((c) => c.linkId === place.slice(2))?.id ?? '');
     this.deps.notify(title, en('A shared item was reported to you. Get more → Shared by friends shows it.'), chat);
@@ -507,6 +514,9 @@ export class Market {
     // The sender checks first with its own tools: a secret never leaves this server.
     const c = checkListing({ ...draft, hash: hashListing(draft) }, { tools: this.deps.tools().names, hard: this.deps.tools().hard });
     if (!c.ok) throw new MarketError(400, c.problems[0]!);
+    // T212 P3: what the safety review would block on the other side is not sent at all.
+    const high = safetyReview({ ...draft, hash: hashListing(draft) }).findings.find((f) => f.severity === 'high');
+    if (high) throw new MarketError(400, enf('The safety review blocked it: {why}', { why: fill(high.t, high.p) }));
     if (place.startsWith('f:')) return this.keep(place, me, { ...draft, hash: '' });
     if (w.local) return this.keep(w.local, me, { ...draft, hash: '' });
     this.#remoteOk();
@@ -530,17 +540,25 @@ export class Market {
     return { id: x.id, kind: x.kind, title: x.title, description: x.description, version: x.version, author: x.author, permissions: x.permissions, payload: x.payload ?? {}, hash: x.hash, at: x.at };
   }
   /** What installing would do, and this server's own checks (nothing changes). */
-  async review(place: string, id: string): Promise<{ listing: ListingView; check: CheckResult }> {
+  async review(place: string, id: string): Promise<{ listing: ListingView; check: CheckResult; safety: SafetyReview }> {
     const { l } = await this.#fetch(place, clip(id, 64));
-    return { listing: l as unknown as ListingView, check: checkListing(this.#bare(l), this.#env()) };
+    const v = l as unknown as ListingView;
+    // T212 P3: and the safety review (src/market-review.ts).
+    return { listing: v, check: checkListing(this.#bare(l), this.#env()), safety: safetyReview(this.#bare(l), this.#env(), v.rating ? { rating: v.rating } : {}) };
   }
   /** Installs exactly the reviewed content (its hash), after checking it again here. */
-  async install(place: string, id: string, hash: unknown): Promise<{ installed?: { kind: Kind; ref: string; title: string }; open?: string }> {
+  async install(place: string, id: string, hash: unknown, ack?: unknown): Promise<{ installed?: { kind: Kind; ref: string; title: string }; open?: string }> {
     const { l: got, via } = await this.#fetch(place, clip(id, 64));
     const l = this.#bare(got);
     const c = checkListing(l, this.#env());
     if (!c.ok) throw new MarketError(400, c.problems[0]!);
     if (l.hash !== String(hash ?? '')) throw new MarketError(409, en('It changed since you looked. Review it again.'));
+    // T212 P3: the safety review: blocked never installs; a caution only after he read it.
+    const rating = (got as ListingView).rating;
+    const safety = safetyReview(l, this.#env(), rating ? { rating } : {});
+    const high = safety.findings.find((f) => f.severity === 'high');
+    if (high) throw new MarketError(400, enf('The safety review blocked it: {why}', { why: fill(high.t, high.p) }));
+    if (safety.verdict === 'caution' && ack !== true) throw new MarketError(409, en('Read the safety review first, then tick that you read it.'));
     if (l.kind === 'addon') return { open: String(l.payload.storeId) };
     const prev = this.#db.prepare('SELECT * FROM mk_installs WHERE via = ? AND listing = ?').get(via, l.id) as Row | undefined;
     const ref = prev?.ref ? String(prev.ref) : undefined;
@@ -582,6 +600,22 @@ export class Market {
   /** Reports on shelves this server keeps (its communities and friend shelves). */
   reports(): { id: string; place: string; listing: string; title: string; who: string; why: string; at: string }[] {
     return (this.#db.prepare("SELECT r.*, l.listing AS body FROM mk_reports r JOIN mk_listings l ON l.id = r.listing WHERE l.status = 'live' ORDER BY r.at DESC LIMIT 50").all() as Row[]).map((r) => ({ id: String(r.id), place: String(r.place), listing: String(r.listing), title: (JSON.parse(String(r.body)) as Listing).title, who: String(r.who), why: String(r.why), at: String(r.at) }));
+  }
+  /** T212 P3: the keeper's listings waiting for review (a member's item with warnings, or reported by several people). */
+  held(): { place: string; listing: ListingView; safety: SafetyReview; reports: { who: string; why: string; at: string }[] }[] {
+    return (this.#db.prepare("SELECT * FROM mk_listings WHERE status = 'held' ORDER BY updated_at DESC LIMIT 50").all() as Row[]).map((row) => {
+      const view = this.#view(row, '', true);
+      const reports = (this.#db.prepare('SELECT who, why, at FROM mk_reports WHERE listing = ? ORDER BY at DESC LIMIT 10').all(view.id) as Row[]).map((r) => ({ who: String(r.who), why: String(r.why), at: String(r.at) }));
+      return { place: String(row.place), listing: view, safety: safetyReview(this.#bare(view), {}, { rating: view.rating, reports: reports.length }), reports };
+    });
+  }
+  /** T212 P3: the keeper's decision on a held listing: back on the shelf (reports cleared), or removed. */
+  decideHeld(id: string, ok: boolean): void {
+    const row = this.#row(clip(id, 64));
+    if (!row || row.status !== 'held') throw new MarketError(404, en('That listing is gone.'));
+    this.#db.prepare('UPDATE mk_listings SET status = ?, updated_at = ? WHERE id = ?').run(ok ? 'live' : 'removed', this.#iso(), String(row.id));
+    if (ok) this.#db.prepare('DELETE FROM mk_reports WHERE listing = ?').run(String(row.id));
+    audit({ action: ok ? 'market.approve' : 'market.remove', role: 'owner', outcome: 'ok', target: String(row.id) });
   }
   dismissReport(id: string): void {
     this.#db.prepare('DELETE FROM mk_reports WHERE id = ?').run(clip(id, 64));

@@ -262,7 +262,7 @@ export class PushService {
   who?: () => Identity;
 
   /** T119: each note also goes to her own push-only channels (main.ts: ntfy, routed by the chat's companion). */
-  onNote?: (title: string, text: string, conversationId: string) => void;
+  onNote?: (title: string, text: string, conversationId: string, act?: ActItem) => void;
 
   /**
    * T207 C (item 26): do not disturb (set by main.ts, src/day-flow/dnd.ts). 'hold': kept for the summary
@@ -283,7 +283,7 @@ export class PushService {
     const held = this.#holdFor('note', title, text, conversationId, tag);
     if (held === 'hold') return;
     try {
-      this.onNote?.(title, text, conversationId);
+      this.onNote?.(title, text, conversationId, act);
     } catch {
       /* a push-only channel never stops the notification */
     }

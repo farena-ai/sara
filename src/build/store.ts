@@ -65,13 +65,13 @@ export function json<T>(v: unknown, d: T): T {
 
 export const clip = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
-/** How cards of a project are built: by her alone, or by three roles (architect, builder, reviewer). */
-export type BuildMode = 'solo' | 'roles';
-export const BUILD_MODES: readonly BuildMode[] = ['solo', 'roles'];
+/** How cards of a project are built: by her alone, by three roles (architect, builder, reviewer) or, T212 C16, by a crew of four (planner, coder, tester, reviewer) each in its own worktree. */
+export type BuildMode = 'solo' | 'roles' | 'crew';
+export const BUILD_MODES: readonly BuildMode[] = ['solo', 'roles', 'crew'];
 
 export function buildMode(app: Pick<AppContext, 'store'>, projectId: number): BuildMode {
   const r = buildDb(app).prepare('SELECT mode FROM build_prefs WHERE project_id = ?').get(projectId) as Row | undefined;
-  return r?.mode === 'roles' ? 'roles' : 'solo';
+  return r?.mode === 'roles' || r?.mode === 'crew' ? r.mode : 'solo';
 }
 
 export function setBuildMode(app: Pick<AppContext, 'store'>, projectId: number, mode: unknown): BuildMode {

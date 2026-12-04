@@ -96,7 +96,7 @@ async function importNow(mapping) {
     pending = null;
     $('#mn-file').value = '';
     $('#mn-file').dispatchEvent(new Event('change'));
-    say(t('{file}: {added} new, {dup} already here.', { file: r.file, added: r.added, dup: r.duplicates }));
+    say(t('{file}: {added} new, {dup} already here.', { file: r.file, added: r.added, dup: r.duplicates }) + (r.fromPdf ? ` ${t('Read from a PDF statement: check the dates and amounts.')}` : ''));
     await loadMoney();
   } catch (err) {
     say(err.message);
@@ -240,8 +240,8 @@ function renderBills() {
   const ul = el('ul', 'mn-list');
   for (const b of data.due.bills) {
     const li = el('li', 'mn-item');
-    const when = b.days < 0 ? t('was due {day}', { day: dayText(b.due) }) : b.days === 0 ? t('due today') : t('due {day} (in {n} days)', { day: dayText(b.due), n: b.days });
-    li.append(el('strong', '', b.name), el('span', `small ${b.days <= 3 && !b.paid ? 'mn-over-t' : 'muted'}`, [b.amountCents === null ? '' : cur(b.amountCents), when, b.autopay ? t('autopay') : '', b.reminder ? t('reminder {n} days before', { n: b.leadDays }) : ''].filter(Boolean).join(' · ')));
+    const when = b.days < 0 ? t('was due {day}', { day: dayText(b.due) }) : b.days === 0 ? t('due today') : b.days === 1 ? t('due {day} (in 1 day)', { day: dayText(b.due) }) : t('due {day} (in {n} days)', { day: dayText(b.due), n: b.days });
+    li.append(el('strong', '', b.name), el('span', `small ${b.days <= 3 && !b.paid ? 'mn-over-t' : 'muted'}`, [b.amountCents === null ? '' : cur(b.amountCents), when, b.autopay ? t('autopay') : '', b.reminder ? (b.leadDays === 1 ? t('reminder 1 day before') : t('reminder {n} days before', { n: b.leadDays })) : ''].filter(Boolean).join(' · ')));
     const acts = el('span', 'mn-acts');
     acts.append(btn(t('Handle it'), 'small', () => void handleIt('bill', b.id)), btn(t('Mark paid'), 'ghost small', () => void call(`/money/bills/${b.id}/paid`, 'POST', {}, t('Marked paid.'))), btn(t('Stop tracking'), 'ghost small', () => void call(`/money/bills/${b.id}`, 'DELETE')));
     li.append(acts);

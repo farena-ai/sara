@@ -256,7 +256,7 @@ export async function loadInboxHelper() {
     $('#ih-status').textContent = t('Reading new email…');
     try {
       const r = await ctx.api('/inbox/scan', { method: 'POST', body: {} });
-      $('#ih-status').textContent = t('Read {n} new emails; {c} new suggestions.', { n: r.read, c: r.created });
+      $('#ih-status').textContent = t('Read {n}; {c}.', { n: r.read === 1 ? t('1 new email') : t('{n} new emails', { n: r.read }), c: r.created === 1 ? t('1 new suggestion') : t('{n} new suggestions', { n: r.created }) });
     } catch (e) {
       $('#ih-status').textContent = e.message;
     }

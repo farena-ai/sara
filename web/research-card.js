@@ -131,8 +131,8 @@ export function budgetBits(run, limits, onChange) {
     return row;
   };
   box.append(
-    make(t('Pages at most'), t('How many pages she may read in this run. Raise it while she works to let her read more.'), limits.budgetPages ?? [4, 8, 12, 20, 30, 40], run.budget.pages, 'pages', (n) => t('up to {n} pages', { n })),
-    make(t('Time at most'), t('When the time is up she writes the report with what she has, marked partial.'), limits.budgetMinutes ?? [5, 10, 20, 40, 60], run.budget.minutes, 'minutes', (n) => t('{n} minutes', { n })),
+    make(t('Pages at most'), t('How many pages she may read in this run. Raise it while she works to let her read more.'), limits.budgetPages ?? [4, 8, 12, 20, 30, 40], run.budget.pages, 'pages', (n) => (n === 1 ? t('up to 1 page') : t('up to {n} pages', { n }))),
+    make(t('Time at most'), t('When the time is up she writes the report with what she has, marked partial.'), limits.budgetMinutes ?? [5, 10, 20, 40, 60], run.budget.minutes, 'minutes', (n) => (n === 1 ? t('1 minute') : t('{n} minutes', { n }))),
   );
   return box;
 }

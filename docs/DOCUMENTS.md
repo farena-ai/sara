@@ -212,3 +212,19 @@ buttons set `/V` and each widget's `/AS`; choices must be one of `/Opt` unless a
 show the AcroForm values. Encrypted files (`/Encrypt`), XFA-only forms, flat PDFs and damaged
 cross-reference tables are refused. The copy is parsed again and each field's `/V` (and `/AS`) is
 checked before the report. `readDocument` adds a "form fields" part (`formFieldsText`) for fillable PDFs.
+
+## Send for signature (T212 W8)
+
+- For a PDF in the Library (for example the signing PDF the doc studio makes), the document panel has
+  **Send for signature**: signers (party, name, email), a short message, and how: **email** from his
+  mailbox (the PDF attached) or his own **DocuSeal** (self-hosted or his account; address plus API key,
+  the key in the vault).
+- Preparing a handoff sends nothing. **Send for signature** shows an approval card in the
+  **Documents** conversation; only after Allow does the mail go out or the PDF go to DocuSeal
+  (`POST {url}/api/submissions/pdf`), whose signing links are kept on the handoff. Deny puts it back to
+  ready. She never signs for anyone.
+- In chat: `esign_handoff` (auto: prepare or list) and `esign_send` (ask; it refuses with the reason when
+  there is no mailbox or DocuSeal, or when it was already sent).
+- Code: `src/documents/esign.ts` (tables `esign_handoffs`, `esign_kv`; test seam `esignDeps.fetch`),
+  routes in `src/routes/doc-studio.ts` (`/api/doc-studio/esign…`, `/api/doc-studio/:id/esign`), web
+  `web/esign.js`. Tests: `test/t212j-esign.test.ts`.

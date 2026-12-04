@@ -1,0 +1,4 @@
+{
+  "lastMac": "3.79.0",
+  "why": "3.80.0 shipped without a Mac app (the Mac build machine could not be reached; owner approved). Releases go out without the Mac app until the owner says to fix it. Delete this file in the first release that has a Mac build again."
+}

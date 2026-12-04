@@ -1,0 +1,86 @@
+/* T212 K: Runs and approvals (web/runhub.js), the store's safety review and stars (web/market.js),
+   project lessons (web/project-lessons.js), When the internet drops and My tests (web/platform-plus.js).
+   Phone first: everything wraps, buttons are easy to tap, nothing scrolls sideways. */
+
+/* ---- Runs and approvals ---- */
+#runs .settings-body { max-width: 760px; }
+.rh-tabs { display: flex; gap: var(--s-1); flex-wrap: wrap; margin: var(--s-2) 0; }
+.rh-tab[aria-selected="true"] { background: var(--surface-2); border-color: var(--accent, var(--border)); font-weight: 600; }
+#runs .rh-tab.ghost[aria-selected="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.rh-panel { min-width: 0; }
+.rh-card { border: 1px solid var(--border); border-radius: 12px; padding: var(--s-25) var(--s-3); margin: var(--s-2) 0; background: var(--surface-2); overflow-wrap: anywhere; }
+.rh-card-title { display: block; }
+.rh-acts { display: flex; gap: var(--s-15); flex-wrap: wrap; margin-top: var(--s-2); }
+.rh-acts button { min-height: 40px; }
+.rh-ok { background: var(--accent-solid, var(--accent)); color: var(--on-btn, var(--on-accent)); }
+.rh-row { display: flex; gap: var(--s-15); flex-wrap: wrap; align-items: center; padding: var(--s-1) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.rh-row details { flex-basis: 100%; }
+.rh-pill { font-size: 0.8rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.rh-label { font-family: var(--font-mono); font-size: 0.85rem; min-width: 0; }
+.rh-tail { max-height: 12em; overflow: auto; font-size: 0.8rem; white-space: pre-wrap; }
+.rh-failed .rh-pill, .rh-step-failed { color: var(--danger); }
+.rh-done .rh-pill, .rh-step-ok { color: var(--success); }
+.rh-step-now { font-weight: 600; }
+.rh-steps { margin: var(--s-1) 0; padding-left: 1.4em; font-size: 0.9rem; }
+.rh-new, .rh-limits { margin: var(--s-3) 0; }
+.rh-new summary, .rh-limits summary { cursor: pointer; font-weight: 600; }
+.rh-new label, .rh-limits label { display: flex; gap: var(--s-1); flex-wrap: wrap; align-items: center; margin: var(--s-15) 0; }
+.rh-new textarea, .rh-new input:not([type]), .rh-new input[maxlength] { width: 100%; max-width: 520px; }
+.rh-limits input[type=number] { width: 7em; }
+.rh-report { padding-left: 1.2em; }
+.rh-report li { margin: var(--s-1) 0; }
+
+/* ---- the store: safety review, stars, held items ---- */
+.mk-safety { border-left: 3px solid var(--success); padding: var(--s-1) var(--s-2); margin: var(--s-2) 0; }
+.mk-safety-caution { border-left-color: var(--warn); }
+.mk-safety-blocked { border-left-color: var(--danger); }
+.mk-findings { margin: var(--s-1) 0; padding-left: 1.2em; }
+.mk-sev { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em; font-weight: 600; }
+.mk-sev-high .mk-sev { color: var(--danger); }
+.mk-sev-medium .mk-sev { color: var(--warn); }
+.mk-ack { display: flex; gap: var(--s-1); align-items: center; margin: var(--s-15) 0; }
+.mk-stars { display: flex; gap: var(--s-05); margin: var(--s-15) 0; }
+.mk-star, .ot-star { font-size: 1.4rem; line-height: 1; min-width: 40px; min-height: 40px; padding: 0; }
+.mk-comment-in { width: 100%; max-width: 420px; }
+.mk-held-row { flex-wrap: wrap; }
+
+/* ---- project lessons (the project card) ---- */
+.pj-lessons { margin: var(--s-2) 0; }
+.pj-lessons summary { cursor: pointer; font-weight: 600; }
+.pj-lessons-list { list-style: none; padding: 0; margin: var(--s-15) 0; }
+.pj-lesson { display: flex; gap: var(--s-15); flex-wrap: wrap; align-items: baseline; padding: var(--s-1) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.pj-lesson-words { flex: 1 1 240px; min-width: 0; }
+.pj-mistake .pj-lesson-words::before { content: "⚠ "; color: var(--warn); }
+
+/* ---- When the internet drops ---- */
+.off-line.bad { color: var(--danger); }
+.off-set label { display: flex; gap: var(--s-1); flex-wrap: wrap; align-items: center; margin: var(--s-15) 0; }
+#off-model { flex: 1 1 180px; min-width: 0; max-width: 320px; }
+
+/* ---- My tests ---- */
+.jobs-subs { display: flex; gap: var(--s-1); align-items: center; margin: var(--s-15) 0; }
+.ot-set { border: 1px solid var(--border); border-radius: 12px; padding: var(--s-2) var(--s-3); margin: var(--s-2) 0; }
+.ot-set summary { cursor: pointer; }
+.ot-items { padding-left: 1.2em; }
+.ot-item { display: flex; gap: var(--s-15); flex-wrap: wrap; align-items: baseline; margin: var(--s-1) 0; overflow-wrap: anywhere; }
+.ot-prompt { flex: 1 1 240px; min-width: 0; }
+.ot-add, .ot-runform { display: flex; gap: var(--s-1); flex-wrap: wrap; align-items: center; margin: var(--s-2) 0; }
+.ot-add textarea { flex-basis: 100%; }
+.ot-add input { flex: 1 1 160px; min-width: 0; }
+.ot-add .ot-num { flex: 0 1 8em; }
+.ot-runform > strong { flex-basis: 100%; }
+.ot-model, .ot-judge { display: flex; gap: var(--s-1); flex-wrap: wrap; align-items: center; flex-basis: 100%; }
+.ot-model-name { flex: 1 1 160px; min-width: 0; max-width: 280px; }
+.ot-runs { padding-left: 1.2em; }
+.ot-foot { display: flex; gap: var(--s-1); flex-wrap: wrap; margin-top: var(--s-2); }
+.ot-run { border: 1px solid var(--accent, var(--border)); border-radius: 12px; padding: var(--s-2) var(--s-3); margin: var(--s-3) 0; }
+.ot-prompt-sec { margin: var(--s-3) 0; }
+.ot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--s-2); }
+.ot-answer { border: 1px solid var(--line); border-radius: 10px; padding: var(--s-2); min-width: 0; overflow-wrap: anywhere; }
+.ot-text { white-space: pre-wrap; font-size: 0.9rem; max-height: 18em; overflow: auto; }
+.ot-pic { width: 100%; height: auto; border-radius: 8px; }
+.ot-pass { color: var(--success); }
+.ot-miss { color: var(--warn); }
+.ot-stars { display: flex; gap: 2px; }
+.ot-score-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.ot-score-table th, .ot-score-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }

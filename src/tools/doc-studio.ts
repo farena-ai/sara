@@ -12,6 +12,8 @@ import { detectPlaceholders, fillDocxPlaceholders, fillText } from '../documents
 import { docxToMarkdown, makeSignPdf, signersOf } from '../documents/sign.ts';
 import { LIMITS, MIME, type DocSpec } from '../documents/spec.ts';
 import { docTemplates, docText, pastClauses, quoteIn } from '../documents/templates.ts';
+import { docuseal, EsignError, handoff, handoffs, markAsked, prepareHandoff, sendCheck, sendHandoff, sendSummary } from '../documents/esign.ts';
+import { mailReady } from '../work/common.ts';
 import { addClauses, changesOf, listRevisions, resolveAll, reviseDocx } from '../documents/tracked.ts';
 import type { LibraryDoc } from '../library/store.ts';
 import { minorSexualMatch } from '../safety.ts';
@@ -21,7 +23,7 @@ import { shareMade } from './make-document.ts';
 import { humanSize } from './send-file.ts';
 import { ToolError, type Tool, type ToolContext } from './types.ts';
 
-export const DOC_STUDIO_TOOLS = ['doc_from_template', 'doc_revise', 'doc_checklist', 'doc_to_sign'] as const;
+export const DOC_STUDIO_TOOLS = ['doc_from_template', 'doc_revise', 'doc_checklist', 'doc_to_sign', 'esign_handoff', 'esign_send'] as const;
 
 interface Env {
   app: AppContext;
@@ -277,7 +279,77 @@ export function createDocStudioTools(getApp: () => AppContext): Tool[] {
       return `${r.ready ? 'Ready to sign' : 'Not ready to sign (a draft PDF, as asked)'}: “${doc.name}” → PDF, ${r.pages} ${r.pages === 1 ? 'page' : 'pages'}, signers: ${signers.map((s) => s.party).join(', ')}.\n${checks}\n${saved} Each signer signs in the signature field and types the date; any PDF reader that signs forms works.`;
     },
   };
-  return [fromTemplate, revise, checklist, toSign];
+  // T212 W8: the e-sign handoff. Preparing is hers; sending asks him on the card.
+  const esignWrap = async (f: () => Promise<string> | string): Promise<string> => {
+    try {
+      return await f();
+    } catch (err) {
+      if (err instanceof EsignError) throw new ToolError(err.message);
+      throw err;
+    }
+  };
+  const esignHandoff: Tool = {
+    spec: {
+      name: 'esign_handoff',
+      description: 'Get a signing PDF (made by doc_to_sign) ready to go out for signature: who signs (party, name, email each), a short message, and how (email from their mailbox with the PDF attached, or their own DocuSeal if connected). action prepare makes it (nothing is sent); list shows the handoffs and their status. Sending is esign_send, after their OK.',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['prepare', 'list'] },
+          document: { type: 'string', description: 'The signing PDF: its Library number or name.' },
+          signers: { type: 'array', items: { type: 'object' }, description: '[{"party", "name", "email"}]' },
+          message: { type: 'string' },
+          via: { type: 'string', enum: ['email', 'docuseal'] },
+        },
+        required: ['action'],
+      },
+    },
+    defaultPermission: 'auto',
+    changes: true,
+    summarize: (a) => (a.action === 'prepare' ? `Get ${String(a.document ?? 'a PDF').slice(0, 60)} ready for signature` : 'Signing handoffs'),
+    run: (args, ctx) =>
+      esignWrap(() => {
+        const e = envOf(getApp, ctx);
+        if (args.action === 'prepare') {
+          const doc = pick(e, String(args.document ?? ''));
+          const h = prepareHandoff(e.app, doc.id, args);
+          return `Ready to send for signature (handoff #${h.id}, nothing sent yet): “${h.title}” to ${h.signers.map((s) => `${s.name} <${s.email}>`).join(', ')} by ${h.via === 'email' ? 'email with the PDF attached' : 'DocuSeal'}.${h.via === 'email' && !mailReady(e.app) ? ' No mailbox is connected yet, so it can not be sent by email until one is.' : ''} Ask whether to send it; then esign_send with id ${h.id}.`;
+        }
+        const list = handoffs(e.app);
+        const ds = docuseal(e.app);
+        return `${list.length ? list.map((h) => `- #${h.id} “${h.title}” to ${h.signers.map((s) => s.email).join(', ')} by ${h.via}: ${h.status}${h.error ? ` (${h.error})` : ''}`).join('\n') : 'No signing handoffs yet.'}
+DocuSeal: ${ds.connected ? `connected (${ds.url})` : 'not connected'}.`;
+      }),
+  };
+  const esignSend: Tool = {
+    spec: { name: 'esign_send', description: 'Send one prepared signing handoff (its id) for signature, after their OK on the card. Only when they clearly asked to send it.', parameters: { type: 'object', properties: { id: { type: 'number' } }, required: ['id'] } },
+    defaultPermission: 'ask',
+    summarize: (a) => {
+      try {
+        return sendSummary(handoff(getApp(), Number(a.id)));
+      } catch {
+        return `SEND signing handoff #${String(a.id ?? '')}`;
+      }
+    },
+    async prepare(args) {
+      try {
+        sendCheck(getApp(), Number(args.id));
+        return {};
+      } catch (err) {
+        if (err instanceof EsignError) return { refuse: err.message };
+        throw err;
+      }
+    },
+    run: (args, ctx) =>
+      esignWrap(async () => {
+        const app = getApp();
+        const id = Number(args.id);
+        sendCheck(app, id);
+        markAsked(app, id, true);
+        return await sendHandoff(app, id, ctx.conversationId);
+      }),
+  };
+  return [fromTemplate, revise, checklist, toSign, esignHandoff, esignSend];
 }
 
 export type { ToolContext };

@@ -46,11 +46,13 @@ export function shippingConversation(app: AppContext, ws: string) {
 }
 
 export interface ShipNoticeMeta {
-  kind: 'ci' | 'uptime' | 'log' | 'packages' | 'update' | 'release' | 'publish' | 'deploy' | 'rollback' | 'recovered';
+  kind: 'ci' | 'uptime' | 'log' | 'packages' | 'update' | 'release' | 'publish' | 'deploy' | 'rollback' | 'recovered' | /* T212 B */ 'prwatch' | 'scan';
   workspace: string | null;
   runId?: number;
   /** "Ask her to fix it" / "Start a fix" on the card. */
   fix?: boolean;
+  /** T212 B: "Re-run failed jobs" on the card (after the owner's OK). */
+  rerun?: boolean;
   lines?: string[];
 }
 

@@ -4,6 +4,7 @@
 // The flight status source is off until the person picks one (AirLabs needs their own free key).
 import { t } from './naming.js';
 import { emptyState } from './tidy.js';
+import { showPlans } from './trip-plan.js';
 
 /** @type {{ api: (path: string, o?: object) => Promise<any>, el: (tag: string, cls?: string, text?: string) => HTMLElement } | null} */
 let ctx = null;
@@ -75,6 +76,7 @@ function spot(node) {
 export async function openTrips(id, booking) {
   await loadTrips();
   if (!$('#trips').open) $('#trips').showModal();
+  void showPlans();
   if (id) spot($(`#tp-list [data-booking="${Number(booking)}"]`) ?? $(`#tp-list [data-trip="${Number(id)}"]`));
 }
 
@@ -157,7 +159,7 @@ function card(trip) {
   const flights = trip.bookings.some((b) => b.kind === 'flight');
   actions.append(btn(t('Rename'), 'ghost small', () => renameTrip(trip, head)));
   actions.append(btn(t('Add to calendar'), 'ghost small', () => void act(trip.id, 'calendar', (r) => r.text)));
-  actions.append(btn(trip.packing ? t('Packing list made') : t('Packing list'), 'ghost small', () => void act(trip.id, 'packing', (r) => t('Packing list “{name}”: {n} things, on your shared lists in the Planner.', { name: r.packing.name, n: r.packing.items.length }))));
+  actions.append(btn(trip.packing ? t('Packing list made') : t('Packing list'), 'ghost small', () => void act(trip.id, 'packing', (r) => (r.packing.items.length === 1 ? t('Packing list “{name}”: 1 thing, on your shared lists in the Planner.', { name: r.packing.name }) : t('Packing list “{name}”: {n} things, on your shared lists in the Planner.', { name: r.packing.name, n: r.packing.items.length })))));
   if (flights) actions.append(btn(t('Check flights now'), 'ghost small', () => void act(trip.id, 'check', () => (data?.settings?.provider === 'off' ? t('Flight status is off. Pick a source below.') : t('Checked.')))));
   actions.append(
     btn(t('Forget this trip'), 'ghost small', async () => {
@@ -171,7 +173,7 @@ function card(trip) {
     }),
   );
   c.append(head, ol);
-  if (trip.packing) c.append(el('p', 'muted small tp-pack', t('Packing list “{name}”: {n} things, on your shared lists in the Planner.', { name: trip.packing.name, n: trip.packing.items.length })));
+  if (trip.packing) c.append(el('p', 'muted small tp-pack', trip.packing.items.length === 1 ? t('Packing list “{name}”: 1 thing, on your shared lists in the Planner.', { name: trip.packing.name }) : t('Packing list “{name}”: {n} things, on your shared lists in the Planner.', { name: trip.packing.name, n: trip.packing.items.length })));
   c.append(actions);
   return c;
 }

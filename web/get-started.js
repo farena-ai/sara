@@ -272,7 +272,7 @@ export async function paintSettingsCard() {
   const open = button(w.open, 'ghost small', () => openGuide());
   open.id = 'gs-open';
   host.replaceChildren(el('p', 'small', ''), head, packPicker('settings'));
-  host.firstChild.append(open, ' ', el('span', 'muted', t('{done} of {total} steps done', { done: data.guide.done, total: data.guide.total })));
+  host.firstChild.append(open, ' ', el('span', 'muted', data.guide.total === 1 ? t('{done} of 1 step done', { done: data.guide.done }) : t('{done} of {total} steps done', { done: data.guide.done, total: data.guide.total })));
 }
 
 // ---------------------------------------------------------------- Today

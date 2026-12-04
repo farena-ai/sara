@@ -342,9 +342,9 @@ export async function loadBriefSummary(p) {
       out.push(line);
     }
   }
-  const bits = [t('{n} of {all} parts filled in', { n: s.filled, all: s.fields })];
-  if (s.openQuestions) bits.push(t('{n} open questions', { n: s.openQuestions }));
-  if (s.unconfirmedAssumptions) bits.push(t('{n} assumptions to confirm', { n: s.unconfirmedAssumptions }));
+  const bits = [s.fields === 1 ? t('{n} of 1 part filled in', { n: s.filled }) : t('{n} of {all} parts filled in', { n: s.filled, all: s.fields })];
+  if (s.openQuestions) bits.push(s.openQuestions === 1 ? t('1 open question') : t('{n} open questions', { n: s.openQuestions }));
+  if (s.unconfirmedAssumptions) bits.push(s.unconfirmedAssumptions === 1 ? t('1 assumption to confirm') : t('{n} assumptions to confirm', { n: s.unconfirmedAssumptions }));
   out.push(node('p', 'muted small', bits.join(' · ')));
   const acts = node('div', 'pe-acts');
   acts.append(button(b.version ? t('Open the plan') : t('Shape it'), 'ghost small', () => void showProjectCard(b.version ? '#pp-brief' : '#phm-intent', 'plan')));

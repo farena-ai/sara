@@ -224,13 +224,15 @@ export function satisfies(version: string, range: string): boolean {
 
 /**
  * Checks Sara's own version against an add-on's or store item's `sara` range. Sara 3.0 changed the
- * look, not the add-on interface, so a range capped at "<3.0.0" (how 2.x add-ons were written)
- * also accepts 3.x. Floors and any other cap are kept as written.
+ * look and Noetrel 4.0 added features; neither changed the add-on interface, so a range capped at
+ * a major version boundary from 3 up to the running major ("<3.0.0", how 2.x add-ons were written,
+ * or "<4") also accepts the running version. Floors and any other cap are kept as written.
  */
 export function saraSatisfies(version: string, range: string): boolean {
   if (satisfies(version, range)) return true;
-  if (parseSemver(version)?.[0] !== 3) return false;
-  const widened = String(range ?? '').replace(/<\s*v?3(?:\.0(?:\.0)?)?(?=\s|\||$)/g, '<4.0.0');
+  const major = parseSemver(version)?.[0];
+  if (major === undefined || major < 3) return false;
+  const widened = String(range ?? '').replace(/<\s*v?(\d+)(?:\.0(?:\.0)?)?(?=\s|\||$)/g, (m, n: string) => (Number(n) >= 3 && Number(n) <= major ? `<${major + 1}.0.0` : m));
   return widened !== range && satisfies(version, widened);
 }
 

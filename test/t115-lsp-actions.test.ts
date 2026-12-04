@@ -217,7 +217,7 @@ test('Doctor: one quiet line saying which language servers were found', async ()
     const none = await runDoctor({ dataDir: dir, settings: app.settings, vault: app.vault, providerTimeoutS: 1, lspServers: () => serversFound({ PATH: join(dir, 'nothing') }) });
     const l2 = none.find((c) => c.name === 'Language servers (optional)');
     assert.equal(l2?.status, 'ok', 'optional: never a warning');
-    assert.match(l2?.detail ?? '', /^none on PATH; .*clangd, jdtls, csharp-ls, intelephense, solargraph, lua-language-server\)$/);
+    assert.match(l2?.detail ?? '', /^none on PATH; .*clangd, jdtls, csharp-ls, intelephense, solargraph, lua-language-server, kotlin-language-server\)$/);
   } finally {
     app.store.close();
   }

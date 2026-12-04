@@ -136,7 +136,7 @@ function renderMeters() {
   tk.querySelector('.ag-fill').dataset.level = String(d.budgetTokens ? Math.min(10, Math.round((d.tokens / d.budgetTokens) * 10)) : 10);
   box.replaceChildren(m, tk);
   const line = $('#ag-usage-line');
-  if (line) line.textContent = t('{a} of {b} messages today · {c} of {d} tokens', { a: d.messages, b: d.maxPerDay, c: kTokens(d.tokens), d: kTokens(d.budgetTokens) });
+  if (line) line.textContent = d.maxPerDay === 1 ? t('{a} of 1 message today · {c} of {d} tokens', { a: d.messages, c: kTokens(d.tokens), d: kTokens(d.budgetTokens) }) : t('{a} of {b} messages today · {c} of {d} tokens', { a: d.messages, b: d.maxPerDay, c: kTokens(d.tokens), d: kTokens(d.budgetTokens) });
 }
 
 function itemRow(x, { editable = true } = {}) {
@@ -322,7 +322,10 @@ function renderSettings() {
 function outText(id, v) {
   const n = Number(v);
   // Phase 114 (§3.4): the value in words people use, not a bare number.
-  if (id === 'ag-tokens') return `${t('about {n} short tasks', { n: Math.max(1, Math.round(n / 1000)) })} (${kTokens(n)})`;
+  if (id === 'ag-tokens') {
+    const tasks = Math.max(1, Math.round(n / 1000));
+    return `${tasks === 1 ? t('about 1 short task') : t('about {n} short tasks', { n: tasks })} (${kTokens(n)})`;
+  }
   if (id === 'ag-usd') return n ? t('${usd} a day', { usd: n.toFixed(2) }) : t('nothing on paid models');
   if (id === 'ag-max') return n === 0 ? t('never') : n === 1 ? t('once a day') : t('{n} times a day', { n });
   if (id === 'ag-gap') return n === 1 ? t('1 hour') : t('{n} hours', { n });
@@ -417,7 +420,7 @@ export function renderPlansTile(p, head) {
   if (!p) return;
   head(tile, t('Her plans'), p.proposals ? el('span', 'td-count td-needs', t('{n} need you', { n: p.proposals })) : null);
   const body = tile.querySelector('.td-body');
-  const out = [el('p', 'muted small td-ag-usage', t('{a} of {b} messages today · {c} of {d} tokens', { a: p.messages, b: p.maxPerDay, c: kTokens(p.tokens), d: kTokens(p.budgetTokens) }))];
+  const out = [el('p', 'muted small td-ag-usage', p.maxPerDay === 1 ? t('{a} of 1 message today · {c} of {d} tokens', { a: p.messages, c: kTokens(p.tokens), d: kTokens(p.budgetTokens) }) : t('{a} of {b} messages today · {c} of {d} tokens', { a: p.messages, b: p.maxPerDay, c: kTokens(p.tokens), d: kTokens(p.budgetTokens) }))];
   if (!p.on) out.push(el('p', 'muted small', t('Her plans are off. Planned items wait as paused.')));
   if (p.proposals) {
     const b = button('ghost today-item td-ag-item needs', '', () => void openHerPlans());

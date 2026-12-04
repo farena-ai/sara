@@ -62,8 +62,8 @@ function statusText(d) {
   const c = d.config;
   if (d.stage === 'off') return t('Off. Name someone you trust and pick what they get if you stop using {brand}.');
   if (d.request && d.stage === 'waiting') return t('{name} asked for emergency access. Their page opens on {date} unless you press I\'m here.', { name: c.name, date: day(d.opensAt) });
-  if (d.stage === 'reminding' || d.stage === 'waiting') return t('Counting down: you have not been here for {days} days. The page for {name} opens on {date}.', { days: d.idleDays, name: c.name, date: day(d.opensAt) });
-  if (d.stage === 'open') return t('The page for {name} is open until {date} (seen {n} times). Press I\'m here to close it.', { name: c.name, date: day(d.expiresAt), n: d.views });
+  if (d.stage === 'reminding' || d.stage === 'waiting') return d.idleDays === 1 ? t('Counting down: you have not been here for 1 day. The page for {name} opens on {date}.', { name: c.name, date: day(d.opensAt) }) : t('Counting down: you have not been here for {days} days. The page for {name} opens on {date}.', { days: d.idleDays, name: c.name, date: day(d.opensAt) });
+  if (d.stage === 'open') return d.views === 1 ? t('The page for {name} is open until {date} (seen once). Press I\'m here to close it.', { name: c.name, date: day(d.expiresAt) }) : t('The page for {name} is open until {date} (seen {n} times). Press I\'m here to close it.', { name: c.name, date: day(d.expiresAt), n: d.views });
   if (d.stage === 'closed') return t('The page for {name} closed on {date}. Press I\'m here to start again.', { name: c.name, date: day(d.expiresAt) });
   return t('On. If you don\'t sign in or chat for {days} days, {name} gets a page after reminders and a {wait}-day wait. Last here: {date}.', { days: c.days, name: c.name, wait: c.waitDays, date: day(d.lastActive) });
 }

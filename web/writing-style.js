@@ -23,9 +23,10 @@ function showCard(card) {
     p.textContent = t('No style card yet. Add samples of your own writing to make one.');
     return;
   }
-  const bits = [t('Sentences around {n} words', { n: Math.round(card.avgSentence) }), t('{tone} tone', { tone: FORMAL()[card.formality] ?? card.formality }), t('contractions {how}', { how: OFTEN()[card.contractions] ?? card.contractions })];
+  const avg = Math.round(card.avgSentence);
+  const bits = [avg === 1 ? t('Sentences around 1 word') : t('Sentences around {n} words', { n: avg }), t('{tone} tone', { tone: FORMAL()[card.formality] ?? card.formality }), t('contractions {how}', { how: OFTEN()[card.contractions] ?? card.contractions })];
   if (card.favorites?.length) bits.push(t('favorite words: {words}', { words: card.favorites.join(', ') }));
-  p.textContent = `${t('Your style card ({n} samples):', { n: card.samples })} ${bits.join(' · ')}`;
+  p.textContent = `${card.samples === 1 ? t('Your style card (1 sample):') : t('Your style card ({n} samples):', { n: card.samples })} ${bits.join(' · ')}`;
 }
 
 export async function loadWritingStyle() {

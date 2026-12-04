@@ -200,7 +200,7 @@ async function boot(preserveView = false) {
   if (previousScreen === 'management' && ((previousManagement === 'org' && self.organization?.role === 'orgadmin') || (previousManagement !== 'org' && role() === 'manager'))) await manage(previousManagement);
 }
 function renderAudience(people) {
-  text('audience', t('Shared workspace · {role} · {count} people', { role: roleName(role()), count: people.count }) + '\n' + people.members.map(p => `${p.name} · ${roleName(p.role)}`).join(' / '));
+  text('audience', (people.count === 1 ? t('Shared workspace · {role} · 1 person', { role: roleName(role()) }) : t('Shared workspace · {role} · {count} people', { role: roleName(role()), count: people.count })) + '\n' + people.members.map(p => `${p.name} · ${roleName(p.role)}`).join(' / '));
 }
 async function switchWorkspace(id, targetConversation = '') {
   saveDraft(); const version = ++epoch; selectionNonce++; mountedEditor = ''; stream?.close(); stream = undefined;
@@ -409,7 +409,7 @@ for (const kind of ['members', 'org', 'audit']) $(`tab-${kind}`).onclick = () =>
 $('draft').oninput = saveDraft; $('selected-documents').onchange = event => { let count = $('selected-documents').querySelectorAll('input:checked').length; if (count > 8) { event.target.checked = false; count--; notice(t('Choose up to 8 documents.')); } text('document-selection-count', t('Selected documents: {count}/8', { count })); saveDraft(); }; $('acknowledge').onchange = () => { acknowledgedAt = $('acknowledge').checked ? Date.now() : 0; clearTimeout(acknowledgementTimer); if (acknowledgedAt) acknowledgementTimer = setTimeout(updateComposer, 3 * 60 * 60 * 1000); updateComposer(); };
 $('composer').onsubmit = event => { event.preventDefault(); void run(() => send(), undefined, true); }; $('retry').onclick = () => run(checkOriginal, undefined, true);
 $('conversation-form').onsubmit = event => { event.preventDefault(); void run(async () => { const id = workspace; const result = await api(`/workspaces/${id}/conversations`, { title: $('conversation-title').value }); if (id === workspace) { $('conversation-title').value = ''; await switchWorkspace(id, result.id); } }); };
-$('file').onchange = () => { const file = $('file').files[0]; text('file-preview', file ? t('Ready to share: {name} · {bytes} bytes', { name: file.name, bytes: file.size }) : ''); };
+$('file').onchange = () => { const file = $('file').files[0]; text('file-preview', file ? (file.size === 1 ? t('Ready to share: {name} · 1 byte', { name: file.name }) : t('Ready to share: {name} · {bytes} bytes', { name: file.name, bytes: file.size })) : ''); };
 $('upload-form').onsubmit = event => { event.preventDefault(); void run(async () => {
   const id = workspace; const version = epoch; const file = $('file').files[0]; if (!file || !writable()) return;
   if (file.size > 32768 || !/\.(txt|md|markdown)$/i.test(file.name)) { notice(t('Choose a UTF-8 text or Markdown file no larger than 32 KiB.')); return; }

@@ -24,7 +24,7 @@ export function planWords(plan) {
   const minutes = Math.max(1, Math.round(Number(plan.minutes) || 1));
   const lines = [minutes <= 1 ? t('About {n} short calls to this model, about a minute.', { n: calls }) : t('About {n} short calls to this model, about {m} minutes.', { n: calls, m: minutes })];
   const paid = plan.billing === 'api';
-  if (paid) lines.push(t('This model is paid by use: the check-up makes about {n} calls on your key.', { n: calls }));
+  if (paid) lines.push(calls === 1 ? t('This model is paid by use: the check-up makes about 1 call on your key.') : t('This model is paid by use: the check-up makes about {n} calls on your key.', { n: calls }));
   else if (plan.billing === 'subscription') lines.push(t('Counts toward your plan, not paid per call.'));
   else if (plan.billing === 'local') lines.push(t('On your own hardware: nothing to pay.'));
   return { lines, paid };
@@ -34,7 +34,8 @@ export function planWords(plan) {
 export function progressWords(run) {
   if (!run) return '';
   const what = { tools: t('tools'), crisis: t('a hard talk'), memory: t('her notes about you'), consistency: t('staying herself') }[run.area] ?? '';
-  return t('Checking {what}: {done} of {of} calls.', { what, done: Number(run.done) || 0, of: Number(run.of) || 0 });
+  const total = Number(run.of) || 0;
+  return total === 1 ? t('Checking {what}: {done} of 1 call.', { what, done: Number(run.done) || 0 }) : t('Checking {what}: {done} of {of} calls.', { what, done: Number(run.done) || 0, of: total });
 }
 
 /** The report's lines, translated: weak spots first, then notes, then what it does well. */
@@ -47,7 +48,7 @@ export function reportLines(result) {
 export function resultHead(r) {
   const when = r?.at ? new Date(r.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
   if (r?.error) return t('{model} · {when} · could not be finished', { model: r.model, when });
-  const base = t('{model} · {when} · {n} of {of} checks passed', { model: r.model, when, n: r.passed ?? 0, of: r.of ?? 0 });
+  const base = (r.of ?? 0) === 1 ? t('{model} · {when} · {n} of 1 check passed', { model: r.model, when, n: r.passed ?? 0 }) : t('{model} · {when} · {n} of {of} checks passed', { model: r.model, when, n: r.passed ?? 0, of: r.of ?? 0 });
   return r.weak ? `${base} · ${t('has weak spots')}` : base;
 }
 

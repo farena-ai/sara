@@ -1,0 +1,64 @@
+/* T212 D (docs/IMAGE_STUDIO.md): the Image studio window (web/studio.js) and the brand kit and assets
+   cards on a project's Ship tab (web/studio-ship.js). Theme tokens only. */
+
+#images { width: min(1100px, 96vw); }
+#images .settings-body { max-width: none; }
+#is-status.error, .is-ship .error, .is-item .error, .is-job .error { color: var(--danger); }
+.is-ok { color: var(--success, var(--accent-text)); }
+
+.is-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s-2); margin: var(--s-2) 0; }
+.is-row { display: grid; gap: var(--s-1); align-content: start; }
+.is-row > span { font-size: 0.9em; color: var(--text-2); }
+.is-row input, .is-row select, .is-row textarea { width: 100%; }
+.is-wide { grid-column: 1 / -1; }
+.is-file { cursor: pointer; display: inline-flex; align-items: center; padding: var(--s-1) var(--s-2); border: 1px solid var(--line); border-radius: 8px; }
+.is-file:focus-within { outline: 2px solid var(--accent-solid); }
+
+.is-jobs { list-style: none; padding: 0; margin: var(--s-2) 0; display: grid; gap: var(--s-2); }
+.is-job { padding: var(--s-2); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1); display: grid; gap: var(--s-1); }
+.is-job p { margin: 0; }
+.is-job.is-failed { border-color: var(--danger); }
+.is-words { overflow-wrap: anywhere; }
+
+.is-row-pics { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.is-thumb { display: block; width: 100%; max-width: 220px; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--surface-2); }
+.is-row-pics .is-thumb { width: 96px; }
+.is-card { margin: 0; display: grid; gap: var(--s-1); align-content: start; }
+.is-row-pics .is-card { width: 220px; }
+.is-card p { margin: 0; }
+.is-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s-3); margin: var(--s-2) 0; }
+.is-hist { padding: var(--s-2); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1); }
+.is-hist .is-thumb { max-width: none; }
+.is-tick { display: inline-flex; align-items: center; gap: var(--s-1); }
+
+.is-compare { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); margin: var(--s-2) 0; padding: var(--s-2); border-radius: 12px; background: var(--surface-2); }
+.is-side { margin: 0; display: grid; gap: var(--s-1); }
+.is-side .is-thumb { max-width: none; aspect-ratio: auto; object-fit: contain; max-height: 60vh; }
+.is-side-close { grid-column: 1 / -1; justify-self: end; }
+@media (max-width: 640px) { .is-compare { grid-template-columns: 1fr; } }
+
+.is-list { display: grid; gap: var(--s-2); margin: var(--s-2) 0; }
+.is-item { padding: var(--s-2); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1); display: grid; gap: var(--s-1); }
+.is-item p { margin: 0; }
+.is-miss { margin: 0; padding-left: var(--s-4); }
+
+.is-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--s-1); max-height: 320px; overflow: auto; margin: var(--s-1) 0; }
+.is-pickone { padding: 2px; border: 2px solid transparent; border-radius: 10px; background: transparent; cursor: pointer; }
+.is-pickone .is-thumb { border-radius: 8px; }
+.is-pickone[aria-pressed="true"] { border-color: var(--accent-solid); background: var(--accent-soft); }
+.is-pickone:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 1px; }
+
+.is-consent { display: grid; gap: var(--s-1); margin: var(--s-2) 0; padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: 12px; }
+.is-consent label { display: flex; align-items: flex-start; justify-content: flex-start; gap: var(--s-1); text-align: left; }
+.is-consent input[type="checkbox"] { flex: none; width: auto; margin-top: 3px; }
+.is-consent label > span { flex: 0 1 auto; }
+
+/* The Ship tab cards. */
+.is-ship { display: grid; gap: var(--s-2); }
+.is-ship h3, .is-ship h4 { margin: 0; }
+.is-colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-2); }
+.is-colours input[type="color"] { width: 100%; min-height: 36px; padding: 0; }
+.is-ship .is-check, .is-check { display: inline-flex; flex-direction: row; align-items: center; gap: var(--s-1); width: auto; }
+.is-ship .is-check input[type="checkbox"], .is-tick input[type="checkbox"] { flex: none; width: auto; margin: 0; }
+.is-run summary { cursor: pointer; }
+.is-files { max-height: 200px; overflow: auto; margin: var(--s-1) 0; padding-left: var(--s-4); }

@@ -23,6 +23,7 @@ let timer = null;
 let lastLine = 0;
 let room = null;
 let notesShown = '';
+let canSend = true; // T212 W4: a mailbox can send the follow-ups (else a plain line, no Send)
 let prefs = { remind: true, cloud: false, speakers: true };
 const PART_SEC = 600;
 const REC_KEY = 'sara.meetingRec';
@@ -127,7 +128,8 @@ async function render() {
       host.replaceChildren(...(desktopRecorder() ? [desktopForm(r)] : []), roomForm(r), fileForm(r), past(r.meetings));
       return;
     }
-    const { meeting } = await api(`/meetings/${meetingId}`);
+    const { meeting, canSend: ready } = await api(`/meetings/${meetingId}`);
+    canSend = ready !== false;
     lastLine = 0;
     notesShown = '';
     host.replaceChildren(meetingView(meeting));
@@ -304,7 +306,7 @@ function filterLines(box, q) {
     if (ok) shown++;
   }
   const note = box.querySelector('.ms-search-note') ?? el('p', 'small muted ms-search-note');
-  note.textContent = words.length ? t('{n} lines match.', { n: shown }) : '';
+  note.textContent = words.length ? (shown === 1 ? t('1 line matches.') : t('{n} lines match.', { n: shown })) : '';
   box.querySelector('.ms-tools').append(note);
 }
 
@@ -407,7 +409,7 @@ function notesView(m, host) {
       if (a.taskId) li.append(el('span', 'small ms-added', t('In the Planner')));
       else {
         open.push(i);
-        li.append(btn(t('Add to Planner'), 'ghost small', () => void addTodos(m.id, [i], host)));
+        li.append(btn(t('Add to Planner'), 'ghost small', () => void addTodos(m.id, [i], host)), btn(t('Add to the board'), 'ghost small', () => void addTodos(m.id, [i], host, true)));
       }
       al.append(li);
     });
@@ -415,7 +417,7 @@ function notesView(m, host) {
     out.push(al);
     if (open.length > 1) {
       const all = el('div', 'actions-left');
-      all.append(btn(t('Add all to Planner'), 'ghost small', () => void addTodos(m.id, open, host)));
+      all.append(btn(t('Add all to Planner'), 'ghost small', () => void addTodos(m.id, open, host)), btn(t('Add all to the board'), 'ghost small', () => void addTodos(m.id, open, host, true)));
       out.push(all);
     }
     out.push(el('p', 'small muted', t('Nothing goes to the Planner until you add it.')));
@@ -454,7 +456,7 @@ function notesView(m, host) {
 
 /** S2: follow-up emails per attendee group: edit, then Send, Save as a draft or Dismiss. */
 function draftsView(m, host) {
-  const out = [el('h4', '', t('Follow-up emails')), el('p', 'small muted', t('Nothing is sent until you press Send.'))];
+  const out = [el('h4', '', t('Follow-up emails')), canSend ? el('p', 'small muted', t('Nothing is sent until you press Send.')) : noMailboxLine()];
   m.notes.drafts.forEach((d, i) => {
     const card = el('div', 'ms-card ms-draft');
     if (d.status !== 'waiting') {
@@ -478,7 +480,13 @@ function draftsView(m, host) {
     );
     const act = async (action) => {
       try {
-        await api(`/meetings/${m.id}/drafts/${i}`, { method: 'POST', body: { action, to: to.value, subject: subject.value, body: body.value } });
+        const r = await api(`/meetings/${m.id}/drafts/${i}`, { method: 'POST', body: { action, to: to.value, subject: subject.value, body: body.value } });
+        // T212 W4: Send is an approval card first (here and in the Work desk chat).
+        if (r.approvalId) return void meetingApproval(card, r.approvalId);
+        if (r.noMailbox) {
+          canSend = false;
+          return void card.append(noMailboxLine());
+        }
         notesShown = '';
         void poll();
       } catch (e) {
@@ -486,16 +494,50 @@ function draftsView(m, host) {
       }
     };
     const acts = el('div', 'actions-left');
-    acts.append(btn(t('Send'), 'small', () => void act('send')), btn(t('Save as a draft'), 'ghost small', () => void act('save')), btn(t('Dismiss'), 'ghost small', () => void act('dismiss')));
+    if (canSend) acts.append(btn(t('Send'), 'small', () => void act('send')), btn(t('Save as a draft'), 'ghost small', () => void act('save')));
+    acts.append(btn(t('Dismiss'), 'ghost small', () => void act('dismiss')));
     card.append(acts);
     out.push(card);
   });
   return out;
 }
 
-async function addTodos(id, items, host) {
+/** T212 W4: no mailbox can send: a plain line with the way to connect one (the drafts stay here). */
+function noMailboxLine() {
+  const p = el('p', 'small');
+  p.setAttribute('role', 'status');
+  const a = el('a', '', t('Settings → Email and calendar'));
+  a.href = '#view=settings:ab-mail';
+  a.addEventListener('click', () => a.closest('dialog')?.close());
+  p.append(t('Connect a mailbox to send this:'), ' ', a);
+  return p;
+}
+
+/** T212 W4: Allow or Deny sending a follow-up (the same card waits in the Work desk chat). */
+function meetingApproval(card, approvalId) {
+  const box = el('div', 'ms-notice');
+  box.setAttribute('role', 'status');
+  const line = el('p', 'small', t('Waiting for your OK. The same card is in the Work desk chat.'));
+  const row = el('div', 'actions-left');
+  const decide = async (yes) => {
+    try {
+      await api(`/approvals/${approvalId}`, { method: 'POST', body: { approved: yes } });
+      row.replaceChildren();
+      line.textContent = yes ? t('Allowed. It is on its way.') : t('Not done.');
+      notesShown = '';
+      setTimeout(() => void poll(), 1500);
+    } catch (e) {
+      line.textContent = e.message;
+    }
+  };
+  row.append(btn(t('Allow'), 'small', () => void decide(true)), btn(t('Deny'), 'ghost small', () => void decide(false)));
+  box.append(line, row);
+  card.append(box);
+}
+
+async function addTodos(id, items, host, board = false) {
   try {
-    await api(`/meetings/${id}/todos`, { method: 'POST', body: { items } });
+    await api(`/meetings/${id}/todos`, { method: 'POST', body: board ? { items, board: true } : { items } });
     void poll();
   } catch (e) {
     host.append(el('p', 'small error', e.message));
@@ -507,7 +549,8 @@ async function poll() {
   const box = document.querySelector(`.ms-meeting[data-id="${meetingId}"]`);
   if (!box || meetingId == null) return;
   try {
-    const { meeting: m } = await api(`/meetings/${meetingId}?since=${lastLine}`);
+    const { meeting: m, canSend: ready } = await api(`/meetings/${meetingId}?since=${lastLine}`);
+    canSend = ready !== false;
     const lines = box.querySelector('.ms-lines');
     for (const l of m.lines) {
       lines.append(lineRow(l));
@@ -518,14 +561,14 @@ async function poll() {
     const ev = box.querySelector('.ms-event');
     if (m.notes?.event) {
       ev.hidden = false;
-      ev.textContent = `${t('Calendar')}: ${m.notes.event.title} · ${new Date(m.notes.event.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${m.notes.event.attendees.length ? ` · ${t('{n} attendees', { n: m.notes.event.attendees.length })}` : ''}`;
+      ev.textContent = `${t('Calendar')}: ${m.notes.event.title} · ${new Date(m.notes.event.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${m.notes.event.attendees.length ? ` · ${m.notes.event.attendees.length === 1 ? t('1 attendee') : t('{n} attendees', { n: m.notes.event.attendees.length })}` : ''}`;
     }
     speakerBar(m, box);
     if (m.status === 'live') joinButtons(m, box.querySelector('.ms-controls'), status);
     else {
       leaveRoom();
       box.querySelector('.ms-controls').replaceChildren();
-      const key = JSON.stringify([m.status, m.notes, m.error]);
+      const key = JSON.stringify([m.status, m.notes, m.error, canSend]);
       if (key !== notesShown) {
         notesShown = key;
         notesView(m, box.querySelector('.ms-notes'));
@@ -795,7 +838,7 @@ export function renderMeetingsTile(p, tileHead) {
     li.append(el('span', 'ms-task', x.task), el('span', 'muted', ` · ${[x.owner, new Date(x.dueAt).toLocaleDateString()].filter(Boolean).join(' · ')}`));
     list.append(li);
   }
-  if (p.drafts) list.append(el('li', 'small muted', t('{n} follow-up emails wait for you', { n: p.drafts })));
+  if (p.drafts) list.append(el('li', 'small muted', p.drafts === 1 ? t('1 follow-up email waits for you') : t('{n} follow-up emails wait for you', { n: p.drafts })));
   const first = p.items[0]?.meeting;
   tile.querySelector('.td-body').replaceChildren(list, btn(t('Open Meetings'), 'ghost small', () => void openMeetingsView(first)));
 }

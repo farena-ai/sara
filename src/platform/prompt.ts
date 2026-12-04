@@ -9,6 +9,7 @@ import { getConfig } from './db.ts';
 import { designFilesWritten, designText, type DesignSystem } from './design.ts';
 import type { DataModel } from './data-api.ts';
 import { listSecrets } from './secrets.ts';
+import { brandText, getBrand } from '../imaging/brand.ts';
 
 export const PLATFORM_SECTION_CHARS = 900;
 
@@ -24,6 +25,9 @@ export function platformSection(app: AppContext, conv: Pick<Conversation, 'proje
     if (secrets.length) parts.push(`Secrets (in the environment of your commands for this project; never write their values into files, read them from the environment): ${secrets.map((s) => s.name).join(', ')}.`);
     const m = getConfig<DataModel>(app, p.id, 'data');
     if (m?.tables.length) parts.push(`Tables: ${m.tables.map((t) => t.name).join(', ')} (${m.db}${m.orm !== 'none' ? `, ${m.orm}` : ''}; data_model shows the columns).`);
+    // T212 D (I5): the brand kit, when it is on for sites.
+    const brand = getBrand(app, p);
+    if (brand.saved && brand.use.sites) parts.push(brandText(brand));
     if (!parts.length) return undefined;
     const text = parts.join('\n');
     return text.length > PLATFORM_SECTION_CHARS ? `${text.slice(0, PLATFORM_SECTION_CHARS - 1)}…` : text;

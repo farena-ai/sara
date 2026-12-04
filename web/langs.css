@@ -1,0 +1,12 @@
+/* T212 group G: phones, games, notebooks and language packs (web/langs.js). Theme tokens only. */
+.lg-sub { margin: 10px 0 4px; font-size: var(--fs-small); }
+.lg-out { margin-top: 6px; }
+.lg-findings { list-style: none; margin: 4px 0; padding: 0; font-size: var(--fs-small); overflow-wrap: anywhere; }
+.lg-findings li { padding: 2px 0; border-top: 1px solid var(--hairline); }
+.lg-findings code { font-family: var(--font-mono, monospace); }
+.lg-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 6px 0; }
+.lg-chart { display: block; width: 100%; height: auto; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface-1); }
+.lg-packs .ship-item > input[type="checkbox"] { width: auto; margin: 0; flex: none; }
+.lg-limits-h { margin: 16px 0 6px; font-size: var(--fs-small); }
+#lg-limits label > input[type="checkbox"] { width: auto; margin: 0 6px 0 0; }
+.bl-card .bl-acts select { max-width: 100%; min-width: 0; }

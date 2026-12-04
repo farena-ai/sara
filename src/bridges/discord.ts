@@ -1476,6 +1476,16 @@ export class DiscordBridge {
     // C24: a channel linked to one of the app's group chats: the room's companions answer there.
     const linked = isDm ? undefined : linkedRoom(this.#app, 'discord', msg.channel_id);
     if (linked) return this.#linkedRoom(msg, linked, text, fromOwner, cfg);
+    // T212 W6: a support desk's channel: people's questions are answered from the project's docs only
+    // (src/work/support.ts; no tools, no memory), or handed over to the owner. Not his own lines, not bots.
+    if (!isDm && !isBot && !fromOwner && text) {
+      const { supportChannelReply } = await import('../work/support-discord.ts');
+      const reply = await supportChannelReply(this.#app, msg.channel_id, msg.author.global_name || msg.author.username, text);
+      if (reply !== false) {
+        if (reply) await this.send(msg.channel_id, reply, { message_reference: { message_id: msg.id, fail_if_not_exists: false } });
+        return;
+      }
+    }
     if (!isOwnerDm) {
       if (isDm) return; // DMs from others: ignored (servers only, when allowed)
       if (isBot) {
@@ -1999,6 +2009,23 @@ export class DiscordBridge {
     if (!dm) throw new Error('Link your Discord first.');
     await this.#mediaPort(dm).sendPhotos(files.slice(0, MAX_PHOTOS_IN), caption.length <= 1900 ? caption : undefined);
     return this.#app.store.currentChannelConversation('discord', dm, 'owner') ?? this.#newConversation('discord', dm, true, false);
+  }
+
+  /**
+   * T212 W5/W6: a post the owner approved (social posts, support answers) in a server channel, with an
+   * optional picture. Returns the message's link when Discord gives its id.
+   */
+  async postToChannel(channelId: string, text: string, image?: { name: string; bytes: Buffer; type: string }): Promise<{ url?: string }> {
+    if (!this.#me || this.#stopped) throw new Error("Discord isn't connected.");
+    if (!image) {
+      const m = await this.#sendNative<{ id?: string; guild_id?: string }>(channelId, { content: text.slice(0, 2000), allowed_mentions: { parse: [] } });
+      return m?.id ? { url: `https://discord.com/channels/${this.#chanInfo.get(channelId)?.guildId ?? '@me'}/${channelId}/${m.id}` } : {};
+    }
+    const form = new FormData();
+    form.set('payload_json', JSON.stringify({ content: text.slice(0, 2000), allowed_mentions: { parse: [] } }));
+    form.set('files[0]', new Blob([new Uint8Array(image.bytes)], { type: image.type }), image.name);
+    const m = await this.#sendUpload<{ id?: string }>(channelId, form);
+    return m?.id ? { url: `https://discord.com/channels/${this.#chanInfo.get(channelId)?.guildId ?? '@me'}/${channelId}/${m.id}` } : {};
   }
 
   /** ALERTDEST: an alert straight to the owner's DM with her (a chosen destination, src/destinations.ts). */

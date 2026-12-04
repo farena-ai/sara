@@ -4,6 +4,9 @@
 // them for a picked project, and the chat card for a shipping notice (shipNotice). Anything that
 // acts outside her own data waits for the owner's OK: the card in the project's Shipping chat, and
 // Allow / Deny right here. Everything the server sends is set as text, never as markup.
+// T212 B: Re-run failed jobs (after OK) and Watch a pull request until green on the CI card (C5), the
+// Before you release card (C13: secret scan, semgrep, packages, SBOM), and the GitLab connection on
+// Settings → Connections → GitHub (C4).
 import { serverText, t } from './naming.js';
 
 /** What app.js lends this module (openSettings). */
@@ -240,6 +243,7 @@ export async function renderCiPanel(box, ws) {
       const acts = el('div', 'ship-acts');
       if (f.conversationId) acts.append(btn(t('Open the fix'), 'ghost small', () => openChat(f.conversationId)));
       else if (f.status === 'open') acts.append(btn(t('Ask her to fix it'), 'small', (b) => startFix(f.id, b)));
+      if (f.status === 'open') acts.append(btn(t('Re-run failed jobs'), 'ghost small', (b) => askRerun(f.id, li, b)));
       if (f.url) {
         const a = el('a', 'small', t('On GitHub'));
         a.href = f.url;
@@ -252,6 +256,200 @@ export async function renderCiPanel(box, ws) {
     }
     c.append(list);
   }
+  void renderPrWatches(c, ws);
+}
+
+/** T212 B (C5): Re-run failed jobs: the approval card, here and in the project's Shipping chat. */
+async function askRerun(runId, host, b) {
+  if (b) b.disabled = true;
+  try {
+    const r = await api(`/shipping/runs/${runId}/rerun`, { method: 'POST', body: {} });
+    approvalBox(host, r);
+  } catch (err) {
+    if (b) {
+      b.disabled = false;
+      b.title = err.message;
+    }
+  }
+}
+
+const PR_STATE = { pending: () => t('Checks running'), red: () => t('A check failed'), green: () => t('Green'), ended: () => t('Not watched') };
+
+/** T212 B (C5): watch a pull request until all its checks are green. */
+async function renderPrWatches(c, ws) {
+  const wrap = el('div', 'ship-prwatch');
+  wrap.append(el('h4', 'ship-card-h', t('Watch a pull request until green')), tip(t('She looks at the pull request’s checks every 5 minutes and tells you once all are green, or when one fails (with its log, Ask her to fix it and Re-run failed jobs). It stops when it is merged or closed, or after a week.')));
+  const pr = input('', { placeholder: t('Link, owner/name#7 or 7') });
+  const row = el('div', 'ship-row');
+  row.append(field(t('Pull request'), pr), btn(t('Watch'), 'ghost small', async (b) => {
+    b.disabled = true;
+    try {
+      await api(`/shipping/project/${encodeURIComponent(ws)}/prwatch`, { method: 'POST', body: { pr: pr.value.trim() } });
+      wrap.remove();
+      void renderPrWatches(c, ws);
+    } catch (err) {
+      say(c, err.message, true);
+      b.disabled = false;
+    }
+  }));
+  wrap.append(row);
+  let v;
+  try {
+    v = await api(P(ws));
+  } catch {
+    v = { prWatches: [] };
+  }
+  if (v.prWatches?.length) {
+    const list = el('ul', 'ship-list');
+    for (const w of v.prWatches.slice(0, 6)) {
+      const li = el('li', 'ship-item');
+      li.append(el('span', `ship-chip ${w.state === 'green' ? 'ship-ok' : w.state === 'red' ? 'ship-failed' : ''}`, PR_STATE[w.state]?.() ?? w.state), ' ', el('span', 'small', w.title));
+      if (w.checks.length) li.append(' ', el('span', 'muted small', w.checks.length === 1 ? t('{ok} of 1 check green', { ok: w.checks.filter((x) => x.conclusion === 'success').length }) : t('{ok} of {n} checks green', { ok: w.checks.filter((x) => x.conclusion === 'success').length, n: w.checks.length })));
+      if (w.status === 'running') {
+        const acts = el('div', 'ship-acts');
+        acts.append(btn(t('Stop watching'), 'ghost small', async () => {
+          try {
+            await api(`/shipping/project/${encodeURIComponent(ws)}/prwatch/${w.id}`, { method: 'DELETE' });
+            wrap.remove();
+            void renderPrWatches(c, ws);
+          } catch (err) {
+            say(c, err.message, true);
+          }
+        }));
+        li.append(acts);
+      }
+      list.append(li);
+    }
+    wrap.append(list);
+  }
+  c.append(wrap);
+}
+
+// ------------------------------------------------------------------ T212 B (C13): before you release
+
+const SECRET_TITLE = {
+  'private-key': () => t('A private key'),
+  'aws-key': () => t('An AWS access key'),
+  'github-token': () => t('A GitHub token'),
+  'gitlab-token': () => t('A GitLab token'),
+  'slack-token': () => t('A Slack token'),
+  'stripe-key': () => t('A live Stripe key'),
+  'google-key': () => t('A Google API key'),
+  'ai-key': () => t('An AI service key'),
+  'password-in-code': () => t('A password or key written into the code'),
+  'secret-in-code': () => t('A secret written into the code'),
+};
+const VERDICT = { clear: () => t('Clear'), look: () => t('Worth a look'), stop: () => t('Fix before releasing') };
+const SAST_SEV = { high: () => t('High'), medium: () => t('Moderate'), low: () => t('Low') };
+
+export async function renderSecurityPanel(box, ws) {
+  const c = card(t('Before you release'), t('A secret scan of every file in git, semgrep’s code scan when it is installed, the packages with known problems, and an SBOM (CycloneDX) of everything the project uses. It runs here, at most 10 minutes, on 2 cores. Nothing is sent anywhere.'));
+  box.replaceChildren(c);
+  let v;
+  try {
+    v = await api(`/shipping/project/${encodeURIComponent(ws)}/scan`);
+  } catch (err) {
+    return say(c, err.message, true);
+  }
+  const acts = el('div', 'ship-acts');
+  acts.append(btn(v.running ? t('Checking…') : t('Check now'), 'small', async (b) => {
+    b.disabled = true;
+    say(c, t('Checking… this can take a few minutes. It shows in the jobs strip.'));
+    try {
+      const r = await api(`/shipping/project/${encodeURIComponent(ws)}/scan`, { method: 'POST', body: {} });
+      for (let i = 0; i < 300; i++) {
+        await new Promise((res) => setTimeout(res, 2000));
+        const run = (await api(`/shipping/runs/${r.run.id}`)).run;
+        if (run.status !== 'running') break;
+      }
+    } catch (err) {
+      say(c, err.message, true);
+    }
+    await renderSecurityPanel(box, ws);
+  }));
+  if (v.running) acts.firstChild.disabled = true;
+  c.append(acts);
+  if (!v.semgrep) {
+    const spot = el('div', 'prq-host');
+    const line = el('p', 'muted small', t('semgrep (the code scan) isn’t installed. The rest of the check works without it.'));
+    line.append(' ', btn(t('Install it for me'), 'ghost small', async () => {
+      const { installProgram } = await import('./prereqs.js');
+      void installProgram('semgrep', spot, () => void renderSecurityPanel(box, ws));
+    }));
+    c.append(line, spot);
+  }
+  const r = v.latest;
+  if (!r) {
+    c.append(el('p', 'muted small', t('Not checked yet. Check before each release.')));
+    return;
+  }
+  c.append(el('p', `small ${r.verdict === 'stop' ? 'callout-warn' : ''}`, `${VERDICT[r.verdict]?.() ?? r.verdict} · ${t('Checked {when}.', { when: when(r.at) })}`));
+  if (v.stale) c.append(el('p', 'small callout-warn', t('There are newer commits than this check. Check again before releasing.')));
+  const list = el('ul', 'ship-list');
+  const line = (chip, cls, text) => {
+    const li = el('li', 'ship-item');
+    li.append(el('span', `ship-chip ${cls}`, chip), ' ', el('span', 'small', text));
+    list.append(li);
+    return li;
+  };
+  line(t('Secrets'), r.secrets.length ? 'ship-failed' : 'ship-ok', r.secrets.length ? (r.files === 1 ? t('{n} found in 1 file', { n: r.secrets.length }) : t('{n} found in {files} files', { n: r.secrets.length, files: r.files })) : r.files === 1 ? t('None in 1 file') : t('None in {files} files', { files: r.files }));
+  for (const x of r.secrets.slice(0, 8)) line('', '', `${x.file}:${x.line} ${SECRET_TITLE[x.rule]?.() ?? x.title}${x.preview ? ` (${x.preview})` : ''}`).firstChild.remove();
+  line(t('Code scan'), r.sastState !== 'ran' ? '' : r.sast.some((x) => x.severity === 'high') ? 'ship-failed' : 'ship-ok', r.sastState === 'ran' ? (r.sast.length === 1 ? t('1 finding from semgrep') : t('{n} findings from semgrep', { n: r.sast.length })) : r.sastState === 'missing' ? t('Not run: semgrep isn’t installed') : t('Stopped before the end'));
+  for (const x of r.sast.slice(0, 8)) {
+    const li = line(SAST_SEV[x.severity]?.() ?? x.severity, x.severity === 'high' ? 'ship-sev-high' : '', `${x.file}:${x.line} ${x.message}`);
+    li.classList.add('ship-sast');
+  }
+  line(t('Packages'), r.deps.high ? 'ship-failed' : r.deps.vulnerable ? '' : 'ship-ok', t('{vulnerable} with known security problems ({high} high or critical), {outdated} out of date', { vulnerable: r.deps.vulnerable, high: r.deps.high, outdated: r.deps.outdated }));
+  const sbom = line(t('Bill of materials'), 'ship-ok', r.sbom.components === 1 ? t('1 component (CycloneDX 1.5)') : t('{n} components (CycloneDX 1.5)', { n: r.sbom.components }));
+  const a = el('a', 'small', t('Download'));
+  a.href = `/api/shipping/project/${encodeURIComponent(ws)}/sbom`;
+  a.download = `${ws}.cdx.json`;
+  sbom.append(' ', a);
+  c.append(list);
+}
+
+// ------------------------------------------------------------------ T212 B (C4): GitLab on Settings → GitHub
+
+function wireGitlab() {
+  const save = $('#glab-save');
+  if (!save || save.dataset.wired) return;
+  save.dataset.wired = '1';
+  const status = $('#glab-status');
+  const show = async () => {
+    try {
+      const v = await api('/gitlab');
+      $('#glab-url').value = v.url;
+      $('#glab-token').placeholder = v.hasToken ? t('saved') : t('not set');
+      $('#glab-clear').hidden = !v.hasToken;
+      status.textContent = v.hasToken ? t('GitLab is connected. Merge request links work like pull request links.') : '';
+    } catch {
+      /* the owner's only */
+    }
+  };
+  save.addEventListener('click', async () => {
+    try {
+      const token = $('#glab-token').value.trim();
+      await api('/gitlab', { method: 'PUT', body: { url: $('#glab-url').value.trim(), ...(token ? { token } : {}) } });
+      $('#glab-token').value = '';
+      await show();
+    } catch (err) {
+      status.textContent = err.message;
+    }
+  });
+  $('#glab-clear')?.addEventListener('click', async () => {
+    try {
+      await api('/gitlab', { method: 'PUT', body: { token: '', url: $('#glab-url').value.trim() } });
+      await show();
+    } catch (err) {
+      status.textContent = err.message;
+    }
+  });
+  // Read when the GitHub page opens (not on every start of the app).
+  const page = save.closest('section');
+  if (!page || typeof MutationObserver !== 'function') return void show();
+  new MutationObserver(() => {
+    if (!page.hidden) void show();
+  }).observe(page, { attributes: true, attributeFilter: ['hidden'] });
 }
 
 // ------------------------------------------------------------------ packages
@@ -366,8 +564,8 @@ export async function renderReleasePanel(box, ws) {
   }));
   c.append(recipe);
   if (draft) {
-    c.append(el('p', 'small', draft.current ? t('Now {current}, next {next} (tag {tag}). {n} commits since {last}.', { current: draft.current, next: draft.next ?? '?', tag: draft.tag ?? '?', n: draft.commits.length, last: draft.lastTag ?? t('the start') }) : t('No version found (package.json, Cargo.toml, pyproject.toml or VERSION). Type the new version below.')));
-    if (draft.dirty) c.append(el('p', 'small callout-warn', t('{n} files have changes that aren’t committed. Commit them first.', { n: draft.dirty })));
+    c.append(el('p', 'small', draft.current ? (draft.commits.length === 1 ? t('Now {current}, next {next} (tag {tag}). 1 commit since {last}.', { current: draft.current, next: draft.next ?? '?', tag: draft.tag ?? '?', last: draft.lastTag ?? t('the start') }) : t('Now {current}, next {next} (tag {tag}). {n} commits since {last}.', { current: draft.current, next: draft.next ?? '?', tag: draft.tag ?? '?', n: draft.commits.length, last: draft.lastTag ?? t('the start') })) : t('No version found (package.json, Cargo.toml, pyproject.toml or VERSION). Type the new version below.')));
+    if (draft.dirty) c.append(el('p', 'small callout-warn', draft.dirty === 1 ? t('1 file has changes that aren’t committed. Commit it first.') : t('{n} files have changes that aren’t committed. Commit them first.', { n: draft.dirty })));
     const version = input(draft.next ?? '', { placeholder: '1.0.0' });
     const notes = el('textarea', 'ship-notes');
     notes.rows = 8;
@@ -412,28 +610,87 @@ export async function renderReleasePanel(box, ws) {
 
 // ------------------------------------------------------------------ deploy targets
 
+// T212 C11: the kinds of target (src/shipping/deploy-kinds.ts). Own server: plain commands, a systemd
+// service or containers (commands made from a short form). Cloud: Cloudflare Pages, Fly or Vercel from
+// this computer with the project's tokens. Each has a plain cost note.
+const DEPLOY_KIND = {
+  ssh: () => t('Own server: my commands'),
+  systemd: () => t('Own server: a systemd service'),
+  container: () => t('Own server: containers (Compose)'),
+  'cloudflare-pages': () => 'Cloudflare Pages',
+  fly: () => 'Fly.io',
+  vercel: () => 'Vercel',
+};
+const CLOUD = ['cloudflare-pages', 'fly', 'vercel'];
+
 function targetForm(box, ws, servers, t0, done) {
   const f = el('div', 'ship-form');
+  const x0 = t0?.extras ?? { kind: 'ssh', branch: 'main' };
+  const kind = select(Object.keys(DEPLOY_KIND).filter((k) => servers.length || CLOUD.includes(k)).map((k) => [k, DEPLOY_KIND[k]()]), x0.kind);
   const name = input(t0?.name ?? '', { placeholder: t('web box') });
-  const server = select(servers.map((s) => [s.id, s.name]), t0?.server ?? servers[0]?.id);
+  const server = select(servers.map((s) => [s.id, s.name]), t0?.server || servers[0]?.id);
   const commands = el('textarea', 'ship-cmds');
   commands.rows = 4;
   commands.value = (t0?.commands ?? []).join('\n');
   commands.placeholder = 'cd /srv/app && git pull\nnpm ci\nsystemctl restart app';
   const health = input(t0?.healthUrl ?? '', { placeholder: 'https://example.com/health' });
   const rollback = input(t0?.rollback ?? '', { placeholder: 'cd /srv/app && git checkout HEAD~1 && systemctl restart app' });
-  f.append(
-    field(t('Name'), name),
-    field(t('Server'), server, t('One of your servers from Settings → Projects & building → Servers over SSH. She signs in there with her own key.')),
-    field(t('Commands, one per line'), commands, t('Run in order on the server. She stops at the first one that fails.')),
-    field(t('Health check address'), health, t('After the commands she opens this address. If it doesn’t answer, the deploy counts as failed.')),
-    field(t('Rollback command'), rollback, t('What undoes a deploy. The Roll back button runs it, after your OK.')),
-  );
+  const site = input(x0.site ?? '', { placeholder: 'shop' });
+  const dir = input(x0.dir ?? '', { placeholder: '/srv/{site}' });
+  const service = input(x0.service ?? '', { placeholder: '{site}' });
+  const build = input(x0.build ?? '', { placeholder: 'npm run build' });
+  const branch = input(x0.branch ?? 'main', { placeholder: 'main' });
+  const preview = input(x0.previewUrl ?? '', { placeholder: 'https://{branch}.preview.example.com' });
+  const cost = el('p', 'small');
+  const fields = {
+    server: field(t('Server'), server, t('One of your servers from Settings → Projects & building → Servers over SSH. She signs in there with her own key.')),
+    commands: field(t('Commands, one per line'), commands, t('Run in order on the server. She stops at the first one that fails.')),
+    site: field(t('App or project name'), site, t('Cloudflare Pages: the Pages project. Fly: your app, made by you (she never makes one). Vercel: optional. Own server: fills {site}.')),
+    dir: field(t('Folder'), dir, t('Own server: the app’s folder there, like /srv/shop. Pages and Vercel: the folder in the project that is published, like dist.')),
+    service: field(t('Service'), service, t('The systemd service she restarts, like shop for shop.service.')),
+    build: field(t('Build first'), build, t('A command run here before the upload, like npm run build. Optional.')),
+    branch: field(t('Production branch'), branch, t('Deploying this branch updates the live site. Any other branch deploys as a preview with its own address.')),
+    preview: field(t('Preview address'), preview, t('Own server: the address of a branch preview, like https://{branch}.preview.example.com. {branch} and {site} in the commands are filled in at each deploy.')),
+    health: field(t('Health check address'), health, t('After the commands she opens this address. If it doesn’t answer, the deploy counts as failed.')),
+    rollback: field(t('Rollback command'), rollback, t('What undoes a deploy. The Roll back button runs it, after your OK.')),
+  };
+  const COSTS = {
+    ssh: () => t('Free: your own server.'),
+    systemd: () => t('Free: your own server.'),
+    container: () => t('Free: your own server.'),
+    'cloudflare-pages': () => t('Free on the Cloudflare Pages free plan. Needs the project secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.'),
+    fly: () => t('Fly bills by use (the smallest machine is about 2 dollars a month). She deploys only to an app you made. Needs the project secret FLY_API_TOKEN.'),
+    vercel: () => t('Free on the Vercel Hobby plan (personal, non-commercial use); she never changes your plan. Needs the project secret VERCEL_TOKEN.'),
+  };
+  const sync = () => {
+    const k = kind.value;
+    const cloud = CLOUD.includes(k);
+    const own = k === 'systemd' || k === 'container';
+    fields.server.hidden = cloud;
+    fields.commands.hidden = cloud;
+    fields.rollback.hidden = cloud;
+    fields.site.hidden = k === 'ssh';
+    fields.dir.hidden = k === 'ssh' || k === 'fly';
+    fields.service.hidden = k !== 'systemd';
+    fields.build.hidden = !cloud || k === 'fly';
+    fields.preview.hidden = cloud;
+    commands.placeholder = own ? t('Empty: made from the folder and the service') : 'cd /srv/app && git pull\nnpm ci\nsystemctl restart app';
+    cost.textContent = COSTS[k]?.() ?? '';
+    cost.classList.toggle('callout-warn', k === 'fly');
+  };
+  kind.addEventListener('change', () => {
+    if (!t0 && (kind.value === 'systemd' || kind.value === 'container')) commands.value = '';
+    sync();
+  });
+  f.append(field(t('Kind'), kind, t('Where it goes: your own server (your commands, a systemd service or containers), or Cloudflare Pages, Fly or Vercel. Every deploy waits for your OK.')), field(t('Name'), name), ...Object.values(fields), cost);
+  sync();
   f.append(el('div', 'ship-acts'));
   f.lastChild.append(
     btn(t('Save'), 'small', async () => {
       try {
-        await api(t0 ? `/shipping/project/${encodeURIComponent(ws)}/targets/${t0.id}` : `/shipping/project/${encodeURIComponent(ws)}/targets`, { method: t0 ? 'PUT' : 'POST', body: { name: name.value, server: server.value, commands: commands.value, healthUrl: health.value, rollback: rollback.value } });
+        const body = { kind: kind.value, name: name.value, healthUrl: health.value, branch: branch.value, site: site.value, dir: dir.value, service: service.value, build: build.value, previewUrl: preview.value };
+        if (!CLOUD.includes(kind.value)) Object.assign(body, { server: server.value, commands: commands.value, rollback: rollback.value });
+        await api(t0 ? `/shipping/project/${encodeURIComponent(ws)}/targets/${t0.id}` : `/shipping/project/${encodeURIComponent(ws)}/targets`, { method: t0 ? 'PUT' : 'POST', body });
         done();
       } catch (err) {
         say(f, err.message, true);
@@ -445,7 +702,7 @@ function targetForm(box, ws, servers, t0, done) {
 }
 
 export async function renderDeployPanel(box, ws) {
-  const c = card(t('Deploy'), t('Named places to ship this project to: a server, the commands to run there, a health check and a rollback. Every deploy and every rollback needs your OK and is kept with its output.'));
+  const c = card(t('Deploy'), t('Named places to ship this project to: your own server, Cloudflare Pages, Fly or Vercel, each with a cost note. A branch can go out as a preview. Every deploy and every rollback needs your OK and is kept with its output.'));
   box.replaceChildren(c);
   let view;
   let servers = [];
@@ -456,24 +713,36 @@ export async function renderDeployPanel(box, ws) {
     return say(c, err.message, true);
   }
   const redraw = () => void renderDeployPanel(box, ws);
-  if (!servers.length) c.append(el('p', 'muted small', t('Add a server first: Settings → Projects & building → Servers over SSH.')));
+  if (!servers.length) c.append(el('p', 'muted small', t('For your own server, add it first: Settings → Projects & building → Servers over SSH. Cloudflare Pages, Fly and Vercel need no server.')));
   const list = el('ul', 'ship-list');
   for (const tg of view.targets) {
     const li = el('li', 'ship-item');
-    li.append(el('strong', '', tg.name), ' ', el('span', 'muted small', t('on {server}, {n} commands', { server: tg.serverName ?? tg.server, n: tg.commands.length })));
+    const kindName = DEPLOY_KIND[tg.extras?.kind ?? 'ssh']?.() ?? '';
+    li.append(el('strong', '', tg.name), ' ', el('span', 'muted small', CLOUD.includes(tg.extras?.kind) ? `${kindName}${tg.extras.site ? ` · ${tg.extras.site}` : ''}` : tg.commands.length === 1 ? t('on {server}, 1 command', { server: tg.serverName ?? tg.server }) : t('on {server}, {n} commands', { server: tg.serverName ?? tg.server, n: tg.commands.length })));
+    if (tg.cost) li.append(el('br'), el('span', `small ${tg.extras?.kind === 'fly' ? 'callout-warn' : 'muted'}`, tg.cost));
+    for (const pv of tg.previews ?? []) {
+      const a = el('a', 'small', pv.url);
+      a.href = pv.url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      li.append(el('br'), el('span', 'muted small', t('Preview of {branch}: ', { branch: pv.branch })), a);
+    }
     if (tg.last) li.append(el('br'), statusChip(tg.last.status), ' ', el('span', 'small', tg.last.title), ' ', el('span', 'muted small', when(tg.last.at)));
     const acts = el('div', 'ship-acts');
     const run = (rollback) => async (b) => {
       b.disabled = true;
       try {
-        const r = await api(`/shipping/project/${encodeURIComponent(ws)}/targets/${tg.id}/${rollback ? 'rollback' : 'deploy'}`, { method: 'POST', body: {} });
+        const r = await api(`/shipping/project/${encodeURIComponent(ws)}/targets/${tg.id}/${rollback ? 'rollback' : 'deploy'}`, { method: 'POST', body: rollback || !previewBranch.value.trim() ? {} : { branch: previewBranch.value.trim() } });
         approvalBox(li, r, redraw);
       } catch (err) {
         say(li, err.message, true);
         b.disabled = false;
       }
     };
-    acts.append(btn(t('Deploy'), 'small', run(false)));
+    // T212 C11: a branch other than the production one deploys as a preview with its own address.
+    const previewBranch = input('', { placeholder: t('Branch for a preview') });
+    previewBranch.setAttribute('aria-label', t('Branch for a preview'));
+    acts.append(btn(t('Deploy'), 'small', run(false)), previewBranch);
     if (tg.rollback) acts.append(btn(t('Roll back'), 'ghost small', run(true)));
     acts.append(
       btn(t('Edit'), 'ghost small', () => li.append(targetForm(box, ws, servers, tg, redraw))),
@@ -501,7 +770,7 @@ export async function renderDeployPanel(box, ws) {
     h.append(hl);
     c.append(h);
   }
-  if (servers.length) c.append(btn(t('Add a target'), 'ghost small', (b) => b.replaceWith(targetForm(box, ws, servers, null, redraw))));
+  c.append(btn(t('Add a target'), 'ghost small', (b) => b.replaceWith(targetForm(box, ws, servers, null, redraw))));
 }
 
 // ------------------------------------------------------------------ uptime
@@ -571,7 +840,7 @@ export async function renderUptimePanel(box, ws = null) {
   // Add one.
   const f = el('div', 'ship-form');
   const url = input('', { placeholder: 'https://example.com/health' });
-  const every = select(base.everyChoices.map((n) => [n, t('Every {n} minutes', { n })]), 5);
+  const every = select(base.everyChoices.map((n) => [n, n === 1 ? t('Every minute') : t('Every {n} minutes', { n })]), 5);
   const logOn = check(t('Also watch a log on a server'), false);
   const server = select(base.servers.map((s) => [s.id, s.name]), base.servers[0]?.id);
   const path = input('', { placeholder: '/var/log/app/error.log' });
@@ -630,7 +899,7 @@ export async function loadShippingSettings() {
 async function showProject(ws) {
   const panels = $('#ship-panels');
   if (!panels) return;
-  const boxes = [renderCiPanel, renderPackagesPanel, renderReleasePanel, renderDeployPanel, renderUptimePanel].map((fn) => {
+  const boxes = [renderCiPanel, renderPackagesPanel, renderSecurityPanel, renderReleasePanel, renderDeployPanel, renderUptimePanel].map((fn) => {
     const b = el('div', 'ship-panel');
     void fn(b, ws);
     return b;
@@ -672,6 +941,7 @@ export function shipNotice(m) {
   if (Array.isArray(s.lines) && s.lines.length) card0.append(el('pre', 'ship-pre', s.lines.join('\n')));
   const acts = el('div', 'ship-acts');
   if (s.fix && s.runId) acts.append(btn(s.kind === 'ci' ? t('Ask her to fix it') : t('Start a fix'), 'small', (b) => startFix(s.runId, b)));
+  if (s.rerun && s.runId) acts.append(btn(t('Re-run failed jobs'), 'ghost small', (b) => askRerun(s.runId, card0, b)));
   if (ctx?.openSettings) acts.append(btn(t('Shipping code'), 'ghost small', () => ctx.openSettings('ab-shipping')));
   if (acts.childElementCount) card0.append(acts);
   return card0;
@@ -679,4 +949,5 @@ export function shipNotice(m) {
 
 export function initShipping(c) {
   ctx = c;
+  wireGitlab();
 }

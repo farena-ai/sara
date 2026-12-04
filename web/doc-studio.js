@@ -4,6 +4,7 @@
 // with quotes; and Ready to sign (a PDF with signature and date fields, after the check). Every file
 // it makes is a new copy in the Library; the original never changes. Information, not legal advice.
 import { serverText, t } from './naming.js';
+import { esignCard } from './esign.js';
 
 const $ = (s) => document.querySelector(s);
 let shown = null;
@@ -98,7 +99,7 @@ function templateCard(info, box) {
   if (info.template) {
     const ph = info.template.placeholders.filter((p) => p.kind !== 'signature');
     if (!ph.length) card.append(el('p', 'small muted', t('No blanks found. Blanks look like {{Client}}, [CLIENT NAME], «Date» or a label with a line (Date: ______).')));
-    else if (!info.docx) card.append(el('p', 'small muted', t('{n} blanks. Ask her in the chat to draft from it; filling in here works for Word files.', { n: ph.length })));
+    else if (!info.docx) card.append(el('p', 'small muted', ph.length === 1 ? t('1 blank. Ask her in the chat to draft from it; filling in here works for Word files.') : t('{n} blanks. Ask her in the chat to draft from it; filling in here works for Word files.', { n: ph.length })));
     else {
       card.append(el('p', 'small', t('Fill in the blanks for a new copy. Blanks you leave empty stay as they are.')));
       const form = el('div', 'dstu-form');
@@ -155,7 +156,7 @@ function reviewCard(info, box) {
   }
   // A move is listed once, where the text went (its old place is the matching moveFrom).
   const shown = info.revisions.filter((r) => r.type !== 'moveFrom' || !info.revisions.some((x) => x.type === 'moveTo' && x.text === r.text));
-  card.append(el('p', 'small muted', t('{n} changes', { n: shown.length })));
+  card.append(el('p', 'small muted', shown.length === 1 ? t('1 change') : t('{n} changes', { n: shown.length })));
   const list = el('ul', 'dstu-revs');
   const revs = shown.slice(0, 120);
   for (let i = 0; i < revs.length; i++) {
@@ -206,7 +207,7 @@ function commentsCard(info, box) {
   const head = el('p', 'dstu-sub');
   head.append(el('strong', '', t('Comments')), tip(t('Notes in the margin, from her or anyone, each with the words it is about. Answer or resolve them in Word (Review tab); Accept all and Reject all leave comments alone.')));
   card.append(head);
-  card.append(el('p', 'small muted', t('{n} comments', { n: info.comments.length })));
+  card.append(el('p', 'small muted', info.comments.length === 1 ? t('1 comment') : t('{n} comments', { n: info.comments.length })));
   const list = el('ul', 'dstu-revs');
   for (const c of info.comments.slice(0, 120)) {
     const li = el('li', 'dstu-rev dstu-note');
@@ -309,4 +310,5 @@ export async function showDocStudio(d, o = {}) {
   commentsCard(info, body);
   checklistCard(info, body);
   signCard(info, body);
+  if (/\.pdf$/i.test(d.name)) esignCard(d, body);
 }

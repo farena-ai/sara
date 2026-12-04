@@ -24,7 +24,7 @@ const day = (iso) => {
 };
 const num = (n) => Number(n).toLocaleString();
 const money = (c) => (c == null ? '' : (c / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' }));
-const left = (n) => (n < 0 ? t('{n} days overdue', { n: -n }) : n === 0 ? t('today') : n === 1 ? t('tomorrow') : n < 60 ? t('in {n} days', { n }) : t('in {n} months', { n: Math.round(n / 30.4) }));
+const left = (n) => (n < 0 ? (n === -1 ? t('1 day overdue') : t('{n} days overdue', { n: -n })) : n === 0 ? t('today') : n === 1 ? t('tomorrow') : n < 60 ? t('in {n} days', { n }) : t('in {n} months', { n: Math.round(n / 30.4) }));
 const ICON = { car: '🚗', home: '🏠' };
 const name = (it) => (it.key === 'own' ? it.title : t(it.title));
 const say = (msg) => {
@@ -52,7 +52,7 @@ async function act(path, body, done) {
 function every(it) {
   const parts = [];
   if (it.everyMonths) parts.push(it.everyMonths === 1 ? t('every month') : t('every {n} months', { n: it.everyMonths }));
-  if (it.everyMiles) parts.push(t('every {n} miles', { n: num(it.everyMiles) }));
+  if (it.everyMiles) parts.push(it.everyMiles === 1 ? t('every mile') : t('every {n} miles', { n: num(it.everyMiles) }));
   return parts.join(` ${t('or')} `);
 }
 
@@ -167,9 +167,9 @@ function wire() {
   const car = () => $('#upk-car').value.trim();
   $('#upk-setup-car').addEventListener('click', () => {
     if (!car()) return void (say(t('Type which car first, like 2019 Honda Civic.')), $('#upk-car').focus());
-    void act('/setup', { place: 'car', car: car() }, (r) => say(r.added ? t('Added {n} jobs.', { n: r.added }) : t('That schedule is already here.')));
+    void act('/setup', { place: 'car', car: car() }, (r) => say(r.added ? (r.added === 1 ? t('Added 1 job.') : t('Added {n} jobs.', { n: r.added })) : t('That schedule is already here.')));
   });
-  $('#upk-setup-home').addEventListener('click', () => void act('/setup', { place: 'home' }, (r) => say(r.added ? t('Added {n} jobs.', { n: r.added }) : t('That schedule is already here.'))));
+  $('#upk-setup-home').addEventListener('click', () => void act('/setup', { place: 'home' }, (r) => say(r.added ? (r.added === 1 ? t('Added 1 job.') : t('Added {n} jobs.', { n: r.added })) : t('That schedule is already here.'))));
   $('#upk-odo-save').addEventListener('click', () => {
     if (!car()) return void (say(t('Type which car first, like 2019 Honda Civic.')), $('#upk-car').focus());
     void act('/miles', { car: car(), miles: $('#upk-odo-miles').value }, () => {

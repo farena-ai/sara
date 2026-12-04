@@ -1,0 +1,41 @@
+/* T212 F: the Work desk (web/desk.js). Theme tokens only. */
+.desk-tabs { display: flex; flex-wrap: wrap; gap: var(--s-15); margin: var(--s-2) 0 var(--s-3); }
+.desk-tab[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.desk-body, .desk-tabbody { display: grid; gap: var(--s-3); min-width: 0; }
+.desk-card { border: 1px solid var(--border); border-radius: 10px; padding: var(--s-2) var(--s-35) var(--s-3); min-width: 0; display: grid; gap: var(--s-15); }
+.desk-card h3 { margin: var(--s-15) 0 0; overflow-wrap: anywhere; }
+.desk-card h4 { margin: var(--s-2) 0 0; }
+.desk-field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-1) var(--s-15); margin: var(--s-05) 0; }
+.desk-field > .desk-label { grid-column: 1 / -1; font-weight: 600; }
+.desk-field > input, .desk-field > select, .desk-field > textarea, .desk-field > .desk-steps { width: 100%; max-width: 100%; min-width: 0; font: inherit; }
+.desk-field > textarea { resize: vertical; }
+.desk-check { display: flex; align-items: center; gap: var(--s-2); }
+.desk-check input { flex: 0 0 auto; width: auto; margin: 0; }
+.desk-steps { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); }
+.desk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-15); margin: var(--s-1) 0; }
+.desk-item { border-top: 1px solid var(--border); padding: var(--s-2) 0 var(--s-1); display: grid; gap: var(--s-1); min-width: 0; overflow-wrap: anywhere; }
+.desk-item p { margin: 0; }
+.desk-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-15); }
+.desk-chip { display: inline-block; justify-self: start; border: 1px solid var(--border); border-radius: 999px; padding: 0 var(--s-2); margin: 0 var(--s-1); font-size: 13px; color: var(--muted); }
+.desk-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.desk-orig summary { cursor: pointer; }
+.desk-approval { border: 2px solid var(--accent); border-radius: 10px; padding: var(--s-2) var(--s-3); display: grid; gap: var(--s-1); }
+.desk-approval p { margin: 0; }
+.desk-status:empty { display: none; }
+.desk-scroll { overflow-x: auto; max-width: 100%; }
+.desk-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.desk-table th, .desk-table td { border-bottom: 1px solid var(--border); padding: var(--s-1) var(--s-15); text-align: left; vertical-align: top; }
+.desk-table th { font-weight: 600; white-space: nowrap; }
+.desk-best td { background: var(--panel-2); }
+.desk-row-acts { white-space: nowrap; }
+.desk-chart { min-height: 40px; }
+.desk-bars { width: 100%; max-width: 680px; height: auto; display: block; }
+.desk-bars rect { fill: var(--accent); }
+.desk-bars text { fill: var(--muted); font-size: 11px; }
+.desk-history { margin: 0; padding-left: var(--s-5); }
+.desk-img { max-width: 100%; max-height: 280px; border-radius: 8px; justify-self: start; }
+.desk-post.is-posted { opacity: 0.8; }
+@media (max-width: 520px) {
+  .desk-card { padding: var(--s-2); }
+  .desk-row-acts { white-space: normal; }
+}

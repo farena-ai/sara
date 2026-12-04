@@ -14,6 +14,7 @@ import { en } from './i18n.ts';
 import type { Project } from './planner.ts';
 import { EaseError, easeProject } from './project-ease.ts';
 import { getBrief, type ProjectBrief } from './project-brief.ts';
+import { blogFor } from './project-blog.ts';
 import { projectDir } from './project-home.ts';
 
 export const SITE_DIR = 'site';
@@ -271,8 +272,53 @@ export function buildSite(app: AppContext, projectId: number, o: { feedbackUrl?:
       /* no docs folder */
     }
   }
-  const nav = [{ href: 'index.html', label: 'Home' }, ...(readme || docs.length ? [{ href: 'docs.html', label: 'Docs' }] : []), ...(o.feedbackUrl ? [{ href: o.feedbackUrl, label: 'Feedback' }] : [])];
+  // T212 W7: blog posts, pages of its own and pages from the brief (src/project-blog.ts).
+  const blog = blogFor(app);
+  const posts = blog.published(p.id, 'post');
+  const ownPages = blog.published(p.id, 'page');
+  const fromBrief = blog.briefPages(p.id);
+  const about = fromBrief && Boolean(brief.goal || brief.audience || brief.notDoing.length || brief.decisions.length);
+  const roadmap = fromBrief && Boolean(brief.scope.first.length || brief.scope.later.length || brief.niceToHave.length);
+  const nav = [
+    { href: 'index.html', label: 'Home' },
+    ...(about ? [{ href: 'about.html', label: 'About' }] : []),
+    ...ownPages.map((x) => ({ href: `${x.slug}.html`, label: x.title })),
+    ...(posts.length ? [{ href: 'blog.html', label: 'Blog' }] : []),
+    ...(readme || docs.length ? [{ href: 'docs.html', label: 'Docs' }] : []),
+    ...(roadmap ? [{ href: 'roadmap.html', label: 'Roadmap' }] : []),
+    ...(o.feedbackUrl ? [{ href: o.feedbackUrl, label: 'Feedback' }] : []),
+  ];
   const files = new Map<string, string>();
+  if (about) {
+    const a: string[] = [`<h1>About ${esc(name)}</h1>`];
+    if (brief.goal) a.push(`<p class="lead">${esc(brief.goal)}</p>`);
+    if (brief.audience) a.push(`<h2>Who it is for</h2><p>${esc(brief.audience)}</p>`);
+    if (brief.mustHave.length) a.push(`<h2>What it does</h2><ul>${brief.mustHave.slice(0, 12).map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`);
+    if (brief.notDoing.length) a.push(`<h2>What it does not do</h2><ul>${brief.notDoing.slice(0, 10).map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`);
+    if (brief.decisions.length) a.push(`<h2>Choices we made</h2><ul>${brief.decisions.slice(0, 10).map((d) => `<li><strong>${esc(d.what)}</strong>${d.why ? `: ${esc(d.why)}` : ''}</li>`).join('')}</ul>`);
+    files.set('about.html', page(`About · ${name}`, name, nav, a.join('\n')));
+  }
+  if (roadmap) {
+    const r: string[] = [`<h1>Roadmap</h1>`];
+    if (brief.scope.first.length) r.push(`<h2>Now</h2><ul>${brief.scope.first.slice(0, 15).map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`);
+    if (brief.scope.later.length) r.push(`<h2>Later</h2><ul>${brief.scope.later.slice(0, 15).map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`);
+    if (brief.niceToHave.length) r.push(`<h2>Ideas</h2><ul>${brief.niceToHave.slice(0, 15).map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`);
+    files.set('roadmap.html', page(`Roadmap · ${name}`, name, nav, r.join('\n')));
+  }
+  for (const x of ownPages) files.set(`${x.slug}.html`, page(`${x.title} · ${name}`, name, nav, `<h1>${esc(x.title)}</h1>
+${markdownHtml(x.body)}`));
+  if (posts.length) {
+    files.set('blog.html', page(`Blog · ${name}`, name, nav, `<h1>Blog</h1>
+<p><a href="feed.xml">Feed</a></p>
+${posts.map((x) => `<article class="card"><h2><a href="blog/${esc(x.slug)}.html">${esc(x.title)}</a></h2><p><time datetime="${esc(x.date ?? '')}">${esc(x.date ?? '')}</time></p><p>${esc(firstParagraph(x.body).slice(0, 240))}</p></article>`).join('\n')}`));
+    for (const x of posts) files.set(`blog/${x.slug}.html`, page(`${x.title} · ${name}`, name, nav, `<article><h1>${esc(x.title)}</h1><p><time datetime="${esc(x.date ?? '')}">${esc(x.date ?? '')}</time></p>
+${markdownHtml(x.body)}</article>
+<p><a href="../blog.html">All posts</a></p>`, 1));
+    const updated = `${posts[0].date ?? app.now().toISOString().slice(0, 10)}T00:00:00Z`;
+    files.set('feed.xml', `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>${esc(name)}</title><id>urn:noetrel:site:${p.id}</id><updated>${updated}</updated><link href="blog.html"/>${posts.slice(0, 30).map((x) => `<entry><title>${esc(x.title)}</title><id>urn:noetrel:site:${p.id}:post:${x.id}</id><updated>${esc(x.date ?? '')}T00:00:00Z</updated><link href="blog/${esc(x.slug)}.html"/><summary>${esc(firstParagraph(x.body).slice(0, 400))}</summary></entry>`).join('')}</feed>
+`);
+  }
   // The landing page.
   const sec: string[] = [`<section class="hero"><h1>${esc(name)}</h1>${tagline ? `<p class="lead">${esc(tagline)}</p>` : ''}${brief.audience ? `<p>For ${esc(brief.audience)}.</p>` : ''}</section>`];
   if (brief.mustHave.length) sec.push(`<h2>What it does</h2><div class="grid">${brief.mustHave.slice(0, 12).map((m) => `<div class="card">${esc(m)}</div>`).join('')}</div>`);
@@ -300,6 +346,7 @@ export function buildSite(app: AppContext, projectId: number, o: { feedbackUrl?:
   // Replace the folder's own files (only in a folder this made, checked above).
   if (existsSync(where.dir)) rmSync(where.dir, { recursive: true, force: true });
   mkdirSync(join(where.dir, 'docs'), { recursive: true });
+  if (posts.length) mkdirSync(join(where.dir, 'blog'), { recursive: true });
   for (const [rel, text] of files) writeFileSync(join(where.dir, rel), text);
   return { dir: where.dir, inWorkspace: where.inWorkspace, files: [...files.keys()].filter((f) => f !== MARKER), madeAt, sources: { brief: brief.version > 0, readme: Boolean(readme), docs: docs.length, code: Boolean(code.name || code.folders.length) } };
 }
@@ -343,13 +390,19 @@ export function sitePreview(app: AppContext, projectId: number): { token: string
   return { token, expiresAt: new Date(now + PREVIEW_TTL_MS).toISOString() };
 }
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon' };
+const TYPES: Record<string, string> = { '.xml': 'application/atom+xml; charset=utf-8', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon' };
 
 /** One file of a previewed site, or undefined (wrong or old token, outside the folder, no such file). */
 export function sitePreviewFile(token: string, path: string): { type: string; data: Buffer } | undefined {
   const hit = /^[a-f0-9]{32}$/.test(token) ? PREVIEWS.get(token) : undefined;
   if (!hit || hit.expires <= Date.now()) return undefined;
-  const rel = path.replace(/^\/+/, '') || 'index.html';
+  return siteFileIn(hit.dir, path);
+}
+
+/** One file of a site folder (index.html for a folder path), or undefined (outside it, hidden, unknown type). */
+export function siteFileIn(dir: string, path: string): { type: string; data: Buffer } | undefined {
+  const hit = { dir };
+  const rel = path.replace(/^\/+/, '').replace(/(^|\/)$/, '$1index.html') || 'index.html';
   if (rel.includes('\0') || rel.split(/[\\/]/).some((x) => x === '..' || x.startsWith('.'))) return undefined;
   const full = resolve(hit.dir, rel);
   try {

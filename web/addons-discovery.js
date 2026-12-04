@@ -67,7 +67,7 @@ function filters(box, id, items, render) {
       const searchText = `${t(item.name)} ${t(item.summary)} ${item.name} ${item.summary} ${item.id}`.toLowerCase();
       return (!state.status || item.status === state.status) && (!state.cost || item.costTier === state.cost) && words.every(word => searchText.includes(word));
     });
-    count.textContent = t('{n} entries shown', { n: shown.length });
+    count.textContent = shown.length === 1 ? t('1 entry shown') : t('{n} entries shown', { n: shown.length });
     results.replaceChildren(...shown.map(render));
     if (!shown.length) results.append(el('p', 'muted small', t('No entries match these filters.')));
   }

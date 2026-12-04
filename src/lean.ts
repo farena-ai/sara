@@ -193,10 +193,12 @@ const PREFIX_FAMILIES: [RegExp, string, string][] = [
   // S3: long-running goals (docs/GOALS.md).
   [/^goal_(create|status|update)$/, 'goals', 'goals over days'],
   // U4.23: the learning coach (docs/LEARNING.md).
-  [/^study_(make|list|quiz|answer)$/, 'study', 'study cards and quizzes'],
+  [/^(study_(make|list|quiz|answer)|course)$/, 'study', 'study cards and quizzes'],
   // T207 (D): habits, Read later, any day, what's next, next week's top three.
   [/^habit_(list|check|add)$/, 'habits', 'habits and streaks'],
   [/^later_(save|list|mark)$/, 'later', 'read later'],
+  // T212 F: the Work desk (inbox zero, comparison tables, sheets, agendas, social posts, support).
+  [/^(desk_(inbox|reply_send|unsubscribe)|compare_table|sheet|meeting_agenda|social_posts|social_post_now|support_desk|support_reply)$/, 'desk', 'the work desk: inbox, compare, sheets, agendas, social posts and support'],
   [/^(day_recall|whats_next|week_plan)$/, 'days', 'your days: what happened, what is next, next week'],
   [/^app_(keep|edit|undo|read|list)$/, 'myapps', 'apps she built for you'],
   // D3: live views in chat (docs/design/LIVE_CANVAS.md).
@@ -216,7 +218,7 @@ const PREFIX_FAMILIES: [RegExp, string, string][] = [
   // N6: what she knows about their world (facts with sources; forget one).
   [/^(facts_list|fact_forget|renewal_add)$/, 'facts', 'what she knows'],
   // S6: the travel assistant (docs/TRAVEL.md).
-  [/^trip_(list|status)$/, 'travel', 'trips and flights'],
+  [/^trip_(list|status|plan)$/, 'travel', 'trips and flights'],
   // U4.22: the private health log (docs/HEALTH.md).
   [/^health_(log|read)$/, 'health', 'health log'],
   // N3: from your inbox (packages, trips, suggestions, filing rules).
@@ -225,7 +227,7 @@ const PREFIX_FAMILIES: [RegExp, string, string][] = [
   [/^(agenda_)/, 'agenda', 'plans'],
   [/^(library|search_library)$/, 'library', 'library'],
   [/^send_file$/, 'files-out', 'send a file'],
-  [/^(make_document|fill_document|humanize_text|doc_from_template|doc_revise|doc_checklist|doc_to_sign)$/, 'documents', 'make documents'],
+  [/^(make_document|fill_document|humanize_text|doc_from_template|doc_revise|doc_checklist|doc_to_sign|esign_handoff|esign_send)$/, 'documents', 'make documents'],
   // E6: invoices and quotes, follow-ups, contracts, expenses, action items.
   [/^(invoice_\w+|follow_ups|contract_review|expense_\w+|action_items)$/, 'business', 'business and documents'],
   // E3: portfolio, budget and bills.
@@ -417,6 +419,12 @@ export const FAMILY_WORDS: Readonly<Record<string, readonly string[]>> = {
     'gewohnheit', 'gewohnheiten', 'serie', 'jeden tag', 'mal pro woche',
     'habito', 'habitos', 'sequencia', 'todo dia', 'vezes por semana',
     'abitudine', 'abitudini', 'serie', 'ogni giorno', 'volte a settimana'],
+  desk: ['work desk', 'unsubscribe', 'reply drafts', 'draft replies', 'inbox zero', 'compare', 'comparison', 'vendors', 'price watch', 'spreadsheet', 'sheet', 'csv', 'clean the data', 'live sheet', 'agenda', 'social post', 'social media', 'post on', 'mastodon', 'bluesky', 'support desk', 'support question', 'customers',
+    'darse de baja', 'comparar', 'hoja de calculo', 'orden del dia', 'redes sociales', 'soporte',
+    'desabonner', 'se desinscrire', 'comparer', 'tableur', 'ordre du jour', 'reseaux sociaux', 'assistance',
+    'abbestellen', 'vergleichen', 'tabelle', 'tagesordnung', 'soziale medien', 'kundensupport',
+    'cancelar inscricao', 'comparar', 'planilha', 'pauta', 'redes sociais', 'suporte',
+    'disiscriviti', 'confrontare', 'foglio di calcolo', 'ordine del giorno', 'social network', 'assistenza'],
   later: ['read later', 'for later', 'save this', 'save this link', 'save the link', 'reading list', 'saved links', 'what did i save',
     'leer despues', 'para despues', 'guarda este enlace', 'lista de lectura',
     'lire plus tard', 'pour plus tard', 'garde ce lien', 'liste de lecture',

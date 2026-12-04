@@ -1,0 +1,17 @@
+/* T212 wave 0: the "Connect a GPU (remote ComfyUI)" card (web/gpu-connect.js) and Settings → GPU. */
+.gpu-connect { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 8px 0; background: var(--surface-1); }
+.gpu-connect h3 { margin: 0 0 6px; font-size: 1rem; }
+.gpu-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.gpu-row .gpu-url { flex: 1 1 220px; min-width: 0; }
+.gpu-url { width: 100%; max-width: 420px; }
+.gpu-result.gpu-good { color: var(--success); }
+.gpu-how summary { cursor: pointer; font-size: 0.9rem; }
+.gpu-steps { margin: 6px 0 0; padding-left: 20px; font-size: 0.9rem; }
+.gpu-steps li { margin: 3px 0; }
+.gpu-open { margin-top: 6px; }
+.gpu-providers label.row, .gpu-limits label { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.gpu-limits input[type=number] { width: 7em; }
+.gpu-queue { list-style: none; padding: 0; margin: 6px 0; }
+.gpu-job { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 4px 0; border-bottom: 1px solid var(--hairline); }
+.gpu-job-label { font-weight: 500; }
+#jobs-strip .gpu-job { border-bottom: 0; }

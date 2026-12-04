@@ -108,6 +108,13 @@ Give Sara a goal like "get this charge refunded" or "book an oil change this wee
 works through it with your mail, forms and browser, follows up, and shows progress on an Errands page.
 She asks before every email, form and choice; payments are always yours to make. See [Errands](ERRANDS.md).
 
+## Build, create and get things done, in 4.0
+
+Coding: a test-first loop, a real debugger, a repo map, pull request reviews, a CI doctor, dependency care, databases,
+an API workbench, profiling, deploys and a security pass. Pictures, video, music and voice on your own GPU computer
+(a remote ComfyUI you connect). Everyday work: inbox, meetings, social posts, websites, PDF forms, read-only money,
+learning, trips and Home Assistant. Plus a model chooser, overnight runs, project memory and phone approvals.
+
 ## Developer tools that install, in 3.80
 
 Rust now installs on servers with a locked-down /tmp, the Tauri packages install on older Linux (WebKitGTK 4.0 for

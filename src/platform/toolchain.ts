@@ -6,7 +6,8 @@
 // Sara can't install is a link and the exact lines to run. `toolchainStatus(app, projectId)` is the
 // export group C's previews use for "you need X first".
 import type { AppContext } from '../chat.ts';
-import { DEVTOOLS_PROGRAMS, devtoolsInfo, DevtoolsError, devtoolsHow, requestDevtools, type DevToolsInfo } from '../devtools.ts';
+import { DEVTOOLS_PROGRAMS, devtoolsInfo, DevtoolsError, devtoolsHow, requestDevtools, type DevToolsInfo, type LangPackId } from '../devtools.ts';
+import { packsView, type PacksView } from '../langs/packs.ts';
 import { getBrief } from '../project-brief.ts';
 import type { Program, ProgramId } from '../prereqs/catalog.ts';
 import type { Detection } from '../prereqs/detect.ts';
@@ -14,15 +15,20 @@ import { prereqService } from '../routes/prereqs.ts';
 import { clean, getConfig, platformDeps, platformProject, PlatformError, setConfig, workspaceOf } from './common.ts';
 import { projectStacks, type StackFacts, type StackId } from './stack.ts';
 import { existsSync } from 'node:fs';
+import { ADAPTER_INSTALL } from '../devloop/adapters.ts';
 import { join } from 'node:path';
 
 export type ToolState = 'ok' | 'missing' | 'old' | 'unchecked' | 'project';
-export type ToolGroup = 'build' | 'mac' | 'signing';
+/** T212 C2: 'debug' holds the debug adapters a stack can use (optional, like signing). */
+/** T212 group G: 'extra' holds optional language and game tools (kotlinc, luacheck, busted). */
+export type ToolGroup = 'build' | 'mac' | 'signing' | 'debug' | 'extra';
 export type ToolInstall =
   | { kind: 'program'; program: ProgramId }
   | { kind: 'manual'; url: string; lines?: string[] }
   | { kind: 'command'; command: string }
-  | { kind: 'mac' };
+  | { kind: 'mac' }
+  /** T212 C17: a language pack, installed like the developer tools (the root updater on a Linux server). */
+  | { kind: 'pack'; pack: LangPackId };
 
 export interface ToolchainItem {
   id: string;
@@ -66,7 +72,12 @@ export interface ToolchainStatus {
   nothing: boolean;
   /** T209: the developer tools of this server (installed with Noetrel or the update, or why not). */
   devtools: DevToolsInfo;
+  /** T212 C17: the language packs (Go, Java, Kotlin, PHP, Python) and how they install here. */
+  packs: PacksView;
 }
+
+/** T212 C17: the language pack a program belongs to (on a Linux server it installs through the root updater). */
+const PACK_OF: Partial<Record<ProgramId, LangPackId>> = { go: 'go', jdk: 'java', kotlin: 'kotlin', php: 'php', python: 'python' };
 
 export interface PlatformServers {
   macServer: string | null;
@@ -91,7 +102,7 @@ export function setPlatformServers(app: AppContext, patch: Record<string, unknow
 /** A check-only program (not in the installer's catalog): how to find it. */
 const look = (id: string, name: string, detect: Program['detect']): Program => ({ id: id as ProgramId, name, url: '', detect });
 
-const CHECKS = {
+export const CHECKS = {
   androidSdk: look('android-sdk', 'Android SDK', { commands: ['adb'], paths: { win32: ['{LOCALAPPDATA}\\Android\\Sdk\\platform-tools\\adb.exe'], darwin: ['{HOME}/Library/Android/sdk/platform-tools/adb'], linux: ['{HOME}/Android/Sdk/platform-tools/adb'] } }),
   msvc: look('msvc', 'Visual Studio C++ Build Tools', { commands: [], paths: { win32: ['{ProgramFiles(x86)}\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC', '{ProgramFiles}\\Microsoft Visual Studio\\2022\\*\\VC\\Tools\\MSVC'] } }),
   webview2: look('webview2', 'Microsoft Edge WebView2', { commands: [], paths: { win32: ['{ProgramFiles(x86)}\\Microsoft\\EdgeWebView\\Application\\*\\msedgewebview2.exe', '{ProgramFiles}\\Microsoft\\EdgeWebView\\Application\\*\\msedgewebview2.exe'] } }),
@@ -102,13 +113,24 @@ const CHECKS = {
   webkitgtk: look('webkitgtk', 'WebKitGTK (Tauri on Linux)', { commands: [], paths: { linux: ['/usr/include/webkitgtk-4.1', '/usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so.0', '/usr/lib64/libwebkit2gtk-4.1.so.0', '/usr/lib/libwebkit2gtk-4.1.so.0'] } }),
   appimagetool: look('appimagetool', 'appimagetool', { commands: ['appimagetool'], paths: { linux: ['{HOME}/.local/bin/appimagetool'] } }),
   dpkg: look('dpkg-deb', 'dpkg-deb', { commands: ['dpkg-deb'], paths: { linux: ['/usr/bin/dpkg-deb'] } }),
+  // T212 C2: the debug adapters (src/devloop/adapters.ts); node needs none (its own inspector).
+  debugpy: look('debugpy', 'debugpy (Python debugger)', { commands: ['debugpy-adapter', 'debugpy'], paths: { linux: ['{HOME}/.local/bin/debugpy-adapter'], darwin: ['{HOME}/.local/bin/debugpy-adapter'] } }),
+  netcoredbg: look('netcoredbg', 'netcoredbg (.NET debugger)', { commands: ['netcoredbg'], paths: { linux: ['{HOME}/.local/bin/netcoredbg', '/usr/local/bin/netcoredbg'], win32: ['{USERPROFILE}\\netcoredbg\\netcoredbg.exe'] } }),
+  lldbDap: look('lldb-dap', 'lldb-dap (Rust debugger)', { commands: ['lldb-dap', 'lldb-vscode'], paths: { linux: ['/usr/bin/lldb-dap', '/usr/bin/lldb-vscode'], win32: ['{ProgramFiles}\\LLVM\\bin\\lldb-dap.exe'], darwin: ['/Applications/Xcode.app/Contents/Developer/usr/bin/lldb-dap'] } }),
   flutter: look('flutter', 'Flutter', { commands: ['flutter'], paths: { win32: ['{USERPROFILE}\\flutter\\bin\\flutter.bat'], darwin: ['{HOME}/flutter/bin/flutter', '/opt/homebrew/bin/flutter'], linux: ['{HOME}/flutter/bin/flutter', '/snap/bin/flutter'] } }),
+  // T212 C18: game projects (Godot's headless export; the WoW addon lint and test harness).
+  godot: look('godot', 'Godot', { commands: ['godot', 'godot4', 'godot-headless'], paths: { win32: ['{LOCALAPPDATA}\\Programs\\Godot\\godot.exe'], darwin: ['/Applications/Godot.app/Contents/MacOS/Godot'], linux: ['/usr/local/bin/godot', '/usr/bin/godot', '/snap/bin/godot', '{HOME}/.local/bin/godot'] } }),
+  lua: look('lua', 'Lua 5.1', { commands: ['lua5.1', 'luajit', 'lua'], paths: { linux: ['/usr/bin/lua5.1', '/usr/bin/luajit'] } }),
+  luacheck: look('luacheck', 'luacheck (Lua lint)', { commands: ['luacheck'], paths: { linux: ['/usr/local/bin/luacheck', '/usr/bin/luacheck', '{HOME}/.luarocks/bin/luacheck'] } }),
+  busted: look('busted', 'busted (Lua tests)', { commands: ['busted'], paths: { linux: ['/usr/local/bin/busted', '{HOME}/.luarocks/bin/busted'] } }),
+  // T212 C19: notebooks (her own Jupyter comes from the Notebooks and charts card on the Build tab).
+  jupyter: look('jupyter', 'Jupyter', { commands: ['jupyter'], paths: { linux: ['{HOME}/tools/jupyter/bin/jupyter', '/usr/bin/jupyter', '{HOME}/.local/bin/jupyter'] } }),
 };
 
 /** The programs a project needs, from its stacks and where Sara runs. */
-function plan(stacks: StackId[], os: string, hasGit: boolean): { kind: 'program' | 'check' | 'expo' | 'mac'; id: string; why: string; optional?: boolean }[] {
+function plan(stacks: StackId[], os: string, hasGit: boolean): { kind: 'program' | 'check' | 'expo' | 'mac'; id: string; why: string; optional?: boolean; debug?: true; extra?: true }[] {
   const has = (...s: StackId[]) => s.some((x) => stacks.includes(x));
-  const out: { kind: 'program' | 'check' | 'expo' | 'mac'; id: string; why: string; optional?: boolean }[] = [];
+  const out: { kind: 'program' | 'check' | 'expo' | 'mac'; id: string; why: string; optional?: boolean; debug?: true; extra?: true }[] = [];
   const add = (x: (typeof out)[number]) => {
     if (!out.some((o) => o.id === x.id)) out.push(x);
   };
@@ -121,9 +143,25 @@ function plan(stacks: StackId[], os: string, hasGit: boolean): { kind: 'program'
   if (has('rust', 'tauri')) add({ kind: 'program', id: 'rust', why: has('tauri') ? 'Tauri builds its app with Rust' : 'builds the Rust code' });
   if (has('go')) add({ kind: 'program', id: 'go', why: 'builds the Go code' });
   if (has('flutter')) add({ kind: 'check', id: 'flutter', why: 'builds the Flutter app' });
-  if (has('android', 'react-native', 'java') || (has('expo') && has('android'))) {
+  if (has('android', 'react-native') || (has('expo') && has('android'))) {
     add({ kind: 'program', id: 'jdk', why: 'Gradle needs a Java JDK for Android builds' });
     add({ kind: 'check', id: 'androidSdk', why: 'the Android SDK builds and runs the Android app' });
+  }
+  // T212 C17: the language packs' programs (a plain Java or Kotlin project needs no Android SDK).
+  if (has('java', 'kotlin')) add({ kind: 'program', id: 'jdk', why: has('kotlin') ? 'Kotlin builds with Gradle and a Java JDK' : 'builds the Java code (javac, Gradle or Maven)' });
+  if (has('kotlin')) add({ kind: 'program', id: 'kotlin', why: 'runs Kotlin scripts and small programs (projects build with Gradle)', optional: true, extra: true });
+  if (has('php')) add({ kind: 'program', id: 'php', why: 'runs the PHP code and Composer' });
+  // T212 C18: game projects.
+  if (has('godot')) add({ kind: 'check', id: 'godot', why: 'exports the Godot game (headless, with its export templates)' });
+  if (has('wow-addon')) {
+    add({ kind: 'check', id: 'lua', why: 'runs the addon’s tests (tests/run.lua)' });
+    add({ kind: 'check', id: 'luacheck', why: 'the full Lua lint with the WoW API (without it: syntax and light checks)', optional: true, extra: true });
+    add({ kind: 'check', id: 'busted', why: 'runs spec/ tests (busted)', optional: true, extra: true });
+  }
+  // T212 C19: notebooks.
+  if (has('notebook')) {
+    add({ kind: 'program', id: 'python', why: 'runs the notebooks’ code' });
+    add({ kind: 'check', id: 'jupyter', why: 'runs the notebooks on this server (the Notebooks and charts card installs her own)' });
   }
   if (has('tauri')) {
     if (os === 'win32') {
@@ -150,6 +188,10 @@ function plan(stacks: StackId[], os: string, hasGit: boolean): { kind: 'program'
     add({ kind: 'mac', id: 'notarytool', why: 'notarizes Mac apps and installers', optional: true });
     add({ kind: 'mac', id: 'identity', why: 'a code signing identity in the Mac’s keychain (yours, set up in Xcode)', optional: true });
   }
+  // T212 C2: the debuggers (breakpoints and stepping on the Build tab); only needed for debugging.
+  if (has('python')) add({ kind: 'check', id: 'debugpy', why: 'debugs the Python code with breakpoints', optional: true, debug: true });
+  if (has('dotnet', 'wpf', 'winui', 'maui')) add({ kind: 'check', id: 'netcoredbg', why: 'debugs the .NET code with breakpoints', optional: true, debug: true });
+  if (has('rust', 'tauri')) add({ kind: 'check', id: 'lldbDap', why: 'debugs the Rust code with breakpoints', optional: true, debug: true });
   return out;
 }
 
@@ -165,6 +207,15 @@ const MANUAL: Record<string, { url: string; lines?: Partial<Record<string, strin
   appimagetool: { url: 'https://github.com/AppImage/appimagetool/releases' },
   dpkg: { url: 'https://wiki.debian.org/dpkg', lines: { linux: ['sudo apt install dpkg-dev'] } },
   flutter: { url: 'https://docs.flutter.dev/get-started/install' },
+  debugpy: ADAPTER_INSTALL.python,
+  netcoredbg: ADAPTER_INSTALL.dotnet,
+  lldbDap: ADAPTER_INSTALL.rust,
+  // T212 C18 and C19.
+  godot: { url: 'https://godotengine.org/download', lines: { linux: ['Download Godot (Linux, the standard build) and its export templates of the same version from godotengine.org.', 'sudo install -m 755 Godot_v4*_linux.x86_64 /usr/local/bin/godot', 'Unpack the templates into ~/.local/share/godot/export_templates/<version>/ (for her own user).'], win32: ['winget install --id GodotEngine.GodotEngine --exact'], darwin: ['brew install --cask godot'] } },
+  lua: { url: 'https://www.lua.org/download.html', lines: { linux: ['sudo apt install lua5.1   (or: sudo dnf install compat-lua)'], win32: ['winget install --id DEVCOM.Lua --exact'], darwin: ['brew install lua@5.1'] } },
+  luacheck: { url: 'https://github.com/lunarmodules/luacheck', lines: { any: ['sudo apt install luarocks   (or: sudo dnf install luarocks)', 'sudo luarocks install luacheck'] } },
+  busted: { url: 'https://lunarmodules.github.io/busted/', lines: { any: ['sudo luarocks install busted'] } },
+  jupyter: { url: 'https://jupyter.org/install', lines: { any: ['Use "Install Jupyter" on the Notebooks and charts card of the project’s Build tab (it asks you first).'] } },
 };
 
 function manualFor(id: string, os: string): ToolInstall {
@@ -203,19 +254,25 @@ export function toolchainStatus(app: AppContext, projectId: number): ToolchainSt
   const last = getConfig<MacCheck>(app, 0, 'mac') ?? null;
   const macLast = last && last.server === servers.macServer ? last : null;
   const items: ToolchainItem[] = [];
+  const helper = devtoolsHow() === 'helper';
   for (const need of plan(facts.stacks, os, Boolean(dir))) {
     if (need.kind === 'program') {
       const id = need.id as ProgramId;
       const d = svc.detect(id);
       const st = svc.status([id])[0];
-      items.push({ id, name: st.name, group: 'build', state: stateOf(d), ...(d.version ? { version: d.version } : {}), why: need.why, ...(need.optional ? { optional: true } : {}), ...(stateOf(d) !== 'ok' ? { install: st.method === 'manual' && st.manual ? { kind: 'manual' as const, url: st.manual.url, ...(st.manual.lines.length ? { lines: st.manual.lines } : {}) } : { kind: 'program' as const, program: id } } : {}) });
+      const pack = helper ? PACK_OF[id] : undefined;
+      if (pack && stateOf(d) !== 'ok') {
+        items.push({ id, name: st.name, group: need.extra ? 'extra' : 'build', state: stateOf(d), ...(d.version ? { version: d.version } : {}), why: need.why, ...(need.optional ? { optional: true } : {}), install: { kind: 'pack', pack } });
+        continue;
+      }
+      items.push({ id, name: st.name, group: need.extra ? 'extra' : 'build', state: stateOf(d), ...(d.version ? { version: d.version } : {}), why: need.why, ...(need.optional ? { optional: true } : {}), ...(stateOf(d) !== 'ok' ? { install: st.method === 'manual' && st.manual ? { kind: 'manual' as const, url: st.manual.url, ...(st.manual.lines.length ? { lines: st.manual.lines } : {}) } : { kind: 'program' as const, program: id } } : {}) });
     } else if (need.kind === 'check') {
       const spec = CHECKS[need.id as keyof typeof CHECKS];
       const d = svc.detectOther(spec);
       const state = stateOf(d);
       // The Android SDK comes with Android Studio (an install Sara can do on Windows and a Mac).
       const install: ToolInstall | undefined = state === 'ok' ? undefined : need.id === 'androidSdk' && os !== 'linux' && !svc.detect('androidstudio').found ? { kind: 'program', program: 'androidstudio' } : manualFor(need.id, os);
-      items.push({ id: spec.id, name: spec.name, group: need.optional ? 'signing' : 'build', state, ...(d.version ? { version: d.version } : {}), why: need.why, ...(need.optional ? { optional: true } : {}), ...(install ? { install } : {}) });
+      items.push({ id: spec.id, name: spec.name, group: need.debug ? 'debug' : need.extra ? 'extra' : need.optional ? 'signing' : 'build', state, ...(d.version ? { version: d.version } : {}), why: need.why, ...(need.optional ? { optional: true } : {}), ...(install ? { install } : {}) });
     } else if (need.kind === 'expo') {
       const e = expoState(dir, facts.pm);
       items.push({ id: 'expo', name: 'Expo', group: 'build', state: e.state, why: need.why, ...(e.install ? { install: e.install } : {}) });
@@ -234,7 +291,7 @@ export function toolchainStatus(app: AppContext, projectId: number): ToolchainSt
     }
   }
   const missing = items.filter((i) => !i.optional && i.state !== 'ok').map((i) => i.id);
-  return { projectId: p.id, kind: brief?.kind ?? '', stacks: facts.stacks, why: facts.why, platform: os, items, ready: missing.length === 0, missing, mac: { server: servers.macServer, last: macLast }, nothing: !facts.stacks.some((s) => s !== 'document'), devtools: devtoolsInfo(app, app.now()) };
+  return { projectId: p.id, kind: brief?.kind ?? '', stacks: facts.stacks, why: facts.why, platform: os, items, ready: missing.length === 0, missing, mac: { server: servers.macServer, last: macLast }, nothing: !facts.stacks.some((s) => s !== 'document'), devtools: devtoolsInfo(app, app.now()), packs: packsView(app) };
 }
 
 /**
@@ -285,9 +342,11 @@ export function toolchainText(s: ToolchainStatus, projectName: string): string {
   if (s.nothing) return `${projectName}: nothing to install. ${s.stacks.includes('document') ? 'Documents use her own built-in writers.' : 'No code stack found yet (no workspace files and no stack in the brief).'}`;
   const lines = [`${projectName}: built with ${s.stacks.join(', ')} (checked on this ${s.platform === 'win32' ? 'Windows' : s.platform === 'darwin' ? 'Mac' : 'Linux'} computer). ${s.ready ? 'Everything needed is there.' : `Missing: ${s.missing.join(', ')}.`}`];
   s.items.forEach((i, n) => {
-    const how = !i.install ? '' : i.install.kind === 'program' ? ` Install: toolchain_install ${i.install.program} (asks first).` : i.install.kind === 'command' ? ` Run in the project: ${i.install.command}.` : i.install.kind === 'mac' ? ' Check the Mac first (the owner picks it on the Toolchain card).' : ` Manual: ${i.install.url}${i.install.lines ? ` — ${i.install.lines.join(' / ')}` : ''}.`;
-    lines.push(`${n + 1}. ${i.name}${i.version ? ` ${i.version}` : ''}: ${i.state}${i.optional ? ' (only for signed releases)' : ''} — ${i.why}.${i.state === 'ok' ? '' : how}`);
+    const how = !i.install ? '' : i.install.kind === 'program' ? ` Install: toolchain_install ${i.install.program} (asks first).` : i.install.kind === 'command' ? ` Run in the project: ${i.install.command}.` : i.install.kind === 'mac' ? ' Check the Mac first (the owner picks it on the Toolchain card).' : i.install.kind === 'pack' ? ` Install: language_pack install ${i.install.pack} (asks first; the server installs it in the background).` : ` Manual: ${i.install.url}${i.install.lines ? ` — ${i.install.lines.join(' / ')}` : ''}.`;
+    lines.push(`${n + 1}. ${i.name}${i.version ? ` ${i.version}` : ''}: ${i.state}${i.group === 'debug' ? ' (only for debugging)' : i.group === 'extra' ? ' (optional)' : i.optional ? ' (only for signed releases)' : ''} — ${i.why}.${i.state === 'ok' ? '' : how}`);
   });
+  const packs = s.packs.packs.map((x) => `${x.name} ${x.state === 'ok' ? (x.version ?? 'ok') : x.state}`).join(', ');
+  lines.push(`Language packs: ${packs}. Install one: language_pack install (asks first).`);
   lines.push(`${s.devtools.line}${s.devtools.how === 'manual' || s.devtools.record?.state === 'running' || s.devtools.pending ? '' : ' Install or repair them: toolchain_install devtools (asks first).'}`);
   return lines.join('\n');
 }

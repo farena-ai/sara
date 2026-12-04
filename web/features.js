@@ -52,6 +52,55 @@ export const FEATURE_VIEWS = [
       "append": true,
       "cls": "cr-howto"
     }
+  },
+  {
+    "id": "images",
+    "after": "create",
+    "dialog": "images",
+    "icon": "image",
+    "howto": {
+      "at": "#images .is-foot",
+      "append": true,
+      "cls": "is-howto"
+    }
+  },
+  {
+    "id": "desk",
+    "after": "bizpack",
+    "dialog": "desk",
+    "icon": "job",
+    "howto": {
+      "at": "#desk"
+    }
+  },
+  {
+    "id": "av",
+    "after": "create",
+    "dialog": "av",
+    "icon": "video",
+    "howto": {
+      "at": "#av .av-foot",
+      "append": true,
+      "cls": "av-howto"
+    }
+  },
+  {
+    "id": "runs",
+    "after": "projects",
+    "dialog": "runs",
+    "icon": "moon",
+    "howto": {
+      "at": "#runs"
+    }
+  },
+  {
+    "id": "house",
+    "after": "family",
+    "dialog": "house",
+    "icon": "home",
+    "howto": {
+      "at": "#house"
+    }
   }
 ];
 
@@ -156,7 +205,15 @@ export const FEATURE_PAGES = [
       "uptime",
       "monitor",
       "down",
-      "health check"
+      "health check",
+      "nuget",
+      "secret scan",
+      "semgrep",
+      "sbom",
+      "cyclonedx",
+      "security check",
+      "watch pull request",
+      "re-run"
     ]
   },
   {
@@ -177,6 +234,66 @@ export const FEATURE_PAGES = [
       "wrap-up",
       "evening",
       "journal line"
+    ]
+  },
+  {
+    "id": "models-gpu",
+    "keywords": [
+      "gpu",
+      "graphics card",
+      "comfyui",
+      "remote comfyui",
+      "connect a gpu",
+      "gpu host",
+      "video card",
+      "vram",
+      "gpu queue",
+      "gpu minutes",
+      "stable diffusion",
+      "image generation"
+    ]
+  },
+  {
+    "id": "pj-devloop",
+    "keywords": [
+      "debug",
+      "debugger",
+      "breakpoint",
+      "profile",
+      "profiler",
+      "flame graph",
+      "test first",
+      "red to green",
+      "cpu cap",
+      "time limit"
+    ]
+  },
+  {
+    "id": "models-offline",
+    "keywords": [
+      "offline",
+      "internet down",
+      "no internet",
+      "local model",
+      "local first",
+      "fallback model",
+      "gpu host model",
+      "private conversations",
+      "ollama on my pc"
+    ]
+  },
+  {
+    "id": "models-mytests",
+    "keywords": [
+      "my tests",
+      "test set",
+      "my own tests",
+      "blind test",
+      "rate answers",
+      "compare models",
+      "picture test",
+      "writing test",
+      "judge model"
     ]
   }
 ];

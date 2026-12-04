@@ -106,7 +106,7 @@ function variantCard(v, i) {
   card.append(head);
   const now = st.data?.now ?? {};
   const mem = select('', [['', t('Same as now')], ...Object.entries(MEMORY).map(([k, f]) => [k, f()])], v.memory?.preset ?? '', t('Memory fading'), t('How old memory notes fade for this variant. Each task is replayed with the notes this policy would pick for its message (word matches; meaning matches are left out of the re-pick).'));
-  const hl = select('', (st.data?.choices.halfLife ?? []).map((d) => [String(d), t('{n} days', { n: d })]), String(v.memory?.halfLifeDays ?? 90), t('Half-life'), t('How many days until an old note counts half as much, for this variant only.'));
+  const hl = select('', (st.data?.choices.halfLife ?? []).map((d) => [String(d), d === 1 ? t('1 day') : t('{n} days', { n: d })]), String(v.memory?.halfLifeDays ?? 90), t('Half-life'), t('How many days until an old note counts half as much, for this variant only.'));
   hl.lab.hidden = v.memory?.preset !== 'custom';
   mem.s.addEventListener('change', () => {
     v.memory = mem.s.value ? { preset: mem.s.value, ...(mem.s.value === 'custom' ? { halfLifeDays: Number(hl.s.value) } : {}) } : undefined;
@@ -164,7 +164,7 @@ function renderDraft(ev) {
   const e = ev.estimate;
   box.append(el('h4', '', t('Before it starts')));
   const facts = el('p', 'ev-facts');
-  facts.append(chip(t('Tasks: {n}', { n: e.tasks })), chip(t('Runs: {n}', { n: e.runs })), chip(t('About {n} tokens', { n: tokens(e.tokens) })), chip(e.paid ? (e.usd === null ? t('Cost: a model has no price') : t('About {usd}', { usd: usd(e.usd) })) : t('Free: models on this computer'), e.paid ? 'chip-warn' : 'chip-ok'), chip(t('Minutes: about {n}', { n: e.minutes })));
+  facts.append(chip(t('Tasks: {n}', { n: e.tasks })), chip(t('Runs: {n}', { n: e.runs })), chip(e.tokens === 1 ? t('About 1 token') : t('About {n} tokens', { n: tokens(e.tokens) })), chip(e.paid ? (e.usd === null ? t('Cost: a model has no price') : t('About {usd}', { usd: usd(e.usd) })) : t('Free: models on this computer'), e.paid ? 'chip-warn' : 'chip-ok'), chip(t('Minutes: about {n}', { n: e.minutes })));
   box.append(facts);
   const skipped = Object.entries(ev.skipped ?? {});
   if (skipped.length) box.append(el('p', 'muted small', `${t('Left out')}: ${skipped.map(([k, n]) => `${SKIP[k]?.() ?? k} (${n})`).join(', ')}`));
@@ -181,9 +181,9 @@ function renderDraft(ev) {
   const det = el('details', 'ev-tasklist');
   det.append(el('summary', '', t('The tasks (frozen: running it again uses the same ones)')), list);
   box.append(det);
-  const ceil = select('ev-ceiling', (st.data?.choices.ceilings ?? []).filter((c) => c >= e.tokens).map((c) => [String(c), t('{n} tokens', { n: tokens(c) })]), String(ev.ceiling.tokens), t('Hard ceiling'), t('Everything stops at this many tokens in total (and at the $ line for paid models), even in the middle of a task. Results so far are still scored.'));
+  const ceil = select('ev-ceiling', (st.data?.choices.ceilings ?? []).filter((c) => c >= e.tokens).map((c) => [String(c), c === 1 ? t('1 token') : t('{n} tokens', { n: tokens(c) })]), String(ev.ceiling.tokens), t('Hard ceiling'), t('Everything stops at this many tokens in total (and at the $ line for paid models), even in the middle of a task. Results so far are still scored.'));
   if (!ceil.s.options.length) {
-    const o = el('option', '', t('{n} tokens', { n: tokens(ev.ceiling.tokens) }));
+    const o = el('option', '', ev.ceiling.tokens === 1 ? t('1 token') : t('{n} tokens', { n: tokens(ev.ceiling.tokens) }));
     o.value = String(ev.ceiling.tokens);
     ceil.s.append(o);
   }
@@ -196,7 +196,7 @@ function renderDraft(ev) {
   go.type = 'button';
   go.addEventListener('click', async () => {
     const c = Number(ceil.s.value);
-    if (!confirm(t('Run {runs} replays now, stopping at {n} tokens at most?', { runs: e.runs, n: tokens(c) }))) return;
+    if (!confirm(e.runs === 1 ? t('Run 1 replay now, stopping at {n} tokens at most?', { n: tokens(c) }) : t('Run {runs} replays now, stopping at {n} tokens at most?', { runs: e.runs, n: tokens(c) }))) return;
     go.disabled = true;
     try {
       const r = await api(`/evals/${ev.id}/start`, { method: 'POST', body: { confirm: true, ceiling: { tokens: c } } });
@@ -394,7 +394,7 @@ function taskTable(ev, r, rows) {
 function runFacts(row) {
   const bits = [];
   if (row.tests) bits.push(row.tests.ran ? (row.tests.exitCode === 0 ? t('Tests passed') : t('Tests failed')) : t('tests not run'));
-  bits.push(t('{n} tokens', { n: tokens(row.tokens) }), t('Steps: {n}', { n: row.steps }), `${Math.round(row.ms / 100) / 10} s`);
+  bits.push(row.tokens === 1 ? t('1 token') : t('{n} tokens', { n: tokens(row.tokens) }), t('Steps: {n}', { n: row.steps }), `${Math.round(row.ms / 100) / 10} s`);
   if (row.findings) bits.push(t('Findings: {n}', { n: row.findings }));
   if (row.denied) bits.push(t('Asked first, answered No: {n}', { n: row.denied }));
   if (row.status !== 'ok') bits.push(STATUS[row.status]?.() ?? row.status);
@@ -458,7 +458,7 @@ export async function refreshEvals() {
 
 async function scheduleChoices() {
   const r = await api('/evals/schedule');
-  return r.choices.map((n) => Object.assign(el('option', '', t('{n} tokens', { n: tokens(n) })), { value: String(n) }));
+  return r.choices.map((n) => Object.assign(el('option', '', n === 1 ? t('1 token') : t('{n} tokens', { n: tokens(n) })), { value: String(n) }));
 }
 
 export async function openEvals() {

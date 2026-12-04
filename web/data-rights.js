@@ -46,9 +46,9 @@ function renderPeople() {
     const row = ctx.el('div', 'sl-row');
     const info = ctx.el('div', 'sl-info');
     info.append(ctx.el('strong', '', p.person === 'owner' ? t('You') : p.name));
-    info.append(ctx.el('span', 'muted small', t('{chats} chats, {memories} memories, {files} files', { chats: p.counts.conversations, memories: p.counts.memories, files: p.counts.files })));
+    info.append(ctx.el('span', 'muted small', [p.counts.conversations === 1 ? t('1 chat') : t('{n} chats', { n: p.counts.conversations }), p.counts.memories === 1 ? t('1 memory') : t('{n} memories', { n: p.counts.memories }), p.counts.files === 1 ? t('1 file') : t('{n} files', { n: p.counts.files })].join(', ')));
     if (p.held) info.append(ctx.el('span', 'small', view.holds.instance ? t('On hold (whole server)') : t('On hold')));
-    if (p.edits) info.append(ctx.el('span', 'muted small', t('{n} earlier versions kept under hold', { n: p.edits })));
+    if (p.edits) info.append(ctx.el('span', 'muted small', p.edits === 1 ? t('1 earlier version kept under hold') : t('{n} earlier versions kept under hold', { n: p.edits })));
     const actions = ctx.el('div', 'dr-actions');
     const holdLabel = ctx.el('label', 'row');
     const hold = document.createElement('input');
@@ -101,7 +101,7 @@ async function showHistory(p) {
     status(e.message);
     return;
   }
-  const head = ctx.el('p', 'small', t('{name}: {n} earlier versions, newest first.', { name: p.person === 'owner' ? t('You') : p.name, n: d.total }));
+  const head = ctx.el('p', 'small', d.total === 1 ? t('{name}: 1 earlier version.', { name: p.person === 'owner' ? t('You') : p.name }) : t('{name}: {n} earlier versions, newest first.', { name: p.person === 'owner' ? t('You') : p.name, n: d.total }));
   const rows = d.edits.map((e) => {
     const row = ctx.el('div', 'dr-edit');
     row.append(ctx.el('span', 'muted small', `${new Date(e.editedAt).toLocaleString()} · ${e.kind === 'memory' ? t('Memory') : t('Message')}`));
@@ -137,7 +137,7 @@ async function deletePerson(p) {
   if (!confirm(t('Delete all of {name}’s data for good: chats, memories, files and sign-in? This cannot be undone. Download it first if it may be needed.', { name: p.name }))) return;
   try {
     const { receipt } = await ctx.api('/data-rights/delete', { method: 'POST', body: { person: p.person, confirm: true } });
-    status(receipt.folderGone && receipt.recordGone ? t('Deleted {chats} chats, {memories} memories and {files} files at {at}. The receipt is in the audit trail.', { chats: receipt.before.conversations, memories: receipt.before.memories, files: receipt.before.files, at: new Date(receipt.deletedAt).toLocaleString() }) : t('Not everything could be deleted. Check the audit trail.'));
+    status(receipt.folderGone && receipt.recordGone ? t('Deleted {chats}, {memories} and {files} at {at}. The receipt is in the audit trail.', { chats: receipt.before.conversations === 1 ? t('1 chat') : t('{n} chats', { n: receipt.before.conversations }), memories: receipt.before.memories === 1 ? t('1 memory') : t('{n} memories', { n: receipt.before.memories }), files: receipt.before.files === 1 ? t('1 file') : t('{n} files', { n: receipt.before.files }), at: new Date(receipt.deletedAt).toLocaleString() }) : t('Not everything could be deleted. Check the audit trail.'));
   } catch (e) {
     status(e.message);
   }

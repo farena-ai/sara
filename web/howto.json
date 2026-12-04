@@ -737,6 +737,37 @@
    ]
   }
  ],
+ "models-gpu": [
+  {
+   "id": "connect",
+   "q": "How do I connect my own PC's graphics card?",
+   "steps": [
+    "On that PC, start ComfyUI with --listen.",
+    "Install Tailscale on it and on this server, so they reach each other privately.",
+    "Type its address under GPU host address, for example http://alex-pc:8188, and press Save and test."
+   ],
+   "show": "#gpu-url"
+  },
+  {
+   "id": "limit",
+   "q": "How do I keep the GPU free for my own work?",
+   "steps": [
+    "Lower GPU minutes a day or Minutes per job at most.",
+    "Leave Wait while the GPU host is busy on.",
+    "Press Save limits."
+   ],
+   "show": "#gpu-limits-save"
+  },
+  {
+   "id": "cancel",
+   "q": "How do I stop a GPU job?",
+   "steps": [
+    "Find it under GPU queue (or in the jobs strip above the chat).",
+    "Press Cancel. ComfyUI stops it too."
+   ],
+   "show": "#gpu-queue"
+  }
+ ],
  "ab-store": [
   {
    "id": "get",
@@ -1296,6 +1327,16 @@
     "You get a notice when it stops answering and when it is back."
    ],
    "show": "#ship-panels"
+  },
+  {
+   "id": "security",
+   "q": "How do I check a project before a release?",
+   "steps": [
+    "Pick the project, then under Before you release press Check now.",
+    "It looks for secrets in the code and weak packages, and makes a bill of materials.",
+    "Press Install it for me to add semgrep too (after your OK)."
+   ],
+   "show": "#ship-panels"
   }
  ],
  "pj-defaults": [
@@ -1552,6 +1593,16 @@
     "When the card says Ready for your OK, press Open the pull request (or Not now)."
    ],
    "show": "#fx-show"
+  },
+  {
+   "id": "gitlab",
+   "q": "How do I review GitLab merge requests?",
+   "steps": [
+    "Under GitLab merge requests, paste your GitLab token (and your GitLab address if it is not gitlab.com).",
+    "Press Save.",
+    "Paste a merge request link in chat and ask Sara to review it."
+   ],
+   "show": "#glab-save"
   }
  ],
  "ab-ssh": [
@@ -3103,6 +3154,255 @@
     "She reads the page with the same safe reader she uses for the web.",
     "Then she writes two or three sentences about it.",
     "If the page cannot be read, the link stays and you can press Read again."
+   ]
+  }
+ ],
+ "runs": [
+  {
+   "id": "approve-phone",
+   "q": "How do I approve her cards from my phone?",
+   "steps": [
+    "Open Runs and approvals on your phone, signed in.",
+    "Under Waiting for you, press Approve or Decline on a card.",
+    "Cards with a choice to make, computer use or spending wait for you on your computer."
+   ]
+  },
+  {
+   "id": "overnight",
+   "q": "How do I run my builds and tests overnight?",
+   "steps": [
+    "Open Overnight and press New overnight run.",
+    "Write one command per line and press Make the run.",
+    "In the morning, Morning report says what finished and what is next."
+   ],
+   "show": "#rh-create"
+  }
+ ],
+ "models-offline": [
+  {
+   "id": "offline",
+   "q": "How does she keep talking when the internet drops?",
+   "steps": [
+    "Connect a GPU host and tick its model endpoint under GPU (remote ComfyUI).",
+    "Turn on Switch to the GPU host's model when the internet drops.",
+    "Press Check the internet now to see what she would use."
+   ],
+   "show": "#off-on"
+  },
+  {
+   "id": "offline-private",
+   "q": "How do I keep private chats on my own computers?",
+   "steps": [
+    "Connect a GPU host and pick its provider and model on this page.",
+    "Turn on Private conversations use the GPU host's model too, and press Save.",
+    "A private conversation without its own model now talks on the GPU host, even when the internet works."
+   ],
+   "show": "#off-private"
+  }
+ ],
+ "models-mytests": [
+  {
+   "id": "mytests",
+   "q": "How do I test models with my own prompts?",
+   "steps": [
+    "Name a set, pick Writing or Pictures and press Make the set.",
+    "Add your prompts, with words they must or must not use.",
+    "Pick the models, press Start the run, rate the answers blind, then Reveal the models."
+   ],
+   "show": "#ot-name"
+  },
+  {
+   "id": "mytests-scores",
+   "q": "How do I see which model did best on my tests?",
+   "steps": [
+    "Finish a run: rate each answer with stars, then press Reveal the models.",
+    "The scores below the sets add up the checks and your stars (your stars count double)."
+   ],
+   "show": "#ot-scores"
+  }
+ ],
+ "desk": [
+  {
+   "id": "drafts",
+   "q": "How do I get replies drafted in my voice?",
+   "steps": [
+    "Open Inbox and turn on Draft replies for me as mail comes in.",
+    "Write a few words on how you write, then press Save.",
+    "Edit a draft and press Send: it goes out only after you press Allow."
+   ]
+  },
+  {
+   "id": "compare",
+   "q": "How do I compare products and watch a price?",
+   "steps": [
+    "Open Compare, name the table, list your columns and press Make the table.",
+    "Add a row with its web address and press Read the page.",
+    "Press Watch the price: she tells you when it drops. Buying stays your step."
+   ]
+  },
+  {
+   "id": "social",
+   "q": "How do I plan posts for my guild or project?",
+   "steps": [
+    "Open Social and add a place to post.",
+    "Plan a run of posts and add a picture to each if you like.",
+    "Press Ask to post, then Allow: it goes out at its time."
+   ]
+  },
+  {
+   "id": "support",
+   "q": "How do I answer questions from my project's docs?",
+   "steps": [
+    "Open Support and add a desk: pick the project and its Discord channels or support address.",
+    "Try a question to see the answer.",
+    "Questions not in the docs wait for you under Questions for you."
+   ]
+  }
+ ],
+ "av": [
+  {
+   "id": "short",
+   "q": "How do I make a short vertical video?",
+   "steps": [
+    "Open Audio and video → Short video. Write what the clip shows and press Make the clip (it needs the GPU host).",
+    "Under Finish a video, tick the clips, set where each starts and ends, and pick Vertical (9:16).",
+    "Add captions, music from the Music tab or her voice-over, then press Make the video. It goes to the Library."
+   ],
+   "show": "#av-clip-prompt"
+  },
+  {
+   "id": "tutorial",
+   "q": "How do I turn a screen recording into a tutorial?",
+   "steps": [
+    "Open Audio and video → Tutorial and press Record the screen, or upload a recording.",
+    "Play it, pause where a step starts and press Add a step here. Use Start here and End here to trim.",
+    "Pick Docs or a store page and press Make the tutorial. She reads each step in her voice."
+   ],
+   "show": "#av-t-rec"
+  },
+  {
+   "id": "song",
+   "q": "How do I make a song?",
+   "steps": [
+    "Connect a GPU host with ACE-Step or YuE in ComfyUI.",
+    "Open Audio and video → Music, describe the mood, add lyrics if you like and press Make the song.",
+    "Every track has a rights note. Split it into stems or cut a loop under Tracks."
+   ],
+   "show": "#av-m-mood"
+  },
+  {
+   "id": "voice",
+   "q": "How do I put my own voice in a video?",
+   "steps": [
+    "Open Audio and video → Voice and read the passage under Your voice.",
+    "Tick the line that says it is your own voice, then press Record my voice. Delete my voice removes it.",
+    "Under Say something or Dub a video, pick My voice. Nobody else's voice can be added."
+   ],
+   "show": "#av-v-consent"
+  }
+ ],
+ "images": [
+  {
+   "id": "make",
+   "q": "How do I make a picture in the Image studio?",
+   "steps": [
+    "Open Image studio → New picture and write what the picture shows.",
+    "Pick a style, a character or a size if you like, then press Make it.",
+    "It shows under Working on and in History; tick Side by side on two pictures there to compare them."
+   ],
+   "show": "#is-prompt"
+  },
+  {
+   "id": "workflow",
+   "q": "How do I add my own ComfyUI workflow?",
+   "steps": [
+    "In ComfyUI, export the workflow in API format.",
+    "Open Image studio → Workflows and styles, paste it or choose the file, and press Add to the library.",
+    "Press Check to see if a node or model is missing on your GPU host; Share downloads it without keys."
+   ],
+   "show": "#is-w-json"
+  },
+  {
+   "id": "character",
+   "q": "How do I keep a character looking the same?",
+   "steps": [
+    "Open Image studio → Characters, give them a name and describe the face and hair.",
+    "Pick up to six reference pictures, or name their LoRA, and press Save the character.",
+    "Pick the character on the New picture tab, or press Make a reference sheet."
+   ],
+   "show": "#is-c-name"
+  },
+  {
+   "id": "train",
+   "q": "How do I train a style on my own pictures?",
+   "steps": [
+    "Open Image studio → Train a style, name it and pick 5 to 40 of your own pictures.",
+    "Tick both consent boxes and press Get it ready.",
+    "Press Start training; when it is done it becomes a style you can pick."
+   ],
+   "show": "#is-t-name"
+  }
+ ],
+ "pj-devloop": [
+  {
+   "id": "debug",
+   "q": "How do I let her debug a program with breakpoints?",
+   "steps": [
+    "Open the project and its Build tab.",
+    "In Debugger, type the program (for example src/index.js) and one breakpoint per line, like src/cart.js:42.",
+    "Press Start debugging: it runs to the first breakpoint and shows the stack and the variables.",
+    "Step over, Step in, Step out or Continue; Stop ends it. In chat, ask her to debug it and she uses the same debugger."
+   ],
+   "show": "#dl-debugMinutes"
+  },
+  {
+   "id": "limits",
+   "q": "How do I keep debugging and profiling from using the whole server?",
+   "steps": [
+    "Set the minutes a debug session may run and a profile run may take.",
+    "Set CPU cores at most (2 by default). On Linux the run is pinned to those cores at a lower priority.",
+    "A run that hits the limit is stopped and says so."
+   ],
+   "show": "#dl-cores"
+  },
+  {
+   "id": "phone-emulator",
+   "q": "How do I try my phone app on a virtual phone?",
+   "steps": [
+    "Turn on Allow the phone emulator here and set its minutes and memory.",
+    "Open the phone project's Build tab. Phone emulator says what is missing, if anything (the Android SDK or a virtual phone).",
+    "Press Start the virtual phone, then Install the app on it after a build. It stops by itself at the time limit."
+   ],
+   "show": "#lg-emulator"
+  },
+  {
+   "id": "notebook-run",
+   "q": "How do I run a notebook and turn it into an app?",
+   "steps": [
+    "On the project's Build tab, Notebooks and charts lists the project's notebooks. Install Jupyter there first if asked (after your OK).",
+    "Pick one and press Run it. It stops at the minutes set here and uses at most the cores set here.",
+    "Press Show the charts, or Turn into an app for a small Streamlit app made from it."
+   ],
+   "show": "#lg-kernelMinutes"
+  }
+ ],
+ "house": [
+  {
+   "id": "scene",
+   "q": "How do I make a scene like Movie night?",
+   "steps": [
+    "Open Home dashboard and open New scene under Scenes.",
+    "Name it, pick a device and what it should do, and add a change for each one.",
+    "Press Save scene. Run changes the devices only after you press Allow."
+   ]
+  },
+  {
+   "id": "routine",
+   "q": "How do I run a scene every evening by itself?",
+   "steps": [
+    "Under Routines, open New routine, pick a time or sunset and the scene.",
+    "Press Save routine, then Put it in Home Assistant.",
+    "Press Allow: Home Assistant then runs it, even when this server is off."
    ]
   }
  ]

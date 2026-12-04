@@ -38,6 +38,7 @@ import { workspaceViewRoute } from '../documents/workspace-view.ts';
 import { hashOf } from './worktrees.ts';
 import { CheckpointError, checkpointKeys, projectRef } from '../project-checkpoints.ts';
 import { otherWork, projectNowPath } from '../project-now.ts';
+import { projectLessonsRoute } from './project-lessons.ts';
 
 export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
   const { active, app, me, opts, projectOrThrow } = ctx;
@@ -685,6 +686,15 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
           }
           if (id && parts[3] === 'post' && method === 'POST') return send(res, 200, { review: await pr.postPrReview(app, id) });
           if (id && parts[3] === 'run' && method === 'POST') return send(res, 200, { review: await pr.runPendingReview(app, id) });
+          // T212 B (C4): Fix it on one finding (a coding chat), and the re-check after each push.
+          if (id && parts[3] === 'fix' && method === 'POST') {
+            const body = await readJson(req);
+            return send(res, 200, await pr.startReviewFix(app, id, Number(body.index), (cid, content) => ctx.runBackground(cid, content)));
+          }
+          if (id && parts[3] === 'watch' && method === 'PUT') {
+            const body = await readJson(req);
+            return send(res, 200, { review: pr.setReviewWatch(app, id, body.on === true) });
+          }
         } catch (err) {
           if (err instanceof HttpError) throw err;
           throw as400(err);
@@ -766,6 +776,8 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
         }
       }
       if (b === 'notes' && c && method === 'DELETE') return send(res, 200, { deleted: app.projects.deleteNote(Number(c)) });
+      // T212 P5: his list of lessons and mistakes per project (src/project-lessons.ts).
+      if (b === 'lessons') return projectLessonsRoute(app.projects.lessons, req, res, method, c, url);
     }
     // Phase 50: the code map of a workspace (the Map tab on the project page). Owner only, read only.
     if (a === 'codemap' && b) {
@@ -1064,6 +1076,30 @@ export function createCodingRoutes(ctx: RouteCtx): RouteHandler {
         }
       }
       throw new HttpError(404, 'Not found');
+    }
+    // T212 B (C4): the owner's GitLab (token and address) for merge request reviews.
+    if (a === 'gitlab' && !b) {
+      if (opts.demo || opts.member || app.member) throw new HttpError(403, 'Only the owner of this server can use this.');
+      const gl = await import('../gitlab.ts');
+      if (method === 'GET') return send(res, 200, { hasToken: gl.gitlabConnected(app), url: gl.gitlabBase(app) });
+      if (method === 'PUT') {
+        const body = await readJson(req);
+        const token = String(body.token ?? '').trim();
+        let url: string;
+        try {
+          url = gl.cleanGitlabUrl(body.url);
+        } catch (err) {
+          throw new HttpError(400, (err as Error).message);
+        }
+        if (body.token !== undefined) {
+          if (!token) app.vault.delete(gl.GITLAB_VAULT);
+          else if (!/^(glpat-|gloas-|glcbt-)?[\w-]{20,}$/.test(token)) throw new HttpError(400, 'That does not look like a GitLab token (a personal access token often starts with glpat-).');
+          else app.vault.set(gl.GITLAB_VAULT, token);
+        }
+        if (url === gl.GITLAB_DEFAULT) app.vault.delete(gl.GITLAB_URL_VAULT);
+        else app.vault.set(gl.GITLAB_URL_VAULT, url);
+        return send(res, 200, { hasToken: gl.gitlabConnected(app), url: gl.gitlabBase(app) });
+      }
     }
     if (a === 'github' && !b) {
       if (method === 'GET') {

@@ -392,7 +392,7 @@ test('VS Code: the .vsix has a manifest and the extension; the panel CSP is stri
 
 test('starters: the templates (the T208 ones also in t208b-stack); copying fills the name and never overwrites; each template passes its own tests', async (t) => {
   const names = listStarters().map((s) => s.name);
-  assert.deepEqual(names, ['browser-extension', 'cli-tool', 'dotnet-console', 'electron-app', 'expo-app', 'landing-page', 'pwa', 'python-cli', 'rest-api', 'tauri-app', 'telegram-bot']);
+  assert.deepEqual(names, ['browser-extension', 'cli-tool', /* T212 C19 */ 'data-analysis', 'dotnet-console', 'electron-app', 'expo-app', /* T212 C18 */ 'godot-game', 'landing-page', 'pwa', 'python-cli', /* T212 C10 */ 'react-native-app', 'rest-api', 'tauri-app', 'telegram-bot', /* T212 C18 */ 'wow-addon']);
   const ws = join(dir, 'starter-ws');
   mkdirSync(ws, { recursive: true });
   const { folder } = copyStarter(ws, 'rest-api', 'My_API');

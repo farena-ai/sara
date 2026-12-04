@@ -11,7 +11,7 @@ export function foundLabel(f) {
 /** One line for a Test token answer (English keys; the caller translates through t). */
 export function testLine(r, t = (s, p) => (p ? s.replace(/\{(\w+)\}/g, (_, k) => String(p[k] ?? '')) : s)) {
   if (!r?.ok) return r?.error ? t(r.error) : t('It did not answer.');
-  return t('Token works: {name} (Home Assistant {version}), {scenes} scenes and {scripts} scripts. Press Save and test to keep it.', { name: r.name || t('your home'), version: r.version || '?', scenes: r.scenes ?? 0, scripts: r.scripts ?? 0 });
+  return t('Token works: {name} (Home Assistant {version}), {scenes} and {scripts}. Press Save and test to keep it.', { name: r.name || t('your home'), version: r.version || '?', scenes: r.scenes === 1 ? t('1 scene') : t('{n} scenes', { n: r.scenes ?? 0 }), scripts: r.scripts === 1 ? t('1 script') : t('{n} scripts', { n: r.scripts ?? 0 }) });
 }
 
 function draw(items) {

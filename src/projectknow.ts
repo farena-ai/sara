@@ -15,6 +15,7 @@ import { repoFromRemote } from './tools/github.ts';
 import { ToolError, type Tool } from './tools/types.ts';
 import { resolveInside, workspaceDir, workspacesBase } from './tools/workspace.ts';
 import { ProjectCheckpointStore } from './project-checkpoints.ts';
+import { lessonsSection, ProjectLessons, type ProjectLesson } from './project-lessons.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export interface ProjectFacts {
@@ -49,6 +50,8 @@ export interface ProjectKnowledge {
   checks?: 'ask' | 'on' | 'off';
   facts: ProjectFacts;
   notes: ProjectNote[];
+  /** T212 P5: his editable list of lessons and mistakes for this project (src/project-lessons.ts). */
+  lessons?: ProjectLesson[];
   updatedAt: string;
 }
 
@@ -244,6 +247,8 @@ CREATE TABLE IF NOT EXISTS project_notes (
 
 export class ProjectKnowledgeStore {
   readonly checkpoints: ProjectCheckpointStore;
+  /** T212 P5: lessons and mistakes per project. */
+  readonly lessons: ProjectLessons;
   readonly #db: DatabaseSync;
   readonly #app: AppContext;
 
@@ -251,6 +256,7 @@ export class ProjectKnowledgeStore {
     this.#app = app;
     this.#db = db;
     this.checkpoints = new ProjectCheckpointStore(app, db);
+    this.lessons = new ProjectLessons(db, () => app.now());
     ensureSchema(db, PROJECTKNOW_SCHEMA);
   }
 
@@ -282,6 +288,7 @@ export class ProjectKnowledgeStore {
       path: r.path,
       facts: JSON.parse(r.facts) as ProjectFacts,
       notes: this.notes(workspace, r.path),
+      lessons: this.lessons.list(workspace, r.path),
       updatedAt: r.updated_at,
       checks: (() => {
         try {
@@ -329,13 +336,15 @@ export function projectSection(list: ProjectKnowledge[]): string | undefined {
       f.layout.length ? `Layout: ${f.layout.join(' ')}` : '',
       f.conventions.length ? `Conventions: ${f.conventions.join('; ')}` : '',
       f.rules ? `The project's own rules (follow them):\n${f.rules.slice(0, 900)}` : '',
+      // T212 P5: his list of lessons and mistakes (before the notes, so it is never clipped off).
+      lessonsSection(k.lessons ?? []),
       k.notes.length ? `Notes you kept:\n${k.notes.slice(-10).map((n) => `- (${n.kind}) ${n.text}`).join('\n')}` : '',
       f.recentCommits.length ? `Recent commits: ${f.recentCommits.slice(0, 3).join(' · ')}` : '',
     ]
       .filter(Boolean)
       .join('\n');
   };
-  return list.map(one).join('\n\n').slice(0, 3000);
+  return list.map(one).join('\n\n').slice(0, 4500);
 }
 
 /** Her tool: keep a note about this project (a decision, a convention, a command). */

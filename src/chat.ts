@@ -39,6 +39,7 @@ import { type VerifyDeps } from './verify-action.ts';
 import { madeDocs } from './documents/make.ts';
 import { autoChain, autoTiming, autoOn, modelStats } from './auto-route.ts';
 import { resolveRoute, routeIsLocal, routePlan, turnJob, type Job as RouteJob, type RouteFrom } from './route-resolve.ts';
+import { recheckIfDown } from './offline-fallback.ts';
 import { xmlToolCallFromText } from './text-tool-call.ts';
 import { withKeptThinking, type ChatMessage, type ChatRequest, type KeptThinking, type ImageData, type Provider, type ProviderConfig, type ToolCall, type ToolSpec } from './providers/types.ts';
 import type { UploadStore } from './uploads.ts';
@@ -640,6 +641,8 @@ export interface ModelChoice {
   from: RouteFrom;
   /** N1: why Auto picked this model (one line, English). */
   why?: string;
+  /** T212 P1: what Auto's pick costs. */
+  cost?: import('./auto-route.ts').PickCost;
 }
 
 /**
@@ -2561,6 +2564,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     yield { type: 'error', message: 'Conversation not found.' };
     return;
   }
+  // T212 P8: the internet was down: ask again (at most once a minute) so the cloud models come back.
+  await recheckIfDown(app.settings.get());
   // EC26 (docs/ops/EC26_DESIGN.md): a chat at work joins the work space and uses the work workspace
   // (before the tool scope is captured, so her file tools only ever see the work files).
   const workNow = atWork(app, conv);
@@ -3295,7 +3300,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       }
       if (f.kind === 'retry') {
         if (f.noTools) tools = [];
-        if (f.ci !== undefined) ({ provider, model } = chain[(ci = f.ci)]);
+        if (f.ci !== undefined) ({ provider, model } = (chain = f.chain ?? chain)[(ci = f.ci)]);
         step--;
         continue;
       }
@@ -3329,7 +3334,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     }
     // B9/G2: a step with an answer: a later empty reply in a long turn gets its own one more go.
     empty.retried = false;
-    const meta: Record<string, unknown> = { model, provider: provider.config.label, ...(chain[ci]?.from === 'auto' && chain[ci].why ? { autoWhy: chain[ci].why } : {}), ...(calls.length ? {} : takeImages()) };
+    const meta: Record<string, unknown> = { model, provider: provider.config.label, ...(chain[ci]?.from === 'auto' && chain[ci].why ? { autoWhy: chain[ci].why, ...(chain[ci].cost ? { autoCost: chain[ci].cost } : {}) } : {}), ...(calls.length ? {} : takeImages()) };
     if (calls.length) meta.toolCalls = app.redactor.redactValue(calls);
     if (cx.injection?.ids.length) {
       meta.memoryIds = cx.injection.ids;

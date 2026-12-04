@@ -1,0 +1,7 @@
+{
+  "title": "Phone app (React Native)",
+  "description": "An Android and iPhone app with plain React Native (no Expo): one screen with a small list, its logic in plain JavaScript with tests that run without installing anything, and a script that adds the android and ios folders once.",
+  "language": "JavaScript",
+  "test": "node --test",
+  "run": "npm install, then npm run native once, then npx react-native run-android (a phone with USB debugging or the server's emulator)"
+}

@@ -19,7 +19,7 @@ test('T209D sections: every place belongs to one section; the default pins fill 
   assert.deepEqual([...all].sort(), [...nav.DESTS].sort(), 'each place once, in a section');
   assert.equal(new Set(all).size, all.length);
   assert.deepEqual(nav.placesOf('plan'), ['today', 'planner', 'calendar', 'board', 'errands', 'goals', 'habits']);
-  assert.deepEqual(nav.placesOf('make'), ['projects', 'create', 'library', 'team', 'findings', 'evals', 'addons']);
+  assert.deepEqual(nav.placesOf('make'), ['projects', 'create', 'library', 'team', 'findings', 'evals', 'addons', /* T212 D, E: feature places after Create */ 'av', 'images', /* T212 K: after Projects */ 'runs']);
   assert.equal(nav.sectionOf('msgs'), 'chat');
   // A feature's new place goes where the place it follows goes; an unknown one is Life.
   assert.equal(nav.sectionOf('newthing', [{ id: 'newthing', after: 'board' }]), 'plan');

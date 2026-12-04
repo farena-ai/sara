@@ -1,0 +1,7 @@
+{
+  "title": "Data analysis (notebook)",
+  "description": "A data analysis project: a Jupyter notebook that reads a CSV, sums it up and draws a chart, the calculations in plain Python with tests that need no packages, and a sample data file. The notebook runs on the server (the project's Build tab) and can become an app.",
+  "language": "Python",
+  "test": "python3 -m unittest",
+  "run": "Run analysis.ipynb on the project's Build tab (Notebooks and charts card), or: jupyter nbconvert --to notebook --execute --inplace analysis.ipynb"
+}

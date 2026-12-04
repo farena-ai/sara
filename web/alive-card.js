@@ -71,8 +71,9 @@ export function engineChoices(v, moods) {
   if (e?.xai && !e.xai.ok && e.xai.message) why.push(serverText({ error: e.xai.message }));
   // The PC is set up but missing nodes or models: say so, and offer Grok when it can.
   if (e?.comfyui?.reachable && !e.comfyui.ok && e.xai?.ok) why.push(t('Until then, Grok Imagine video can make them.'));
+  const comfyMin = minutes(comfy?.minutes);
   return {
-    comfyui: { show: Boolean(e?.comfyui?.ok), text: t('My PC (ComfyUI) — free, about {min} minutes', { min: minutes(comfy?.minutes) }) },
+    comfyui: { show: Boolean(e?.comfyui?.ok), text: comfyMin === '1' ? t('My PC (ComfyUI) — free, about 1 minute') : t('My PC (ComfyUI) — free, about {min} minutes', { min: comfyMin }) },
     xai: { show: Boolean(e?.xai?.ok), text: t('Grok Imagine video — about {usd} ({res})', { usd: usd(lite?.usd), res: lite?.resolution ?? '720p' }) },
     none: { show: true, text: t('Skip videos (moving frames only)') },
     why,

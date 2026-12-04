@@ -268,7 +268,7 @@ function renderMembers(members, models, options) {
     if (m.status === 'suspended') btn(t('Resume'), 'ghost small', act('/resume'));
     if (m.status !== 'leaving') {
       btn(t('Remove'), 'ghost small danger', async () => {
-        if (!confirm(t('Remove {name}? They are signed out and can only download their data for {days} days; then their space is deleted for good.', { name: m.name, days: options.leavingDays }))) return;
+        if (!confirm(options.leavingDays === 1 ? t('Remove {name}? They are signed out and can only download their data for 1 day; then their space is deleted for good.', { name: m.name }) : t('Remove {name}? They are signed out and can only download their data for {days} days; then their space is deleted for good.', { name: m.name, days: options.leavingDays }))) return;
         await act('/remove')();
       });
     } else {

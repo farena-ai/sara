@@ -31,11 +31,12 @@
  *
  * Which job a chat turn is (photos, research, quick) is `turnJob`, used by the turn and the witness.
  */
-import { autoOn, isAutoJob, type AutoJob } from './auto-route.ts';
+import { autoOn, isAutoJob, type AutoJob, type PickCost } from './auto-route.ts';
 import { isCloudModelName } from './model-names.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { modelSees } from './picture-reader.ts';
 import { onThisComputer } from './private-local.ts';
+import { hostModel, internetDown, offlineSettings, OFFLINE_NO_HOST, onGpuHost } from './offline-fallback.ts';
 import { seesPictures, type ProviderConfig } from './providers/types.ts';
 import type { ModelRoute, RoutePurpose, Settings } from './settings.ts';
 import type { Conversation } from './store.ts';
@@ -43,14 +44,14 @@ import type { Conversation } from './store.ts';
 /** Phase 38: a job a model can be asked to do ('turn' and 'background' are the older names). */
 export type Job = RoutePurpose | 'turn';
 /** Where a chosen model came from: the job whose route it is, or one of these. */
-export type RouteFrom = RoutePurpose | 'default' | 'conversation' | 'companion' | 'auto' | 'skill';
+export type RouteFrom = RoutePurpose | 'default' | 'conversation' | 'companion' | 'auto' | 'skill' | 'offline';
 /** Where a job without its own model goes (in the end: the default model). */
 // Phase 81: Reviewing (the security pass's second look) falls back to the Coding model (§7 #5).
 // Phase 92: "Seeing your screen" (pictures of the owner's desktop) falls back to Looking at pictures, then the talking model.
 export const INHERIT: Partial<Record<RoutePurpose, RoutePurpose>> = { background: 'chat', planning: 'background', quick: 'background', writing: 'background', research: 'chat', vision: 'chat', adult: 'chat', coding: 'chat', review: 'coding', screen: 'vision' };
 
 type RouteConv = Pick<Conversation, 'providerId' | 'model' | 'mode' | 'private'>;
-export type Routed<T> = T & { from: RouteFrom; why?: string };
+export type Routed<T> = T & { from: RouteFrom; why?: string; cost?: PickCost };
 
 export interface RouteDeps<T extends { model: string }> {
   /** Makes one model usable; throws when it can't be used. `plain`: the meter's job name as given (no group tag). */
@@ -59,7 +60,7 @@ export interface RouteDeps<T extends { model: string }> {
   pickTalking?(providerId: string | null, model: string | null, purpose: string): T;
   configOf(choice: T): ProviderConfig;
   /** Auto's picks for a job; absent: Auto is not asked. */
-  auto?(job: AutoJob, privateChat: boolean): { providerId: string; model: string; why?: string }[];
+  auto?(job: AutoJob, privateChat: boolean): { providerId: string; model: string; why?: string; cost?: PickCost }[];
   /** What modelSees reads (the model list's picture support). */
   seeCtx: Parameters<typeof modelSees>[0];
 }
@@ -109,7 +110,7 @@ function chainAll<T extends { model: string }>(s: Settings, conv: RouteConv, job
     const out: Routed<T>[] = [];
     for (const p of d.auto(plan.auto, conv.private)) {
       try {
-        out.push({ ...pick(p.providerId, p.model, plan.purpose), from: 'auto', why: p.why });
+        out.push({ ...pick(p.providerId, p.model, plan.purpose), from: 'auto', why: p.why, ...(p.cost ? { cost: p.cost } : {}) });
       } catch {
         /* not usable now (a member's limit, a policy): the next */
       }
@@ -158,8 +159,19 @@ function pictureChain<T extends { model: string }>(s: Settings, conv: RouteConv,
 
 /** The models to try for a job, in order, each with where it came from (rules 1 to 8). Throws when none may answer. */
 export function resolveRoute<T extends { model: string }>(s: Settings, conv: RouteConv, job: Job, adult: boolean, d: RouteDeps<T>): Routed<T>[] {
+  if (!privateLocalOn()) {
+    // T212 P8 (src/offline-fallback.ts): privacy-sensitive work on the owner's GPU host, when he chose it.
+    const host = hostModel(s);
+    if (conv.private && !conv.providerId && host && offlineSettings(s).private && !s.routes?.private) return [{ ...d.pick(host.providerId, host.model, 'private', true), from: 'offline' }];
+    const chain = pictureChain(s, conv, job, chainAll(s, conv, job, adult, d), adult, d);
+    if (!internetDown() || !offlineSettings(s).on) return chain;
+    // The internet is down: models on the GPU host (and his own pick on this computer) only.
+    const reachable = chain.filter((c) => onGpuHost(s, d.configOf(c)) || onThisComputer(d.configOf(c), c.model));
+    if (reachable.length) return reachable;
+    if (host) return [{ ...d.pick(host.providerId, host.model, job === 'turn' ? (conv.mode === 'coding' ? 'coding' : 'chat') : job, true), from: 'offline' }];
+    throw new Error(OFFLINE_NO_HOST);
+  }
   const chain = pictureChain(s, conv, job, chainAll(s, conv, job, adult, d), adult, d);
-  if (!privateLocalOn()) return chain;
   // Phase 67: "Nothing leaves this computer": only models on this computer (loopback, not Ollama
   // Cloud, not a subscription program). The network guard would block the rest anyway; this keeps
   // the turn on a model that works and says plainly why the others are paused.
@@ -210,7 +222,7 @@ export function turnJob(s: Settings, conv: Pick<Conversation, 'mode' | 'private'
 /** T124 (G19): one connected model a name can be matched against. */
 export interface NamedModel {
   providerId: string;
-  /** The provider's label ("Claude (subscription)", "Ollama on gnome"). */
+  /** The provider's label ("Claude (subscription)", "Ollama on the home server"). */
   label: string;
   kind: string;
   model: string;

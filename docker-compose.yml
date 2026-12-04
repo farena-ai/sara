@@ -16,6 +16,8 @@ services:
       # (.NET SDK, Rust/Tauri; about 2 GB more). Default 0: the normal, small image.
       args:
         SARA_DEV_TOOLS: "${SARA_DEV_TOOLS:-0}"
+        # T212 C17: language packs for the image, e.g. SARA_LANG_PACKS="go php" (default none).
+        SARA_LANG_PACKS: "${SARA_LANG_PACKS:-}"
     image: sara:latest
     restart: unless-stopped
     ports:

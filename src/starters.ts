@@ -1,7 +1,7 @@
 // Phase 52: starter projects. "Build me a Telegram bot / landing page / API" begins from a small,
 // tested template (templates/starters/<name>/) copied into the workspace; its own tests then run
 // as a background job, so she starts from something that works and says so with a receipt.
-import { cpSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { AppContext } from './chat.ts';
 import { shq } from './tools/coding.ts';
@@ -43,16 +43,31 @@ export function listStarters(dir = STARTERS_DIR, platform = process.platform): S
   return out;
 }
 
-/** Text files get the project name filled in (`__PROJECT_NAME__`). */
-const TEXT = /\.(js|mjs|cjs|ts|json|md|html|css|svg|txt|py|toml|yml|yaml)$/i;
+/**
+ * Text files get the project name filled in (`__PROJECT_NAME__`; `__PROJECT_IDENT__` is the name as a
+ * code identifier). T212 group G: files and folders named with `__PROJECT_NAME__` are renamed too (a
+ * WoW addon's .toc must have its folder's name), and Lua, .toc, Godot, notebook and CSV files are text.
+ */
+const TEXT = /(\.(js|mjs|cjs|ts|json|md|html|css|svg|txt|py|toml|yml|yaml|lua|toc|gd|godot|tscn|cfg|ipynb|csv)|\.luacheckrc)$/i;
+
+/** The project name as an identifier (letters, digits and _; never starting with a digit). */
+export const projectIdent = (project: string): string => {
+  const s = project.replace(/[^A-Za-z0-9_]+/g, '');
+  return /^[A-Za-z_]/.test(s) ? s : `P${s}`;
+};
 
 function fillNames(dir: string, project: string): void {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = join(dir, e.name);
+    let p = join(dir, e.name);
+    if (e.name.includes('__PROJECT_NAME__')) {
+      const to = join(dir, e.name.replaceAll('__PROJECT_NAME__', project));
+      renameSync(p, to);
+      p = to;
+    }
     if (e.isDirectory()) fillNames(p, project);
-    else if (e.isFile() && TEXT.test(e.name) && statSync(p).size < 1_000_000) {
+    else if (e.isFile() && TEXT.test(p) && statSync(p).size < 1_000_000) {
       const s = readFileSync(p, 'utf8');
-      if (s.includes('__PROJECT_NAME__')) writeFileSync(p, s.replaceAll('__PROJECT_NAME__', project));
+      if (s.includes('__PROJECT_NAME__') || s.includes('__PROJECT_IDENT__')) writeFileSync(p, s.replaceAll('__PROJECT_NAME__', project).replaceAll('__PROJECT_IDENT__', projectIdent(project)));
     }
   }
 }

@@ -308,7 +308,7 @@ test('128c.9 N18, N21–N24, N31, N33: wording, the Planner how-tos, the Repeats
   // N24: words first, the numbers under the ?.
   const lean = web('lean.js');
   assert.match(lean, /t\('She gets the tools that fit each step \(saves about \{pct\}%\)\.'/);
-  assert.match(lean, /q\.dataset\.tip = t\('Right now: \{n\} tools/);
+  assert.match(lean, /q\.dataset\.tip = .*t\('Right now: \{n\} tools/); // (\"1 tool\" first since the plural sweep)
   assert.match(html, /<option value="auto">Automatic \(fits each step\)<\/option>/);
   // N21: a How do I…? per Planner tab, and the one empty state on Repeats.
   const howto = JSON.parse(web('howto.json'));

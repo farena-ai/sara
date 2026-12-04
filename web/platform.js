@@ -5,6 +5,9 @@
 // owner's OK (Allow / Deny here, the same card in the project's Shipping chat). Secret values are
 // typed here and never shown again. Everything the server sends is set as text, never as markup.
 import { serverText, t } from './naming.js';
+import { renderInfraPanels } from './infra.js';
+// T212 group G (C17): the language packs list and its one-pack install (web/langs.js).
+import { renderLangPacks as lgRenderPacks, installLangPack as lgInstallPack } from './langs.js';
 
 const enc = encodeURIComponent;
 
@@ -204,7 +207,178 @@ export async function renderPlatformPanels(host, project, o = {}) {
   renderData(host, v, pid);
   renderSecrets(host, v, pid);
   renderStores(ship, v, pid);
+  if (v.project.hasCode) {
+    renderHealth(host, v, pid); // T212 B (C20)
+    renderApiDocs(host, pid); // T212 B (C14)
+  }
   renderImport(host);
+  // T212 C7, C8, C12: databases, the API workbench and infrastructure (web/infra.js).
+  await renderInfraPanels(host, project);
+}
+
+// ------------------------------------------------------------ T212 B (C20) health report
+
+const HEALTH = { good: () => t('Good'), fair: () => t('Fair, a few things to look at'), poor: () => t('Poor, problems to fix') };
+const HEALTH_MARK = { ok: () => t('OK'), warn: () => t('Worth a look'), bad: () => t('To fix'), skip: () => t('Skipped') };
+
+/** An approval card's Allow / Deny here (the same card waits in the project's chat). */
+function allowHere(box, r, n, after) {
+  if (!r.approvalId) return;
+  const acts = el('div', 'ship-acts');
+  const decide = async (yes) => {
+    acts.remove();
+    try {
+      await api(`/approvals/${r.approvalId}`, { method: 'POST', body: { approved: yes } });
+      n.ok(yes ? t('Running. It shows in the jobs strip; the report comes when it ends.') : t('Not done.'));
+      if (yes) after?.();
+    } catch (err) {
+      n.err(err);
+    }
+  };
+  acts.append(btn(t('Allow'), 'small', () => decide(true)), btn(t('Deny'), 'ghost small', () => decide(false)));
+  box.append(acts);
+}
+
+function renderHealth(host, v, pid) {
+  const h = v.health;
+  const box = card(host, t('Health report'), t('Install what the project needs, run its tests and check its packages, secrets, README, licence and CI, then a short report. Installs and tests run here with a 15-minute limit on 2 cores, after your OK.'), Boolean(h && h.score !== 'good'));
+  box.parentElement?.setAttribute('data-expert', '');
+  const n = note(box);
+  const show = (r) => {
+    box.querySelector('.plf-health')?.remove();
+    const wrap = el('div', 'plf-health');
+    if (!r) {
+      wrap.append(el('p', 'muted small', t('No report yet.')));
+    } else {
+      wrap.append(el('p', 'small', `${HEALTH[r.score]?.() ?? r.score} · ${when(r.at)}`));
+      const list = el('ul', 'ship-list plf-checks');
+      for (const l of r.lines) {
+        const li = el('li', 'ship-item');
+        li.append(el('span', `ship-chip ${l.state === 'ok' ? 'ship-ok' : l.state === 'bad' ? 'ship-failed' : ''}`, HEALTH_MARK[l.state]?.() ?? l.state), ' ', el('span', 'small', l.text));
+        list.append(li);
+      }
+      wrap.append(list);
+    }
+    box.prepend(wrap);
+  };
+  show(h);
+  const follow = async () => {
+    for (let i = 0; i < 400; i++) {
+      await new Promise((res) => setTimeout(res, 3000));
+      try {
+        const r = (await api(`/platform/${pid}/health`)).health;
+        if (r && r.at !== h?.at) return show(r);
+      } catch {
+        return;
+      }
+    }
+  };
+  const acts = el('div', 'ship-acts');
+  acts.append(btn(h ? t('Check again') : t('Check its health'), 'small', (b) =>
+    busy(b, async () => {
+      try {
+        const r = await api(`/platform/${pid}/health`, { method: 'POST', body: {} });
+        n.ok(t('Waiting for your OK: {what}.', { what: r.summary }));
+        allowHere(box, r, n, () => void follow());
+      } catch (err) {
+        n.err(err);
+      }
+    }),
+  ));
+  box.append(acts);
+}
+
+// ------------------------------------------------------------ T212 B (C14) API docs, tour and diagram
+
+const STYLE = { typedoc: () => t('TypeDoc style'), rustdoc: () => t('rustdoc style'), docfx: () => t('DocFX style'), pydoc: () => t('pydoc style') };
+
+async function renderApiDocs(host, pid) {
+  const box = card(host, t('API docs and tour'), t('API docs made from the code (each exported function, class and type with its comment, in the style of your stack), with the tour of the project and its architecture diagram. Once made, they are made again after each merge to the main branch.'));
+  box.parentElement?.setAttribute('data-expert', '');
+  const n = note(box);
+  const body = el('div', 'plf-apidocs');
+  box.prepend(body);
+  const draw = (v) => {
+    body.replaceChildren();
+    const d = v.docs;
+    if (!d) body.append(el('p', 'muted small', t('Not made yet.')));
+    else {
+      body.append(el('p', 'small', t('{n} in {files} ({style}), made {when}.', { n: d.count === 1 ? t('1 item') : t('{n} items', { n: d.count }), files: d.modules.length === 1 ? t('1 file') : t('{n} files', { n: d.modules.length }), style: d.styles.map((s) => STYLE[s]?.() ?? s).join(', ') || t('no exported code found'), when: when(d.at) })));
+      const list = el('details', 'plf-docs');
+      list.append(el('summary', 'small', t('Show the API')));
+      for (const m of d.modules.slice(0, 60)) {
+        list.append(el('h4', 'plf-h', m.file));
+        const ul = el('ul', 'ship-list');
+        for (const it of m.items.slice(0, 40)) {
+          const li = el('li', 'ship-item');
+          li.append(el('code', 'small', it.signature));
+          if (it.doc) li.append(el('p', 'muted small', it.doc));
+          ul.append(li);
+        }
+        list.append(ul);
+      }
+      body.append(list);
+    }
+    if (v.tour?.diagram) {
+      const dia = el('details', 'plf-docs');
+      dia.append(el('summary', 'small', t('Architecture diagram')));
+      const spot = el('div', 'plf-diagram');
+      dia.append(spot);
+      dia.addEventListener('toggle', async () => {
+        if (!dia.open || spot.dataset.drawn) return;
+        spot.dataset.drawn = '1';
+        try {
+          const { drawDiagram } = await import('./diagrams.js');
+          await drawDiagram(spot, v.tour.diagram);
+        } catch {
+          spot.append(el('pre', 'ship-pre', v.tour.diagram));
+        }
+      });
+      body.append(dia);
+    }
+    const auto = el('label', 'row small');
+    const c = el('input');
+    c.type = 'checkbox';
+    c.checked = Boolean(v.auto?.on);
+    auto.append(c, ' ', t('Make them again after each merge'), ' ', tip(t('She looks at the main branch every 15 minutes. When it moved (a merge or a new commit), the API docs, the tour and the diagram are made again. Nothing is committed.')));
+    c.addEventListener('change', async () => {
+      try {
+        draw(await api(`/platform/${pid}/apidocs`, { method: 'PUT', body: { auto: c.checked } }));
+      } catch (err) {
+        n.err(err);
+      }
+    });
+    body.append(auto);
+  };
+  try {
+    draw(await api(`/platform/${pid}/apidocs`));
+  } catch (err) {
+    n.err(err);
+  }
+  const acts = el('div', 'ship-acts');
+  acts.append(
+    btn(t('Make them now'), 'small', (b) =>
+      busy(b, async () => {
+        try {
+          draw(await api(`/platform/${pid}/apidocs`, { method: 'POST', body: {} }));
+          n.ok(t('Made.'));
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+    btn(t('Write to docs/API.md'), 'ghost small', (b) =>
+      busy(b, async () => {
+        try {
+          const r = await api(`/platform/${pid}/apidocs/write`, { method: 'POST', body: {} });
+          n.ok(t('Wrote {file}. It is not committed.', { file: r.file }));
+        } catch (err) {
+          n.err(err);
+        }
+      }),
+    ),
+  );
+  box.append(acts);
 }
 
 // ------------------------------------------------------------ 22 toolchain doctor
@@ -225,7 +399,8 @@ function renderToolchain(host, v, reload) {
     const line = el('div', 'ship-row');
     line.append(el('strong', '', it.name), el('span', `ship-chip ${it.state === 'ok' ? 'ship-ok' : it.state === 'unchecked' ? '' : 'ship-failed'}`, STATE[it.state]?.() ?? it.state));
     if (it.version) line.append(el('span', 'muted small', it.version));
-    if (it.optional) line.append(el('span', 'muted small', t('only for signed releases')));
+    // T212 C2: the debuggers are optional too, for debugging only.
+    if (it.optional) line.append(el('span', 'muted small', it.group === 'debug' ? t('only for debugging') : it.group === 'extra' ? t('optional') : t('only for signed releases')));
     li.append(line);
     const spot = el('div', 'prq-host');
     const ins = it.install;
@@ -234,6 +409,8 @@ function renderToolchain(host, v, reload) {
         const { installProgram } = await import('./prereqs.js');
         void installProgram(ins.program, spot, () => reload());
       }));
+    } else if (ins?.kind === 'pack') {
+      line.append(btn(t('Install it for me'), 'small', () => lgInstallPack(v.project.id, ins.pack, spot, reload)));
     } else if (ins?.kind === 'manual') {
       const a = el('a', 'small', t('How to install'));
       a.href = ins.url;
@@ -282,7 +459,8 @@ function renderToolchain(host, v, reload) {
   );
   box.insertBefore(macRow, box.lastChild);
   if (tc.devtools) renderDevtools(box, tc.devtools, v.project.id, reload);
-  if (tc.mac.last) box.append(el('p', 'muted small', t('Mac checked {when}: macOS {os}, Xcode {xcode}, {n} signing identities', { when: when(tc.mac.last.at), os: tc.mac.last.macos || '?', xcode: tc.mac.last.xcode || '?', n: tc.mac.last.identities ?? 0 })));
+  if (tc.packs) lgRenderPacks(box, tc.packs, v.project.id, reload);
+  if (tc.mac.last) box.append(el('p', 'muted small', (tc.mac.last.identities ?? 0) === 1 ? t('Mac checked {when}: macOS {os}, Xcode {xcode}, 1 signing identity', { when: when(tc.mac.last.at), os: tc.mac.last.macos || '?', xcode: tc.mac.last.xcode || '?' }) : t('Mac checked {when}: macOS {os}, Xcode {xcode}, {n} signing identities', { when: when(tc.mac.last.at), os: tc.mac.last.macos || '?', xcode: tc.mac.last.xcode || '?', n: tc.mac.last.identities ?? 0 })));
 }
 
 // ------------------------------------------------------------ T209 developer tools of this server
@@ -845,7 +1023,7 @@ function renderSecrets(host, v, pid) {
         busy(b, async () => {
           try {
             const r = await api(`/platform/${pid}/secrets/env-example`, { method: 'POST', body: {} });
-            n.ok(t('Wrote .env.example with {n} names', { n: r.names.length }));
+            n.ok(r.names.length === 1 ? t('Wrote .env.example with 1 name') : t('Wrote .env.example with {n} names', { n: r.names.length }));
           } catch (err) {
             n.err(err);
           }
@@ -922,7 +1100,7 @@ function renderStores(host, v, pid) {
         try {
           const r = await api(`/platform/${pid}/store/privacy`, { method: 'POST', body: {} });
           showChecks(r.checklist);
-          n.ok(t('{n} findings added to the brief as assumptions to confirm.', { n: r.added }));
+          n.ok(r.added === 1 ? t('1 finding added to the brief as an assumption to confirm.') : t('{n} findings added to the brief as assumptions to confirm.', { n: r.added }));
         } catch (err) {
           n.err(err);
         }
@@ -952,7 +1130,7 @@ function renderStores(host, v, pid) {
     try {
       const r = await api(`/platform/${pid}/store/screenshots`, { method: 'POST', body: { ...body, sizes: sizesPicked() } });
       showChecks(r.checklist);
-      n.ok(t('Made {n} screenshots in store/screenshots', { n: r.files.length }));
+      n.ok(r.files.length === 1 ? t('Made 1 screenshot in store/screenshots') : t('Made {n} screenshots in store/screenshots', { n: r.files.length }));
     } catch (err) {
       n.err(err);
     }
@@ -976,6 +1154,12 @@ function renderImport(host) {
   const src = input('', { max: 500, placeholder: t('A folder like C:\\code\\app, or a git address') });
   const mode = select([['copy', t('Copy it')], ['link', t('Work in place (link)')]], 'copy');
   const name = input('', { max: 80, placeholder: t('Name (optional)') });
+  // T212 B (C20): one step: also install, test and report health (one card for all of it).
+  const checkRow = el('label', 'row small');
+  const checkBox = el('input');
+  checkBox.type = 'checkbox';
+  checkBox.checked = true;
+  checkRow.append(checkBox, ' ', t('Then install what it needs, run its tests and report its health'), ' ', tip(t('After the import, one card asks for your OK to install its packages and run its tests (15 minutes each at most, on 2 cores). Then a health report: tests, packages, secrets, README, licence and CI.')));
   const n = note(box);
   const row = el('div', 'ship-row');
   row.append(
@@ -986,14 +1170,16 @@ function renderImport(host) {
       busy(b, async () => {
         n.ok(t('Importing…'));
         try {
-          const r = await api('/platform/import', { method: 'POST', body: { source: src.value, mode: mode.value, name: name.value } });
-          n.ok(t('Imported. {n} guesses are in its brief to confirm.', { n: r.assumptions.length }));
-          if (r.conversationId) location.hash = `c=${r.conversationId}`;
+          const r = await api('/platform/import', { method: 'POST', body: { source: src.value, mode: mode.value, name: name.value, check: checkBox.checked } });
+          n.ok(r.assumptions.length === 1 ? t('Imported. 1 guess is in its brief to confirm.') : t('Imported. {n} guesses are in its brief to confirm.', { n: r.assumptions.length }));
+          // The install, tests and health report wait for the OK on the card in its chat.
+          const chat = r.health?.conversationId ?? r.conversationId;
+          if (chat) location.hash = `c=${chat}`;
         } catch (err) {
           n.err(err);
         }
       }),
     ),
   );
-  box.prepend(row);
+  box.prepend(row, checkRow);
 }

@@ -91,8 +91,8 @@ export function herWeekCard(w, api, messageId) {
   const failed = (w.failed?.failedCalls || 0) + (w.failed?.claims || 0) + (w.failed?.errors || 0);
   const list = el('ul', 'hw-stats');
   list.append(
-    stat(t('What I did'), t('{n} changes · {tools} tool runs', { n: w.did?.actions || 0, tools: w.did?.toolCalls || 0 })),
-    stat(t('What didn’t work'), failed ? t('{failed} failed · {claims} not backed up · {errors} errors', { failed: w.failed.failedCalls || 0, claims: w.failed.claims || 0, errors: w.failed.errors || 0 }) : t('Nothing'), failed > 0),
+    stat(t('What I did'), [w.did?.actions === 1 ? t('1 change') : t('{n} changes', { n: w.did?.actions || 0 }), w.did?.toolCalls === 1 ? t('1 tool run') : t('{n} tool runs', { n: w.did?.toolCalls || 0 })].join(' · ')),
+    stat(t('What didn’t work'), failed ? (w.failed.errors === 1 ? t('{failed} failed · {claims} not backed up · 1 error', { failed: w.failed.failedCalls || 0, claims: w.failed.claims || 0 }) : t('{failed} failed · {claims} not backed up · {errors} errors', { failed: w.failed.failedCalls || 0, claims: w.failed.claims || 0, errors: w.failed.errors || 0 })) : t('Nothing'), failed > 0),
     stat(t('What cost money'), w.cost?.usd > 0 ? money(w.cost.usd) : t('Nothing on paid models')),
   );
   box.append(list);

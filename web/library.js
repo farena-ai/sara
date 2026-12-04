@@ -194,7 +194,7 @@ async function loadList() {
     ? r.meaning.error
       ? ` ${t('Finding things by what they mean is not working right now ({error}).', { error: r.meaning.error.slice(0, 80) })}`
       : r.meaning.total
-        ? ` ${t('She also finds things by what they mean, even in other words (ready: {ready} of {total} parts).', { ready: Math.min(r.meaning.indexed, r.meaning.total), total: r.meaning.total })}`
+        ? ` ${r.meaning.total === 1 ? t('She also finds things by what they mean, even in other words (ready: {ready} of 1 part).', { ready: Math.min(r.meaning.indexed, r.meaning.total) }) : t('She also finds things by what they mean, even in other words (ready: {ready} of {total} parts).', { ready: Math.min(r.meaning.indexed, r.meaning.total), total: r.meaning.total })}`
         : ` ${t('She also finds things by what they mean, even in other words.')}`
     : ` ${t('She finds things by the words in them. To also find them when you put it in other words, turn on Meaning search in Settings → Which model does what → More jobs.')}`;
   // UI cleanup (wave 2): an empty library shows the shared empty card instead of a line of text.
@@ -242,13 +242,13 @@ function showDuplicates(groups) {
     tidy.disabled = true;
     try {
       const r = await api('/library/duplicates', { method: 'POST', body: {} });
-      $('#lib-summary').textContent = t('Removed {n} extra copies.', { n: r.removed });
+      $('#lib-summary').textContent = r.removed === 1 ? t('Removed 1 extra copy.') : t('Removed {n} extra copies.', { n: r.removed });
     } catch (err) {
       $('#lib-summary').textContent = err.message;
     }
     void loadList();
   });
-  row.replaceChildren(el('span', 'small', t('{n} documents are in the Library more than once.', { n })), tidy);
+  row.replaceChildren(el('span', 'small', n === 1 ? t('1 document is in the Library more than once.') : t('{n} documents are in the Library more than once.', { n })), tidy);
 }
 
 let refreshTimer = 0;
@@ -278,7 +278,7 @@ function showJob(d) {
   if (ask) {
     const e = job.estimate;
     const cost = e.usd === null ? t('the cost is not known for this model (see Settings → Models & usage → Usage and costs)') : t('about ${usd}', { usd: e.usd.toFixed(2) });
-    $('#lib-doc-ocr-text').textContent = t('{n} scanned pages need her picture model, {model} ({provider}). It runs in the cloud: {time}, {cost}.', { n: e.pages, model: e.model, provider: e.provider, time: duration(e.seconds), cost });
+    $('#lib-doc-ocr-text').textContent = e.pages === 1 ? t('1 scanned page needs her picture model, {model} ({provider}). It runs in the cloud: {time}, {cost}.', { model: e.model, provider: e.provider, time: duration(e.seconds), cost }) : t('{n} scanned pages need her picture model, {model} ({provider}). It runs in the cloud: {time}, {cost}.', { n: e.pages, model: e.model, provider: e.provider, time: duration(e.seconds), cost });
   }
 }
 

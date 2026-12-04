@@ -71,7 +71,7 @@ function drawStreak(d) {
   const n = $('#jr-streak');
   if (!n) return;
   if (d.today) n.textContent = d.streak > 1 ? t('{n} days in a row. Today is done.', { n: d.streak }) : t('Today is done.');
-  else if (d.streak > 1) n.textContent = t('{n} days in a row: add today to keep it going.', { n: d.streak });
+  else if (d.streak > 1) n.textContent = d.streak === 1 ? t('1 day in a row: add today to keep it going.') : t('{n} days in a row: add today to keep it going.', { n: d.streak });
   else if (d.streak === 1) n.textContent = t('You wrote yesterday: add today to keep it going.');
   else n.textContent = t('A minute a day. Nothing for today yet.');
 }

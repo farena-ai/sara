@@ -77,7 +77,7 @@ export function agoWords(iso, now = Date.now()) {
   if (!Number.isFinite(days)) return '';
   if (days <= 0) return t('today');
   if (days === 1) return t('yesterday');
-  if (days < 14) return t('{n} days ago', { n: days });
+  if (days < 14) return days === 1 ? t('1 day ago') : t('{n} days ago', { n: days });
   if (days < 60) return t('{n} weeks ago', { n: Math.round(days / 7) });
   if (days < 730) return t('{n} months ago', { n: Math.round(days / 30) });
   return t('{n} years ago', { n: Math.round(days / 365) });
@@ -193,12 +193,12 @@ function renderReview() {
     bar.append(fill);
     bar.setAttribute('role', 'progressbar');
     bar.setAttribute('aria-valuenow', fill.dataset.pct);
-    out.push(proposalCard({ title: t('Looking for people in what I remember…'), why: [t('{done} of {total} notes read', { done: b.done, total: b.total })], body: [bar] }));
+    out.push(proposalCard({ title: t('Looking for people in what I remember…'), why: [b.total === 1 ? t('{done} of 1 note read', { done: b.done }) : t('{done} of {total} notes read', { done: b.done, total: b.total })], body: [bar] }));
   } else if (st.counts.proposed && st.filter !== 'proposed' && !st.laterReview) {
     const n = st.counts.proposed;
     out.push(
       proposalCard({
-        title: b?.state === 'done' && b.proposed ? t('I found {n} people in what I remember. Check them?', { n: b.proposed }) : t('{n} people to check', { n }),
+        title: b?.state === 'done' && b.proposed ? (b.proposed === 1 ? t('I found 1 person in what I remember. Check them?') : t('I found {n} people in what I remember. Check them?', { n: b.proposed })) : n === 1 ? t('1 person to check') : t('{n} people to check', { n }),
         why: [t('Nothing about them is used until you say it looks right (or you mention them in three conversations).')],
         buttons: [
           { label: t('Check them'), onClick: () => ((st.filter = 'proposed'), void loadPeople()) },
@@ -210,7 +210,7 @@ function renderReview() {
     out.push(
       proposalCard({
         title: t('Find the people in what I remember?'),
-        why: [t('I have {n} notes about your life. I can read them once and suggest a card for each person in them.', { n: st.notes })],
+        why: [st.notes === 1 ? t('I have 1 note about your life. I can read it once and suggest a card for each person in it.') : t('I have {n} notes about your life. I can read them once and suggest a card for each person in them.', { n: st.notes })],
         buttons: [
           { label: t('Look now'), onClick: startBackfill },
           { label: t('Not now'), cls: 'ghost', onClick: () => box.replaceChildren() },

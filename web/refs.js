@@ -114,7 +114,8 @@ async function problemsCount(list) {
   try {
     const p = await ctx.api(`/workspaces/${encodeURIComponent(ws)}/problems`);
     const it = list.find((x) => x.insert === '@problem ');
-    if (it) it.detail = p.checked ? t('{n} errors', { n: p.problems.filter((d) => d.severity === 'error').length }) : t('not checked yet');
+    const errors = p.checked ? p.problems.filter((d) => d.severity === 'error').length : 0;
+    if (it) it.detail = p.checked ? (errors === 1 ? t('1 error') : t('{n} errors', { n: errors })) : t('not checked yet');
     paint();
   } catch {
     /* members and the demo: no problems route */
@@ -275,7 +276,7 @@ export function checksChip(chip) {
   const w = ctx.el('details', `checks-chip ${chip.state}`);
   const words = chip.state === 'clean'
     ? (chip.fixed ? t('✓ types clean ({checker}) · fixed {n}', { checker: chip.checker, n: chip.fixed }) : t('✓ types clean ({checker})', { checker: chip.checker }))
-    : t('⚠ {n} type errors left ({checker})', { n: chip.left, checker: chip.checker });
+    : chip.left === 1 ? t('⚠ 1 type error left ({checker})', { checker: chip.checker }) : t('⚠ {n} type errors left ({checker})', { n: chip.left, checker: chip.checker });
   w.append(ctx.el('summary', 'small', words));
   if (chip.lines?.length) {
     const pre = ctx.el('pre', 'checks-list', chip.lines.join('\n'));
@@ -423,7 +424,8 @@ function projectRow(ws, p) {
     if (!c.installed) row.append(ctx.el('span', 'muted small', ` · ${t('Not installed in this project')}: `), ctx.el('code', '', c.install ?? ''));
     if (c.script) row.append(ctx.el('span', 'muted small', ` · ${t('your project’s own script runs the same check')}: `), ctx.el('code', '', c.script));
     const last = p.runs.find((x) => x.checker === c.id);
-    if (last) row.append(ctx.el('span', 'muted small', ` · ${t('last run: {state}, {n} errors', { state: t(last.state), n: last.errors + last.otherErrors })}${last.basisLabel ? ` · ${basisWords(last.basisLabel)}` : ''}`));
+    const lastErrors = last ? last.errors + last.otherErrors : 0;
+    if (last) row.append(ctx.el('span', 'muted small', ` · ${lastErrors === 1 ? t('last run: {state}, 1 error', { state: t(last.state) }) : t('last run: {state}, {n} errors', { state: t(last.state), n: lastErrors })}${last.basisLabel ? ` · ${basisWords(last.basisLabel)}` : ''}`));
     box.append(row);
   }
   const say = ctx.el('p', 'muted small');
@@ -452,7 +454,7 @@ function projectRow(ws, p) {
     say.textContent = t('Checking…');
     try {
       const r = await ctx.api(`/workspaces/${encodeURIComponent(ws)}/checks/run`, { method: 'POST', body: { project: p.project } });
-      say.textContent = r.runs.map((x) => `${x.checker}: ${t(x.state)} · ${t('{n} errors', { n: x.errors })}`).join(' · ') || t('Nothing to run.');
+      say.textContent = r.runs.map((x) => `${x.checker}: ${t(x.state)} · ${x.errors === 1 ? t('1 error') : t('{n} errors', { n: x.errors })}`).join(' · ') || t('Nothing to run.');
       await loadProjects();
     } catch (err) {
       say.textContent = err.message;

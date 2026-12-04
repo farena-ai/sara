@@ -55,7 +55,7 @@ const STATUS = {
 const STEP = { waiting: () => t('waiting'), running: () => t('working'), done: () => t('done'), failed: () => t('failed'), skipped: () => t('skipped'), stopped: () => t('stopped') };
 const KIND = () => ({ researcher: t('Researcher'), drafter: t('Drafter'), checker: t('Checker'), custom: t('Your own role') });
 const words = (n) => Number(n || 0).toLocaleString();
-const budgetLine = (p) => t('Budget up front: about {tokens} tokens and {minutes} minutes in all.', { tokens: words(p.limits.tokens), minutes: p.limits.minutes });
+const budgetLine = (p) => (p.limits.minutes === 1 ? t('Budget up front: about {tokens} tokens and 1 minute in all.', { tokens: words(p.limits.tokens) }) : t('Budget up front: about {tokens} tokens and {minutes} minutes in all.', { tokens: words(p.limits.tokens), minutes: p.limits.minutes }));
 const cost = (r) => (r.usd > 0 ? t('about {tokens} tokens · ${usd}', { tokens: words(r.tokens), usd: r.usd.toFixed(2) }) : t('about {tokens} tokens', { tokens: words(r.tokens) }));
 
 export async function loadTeamRuns() {
@@ -104,7 +104,7 @@ function runRow(r) {
   const head = el('div', 'rt-row-head');
   head.append(el('span', 'rt-title', r.goal), el('span', `wt-state trn-st-${r.status}`, STATUS[r.status]?.() ?? r.status));
   row.append(head);
-  if (!(r.status === 'proposed' && r.id === openId)) row.append(el('div', 'rt-when muted small', r.status === 'proposed' ? budgetLine(r.plan) : t('{helpers} helpers, {parts} parts · used {cost}', { helpers: r.plan.roles.length, parts: r.plan.steps.length, cost: cost(r) })));
+  if (!(r.status === 'proposed' && r.id === openId)) row.append(el('div', 'rt-when muted small', r.status === 'proposed' ? budgetLine(r.plan) : t('{helpers}, {parts} · used {cost}', { helpers: r.plan.roles.length === 1 ? t('1 helper') : t('{n} helpers', { n: r.plan.roles.length }), parts: r.plan.steps.length === 1 ? t('1 part') : t('{n} parts', { n: r.plan.steps.length }), cost: cost(r) })));
   if (r.id === openId) row.append(detail(r));
   else row.append(btn(t('Open'), 'ghost small', () => ((openId = r.id), (draft = null), void loadTeamRuns())));
   return row;
@@ -128,7 +128,7 @@ function detail(r) {
     box.append(planEditor(r));
     return box;
   }
-  box.append(el('p', 'small', t('Budget: about {tokens} tokens and {minutes} minutes. Used so far: {cost}.', { tokens: words(r.plan.limits.tokens), minutes: r.plan.limits.minutes, cost: cost(r) })));
+  box.append(el('p', 'small', r.plan.limits.minutes === 1 ? t('Budget: about {tokens} tokens and 1 minute. Used so far: {cost}.', { tokens: words(r.plan.limits.tokens), cost: cost(r) }) : t('Budget: about {tokens} tokens and {minutes} minutes. Used so far: {cost}.', { tokens: words(r.plan.limits.tokens), minutes: r.plan.limits.minutes, cost: cost(r) })));
   const names = new Map(r.plan.roles.map((x) => [x.id, x.name]));
   const list = el('ul', 'trn-steps small');
   for (const s of r.steps) {
@@ -153,7 +153,7 @@ function detail(r) {
   box.append(acts);
   if (r.notes.length) {
     const pad = el('details', 'trn-pad');
-    pad.append(el('summary', 'small', t('Scratchpad: {n} findings with sources', { n: r.notes.length })));
+    pad.append(el('summary', 'small', r.notes.length === 1 ? t('Scratchpad: 1 finding with sources') : t('Scratchpad: {n} findings with sources', { n: r.notes.length })));
     const ul = el('ul', 'small');
     for (const n of r.notes) {
       const li = el('li', '', `[${n.n}] ${n.text} `);
@@ -176,7 +176,8 @@ function detail(r) {
 /** The ONE final approval: every action the helpers queued, ticked; untick any you don't want. */
 function finalCard(r) {
   const card = el('div', 'wt-card trn-final');
-  card.append(el('strong', '', t('One OK for everything outside: {n} actions', { n: r.actions.filter((a) => a.status === 'queued').length })));
+  const queued = r.actions.filter((a) => a.status === 'queued').length;
+  card.append(el('strong', '', queued === 1 ? t('One OK for everything outside: 1 action') : t('One OK for everything outside: {n} actions', { n: queued })));
   const ticks = [];
   for (const a of r.actions.filter((x) => x.status === 'queued')) {
     const lab = el('label', 'trn-act small');
@@ -202,7 +203,10 @@ function planEditor(r, rec = null) {
   const redraw = () => form.replaceWith(planEditor(r, rec));
   const total = () => p.roles.reduce((n, x) => n + Number(x.budget.tokens) * Math.max(1, p.steps.filter((s) => s.role === x.id).length), 0);
   const sum = el('p', 'small trn-sum');
-  const drawSum = () => (sum.textContent = t('Budget up front: about {tokens} tokens and {minutes} minutes in all.', { tokens: words(total()), minutes: Math.min(240, p.roles.reduce((n, x) => n + Number(x.budget.minutes), 0)) }));
+  const drawSum = () => {
+    const minutes = Math.min(240, p.roles.reduce((n, x) => n + Number(x.budget.minutes), 0));
+    sum.textContent = minutes === 1 ? t('Budget up front: about {tokens} tokens and 1 minute in all.', { tokens: words(total()) }) : t('Budget up front: about {tokens} tokens and {minutes} minutes in all.', { tokens: words(total()), minutes });
+  };
   drawSum();
   form.append(sum);
   const tools = data.tools ?? [];
@@ -393,7 +397,7 @@ function recipeRow(rec) {
   const row = el('div', 'rt-row trn-recipe');
   const head = el('div', 'rt-row-head');
   head.append(el('span', 'rt-title', rec.name));
-  row.append(head, el('div', 'rt-when muted small', [rec.description, t('{helpers} helpers, {parts} parts', { helpers: rec.plan.roles.length, parts: rec.plan.steps.length })].filter(Boolean).join(' · ')));
+  row.append(head, el('div', 'rt-when muted small', [rec.description, [rec.plan.roles.length === 1 ? t('1 helper') : t('{n} helpers', { n: rec.plan.roles.length }), rec.plan.steps.length === 1 ? t('1 part') : t('{n} parts', { n: rec.plan.steps.length })].join(', ')].filter(Boolean).join(' · ')));
   if (recipeEdit?.id === rec.id) {
     const form = el('div', 'rt-form trn-recipe-edit');
     const name = Object.assign(document.createElement('input'), { type: 'text', value: recipeEdit.name, maxLength: 60 });
@@ -485,7 +489,7 @@ async function paintCard(id) {
   if (!c.line.isConnected && c.line.textContent) return void cards.delete(id);
   try {
     const { run } = await ctx.api(`/team-runs/${id}`);
-    c.line.textContent = `${STATUS[run.status]?.() ?? run.status} · ${run.status === 'proposed' ? budgetLine(run.plan) : `${t('{done} of {parts} parts done', { done: run.steps.filter((s) => s.status === 'done').length, parts: run.steps.length })} · ${cost(run)}`}`;
+    c.line.textContent = `${STATUS[run.status]?.() ?? run.status} · ${run.status === 'proposed' ? budgetLine(run.plan) : `${run.steps.length === 1 ? t('{done} of 1 part done', { done: run.steps.filter((s) => s.status === 'done').length }) : t('{done} of {parts} parts done', { done: run.steps.filter((s) => s.status === 'done').length, parts: run.steps.length })} · ${cost(run)}`}`;
     const label = run.status === 'proposed' ? t('Review the plan') : run.status === 'waiting' ? t('Review the actions') : t('Open');
     c.acts.replaceChildren(btn(label, run.status === 'proposed' || run.status === 'waiting' ? 'primary small' : 'ghost small', () => void openTeamRun(id)));
   } catch {

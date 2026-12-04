@@ -19,6 +19,7 @@ import { type PlannerAction, plannerScoped, PlannerRepeatError } from '../planne
 import { dropProjectHooks, projectHooks, setProjectHooks } from '../project-hooks.ts';
 import { dropBrief } from '../project-brief.ts';
 import { dropBuild } from '../build/store.ts';
+import { dropDevLoop } from '../devloop/store.ts';
 import { dropIntent } from '../intent/index.ts';
 import { dropProjectDirection } from '../project-references.ts';
 import { dropPlatform } from '../platform/common.ts';
@@ -398,6 +399,7 @@ export function createPlannerRoutes(ctx: RouteCtx): RouteHandler {
         dropBrief(app, id);
         dropProjectDirection(app, id);
         dropBuild(app, id);
+        dropDevLoop(app, id);
         dropIntent(app, id);
         dropPlatform(app, id);
         app.events?.publish({ type: 'planner', what: 'tasks' });

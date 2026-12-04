@@ -75,7 +75,7 @@ async function load() {
   }
   $('#sp-saver').value = data.tokenSaver.mode;
   const sel = $('#sp-saver-tokens');
-  sel.replaceChildren(...data.tokenChoices.map((n) => Object.assign(document.createElement('option'), { value: String(n), textContent: n ? t('{n} tokens a day', { n: n.toLocaleString() }) : t('Only the daily $ limit') })));
+  sel.replaceChildren(...data.tokenChoices.map((n) => Object.assign(document.createElement('option'), { value: String(n), textContent: n ? (n === 1 ? t('1 token a day') : t('{n} tokens a day', { n: n.toLocaleString() })) : t('Only the daily $ limit') })));
   sel.value = String(data.tokenSaver.dailyTokens);
   if (sel.value !== String(data.tokenSaver.dailyTokens)) sel.value = '0';
   syncSaverRow();

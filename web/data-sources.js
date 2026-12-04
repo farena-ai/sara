@@ -34,7 +34,7 @@ function quotaLine(k) {
   const q = k.quota;
   if (!q) return '';
   if (q.pausedUntil && Date.parse(q.pausedUntil) > Date.now()) return t('Free allowance used up until {when}.', { when: new Date(q.pausedUntil).toLocaleString() });
-  if (q.remaining !== null && q.remaining !== undefined) return t('{n} free requests left (checked {when}).', { n: q.remaining, when: new Date(q.at).toLocaleTimeString() });
+  if (q.remaining !== null && q.remaining !== undefined) return q.remaining === 1 ? t('1 free request left (checked {when}).', { when: new Date(q.at).toLocaleTimeString() }) : t('{n} free requests left (checked {when}).', { n: q.remaining, when: new Date(q.at).toLocaleTimeString() });
   return '';
 }
 

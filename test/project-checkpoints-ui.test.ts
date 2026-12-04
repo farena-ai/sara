@@ -137,6 +137,8 @@ function projectPage(handler: (path: string, options: any) => any) {
     $: (selector: string) => selector === '#pj-ws' ? select : box,
     el: (tag: string, className = '', textContent = '') => Object.assign(new Element(tag), { className, textContent }),
     emptyState: () => new Element('empty'),
+    // T212 K: the card also shows the project's lessons (web/project-lessons.js), not under test here.
+    renderProjectLessonsK: () => new Element('div'),
     api: async (path: string, options: any = {}) => { calls.push([path, options]); return handler(path, options); },
   };
   const app = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');

@@ -125,7 +125,7 @@ export function initMoveIn(h) {
     if (!f) return;
     try {
       const r = await api('/movein/mappings/import', { method: 'POST', body: JSON.parse(await f.text()) });
-      $('#mi-map-note').textContent = t('{n} saved mappings added.', { n: r.imported });
+      $('#mi-map-note').textContent = r.imported === 1 ? t('1 saved mapping added.') : t('{n} saved mappings added.', { n: r.imported });
     } catch (err) {
       $('#mi-map-note').textContent = err.message;
     }
@@ -658,7 +658,7 @@ function planCard(pv) {
   }
   for (const [reason, v] of Object.entries(plan.skipped ?? {})) {
     const li = el('li', 'mi-plan-row mi-plan-skip');
-    li.append(el('span', 'mi-plan-key', LEFT_NAME[reason]?.() ?? reason), el('span', 'mi-plan-text', t('{n} files, {size}', { n: v.files, size: size(v.bytes) })), el('span', 'mi-pill mi-pill-off', t('skipped')));
+    li.append(el('span', 'mi-plan-key', LEFT_NAME[reason]?.() ?? reason), el('span', 'mi-plan-text', v.files === 1 ? t('1 file, {size}', { size: size(v.bytes) }) : t('{n} files, {size}', { n: v.files, size: size(v.bytes) })), el('span', 'mi-pill mi-pill-off', t('skipped')));
     ul.append(li);
   }
   c.append(ul);
@@ -742,7 +742,7 @@ function renderPreview(pv) {
   }), btn(t('Delete the bundle now'), 'ghost', deleteBundle));
   const note = el('p', 'muted small');
   note.id = 'mi-note';
-  note.textContent = personaPending ? t('Decide on her personality first (above).') : pv.stores?.busy ? t('Wait for the store cards to finish.') : pv.stores?.undecided ? t('{n} store cards are not decided yet: nothing from them is imported.', { n: pv.stores.undecided }) : t('Nothing is changed until you press Import. Undo removes it all for 30 days.');
+  note.textContent = personaPending ? t('Decide on her personality first (above).') : pv.stores?.busy ? t('Wait for the store cards to finish.') : pv.stores?.undecided ? (pv.stores.undecided === 1 ? t('1 store card is not decided yet: nothing from it is imported.') : t('{n} store cards are not decided yet: nothing from them is imported.', { n: pv.stores.undecided })) : t('Nothing is changed until you press Import. Undo removes it all for 30 days.');
   root.append(go, note);
   work(root);
 }
@@ -824,7 +824,7 @@ function personaCard(pv) {
   cols.append(col(t('Goes on her sheet'), onSheet, 'mi-col-sheet'), col(t('Kept as her notes'), d.notes, 'mi-col-notes'), col(t('Left out (why)'), d.leftOut.map((x) => ({ ...x, why: WHY[x.why]?.() ?? x.why })), 'mi-col-left'));
   sheet.append(cols);
   c.append(sheet);
-  if (p.history?.length) c.append(el('p', 'muted small', t('{n} earlier versions found (newest first in "Based on").', { n: p.history.length })));
+  if (p.history?.length) c.append(el('p', 'muted small', p.history.length === 1 ? t('1 earlier version found (in "Based on").') : t('{n} earlier versions found (newest first in "Based on").', { n: p.history.length })));
   const tryOut = el('p', 'mi-try small');
   const acts = el('div', 'mi-actions');
   acts.append(
@@ -869,10 +869,10 @@ function sectionCard(pv, key, s) {
   l.append(box, el('span', 'mi-section-name', SECTION_NAME[key]()));
   top.append(l, tip(SECTION_TIP[key]?.() ?? ''));
   const parts = [t('{n} to import', { n: s.writes })];
-  if (s.duplicates) parts.push(t('{n} duplicates merged', { n: s.duplicates }));
+  if (s.duplicates) parts.push(s.duplicates === 1 ? t('1 duplicate merged') : t('{n} duplicates merged', { n: s.duplicates }));
   if (s.already) parts.push(t('{n} already here from your last move-in', { n: s.already }));
   if (key === 'memories' && pv.notes.archived) parts.push(t('{a} active, {b} archived', { a: pv.notes.active, b: pv.notes.archived }));
-  if (key === 'people' && s.facts) parts.push(t('{n} facts', { n: s.facts }));
+  if (key === 'people' && s.facts) parts.push(s.facts === 1 ? t('1 fact') : t('{n} facts', { n: s.facts }));
   if (key === 'conversations' && pv.conversations.count) parts.push(`${fmtDate(pv.conversations.from)} – ${fmtDate(pv.conversations.to)}`);
   top.append(el('span', 'mi-count', parts.join(' · ')));
   c.append(top);
@@ -883,7 +883,7 @@ function sectionCard(pv, key, s) {
     lb.id = 'mi-learn-all';
     lb.checked = ch.learnAll === true;
     lb.addEventListener('change', () => (ch.learnAll = lb.checked));
-    const est = t('She learns from the last {d} days ({n} conversations, about {tok} tokens{model}).', { d: pv.conversations.learnDays, n: pv.conversations.learnRecent, tok: pv.conversations.tokensRecent.toLocaleString(), model: pv.conversations.model ? ` · ${pv.conversations.model}` : '' });
+    const est = pv.conversations.learnRecent === 1 ? t('She learns from the last {d} days (1 conversation, about {tok} tokens{model}).', { d: pv.conversations.learnDays, tok: pv.conversations.tokensRecent.toLocaleString(), model: pv.conversations.model ? ` · ${pv.conversations.model}` : '' }) : t('She learns from the last {d} days ({n} conversations, about {tok} tokens{model}).', { d: pv.conversations.learnDays, n: pv.conversations.learnRecent, tok: pv.conversations.tokensRecent.toLocaleString(), model: pv.conversations.model ? ` · ${pv.conversations.model}` : '' });
     c.append(el('p', 'muted small', est));
     learn.append(lb, el('span', '', t('Learn from all of them (about {tok} tokens)', { tok: pv.conversations.tokensAll.toLocaleString() })));
     c.append(learn);
@@ -925,7 +925,7 @@ function heldCard(pv) {
   for (const [cat, n] of Object.entries(pv.held)) {
     if (!n) continue;
     const row = el('fieldset', 'mi-her');
-    row.append(el('legend', '', cat === 'medical' ? t('Health/medical: {n} items held. Import them?', { n }) : t('Intimate: {n} items held. Import them?', { n })));
+    row.append(el('legend', '', cat === 'medical' ? (n === 1 ? t('Health/medical: 1 item held. Import it?') : t('Health/medical: {n} items held. Import them?', { n })) : n === 1 ? t('Intimate: 1 item held. Import it?') : t('Intimate: {n} items held. Import them?', { n })));
     for (const [v, label] of [[true, t('Yes, import them')], [false, t('No, keep them out')]]) {
       const l = el('label', 'mi-radio');
       const r = el('input');
@@ -1057,7 +1057,7 @@ function reportLine(l) {
   const map = {
     persona: () => t('Her personality'),
     memories: () => t('Memories: {n}', { n: l.count }),
-    profile: () => t('About you: {n} facts', { n: l.count }),
+    profile: () => (l.count === 1 ? t('About you: 1 fact') : t('About you: {n} facts', { n: l.count })),
     reflections: () => t('Reflections: {n}', { n: l.count }),
     conversations: () => t('Past conversations: {n}', { n: l.count }),
     skills: () => t('Skills: {n}', { n: l.count }),
@@ -1068,8 +1068,8 @@ function reportLine(l) {
     'telemetry-tables': () => t('Log and telemetry tables: {n}', { n: l.count }),
     'custom-skipped': () => t('Store cards you skipped: {n}', { n: l.count }),
     'custom-card': () => t('A store card not confirmed: nothing from it came in ({text})', { text: l.text.split('"')[3] ?? '' }),
-    schedules: () => t('Old schedules → {n} tasks and reminders (they never act by themselves)', { n: l.count }),
-    'skills-held': () => t('{n} skills run scripts: off until you check them (Settings → Skills & tools → Skills)', { n: l.count }),
+    schedules: () => (l.count === 1 ? t('Old schedules → 1 task or reminder (it never acts by itself)') : t('Old schedules → {n} tasks and reminders (they never act by themselves)', { n: l.count })),
+    'skills-held': () => (l.count === 1 ? t('1 skill runs scripts: off until you check it (Settings → Skills & tools → Skills)') : t('{n} skills run scripts: off until you check them (Settings → Skills & tools → Skills)', { n: l.count })),
     'store-copies': () => t('{n} copies of one store (same tables): only one was mapped', { n: l.count }),
   };
   if (map[l.key]) return map[l.key]();
@@ -1090,7 +1090,7 @@ async function undo(batchId) {
   const dlg = el('div', 'mi-card mi-undo');
   dlg.append(el('h4', '', t('Undo this move-in?')));
   const n = Object.values(pre.counts).reduce((a, b) => a + b, 0);
-  dlg.append(el('p', '', t('This removes the {n} things it brought (notes, conversations, skills, tasks and cards) and puts her old personality back.', { n })));
+  dlg.append(el('p', '', n === 1 ? t('This removes the 1 thing it brought (notes, conversations, skills, tasks and cards) and puts her old personality back.') : t('This removes the {n} things it brought (notes, conversations, skills, tasks and cards) and puts her old personality back.', { n })));
   if (pre.counts.setting || pre.counts['persona-rule']) dlg.append(el('p', '', t('It also removes the providers it added and puts back the settings and rules it changed, unless you changed them again since.')));
   let keep = null;
   if (pre.edited.length) {
@@ -1099,7 +1099,7 @@ async function undo(batchId) {
     keep.type = 'checkbox';
     keep.id = 'mi-keep-edited';
     keep.checked = true;
-    l.append(keep, el('span', '', t('You edited {n} imported notes: keep them', { n: pre.edited.length })), tip(t('Notes you changed after the move-in are yours now. Keep them, or let Undo remove them too.')));
+    l.append(keep, el('span', '', pre.edited.length === 1 ? t('You edited 1 imported note: keep it') : t('You edited {n} imported notes: keep them', { n: pre.edited.length })), tip(t('Notes you changed after the move-in are yours now. Keep them, or let Undo remove them too.')));
     dlg.append(l);
   }
   const acts = el('div', 'mi-actions');
@@ -1307,7 +1307,7 @@ function renderCards(r) {
   for (const s of r.stores) {
     const line = el('details', 'mi-store');
     const sum = el('summary', '');
-    sum.append(el('strong', '', s.label), el('span', 'muted small', t('{kind} · {n} tables · {f} cards · {tele} log and telemetry tables skipped', { kind: s.kind === 'postgres' ? 'Postgres' : 'SQLite', n: s.tables, f: s.families, tele: s.telemetry.length })), tip(t('Tables that look like logs, traces, metrics or caches (by name, shape, volume and the lack of real sentences) are skipped. Bring one back if it holds something she should know.')));
+    sum.append(el('strong', '', s.label), el('span', 'muted small', [s.kind === 'postgres' ? 'Postgres' : 'SQLite', s.tables === 1 ? t('1 table') : t('{n} tables', { n: s.tables }), s.families === 1 ? t('1 card') : t('{n} cards', { n: s.families }), s.telemetry.length === 1 ? t('1 log or telemetry table skipped') : t('{n} log and telemetry tables skipped', { n: s.telemetry.length })].join(' · ')), tip(t('Tables that look like logs, traces, metrics or caches (by name, shape, volume and the lack of real sentences) are skipped. Bring one back if it holds something she should know.')));
     line.append(sum);
     const ul = el('ul', 'mi-tele small');
     for (const x of s.telemetry.slice(0, 60)) {
@@ -1340,7 +1340,7 @@ function renderCards(r) {
   const todo = r.cards.filter((c) => c.state === 'new' || c.state === 'failed').length;
   const ask = el('div', 'mi-ask');
   const est = r.estimate;
-  const estLine = est?.model ? t('{n} cards to map: {n} model calls, about {tok} tokens on {model}{cost}. The rows themselves need no model.', { n: est.calls, tok: (est.inputTokens + est.outputTokens).toLocaleString(), model: est.model.label, cost: est.model.local ? ` (${t('on this computer')})` : est.model.usd !== null ? ` (~$${est.model.usd})` : '' }) : est?.problem ? `${serverText({ error: est.problem }, est.problem)} ${t('You can still map them by hand.')}` : '';
+  const estLine = est?.model ? (est.calls === 1 ? t('1 card to map: 1 model call, about {tok} tokens on {model}{cost}. The rows themselves need no model.', { tok: (est.inputTokens + est.outputTokens).toLocaleString(), model: est.model.label, cost: est.model.local ? ` (${t('on this computer')})` : est.model.usd !== null ? ` (~$${est.model.usd})` : '' }) : t('{n} cards to map: {n} model calls, about {tok} tokens on {model}{cost}. The rows themselves need no model.', { n: est.calls, tok: (est.inputTokens + est.outputTokens).toLocaleString(), model: est.model.label, cost: est.model.local ? ` (${t('on this computer')})` : est.model.usd !== null ? ` (~$${est.model.usd})` : '' })) : est?.problem ? `${serverText({ error: est.problem }, est.problem)} ${t('You can still map them by hand.')}` : '';
   // Once every card is decided there is nothing to ask her: the box shrinks to one line.
   ask.append(el('p', 'small', todo || r.cards.some((c) => c.state === 'proposing') ? estLine : t('Every card is decided.')));
   const local = el('label', 'mi-switch small');
@@ -1427,14 +1427,14 @@ function mappingCard(c) {
   if (made.length) {
     const det = el('details', 'mi-samples mi-made');
     det.open = c.state === 'proposed' || c.state === 'failed';
-    det.append(el('summary', '', t('What it makes ({n} samples)', { n: made.length })));
+    det.append(el('summary', '', made.length === 1 ? t('What it makes (1 sample)') : t('What it makes ({n} samples)', { n: made.length })));
     for (const x of made.slice(0, 6)) {
       const fig = el('figure', 'mi-sample');
       fig.append(el('figcaption', 'small', `${SECTION_NAME[x.section]?.() ?? x.section} · ${heldText(x.title)}`));
       for (const l of x.lines) fig.append(el('p', 'small', heldText(l)));
       det.append(fig);
     }
-    if (c.preview.joinCheck?.checked) det.append(el('p', 'muted small', t('{m} of {n} facts found their person in the first rows.', { m: c.preview.joinCheck.matched, n: c.preview.joinCheck.checked })));
+    if (c.preview.joinCheck?.checked) det.append(el('p', 'muted small', c.preview.joinCheck.checked === 1 ? t('{m} of 1 fact found its person in the first rows.', { m: c.preview.joinCheck.matched }) : t('{m} of {n} facts found their person in the first rows.', { m: c.preview.joinCheck.matched, n: c.preview.joinCheck.checked })));
     card.append(det);
   }
   // Sample rows (masked) of each table.
@@ -1797,7 +1797,7 @@ function codeCard(cd) {
     d.append(ul);
     c.append(d);
   }
-  if (cd.by === 'model') c.append(el('p', 'muted small', t('Read by {model}; {n} claims without a real quote were dropped.', { model: cd.model || t('her model'), n: cd.dropped ?? 0 })));
+  if (cd.by === 'model') c.append(el('p', 'muted small', (cd.dropped ?? 0) === 1 ? t('Read by {model}; 1 claim without a real quote was dropped.', { model: cd.model || t('her model') }) : t('Read by {model}; {n} claims without a real quote were dropped.', { model: cd.model || t('her model'), n: cd.dropped ?? 0 })));
   const code = el('details', 'mi-samples');
   code.append(el('summary', '', t('Show the code (as text)')));
   code.addEventListener('toggle', async () => {
@@ -1869,8 +1869,8 @@ function bringCard(b) {
 
 function histLine(h) {
   const n = h.notes ?? {};
-  const line = t('{name}: {chats} chats, {memories} saved memories, {instructions} custom instructions, {projects} project notes.', { name: h.name, chats: h.conversations, memories: n.memories ?? 0, instructions: n.instructions ?? 0, projects: n.projects ?? 0 });
-  return h.already ? `${line} ${t('{n} chats are already here and will be skipped.', { n: h.already })}` : line;
+  const line = `${h.name}: ${[h.conversations === 1 ? t('1 chat') : t('{n} chats', { n: h.conversations }), n.memories === 1 ? t('1 saved memory') : t('{n} saved memories', { n: n.memories ?? 0 }), n.instructions === 1 ? t('1 custom instruction') : t('{n} custom instructions', { n: n.instructions ?? 0 }), n.projects === 1 ? t('1 project note') : t('{n} project notes', { n: n.projects ?? 0 })].join(', ')}.`;
+  return h.already ? `${line} ${h.already === 1 ? t('1 chat is already here and will be skipped.') : t('{n} chats are already here and will be skipped.', { n: h.already })}` : line;
 }
 
 /** A ChatGPT/Claude export: in the move-in review (alone = false) or on its own (alone = true). */
@@ -1942,7 +1942,7 @@ function eveningText(it) {
   const p = it.params ?? {};
   if (it.key === 'model') {
     const base = p.provider ? t('She answers with {provider}.', { provider: p.provider }) : t('Pick the model she answers with.');
-    return p.keys ? `${base} ${t('{n} old model services came across with empty keys: paste yours to use them.', { n: p.keys })}` : base;
+    return p.keys ? `${base} ${p.keys === 1 ? t('1 old model service came across with an empty key: paste yours to use it.') : t('{n} old model services came across with empty keys: paste yours to use them.', { n: p.keys })}` : base;
   }
   if (it.key === 'voice') return it.done ? t('Her voice is on.') : p.old ? t('Her old voice came across: switch voice on to hear her.') : t('Give her a voice, or skip it: she can stay text only.');
   if (!p.apps) return t('The old agent used no chat apps. Connect one if you want to text her.');
@@ -1955,7 +1955,7 @@ function eveningCard(ev) {
   const h = el('h4', '', t('Your first evening together'));
   h.append(tip(t('Three things that make her feel at home, then everything that did not come in and why. Nothing here changes by itself.')));
   c.append(h);
-  if (ev.history) c.append(el('p', 'muted small', t('From {name}: {chats} chats and {notes} notes.', { name: ev.history.name, chats: ev.history.conversations, notes: ev.history.notes })));
+  if (ev.history) c.append(el('p', 'muted small', t('From {name}: {chats} and {notes}.', { name: ev.history.name, chats: ev.history.conversations === 1 ? t('1 chat') : t('{n} chats', { n: ev.history.conversations }), notes: ev.history.notes === 1 ? t('1 note') : t('{n} notes', { n: ev.history.notes }) })));
   const ul = el('ul', 'mi-ev-list');
   for (const it of ev.items) {
     const li = el('li', `mi-ev-item${it.done ? ' mi-ev-done' : ''}`);

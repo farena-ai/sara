@@ -30,6 +30,8 @@ import { ToolError } from './tools/types.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 import { BRAND } from './identity.ts';
 import { creationsFor } from './creating/creations.ts';
+import { gpuComfyUrl, type GpuConnectState } from './gpu-host.ts';
+import { gpuGate, GpuQueueError, type GpuGate, type GpuSlot } from './gpu-queue.ts';
 
 export type EditOp = 'inpaint' | 'outpaint' | 'upscale' | 'background' | 'restyle';
 export const EDIT_OPS: readonly EditOp[] = ['inpaint', 'outpaint', 'upscale', 'background', 'restyle'];
@@ -58,8 +60,10 @@ export interface VideoRecipe {
 export interface MediaCaps {
   connected: boolean;
   server: string;
-  /** Why nothing works (not connected, private local mode). */
+  /** Why nothing works (not connected, private local mode, no GPU host). */
   why?: string;
+  /** T212: no GPU host is connected (or it reports only a CPU): the page shows the connect card. */
+  gpu?: GpuConnectState;
   checkpoints: string[];
   checkpoint?: string;
   upscaler?: string;
@@ -351,7 +355,8 @@ export function mediaAskProblem(app: AppContext, text: string, o: { fromPicture:
 }
 
 export type JobStatus = 'running' | 'done' | 'failed' | 'cancelled';
-export type JobPhase = 'sending' | 'waiting' | 'working' | 'saving';
+/** T212: queued = waiting for its turn on the GPU host (src/gpu-queue.ts). */
+export type JobPhase = 'queued' | 'sending' | 'waiting' | 'working' | 'saving';
 export interface MediaJob {
   id: string;
   kind: 'edit' | 'video';
@@ -381,6 +386,11 @@ export interface MediaDeps {
   tools?: EngineDeps['tools'];
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
+  /**
+   * T212: the GPU host check and the GPU queue (src/gpu-queue.ts gpuGate). main.ts and mediaFor pass the
+   * real one; without it (tests of the ComfyUI steps) jobs go straight to the tool server.
+   */
+  gpu?: GpuGate;
 }
 
 export interface EditAsk {
@@ -466,8 +476,10 @@ export class MediaStudio {
   /** Private local mode: ComfyUI must be on this computer. */
   #remote(server: string): boolean {
     if (!privateLocalOn()) return false;
-    const m = (this.#app.settings.get().mcpServers ?? []).find((x) => x.name === server) as { transport?: string; url?: string; env?: Record<string, string> } | undefined;
-    const url = m?.transport === 'http' ? m.url : m?.env?.COMFYUI_URL;
+    const s = this.#app.settings.get();
+    const m = (s.mcpServers ?? []).find((x) => x.name === server) as { transport?: string; url?: string; env?: Record<string, string> } | undefined;
+    // T212: the GPU host's address (settings.gpu, else the older keys), else the tool server's own.
+    const url = gpuComfyUrl(s, this.#app.vault) ?? (m?.transport === 'http' ? m.url : m?.env?.COMFYUI_URL);
     if (!url) return false;
     try {
       return !isLoopbackHost(new URL(url).hostname);
@@ -481,7 +493,9 @@ export class MediaStudio {
     const server = this.server();
     const off = (why: string): MediaCaps => ({ connected: false, server, why, checkpoints: [], edits: Object.fromEntries(EDIT_OPS.map((o) => [o, { ok: false }])) as MediaCaps['edits'], video: { found: [] } });
     let caps: MediaCaps;
+    const gpu = this.#remote(server) ? undefined : await this.#deps.gpu?.ready('image');
     if (this.#remote(server)) caps = off(en('"Nothing leaves this computer" is on and ComfyUI is on another computer, so picture editing and video are off.'));
+    else if (gpu && !gpu.ok) caps = { ...off(gpu.state.message), gpu: gpu.state };
     else if (!this.#tools().get(mcpToolName(server, 'enqueue_workflow'))) caps = off(NOT_CONNECTED);
     else {
       try {
@@ -557,7 +571,9 @@ export class MediaStudio {
     if (!caps.connected) throw new ToolError(caps.why ?? NOT_CONNECTED);
     if (!caps.edits[op].ok) throw new ToolError(caps.edits[op].note ?? NOT_CONNECTED);
     if (op === 'inpaint' && !a.mask) throw new ToolError(en('Paint over the part to change first.'));
-    return this.#start({ kind: 'edit', op, sourceId: a.libraryId, prompt: a.prompt }, async (j, io) => {
+    // T212: what Run again needs after a restart (not a drawn mask: an inpaint is asked for again).
+    const resume = op === 'inpaint' ? undefined : { type: 'edit', libraryId: a.libraryId, op, ...(a.prompt ? { prompt: a.prompt.slice(0, 1000) } : {}), ...(a.strength !== undefined ? { strength: a.strength } : {}), ...(a.pad ? { pad: a.pad } : {}), ...(a.scale ? { scale: a.scale } : {}) };
+    return this.#start({ kind: 'edit', op, sourceId: a.libraryId, prompt: a.prompt }, resume, async (j, io) => {
       const image = await io.upload(src.bytes, 'png');
       if (op === 'background') {
         let text: string;
@@ -590,7 +606,8 @@ export class MediaStudio {
     const recipe = src ? caps.video.i2v : caps.video.t2v;
     if (!recipe) throw new ToolError(src && caps.video.t2v ? en('The video models installed make clips from words only; ask without a start picture, or add a picture-to-video model in ComfyUI.') : caps.video.note!.replace('{list}', caps.video.found.join(', ')));
     const seconds = (SECONDS as readonly number[]).includes(Number(a.seconds)) ? Number(a.seconds) : (this.prefs().seconds ?? 3);
-    return this.#start({ kind: 'video', op: src ? 'i2v' : 't2v', sourceId: src ? Number(a.libraryId) : undefined, prompt }, async (_j, io) => {
+    const resume = { type: 'video', prompt, seconds, ...(src ? { libraryId: Number(a.libraryId) } : {}) };
+    return this.#start({ kind: 'video', op: src ? 'i2v' : 't2v', sourceId: src ? Number(a.libraryId) : undefined, prompt }, resume, async (_j, io) => {
       const image = src ? await io.upload(src.bytes, 'png') : undefined;
       const p: VideoParams = { prompt, seconds, seed: io.seed(), prefix: 'sara-media/clip', image, width: src?.width, height: src?.height };
       const wf = recipe.family === 'own' ? fillOwnVideo(await loadComfyWorkflow({ tools: this.#tools() }, caps.server, recipe.model), p) : videoWorkflow(recipe, p);
@@ -598,17 +615,50 @@ export class MediaStudio {
     });
   }
 
-  async #start(base: Pick<MediaJob, 'kind' | 'op' | 'sourceId' | 'prompt'>, send: (j: MediaJob, io: RunIO) => Promise<{ promptId: string; name: string; note?: string }>): Promise<MediaJob> {
+  async #start(base: Pick<MediaJob, 'kind' | 'op' | 'sourceId' | 'prompt'>, resume: Record<string, unknown> | undefined, send: (j: MediaJob, io: RunIO) => Promise<{ promptId: string; name: string; note?: string }>): Promise<MediaJob> {
     if ([...this.#jobs.values()].filter((x) => x.status === 'running').length >= 3) throw new ToolError(en('Three picture jobs are already running; wait for one to finish or cancel one.'));
     const id = randomBytes(6).toString('hex');
-    const j = { id, ...base, status: 'running' as JobStatus, phase: 'sending' as JobPhase, startedAt: this.#app.now().toISOString(), ctl: new AbortController(), promptId: undefined as string | undefined };
+    const j = { id, ...base, status: 'running' as JobStatus, phase: (this.#deps.gpu ? 'queued' : 'sending') as JobPhase, startedAt: this.#app.now().toISOString(), ctl: new AbortController(), promptId: undefined as string | undefined };
     this.#jobs.set(id, j);
     while (this.#jobs.size > 40) this.#jobs.delete(this.#jobs.keys().next().value!);
-    void this.#run(j, send);
+    void this.#run(j, send, resume);
     return this.job(id)!;
   }
 
-  async #run(j: MediaJob & { ctl: AbortController; promptId?: string }, send: (j: MediaJob, io: RunIO) => Promise<{ promptId: string; name: string; note?: string }>): Promise<void> {
+  /** T212: Run again on a GPU queue review (after a restart): the saved ask, checked again like a new one. */
+  async resume(p: Record<string, unknown>): Promise<MediaJob> {
+    if (p.type === 'video') return this.startVideo({ prompt: String(p.prompt ?? ''), ...(p.libraryId !== undefined ? { libraryId: Number(p.libraryId) } : {}), ...(p.seconds !== undefined ? { seconds: Number(p.seconds) } : {}) });
+    if (p.type === 'edit' && p.op !== 'inpaint') return this.startEdit({ libraryId: Number(p.libraryId), op: p.op as EditOp, ...(typeof p.prompt === 'string' ? { prompt: p.prompt } : {}), ...(p.strength !== undefined ? { strength: Number(p.strength) } : {}), ...(p.pad && typeof p.pad === 'object' ? { pad: p.pad as EditAsk['pad'] } : {}), ...(typeof p.scale === 'string' ? { scale: p.scale as EditAsk['scale'] } : {}) });
+    throw new ToolError('This job cannot be started again from here; ask for it again.');
+  }
+
+  /** T212: one turn on the GPU host (the queue), then the work; a stop from the queue (cancel, time limit) stops it here too. */
+  async #run(j: MediaJob & { ctl: AbortController; promptId?: string }, send: (j: MediaJob, io: RunIO) => Promise<{ promptId: string; name: string; note?: string }>, resume?: Record<string, unknown>): Promise<void> {
+    const gate = this.#deps.gpu;
+    if (!gate) return this.#work(j, send);
+    try {
+      await gate.run({ kind: j.kind === 'video' ? 'video' : 'image', label: j.kind === 'video' ? `Video: ${(j.prompt ?? '').slice(0, 60)}` : `Picture edit (${OP_WORD[j.op as EditOp] ?? j.op})`, source: 'media', ...(resume ? { payload: resume } : {}), signal: j.ctl.signal }, async (slot) => {
+        const stop = () => j.ctl.abort();
+        slot.signal.addEventListener('abort', stop, { once: true });
+        try {
+          await this.#work(j, send, slot);
+        } finally {
+          slot.signal.removeEventListener('abort', stop);
+        }
+        if (slot.timedOut) throw new GpuQueueError('timeout', 'Stopped at the GPU time limit.');
+        if (j.status === 'failed') throw new Error(j.error ?? 'failed');
+      });
+    } catch (err) {
+      if (j.status !== 'running') return;
+      // Never started: the queue refused it (full, the daily cap) or it was cancelled while waiting.
+      j.status = err instanceof GpuQueueError && err.code === 'cancelled' ? 'cancelled' : 'failed';
+      if (j.status === 'failed') j.error = (err as Error).message.slice(0, 500);
+      j.endedAt = this.#app.now().toISOString();
+    }
+  }
+
+  async #work(j: MediaJob & { ctl: AbortController; promptId?: string }, send: (j: MediaJob, io: RunIO) => Promise<{ promptId: string; name: string; note?: string }>, slot?: GpuSlot): Promise<void> {
+    if (j.phase === 'queued') j.phase = 'sending';
     const server = this.server();
     const tools = this.#tools();
     const signal = j.ctl.signal;
@@ -648,6 +698,7 @@ export class MediaStudio {
       promptId: (text) => {
         const id = /prompt_id["']?\s*[:=]\s*["']?([\w-]{6,})/i.exec(text)?.[1];
         if (!id) throw new ToolError(`ComfyUI didn't take the workflow: ${comfyReason(text)}`);
+        slot?.setPromptId(id);
         return id;
       },
     };
@@ -683,7 +734,11 @@ export class MediaStudio {
       j.libraryId = this.#keep(j, bytes, ext, sent.name);
       j.status = 'done';
     } catch (err) {
-      if (signal.aborted) {
+      if (signal.aborted && slot?.timedOut) {
+        // T212: stopped at the GPU time limit (the queue told ComfyUI to stop it).
+        j.status = 'failed';
+        j.error = 'Stopped: it ran longer than the minutes a GPU job may take (Settings → Models & usage → GPU (remote ComfyUI)).';
+      } else if (signal.aborted) {
         j.status = 'cancelled';
         if (j.promptId) {
           for (const action of ['cancel_queued', 'cancel']) await run('queue', { action, prompt_id: j.promptId }).catch(() => undefined);
@@ -773,6 +828,6 @@ export function mediaFor(app: AppContext): MediaStudio | undefined {
   if (app.member) return undefined;
   if (app.media) return app.media;
   let s = studios.get(app.store.db);
-  if (!s) studios.set(app.store.db, (s = new MediaStudio(app, app.store.db)));
+  if (!s) studios.set(app.store.db, (s = new MediaStudio(app, app.store.db, { gpu: gpuGate(app.settings, { vault: app.vault }) })));
   return s;
 }

@@ -110,7 +110,7 @@ function renderModels(m) {
   if (m.ollama.found) {
     // Phase 114 (F4): counted like the first-run guide and Default model (embedding models left out).
     const here = m.ollama.models.filter((x) => !x.cloud && !EMBED_TAG.test(x.name));
-    box.replaceChildren(el('p', 'small', t('Ollama {version} is running on this computer, with {n} models here.', { version: m.ollama.version ?? '', n: here.length })));
+    box.replaceChildren(el('p', 'small', here.length === 1 ? t('Ollama {version} is running on this computer, with 1 model here.', { version: m.ollama.version ?? '' }) : t('Ollama {version} is running on this computer, with {n} models here.', { version: m.ollama.version ?? '', n: here.length })));
   } else {
     const p = el('p', 'small', t("Ollama isn't running on this computer. It's a free program that runs AI models on your own computer; Sara uses it for models here."));
     const actions = el('p', 'actions-left');

@@ -1,0 +1,7 @@
+{
+  "title": "WoW addon",
+  "description": "A World of Warcraft addon: a .toc, its Lua on the addon's own table, saved notes and a slash command, a luacheck setup with the WoW API, and tests that run under plain Lua with WoW API stand-ins. The tests need Lua 5.1 on the server.",
+  "language": "Lua",
+  "test": "lua tests/run.lua",
+  "run": "Copy the folder into World of Warcraft/_retail_/Interface/AddOns, then /reload in the game"
+}

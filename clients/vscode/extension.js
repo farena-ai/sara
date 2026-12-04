@@ -8,13 +8,15 @@
 'use strict';
 const vscode = require('vscode');
 const P = require('./profiles.js');
+const { PairSession } = require('./pair.js');
+const { CommandsTerminal, HunkReview, runCommand } = require('./pair-host.js');
 const { BRAND } = P;
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
 const TOKEN_KEY = 'sara.deviceToken';
-const VERSION = '1.80.0';
+const VERSION = '2.0.0';
 /** Files that are never sent (env files, keys, credentials). */
 const SECRET_FILE = /(^\.env($|\.)|^\.npmrc$|^\.netrc$|^id_(rsa|dsa|ecdsa|ed25519)|\.(pem|key|p12|pfx|jks|keystore|kdbx|asc|gpg)$|^credentials(\.\w+)?$|secret|password|\.tfstate$)/i;
 
@@ -203,6 +205,32 @@ class SaraPanel {
     this.busy = undefined;
     this.queue = [];
     this.companion = 'Sara';
+    // T212 C15: pair mode (her file tools and commands run here, edits reviewed per hunk).
+    this.review = new HunkReview();
+    this.commands = new CommandsTerminal();
+  }
+
+  pairOn() {
+    return this.context.workspaceState.get('sara.pairMode') === true;
+  }
+
+  /** The folder open in VS Code (pair mode works on the first one). */
+  pairFolder() {
+    const f = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0];
+    return f && f.uri.scheme === 'file' ? f.uri.fsPath : undefined;
+  }
+
+  pairSession(folder) {
+    return new PairSession({
+      root: folder,
+      review: (rel, abs, before, after, hunks, created) => this.review.review(rel, abs, before, after, hunks, created),
+      allowCommand: async (command) => (await vscode.window.showWarningMessage(`${this.companion} wants to run this in ${path.basename(folder)}:`, { modal: true, detail: command }, 'Run it')) === 'Run it',
+      terminal: { write: (t) => {
+        this.commands.show(true);
+        this.commands.write(t);
+      } },
+      run: runCommand,
+    });
   }
 
   resolveWebviewView(view) {
@@ -251,7 +279,7 @@ class SaraPanel {
   /** This workspace's conversation on the server in use (each server keeps its own). */
   async convKey() {
     const p = await this.client.profile();
-    return `sara.conversationId.${p ? p.id : 'none'}`;
+    return `sara.${this.pairOn() ? 'pairConversation' : 'conversationId'}.${p ? p.id : 'none'}`;
   }
 
   async onMessage(m) {
@@ -283,6 +311,12 @@ class SaraPanel {
         if (err.status !== 404) throw err;
       }
     }
+    if (this.pairOn()) {
+      // Pair mode: an editor session, so her file tools and commands run in this folder.
+      const s = await this.client.json('/editor/sessions', { body: { editor: 'VS Code', folder: this.pairFolder() || '' } });
+      await this.context.workspaceState.update(key, s.conversationId);
+      return s.conversationId;
+    }
     // A coding conversation in her default workspace (same memory and personality as everywhere).
     const c = await this.client.json('/conversations', { body: { mode: 'coding' } });
     await this.context.workspaceState.update(key, c.id);
@@ -310,12 +344,15 @@ class SaraPanel {
     this.busy = { ctl, convId: undefined };
     try {
       if (!(await this.disclosure())) throw new Error('Accept the disclosure to chat.');
+      const folder = this.pairOn() ? this.pairFolder() : undefined;
+      if (this.pairOn() && !folder) throw new Error('Pair mode needs a folder open in VS Code.');
       const convId = await this.conversation();
       this.busy.convId = convId;
+      const pair = folder ? this.pairSession(folder) : undefined;
       const p = await this.client.profile();
       this.post({ type: 'user', text: question, ...(context ? { context: `${context.summary} → ${p ? p.name : ''}`, sent: context.text } : {}) });
       const content = context ? `${question}\n\n${context.text}` : question;
-      const res = await this.client.request(`/conversations/${encodeURIComponent(convId)}/messages`, { body: { content }, signal: ctl.signal });
+      const res = await this.client.request(`/conversations/${encodeURIComponent(convId)}/messages`, { body: { content, ...(pair ? { editor: { label: 'VS Code', terminal: true } } : {}) }, signal: ctl.signal });
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => ({}));
         throw new Error(res.status === 401 ? `Not signed in (or this editor was signed out). Run "${BRAND}: Sign in".` : data.error || `HTTP ${res.status}`);
@@ -325,7 +362,11 @@ class SaraPanel {
         if (ev.type === 'token') this.post({ type: 'token', text: ev.text });
         else if (ev.type === 'tool_call') this.post({ type: 'tool', text: ev.summary || ev.name });
         else if (ev.type === 'tool_result' && ev.status !== 'ok') this.post({ type: 'tool', text: `${ev.status === 'denied' ? 'not allowed' : 'failed'}: ${String(ev.output || '').split('\n')[0].slice(0, 160)}` });
-        else if (ev.type === 'approval') this.post({ type: 'approval', approvalId: ev.approvalId, text: ev.summary || ev.name });
+        else if (ev.type === 'editor_call' && pair) {
+          this.post({ type: 'tool', text: `${ev.summary || ev.name} (in this editor)` });
+          const answer = await pair.handle(ev);
+          await this.client.json(`/editor/calls/${encodeURIComponent(ev.callId)}`, { body: answer }).catch((err) => this.post({ type: 'error', message: err.message }));
+        } else if (ev.type === 'approval') this.post({ type: 'approval', approvalId: ev.approvalId, text: ev.summary || ev.name });
         else if (ev.type === 'notice') this.post({ type: 'notice', text: ev.text });
         else if (ev.type === 'replace') this.post({ type: 'replace', text: ev.text });
         else if (ev.type === 'error') this.post({ type: 'error', message: ev.message });
@@ -333,6 +374,7 @@ class SaraPanel {
     } catch (err) {
       if (!(err && err.name === 'AbortError')) this.post({ type: 'error', message: err.message });
     } finally {
+      this.review.cancelAll();
       this.busy = undefined;
       this.post({ type: 'done' });
     }
@@ -441,6 +483,7 @@ function activate(context) {
   servers.onChange(paint);
   void servers.load().then(paint);
   const max = () => Math.max(1000, Math.min(60000, Number(vscode.workspace.getConfiguration('sara').get('maxContextChars')) || 12000));
+  panel.review.register(context);
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider('sara.chat', panel, { webviewOptions: { retainContextWhenHidden: true } }),
     bar,
@@ -452,6 +495,15 @@ function activate(context) {
       if (!p) return void vscode.window.showInformationMessage(`${BRAND}: this editor isn't signed in to any server.`);
       await removeServer(client, panel, p.id);
     }),
+    vscode.commands.registerCommand('sara.pairMode', async () => {
+      const on = !panel.pairOn();
+      if (on && !panel.pairFolder()) return void vscode.window.showWarningMessage(`${BRAND}: open a folder first. In pair mode she works on the folder open in VS Code.`);
+      await context.workspaceState.update('sara.pairMode', on);
+      panel.post({ type: 'notice', text: on ? `Pair mode is on: she reads and edits files in ${path.basename(panel.pairFolder())}, you accept or reject each change in the file, and her commands show in the terminal "Her commands".` : 'Pair mode is off: she works in her own workspace on the server again.' });
+      void vscode.window.showInformationMessage(`${BRAND}: pair mode ${on ? 'on' : 'off'}.`);
+    }),
+    vscode.commands.registerCommand('sara.showCommands', () => panel.commands.show(false)),
+    { dispose: () => panel.commands.dispose() },
     vscode.commands.registerCommand('sara.newConversation', async () => {
       await context.workspaceState.update(await panel.convKey(), undefined);
       panel.post({ type: 'notice', text: 'The next message starts a new conversation.' });

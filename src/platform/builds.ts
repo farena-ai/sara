@@ -131,7 +131,7 @@ export interface RecipeTemplate {
 }
 
 /** Recipes that fit the project's stacks (the page's "Add from a template", her suggestion). */
-export function recipeTemplates(f: StackFacts): RecipeTemplate[] {
+export function recipeTemplates(f: StackFacts, host: { tauriMobile?: boolean } = {}): RecipeTemplate[] {
   const has = (s: string) => f.stacks.includes(s as never);
   const run = (script: string) => (f.pm === 'yarn' ? `yarn ${script}` : f.pm === 'pnpm' ? `pnpm ${script}` : f.pm === 'bun' ? `bun run ${script}` : `npm run ${script}`);
   const install = f.pm === 'yarn' ? 'yarn install --frozen-lockfile' : f.pm === 'pnpm' ? 'pnpm install --frozen-lockfile' : f.pm === 'bun' ? 'bun install' : 'npm ci';
@@ -146,6 +146,8 @@ export function recipeTemplates(f: StackFacts): RecipeTemplate[] {
     t('tauri-win', 'build', 'Windows app (Tauri)', 'windows', 'local', [install, 'npx tauri build'], ['src-tauri/target/release/bundle/msi/*.msi', 'src-tauri/target/release/bundle/nsis/*.exe']);
     t('tauri-mac', 'build', 'Mac app (Tauri)', 'mac', 'ssh', [install, 'npx tauri build'], ['src-tauri/target/release/bundle/dmg/*.dmg']);
     t('tauri-linux', 'build', 'Linux app (Tauri)', 'linux', 'local', [install, 'npx tauri build'], ['src-tauri/target/release/bundle/appimage/*.AppImage', 'src-tauri/target/release/bundle/deb/*.deb']);
+    // T212 C10: Tauri mobile only on a host with WebKitGTK 4.1 (src/langs/mobile.ts tauriMobile).
+    if (host.tauriMobile) t('tauri-android', 'build', 'Android app (Tauri mobile)', 'android', 'local', [install, 'npx tauri android init --ci', 'npx tauri android build --apk'], ['src-tauri/gen/android/app/build/outputs/apk/**/*.apk']);
   }
   if (has('expo')) {
     t('expo-android', 'build', 'Android app (Expo, built here)', 'android', 'local', [install, 'npx expo prebuild --platform android --no-install', 'cd android && ./gradlew assembleRelease'], ['android/app/build/outputs/apk/release/*.apk']);

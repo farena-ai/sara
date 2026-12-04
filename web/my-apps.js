@@ -46,7 +46,7 @@ function status(text) {
   if (s) s.textContent = text;
 }
 const when = (at) => new Date(at).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' });
-const size = (b) => (b < 1024 ? t('{n} bytes', { n: b }) : t('{n} KB', { n: Math.max(1, Math.round(b / 1024)) }));
+const size = (b) => (b < 1024 ? (b === 1 ? t('1 byte') : t('{n} bytes', { n: b })) : t('{n} KB', { n: Math.max(1, Math.round(b / 1024)) }));
 const full = (path) => new URL(path, location.origin).href;
 
 async function copy(text, b) {

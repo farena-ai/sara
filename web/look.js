@@ -167,7 +167,7 @@ export function setContextRing(pct, kept, fill) {
   const w = (n) => Math.max(0, Math.round((Number(n) * 0.75) / 100) * 100).toLocaleString();
   $('#ctx-how').textContent = tk?.keep
     ? `${t('About {pct}% of what she can hold: about {used} of {keep} words of this chat, word for word.', { pct, used: w(tk.used), keep: w(tk.keep) })} ${t('Older parts live on as the notes and summaries she writes.')}${fill.model ? ` ${t('Follows the model: {model}.', { model: fill.model })}` : ''}`
-    : t('She keeps the last {n} messages of a conversation in mind word for word. Older ones live on as the notes and summaries she writes.', { n: kept });
+    : kept === 1 ? t('She keeps the last message of a conversation in mind word for word. Older ones live on as the notes and summaries she writes.') : t('She keeps the last {n} messages of a conversation in mind word for word. Older ones live on as the notes and summaries she writes.', { n: kept });
   ring.title = words;
   ring.setAttribute('aria-label', words);
 }

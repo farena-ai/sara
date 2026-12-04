@@ -55,7 +55,7 @@ export function editWords(list = []) {
 export function summaryWords(s) {
   const parts = [];
   const dSteps = s.stepsB - s.stepsA;
-  parts.push(dSteps === 0 ? t('the same number of steps') : dSteps < 0 ? t('{n} fewer steps', { n: -dSteps }) : t('{n} more steps', { n: dSteps }));
+  parts.push(dSteps === 0 ? t('the same number of steps') : dSteps < 0 ? (dSteps === -1 ? t('1 fewer step') : t('{n} fewer steps', { n: -dSteps })) : dSteps === 1 ? t('1 more step') : t('{n} more steps', { n: dSteps }));
   if (s.tokensA > 0) {
     const pct = Math.round(((s.tokensB - s.tokensA) / s.tokensA) * 100);
     parts.push(pct === 0 ? t('about the same tokens') : pct < 0 ? t('{n}% fewer tokens', { n: -pct }) : t('{n}% more tokens', { n: pct }));
@@ -436,7 +436,9 @@ export async function openDiffSheet(aId, bId, ctx, opts = {}) {
         apply.disabled = true;
         try {
           const r = await ctx.api(`/runs/${b.id}/apply`, { method: 'POST', body: {} });
-          msg.textContent = t('Applied: {n} files. Left alone (changed since): {c}.', { n: r.written.length + r.removed.length, c: r.conflicts.length ? r.conflicts.join(', ') : t('none') });
+          const applied = r.written.length + r.removed.length;
+          const left = r.conflicts.length ? r.conflicts.join(', ') : t('none');
+          msg.textContent = applied === 1 ? t('Applied: 1 file. Left alone (changed since): {c}.', { c: left }) : t('Applied: {n} files. Left alone (changed since): {c}.', { n: applied, c: left });
         } catch (err) {
           msg.textContent = err.message;
           apply.disabled = false;

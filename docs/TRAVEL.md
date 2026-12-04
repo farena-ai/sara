@@ -105,3 +105,18 @@ clock).
   booking".
 - Trips that overlap or touch are merged only through the rules above; renaming is on the route
   (`PATCH /api/trips/:id {title}`), not yet on the page.
+
+## Planning a trip (T212 W11)
+
+- Trips → **Planning**: a plan with a place, dates, people, a budget and a currency. Ways to get there
+  and places to stay are compared in the Work desk's comparison tables (scores in code, the best fit
+  marked). **Pick** puts an option on the itinerary as "to book" with its link.
+- The itinerary has one section per day and a "Before the trip" list, items with time, kind, cost and
+  link, the estimated total against the budget and how many are still to book. **Copy as text** gives
+  the plan as Markdown.
+- Booking and buying stay his step: links open the seller's page in a new tab, nothing is fetched or
+  booked, and he marks an item booked himself.
+- In chat: `trip_plan` (make, list, show, option, pick, add, edit, remove_item, booked, markdown, remove;
+  "Never book").
+- Code: `src/travel-plan.ts` (tables `trip_plans`, `trip_plan_items`), routes in `src/routes/travel.ts`
+  (`/api/trips/plans…`), web `web/trip-plan.js`. Tests: `test/t212j-trip-plan.test.ts`.

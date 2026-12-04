@@ -16,6 +16,7 @@ import { complete } from '../life.ts';
 import { BUDGET_CATEGORIES, cleanBudgetCategory, findSubscriptions, monthPeriod, NOT_SPENDING, summarize, type Tx } from './budget.ts';
 import { billStatus, newLimitWarnings, notifyLimits, refreshBills, type LastValue } from './core.ts';
 import { headerSig, readTransactions, type CsvMapping } from './parse.ts';
+import { readStatementPdf } from './statement-pdf.ts';
 import { moneyStore, type MoneyStore } from './store.ts';
 import { noteNudgeReminder } from '../nudges.ts';
 import { defineSchema, ensureSchema } from '../db-schema.ts';
@@ -88,6 +89,8 @@ export interface ImportResult {
   accounts: string[];
   categories: { category: string; count: number }[];
   alerts: string;
+  /** T212 W9: read from a statement PDF. */
+  fromPdf?: true;
 }
 
 const cleanMapping = (m: Record<string, unknown>): CsvMapping | undefined => {
@@ -113,9 +116,14 @@ export async function importFile(app: AppContext, o: { name: string; bytes: Buff
   const mapping = o.mapping ? cleanMapping(o.mapping) : undefined;
   if (o.mapping && !mapping) throw new MoneyHubError(400, en('Pick the date, description and amount columns.'));
   const empty = { file: name, read: 0, added: 0, duplicates: 0, skipped: 0, flipped: false, accounts: [], categories: [], alerts: '' };
-  let r: ReturnType<typeof readTransactions>;
+  let r: ReturnType<typeof readTransactions> & { pdf?: boolean };
   try {
-    r = readTransactions(name, o.bytes, o.account, maps, mapping);
+    // T212 W9: a statement PDF is read with the library's own PDF reader (read-only, no outside service).
+    if (/\.pdf$/i.test(name) || o.bytes.subarray(0, 5).toString('latin1') === '%PDF-') {
+      const acct = (o.account ?? '').trim() || name.replace(/\.[a-z0-9]+$/i, '').slice(0, 60);
+      const st = await readStatementPdf(o.bytes, acct, Number(todayOf(app).slice(0, 4)));
+      r = { rows: st.rows, skipped: st.skipped, flipped: false, pdf: true };
+    } else r = readTransactions(name, o.bytes, o.account, maps, mapping);
   } catch (err) {
     const e = err as { columns?: string[]; sample?: string[][] };
     if (e && Array.isArray(e.columns)) return { ...empty, needMapping: true, columns: e.columns, sample: e.sample ?? [] };
@@ -143,6 +151,7 @@ export async function importFile(app: AppContext, o: { name: string; bytes: Buff
     accounts: [...new Set(r.rows.map((x) => x.account))],
     categories: [...cats].map(([category, count]) => ({ category, count })).sort((a, b) => b.count - a.count),
     alerts: budgetAlerts(app, null),
+    ...(r.pdf ? { fromPdf: true as const } : {}),
   };
 }
 

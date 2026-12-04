@@ -10,6 +10,8 @@
 //   PUT    /api/project-ease/:id/budget    {hours, usd, tokens, period, atLimit} · DELETE · POST …/budget/more
 //   GET    /api/project-ease/:id/site                    the site (made yet?), the deploy targets
 //   POST   /api/project-ease/:id/site                    make it (again) · POST …/site/preview → a 1-hour link
+//   T212 W7: GET|POST …/site/items {kind, title, body, publish} · PATCH|DELETE …/site/items/:n · POST …/site/items/:n/(publish|unpublish)
+//            PUT …/site/brief-pages {on} · POST …/site/host (approval card) · DELETE …/site/host (take it down)
 //   GET    /api/project-ease/:id/feedback?status=        the form and the inbox
 //   POST   /api/project-ease/:id/feedback/form {expires, autoCards} a new link (shown once) · PUT {autoCards} · DELETE
 //   POST   /api/project-ease/:id/feedback/github {repo?} the GitHub issues she already read
@@ -36,6 +38,8 @@ import { LANGUAGES } from '../i18n.ts';
 import { cleanOptions, createProjectShare, createSignoff, DEFAULT_PAGE_EXPIRY, listProjectShares, PAGE_EXPIRY, pageData, revokeProjectShare, sharingBlocked, signoffsOf, updateSignoff } from '../project-share.ts';
 import { getBrief } from '../project-brief.ts';
 import { buildSite, sitePreview, siteState } from '../project-site.ts';
+import { BlogError, blogFor } from '../project-blog.ts';
+import { hostCheck, HostError, hostedSite, hostName, hostPublish, hostStop } from '../project-site-host.ts';
 import { targetsView } from '../shipping/deploy.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 import { originOf } from './share.ts';
@@ -47,6 +51,7 @@ export function createProjectEaseRoutes(ctx: RouteCtx): RouteHandler {
       return await f();
     } catch (err) {
       if (err instanceof EaseError) throw new HttpError(err.status, err.message);
+      if (err instanceof BlogError || err instanceof HostError) throw new HttpError(err.status, err.message);
       if (err instanceof HttpError) throw err;
       if ((err as { name?: string }).name === 'BriefError') throw new HttpError(400, (err as Error).message);
       throw err;
@@ -127,7 +132,75 @@ export function createProjectEaseRoutes(ctx: RouteCtx): RouteHandler {
 
     // ------------------------------------------------------------ 42: the website
     if (c === 'site') {
-      if (!d && method === 'GET') return send(res, 200, { site: siteState(app, id) ?? null, workspace: p.workspace, targets: p.workspace ? targetsView(app, p.workspace).map((t) => ({ id: t.id, name: t.name })) : [] });
+      if (!d && method === 'GET') {
+        const blog = blogFor(app);
+        const hosted = hostedSite(app, id);
+        return send(res, 200, {
+          site: siteState(app, id) ?? null,
+          workspace: p.workspace,
+          targets: p.workspace ? targetsView(app, p.workspace).map((t) => ({ id: t.id, name: t.name, kind: t.extras.kind, cost: t.cost })) : [],
+          items: blog.list(id),
+          briefPages: blog.briefPages(id),
+          hosted: hosted ? { ...hosted, url: `${originOf(req, opts.trustProxy)}${hosted.path}` } : null,
+        });
+      }
+      // T212 W7: the blog and the site's own pages.
+      if (d === 'items') {
+        const blog = blogFor(app);
+        const n = e;
+        if (!n && method === 'GET') return send(res, 200, { items: blog.list(id) });
+        if (!n && method === 'POST') {
+          const v = await body();
+          return send(res, 201, { item: await wrap(() => blog.add(id, v)) });
+        }
+        if (n && /^\d+$/.test(n)) {
+          const nid = Number(n);
+          const act = parts[5];
+          if (!act && method === 'PATCH') {
+            const v = await body();
+            return send(res, 200, { item: await wrap(() => blog.edit(id, nid, v)) });
+          }
+          if (!act && method === 'DELETE') {
+            await wrap(() => blog.remove(id, nid));
+            return send(res, 200, { ok: true });
+          }
+          if ((act === 'publish' || act === 'unpublish') && method === 'POST') {
+            await body();
+            return send(res, 200, { item: await wrap(() => blog.publish(id, nid, act === 'publish')) });
+          }
+        }
+        throw new HttpError(404, 'Not found');
+      }
+      if (d === 'brief-pages' && method === 'PUT') {
+        const v = await body();
+        return send(res, 200, { briefPages: blogFor(app).setBriefPages(id, v.on !== false) });
+      }
+      // T212 W7: host it on this server, only after his OK on the card.
+      if (d === 'host' && method === 'POST') {
+        await body();
+        const { files } = await wrap(() => hostCheck(app, id));
+        const name = hostName(app, id, p.name);
+        const url = `${originOf(req, opts.trustProxy)}/ws/${name}/`;
+        const conv = updatesChat(app, p);
+        const before = new Set(app.approvals.pendingFor(conv.id));
+        try {
+          ctx.requestApproval(conv.id, 'project_site_host', `PUBLISH the website of ${p.name} on this server
+Address: ${url}
+${files} files, as they are now. Anyone with the address can read it. No cost.`, { project: p.name, url }, async () => {
+            const h = hostPublish(app, id, p.name);
+            audit({ action: 'project.site.host', target: `project:${id}`, keys: [h.name] });
+            return `Published the website of ${p.name} at ${url}`;
+          });
+        } catch (err) {
+          throw new HttpError(409, (err as Error).message);
+        }
+        return send(res, 200, { approvalId: app.approvals.pendingFor(conv.id).find((x) => !before.has(x)) ?? null, conversationId: conv.id, url });
+      }
+      if (d === 'host' && method === 'DELETE') {
+        const stopped = hostStop(app, id);
+        if (stopped) audit({ action: 'project.site.unhost', target: `project:${id}` });
+        return send(res, 200, { stopped });
+      }
       if (!d && method === 'POST') {
         await body();
         const made = await wrap(() => buildSite(app, id));

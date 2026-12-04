@@ -5,6 +5,7 @@
 import { netFetch } from '../net-guard.ts';
 import type { AppContext } from '../chat.ts';
 import { clip, num, str, ToolError, type Tool } from './types.ts';
+import { createHomeSceneTools } from '../home-scenes.ts';
 
 export const HOME_VAULT = 'home:token';
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
@@ -85,12 +86,14 @@ export function serviceFor(entity: string, action: Action): { domain: string; se
   }
 }
 
-export function createHomeTools(app: AppContext, fetchImpl: FetchLike = netFetch): Tool[] {
+/** T212 W12: the one way to call Home Assistant (her tools, the household dashboard, scenes and routines). */
+export function homeConnected(app: AppContext): boolean {
+  return Boolean(app.settings.get().home?.url && app.vault.get(HOME_VAULT));
+}
+export function haClient(app: AppContext, fetchImpl: FetchLike = netFetch): <T>(path: string, init?: { method?: string; body?: unknown; signal?: AbortSignal }) => Promise<T> {
   const url = () => app.settings.get().home?.url;
   const token = () => app.vault.get(HOME_VAULT);
-  const on = () => Boolean(url() && token());
-
-  async function ha<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+  return async function ha<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
     const base = url();
     const t = token();
     if (!base || !t) throw new ToolError('Home Assistant is not connected (Settings → Connections → Apps and services → Home Assistant).');
@@ -110,7 +113,32 @@ export function createHomeTools(app: AppContext, fetchImpl: FetchLike = netFetch
     if (res.status === 401) throw new ToolError('Home Assistant refused the access token (expired or removed?). Make a new one in Home Assistant → your profile → Security → Long-lived access tokens.');
     if (!res.ok) throw new ToolError(`Home Assistant said ${res.status}: ${text.slice(0, 200)}`);
     return (text ? JSON.parse(text) : undefined) as T;
+  };
+}
+
+/** One change on a device: the service it means, called, then read back (the same path as home_control). */
+export async function haChange(ha: ReturnType<typeof haClient>, step: { entity: string; action: string; brightness?: number; temperature?: number }, signal?: AbortSignal): Promise<string> {
+  if (!ENTITY.test(step.entity)) throw new ToolError('An entity id looks like light.kitchen.');
+  const action = step.action as Action;
+  if (!ACTIONS.includes(action)) throw new ToolError(`action must be one of ${ACTIONS.join(', ')}`);
+  const { domain, service } = serviceFor(step.entity, action);
+  const data: Record<string, unknown> = { entity_id: step.entity };
+  if (action === 'set_brightness') data.brightness_pct = Math.min(100, Math.max(1, Math.round(Number(step.brightness ?? 100))));
+  if (action === 'set_temperature') {
+    const t = Number(step.temperature);
+    if (!Number.isFinite(t)) throw new ToolError('Give the temperature.');
+    data.temperature = t;
   }
+  await ha(`/api/services/${domain}/${service}`, { method: 'POST', body: data, ...(signal ? { signal } : {}) });
+  const after = await ha<HaState>(`/api/states/${step.entity}`, signal ? { signal } : {}).catch(() => undefined);
+  return `${domain}.${service} for ${step.entity}.${after ? ` Now: ${describeState(after)}` : ''}`;
+}
+export { ACTIONS as HOME_ACTIONS, ENTITY as HOME_ENTITY, UNTRUSTED as HOME_UNTRUSTED };
+export type { Action as HomeAction };
+
+export function createHomeTools(app: AppContext, fetchImpl: FetchLike = netFetch): Tool[] {
+  const on = () => homeConnected(app);
+  const ha = haClient(app, fetchImpl);
 
   const status: Tool = {
     defaultPermission: 'auto',
@@ -176,24 +204,11 @@ export function createHomeTools(app: AppContext, fetchImpl: FetchLike = netFetch
     isAvailable: on,
     summarize: (a) => `Home: ${String(a.action ?? '').replace(/_/g, ' ')} ${String(a.entity_id ?? '')}${a.brightness ? ` to ${String(a.brightness)}%` : ''}${a.temperature !== undefined ? ` to ${String(a.temperature)}°` : ''}`,
     async run(args, ctx) {
-      const id = str(args, 'entity_id');
-      if (!ENTITY.test(id)) throw new ToolError('An entity id looks like light.kitchen.');
-      const action = str(args, 'action') as Action;
-      if (!ACTIONS.includes(action)) throw new ToolError(`action must be one of ${ACTIONS.join(', ')}`);
-      const { domain, service } = serviceFor(id, action);
-      const data: Record<string, unknown> = { entity_id: id };
-      if (action === 'set_brightness') data.brightness_pct = Math.min(100, Math.max(1, num(args, 'brightness', 100)));
-      if (action === 'set_temperature') {
-        const t = Number(args.temperature);
-        if (!Number.isFinite(t)) throw new ToolError('Give the temperature.');
-        data.temperature = t;
-      }
-      await ha(`/api/services/${domain}/${service}`, { method: 'POST', body: data, signal: ctx.signal });
-      // Read it back, so she reports what really happened.
-      const after = await ha<HaState>(`/api/states/${id}`, { signal: ctx.signal }).catch(() => undefined);
-      return `${UNTRUSTED}\nDone: ${domain}.${service} for ${id}.${after ? ` Now: ${describeState(after)}` : ''}`;
+      // Read it back, so she reports what really happened (haChange).
+      const done = await haChange(ha, { entity: str(args, 'entity_id'), action: str(args, 'action'), brightness: num(args, 'brightness', 100), temperature: args.temperature as number }, ctx.signal);
+      return `${UNTRUSTED}\nDone: ${done}`;
     },
   };
 
-  return [status, control];
+  return [status, control, ...createHomeSceneTools(app, ha)];
 }

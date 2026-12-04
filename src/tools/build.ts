@@ -36,8 +36,8 @@ export function createBuildTools(getApp: () => AppContext): Tool[] {
     asksFirst: (a) => a.action === 'start',
     spec: {
       name: 'build_card',
-      description: "Build one card of the project's board in its own git worktree: you work it in a new chat (its done means included), the project's checks run, its preview is linked and the card waits in Review for the owner's OK (he merges it on the project page). Actions: start (card: its id or exact title; roles: true for architect, builder, reviewer), list (the project's builds), stop (build: its id).",
-      parameters: { type: 'object', properties: { action: { type: 'string', enum: ['start', 'list', 'stop'] }, card: { type: 'string' }, build: { type: 'number' }, roles: { type: 'boolean' }, project: projectArg }, required: ['action'] },
+      description: "Build one card of the project's board in its own git worktree: you work it in a new chat (its done means included), the project's checks run, its preview is linked and the card waits in Review for the owner's OK (he merges it on the project page). Actions: start (card: its id or exact title; roles: true for architect, builder, reviewer; crew: true for a planner, coder, tester and reviewer each in its own worktree, the reviewer merging), list (the project's builds with their red-to-green check history), stop (build: its id).",
+      parameters: { type: 'object', properties: { action: { type: 'string', enum: ['start', 'list', 'stop'] }, card: { type: 'string' }, build: { type: 'number' }, roles: { type: 'boolean' }, crew: { type: 'boolean' }, project: projectArg }, required: ['action'] },
     },
     summarize: (a) => (a.action === 'start' ? `Build card ${String(a.card ?? '')} in its own worktree` : a.action === 'stop' ? `Stop build #${String(a.build ?? '')}` : 'List builds'),
     run: async (a, ctx) => {
@@ -45,7 +45,7 @@ export function createBuildTools(getApp: () => AppContext): Tool[] {
       const p = briefProject(app, a.project, ctx.conversationId);
       if (a.action === 'list') {
         const runs = buildRuns(app, p.id, 10);
-        return runs.length ? runs.map(buildLine).join('\n') : `No builds in ${p.name} yet (cards are built ${buildMode(app, p.id) === 'roles' ? 'with three roles' : 'by you alone'}).`;
+        return runs.length ? runs.map(buildLine).join('\n') : `No builds in ${p.name} yet (cards are built ${buildMode(app, p.id) === 'roles' ? 'with three roles' : buildMode(app, p.id) === 'crew' ? 'by a crew of four' : 'by you alone'}).`;
       }
       if (a.action === 'stop') return buildLine(await wrap(() => stopBuild(app, Number(a.build))));
       if (a.action !== 'start') throw new ToolError('action must be start, list or stop.');
@@ -53,7 +53,7 @@ export function createBuildTools(getApp: () => AppContext): Tool[] {
       const tasks = app.planner?.tasks({ projectId: p.id }) ?? [];
       const t = /^\d+$/.test(ref) ? tasks.find((x) => x.id === Number(ref)) : tasks.find((x) => x.title.toLowerCase() === ref.toLowerCase());
       if (!t) throw new ToolError(`No card "${ref}" in ${p.name}. Cards: ${tasks.filter((x) => x.status !== 'done').slice(0, 15).map((x) => `#${x.id} ${x.title}`).join('; ') || 'none'}.`);
-      const run = await wrap(() => startBuild(app, p.id, t.id, a.roles === undefined ? {} : { mode: a.roles ? 'roles' : 'solo' }));
+      const run = await wrap(() => startBuild(app, p.id, t.id, a.crew === true ? { mode: 'crew' } : a.roles === undefined ? {} : { mode: a.roles ? 'roles' : 'solo' }));
       return `${buildLine(run)}. It runs in its own chat; the card moves by itself and waits in Review for the owner's OK.`;
     },
   };

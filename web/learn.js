@@ -234,12 +234,12 @@ function topicView(x, skill) {
     // The knowledge as she keeps it; her change note is shown above, in your language.
     md.append(toDom(parse(skill.body.replace(/^## What changed since[\s\S]*?(?=^## )/m, ''))));
     box.append(el('h4', '', t('What she knows')), md);
-    if (skill.versions.length) box.append(el('p', 'muted small', t('{n} older versions kept (Settings → Skills → {name}).', { n: skill.versions.length, name: skill.name })));
+    if (skill.versions.length) box.append(el('p', 'muted small', skill.versions.length === 1 ? t('1 older version kept (Settings → Skills → {name}).', { name: skill.name }) : t('{n} older versions kept (Settings → Skills → {name}).', { n: skill.versions.length, name: skill.name })));
   }
   if (x.runs.length) {
     box.append(el('h4', '', t('Runs')));
     const ul = el('ul', 'rs-list small');
-    for (const r of x.runs) ul.append(el('li', r.outcome === 'ok' ? '' : 'error', `${day(r.at)} · ${t('{n} pages read', { n: r.pages })} · ${t('about {n} tokens', { n: nf(r.tokens) })}${r.error ? ` · ${serverText({ error: r.error }, r.error)}` : ''}`));
+    for (const r of x.runs) ul.append(el('li', r.outcome === 'ok' ? '' : 'error', `${day(r.at)} · ${r.pages === 1 ? t('1 page read') : t('{n} pages read', { n: r.pages })} · ${r.tokens === 1 ? t('about 1 token') : t('about {n} tokens', { n: nf(r.tokens) })}${r.error ? ` · ${serverText({ error: r.error }, r.error)}` : ''}`));
     box.append(ul);
   }
   return box;
@@ -251,8 +251,8 @@ export async function loadLearnBudget() {
   if (!s) return;
   try {
     const r = await api('/learn');
-    s.replaceChildren(...r.budget.choices.map((n) => new Option(t('{n} tokens a month', { n: nf(n) }), String(n), false, n === r.budget.monthlyTokens)));
-    $('#learn-used').textContent = t('Used this month: about {used} tokens.', { used: nf(r.budget.used) });
+    s.replaceChildren(...r.budget.choices.map((n) => new Option(n === 1 ? t('1 token a month') : t('{n} tokens a month', { n: nf(n) }), String(n), false, n === r.budget.monthlyTokens)));
+    $('#learn-used').textContent = r.budget.used === 1 ? t('Used this month: about 1 token.') : t('Used this month: about {used} tokens.', { used: nf(r.budget.used) });
     s.dataset.loaded = '1';
   } catch {
     /* not the owner, or learning isn't here */

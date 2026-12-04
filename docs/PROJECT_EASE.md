@@ -173,3 +173,20 @@ the brief. Blocked projects also show on the phone's Now card through What's nex
   `GET …/reports` returns `lang` and `langs`, `PUT …/reports/lang {lang|null}`.
 - Tests: `test/t208f-status.test.ts`, `test/t208f-public.test.ts`, `test/t208f-routes.test.ts`,
   `test/t209b-report-lang.test.ts`, `test/t209b-feedback-mail.test.ts`.
+
+## Website: blog, pages from the brief and hosting (T212 W7)
+
+- On the Website card: **Pages from the brief** adds an About page (goal and audience) and a Roadmap
+  page (milestones). **Blog and pages**: posts and extra pages written on the card or by chat
+  (`project_blog`); only published ones go on the site the next time it is made, with `blog.html`,
+  one page per post and an Atom `feed.xml`. Reserved names (index, docs, blog, feed, about, roadmap)
+  get another slug.
+- **Host it on this server**: free. It publishes a copy of the site at `/ws/<name>/` only after his OK on
+  the card in the project's updates chat (`project_site_host`, ask). **Take it down** stops it at once.
+  Hosted pages get a strict CSP (no scripts), GET/HEAD only, and are off for members and the demo.
+- Each deploy target shows its cost note. She never creates or pays for paid hosting; deploying to a
+  target still waits for its own approval card.
+- Code: `src/project-blog.ts` (tables `site_items`, `site_opts`), `src/project-site.ts` (`buildSite`),
+  `src/project-site-host.ts` (table `site_hosted`, files under `hosted-sites/`), routes in
+  `src/routes/project-ease.ts` (`…/site/items`, `…/site/brief-pages`, `…/site/host`) and
+  `src/routes/project-public.ts` (`/ws/`). Tests: `test/t212j-site.test.ts`.

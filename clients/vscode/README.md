@@ -26,6 +26,21 @@ credentials) are never sent.
 
 Approvals she needs (running a command, for example) show in the panel with Allow / Decline.
 
+## Pair mode
+
+**Noetrel: Pair mode on or off** links the panel's chat to the folder open in VS Code. Then:
+
+- She reads, searches and edits the files in that folder (never env files, keys or credentials,
+  never outside the folder).
+- Each edit appears in the file, not yet saved, with every changed part highlighted. Above each
+  part: **Accept** or **Reject**; at the top of the file: **Accept all** and **Reject all**. Only
+  what you accept is written, and she is told which parts you rejected.
+- Her commands run in the folder after her approval card (or a question here) and show in the
+  read-only terminal **Her commands** (**Noetrel: Show her commands** opens it). Each command has a
+  time limit.
+
+Pair mode keeps its own conversation; turning it off goes back to the normal one.
+
 No packages, no build step, no telemetry. The panel has a strict Content-Security-Policy and loads
 no remote scripts.
 

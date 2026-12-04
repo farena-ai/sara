@@ -44,7 +44,7 @@ function render(d) {
   const body = $('#dr-body');
   const blocks = [];
   blocks.push(
-    section(t('Conversations'), d.conversations.map((c) => line(c.title, [c.summary, t('{n} messages', { n: c.messages })].filter(Boolean).join(' · '), ctx.openConversation ? () => {
+    section(t('Conversations'), d.conversations.map((c) => line(c.title, [c.summary, c.messages === 1 ? t('1 message') : t('{n} messages', { n: c.messages })].filter(Boolean).join(' · '), ctx.openConversation ? () => {
       $('#day-recall').close();
       ctx.openConversation(c.id);
     } : null))),

@@ -2291,6 +2291,18 @@
       "Run her model on this computer: Sara finds Ollama, suggests a model that fits your graphics card or memory, and downloads it. Local-only mode keeps every request on this computer, except what you allow.",
       "private-local"
     ],
+    "models-gpu": [
+      "Connect a computer with a graphics card (a remote ComfyUI) for pictures, video, music and voice. One GPU job runs at a time, with limits you set here.",
+      "look"
+    ],
+    "models-offline": [
+      "When the internet drops, she keeps talking on a model on your GPU host. Local models run only on the GPU computer, never on this server.",
+      "private-local"
+    ],
+    "models-mytests": [
+      "Your own test sets for writing and pictures: rate the answers side by side without seeing which model wrote them.",
+      "evals"
+    ],
     "models-default": [
       "The AI model she thinks with in new conversations. Each conversation can use a different one.",
       "brain"
@@ -2610,6 +2622,10 @@
     "dh-operations": [
       "Read local HTTP measurements, readiness evidence and current-space queue counts. Refresh is read-only; configured models and saved backups are not proof of inference or recovery.",
       "operations"
+    ],
+    "pj-devloop": [
+      "Limits for the debugger and the profiles on a project's Build tab: how long they may run, how many cores they may use, and the fix rounds of a test-first build.",
+      "coding"
     ]
   }
 }

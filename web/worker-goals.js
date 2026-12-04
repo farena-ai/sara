@@ -88,7 +88,7 @@ function planBox() {
   const status = el('p', 'muted small wg-status');
   status.setAttribute('role', 'status');
   if (!p || p.state !== 'proposed') {
-    if (p?.state === 'approved') box.append(el('p', 'muted small', t('Approved: {n} jobs were queued.', { n: p.made })));
+    if (p?.state === 'approved') box.append(el('p', 'muted small', p.made === 1 ? t('Approved: 1 job was queued.') : t('Approved: {n} jobs were queued.', { n: p.made })));
     else if (p?.state === 'skipped') box.append(el('p', 'muted small', t('You skipped this week’s plan.')));
     else box.append(el('p', 'muted small', t('No plan yet. One comes each week while a goal is on.')));
     if (data.goals.length) {
@@ -202,7 +202,7 @@ function goalCard(g) {
   const s = g.spent;
   if (g.cap.usd != null) card.append(bar(t('Spent'), s.usd, g.cap.usd, t('{spent} of {cap} {per}', { spent: usd(s.usd), cap: usd(g.cap.usd), per: PER[g.period]() }), t('Model cost of this goal’s jobs from the usage meter. At the cap its jobs wait and she asks you once.'), true));
   if (g.cap.tokens != null) card.append(bar(t('Tokens'), s.tokens, g.cap.tokens, t('{spent} of {cap} {per}', { spent: num(s.tokens), cap: num(g.cap.tokens), per: PER[g.period]() }), t('Tokens this goal’s jobs used. A running job never gets more than is left under the cap.'), true));
-  if (g.cap.usd == null && g.cap.tokens == null) card.append(el('p', 'muted small', t('Spent: {usd}, {n} tokens {per} (no cap)', { usd: usd(s.usd), n: num(s.tokens), per: PER[g.period]() })));
+  if (g.cap.usd == null && g.cap.tokens == null) card.append(el('p', 'muted small', s.tokens === 1 ? t('Spent: {usd}, 1 token {per} (no cap)', { usd: usd(s.usd), per: PER[g.period]() }) : t('Spent: {usd}, {n} tokens {per} (no cap)', { usd: usd(s.usd), n: num(s.tokens), per: PER[g.period]() })));
   const bl = el('div', 'wg-blocked');
   const bh = el('strong', 'small', t('What is blocked'));
   bl.append(bh);

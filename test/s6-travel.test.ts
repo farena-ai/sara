@@ -277,8 +277,9 @@ test('S6 tools: trip_list and trip_status read (interruptible), lean family trav
   const r = rig(t);
   await denverTrip(r);
   const tools = new Map(createTravelTools(() => r.app).map((x) => [x.spec.name, x]));
-  assert.deepEqual([...tools.keys()], ['trip_list', 'trip_status']);
-  for (const x of tools.values()) {
+  assert.deepEqual([...tools.keys()], ['trip_list', 'trip_status', /* T212 J */ 'trip_plan']);
+  assert.equal(familyOf(tools.get('trip_plan')!).id, 'travel');
+  for (const x of [tools.get('trip_list')!, tools.get('trip_status')!]) {
     assert.equal(x.defaultPermission, 'auto');
     assert.equal(x.interruptible, true);
     assert.equal(familyOf(x).id, 'travel');

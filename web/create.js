@@ -153,7 +153,7 @@ async function loadProjects() {
   for (const p of r.projects) {
     const card = el('button', 'cr-card');
     card.type = 'button';
-    card.append(el('strong', '', p.name), el('span', 'cr-kind small', KIND()[p.kind] ?? p.kind), el('span', 'muted small', t('{idea} ideas · {draft} drafts · {finished} finished', p.counts)));
+    card.append(el('strong', '', p.name), el('span', 'cr-kind small', KIND()[p.kind] ?? p.kind), el('span', 'muted small', t('{idea} · {draft} · {finished} finished', { idea: p.counts.idea === 1 ? t('1 idea') : t('{n} ideas', { n: p.counts.idea }), draft: p.counts.draft === 1 ? t('1 draft') : t('{n} drafts', { n: p.counts.draft }), finished: p.counts.finished })));
     card.addEventListener('click', () => void showProject(p.boardId));
     box.append(card);
   }
@@ -465,7 +465,7 @@ async function planBatch() {
   if (!d.creationId && !d.prompt.trim()) return void (line.textContent = '');
   try {
     const p = await call('/batches/plan', { method: 'POST', body: d });
-    line.textContent = p.usd > 0 ? t('{count} pictures, at most ${max} (about ${usd} each).', { count: d.count, max: p.maxUsd.toFixed(2), usd: p.usd.toFixed(2) }) : t('{count} pictures, at most {min} minutes of GPU time.', { count: d.count, min: p.maxMinutes });
+    line.textContent = p.usd > 0 ? (d.count === 1 ? t('1 picture, at most ${max} (about ${usd} each).', { max: p.maxUsd.toFixed(2), usd: p.usd.toFixed(2) }) : t('{count} pictures, at most ${max} (about ${usd} each).', { count: d.count, max: p.maxUsd.toFixed(2), usd: p.usd.toFixed(2) })) : d.count === 1 ? t('1 picture, at most {min} minutes of GPU time.', { min: p.maxMinutes }) : t('{count} pictures, at most {min} minutes of GPU time.', { count: d.count, min: p.maxMinutes });
     line.classList.remove('error');
   } catch (err) {
     line.textContent = err.message;

@@ -250,7 +250,7 @@ export function sayingFold(b) {
 
 /** The loop guard's line in the turn (a blocked repeat; tools paused). */
 export function guardLine(ev) {
-  const text = ev.paused ? t('Tools are paused for this turn: she kept trying a blocked step.') : ev.kind === 'declined' ? t('Not asked again: you said no twice') : t('Blocked a repeat (failed {n} times)', { n: ev.count });
+  const text = ev.paused ? t('Tools are paused for this turn: she kept trying a blocked step.') : ev.kind === 'declined' ? t('Not asked again: you said no twice') : ev.count === 1 ? t('Blocked a repeat (failed once)') : t('Blocked a repeat (failed {n} times)', { n: ev.count });
   return ctx.el('div', 'guard-flag muted small', `🔁 ${text}`);
 }
 

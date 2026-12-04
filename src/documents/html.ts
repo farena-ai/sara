@@ -3,7 +3,7 @@
 // from anywhere else (the preview is also served with a CSP that forbids it).
 import type { Block, Run } from './markdown.ts';
 import { docBlocks, type DocSpec, type ImageLookup, sectionLevel, sheetsOf, slidesOf } from './spec.ts';
-import { THEMES } from './theme.ts';
+import { themeOf } from './theme.ts';
 
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -84,7 +84,7 @@ function blocksHtml(blocks: Block[], spec: DocSpec, image: ImageLookup): string 
 }
 
 function css(spec: DocSpec): string {
-  const th = THEMES[spec.template];
+  const th = themeOf(spec);
   return `:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#eef0f3;font:${th.body + 1.5}px/${th.lead} Calibri,"Segoe UI",Arial,sans-serif;color:#1f2937}
 .page{max-width:820px;margin:24px auto;background:#fff;padding:56px 64px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 h1.title{font-size:${th.title + 6}px;margin:0 0 18px;color:#111827;text-align:${th.titleAlign};${th.titleRule ? `border-bottom:3px solid #${th.accent};padding-bottom:10px;` : ''}}

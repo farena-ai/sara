@@ -63,6 +63,9 @@ import { Study } from './study.ts';
 import { createStudyTools } from './tools/study.ts';
 import { createHabitTools } from './tools/habits.ts';
 import { createReadLaterTools } from './tools/read-later.ts';
+import { createWorkDeskTools } from './tools/work-desk.ts';
+import { setWorkDeps } from './work/common.ts';
+import { comfyPhoto, type EngineDeps, openaiPhoto, toolPhoto } from './image-engines.ts';
 import { createDayRecallTools } from './tools/day-recall.ts';
 import { createWhatsNextTools } from './tools/whats-next.ts';
 import { createWeekPlanTools } from './tools/week-plan.ts';
@@ -71,6 +74,15 @@ import { createCanvasTools } from './tools/canvas.ts';
 import { myAppSpace } from './my-apps.ts';
 import { MediaStudio } from './media-studio.ts';
 import { createMediaTools } from './tools/media.ts';
+import { createGpuTools } from './tools/gpu.ts';
+import { createPlatformPlusTools } from './tools/platform-plus.ts';
+import { createImagingTools } from './tools/imaging.ts';
+import { studioFor } from './imaging/studio.ts';
+import { createAvTools } from './tools/av.ts';
+import { createVisualTools } from './tools/visual.ts';
+import { musicFor } from './av/music.ts';
+import { migrateGpuHost } from './gpu-host.ts';
+import { GpuQueue, gpuGate, gpuQueueIfAny, setGpuQueue } from './gpu-queue.ts';
 import { createLongGoalTools } from './tools/long-goals.ts';
 import { PhoneCalls } from './phone-calls.ts';
 import { createPhoneCallTools } from './tools/phone-calls.ts';
@@ -138,12 +150,17 @@ import { createProjectHomeTools } from './tools/project-home.ts';
 import { createProjectBriefTools } from './tools/project-brief.ts';
 import { createDocProjectTools } from './tools/doc-project.ts';
 import { createBuildTools } from './tools/build.ts';
+import { createDevLoopTools } from './tools/devloop.ts';
+import { createLangTools } from './tools/langs.ts';
+import { stopEmulator } from './langs/mobile.ts';
+import { endAllDebug } from './devloop/debug.ts';
 import { sweepBuilds } from './build/card-loop.ts';
 import { createIntentTools } from './tools/intent.ts';
 import { startIntent } from './intent/index.ts';
 import { createProjectPlanTools } from './tools/project-plan.ts';
 import { joinT208 } from './t208-wiring.ts';
 import { createPlatformTools } from './platform/tools.ts';
+import { createInfraTools } from './platform/infra-tools.ts';
 import { createProjectEaseTools } from './tools/project-ease.ts';
 import { createUiLevelTool } from './tools/ui-level.ts';
 import { createSessionContinuityTools } from './session-continuity-tools.ts';
@@ -604,6 +621,8 @@ migrateNameFirst(settings, existingInstall || hadSettings);
 const vault = new Vault(dataDir, process.env.SARA_MASTER_KEY);
 // EC10: references to external secret sources are read before anything uses them (10 s at most each).
 await vault.ready();
+// T212: the GPU host in one place (settings.gpu); the older ComfyUI address is copied in once, and kept.
+migrateGpuHost(settings, vault);
 // Phase 121: `sara doctor [--safety]` and `node src/main.ts doctor --safety` mean --doctor.
 if (process.argv[2] === 'doctor' && !process.argv.includes('--doctor')) process.argv.push('--doctor');
 if (process.argv.includes('--doctor')) {
@@ -1339,6 +1358,10 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   const store = new Store(join(dir, 'sara.db'));
   // G7: a tool server's question is answered with the owner's own reply in this companion's chats.
   if (!isMember) mcp.readRepliesFrom(store);
+  // T212: the server's one GPU queue (the owner's database and events; one job at a time on the GPU host).
+  if (main && space.id === 'owner' && !isDemo) setGpuQueue(new GpuQueue({ settings: space.settings, db: store.db, vault, publish: (ev) => space.events.publish(ev) }));
+  // T212: the GPU host check and queue for this companion's GPU callers (none for members or the demo).
+  const gpu = isMember || isDemo ? undefined : gpuGate(settingsC, { vault });
   // Phase 116 (BR2 §5.3): messages that waited when Sara stopped become 'stale': shown, never run by themselves.
   const pending = new PendingInputs(store.db);
   const stale = pending.markStale();
@@ -1430,6 +1453,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     faceRef: () => app.look?.faceRef(),
     // E7 (B1): other picture engines (OpenAI images with the OpenAI provider's key; ComfyUI and image tools).
     engines: {
+      ...(gpu ? { gpu } : {}),
       tools: { get: (n) => tools.get(n), permission: (n) => tools.permission(n, settingsC.get().toolPermissions) },
       openaiKey: () => {
         const p = settingsC.get().providers.find((x) => /api\.openai\.com/.test(x.baseUrl) && x.kind === 'openai-compatible');
@@ -1512,6 +1536,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
         lookTextEngine({
           settings: settingsC,
           engines: {
+            ...(gpu ? { gpu } : {}),
             tools: { get: (n) => tools.get(n), permission: (n) => tools.permission(n, settingsC.get().toolPermissions) },
             openaiKey: () => {
               const p = settingsC.get().providers.find((x) => /api\.openai\.com/.test(x.baseUrl) && x.kind === 'openai-compatible');
@@ -1527,7 +1552,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
           : lookEditEngine({
               choice: () => lookEngineOf(photoSettings(settingsC)),
               openai: { key: openaiLookKey, model: () => photoSettings(settingsC).openaiModel },
-              comfy: { base: () => comfyBaseUrl(settingsC.get()) },
+              comfy: { base: () => comfyBaseUrl(settingsC.get()), ...(gpu ? { gpu } : {}) },
               openaiUsd: () => lookEditPrice(settingsC.get()),
             }),
       engineReady: () => ({ grok: Boolean(spaceVault.get(PHOTO_KEY_VAULT) || subscriptions.grokStatus().signedIn || xaiProviderKeyOf()), openai: !isMember && !isDemo && Boolean(openaiLookKey()), comfyui: !isMember && !isDemo && comfyConfigured(settingsC.get()) }),
@@ -1953,6 +1978,10 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   if (!isMember && !isDemo) {
     for (const t of createBuildTools(() => app)) tools.add(t);
     sweepBuilds(app);
+    // T212 group A: the dev loop (debugger, code_impact, profile_code; owner only).
+    for (const t of createDevLoopTools(() => app)) tools.add(t);
+    // T212 group G: phone emulator, language packs, game checks, notebooks (owner only).
+    for (const t of createLangTools(() => app)) tools.add(t);
   }
   // T208 A: shaping a project and keeping its intent clear (owner only; src/intent/*): her tools, and the
   // blocking-question push and milestone check-in listeners.
@@ -1962,6 +1991,8 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   if (!isMember && !isDemo) for (const t of createProjectPlanTools(() => app)) tools.add(t);
   joinT208();
   if (!isMember && !isDemo) for (const t of createPlatformTools(() => app)) tools.add(t);
+  // T212 C7, C8, C12: databases, the API workbench, infrastructure as code (the owner's only).
+  if (!isMember && !isDemo) for (const t of createInfraTools(() => app)) tools.add(t);
   // T208 F: status, view, budget, website, feedback, share pages, sign-off and the weekly report (owner only).
   if (!isMember && !isDemo) for (const t of createProjectEaseTools(() => app)) tools.add(t);
   // T209 D: Simple or Expert for the whole app (owner only).
@@ -1999,11 +2030,52 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     for (const make of [createHabitTools, createReadLaterTools, createDayRecallTools, createWhatsNextTools, createWeekPlanTools]) for (const t of make(() => app)) tools.add(t);
     // V3.1 (docs/MY_APPS.md): keeping the small web apps she builds, each space's own.
     for (const t of createMyAppsTools(() => app)) tools.add(t);
+    // T212 F (W1–W6): the Work desk, the owner's only (the tools hide themselves elsewhere).
+    if (!isMember) {
+      for (const t of createWorkDeskTools(() => app)) tools.add(t);
+      // Pictures for social posts: a plain picture (not of her) through the picked engine; ComfyUI only on
+      // the connected GPU host (comfyPhoto's own gate). The Grok engine only makes pictures of her.
+      setWorkDeps(app, {
+        enginePicture: async (prompt, signal) => {
+          const p = photoSettings(settingsC);
+          const ed: EngineDeps = { ...photoDeps.engines, fetch: photoDeps.fetch };
+          if (p.engine === 'openai') return openaiPhoto(ed, prompt, p.openaiModel, { signal });
+          if (p.engine === 'comfyui' && p.comfy) return comfyPhoto(ed, p.comfy, prompt, { signal });
+          if (p.engine === 'tool' && p.tool) return toolPhoto(ed, p.tool, prompt, { signal });
+          throw new Error('Pick a picture engine in Settings, Pictures from her.');
+        },
+      });
+    }
     for (const t of createCanvasTools(() => app)) tools.add(t);
     // U4.28 (docs/PICTURES.md): picture editing and short video with the owner's ComfyUI (owner only).
     if (!isMember) {
-      app.media = new MediaStudio(app, store.db);
+      app.media = new MediaStudio(app, store.db, gpu ? { gpu } : {});
       for (const t of createMediaTools(() => app)) tools.add(t);
+      // T212: Run again on a GPU queue review after a restart (the main companion's studio).
+      if (main && space.id === 'owner') gpuQueueIfAny()?.registerResumer('media', (p) => app.media!.resume(p));
+    }
+    // T212: her GPU tools (is a GPU host connected, the GPU queue); the owner's only.
+    if (!isMember && !isDemo) for (const t of createGpuTools(() => app)) tools.add(t);
+    // T212 K: project lessons, overnight runs, offline status, his own test sets (the owner's only).
+    if (!isMember && !isDemo) for (const t of createPlatformPlusTools(() => app)) tools.add(t);
+    // T212 D (docs/IMAGE_STUDIO.md): the Image studio's tools; Run again after a restart for its GPU jobs.
+    if (!isMember && !isDemo) {
+      studioFor(app, gpu ? { gpu } : {});
+      for (const t of createImagingTools(() => app)) tools.add(t);
+      if (main && space.id === 'owner') for (const src of ['studio', 'train']) gpuQueueIfAny()?.registerResumer(src, (p) => studioFor(app)!.resume(p));
+    }
+    // T212 E (docs/AUDIO_VIDEO.md): audio and video (editing, tutorials, music, voice, two-voice audio); the owner's only.
+    if (!isMember && !isDemo) {
+      for (const t of createAvTools(() => app)) tools.add(t);
+      if (main && space.id === 'owner') gpuQueueIfAny()?.registerResumer('music', (p) => musicFor(app)!.resume(p));
+    }
+    // T212 H (docs/VISUAL.md): photo cleanup, image to code, charts, vision checks, 3D and print; the owner's only.
+    if (!isMember && !isDemo) {
+      for (const t of createVisualTools(() => app)) tools.add(t);
+      if (main && space.id === 'owner') {
+        gpuQueueIfAny()?.registerResumer('photo-fix', (p) => import('./visual/photo-cleanup.ts').then((m) => m.resumePhotoFix(app, p)));
+        gpuQueueIfAny()?.registerResumer('to3d', (p) => import('./visual/three-d.ts').then((m) => m.resumeTo3d(app, p)));
+      }
     }
     // R5 (docs/PHONE_CALLS.md): phone calls, the owner's only; ready but switched off until set up.
     if (!isMember) {
@@ -2259,7 +2331,8 @@ function notifyFrom(space: Space): void {
   // T119: her notes for him reach the ntfy topic of the companion whose chat it is (the main one otherwise).
   // T207 C (item 26): do not disturb holds the person's notifications (approvals go out silently).
   if (space.push) space.push.hold = (n) => pushHold(space.companions.main.app, n);
-  if (space.push) space.push.onNote = (title, text, conv) => void ntfyNote((conv ? space.companions.byConversation(conv) : undefined)?.app ?? space.companions.main.app, title, text, (s) => redactor.redact(s)).catch(() => undefined);
+  // T212 P7: a plain approval card also gets ntfy buttons (its own one-time token; src/ntfy.ts ntfyActions).
+  if (space.push) space.push.onNote = (title, text, conv, act) => void ntfyNote((conv ? space.companions.byConversation(conv) : undefined)?.app ?? space.companions.main.app, title, text, (s) => redactor.redact(s), { conv, ...(act?.acts.length && space.push ? { act: { token: space.push.actions.mint(act), acts: act.acts } } : {}) }).catch(() => undefined);
 }
 function buildMemberSpace(member: MemberRecord, dir: string, givenAuth?: OwnerAuth): Space {
   const limits = () => household.get(member.id)?.limits ?? { models: [], messagesPerDay: 0, costPerDay: 0, voice: false, pictures: false };
@@ -2613,8 +2686,11 @@ async function shutdown(): Promise<void> {
   for (const sp of memberSpaces.values()) sp.hands?.closeAll();
   householdTimer.stop();
   mediaTimer.stop();
+  gpuQueueIfAny()?.stop();
   await browsers.closeAll().catch(() => {});
   codemaps.stop();
+  endAllDebug(); // T212 group A: no debug session outlives the server
+  stopEmulator(); // T212 group G: nor a virtual phone
   modelCatalog?.stop();
   healthHistory?.stop();
   hubPinger?.stop();

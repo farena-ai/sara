@@ -54,6 +54,19 @@ RUN if [ "$SARA_DEV_TOOLS" = 1 ]; then \
    && rm -rf /tmp/dotnet-install.sh /tmp/rustup-init.sh /var/lib/apt/lists/*; \
     fi
 
+# T212 C17: language packs (Go, Java, Kotlin, PHP, Python), off by default:
+#   SARA_LANG_PACKS="go php" docker compose build      (or: --build-arg SARA_LANG_PACKS="go java")
+# Kotlin builds with Gradle and a JDK, so it brings the JDK here.
+ARG SARA_LANG_PACKS=""
+RUN if [ -n "$SARA_LANG_PACKS" ]; then \
+      pk=""; \
+      for p in $SARA_LANG_PACKS; do case "$p" in \
+        go) pk="$pk golang-go" ;; java|kotlin) pk="$pk default-jdk-headless" ;; \
+        php) pk="$pk php-cli php-mbstring php-xml php-curl composer unzip" ;; python) pk="$pk python3 python3-venv python3-pip" ;; \
+      esac; done; \
+      if [ -n "$pk" ]; then apt-get update && apt-get install -y --no-install-recommends $pk && rm -rf /var/lib/apt/lists/*; fi; \
+    fi
+
 WORKDIR /app
 ENV NODE_ENV=production \
     SARA_DATA=/data \

@@ -181,8 +181,8 @@ function drawMoments() {
   if (document.activeElement !== $('#mo-mode')) $('#mo-mode').value = d.settings.mode;
   $('#mo-cost').textContent = costLine(d);
   const status = [];
-  if (d.pending) status.push(t('She is writing {n} captions…', { n: d.pending }));
-  if (d.hiddenAdult) status.push(d.phoneApp ? t('{n} adults-only moments are left out in the phone app.', { n: d.hiddenAdult }) : t('{n} adults-only moments are hidden while Adult mode is off.', { n: d.hiddenAdult }));
+  if (d.pending) status.push(d.pending === 1 ? t('She is writing 1 caption…') : t('She is writing {n} captions…', { n: d.pending }));
+  if (d.hiddenAdult) status.push(d.phoneApp ? (d.hiddenAdult === 1 ? t('1 adults-only moment is left out in the phone app.') : t('{n} adults-only moments are left out in the phone app.', { n: d.hiddenAdult })) : d.hiddenAdult === 1 ? t('1 adults-only moment is hidden while Adult mode is off.') : t('{n} adults-only moments are hidden while Adult mode is off.', { n: d.hiddenAdult }));
   $('#mo-status').textContent = status.join(' ');
   $('#mo-more').hidden = !d.waiting;
   $('#mo-more').textContent = t('Write the missing captions ({n})', { n: d.waiting });

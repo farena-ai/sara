@@ -47,7 +47,7 @@ export function paintSheet(fill) {
   const pct = Number(fill?.percent ?? 0);
   const can = pct >= 50 || Number(fill?.dropped ?? 0) > 0;
   tidy.disabled = !can || Boolean(ctx.state.busy?.has?.(ctx.state.currentId));
-  if (note) note.textContent = fill?.fold ? t('Tidied {n} messages · Undo is on the divider', { n: fill.fold.folded }) : can ? '' : t('Nothing to tidy yet');
+  if (note) note.textContent = fill?.fold ? (fill.fold.folded === 1 ? t('Tidied 1 message · Undo is on the divider') : t('Tidied {n} messages · Undo is on the divider', { n: fill.fold.folded })) : can ? '' : t('Nothing to tidy yet');
 }
 
 async function tidyNow() {
@@ -58,7 +58,7 @@ async function tidyNow() {
   if (note) note.textContent = t('Tidying… (on this computer)');
   try {
     const r = await ctx.api(`/conversations/${id}/compact`, { method: 'POST', body: { button: true } });
-    if (note) note.textContent = r.fold ? t('Tidied {n} messages · Undo is on the divider', { n: r.fold.folded }) : r.skipped === 'short' ? t('This chat is already short; nothing to tidy.') : t("I don't tidy this kind of chat.");
+    if (note) note.textContent = r.fold ? (r.fold.folded === 1 ? t('Tidied 1 message · Undo is on the divider') : t('Tidied {n} messages · Undo is on the divider', { n: r.fold.folded })) : r.skipped === 'short' ? t('This chat is already short; nothing to tidy.') : t("I don't tidy this kind of chat.");
     if (r.fold) ctx.reload();
   } catch (err) {
     if (note) note.textContent = err?.message ? t(err.message) : t("She's working; I'll tidy when she's done.");
@@ -112,7 +112,7 @@ export function compactNotice(m, messages) {
   const current = !messages.some((x) => x.role === 'notice' && x.kind === 'compact' && x.id > m.id && x.meta?.fold);
   const undone = messages.some((x) => x.role === 'notice' && x.kind === 'compact' && x.meta?.fold === meta.fold && x.meta?.undone);
   const where = meta.kind === 'plain' ? t('as a plain list') : meta.local ? t('written on this computer') : t('written by the quick model');
-  wrap.append(el('p', 'fold-line', `✂ ${t('{n} earlier messages tidied', { n: meta.folded ?? 0 })} · ${where}${meta.model ? ` (${meta.model})` : ''}`));
+  wrap.append(el('p', 'fold-line', `✂ ${(meta.folded ?? 0) === 1 ? t('1 earlier message tidied') : t('{n} earlier messages tidied', { n: meta.folded ?? 0 })} · ${where}${meta.model ? ` (${meta.model})` : ''}`));
   if (undone || !current) {
     wrap.classList.add('fold-muted');
     return wrap;
@@ -181,7 +181,7 @@ export async function loadLean() {
     line.textContent = saves >= 5 ? t('She gets the tools that fit each step (saves about {pct}%).', { pct: saves }) : t('She gets all her tools each step.');
     const q = el('button', 'tip', '?');
     q.type = 'button';
-    q.dataset.tip = t('Right now: {n} tools ≈ {tokens} tokens each step; short list ≈ {short}.', { n: m.chat.tools, tokens: k(m.chat.tokens), short: k(m.chat.offeredTokens) });
+    q.dataset.tip = m.chat.tools === 1 ? t('Right now: 1 tool ≈ {tokens} tokens each step; short list ≈ {short}.', { tokens: k(m.chat.tokens), short: k(m.chat.offeredTokens) }) : t('Right now: {n} tools ≈ {tokens} tokens each step; short list ≈ {short}.', { n: m.chat.tools, tokens: k(m.chat.tokens), short: k(m.chat.offeredTokens) });
     line.append(' ', q);
   }
 }

@@ -670,15 +670,22 @@ export function photoLibraryTick(app: AppContext): void {
 
 export interface MadeAlbum {
   id: string;
-  kind: 'trip' | 'person' | 'writing';
+  /** T212 H (I7): 'day' (a busy day that was not a trip) and 'screenshots' are made too. */
+  kind: 'trip' | 'person' | 'writing' | 'day' | 'screenshots';
   /** English title (the page builds its own from place + month). */
   title: string;
   place?: string;
   month?: string;
   person?: string;
+  /** A day album's date (YYYY-MM-DD). */
+  day?: string;
   ids: number[];
   cover: number;
 }
+
+/** T212 H (I7): a day with at least this many photos (not on a trip) gets its own album. */
+const DAY_MIN = 8;
+const SCREENSHOT = /screen[\s_-]?shot|bildschirmfoto|captura de pantalla|capture d.?[ée]cran|schermata|captura de tela/i;
 
 const EN_MONTHS = MONTH_NAMES.en.map((m) => m[0].toUpperCase() + m.slice(1));
 
@@ -722,5 +729,18 @@ export function madeAlbums(lib: PhotoLibrary, _timeZone?: string): MadeAlbum[] {
   // The cover is the one with the most writing (a receipt or a page shows what the album is).
   const cover = [...withText].sort((a, b) => b.text.length - a.text.length)[0];
   if (writing.length >= 2) out.push({ id: 'writing', kind: 'writing', title: 'Photos with writing', ids: writing, cover: cover.id });
+  // T212 H (I7): busy days that were not trips (a party, a wedding, a day out), newest first.
+  const inTrips = new Set(out.filter((a) => a.kind === 'trip').flatMap((a) => a.ids));
+  const shots = lib.all(20_000).filter((p) => SCREENSHOT.test(p.name));
+  const shotIds = new Set(shots.map((p) => p.id));
+  const byDay = new Map<string, PhotoView[]>();
+  for (const p of lib.all(20_000)) {
+    if (inTrips.has(p.id) || shotIds.has(p.id)) continue;
+    const d = p.takenAt.slice(0, 10);
+    byDay.set(d, [...(byDay.get(d) ?? []), p]);
+  }
+  const days = [...byDay].filter(([, list]) => list.length >= DAY_MIN).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 24);
+  for (const [day, list] of days) out.push({ id: `day-${day}`, kind: 'day', title: `${EN_MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}, ${day.slice(0, 4)}`, day, ids: list.map((p) => p.id), cover: list[Math.floor(list.length / 2)].id });
+  if (shots.length >= 2) out.push({ id: 'screenshots', kind: 'screenshots', title: 'Screenshots', ids: shots.map((p) => p.id), cover: shots[0].id });
   return out;
 }

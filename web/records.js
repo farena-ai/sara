@@ -125,7 +125,7 @@ function pastReports(list) {
       current = r.id;
       void render();
     });
-    li.append(open, el('span', 'muted small', ` · ${new Date(r.createdAt).toLocaleDateString()} · ${t('{n} facts', { n: r.facts })}`));
+    li.append(open, el('span', 'muted small', ` · ${new Date(r.createdAt).toLocaleDateString()} · ${r.facts === 1 ? t('1 fact') : t('{n} facts', { n: r.facts })}`));
     ul.append(li);
   }
   box.append(ul);
@@ -136,8 +136,12 @@ function drawReport(r, sections) {
   const box = el('article', 'prr-report');
   const head = el('div', 'prr-head');
   head.append(el('h3', '', t('Report: {who}', { who: r.subject })));
+  const doneLine = () => {
+    const sites = new Set(r.facts.map((f) => f.domain)).size;
+    return t('{n} from {sites}, {searches}, round {round}.', { n: r.facts.length === 1 ? t('1 fact') : t('{n} facts', { n: r.facts.length }), sites: sites === 1 ? t('1 site') : t('{n} sites', { n: sites }), searches: r.searches.length === 1 ? t('1 search') : t('{n} searches', { n: r.searches.length }), round: r.rounds });
+  };
   const line =
-    r.status === 'running' ? t('Searching free public sources… {n} facts so far.', { n: r.facts.length }) : r.status === 'refused' ? r.refusal || t('Refused.') : r.status === 'failed' ? t('The search stopped: {why}', { why: r.error || '' }) : t('{n} facts from {sites} sites, {searches} searches, round {round}.', { n: r.facts.length, sites: new Set(r.facts.map((f) => f.domain)).size, searches: r.searches.length, round: r.rounds });
+    r.status === 'running' ? (r.facts.length === 1 ? t('Searching free public sources… 1 fact so far.') : t('Searching free public sources… {n} facts so far.', { n: r.facts.length })) : r.status === 'refused' ? r.refusal || t('Refused.') : r.status === 'failed' ? t('The search stopped: {why}', { why: r.error || '' }) : doneLine();
   head.append(el('p', r.status === 'refused' ? 'prr-refused' : 'muted small', line));
   const acts = el('p', 'prr-acts');
   if (r.status === 'running') acts.append(btn(t('Stop'), 'ghost small', async () => (await api(`/records/${r.id}/stop`, { body: {} }), render())));
@@ -171,7 +175,7 @@ function drawReport(r, sections) {
       li.append(top, el('q', 'prr-quote', f.quote));
       const meta = el('p', 'muted small prr-meta');
       meta.append(link(f.url, f.domain), ` · ${t('seen {date}', { date: f.seen })} · ${t('matched: {what}', { what: f.why.map((w) => why[w] ?? w).join(', ') })}`);
-      if (f.cross) meta.append(` · ${t('also on {n} other sites', { n: f.cross })}`);
+      if (f.cross) meta.append(` · ${f.cross === 1 ? t('also on 1 other site') : t('also on {n} other sites', { n: f.cross })}`);
       if (f.via === 'preview') meta.append(` · ${t('search preview only')}`);
       li.append(meta);
       ul.append(li);
@@ -192,7 +196,7 @@ function drawReport(r, sections) {
   const qs = el('details', 'prr-sources');
   qs.append(el('summary', '', t('Searches run ({n})', { n: r.searches.length })));
   const ul = el('ul');
-  for (const s of r.searches) ul.append(el('li', 'small', `${s.q} · ${t('{n} results', { n: s.results })}`));
+  for (const s of r.searches) ul.append(el('li', 'small', `${s.q} · ${s.results === 1 ? t('1 result') : t('{n} results', { n: s.results })}`));
   qs.append(ul);
   box.append(det, qs);
   return box;
@@ -209,7 +213,7 @@ function drawPlaces(places) {
     const li = el('li', `prr-place s-${p.status}`);
     const top = el('div', 'prr-place-top');
     top.append(el('strong', '', p.domain), el('span', `prr-chip s-${p.status}`, word[p.status] ?? p.status));
-    const info = el('p', 'muted small', `${p.types.map((x) => labels[x] ?? x).join(', ')} · ${p.region === 'any' ? t('anywhere') : p.region} · ${t('{n} hits', { n: p.hits })}${p.origin === 'learned' ? ` · ${t('learned')}` : ''}`);
+    const info = el('p', 'muted small', `${p.types.map((x) => labels[x] ?? x).join(', ')} · ${p.region === 'any' ? t('anywhere') : p.region} · ${p.hits === 1 ? t('1 hit') : t('{n} hits', { n: p.hits })}${p.origin === 'learned' ? ` · ${t('learned')}` : ''}`);
     const holds = el('p', 'small', p.holds);
     const acts = el('p', 'prr-place-acts');
     acts.append(

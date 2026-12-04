@@ -76,7 +76,7 @@ function row(r) {
   const when = el('div', 'rnw-when small', `${day(r.date)} · ${left(r.daysLeft)}`);
   li.append(head, when, sourceLine(r));
   const acts = el('div', 'rnw-acts');
-  const remind = btn(r.reminder ? t('Reminder set') : t('Remind me {n} days before', { n: r.daysBefore }), r.reminder || r.daysLeft > r.daysBefore ? 'ghost small' : 'small', () => void act(`/facts/renewals/${encodeURIComponent(r.id)}/remind`, {}, () => say(t('Reminder added.'))));
+  const remind = btn(r.reminder ? t('Reminder set') : r.daysBefore === 1 ? t('Remind me 1 day before') : t('Remind me {n} days before', { n: r.daysBefore }), r.reminder || r.daysLeft > r.daysBefore ? 'ghost small' : 'small', () => void act(`/facts/renewals/${encodeURIComponent(r.id)}/remind`, {}, () => say(t('Reminder added.'))));
   remind.disabled = Boolean(r.reminder);
   const fill = btn(t('Fill the form'), 'ghost small', () => {
     closeSettings();

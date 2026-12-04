@@ -30,7 +30,7 @@ import { modelFitness } from '../model-fitness.ts';
 import { firstTenDeps } from '../first-ten.ts';
 import { FREE_MODELS, recommendations } from '../free-models.ts';
 import { recheckOf } from '../model-recheck.ts';
-import { AUTO_JOBS, autoChain, autoOn, newInstallAuto } from '../auto-route.ts';
+import { AUTO_JOBS, autoChain, autoOn, newInstallAuto, subsFirstOn } from '../auto-route.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 import { ReplayError } from '../replay.ts';
 import { autoWebSearch } from '../web-search-auto.ts';
@@ -310,13 +310,15 @@ export function createModelsRoutes(ctx: RouteCtx): RouteHandler {
           meaningTooSlow: meaningTooSlow(app),
           meaningSkipped: s.routes?.embeddings ? [] : (meaningAdoptNote(app)?.tooSlow ?? []),
           costs: Object.fromEntries(s.providers.map((p) => [p.id, { local: Boolean(p.local), hint: costHint(p, p.defaultModel ?? '') }])),
+          // T212 P1: the price table in use, so each pay-per-use pick shows about what a million tokens cost.
+          prices: (app.usage?.prices() ?? priceTable(s.prices)).map((r) => ({ model: r.model, ...(r.providerId ? { providerId: r.providerId } : {}), usdPerM: Math.round((0.8 * r.inPerM + 0.2 * r.outPerM) * 100) / 100 })),
           pictures: pictureNotices(app),
         });
       }
       // E7: is the talking model right for this computer (src/model-fitness.ts)? Read only.
       if (b === 'fitness' && method === 'GET') return send(res, 200, { fitness: (await modelFitness(app)) ?? null, autoChat: autoOn(app.settings.get(), 'chat') });
       // N1: what Auto would pick for each job here and now, with the reason (read only).
-      if (b === 'auto' && method === 'GET') return send(res, 200, { on: app.settings.get().autoJobs ?? [], jobs: AUTO_JOBS.map((job) => ({ job, picks: autoChain(app, job).map((p) => ({ providerId: p.providerId, provider: p.provider, model: p.model, why: p.why })) })) });
+      if (b === 'auto' && method === 'GET') return send(res, 200, { on: app.settings.get().autoJobs ?? [], jobs: AUTO_JOBS.map((job) => ({ job, picks: autoChain(app, job).map((p) => ({ providerId: p.providerId, provider: p.provider, model: p.model, why: p.why, cost: p.cost })) })), subsFirst: subsFirstOn(app.settings.get()) });
       // V1.5: Cost autopilot (src/cost-autopilot.ts): the quality bar per job, try, undo, saved $.
       if (b === 'cost') {
         const ca = app.costAutopilot;

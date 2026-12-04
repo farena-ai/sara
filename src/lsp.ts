@@ -38,6 +38,8 @@ export const LSP_SERVERS: readonly LspServerSpec[] = [
   { language: 'php', exts: ['.php'], bin: 'intelephense', args: ['--stdio'], node: true },
   { language: 'ruby', exts: ['.rb'], bin: 'solargraph', args: ['stdio'] },
   { language: 'lua', exts: ['.lua'], bin: 'lua-language-server', args: [] },
+  // T212 C17: Kotlin (the Kotlin language pack).
+  { language: 'kotlin', exts: ['.kt', '.kts'], bin: 'kotlin-language-server', args: [] },
 ];
 
 /** The servers this computer has, for the Doctor and Settings ("found" = its program is on PATH). */

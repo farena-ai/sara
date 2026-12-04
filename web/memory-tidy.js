@@ -76,7 +76,7 @@ function changeRow(c, redraw) {
   const li = el('li', `mt-change mt-${c.kind}`);
   li.append(el('strong', 'small', SAY[c.kind]?.() ?? c.kind));
   if (c.kind === 'merge') li.append(el('p', 'small', `“${c.a.content}” → “${c.b.content}”`));
-  else if (c.kind === 'digest') li.append(el('p', 'small', t('{n} notes → “{text}”', { n: c.count ?? 0, text: c.b.content })));
+  else if (c.kind === 'digest') li.append(el('p', 'small', (c.count ?? 0) === 1 ? t('1 note → “{text}”', { text: c.b.content }) : t('{n} notes → “{text}”', { n: c.count ?? 0, text: c.b.content })));
   else li.append(el('p', 'small', `${c.a.happenedOn}: “${c.a.content}”`), el('p', 'small', `${c.b.happenedOn}: “${c.b.content}”`));
   const acts = el('div', 'rt-more-acts');
   const go = async (path) => {

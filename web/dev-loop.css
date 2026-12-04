@@ -1,0 +1,29 @@
+/* T212 group A: the dev loop on the project's Build tab (web/dev-loop.js) and the build cards' red-to-green and crew chips (web/build-loop.js). Theme tokens only. */
+.bl-rg { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; padding: 0; }
+.bl-rg > li + li::before { content: "→ "; }
+.bl-crew { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.bl-card label.bl-check { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.bl-card label.bl-check > input[type="checkbox"] { width: auto; margin: 0; flex: none; }
+.dl-field { display: grid; gap: 2px; font-size: var(--fs-small); }
+.dl-field input, .dl-field select, .dl-bps { width: 100%; min-width: 0; font-family: inherit; }
+.dl-bps { font-family: var(--font-mono, monospace); }
+.dl-adapters { display: flex; flex-wrap: wrap; gap: 4px; }
+.dl-frames { margin: 4px 0; padding-left: 22px; font-size: var(--fs-small); }
+.dl-frame-on { font-weight: 600; }
+.dl-vars { list-style: none; margin: 4px 0; padding-left: 12px; font-size: var(--fs-small); overflow-wrap: anywhere; }
+.dl-vars .dl-vars { border-left: 1px solid var(--hairline); }
+.dl-var { white-space: pre-wrap; }
+.dl-impact { display: grid; gap: 4px; }
+.dl-hits li { font-family: var(--font-mono, monospace); border-top: 0; padding-top: 0; }
+.dl-flame { display: block; width: 100%; height: auto; margin: 8px 0; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface-1); }
+.dl-fl { stroke: var(--surface-0); stroke-width: 0.5; }
+.dl-fl-0 { fill: var(--accent-soft); }
+.dl-fl-1 { fill: var(--warn-soft); }
+.dl-fl-2 { fill: var(--success-soft); }
+.dl-fl-3 { fill: var(--danger-soft); }
+.dl-fl-t { fill: var(--text-1); font-size: 11px; pointer-events: none; }
+.dl-cmp { display: inline-block; padding: 2px 8px; border-radius: var(--r-pill); }
+.dl-table { border-collapse: collapse; font-size: var(--fs-small); margin: 6px 0; width: 100%; }
+.dl-table th, .dl-table td { text-align: left; padding: 2px 6px; border-top: 1px solid var(--hairline); overflow-wrap: anywhere; }
+.dl-top { margin: 4px 0; padding-left: 22px; overflow-wrap: anywhere; }
+.dl-limits { display: grid; gap: 8px; max-width: 420px; }

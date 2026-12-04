@@ -1,0 +1,14 @@
+/* T212 C7, C8, C12: databases, the API workbench and infrastructure on the project page (web/infra.js).
+   Reuses the ship-* and plf-* classes; only the result table and the long address need their own. */
+.inf-table-wrap { max-width: 100%; overflow: auto; max-height: 360px; border: 1px solid var(--hairline); border-radius: var(--r-card); }
+.inf-table { border-collapse: collapse; font-size: var(--fs-small); width: max-content; min-width: 100%; }
+.inf-table th, .inf-table td { padding: 4px 8px; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: top; max-width: 28em; overflow-wrap: anywhere; }
+.inf-table th { position: sticky; top: 0; background: var(--paper); font-weight: 600; }
+.inf-url { min-width: min(34em, 100%); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.inf-out:empty, .inf-work:empty { display: none; }
+.inf-out, .inf-work { display: grid; gap: 6px; }
+.inf-body { max-height: 420px; }
+.inf-cost { margin: 2px 0; }
+.ship-field .inf-url { width: 100%; }
+.ship-field:has(> .inf-url) { flex: 1 1 22em; min-width: 0; }
+.inf-out .plf-diagram .md-diagram-img { max-height: 360px; max-width: 100%; width: auto; }

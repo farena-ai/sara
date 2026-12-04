@@ -39,4 +39,12 @@ export const THEMES: Record<Template, Theme> = {
   resume: { ...BASE, accent: '1F3A5F', title: 24, h1: 12, h2: 11, h3: 10.5, body: 10, lead: 1.32, titleAlign: 'center', titleRule: false, sectionRule: true, pageNumbers: 'never', margin: 48, after: 3 },
 };
 
+/** T212 D (I5): the template's look with the project's brand colours over it (slides and web pages). */
+export function themeOf(spec: { template: Template; brand?: { accent: string; muted: string; head: string } }): Theme {
+  const t = THEMES[spec.template];
+  const ok = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{6}$/i.test(v);
+  const b = spec.brand;
+  return b ? { ...t, ...(ok(b.accent) ? { accent: b.accent } : {}), ...(ok(b.muted) ? { muted: b.muted } : {}), ...(ok(b.head) ? { head: b.head } : {}) } : t;
+}
+
 export const rgb = (hex: string): [number, number, number] => [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];

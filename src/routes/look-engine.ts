@@ -7,6 +7,7 @@
 import { comfyBaseUrl } from '../alive-comfy.ts';
 import { HttpError } from '../http.ts';
 import { comfyLookCheck } from '../look-comfy.ts';
+import { gpuGate } from '../gpu-queue.ts';
 import { LOOK_ENGINES, type LookEngineId, NO_OPENAI_KEY } from '../look-engines.ts';
 import type { LookBuilder } from '../look.ts';
 import { photoSettings } from '../photos.ts';
@@ -34,9 +35,9 @@ export function setLookEngine(look: LookBuilder, settings: SettingsStore, raw: u
   settings.update({ photos: { ...cur, lookEngine: id } });
 }
 
-/** Is ComfyUI on his PC there, with the nodes and model the look workflow needs? */
+/** Is ComfyUI on his PC there, with the nodes and model the look workflow needs? T212: on a GPU host only. */
 export async function checkLookComfy(settings: SettingsStore, fetch?: (url: string, init?: RequestInit) => Promise<Response>) {
-  return comfyLookCheck({ base: () => comfyBaseUrl(settings.get()), ...(fetch ? { fetch } : {}) });
+  return comfyLookCheck({ base: () => comfyBaseUrl(settings.get()), ...(fetch ? { fetch } : {}), gpu: gpuGate(settings, fetch ? { fetch } : {}) });
 }
 
 /**

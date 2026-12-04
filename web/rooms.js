@@ -215,7 +215,7 @@ function openPlan() {
     ...(r.bridge === 'discord' && r.readLastDay ? [t('Reads the last day now (up to 100 messages).')] : []),
     ...(r.bridge === 'telegram' ? [t("Telegram doesn't let bots read history: the log starts now.")] : []),
     r.model === 'off' ? t('No summary calls: she uses the last lines and simple counts.') : t('Refreshes a short summary about every {n} messages or {m} minutes on {model}, about {tokens} tokens a day ({cost}), capped at {cap}.', { n: r.summaryEvery, m: r.summaryMinutes, model, tokens: number(p.tokensPerDay), cost, cap: number(p.cap) }),
-    p.fromRate ? t('Estimate from this room: about {n} messages a day.', { n: number(p.linesPerDay) }) : t('Estimate for a busy room (about {n} messages a day); it follows the real rate once she reads along.', { n: number(p.linesPerDay) }),
+    p.fromRate ? (p.linesPerDay === 1 ? t('Estimate from this room: about 1 message a day.') : t('Estimate from this room: about {n} messages a day.', { n: number(p.linesPerDay) })) : t('Estimate for a busy room (about {n} messages a day); it follows the real rate once she reads along.', { n: number(p.linesPerDay) }),
     t('Every night, folds lines older than 7 days into room memory and a weekly archive in her Library.'),
     t('Reading never starts a tool. No notice is posted in the room.'),
   ];

@@ -6,6 +6,8 @@ export type HubEvent = (
   | { type: 'message'; conversationId: string; message: { id: number; role: string; content: string; createdAt: string; meta?: Record<string, unknown> }; reason: 'reminder' | 'proactive' | 'job' | 'reply' }
   /** A background job started, made progress or ended (Phase 13). */
   | { type: 'job'; job: import('./jobs.ts').Job }
+  /** T212: a GPU queue job was added, started, waits for the host, ended or waits for a review (src/gpu-queue.ts). */
+  | { type: 'gpu'; job: import('./gpu-queue.ts').GpuJobView }
   | { type: 'planner'; what: 'tasks' | 'reminders' | 'notes' }
   /** T208: a project's brief changed (src/project-brief.ts). The project and version only, never what it says. */
   | { type: 'brief'; projectId: number; version: number; by: 'owner' | 'her' }

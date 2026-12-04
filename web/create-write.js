@@ -66,7 +66,7 @@ async function listProjects() {
   for (const p of r.projects) {
     const card = ctx.el('button', 'cr-card');
     card.type = 'button';
-    card.append(ctx.el('strong', '', p.title), ctx.el('span', 'muted small', p.goalWords ? t('{words} of {goal} words', { words: p.words.toLocaleString(), goal: p.goalWords.toLocaleString() }) : t('{words} words', { words: p.words.toLocaleString() })));
+    card.append(ctx.el('strong', '', p.title), ctx.el('span', 'muted small', p.goalWords ? t('{words} of {goal} words', { words: p.words.toLocaleString(), goal: p.goalWords.toLocaleString() }) : p.words === 1 ? t('1 word') : t('{words} words', { words: p.words.toLocaleString() })));
     if (p.goalWords) {
       const bar = ctx.el('progress');
       bar.max = p.goalWords;
@@ -81,7 +81,7 @@ async function listProjects() {
 }
 
 function progressLine(pr) {
-  const bits = [pr.goalWords ? t('{words} of {goal} words ({pct}%)', { words: pr.words.toLocaleString(), goal: pr.goalWords.toLocaleString(), pct: pr.pct }) : t('{words} words', { words: pr.words.toLocaleString() })];
+  const bits = [pr.goalWords ? t('{words} of {goal} words ({pct}%)', { words: pr.words.toLocaleString(), goal: pr.goalWords.toLocaleString(), pct: pr.pct }) : pr.words === 1 ? t('1 word') : t('{words} words', { words: pr.words.toLocaleString() })];
   bits.push(pr.dailyWords ? t('today {n} of {goal}', { n: pr.today.toLocaleString(), goal: pr.dailyWords.toLocaleString() }) : t('today {n}', { n: pr.today.toLocaleString() }));
   if (pr.perDayToDue) bits.push(t('{n} a day to finish on time', { n: pr.perDayToDue.toLocaleString() }));
   return bits.join(' · ');
@@ -172,7 +172,7 @@ async function showProject(id, chapterId) {
     const li = ctx.el('li', c.id === chapterId ? 'on' : '');
     const go = ctx.button(c.title, 'linkish small', () => showProject(id, c.id));
     if (c.id === chapterId) go.setAttribute('aria-current', 'true');
-    li.append(go, ctx.el('span', 'muted small', ` ${t('{n} words', { n: c.words.toLocaleString() })}${c.notes ? ` · ${t('{n} notes', { n: c.notes })}` : ''}`));
+    li.append(go, ctx.el('span', 'muted small', ` ${c.words === 1 ? t('1 word') : t('{n} words', { n: c.words.toLocaleString() })}${c.notes ? ` · ${c.notes === 1 ? t('1 note') : t('{n} notes', { n: c.notes })}` : ''}`));
     const up = ctx.button('↑', 'ghost small', async () => {
       await api(`/writing-projects/chapters/${c.id}/move`, { method: 'POST', body: { dir: 'up' } });
       await showProject(id, chapterId);
@@ -229,7 +229,10 @@ async function showChapter(id, main, side) {
   text.setAttribute('aria-label', t('Chapter text'));
   text.spellcheck = true;
   const count = ctx.el('p', 'muted small');
-  const show = () => (count.textContent = `${t('{n} words', { n: words(text.value).toLocaleString() })}${dirty ? ` · ${t('not saved yet')}` : ''}`);
+  const show = () => {
+    const n = words(text.value);
+    count.textContent = `${n === 1 ? t('1 word') : t('{n} words', { n: n.toLocaleString() })}${dirty ? ` · ${t('not saved yet')}` : ''}`;
+  };
   show();
   const changed = () => {
     dirty = true;

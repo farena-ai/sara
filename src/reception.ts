@@ -29,6 +29,7 @@ import { minorSexualMatch } from './safety.ts';
 import type { Conversation } from './store.ts';
 import { bookingFor, whenText } from './workapps/booking.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { supportWidgetPassages } from './work/widget.ts';
 
 export interface ReceptionSettings {
   on: boolean;
@@ -468,10 +469,12 @@ export class Reception {
   passages(question: string): string[] {
     const s = this.store.settings();
     const lib = this.#app.library;
-    if (!lib || !s.docs.length) return [];
+    // T212 W6: the support desks ticked for the website also answer from their project's docs.
+    const desks = supportWidgetPassages(this.#app, question);
+    if (!lib || !s.docs.length) return desks;
     const ids = this.keptDocs(s.docs);
-    if (!ids.length) return [];
-    return lib.searchWords(question, { docIds: ids, limit: 6 }).map((h) => `${h.passage.heading ? `${h.passage.heading}: ` : ''}${h.passage.text}`.replace(/\s+/g, ' ').slice(0, 900));
+    if (!ids.length) return desks;
+    return [...lib.searchWords(question, { docIds: ids, limit: 6 }).map((h) => `${h.passage.heading ? `${h.passage.heading}: ` : ''}${h.passage.text}`.replace(/\s+/g, ' ').slice(0, 900)), ...desks];
   }
 
   /** Free times from the booking page (the first few, labelled in the visitor's language). */

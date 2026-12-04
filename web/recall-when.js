@@ -186,7 +186,7 @@ async function preview() {
   if (!topic && !personId) return void (out.textContent = '');
   try {
     const r = await ctx.api('/reminders/check', { method: 'POST', body: { topic, personId } });
-    out.textContent = r.tooCommon ? t('Too common: try something more specific.') : r.ok === false ? r.message : t('Would have come up {n} times in the last 30 days.', { n: r.last30 });
+    out.textContent = r.tooCommon ? t('Too common: try something more specific.') : r.ok === false ? r.message : r.last30 === 1 ? t('Would have come up once in the last 30 days.') : t('Would have come up {n} times in the last 30 days.', { n: r.last30 });
   } catch (err) {
     out.textContent = err.message;
   }
@@ -232,7 +232,7 @@ export async function loadWhenSettings() {
   for (const [id, key] of Object.entries(CHOICES)) {
     const s = $(`#${id}`);
     if (!s || s.options.length) continue;
-    for (const n of v.choices[key]) s.append(new Option(key === 'expiresDays' && n === 0 ? t('never') : key === 'gapHours' ? t('{n} h', { n }) : key === 'expiresDays' ? t('{n} days', { n }) : String(n), String(n)));
+    for (const n of v.choices[key]) s.append(new Option(key === 'expiresDays' && n === 0 ? t('never') : key === 'gapHours' ? t('{n} h', { n }) : key === 'expiresDays' ? (n === 1 ? t('1 day') : t('{n} days', { n })) : String(n), String(n)));
   }
   for (const [id, path] of Object.entries(IDS)) {
     const c = $(`#${id}`);

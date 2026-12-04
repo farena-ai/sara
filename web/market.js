@@ -5,7 +5,7 @@
 import { serverText, t } from './naming.js';
 
 const $ = (s) => document.querySelector(s);
-const state = { places: [], installs: [], reports: [], items: null, place: '' };
+const state = { places: [], installs: [], reports: [], items: null, place: '', held: [] };
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -61,6 +61,7 @@ export async function loadMarket() {
   state.place = sel.value;
   renderInstalled();
   renderReports();
+  await renderHeld();
   if (state.place) await browse();
   await fillItems();
 }
@@ -107,7 +108,7 @@ async function review(l) {
   box.hidden = false;
   box.replaceChildren(el('p', 'muted small', t('Checking it on this server…')));
   try {
-    const { listing, check } = await api('/market/review', { method: 'POST', body: { place: state.place, listing: l.id } });
+    const { listing, check, safety } = await api('/market/review', { method: 'POST', body: { place: state.place, listing: l.id } });
     box.replaceChildren();
     box.append(el('strong', '', listing.kind === 'worker' ? t('What hiring “{title}” does', { title: listing.title }) : t('What installing “{title}” does', { title: listing.title })));
     const does = el('ul', 'mk-does');
@@ -119,9 +120,18 @@ async function review(l) {
       for (const p of check.problemLines) ul.append(el('li', '', line(p)));
       box.append(ul);
     } else box.append(el('p', 'mk-ok small', t('Checked here: no secrets, no hard-limit tools, no protected settings, size within limits, tools present.')));
+    // T212 P3: the safety review (what a bad item would try); blocked never installs, a caution needs the tick.
+    const ack = safetyPanel(box, safety);
     box.append(el('p', 'muted small mk-hash', t('Content hash: {hash}', { hash: String(listing.hash).slice(0, 16) })));
     const row = el('div', 'mk-actions');
-    if (check.ok) row.append(btn(listing.kind === 'addon' ? t('Open in Get more') : listing.kind === 'worker' ? t('Hire') : t('Install'), '', () => install(listing)));
+    if (check.ok && safety?.verdict !== 'blocked') {
+      const go = btn(listing.kind === 'addon' ? t('Open in Get more') : listing.kind === 'worker' ? t('Hire') : t('Install'), '', () => install(listing, ack?.checked === true));
+      if (ack) {
+        go.disabled = true;
+        ack.addEventListener('change', () => (go.disabled = !ack.checked));
+      }
+      row.append(go);
+    }
     row.append(btn(t('Cancel'), 'ghost', () => (box.hidden = true)));
     box.append(row);
     box.scrollIntoView?.({ block: 'nearest' });
@@ -130,9 +140,35 @@ async function review(l) {
   }
 }
 
-async function install(listing) {
+/** T212 P3: the safety review's verdict and findings; returns the "I read it" tick for a caution. */
+function safetyPanel(box, safety) {
+  if (!safety) return null;
+  const wrap = el('div', `mk-safety mk-safety-${safety.verdict}`);
+  const head = { ok: t('Safety review: nothing worrying found.'), caution: t('Safety review: read this before you install it.'), blocked: t('Safety review: blocked. It can’t be installed.') }[safety.verdict];
+  wrap.append(el('strong', '', head));
+  if (safety.findings.length) {
+    const ul = el('ul', 'mk-findings');
+    const sev = { high: t('Serious'), medium: t('Check'), low: t('Note') };
+    for (const f of safety.findings) {
+      const li = el('li', `mk-finding mk-sev-${f.severity}`);
+      li.append(el('span', 'mk-sev', sev[f.severity] ?? f.severity), document.createTextNode(` ${line(f)}`));
+      ul.append(li);
+    }
+    wrap.append(ul);
+  }
+  box.append(wrap);
+  if (safety.verdict !== 'caution') return null;
+  const lab = el('label', 'row mk-ack');
+  const cb = el('input');
+  cb.type = 'checkbox';
+  lab.append(cb, el('span', '', t('I read the safety review and still want it')));
+  box.append(lab);
+  return cb;
+}
+
+async function install(listing, ack = false) {
   try {
-    const r = await api('/market/install', { method: 'POST', body: { place: state.place, listing: listing.id, hash: listing.hash } });
+    const r = await api('/market/install', { method: 'POST', body: { place: state.place, listing: listing.id, hash: listing.hash, ...(ack ? { ack: true } : {}) } });
     if (r.open) {
       const q = $('#sto-q');
       if (q) {
@@ -161,15 +197,83 @@ async function install(listing) {
   }
 }
 
-async function rate(l) {
-  const n = Number(prompt(t('How many stars (1 to 5)?'), '5'));
-  if (!n) return;
-  const comment = prompt(t('A short comment (optional):'), '') ?? '';
+/** T212 P3: rate with five star buttons and an optional comment (in the review box, not a prompt). */
+function rate(l, place = state.place) {
+  const box = $('#mk-review');
+  box.hidden = false;
+  box.replaceChildren(el('strong', '', t('Rate “{title}”', { title: l.title })));
+  let n = 0;
+  const row = el('div', 'mk-stars');
+  row.setAttribute('role', 'radiogroup');
+  row.setAttribute('aria-label', t('Stars'));
+  const marks = [];
+  const paint = () => marks.forEach((b, i) => {
+    b.textContent = i < n ? '★' : '☆';
+    b.setAttribute('aria-checked', String(i + 1 === n));
+  });
+  for (let i = 1; i <= 5; i++) {
+    const b = btn('☆', 'ghost mk-star', () => {
+      n = i;
+      paint();
+      send.disabled = false;
+    });
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-label', t('{n} of 5 stars', { n: i }));
+    marks.push(b);
+    row.append(b);
+  }
+  const comment = el('input', 'mk-comment-in');
+  comment.maxLength = 300;
+  comment.placeholder = t('A short comment (optional)');
+  comment.setAttribute('aria-label', t('A short comment (optional)'));
+  const send = btn(t('Send rating'), '', async () => {
+    try {
+      await api('/market/rate', { method: 'POST', body: { place, listing: l.id ?? l.listing, stars: n, comment: comment.value.trim() } });
+      box.replaceChildren(el('p', 'mk-ok small', t('Thanks. Your rating is on the shelf.')));
+      if (place === state.place) await browse();
+    } catch (err) {
+      say('#mk-status', err.message);
+    }
+  });
+  send.disabled = true;
+  box.append(row, comment, el('div', 'mk-actions'));
+  box.lastChild.append(send, btn(t('Cancel'), 'ghost', () => (box.hidden = true)));
+  paint();
+  box.scrollIntoView?.({ block: 'nearest' });
+}
+
+/** T212 P3: listings held for his safety review (a member's item that was not clean, or reported twice). */
+async function renderHeld() {
+  const box = $('#mk-held');
+  if (!box) return;
   try {
-    await api('/market/rate', { method: 'POST', body: { place: state.place, listing: l.id, stars: n, comment } });
-    await browse();
-  } catch (err) {
-    say('#mk-status', err.message);
+    state.held = (await api('/market/held')).held ?? [];
+  } catch {
+    state.held = [];
+  }
+  box.replaceChildren();
+  box.hidden = !state.held.length;
+  if (!state.held.length) return;
+  box.append(el('strong', '', t('Waiting for your safety review')));
+  for (const h of state.held) {
+    const row = el('div', 'mk-inst mk-held-row');
+    row.append(el('span', '', `${h.listing.title} · ${kindLabel(h.listing.kind)} · ${h.listing.author}`));
+    const ul = el('ul', 'mk-findings');
+    for (const f of h.safety.findings) ul.append(el('li', `mk-finding mk-sev-${f.severity}`, line(f)));
+    for (const r of h.reports) ul.append(el('li', 'mk-finding mk-sev-low', t('{who} reported it: {why}', { who: r.who, why: r.why })));
+    const acts = el('div', 'mk-actions');
+    acts.append(
+      btn(t('Put it back on the shelf'), 'ghost', async () => {
+        await api(`/market/held/${encodeURIComponent(h.listing.id)}`, { method: 'POST', body: { ok: true } }).catch((e) => say('#mk-status', e.message));
+        await loadMarket();
+      }),
+      btn(t('Remove'), 'ghost danger', async () => {
+        await api(`/market/held/${encodeURIComponent(h.listing.id)}`, { method: 'POST', body: { ok: false } }).catch((e) => say('#mk-status', e.message));
+        await loadMarket();
+      }),
+    );
+    row.append(ul, acts);
+    box.append(row);
   }
 }
 async function report(l) {
@@ -199,6 +303,8 @@ function renderInstalled() {
   for (const i of state.installs) {
     const r = el('div', 'mk-inst');
     r.append(el('span', '', `${i.title} · ${kindLabel(i.kind)} · ${i.version} · ${i.author}`));
+    // T212 P3: rate what he installed, from here.
+    if (i.listing && i.place) r.append(btn(t('Rate'), 'ghost small', () => rate({ id: i.listing, title: i.title }, i.place)));
     if (i.update) {
       r.append(el('span', 'mk-update', t('Version {version} is out', { version: i.update })));
       r.append(

@@ -83,7 +83,7 @@ const WAS_S3 = new Set(['Her', 'Models', 'Chat apps', 'Add-ons', 'Coding', 'Data
 const SETTINGS_ORDER = [
   'her-character', 'her-relationship', 'her-look', 'her-pictures', 'her-voice', 'her-hey', 'her-calls', 'her-companions', 'her-work',
   'you-about', 'you-appearance', 'you-briefing', 'you-leave-by', 'you-tickers', 'ab-when', 'you-automations', 'you-day', 'you-details', 'you-upkeep', 'you-business', 'you-knows', 'you-adult',
-  'models-default', 'models-routes', 'models-providers', 'models-subs', 'models-local', 'dh-usage', 'ab-budgets',
+  'models-default', 'models-routes', 'models-providers', 'models-subs', 'models-local', /* T212 */ 'models-gpu', /* T212 K */ 'models-offline', 'models-mytests', 'dh-usage', 'ab-budgets',
   // Connections: the tiles of Apps and services first (search breaks ties in this order; T89: "tailscale"
   // finds its own page first), then the group's own pages. 3.0.3: Devices and sign-in
   // (where codes for a new phone or computer are made) sits right before Phone; its id stays dh-devices.
@@ -92,7 +92,7 @@ const SETTINGS_ORDER = [
   'dh-devices', 'co-phone', 'co-shortcuts', 'desktop-app', 'co-computer',
   'ab-store', 'ab-skills', 'ab-plugins', 'ab-mcp', 'ab-tools', 'ab-library', 'ab-recipes',
   // T209 C: Projects & building, the most used first (Project defaults and Code safety checks were sections of Coding projects).
-  'pj-defaults', 'ab-projects', 'ab-precise', 'pj-safety', 'ab-persist', 'ab-shipping', 'ab-ssh',
+  'pj-defaults', 'ab-projects', 'ab-precise', 'pj-safety', 'ab-persist', 'ab-shipping', /* T212 */ 'pj-devloop', 'ab-ssh',
   'dh-safety', 'dh-privacy', 'dh-backups', 'dh-data', 'her-import', 'dh-movein', 'dh-health', 'dh-quality', 'dh-recovery', 'dh-operations', 'dh-updates', 'dh-reports', 'dh-timeline',
   'household', 'dh-policy', 'dh-audit', 'dh-retention', 'dh-trust', 'dh-usage-report', 'dh-shares', 'account',
 ];

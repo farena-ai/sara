@@ -1335,7 +1335,7 @@ export function renderDevlog(part) {
         closeToday({ focus: false });
         await ctx.openProject?.(x.id);
       });
-      const did = [x.commits ? t('{n} commits', { n: x.commits }) : '', x.done ? t('{n} to-dos done', { n: x.done }) : '', x.failed ? t('{n} test runs, {bad} failed', { n: x.tests, bad: x.failed }) : x.tests ? t('{n} test runs, all passed', { n: x.tests }) : ''].filter(Boolean).join(' · ');
+      const did = [x.commits ? (x.commits === 1 ? t('1 commit') : t('{n} commits', { n: x.commits })) : '', x.done ? (x.done === 1 ? t('1 to-do done') : t('{n} to-dos done', { n: x.done })) : '', x.failed ? (x.tests === 1 ? t('1 test run, {bad} failed', { bad: x.failed }) : t('{n} test runs, {bad} failed', { n: x.tests, bad: x.failed })) : x.tests ? (x.tests === 1 ? t('1 test run, passed') : t('{n} test runs, all passed', { n: x.tests })) : ''].filter(Boolean).join(' · ');
       b.append(raw(el('span', 'td-proj-name', x.name)), el('span', `muted small td-proj-facts${x.blocked ? ' bad' : ''}`, [did || t('nothing recorded'), x.blocked ? t('{n} blocked', { n: x.blocked }) : ''].filter(Boolean).join(' · ')));
       if (x.next && sizeOf('td-devlog') !== 'S') {
         const next = el('span', 'td-proj-subj muted small', `${t('Next today')}: `);
@@ -1526,7 +1526,7 @@ export function renderUsage(u) {
     }
   }
   const nums = el('div', 'td-usage-nums');
-  nums.append(el('span', 'td-usage-tok', t('{n} tokens', { n: kTok(u.tokens) })), ...(cost ? [el('span', 'muted small', cost)] : []));
+  nums.append(el('span', 'td-usage-tok', u.tokens === 1 ? t('1 token') : t('{n} tokens', { n: kTok(u.tokens) })), ...(cost ? [el('span', 'muted small', cost)] : []));
   main.append(nums);
   const bars = el('ul', 'td-usage-split');
   const top = Math.max(1, ...(u.byPurpose ?? []).map((p) => p.tokens));

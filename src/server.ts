@@ -3170,7 +3170,7 @@ export function createSaraServer(opts: ServerOptions): Server {
       if (url.pathname.startsWith('/movein/') && method === 'GET' && !opts.demo && !opts.member && serveMoveInFile(req, res, url.pathname)) return;
       // EC11: a shared conversation (read-only, no sign-in, never indexed).
       if (url.pathname.startsWith('/s/') && sharePublic(req, res, url.pathname)) return;
-      if (/^\/(pp|fb|sp)\//.test(url.pathname) && (await projectPublic(req, res, url.pathname))) return;
+      if (/^\/(pp|fb|sp|ws)(\/|$)/.test(url.pathname) && (await projectPublic(req, res, url.pathname))) return;
       if (url.pathname.startsWith('/legacy/') && (await legacyPublic(req, res, url.pathname))) return;
       // R6: a public booking page (no sign-in; off unless its owner turned it on).
       if (url.pathname.startsWith('/book/') && (await bookingPublic(req, res, url.pathname))) return;

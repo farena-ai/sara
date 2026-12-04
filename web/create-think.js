@@ -63,7 +63,7 @@ async function listBoards() {
   for (const b of r.boards) {
     const card = ctx.el('button', 'cr-card');
     card.type = 'button';
-    card.append(ctx.el('strong', '', b.title), ctx.el('span', 'muted small', t('{n} ideas', { n: b.nodes })));
+    card.append(ctx.el('strong', '', b.title), ctx.el('span', 'muted small', b.nodes === 1 ? t('1 idea') : t('{n} ideas', { n: b.nodes })));
     card.addEventListener('click', () => void showBoard(b.id));
     list.append(card);
   }
@@ -168,7 +168,7 @@ function render() {
   into.append(new Option(t('To-dos in the Planner'), 'plan'), new Option(t('A goal with milestones'), 'goal'), new Option(t('A board of cards'), 'board'));
   turn.append(ctx.el('span', 'small', t('Turn into')), into, ctx.button(t('Make it'), 'small', async () => {
     const r = await api(`/thinking/${board.id}/turn`, { method: 'POST', body: { into: into.value } });
-    ctx.say(r.into === 'plan' ? t('{n} to-dos added to the Planner.', { n: r.made }) : r.into === 'goal' ? t('A goal with {n} milestones is set up in Goals.', { n: r.made }) : t('A board with {n} cards is on the Board.', { n: r.made }));
+    ctx.say(r.into === 'plan' ? (r.made === 1 ? t('1 to-do added to the Planner.') : t('{n} to-dos added to the Planner.', { n: r.made })) : r.into === 'goal' ? (r.made === 1 ? t('A goal with 1 milestone is set up in Goals.') : t('A goal with {n} milestones is set up in Goals.', { n: r.made })) : r.made === 1 ? t('A board with 1 card is on the Board.') : t('A board with {n} cards is on the Board.', { n: r.made }));
   }));
   // The map.
   const pad = 160;
@@ -214,7 +214,7 @@ function nodeEl(n, links) {
   const wdt = boxW(n.text);
   const g = svgEl('g', { class: `tn tn-c-${n.color}${n.id === selected ? ' on' : ''}${n.id === linking ? ' linking' : ''}${n.by === 'sara' ? ' by-her' : ''}`, transform: `translate(${n.x} ${n.y})`, tabindex: 0, role: 'button', 'data-node': n.id });
   const count = links.filter((l) => l.from === n.id || l.to === n.id).length;
-  g.setAttribute('aria-label', `${n.text}. ${t('{n} links', { n: count })}${n.note ? `. ${n.note}` : ''}`);
+  g.setAttribute('aria-label', `${n.text}. ${count === 1 ? t('1 link') : t('{n} links', { n: count })}${n.note ? `. ${n.note}` : ''}`);
   g.setAttribute('aria-pressed', String(n.id === selected));
   const title = svgEl('title');
   title.textContent = n.note ? `${n.text}\n${n.note}` : n.text;

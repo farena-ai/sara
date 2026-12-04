@@ -56,7 +56,7 @@ export function kidProfileForm(p, prof, opts, h) {
   const bandBed = opts.bandDefaults?.[prof?.band ?? '8-12']?.bedtime;
   const from = h.input('', { type: 'time', value: prof?.bedtime?.from ?? bandBed?.from ?? '20:30' });
   const to = h.input('', { type: 'time', value: prof?.bedtime?.to ?? bandBed?.to ?? '07:00' });
-  const minutes = h.select(opts.minutes.map((m) => [String(m), m ? t('{n} minutes', { n: m }) : t('No limit')]), String(prof?.minutesPerDay ?? 60), t('Time a day'));
+  const minutes = h.select(opts.minutes.map((m) => [String(m), m ? (m === 1 ? t('1 minute') : t('{n} minutes', { n: m })) : t('No limit')]), String(prof?.minutesPerDay ?? 60), t('Time a day'));
   const safe = h.input('', { type: 'checkbox', checked: Boolean(prof?.safeSearch) });
   const safeL = h.el('label', 'fam-check');
   safeL.append(safe, h.el('span', '', t('Safe web search')), h.tip(t('Lets her search the web for them in strict safe-search mode (Brave Search or SearXNG only). Shops and grown-up results are left out.')));
@@ -138,14 +138,15 @@ export async function kidDashboard(host, p, h) {
   // Time today.
   const tt = d.today;
   const head = h.el('div', 'kid-dash-row');
-  const line = tt.limit ? t('Today: {used} of {limit} minutes', { used: tt.used, limit: tt.limit + tt.extra }) : t('Today: {used} minutes (no limit)', { used: tt.used });
+  const allowed = tt.limit + tt.extra;
+  const line = tt.limit ? (allowed === 1 ? t('Today: {used} of 1 minute', { used: tt.used }) : t('Today: {used} of {limit} minutes', { used: tt.used, limit: allowed })) : tt.used === 1 ? t('Today: 1 minute (no limit)') : t('Today: {used} minutes (no limit)', { used: tt.used });
   head.append(h.el('strong', '', line));
   if (tt.limit) {
     const m = h.el('meter', 'kid-meter');
     Object.assign(m, { min: 0, max: Math.max(tt.limit + tt.extra, tt.used) || 1, value: tt.used, low: (tt.limit + tt.extra) * 0.7, high: (tt.limit + tt.extra) * 0.9, optimum: 0 });
     m.setAttribute('aria-label', line);
     head.append(m);
-    if (tt.extra) head.append(h.el('span', 'muted small', t('{n} extra minutes today', { n: tt.extra })));
+    if (tt.extra) head.append(h.el('span', 'muted small', tt.extra === 1 ? t('1 extra minute today') : t('{n} extra minutes today', { n: tt.extra })));
   }
   if (tt.inBedtime) head.append(h.el('span', 'muted small', t('Bedtime now')));
   head.append(h.btn(t('+15 minutes'), 'small', () => void act(() => h.api(`/family/kids/${p.id}/extra`, { method: 'POST', body: { minutes: 15 } }), t('{name} has 15 more minutes today.', { name: p.name }))));
@@ -235,7 +236,7 @@ export async function refreshKidBar() {
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });
   const parts = [];
   if (k.inBedtime) parts.push(el('span', 'kid-bar-time', t('It’s bedtime. Chat again in the morning.')));
-  else if (k.left !== null) parts.push(el('span', `kid-bar-time${k.left <= 10 ? ' low' : ''}`, k.left > 0 ? t('{n} minutes left today', { n: k.left }) : t('Time is up for today.')));
+  else if (k.left !== null) parts.push(el('span', `kid-bar-time${k.left <= 10 ? ' low' : ''}`, k.left > 0 ? (k.left === 1 ? t('1 minute left today') : t('{n} minutes left today', { n: k.left })) : t('Time is up for today.')));
   const asked = k.requests.find((r) => r.kind === 'time' && r.status === 'pending');
   const answered = k.requests.find((r) => r.status !== 'pending' && r.decidedAt && Date.now() - Date.parse(r.decidedAt) < 6 * 3600_000);
   if (asked) parts.push(el('span', 'muted small', t('Asked a parent. Waiting for an answer.')));

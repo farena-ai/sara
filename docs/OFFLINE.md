@@ -132,3 +132,29 @@ service worker there. On a plain `http://` address from another device nothing i
 - `src/offline-keys.ts`: outbox keys on the server (`POST /api/conversations/:id/messages` with
   `clientKey`; `POST /api/notes/add`), the per-server id in `/api/session` (`serverId`, `space`).
 - Tests: `test/offline-copy.test.ts`, `test/offline-outbox.test.ts`.
+
+## When the internet drops: the GPU host's model (T212 P8)
+
+The sections above are about the page when her server can't be reached. This one is about her
+server when **the internet** drops: she keeps talking on a model that runs on your connected GPU host
+(Settings → Models & usage → GPU, a provider ticked as "on the GPU host"). Local models run only on
+that GPU host's endpoint, never on this server's processor.
+
+- **How she knows**: no timer and no outside address. When a model call fails the way a dropped
+  connection fails (DNS, refused, unreachable), she asks the cloud providers' own addresses once;
+  when none answers, the internet counts as down. While it is down, each new message checks again
+  (at most once a minute), so the cloud models come back by themselves.
+- **While it is down**: the turn uses the GPU host's models in its chain (and your own pick on this
+  computer, if you chose one for the chat). With none, it uses the GPU host's model from the setting
+  below. With no GPU host at all she says so plainly and points to Settings → Models & usage → GPU
+  (remote ComfyUI); the settings page shows the "Connect a GPU" card.
+- **Private conversations**: with "Private conversations use the GPU host's model too" on, a private
+  chat without its own Private model talks to the GPU host's model (your own machine).
+- **Nothing leaves this computer** (private local mode) is its own rule and wins.
+
+Settings → Models & usage → **When the internet drops**: the switch (on by default), the model on the
+GPU host, the private-chats switch, and **Check the internet now**. Her tool `offline_status` says the
+same in chat ("what happens if the internet goes down?").
+
+API (owner only): `GET /api/offline`, `POST /api/offline/check`. Code: `src/offline-fallback.ts`, the
+rule in `src/route-resolve.ts`; tests in `test/t212k-models.test.ts`.

@@ -222,7 +222,7 @@ function stepCard(run, step, api, named, branchable, ctx, replan = false) {
         const parts = [];
         if (r.prompt.system) {
           const sd = el('details', 'run-prompt');
-          sd.append(el('summary', '', t('Her instructions ({n} characters)', { n: nf(r.prompt.system.length) })), el('pre', 'run-out', r.prompt.system));
+          sd.append(el('summary', '', r.prompt.system.length === 1 ? t('Her instructions (1 character)') : t('Her instructions ({n} characters)', { n: nf(r.prompt.system.length) })), el('pre', 'run-out', r.prompt.system));
           parts.push(sd);
         }
         const hd = el('details', 'run-prompt');

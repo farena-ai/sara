@@ -150,7 +150,7 @@ function askForm(r) {
 function activeList(runs) {
   const box = el('div', 'rs-active');
   if (!runs.length) return box;
-  box.append(el('h3', '', t('Working now')), el('p', 'muted small', t('Up to {n} runs work at the same time; the others wait their turn, in order.', { n: limits.atOnce ?? 2 })));
+  box.append(el('h3', '', t('Working now')), el('p', 'muted small', (limits.atOnce ?? 2) === 1 ? t('1 run works at a time; the others wait their turn, in order.') : t('Up to {n} runs work at the same time; the others wait their turn, in order.', { n: limits.atOnce ?? 2 })));
   for (const run of runs) {
     const row = el('div', 'rs-active-run');
     row.setAttribute('role', 'group');
@@ -244,7 +244,7 @@ function planEditor(run) {
     void render();
   }));
   const pages = document.createElement('select');
-  for (const n of limits.pageChoices) pages.append(new Option(t('up to {n} pages', { n }), String(n), false, n === draft.pages));
+  for (const n of limits.pageChoices) pages.append(new Option(n === 1 ? t('up to 1 page') : t('up to {n} pages', { n }), String(n), false, n === draft.pages));
   pages.addEventListener('change', () => (draft.pages = Number(pages.value)));
   box.append(field(t('Pages to read'), pages, t('At most this many pages are read. More pages take longer and use more of your model; you can write the report early at any time.')));
   box.append(reachBox(run), capLine(run));

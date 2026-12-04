@@ -512,7 +512,7 @@ function paintChat() {
   }));
   const title = el('div', 'msgs-title');
   title.append(el('strong', '', chat.title));
-  const sub = chat.kind === 'community' ? t('{n} members', { n: view.members.length }) + (chat.role === 'host' ? ` · ${t('you host it')}` : chat.role === 'mod' ? ` · ${t('moderator')}` : '') : chat.status === 'ended' ? t('This chat has ended.') : t('Linked since {date}', { date: day(chat.createdAt) });
+  const sub = chat.kind === 'community' ? (view.members.length === 1 ? t('1 member') : t('{n} members', { n: view.members.length })) + (chat.role === 'host' ? ` · ${t('you host it')}` : chat.role === 'mod' ? ` · ${t('moderator')}` : '') : chat.status === 'ended' ? t('This chat has ended.') : t('Linked since {date}', { date: day(chat.createdAt) });
   title.append(el('span', 'muted small', sub));
   head.append(title, chatMenu(chat));
   box.append(head, supportStrip(chat));

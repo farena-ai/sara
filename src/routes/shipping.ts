@@ -15,18 +15,26 @@
 //   POST   /api/shipping/project/:ws/release/:run/publish  push and publish (card)
 //   POST   /api/shipping/project/:ws/targets               {name, server, commands, healthUrl, rollback}
 //   PUT    /api/shipping/project/:ws/targets/:id · DELETE
-//   POST   /api/shipping/project/:ws/targets/:id/deploy · /rollback   (card)
+//   POST   /api/shipping/project/:ws/targets/:id/deploy {branch?} · /rollback   (card; T212 C11: a branch deploys as a preview)
 //   GET    /api/shipping/monitors?workspace=               the uptime checks
 //   POST   /api/shipping/monitors                          {url, everyMin, workspace, log: {server, path, words}} (a log: card)
 //   PUT    /api/shipping/monitors/:id · DELETE · POST /:id/check · POST /:id/log (ask again)
 //   GET    /api/shipping/runs/:id                          one run with its whole output
 //   POST   /api/shipping/runs/:id/fix                      Ask her to fix it / Start a fix
+//   T212 B (C5)  POST /api/shipping/runs/:id/rerun          re-run the failed jobs of a red CI run (card)
+//   POST   /api/shipping/project/:ws/prwatch               {pr}: watch a pull request until green · DELETE /prwatch/:id
+//   T212 B (C13) GET  /api/shipping/project/:ws/scan        the last security check · POST: check now (jobs strip)
+//   GET    /api/shipping/project/:ws/sbom                  the last SBOM (CycloneDX JSON, a download)
 import type { AppContext } from '../chat.ts';
-import { HttpError, readJson, send } from '../http.ts';
+import { createReadStream, existsSync } from 'node:fs';
+import { HttpError, readJson, SECURITY_HEADERS, send } from '../http.ts';
 import { en, enf } from '../i18n.ts';
-import { checkProjectCi, ciView, setCi } from '../shipping/ci.ts';
+import { checkProjectCi, ciView, rerunFailedJobs, setCi } from '../shipping/ci.ts';
+import { prWatches, stopPrWatch, watchPr } from '../shipping/prwatch.ts';
+import { sbomFile, scanView, startSecurityScan } from '../shipping/scan.ts';
 import { githubConnected, projectNames, projectOrThrow, ShipError, shippingConversation } from '../shipping/common.ts';
-import { runTarget, saveTarget, targetOrThrow, targetsView, deploySummary, waitingRun } from '../shipping/deploy.ts';
+import { runTarget, saveTarget, targetOrThrow, targetsView, deploySummary, waitingRun, extrasOf } from '../shipping/deploy.ts';
+import { checkBranch, COST_NOTES } from '../shipping/deploy-kinds.ts';
 import { startFix } from '../shipping/fix.ts';
 import { checkPackages, latestReport, updatePackages } from '../shipping/packages.ts';
 import { makeRelease, publishRelease, recipeOf, releaseDraft, setRecipe } from '../shipping/release.ts';
@@ -46,6 +54,7 @@ export function projectView(app: AppContext, ws: string) {
     targets: targetsView(app, ws),
     monitors: st.monitors(ws).map((m) => monitorView(app, m)),
     runs: st.runs(ws, undefined, 30).map((r) => runView(r)),
+    prWatches: prWatches(app, ws), // T212 B (C5)
   };
 }
 
@@ -96,7 +105,31 @@ export function createShippingRoutes(ctx: RouteCtx): RouteHandler {
     if (b === 'project' && c) {
       const ws = await wrap(() => projectOrThrow(app, c));
       const [p, q] = [parts[5], parts[6]];
-      if (!d && method === 'GET') return send(res, 200, { ...projectView(app, ws), ci: await ciView(app, ws) });
+      if (!d && method === 'GET') return send(res, 200, { ...projectView(app, ws), ci: await ciView(app, ws), scan: await scanView(app, ws) });
+      // T212 B (C5): watch a pull request until green.
+      if (d === 'prwatch' && !e && method === 'POST') {
+        const v = await body();
+        const ci = await ciView(app, ws);
+        return send(res, 200, { watch: await wrap(() => watchPr(app, ws, { pr: v.pr, repo: v.repo, number: v.number }, ci.repo ?? ci.detected ?? undefined)), prWatches: prWatches(app, ws) });
+      }
+      if (d === 'prwatch' && e && method === 'DELETE') return send(res, 200, { watch: await wrap(() => stopPrWatch(app, Number(e))), prWatches: prWatches(app, ws) });
+      // T212 B (C13): the security check before a release, and its SBOM.
+      if (d === 'scan' && !e) {
+        if (method === 'GET') return send(res, 200, await scanView(app, ws));
+        if (method === 'POST') {
+          await body();
+          const { run } = startSecurityScan(app, ws);
+          return send(res, 200, { run: runView(run) });
+        }
+      }
+      if (d === 'sbom' && !e && method === 'GET') {
+        const v = await scanView(app, ws);
+        const file = v.latest ? sbomFile(app, ws, v.latest.runId) : '';
+        if (!file || !existsSync(file)) throw new HttpError(404, 'Run the security check first: it makes the SBOM.');
+        res.writeHead(200, { 'content-type': 'application/vnd.cyclonedx+json', 'content-disposition': `attachment; filename="${ws.replace(/[^\w.-]/g, '_')}.cdx.json"`, 'cache-control': 'no-store', ...SECURITY_HEADERS });
+        createReadStream(file).pipe(res);
+        return;
+      }
       if (d === 'ci' && !e && method === 'PUT') return send(res, 200, await wrap(async () => setCi(app, ws, await body())));
       if (d === 'ci' && e === 'check' && method === 'POST') {
         await body();
@@ -155,12 +188,15 @@ export function createShippingRoutes(ctx: RouteCtx): RouteHandler {
         }
       }
       if (d === 'targets' && e && (p === 'deploy' || p === 'rollback') && !q && method === 'POST') {
-        await body();
+        const v = await body();
         const t = await wrap(() => targetOrThrow(app, ws, Number(e)));
         const rollback = p === 'rollback';
         if (rollback && !t.rollback) throw new HttpError(400, 'This target has no rollback command.');
-        const waiting = waitingRun(app, t, rollback);
-        return send(res, 200, ask(ws, rollback ? 'ship_rollback' : 'ship_deploy', deploySummary(app, t, rollback), { project: ws, target: t.name, server: t.server, commands: rollback ? [t.rollback] : t.commands }, waiting, () => runTarget(app, t.id, { rollback, runId: waiting.id })));
+        // T212 C11: a branch other than the production one deploys as a preview; the card has the cost note.
+        const x = extrasOf(app, t);
+        const branch = rollback ? undefined : await wrap(() => checkBranch(v.branch, x.branch ?? 'main'));
+        const waiting = waitingRun(app, t, rollback, branch && branch !== (x.branch ?? 'main') ? branch : undefined);
+        return send(res, 200, ask(ws, rollback ? 'ship_rollback' : 'ship_deploy', deploySummary(app, t, rollback, branch), { project: ws, target: t.name, kind: x.kind, ...(t.server ? { server: t.server } : {}), ...(branch ? { branch } : {}), commands: rollback ? [t.rollback] : t.commands, cost: COST_NOTES[x.kind] }, waiting, () => runTarget(app, t.id, { rollback, runId: waiting.id, ...(branch ? { branch } : {}) })));
       }
       throw new HttpError(404, 'Not found');
     }
@@ -219,6 +255,13 @@ export function createShippingRoutes(ctx: RouteCtx): RouteHandler {
       if (d === 'fix' && method === 'POST') {
         await body();
         return send(res, 200, await wrap(() => startFix(app, r.id, (id, content) => ctx.runBackground(id, content))));
+      }
+      // T212 B (C5): re-run the failed jobs through GitHub's API, after his OK (the card).
+      if (d === 'rerun' && method === 'POST') {
+        await body();
+        if (r.kind !== 'ci' || !r.ref) throw new HttpError(404, 'That CI run is gone.');
+        const waiting = st.addRun({ workspace: r.workspace, kind: 'rerun', ref: r.ref, status: 'waiting', title: `Re-run the failed jobs of run ${String(r.data.number ?? r.ref)}`, data: { ciRunId: r.id, repo: r.data.repo } });
+        return send(res, 200, ask(r.workspace, 'ship_ci_rerun', `Re-run the failed jobs of ${String(r.data.repo)} run ${String(r.data.number ?? r.ref)} on GitHub (your GitHub token; it uses CI minutes)`, { repo: r.data.repo, run: r.ref }, waiting, () => rerunFailedJobs(app, r.id, waiting.id)));
       }
     }
     throw new HttpError(404, 'Not found');

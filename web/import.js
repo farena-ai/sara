@@ -49,17 +49,17 @@ function choice() {
 
 function renderPreview() {
   const range = pv.from ? ` ${day(pv.from)} – ${day(pv.to)}` : '';
-  $('#ci-summary').textContent = `${formatLabel(pv.format)}: ${t('{n} conversations, {m} messages', { n: num(pv.conversations), m: num(pv.messages) })}${range ? `,${range}` : ''}.`;
+  $('#ci-summary').textContent = `${formatLabel(pv.format)}: ${[pv.conversations === 1 ? t('1 conversation') : t('{n} conversations', { n: num(pv.conversations) }), pv.messages === 1 ? t('1 message') : t('{n} messages', { n: num(pv.messages) })].join(', ')}${range ? `,${range}` : ''}.`;
   const notes = [];
-  if (pv.droppedForSafety) notes.push(t('{n} conversations were left out by the safety check and will never be stored.', { n: pv.droppedForSafety }));
-  if (pv.redacted) notes.push(t('Secrets (keys, passwords) were blanked out in {n} messages.', { n: pv.redacted }));
+  if (pv.droppedForSafety) notes.push(pv.droppedForSafety === 1 ? t('1 conversation was left out by the safety check and will never be stored.') : t('{n} conversations were left out by the safety check and will never be stored.', { n: pv.droppedForSafety }));
+  if (pv.redacted) notes.push(pv.redacted === 1 ? t('Secrets (keys, passwords) were blanked out in 1 message.') : t('Secrets (keys, passwords) were blanked out in {n} messages.', { n: pv.redacted }));
   if (pv.leftOut) notes.push(t('{n} system or empty lines were left out.', { n: pv.leftOut }));
   $('#ci-notes').textContent = notes.join(' ');
   $('#ci-source').replaceChildren(...sources.map((s) => Object.assign(el('option', '', sourceLabel(s)), { value: s.id, selected: s.id === pv.source })));
   $('#ci-speakers').replaceChildren(
     ...pv.speakers.map((s) => {
       const row = el('label', 'ci-speaker');
-      row.append(el('span', '', `${s.name} `), el('span', 'muted small', t('({n} messages)', { n: num(s.messages) })));
+      row.append(el('span', '', `${s.name} `), el('span', 'muted small', s.messages === 1 ? t('(1 message)') : t('({n} messages)', { n: num(s.messages) })));
       const sel = el('select');
       for (const [v, label] of [['owner', t('You')], ['companion', t('Her (the character)')], ['other', t('Leave out')]]) sel.append(Object.assign(el('option', '', label), { value: v, selected: s.role === v }));
       sel.addEventListener('change', () => {
@@ -85,7 +85,7 @@ function renderList() {
       countChosen();
       estimateSoon();
     });
-    label.append(box, el('span', '', ` ${c.title} `), el('span', 'muted small', `${day(c.from)} · ${t('{n} messages', { n: num(c.messages) })}`));
+    label.append(box, el('span', '', ` ${c.title} `), el('span', 'muted small', `${day(c.from)} · ${c.messages === 1 ? t('1 message') : t('{n} messages', { n: num(c.messages) })}`));
     li.append(label);
     return li;
   });
@@ -110,7 +110,7 @@ async function estimate() {
     const e = await api(`/import/${pv.id}/estimate`, { method: 'POST', body: choice() });
     const parts = [];
     if (e.model) {
-      parts.push(e.chunks === 1 ? t('About {tokens} tokens in one model call, with {model} ({provider}).', { tokens: num(e.inputTokens + e.outputTokens), model: e.model.model, provider: e.model.provider }) : t('About {tokens} tokens in {calls} model calls, with {model} ({provider}).', { tokens: num(e.inputTokens + e.outputTokens), calls: num(e.chunks), model: e.model.model, provider: e.model.provider }));
+      parts.push(e.chunks === 1 ? t('About {tokens} tokens in one model call, with {model} ({provider}).', { tokens: num(e.inputTokens + e.outputTokens), model: e.model.model, provider: e.model.provider }) : e.chunks === 1 ? t('About {tokens} tokens in 1 model call, with {model} ({provider}).', { tokens: num(e.inputTokens + e.outputTokens), model: e.model.model, provider: e.model.provider }) : t('About {tokens} tokens in {calls} model calls, with {model} ({provider}).', { tokens: num(e.inputTokens + e.outputTokens), calls: num(e.chunks), model: e.model.model, provider: e.model.provider }));
       if (e.model.local) parts.push(t('It runs on your own hardware: no cost.'));
       else if (e.model.usd !== null) parts.push(t('A cloud model: about ${usd} (an estimate).', { usd: e.model.usd.toFixed(2) }));
       else parts.push(t('A cloud model: it may cost money (no price set for it in Usage and costs).'));
@@ -197,7 +197,7 @@ function item(kind, value, meta, multiline) {
 function renderReview(st) {
   const p = st.proposals;
   show('review');
-  $('#ci-review-note').textContent = p.by === 'heuristic' ? t('A simple reading without a model: check each line.') : t('Untick anything you don’t want her to keep, and edit any line. {n} suggestions were left out (not in your own words, or unsafe).', { n: p.dropped });
+  $('#ci-review-note').textContent = p.by === 'heuristic' ? t('A simple reading without a model: check each line.') : p.dropped === 1 ? t('Untick anything you don’t want her to keep, and edit any line. 1 suggestion was left out (not in your own words, or unsafe).') : t('Untick anything you don’t want her to keep, and edit any line. {n} suggestions were left out (not in your own words, or unsafe).', { n: p.dropped });
   $('#ci-facts').replaceChildren(...(p.facts.length ? p.facts.map((f) => Object.assign(item('fact', f.text, `“${f.quote}” · ${day(f.date)}`), { _data: f })) : [el('li', 'muted small', t('Nothing found.'))]));
   $('#ci-summaries').replaceChildren(...(p.summaries.length ? p.summaries.map((s) => Object.assign(item('summary', s.text, day(s.date), true), { _data: s })) : [el('li', 'muted small', t('Nothing found.'))]));
   const style = [...p.personality.map((x) => ['personality', x]), ...p.speech.map((x) => ['speech', x])];
@@ -232,10 +232,11 @@ async function save() {
     });
     pv = null;
     show('');
-    const parts = [t('Saved: {f} things about you and {s} moments of your history.', { f: r.facts, s: r.summaries })];
-    if (r.personality || r.speech) parts.push(t('{n} notes were added to her personality.', { n: r.personality + r.speech }));
-    if (r.conversations) parts.push(t('{n} chats were kept, read-only.', { n: r.conversations }));
-    if (r.droppedForSafety) parts.push(t('{n} lines were left out by the safety check.', { n: r.droppedForSafety }));
+    const parts = [t('Saved: {f} and {s}.', { f: r.facts === 1 ? t('1 thing about you') : t('{n} things about you', { n: r.facts }), s: r.summaries === 1 ? t('1 moment of your history') : t('{n} moments of your history', { n: r.summaries }) })];
+    const added = r.personality + r.speech;
+    if (added) parts.push(added === 1 ? t('1 note was added to her personality.') : t('{n} notes were added to her personality.', { n: added }));
+    if (r.conversations) parts.push(r.conversations === 1 ? t('1 chat was kept, read-only.') : t('{n} chats were kept, read-only.', { n: r.conversations }));
+    if (r.droppedForSafety) parts.push(r.droppedForSafety === 1 ? t('1 line was left out by the safety check.') : t('{n} lines were left out by the safety check.', { n: r.droppedForSafety }));
     msg(parts.join(' '));
   } catch (err) {
     msg(err.message);

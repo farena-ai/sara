@@ -1305,7 +1305,7 @@ function openExport() {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
       closeSheet();
-      toast(t('Exported {n} items.', { n: items.length }));
+      toast(items.length === 1 ? t('Exported 1 item.') : t('Exported {n} items.', { n: items.length }));
     } catch (err) {
       fail(err);
     }

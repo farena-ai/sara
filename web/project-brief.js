@@ -174,9 +174,9 @@ export async function renderBriefPanel(el, projectId) {
     hist.hidden = true;
     const counts = node('p', 'small pb-counts');
     const s = state.stats;
-    const bits = [t('{n} of {all} parts filled in', { n: s.filled, all: s.fields })];
-    if (s.openQuestions) bits.push(t('{n} open questions', { n: s.openQuestions }));
-    if (s.unconfirmedAssumptions) bits.push(t('{n} assumptions to confirm', { n: s.unconfirmedAssumptions }));
+    const bits = [s.fields === 1 ? t('{n} of 1 part filled in', { n: s.filled }) : t('{n} of {all} parts filled in', { n: s.filled, all: s.fields })];
+    if (s.openQuestions) bits.push(s.openQuestions === 1 ? t('1 open question') : t('{n} open questions', { n: s.openQuestions }));
+    if (s.unconfirmedAssumptions) bits.push(s.unconfirmedAssumptions === 1 ? t('1 assumption to confirm') : t('{n} assumptions to confirm', { n: s.unconfirmedAssumptions }));
     counts.textContent = bits.join(' · ');
     el.replaceChildren(head, hist, counts, fieldsCard(), ...LIST_DEFS().map((d) => listCard(d)));
     async function toggleHistory() {

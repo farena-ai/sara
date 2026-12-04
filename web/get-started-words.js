@@ -77,7 +77,7 @@ export function routineName(name, t) {
 /** The pack card's lines after applying: what changed and where. */
 export function packResultWords(r, t) {
   if (!r?.pack) return r?.kept?.length ? t('Pack removed. {n} routine you turned on stays yours.', { n: r.kept.length }) : t('Pack removed. Everything is as it was.');
-  return t('Added {n} routines, off until you press Allow in Settings → You → Automations. Today and your Try cards follow the pack.', { n: r.added.length });
+  return r.added.length === 1 ? t('Added 1 routine, off until you press Allow in Settings → You → Automations. Today and your Try cards follow the pack.') : t('Added {n} routines, off until you press Allow in Settings → You → Automations. Today and your Try cards follow the pack.', { n: r.added.length });
 }
 
 /**
@@ -139,7 +139,7 @@ export function modelWords(t) {
     gpu: (name, gb) => t('{name}, {gb} GB of graphics memory', { name, gb }),
     noGpu: t('No graphics card found'),
     ram: (gb) => t('{gb} GB of memory', { gb }),
-    cores: (name, n) => t('{name} ({n} cores)', { name, n }),
+    cores: (name, n) => (n === 1 ? t('{name} (1 core)', { name }) : t('{name} ({n} cores)', { name, n })),
     best: t('Best for this computer'),
     use: (model) => t('Use {model}', { model }),
     download: (model, gb) => t('Download {model} ({gb} GB)', { model, gb }),

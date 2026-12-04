@@ -17,6 +17,10 @@
 //   PUT    /api/platform/:pid/api-spec                · POST /api-spec/from-model · /api-spec/write · /api-spec/run
 //   PUT    /api/platform/:pid/secrets/:name           {value?, note?} · DELETE · POST /secrets/env-example
 //   PUT    /api/platform/:pid/store                   · POST /store/draft · /store/privacy · /store/screenshots {from, pictures[], sizes[]}
+//   T212 B (C20) POST /api/platform/import {…, check: true}: also a card to install, test and report health
+//   GET    /api/platform/:pid/health                  the last health report · POST: check again (a card first)
+//   T212 B (C14) GET /api/platform/:pid/apidocs       the API docs, the tour and "after each merge"
+//   POST   /api/platform/:pid/apidocs                 make them now · PUT {auto} · POST /apidocs/write (docs/API.md)
 import { createReadStream, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { AppContext } from '../chat.ts';
@@ -27,10 +31,13 @@ import { needWorkspace, PlatformError, platformProject, projectConversation, wor
 import { apiFromModel, COLUMN_TYPES, getApi, getModel, mermaidEr, runMockApi, saveApi, saveModel, tablesFromBrief, writeMigration, writeMockApi } from '../platform/data-api.ts';
 import { designFilesWritten, designFromPicture, designFromReferences, designOrDefault, previewHtml, saveDesign, writeDesignFiles } from '../platform/design.ts';
 import { importProject, tourOf } from '../platform/import.ts';
+import { apiMarkdown, docsView, refreshDocs, setDocsAuto, writeApiMarkdown } from '../platform/apidocs.ts';
+import { healthOf, healthSummary, startHealth } from '../platform/health.ts';
 import { listSecrets, removeSecret, SecretError, setSecret, writeEnvExample } from '../platform/secrets.ts';
 import { projectStacks } from '../platform/stack.ts';
 import { checklist, draftListing, getListing, LIMITS, privacyToBrief, saveListing, SHOT_SIZES, shotDeps, storeScreenshots, type ShotSize } from '../platform/store-helper.ts';
 import { checkMac, installDevtools, platformServers, setPlatformServers, toolchainStatus } from '../platform/toolchain.ts';
+import { tauriMobile } from '../langs/mobile.ts';
 import { devtoolsBusy, devtoolsInfo } from '../devtools.ts';
 import type { Project } from '../planner.ts';
 import { getConfig } from '../platform/db.ts';
@@ -56,7 +63,7 @@ export function platformView(app: AppContext, p: Project) {
     project: { id: p.id, name: p.name, workspace: p.workspace ?? null, hasCode: Boolean(dir && p.workspace) },
     toolchain: toolchainStatus(app, p.id),
     recipes: recipes(app, p.id).map((r) => ({ ...r, signing: signingSteps(r) })),
-    templates: recipeTemplates(facts),
+    templates: recipeTemplates(facts, { tauriMobile: tauriMobile(app).ok }),
     builds: builds(app, p.id, 20).map((b) => buildView(b)),
     design: { ...designOrDefault(app, p.id), written: designFilesWritten(dir) },
     data: { ...model, mermaid: mermaidEr(model.tables), columnTypes: COLUMN_TYPES },
@@ -64,6 +71,7 @@ export function platformView(app: AppContext, p: Project) {
     secrets: listSecrets(app, p.id),
     store: { listing: getListing(app, p.id), limits: LIMITS, checklist: checklist(app, p), privacy: getConfig<{ findings: unknown[]; at: string }>(app, p.id, 'privacy') ?? null, sizes: SHOT_SIZES },
     tour: tourOf(app, p.id) ?? null,
+    health: healthOf(app, p.id), // T212 B (C20)
     targets: TARGETS,
     servers: platformServers(app),
     sshServers: sshServers(app),
@@ -107,6 +115,22 @@ export function createPlatformRoutes(ctx: RouteCtx): RouteHandler {
     return { build: buildView(build(app, waiting.id)!), approvalId, conversationId: conv };
   }
 
+  /** T212 B (C20): install, test and report health, after the owner's OK on a card in the project's chat. */
+  function askHealth(p: Project) {
+    const conv = projectConversation(app, p);
+    const before = new Set(app.approvals.pendingFor(conv));
+    const summary = healthSummary(app, p);
+    try {
+      ctx.requestApproval(conv, 'platform_health', summary, { project: p.name }, async () => {
+        const r = await startHealth(app, p.id, { install: true });
+        return `Health of ${p.name}: ${r.score}`;
+      });
+    } catch (err) {
+      throw new HttpError(409, (err as Error).message);
+    }
+    return { approvalId: app.approvals.pendingFor(conv).find((id) => !before.has(id)) ?? null, conversationId: conv, summary };
+  }
+
   return async (req, res, method, parts) => {
     const [a, b, c, d, e, f] = parts;
     if (a !== 'platform') return NEXT;
@@ -133,7 +157,9 @@ export function createPlatformRoutes(ctx: RouteCtx): RouteHandler {
       const v = await body();
       const r = await wrap(() => importProject(app, { source: v.source, mode: v.mode, name: v.name }));
       app.events?.publish({ type: 'planner', what: 'tasks' });
-      return send(res, 200, r);
+      // T212 B (C20): one step: the import, then one card for install, tests and the health report.
+      const health = v.check === true ? await wrap(() => askHealth(platformProject(app, r.projectId))) : null;
+      return send(res, 200, { ...r, health });
     }
 
     // ------------------------------------------------------------ one project
@@ -141,6 +167,39 @@ export function createPlatformRoutes(ctx: RouteCtx): RouteHandler {
     const p = await wrap(() => platformProject(app, Number(b)));
     if (!c && method === 'GET') return send(res, 200, await wrap(() => platformView(app, p)));
     if (c === 'toolchain' && !d && method === 'GET') return send(res, 200, { toolchain: await wrap(() => toolchainStatus(app, p.id)) });
+    // T212 B (C20): the health report.
+    if (c === 'health' && !d) {
+      if (method === 'GET') return send(res, 200, { health: healthOf(app, p.id) });
+      if (method === 'POST') {
+        await body();
+        return send(res, 200, await wrap(() => askHealth(p)));
+      }
+    }
+    // T212 B (C14): API docs, tour and diagram (made from the code; fresh after each merge).
+    if (c === 'apidocs') {
+      if (!d && method === 'GET') return send(res, 200, await wrap(() => docsView(app, p.id)));
+      if (!d && method === 'POST') {
+        await body();
+        await wrap(() => refreshDocs(app, p));
+        return send(res, 200, await wrap(() => docsView(app, p.id)));
+      }
+      if (!d && method === 'PUT') {
+        const v = await body();
+        await wrap(() => setDocsAuto(app, p.id, v.auto === true));
+        return send(res, 200, await wrap(() => docsView(app, p.id)));
+      }
+      if (d === 'write' && method === 'POST') {
+        await body();
+        return send(res, 200, { file: await wrap(() => writeApiMarkdown(app, p.id)) });
+      }
+      if (d === 'markdown' && method === 'GET') {
+        const v = await wrap(() => docsView(app, p.id));
+        if (!v.docs) throw new HttpError(404, 'Make the API docs first.');
+        res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="API.md"` });
+        res.end(apiMarkdown(v.docs, p.name));
+        return;
+      }
+    }
     // T209: "Install developer tools": the usual card in the project's chat; the install starts after Allow.
     if (c === 'devtools' && !d && method === 'POST') {
       await body();
@@ -164,7 +223,7 @@ export function createPlatformRoutes(ctx: RouteCtx): RouteHandler {
       if (!d && method === 'POST') {
         const v = await body();
         const brief = getBrief(app, p.id);
-        const t = typeof v.template === 'string' && v.template ? recipeTemplates(projectStacks(workspaceOf(app, p), { kind: brief.kind ?? '', stack: { choice: brief.stack.choice ?? '' } })).find((x) => x.key === v.template) : undefined;
+        const t = typeof v.template === 'string' && v.template ? recipeTemplates(projectStacks(workspaceOf(app, p), { kind: brief.kind ?? '', stack: { choice: brief.stack.choice ?? '' } }), { tauriMobile: tauriMobile(app).ok }).find((x) => x.key === v.template) : undefined;
         if (v.template && !t) throw new HttpError(404, 'That template does not fit this project.');
         const fields = v.recipe && typeof v.recipe === 'object' ? (v.recipe as Record<string, unknown>) : {};
         const r = await wrap(() => saveRecipe(app, p.id, { ...(t ?? {}), ...fields }));

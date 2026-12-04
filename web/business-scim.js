@@ -28,7 +28,7 @@ export async function renderScimSettings({ api, host, run, current }) {
   const fill = value => {
     enabled.checked = value.enabled;
     tokenState.textContent = value.tokenSet ? t('A token is set. Create a new one if it was lost; the old one then stops working.') : t('No token yet. Create one and paste it into your provider.');
-    counts.textContent = t('Provisioned so far: {users} people, {groups} groups.', { users: value.users, groups: value.groups });
+    counts.textContent = t('Provisioned so far: {users}, {groups}.', { users: value.users === 1 ? t('1 person') : t('{n} people', { n: value.users }), groups: value.groups === 1 ? t('1 group') : t('{n} groups', { n: value.groups }) });
   };
   enabled.onchange = () => run(async () => { const value = await api('/scim/config', { enabled: enabled.checked }); if (!current()) return; fill(value); status.textContent = value.enabled ? t('Provisioning is on.') : t('Provisioning is off.'); }, enabled);
   const create = element('button', t('Create a new token')); create.type = 'button';

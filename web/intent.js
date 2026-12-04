@@ -381,7 +381,7 @@ export async function mountIntentPanels(box, p) {
   const shape = section(t('Shaping what you want'), t('Shape it asks a few short questions, one at a time, and fills the brief as you answer. At the end you see a one-page brief to say OK or change, then Plan it.'));
   const sh = d.shape;
   const line = node('p', 'small');
-  line.textContent = sh ? `${SHAPE_WORDS()[sh.status] ?? ''} ${t('{done} of {total} questions answered.', { done: sh.total - sh.left, total: sh.total })}` : t('The brief is {pct}% filled in.', { pct: Math.round(((d.stats?.filled ?? 0) / (d.stats?.fields || 1)) * 100) });
+  line.textContent = sh ? `${SHAPE_WORDS()[sh.status] ?? ''} ${sh.total === 1 ? t('{done} of 1 question answered.', { done: sh.total - sh.left }) : t('{done} of {total} questions answered.', { done: sh.total - sh.left, total: sh.total })}` : t('The brief is {pct}% filled in.', { pct: Math.round(((d.stats?.filled ?? 0) / (d.stats?.fields || 1)) * 100) });
   shape.append(line);
   const acts = node('div', 'in-acts');
   acts.append(button(sh && sh.status !== 'done' ? t('Go on with Shape it') : t('Shape it'), 'small', () => shapeIt(p).catch((err) => say(shape, err.message))));

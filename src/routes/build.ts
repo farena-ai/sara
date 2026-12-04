@@ -1,7 +1,7 @@
 // T208 group C (owner, 2026-12-03): the build loop's routes (docs/BUILD_LOOP.md). Owner only: household
 // members and the demo are refused (403 ownerOnly), like the project home and the brief.
 //   GET    /api/build/:pid                          the panel: how cards are built, builds, the project's cards
-//   PUT    /api/build/:pid/prefs        {mode}      solo | roles
+//   PUT    /api/build/:pid/prefs        {mode?, testFirst?}  solo | roles | crew (T212 C16); test first (T212 C1)
 //   POST   /api/build/:pid/cards/:task  {mode?}     "Build this card" → 201 { run }
 //   POST   /api/build/:pid/runs/:id/approve         merge (the owner's OK) → { run }
 //   POST   /api/build/:pid/runs/:id/again {notes}   send back with notes / try again → { run }
@@ -36,6 +36,7 @@ import { previewProject, shootMark, sendMark } from '../build/point-say.ts';
 import { androidShot, askPreview, previewOptions } from '../build/preview-kinds.ts';
 import { dismissFinding, fixFinding, latestPass, runQualityPass } from '../build/quality-pass.ts';
 import { BuildError, buildMode, setBuildMode, type BuildMode } from '../build/store.ts';
+import { setTestFirst, testFirst } from '../devloop/store.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 
 export function createBuildRoutes(ctx: RouteCtx): RouteHandler {
@@ -70,15 +71,18 @@ export function createBuildRoutes(ctx: RouteCtx): RouteHandler {
         .filter((t) => t.projectId === p.id && t.status !== 'done')
         .slice(0, 40)
         .map((t) => ({ id: t.id, title: t.title, column: board?.column(board.card(t.id)?.columnId ?? -1)?.name ?? '' }));
-      return send(res, 200, { project: { id: p.id, name: p.name, workspace: p.workspace ?? null }, mode: buildMode(app, p.id), runs: buildRuns(app, p.id, 12), cards, code: Boolean(p.workspace), worktrees: Boolean(app.worktrees) });
+      return send(res, 200, { project: { id: p.id, name: p.name, workspace: p.workspace ?? null }, mode: buildMode(app, p.id), testFirst: testFirst(app, p.id), runs: buildRuns(app, p.id, 12), cards, code: Boolean(p.workspace), worktrees: Boolean(app.worktrees) });
     }
     if (c === 'prefs' && !d && method === 'PUT') {
       const x = await body();
-      return send(res, 200, { mode: await guard(() => setBuildMode(app, p.id, x.mode)) });
+      const out: { mode: BuildMode; testFirst: boolean } = { mode: buildMode(app, p.id), testFirst: testFirst(app, p.id) };
+      if (x.testFirst !== undefined) out.testFirst = setTestFirst(app, p.id, x.testFirst === true);
+      if (x.mode !== undefined || x.testFirst === undefined) out.mode = await guard(() => setBuildMode(app, p.id, x.mode));
+      return send(res, 200, out);
     }
     if (c === 'cards' && d && !e && method === 'POST') {
       const x = await body();
-      const mode = x.mode === 'roles' || x.mode === 'solo' ? (x.mode as BuildMode) : undefined;
+      const mode = x.mode === 'roles' || x.mode === 'solo' || x.mode === 'crew' ? (x.mode as BuildMode) : undefined;
       return send(res, 201, { run: await guard(() => startBuild(app, p.id, id(d), mode ? { mode } : {})) });
     }
     if (c === 'runs' && d && e && method === 'POST' && !parts[5]) {

@@ -28,10 +28,10 @@ const usd = (n) => `$${Number(n ?? 0) < 0.01 && n > 0 ? Number(n).toFixed(4) : N
 /** "200k tokens, 40 steps" for an amount of budget. */
 export function amountWords(b) {
   const parts = [];
-  if (b?.tokens) parts.push(t('{n} tokens', { n: shortNum(b.tokens) }));
-  if (b?.steps) parts.push(t('{n} steps', { n: nf(b.steps) }));
+  if (b?.tokens) parts.push(b.tokens === 1 ? t('1 token') : t('{n} tokens', { n: shortNum(b.tokens) }));
+  if (b?.steps) parts.push(b.steps === 1 ? t('1 step') : t('{n} steps', { n: nf(b.steps) }));
   if (b?.usd) parts.push(usd(b.usd));
-  if (b?.minutes) parts.push(t('{n} minutes', { n: nf(b.minutes) }));
+  if (b?.minutes) parts.push(b.minutes === 1 ? t('1 minute') : t('{n} minutes', { n: nf(b.minutes) }));
   return parts.join(', ');
 }
 
@@ -68,10 +68,10 @@ export function budgetMeter(state, { compact = false } = {}) {
 }
 
 const REACHED = {
-  tokens: (l) => t('She stopped at the token limit ({limit}).', { limit: t('{n} tokens', { n: shortNum(l.tokens) }) }),
-  steps: (l) => t('She stopped at the step limit ({limit}).', { limit: t('{n} steps', { n: nf(l.steps) }) }),
+  tokens: (l) => t('She stopped at the token limit ({limit}).', { limit: l.tokens === 1 ? t('1 token') : t('{n} tokens', { n: shortNum(l.tokens) }) }),
+  steps: (l) => t('She stopped at the step limit ({limit}).', { limit: l.steps === 1 ? t('1 step') : t('{n} steps', { n: nf(l.steps) }) }),
   usd: (l) => t('She stopped at the spending limit ({limit}).', { limit: usd(l.usd) }),
-  minutes: (l) => t('She stopped at the time limit ({limit}).', { limit: t('{n} minutes', { n: nf(l.minutes) }) }),
+  minutes: (l) => t('She stopped at the time limit ({limit}).', { limit: l.minutes === 1 ? t('1 minute') : t('{n} minutes', { n: nf(l.minutes) }) }),
 };
 const RUNG = { 'smaller-model': () => t('switched to the quick model'), 'fewer-tools': () => t('used fewer tools'), 'summarize-stop': () => t('wrapped up with a short summary') };
 
@@ -130,10 +130,10 @@ export function overrideNote(state) {
 /** Fills a budget pick-list with its choices (labels in the app language). */
 export function fillBudgetSelect(select, kind, choices, value) {
   const label = (n) =>
-    kind === 'tokens' ? t('{n} tokens', { n: shortNum(n) })
-    : kind === 'steps' ? t('{n} steps', { n: nf(n) })
+    kind === 'tokens' ? (n === 1 ? t('1 token') : t('{n} tokens', { n: shortNum(n) }))
+    : kind === 'steps' ? (n === 1 ? t('1 step') : t('{n} steps', { n: nf(n) }))
     : kind === 'usd' ? (n ? usd(n) : t('No spending limit'))
-    : n ? t('{n} minutes', { n: nf(n) }) : t('No time limit');
+    : n ? (n === 1 ? t('1 minute') : t('{n} minutes', { n: nf(n) })) : t('No time limit');
   const list = [...choices];
   // A value saved earlier that isn't in the list is added to it (never silently changed).
   if (value !== undefined && !list.includes(value)) list.push(value);

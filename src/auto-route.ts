@@ -11,7 +11,8 @@ import { isCloudModelName, EMBED_MODEL_NAME } from './model-names.ts';
 import { onThisComputer } from './private-local.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { spendSettings, spentNow } from './spend.ts';
-import { billingOf } from './usage.ts';
+import { billingOf, costOf, findPrice, priceTable } from './usage.ts';
+import { liveWindows, percentLeft, quotaBoard } from './quota.ts';
 import { modelSeesByName } from './video.ts';
 import type { ProviderConfig } from './providers/types.ts';
 import type { Settings } from './settings.ts';
@@ -60,13 +61,47 @@ export interface AutoCand {
   errors?: number;
   /** A model over 3B running on the processor (no graphics card). */
   cpuBig?: boolean;
+  /** T212 P1: dollars for a typical million tokens (80% in, 20% out) on a pay-per-use model; null: price unknown. */
+  usdPerM?: number | null;
+  /** T212 P1: a subscription at its limit (or nearly used up) right now. */
+  limitReached?: boolean;
+  /** T212 P8: the provider runs on the connected GPU host. */
+  gpuHost?: boolean;
 }
+
+/** T212 P1: what one pick costs, shown next to it (the app words it). */
+export interface PickCost {
+  billing: 'api' | 'local' | 'subscription';
+  /** Pay per use: dollars for a typical million tokens (null: price unknown). */
+  usdPerM?: number | null;
+  /** On the connected GPU host. */
+  gpuHost?: boolean;
+}
+
+/** The cost of one candidate, as the app shows it. */
+export function pickCost(c: Pick<AutoCand, 'billing' | 'usdPerM' | 'gpuHost'>): PickCost {
+  return { billing: c.billing, ...(c.billing === 'api' ? { usdPerM: c.usdPerM ?? null } : {}), ...(c.gpuHost ? { gpuHost: true } : {}) };
+}
+
+/** One plain line for a pick's cost (English; the app words it the same way through t()). */
+export function costLine(c: PickCost): string {
+  if (c.billing === 'subscription') return 'part of your subscription';
+  if (c.gpuHost) return 'no per-use cost, on your GPU host';
+  if (c.billing === 'local') return 'free, on your own hardware';
+  if (c.usdPerM === null || c.usdPerM === undefined) return 'paid per use, price unknown';
+  return `paid per use, about $${c.usdPerM.toFixed(2)} per million tokens`;
+}
+
+/** T212 P1: with "subscriptions first", a subscription scoring at least this goes before everything else. */
+export const SUBS_FLOOR = 20;
 
 export interface AutoOpts {
   /** Only models on this computer (private conversation or private local mode). */
   localOnly?: boolean;
   /** The day or month spend limit is reached: no pay-per-use models. */
   spendHit?: boolean;
+  /** T212 P1: his subscriptions first (then the rest by score). */
+  subsFirst?: boolean;
 }
 
 export interface AutoPick {
@@ -76,6 +111,8 @@ export interface AutoPick {
   score: number;
   /** One line: why this one (English; the app translates the parts). */
   why: string;
+  /** T212 P1: what it costs. */
+  cost: PickCost;
 }
 
 /** The size in billions from a tag like qwen3:4b (the same rule as modelpicks.ts, kept here to avoid an import cycle). */
@@ -158,6 +195,10 @@ export function scoreCandidate(c: AutoCand, job: AutoJob, o: AutoOpts = {}): { s
     if (o.localOnly) good.push('on this computer');
   }
   if (c.billing === 'api') score -= 3;
+  if (c.limitReached) {
+    score -= 50;
+    bad.push('subscription limit reached');
+  } else if (o.subsFirst && c.billing === 'subscription') good.unshift('your subscription first');
   return { score, good, bad };
 }
 
@@ -165,16 +206,24 @@ export function scoreCandidate(c: AutoCand, job: AutoJob, o: AutoOpts = {}): { s
 export function autoChoose(cands: AutoCand[], job: AutoJob, o: AutoOpts = {}, n = AUTO_CHAIN): AutoPick[] {
   const scored: AutoPick[] = [];
   const seen = new Set<string>();
+  const limited = new Set<AutoPick>();
   for (const c of cands) {
     const key = `${c.providerId}/${c.model}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const r = scoreCandidate(c, job, o);
     if (!r) continue;
-    scored.push({ providerId: c.providerId, provider: c.provider, model: c.model, score: r.score, why: reasonLine(job, r.good, r.bad) });
+    const pick: AutoPick = { providerId: c.providerId, provider: c.provider, model: c.model, score: r.score, why: reasonLine(job, r.good, r.bad), cost: pickCost(c) };
+    if (c.limitReached) limited.add(pick);
+    scored.push(pick);
   }
-  return scored.map((p, i) => ({ p, i })).sort((a, b) => b.p.score - a.p.score || a.i - b.i).slice(0, n).map((x) => x.p);
+  // A subscription at its limit never goes first (it would only fail or wait).
+  const tier = (p: AutoPick) => (o.subsFirst && p.cost.billing === 'subscription' && p.score >= SUBS_FLOOR && !limited.has(p) ? 0 : 1);
+  return scored.map((p, i) => ({ p, i })).sort((a, b) => tier(a.p) - tier(b.p) || b.p.score - a.p.score || a.i - b.i).slice(0, n).map((x) => x.p);
 }
+
+/** T212 P1: "subscriptions first" (on unless the owner turned it off: he asked for it). */
+export const subsFirstOn = (s: Pick<Settings, 'autoSubsFirst'>): boolean => s.autoSubsFirst !== false;
 
 const JOB_WORD: Record<AutoJob, string> = { chat: 'talking', coding: 'tools and long tasks', vision: 'pictures', research: 'web research' };
 
@@ -269,6 +318,10 @@ export function autoCandidates(app: AppContext): AutoCand[] {
   const s = app.settings.get();
   const stats = modelStats(app.store.db, app.now());
   const out: AutoCand[] = [];
+  let table: ReturnType<typeof priceTable> | undefined;
+  const prices = () => (table ??= app.usage?.prices() ?? priceTable(s.prices));
+  const onHost = new Set(s.gpu?.providerIds ?? []);
+  const now = app.now().getTime();
   for (const p of s.providers) {
     // A provider whose key is missing can't answer.
     if (p.needsKey && !app.vault.get(`provider:${p.id}`)) continue;
@@ -291,12 +344,17 @@ export function autoCandidates(app: AppContext): AutoCand[] {
         /* unknown hardware */
       }
       const noTools = app.noToolModels?.has(`${p.id}/${model}`);
+      const billing = billingOf(p);
+      const usd = billing === 'api' ? costOf('api', findPrice(prices(), p.id, model), { input: 800_000, output: 200_000 }) : undefined;
       out.push({
         providerId: p.id,
         provider: p.label,
         model,
         local: onThisComputer(p, model),
-        billing: billingOf(p),
+        billing,
+        ...(usd !== undefined ? { usdPerM: usd === null ? null : Math.round(usd * 100) / 100 } : {}),
+        ...(billing === 'subscription' && subscriptionUsedUp(p.id, now) ? { limitReached: true } : {}),
+        ...(onHost.has(p.id) ? { gpuHost: true } : {}),
         ...(noTools ? { tools: false } : limits?.tools !== undefined ? { tools: limits.tools } : {}),
         ...(limits?.vision !== undefined ? { vision: limits.vision } : {}),
         ...(first !== undefined ? { firstMs: first } : {}),
@@ -306,6 +364,15 @@ export function autoCandidates(app: AppContext): AutoCand[] {
     }
   }
   return out;
+}
+
+/** T212 P1: a subscription the provider said is at its limit, or with a window at 3% or less left. */
+export function subscriptionUsedUp(providerId: string, now = Date.now()): boolean {
+  const b = quotaBoard();
+  if (!b) return false;
+  if (b.limit(providerId, now)?.state === 'reached') return true;
+  const r = b.get(providerId);
+  return Boolean(r && liveWindows(r, now).some((w) => percentLeft(w) <= 3));
 }
 
 /** Is the day or month spend limit reached (then Auto skips pay-per-use models)? */
@@ -328,8 +395,10 @@ function preferTested(app: AppContext, job: AutoJob, cands: AutoCand[], opts: Au
     const c = cands.find((x) => x.providerId === t.providerId && x.model === t.model);
     const r = c && scoreCandidate(c, job, opts);
     if (!c || !r) continue;
+    // T212 P1: with subscriptions first, a tested pay-per-use model doesn't jump ahead of a usable subscription.
+    if (opts.subsFirst && c.billing === 'api' && picks.some((p) => p.cost.billing === 'subscription' && p.score >= SUBS_FLOOR && !cands.some((x) => x.providerId === p.providerId && x.model === p.model && x.limitReached))) continue;
     const how = tested.length ? 'next best' : 'best';
-    tested.push({ providerId: c.providerId, provider: c.provider, model: c.model, score: r.score, why: `Auto for ${JOB_WORD[job]}: ${how} in your model tests (${t.passed} of ${t.total}).` });
+    tested.push({ providerId: c.providerId, provider: c.provider, model: c.model, score: r.score, why: `Auto for ${JOB_WORD[job]}: ${how} in your model tests (${t.passed} of ${t.total}).`, cost: pickCost(c) });
   }
   if (!tested.length) return picks;
   return [...tested, ...picks.filter((p) => !tested.some((x) => x.providerId === p.providerId && x.model === p.model))].slice(0, AUTO_CHAIN);
@@ -339,7 +408,7 @@ function preferTested(app: AppContext, job: AutoJob, cands: AutoCand[], opts: Au
 export function autoChain(app: AppContext, job: AutoJob, o: { private?: boolean } = {}): AutoPick[] {
   const localOnly = Boolean(o.private) || privateLocalOn();
   const cands = autoCandidates(app);
-  const opts = { localOnly, spendHit: spendLimitHit(app) };
+  const opts = { localOnly, spendHit: spendLimitHit(app), subsFirst: subsFirstOn(app.settings.get()) };
   const picks = preferTested(app, job, cands, opts, autoChoose(cands, job, opts));
   // V1.5 (src/cost-autopilot.ts): a job moved down to a cheaper model that passed its trial gets
   // that model first and Auto's own pick as its backup, when it may be used here (private chats
@@ -348,6 +417,6 @@ export function autoChain(app: AppContext, job: AutoJob, o: { private?: boolean 
   const c = mv && cands.find((x) => x.providerId === mv.providerId && x.model === mv.model);
   const r = c && scoreCandidate(c, job, opts);
   if (!c || !r) return picks;
-  const first: AutoPick = { providerId: c.providerId, provider: c.provider, model: c.model, score: r.score, why: `Auto for ${JOB_WORD[job]}: cheaper and good enough on your past tasks.` };
+  const first: AutoPick = { providerId: c.providerId, provider: c.provider, model: c.model, score: r.score, why: `Auto for ${JOB_WORD[job]}: cheaper and good enough on your past tasks.`, cost: pickCost(c) };
   return [first, ...picks.filter((p) => p.providerId !== c.providerId || p.model !== c.model)].slice(0, AUTO_CHAIN);
 }

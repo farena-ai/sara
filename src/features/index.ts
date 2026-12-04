@@ -4,13 +4,19 @@
 // web/features.js by `node scripts/gen-features.ts` (test/d3-features.test.ts checks it is current).
 import type { Settings } from '../settings.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from '../routes/context.ts';
+import { av } from './av.ts';
 import { board } from './board.ts';
 import { buildLoop } from './build-loop.ts';
 import { calendar } from './calendar.ts';
 import { dayRecall } from './day-recall.ts';
 import { creating } from './creating.ts';
+import { gpu } from './gpu.ts';
+import { devLoop } from './dev-loop.ts';
+import { imaging } from './imaging.ts';
 import { grokWebSearch } from './grok-web-search.ts';
 import { habits } from './habits.ts';
+import { infra } from './infra.ts';
+import { langs } from './langs.ts';
 import { intent } from './intent.ts';
 import { lookFirst } from './look-first.ts';
 import { ntfy } from './ntfy.ts';
@@ -27,15 +33,19 @@ import { platform } from './platform.ts';
 import { tailscale } from './tailscale.ts';
 import { tickers } from './tickers.ts';
 import { uiLevel } from './ui-level.ts';
+import { visual } from './visual.ts';
 import { todoSync } from './todo-sync.ts';
 import { yourDay } from './your-day.ts';
 import type { Feature, FeaturePage, FeatureView } from './types.ts';
 import { weekPlan } from './week-plan.ts';
 import { whatsNext } from './whats-next.ts';
+import { workDesk } from './work-desk.ts';
+import { platformPlus } from './platform-plus.ts';
+import { homeDash } from './home-dash.ts';
 
 export type { Feature } from './types.ts';
 
-export const FEATURES: readonly Feature[] = [tailscale, calendar, board, readTogether, lookFirst, grokWebSearch, ntfy, quotaMeters, tickers, projectHome, todoSync, habits, weekPlan, dayRecall, readLater, whatsNext, shipping, creating, yourDay, projectBrief, docProjects, buildLoop, intent, projectPlan, platform, projectEase, uiLevel];
+export const FEATURES: readonly Feature[] = [tailscale, calendar, board, readTogether, lookFirst, grokWebSearch, ntfy, quotaMeters, tickers, projectHome, todoSync, habits, weekPlan, dayRecall, readLater, whatsNext, shipping, creating, yourDay, projectBrief, docProjects, buildLoop, intent, projectPlan, platform, projectEase, uiLevel, gpu, devLoop, imaging, workDesk, av, infra, platformPlus, /* T212 G */ langs, /* T212 J */ homeDash, /* T212 H */ visual];
 
 /** `base` with each item placed right after the entry it names (an unknown one goes last). */
 export function insertAfter<T>(base: readonly T[], items: readonly { item: T; after: T }[]): T[] {

@@ -7,11 +7,18 @@
 //   POST /api/doc-studio/:libraryId/fill    {values, title} → {made, filled, missing}
 //   POST /api/doc-studio/:libraryId/resolve {how: accept|reject} → {made, resolved}
 //   POST /api/doc-studio/:libraryId/sign    {signers?, draft?} → {ready, checks, made?}
+// T212 W8, the e-sign handoff (sending only after the OK on an approval card):
+//   GET  /api/doc-studio/esign               {handoffs, docuseal: {url, connected}, mailbox}
+//   POST /api/doc-studio/:libraryId/esign    {signers: [{party, name, email}], message, via: email|docuseal} → {handoff}
+//   POST /api/doc-studio/esign/:id/send      → {approvalId, conversationId} · DELETE /api/doc-studio/esign/:id
+//   PUT  /api/doc-studio/esign/docuseal      {url, token} · DELETE (forget it)
 import { clauseChecklist, DOC_TYPES, guessDocType, isDocType } from '../documents/clauses.ts';
 import { DocError, keepMade, madeDocs } from '../documents/make.ts';
 import { detectPlaceholders, fillDocxPlaceholders } from '../documents/placeholders.ts';
 import { docxToMarkdown, makeSignPdf, signersOf } from '../documents/sign.ts';
 import { docTemplates, docText } from '../documents/templates.ts';
+import { docuseal, EsignError, esignChat, handoff, handoffs, markAsked, prepareHandoff, removeHandoff, sendCheck, sendHandoff, sendSummary, setDocuseal } from '../documents/esign.ts';
+import { mailReady } from '../work/common.ts';
 import { listComments, listRevisions, resolveAll } from '../documents/tracked.ts';
 import type { DocSpec } from '../documents/spec.ts';
 import { HttpError, readJson, send } from '../http.ts';
@@ -31,6 +38,45 @@ export function createDocStudioRoutes(ctx: RouteCtx): RouteHandler {
     }
     const lib = app.library;
     if (!lib) throw new HttpError(404, 'The library is not available');
+    // T212 W8: the e-sign handoff.
+    const esignWrap = async <T>(f: () => T | Promise<T>): Promise<T> => {
+      try {
+        return await f();
+      } catch (err) {
+        if (err instanceof EsignError) throw new HttpError(err.status, err.message);
+        throw err;
+      }
+    };
+    if (b === 'esign') {
+      if (!c && method === 'GET') return send(res, 200, { handoffs: handoffs(app), docuseal: docuseal(app), mailbox: mailReady(app) });
+      if (c === 'docuseal' && method === 'PUT') {
+        const v = (await readJson(req)) as Record<string, unknown>;
+        return send(res, 200, { docuseal: await esignWrap(() => setDocuseal(app, v)) });
+      }
+      if (c === 'docuseal' && method === 'DELETE') return send(res, 200, { docuseal: setDocuseal(app, null) });
+      const hid = Number(c);
+      if (Number.isInteger(hid) && hid > 0 && !parts[3] && method === 'DELETE') {
+        await esignWrap(() => removeHandoff(app, hid));
+        return send(res, 200, { ok: true });
+      }
+      if (Number.isInteger(hid) && hid > 0 && parts[3] === 'send' && method === 'POST') {
+        await readJson(req).catch(() => undefined);
+        const h = await esignWrap(() => sendCheck(app, hid));
+        const conv = esignChat(app);
+        const before = new Set(app.approvals.pendingFor(conv));
+        markAsked(app, hid, true);
+        try {
+          ctx.requestApproval(conv, 'esign_send', sendSummary(h), { document: h.title, to: h.signers.map((x) => x.email).join(', '), via: h.via }, () => sendHandoff(app, hid, conv), (r) => {
+            if (r.status === 'stopped' && handoff(app, hid).status === 'asked') markAsked(app, hid, false);
+          });
+        } catch (err) {
+          markAsked(app, hid, false);
+          throw new HttpError(409, (err as Error).message);
+        }
+        return send(res, 200, { approvalId: app.approvals.pendingFor(conv).find((x) => !before.has(x)) ?? null, conversationId: conv });
+      }
+      throw new HttpError(404, 'Not found');
+    }
     const store = docTemplates(app);
     if (b === 'templates' && !c && method === 'GET') {
       const templates = store.list().flatMap((t) => {
@@ -118,6 +164,10 @@ export function createDocStudioRoutes(ctx: RouteCtx): RouteHandler {
       if (!r.resolved) throw new HttpError(400, 'There are no tracked changes in it.');
       const made = keep({ format: 'docx', title: title(), template: 'plain', content: docxToMarkdown(r.data), edited: { kind: 'tracked', fromId: doc.id, fromName: doc.name } }, r.data, doc);
       return send(res, 201, { made, resolved: r.resolved });
+    }
+    if (c === 'esign' && method === 'POST') {
+      const v = (await readJson(req)) as Record<string, unknown>;
+      return send(res, 201, { handoff: await esignWrap(() => prepareHandoff(app, doc.id, v)) });
     }
     if (c === 'sign' && method === 'POST') {
       const body = (await readJson(req)) as { signers?: unknown; draft?: unknown };

@@ -80,7 +80,7 @@ function where(b) {
 function row(b) {
   const li = el('li', 'ws-item');
   li.append(el('strong', 'small', claim(b)));
-  const facts = [STATUS[b.status]?.() ?? b.status, t('{n}% sure', { n: Math.round(b.confidence * 100) }), b.evidenceFor === 1 ? t('seen once') : t('seen {n} times in {s} chats', { n: b.evidenceFor, s: b.sessions })];
+  const facts = [STATUS[b.status]?.() ?? b.status, t('{n}% sure', { n: Math.round(b.confidence * 100) }), b.evidenceFor === 1 ? t('seen once') : b.sessions === 1 ? t('seen {n} times in 1 chat', { n: b.evidenceFor }) : t('seen {n} times in {s} chats', { n: b.evidenceFor, s: b.sessions })];
   if (b.evidenceAgainst) facts.push(b.evidenceAgainst === 1 ? t('once the other way') : t('{n} times the other way', { n: b.evidenceAgainst }));
   if (b.stated) facts.push(t('you said so'));
   const w = where(b);

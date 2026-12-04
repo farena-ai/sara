@@ -84,7 +84,9 @@ dt_rust_version() {
   if [[ -n "${DT_FAKE_RUST:-}" ]]; then [[ "$DT_FAKE_RUST" == none ]] || echo "$DT_FAKE_RUST"; return 0; fi
   local c="$1/.cargo/bin/cargo"
   [[ -x "$c" ]] || return 0
-  "$c" --version 2>/dev/null | awk '{print $2}'
+  # 3.81: her own rustup folders (cargo is rustup's proxy; run as root it looked in root's and
+  # printed nothing, so the Toolchain card showed Rust with no version).
+  ( cd / && HOME="$1" RUSTUP_HOME="$1/.rustup" CARGO_HOME="$1/.cargo" "$c" --version 2>/dev/null ) | awk '{print $2}'
 }
 # Is system package $2 installed (package manager $1)?
 dt_pkg_present() {
@@ -397,5 +399,149 @@ dt_install() {
     *) msg="The developer tools didn't install (network or disk?). Noetrel works without them; try again from a project's Toolchain card." ;;
   esac
   dt_write_status "$status" "$group" "$overall" "$via" "" "$msg" tools
+  return 0
+}
+
+# ---- T212 C17: language packs (Go, Java, Kotlin, PHP, Python) ---------------------------
+# The same way as the steps above: the package manager, what is there is skipped, one line per pack,
+# never a failure of the caller; the result goes to langs.json (next to devtools.json), which the
+# toolchain doctor's Language packs list reads (src/devtools.ts readLangsRecord). Dry-run facts:
+#   DT_FAKE_GO / DT_FAKE_JAVA / DT_FAKE_KOTLIN / DT_FAKE_PHP / DT_FAKE_PYTHON=VERSION|none   already there
+#   DT_FAKE_SNAP=1                                                                           snap is there
+DT_LANG_PACKS="go java kotlin php python"
+
+# The system packages of one pack (package manager $1, pack $2).
+dt_lang_pkgs() {
+  case "$1:$2" in
+    apt-get:go) echo "golang-go" ;;
+    dnf:go) echo "golang" ;;
+    pacman:go) echo "go" ;;
+    zypper:go) echo "go" ;;
+    apt-get:java|apt-get:kotlin) echo "default-jdk-headless" ;;
+    dnf:java|dnf:kotlin) echo "java-21-openjdk-devel" ;;
+    pacman:java) echo "jdk21-openjdk" ;;
+    pacman:kotlin) echo "jdk21-openjdk kotlin" ;;
+    zypper:java|zypper:kotlin) echo "java-21-openjdk-devel" ;;
+    apt-get:php) echo "php-cli php-mbstring php-xml php-curl composer unzip" ;;
+    dnf:php) echo "php-cli php-mbstring php-xml composer unzip" ;;
+    pacman:php) echo "php composer unzip" ;;
+    zypper:php) echo "php8 php8-mbstring php8-xmlreader php-composer unzip" ;;
+    apt-get:python) echo "python3 python3-venv python3-pip" ;;
+    dnf:python) echo "python3 python3-pip" ;;
+    pacman:python) echo "python python-pip" ;;
+    zypper:python) echo "python3 python3-pip" ;;
+  esac
+}
+
+# The pack's version when it is there (or nothing).
+dt_lang_version() {
+  local fake="DT_FAKE_${1^^}"
+  if [[ -n "${!fake:-}" ]]; then [[ "${!fake}" == none ]] || echo "${!fake}"; return 0; fi
+  case "$1" in
+    go) command -v go >/dev/null 2>&1 && go version 2>/dev/null | awk '{print $3}' | sed 's/^go//' ;;
+    java) command -v javac >/dev/null 2>&1 && javac -version 2>&1 | awk '{print $2}' ;;
+    kotlin) command -v kotlinc >/dev/null 2>&1 && kotlinc -version 2>&1 | sed -n 's/.*kotlinc-jvm \([0-9.]*\).*/\1/p' | head -1 ;;
+    php) command -v php >/dev/null 2>&1 && php -r 'echo PHP_VERSION;' 2>/dev/null ;;
+    python) command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null ;;
+  esac
+  return 0
+}
+dt_has_snap() {
+  if [[ -n "${DT_FAKE_SNAP:-}" ]]; then [[ "$DT_FAKE_SNAP" == 1 ]]; return; fi
+  command -v snap >/dev/null 2>&1
+}
+
+# dt_step_lang PM PACK: sets DT_L_<PACK>_STATE / _VERSION / _NOTE.
+dt_step_lang() {
+  local pm=$1 pack=$2 up have pkgs missing avail p want=() gone=() v
+  up="${pack^^}"
+  have="$(dt_lang_version "$pack")"
+  # Kotlin also needs its compiler; Java alone is not Kotlin.
+  if [[ -n "$have" ]]; then
+    printf -v "DT_L_${up}_STATE" present; printf -v "DT_L_${up}_VERSION" '%s' "$have"
+    dt_log "Language packs: $pack $have already there."
+    return 0
+  fi
+  if [[ -z "$pm" ]]; then
+    printf -v "DT_L_${up}_STATE" skipped; printf -v "DT_L_${up}_NOTE" 'No package manager this step knows (apt, dnf, pacman, zypper).'
+    dt_log "Language packs: $pack skipped (no package manager)."
+    return 0
+  fi
+  pkgs="$(dt_lang_pkgs "$pm" "$pack")"
+  # shellcheck disable=SC2086
+  missing="$(dt_missing_pkgs "$pm" $pkgs)"
+  # shellcheck disable=SC2086
+  avail=" $(dt_pkg_available "$pm" $missing) "
+  for p in $missing; do if [[ "$avail" == *" $p "* ]]; then want+=("$p"); else gone+=("$p"); fi; done
+  if [[ ${#want[@]} -gt 0 ]] && ! dt_pkg_install "$pm" "$pack" "${want[@]}" >/dev/null 2>"${DT_ERR:-/dev/null}"; then
+    v="$(dt_err_tail)"
+    printf -v "DT_L_${up}_STATE" failed; printf -v "DT_L_${up}_NOTE" '%s' "$pm couldn't install ${want[*]}${v:+: $v}"
+    dt_warn "Language packs: $pack didn't install ($pm). Noetrel works without it; the toolchain doctor shows this."
+    return 0
+  fi
+  # Kotlin's compiler: the distribution's package (Arch) or the snap; otherwise Gradle brings Kotlin per project.
+  if [[ "$pack" == kotlin && "$pm" != pacman ]]; then
+    if dt_has_snap && dt_run kotlin snap install --classic kotlin >/dev/null 2>"${DT_ERR:-/dev/null}"; then :
+    else gone+=("kotlinc (Kotlin projects still build with Gradle, which brings Kotlin)"); fi
+  fi
+  v="$(dt_lang_version "$pack")"
+  [[ "${DT_DRY:-0}" == 1 ]] && v="${v:-new}"
+  if [[ ${#want[@]} -eq 0 && ${#gone[@]} -gt 0 && "$pack" != kotlin ]]; then
+    printf -v "DT_L_${up}_STATE" failed; printf -v "DT_L_${up}_NOTE" '%s' "Not available from $pm here: ${gone[*]}"
+    dt_warn "Language packs: $pack is not available from $pm here (${gone[*]})."
+    return 0
+  fi
+  printf -v "DT_L_${up}_STATE" installed; printf -v "DT_L_${up}_VERSION" '%s' "$v"
+  [[ ${#gone[@]} -eq 0 ]] || printf -v "DT_L_${up}_NOTE" '%s' "Not available here: ${gone[*]}"
+  dt_log "Language packs: $pack installed${v:+ ($v)}${gone[*]:+; not available here: ${gone[*]}}."
+}
+
+# dt_write_langs FILE GROUP STATE VIA REASON MESSAGE PACKS
+dt_write_langs() {
+  local file=$1 group=$2 packs="" p up s v n tmp
+  [[ -n "$file" ]] || return 0
+  for p in $7; do
+    up="${p^^}"; s="DT_L_${up}_STATE"; v="DT_L_${up}_VERSION"; n="DT_L_${up}_NOTE"
+    [[ -n "${!s:-}" ]] || continue
+    packs+="${packs:+,}\"$p\":$(dt_tool_json "${!s}" "${!v:-}" "${!n:-}")"
+  done
+  mkdir -p "$(dirname "$file")" 2>/dev/null || return 0
+  tmp="$file.tmp.$$"
+  printf '{"state":"%s","via":"%s","reason":"%s","message":"%s","at":"%s","packs":{%s}}\n' \
+    "$3" "$4" "$(dt_json_str "$5")" "$(dt_json_str "$6")" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$packs" >"$tmp" || return 0
+  if [[ -n "$group" && "${DT_DRY:-0}" != 1 ]]; then chgrp "$group" "$tmp" 2>/dev/null || true; fi
+  chmod 640 "$tmp" 2>/dev/null || true
+  mv -f "$tmp" "$file"
+}
+
+# Only the known pack names, once each, in order.
+dt_lang_list() {
+  local p out=()
+  for p in $1; do [[ " $DT_LANG_PACKS " == *" $p "* && " ${out[*]} " != *" $p "* ]] && out+=("$p"); done
+  echo "${out[*]}"
+}
+
+# dt_install_langs "PACKS" STATUS_FILE GROUP VIA: the language pack step. Always returns 0.
+dt_install_langs() {
+  local packs status=$2 group=$3 via=$4 pm p up s ok=0 bad=0 new=0 overall msg
+  packs="$(dt_lang_list "$1")"
+  if [[ -z "$packs" ]]; then
+    dt_warn "Language packs: none of these is a pack ($DT_LANG_PACKS)."
+    return 0
+  fi
+  for p in $DT_LANG_PACKS; do up="${p^^}"; printf -v "DT_L_${up}_STATE" ''; printf -v "DT_L_${up}_VERSION" ''; printf -v "DT_L_${up}_NOTE" ''; done
+  dt_write_langs "$status" "$group" running "$via" "" "Installing the language packs ($packs)…" "$packs"
+  pm="$(dt_pm)"
+  for p in $packs; do dt_step_lang "$pm" "$p"; done
+  for p in $packs; do
+    s="DT_L_${p^^}_STATE"
+    case "${!s}" in present) ok=$((ok + 1)) ;; installed) ok=$((ok + 1)); new=$((new + 1)) ;; failed) bad=$((bad + 1)) ;; esac
+  done
+  if [[ $bad -gt 0 && $ok -gt 0 ]]; then overall=partial msg="Some language packs didn't install; the toolchain doctor shows which."
+  elif [[ $bad -gt 0 ]]; then overall=failed msg="The language packs didn't install (network or package manager?). Try again from a project's Toolchain card."
+  elif [[ $new -gt 0 ]]; then overall=installed msg="Language packs installed ($packs)."
+  else overall=ready msg="The language packs were already there."
+  fi
+  dt_write_langs "$status" "$group" "$overall" "$via" "" "$msg" "$packs"
   return 0
 }
